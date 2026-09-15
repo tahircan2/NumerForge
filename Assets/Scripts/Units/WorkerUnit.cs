@@ -142,7 +142,7 @@ public class WorkerUnit : Unit
 
     private TownCenter FindNearestTownCenter()
     {
-        TownCenter[] tcs = Object.FindObjectsByType<TownCenter>(FindObjectsSortMode.None);
+        TownCenter[] tcs = FindObjectsByType<TownCenter>();
         TownCenter nearest = null;
         float minDist = float.MaxValue;
 

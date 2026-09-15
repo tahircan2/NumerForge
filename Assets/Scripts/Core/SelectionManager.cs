@@ -67,7 +67,7 @@ public class SelectionManager : MonoBehaviour
     private void SelectInDragBox()
     {
         DeselectAll();
-        Unit[] allUnits = Object.FindObjectsByType<Unit>(FindObjectsSortMode.None);
+        Unit[] allUnits = FindObjectsByType<Unit>();
         Rect dragRect = GetScreenRect(dragStartPos, Input.mousePosition);
 
         foreach (var u in allUnits)

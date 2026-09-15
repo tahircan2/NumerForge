@@ -59,7 +59,7 @@ public class FogOfWarManager : MonoBehaviour
             }
         }
 
-        Unit[] units = Object.FindObjectsByType<Unit>(FindObjectsSortMode.None);
+        Unit[] units = FindObjectsByType<Unit>();
         foreach (var u in units)
         {
             if (u.teamId != team || u.IsDead) continue;

@@ -35,7 +35,7 @@ public class GameManager : MonoBehaviour
 
     private void CheckWinCondition()
     {
-        TownCenter[] tcs = Object.FindObjectsByType<TownCenter>(FindObjectsSortMode.None);
+        TownCenter[] tcs = FindObjectsByType<TownCenter>();
         bool p1HasTC = false;
         bool p2HasTC = false;
 

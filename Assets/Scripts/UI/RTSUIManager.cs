@@ -73,7 +73,7 @@ public class RTSUIManager : MonoBehaviour
 
     private void OnTrainWorkerClicked()
     {
-        if (activeTownCenter == null) activeTownCenter = Object.FindAnyObjectByType<TownCenter>();
+        if (activeTownCenter == null) activeTownCenter = FindAnyObjectByType<TownCenter>();
         if (activeTownCenter != null)
         {
             bool success = activeTownCenter.TrainWorker();
@@ -83,7 +83,7 @@ public class RTSUIManager : MonoBehaviour
 
     private void OnTrainSpearmanClicked()
     {
-        if (activeBarracks == null) activeBarracks = Object.FindAnyObjectByType<Barracks>();
+        if (activeBarracks == null) activeBarracks = FindAnyObjectByType<Barracks>();
         if (activeBarracks != null)
         {
             bool success = activeBarracks.TrainSpearman();
@@ -93,7 +93,7 @@ public class RTSUIManager : MonoBehaviour
 
     private void OnTrainArcherClicked()
     {
-        if (activeArcheryRange == null) activeArcheryRange = Object.FindAnyObjectByType<ArcheryRange>();
+        if (activeArcheryRange == null) activeArcheryRange = FindAnyObjectByType<ArcheryRange>();
         if (activeArcheryRange != null)
         {
             bool success = activeArcheryRange.TrainArcher();
