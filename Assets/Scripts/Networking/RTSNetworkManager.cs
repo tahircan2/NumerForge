@@ -30,10 +30,8 @@ public class RTSNetworkManager : MonoBehaviour
             return;
         }
         Instance = this;
-    }
 
-    private void Start()
-    {
+        // Initialize session in Awake for synchronous availability
         StartSession(isHost);
     }
 
@@ -41,7 +39,10 @@ public class RTSNetworkManager : MonoBehaviour
     {
         isHost = asHost;
         localPlayerId = asHost ? hostPlayerId : clientPlayerId;
-        connectedPlayers.Add(localPlayerId);
+        if (!connectedPlayers.Contains(localPlayerId))
+        {
+            connectedPlayers.Add(localPlayerId);
+        }
 
         Debug.Log($"[RTSNetworkManager] Started Session '{roomName}' as {(isHost ? "HOST (Player1)" : "CLIENT (Player2)")}");
     }
