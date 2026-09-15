@@ -30,8 +30,11 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             mainCam = camObj.AddComponent<Camera>();
             camObj.AddComponent<AudioListener>();
         }
-        mainCam.transform.position = new Vector3(0, 18, -14);
-        mainCam.transform.rotation = Quaternion.Euler(50, 0, 0);
+        mainCam.transform.position = new Vector3(0, 24, -18);
+        mainCam.transform.rotation = Quaternion.Euler(52, 0, 0);
+        mainCam.farClipPlane = 1000f;
+        mainCam.nearClipPlane = 0.1f;
+        mainCam.fieldOfView = 60f;
         mainCam.backgroundColor = new Color(0.15f, 0.15f, 0.2f);
 
         if (mainCam.GetComponent<RTSCameraController>() == null)

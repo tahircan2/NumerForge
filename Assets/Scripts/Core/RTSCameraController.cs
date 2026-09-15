@@ -10,11 +10,11 @@ public class RTSCameraController : MonoBehaviour
     [Header("Zoom")]
     public float zoomSpeed = 10f;
     public float minZoom = 5f;
-    public float maxZoom = 25f;
+    public float maxZoom = 45f;
 
     [Header("Bounds Clamp")]
-    public Vector2 minBounds = new Vector2(-15f, -15f);
-    public Vector2 maxBounds = new Vector2(15f, 15f);
+    public Vector2 minBounds = new Vector2(-25f, -25f);
+    public Vector2 maxBounds = new Vector2(25f, 25f);
 
     private Camera cam;
 
@@ -22,6 +22,7 @@ public class RTSCameraController : MonoBehaviour
     {
         cam = GetComponent<Camera>();
         if (cam == null) cam = Camera.main;
+        if (cam != null) cam.farClipPlane = 1000f;
     }
 
     private void Update()
