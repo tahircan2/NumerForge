@@ -1,0 +1,67 @@
+# .gitignore — İki Masa / CSE-377
+
+# ── Secrets ──────────────────────────────────────────────────────────────
+.env
+*.env
+!.env.example
+
+# ── Unity ─────────────────────────────────────────────────────────────────
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emory[Cc]aptures/
+*.pidb
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.unityproj
+*.booproj
+*.csproj
+*.sln
+*.pidb.meta
+*.pdb
+*.opendb
+*.VC.db
+*.DS_Store
+**/.DS_Store
+Thumbs.db
+crash.log
+*.stackdump
+
+# ── Python ────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+ENV/
+env/
+*.pth
+
+# ── RAG Index ─────────────────────────────────────────────────────────────
+ai/rag/index/
+
+# ── Evaluation Results ────────────────────────────────────────────────────
+evaluation/results.csv
+evaluation/logs/
+
+# ── IDE ───────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ── OS ────────────────────────────────────────────────────────────────────
+*.DS_Store
+Thumbs.db

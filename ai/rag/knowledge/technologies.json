@@ -1,0 +1,83 @@
+[
+  {
+    "id": "tech_age_i_v1",
+    "type": "age",
+    "version": 1,
+    "name": "Age I — Toplama Çağı",
+    "age": 1,
+    "prerequisites": [],
+    "cost": { "food": 0, "wood": 0, "gold": 0 },
+    "researchTime": 0,
+    "populationCap": 20,
+    "unlocksUnits": ["Worker", "Spearman", "Archer", "NumericAdept"],
+    "unlocksBuildings": ["TownCenter", "Barracks", "ArcheryRange", "Observatory", "Academy"],
+    "unlocksOperations": ["ADD", "SUBTRACT", "MEASURE"],
+    "description": "Starting age. Basic gathering and military. Population cap: 20."
+  },
+  {
+    "id": "tech_age_ii_v1",
+    "type": "age",
+    "version": 1,
+    "name": "Age II — Çarpım Çağı",
+    "age": 2,
+    "prerequisites": ["Academy"],
+    "cost": { "food": 400, "wood": 0, "gold": 200 },
+    "researchTime": 60,
+    "populationCap": 30,
+    "unlocksUnits": ["Cavalry", "Siege"],
+    "unlocksBuildings": ["Stable", "SiegeWorkshop"],
+    "unlocksOperations": ["MULTIPLY", "DIVIDE"],
+    "description": "Mid-game age. Unlocks Cavalry and Siege. Enables Stable and Siege Workshop construction. Population cap increases to 30. Requires Academy."
+  },
+  {
+    "id": "tech_age_iii_v1",
+    "type": "age",
+    "version": 1,
+    "name": "Age III — Türev Çağı",
+    "age": 3,
+    "prerequisites": ["Academy", "AgeII"],
+    "cost": { "food": 800, "wood": 0, "gold": 400 },
+    "researchTime": 90,
+    "populationCap": 40,
+    "unlocksUnits": [],
+    "unlocksBuildings": [],
+    "unlocksOperations": ["POWER", "DERIVATIVE"],
+    "description": "Late-game age. Unlocks POWER and DERIVATIVE operations (most powerful). Population cap increases to 40. DERIVATIVE resets enemy Value to 0 (derivative-inspired reset). Requires prior Age II."
+  },
+  {
+    "id": "tech_iron_spears_v1",
+    "type": "technology",
+    "version": 1,
+    "name": "Iron Spears",
+    "age": 1,
+    "prerequisites": ["Barracks"],
+    "cost": { "food": 100, "wood": 0, "gold": 50 },
+    "researchTime": 30,
+    "effect": "Spearman baseDamage +2",
+    "description": "Upgrades Spearman attack. Available from Age I at Academy."
+  },
+  {
+    "id": "tech_composite_bow_v1",
+    "type": "technology",
+    "version": 1,
+    "name": "Composite Bow",
+    "age": 1,
+    "prerequisites": ["ArcheryRange"],
+    "cost": { "food": 100, "wood": 0, "gold": 75 },
+    "researchTime": 30,
+    "effect": "Archer attackRange +1.5",
+    "description": "Increases Archer range. Available from Age I at Academy."
+  },
+  {
+    "id": "tech_essence_focus_v1",
+    "type": "technology",
+    "version": 1,
+    "name": "Essence Focus",
+    "age": 2,
+    "prerequisites": ["Observatory", "AgeII"],
+    "cost": { "food": 0, "wood": 0, "gold": 150 },
+    "researchTime": 40,
+    "effect": "NumberEssence passive generation rate +50%",
+    "description": "Accelerates Number Essence production from Observatory. Useful for heavy operation users. Requires Age II."
+  }
+]

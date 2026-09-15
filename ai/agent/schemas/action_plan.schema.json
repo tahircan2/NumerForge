@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iki-masa/schemas/action_plan.schema.json",
+  "title": "RTSActionPlan",
+  "description": "İki Masa — AI Strategic Commander ActionPlan schema. See Section 60 of CSE377_Iki_Masa_MASTER_v1_2.md.",
+  "type": "object",
+  "required": ["summary", "confidence", "snapshot_version", "actions"],
+  "additionalProperties": false,
+  "properties": {
+    "summary": {
+      "type": "string",
+      "maxLength": 400,
+      "description": "Human-readable plan summary shown in Approval UI."
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Model self-assessment [0,1]. NOT gameplay legality. See Section 64.3 and Section 102."
+    },
+    "snapshot_version": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Informational metadata only. Version mismatch alone is NOT a STALE_PLAN reject — see Section 61.2."
+    },
+    "actions": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 8,
+      "description": "Ordered list of game actions. Atomic: all-or-nothing execution (Section 64.2).",
+      "items": {
+        "type": "object",
+        "required": ["action_type", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": ["TRAIN_UNIT", "BUILD", "MOVE_GROUP", "RESEARCH", "CAST_OPERATION"],
+            "description": "MVP allowed action types (Section 58). HOLD_POSITION is NOT in MVP."
+          },
+          "unit_type": {
+            "type": "string",
+            "maxLength": 64,
+            "enum": ["Worker", "Spearman", "Archer", "Cavalry", "Siege", "NumericAdept"],
+            "description": "Unit type for TRAIN_UNIT."
+          },
+          "building_type": {
+            "type": "string",
+            "maxLength": 64,
+            "enum": ["TownCenter", "Barracks", "ArcheryRange", "Stable", "SiegeWorkshop", "Observatory", "Academy"],
+            "description": "Building type for BUILD."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Unit count for TRAIN_UNIT."
+          },
+          "building_id": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Optional production building override for TRAIN_UNIT (Section 59). If omitted, Unity auto-selects shortest queue."
+          },
+          "unit_ids": {
+            "type": "array",
+            "items": { "type": "string", "maxLength": 64 },
+            "minItems": 1,
+            "maxItems": 40,
+            "description": "Explicit unit IDs for MOVE_GROUP. Must all belong to the requesting player (Section 59)."
+          },
+          "target_tile": {
+            "type": "object",
+            "required": ["x", "y"],
+            "additionalProperties": false,
+            "description": "Grid coordinates for BUILD placement. Required for BUILD (Section 59). Must be inside owned build region.",
+            "properties": {
+              "x": { "type": "integer", "minimum": 0, "maximum": 27 },
+              "y": { "type": "integer", "minimum": 0, "maximum": 27 }
+            }
+          },
+          "target_unit_id": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Target unit ID for CAST_OPERATION."
+          },
+          "target_zone": {
+            "type": "string",
+            "maxLength": 64,
+            "enum": ["NorthGate", "CentralForest", "SouthMine", "ContestCenter", "PlayerABase", "PlayerBBase"],
+            "description": "Named semantic zone for MOVE_GROUP. AI cannot target unexplored coordinates (Section 59)."
+          },
+          "target_position": {
+            "type": "object",
+            "required": ["x", "y"],
+            "additionalProperties": false,
+            "description": "Grid position alternative for MOVE_GROUP.",
+            "properties": {
+              "x": { "type": "integer", "minimum": 0, "maximum": 27 },
+              "y": { "type": "integer", "minimum": 0, "maximum": 27 }
+            }
+          },
+          "technology_id": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Technology or age ID for RESEARCH."
+          },
+          "operation_type": {
+            "type": "string",
+            "enum": ["ADD", "SUBTRACT", "MULTIPLY", "DIVIDE", "DERIVATIVE", "POWER", "MEASURE"],
+            "description": "Math operation type for CAST_OPERATION (Section 29)."
+          },
+          "operation_value": {
+            "type": "integer",
+            "description": "Parameter N for the operation. Range depends on operation_type (Section 30). DERIVATIVE and MEASURE must NOT include this field."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 250,
+            "description": "Human-readable justification shown in Approval UI."
+          }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "action_type": { "const": "TRAIN_UNIT" } }, "required": ["action_type"] },
+            "then": { "required": ["unit_type", "count"] }
+          },
+          {
+            "if": { "properties": { "action_type": { "const": "BUILD" } }, "required": ["action_type"] },
+            "then": { "required": ["building_type", "target_tile"] }
+          },
+          {
+            "if": { "properties": { "action_type": { "const": "MOVE_GROUP" } }, "required": ["action_type"] },
+            "then": {
+              "required": ["unit_ids"],
+              "anyOf": [
+                { "required": ["target_zone"] },
+                { "required": ["target_position"] }
+              ]
+            }
+          },
+          {
+            "if": { "properties": { "action_type": { "const": "RESEARCH" } }, "required": ["action_type"] },
+            "then": { "required": ["technology_id"] }
+          },
+          {
+            "if": { "properties": { "action_type": { "const": "CAST_OPERATION" } }, "required": ["action_type"] },
+            "then": { "required": ["operation_type"] }
+          },
+          {
+            "if": {
+              "properties": {
+                "action_type": { "const": "CAST_OPERATION" },
+                "operation_type": { "enum": ["ADD", "SUBTRACT"] }
+              },
+              "required": ["action_type", "operation_type"]
+            },
+            "then": {
+              "required": ["target_unit_id", "operation_value"],
+              "properties": { "operation_value": { "minimum": 1, "maximum": 3 } }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action_type": { "const": "CAST_OPERATION" },
+                "operation_type": { "enum": ["MULTIPLY", "DIVIDE"] }
+              },
+              "required": ["action_type", "operation_type"]
+            },
+            "then": {
+              "required": ["target_unit_id", "operation_value"],
+              "properties": { "operation_value": { "minimum": 2, "maximum": 3 } }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action_type": { "const": "CAST_OPERATION" },
+                "operation_type": { "const": "POWER" }
+              },
+              "required": ["action_type", "operation_type"]
+            },
+            "then": {
+              "required": ["target_unit_id", "operation_value"],
+              "properties": { "operation_value": { "const": 2 } }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action_type": { "const": "CAST_OPERATION" },
+                "operation_type": { "enum": ["DERIVATIVE", "MEASURE"] }
+              },
+              "required": ["action_type", "operation_type"]
+            },
+            "then": {
+              "required": ["target_unit_id"],
+              "not": { "required": ["operation_value"] }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

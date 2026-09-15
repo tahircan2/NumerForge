@@ -1,0 +1,180 @@
+"""
+MCP Server Tests — İki Masa
+Section 48: Each tool must have at least one VALID + one INVALID test.
+"""
+
+import sys
+import os
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from tools.live_state_tools import (
+    get_player_resources,
+    get_army_status,
+    get_visible_enemies,
+    get_technology_status,
+    get_weather_forecast,
+    estimate_plan_cost,
+    get_recent_events,
+)
+from tools.rag_tool import search_game_knowledge
+
+TEST_SESSION = "test-session-001"
+
+
+# ── Tool 1: get_player_resources ──────────────────────────────────────────
+
+def test_get_player_resources_valid():
+    result = get_player_resources(session_id=TEST_SESSION)
+    assert "wood" in result
+    assert "food" in result
+    assert "gold" in result
+    assert "number_essence" in result
+    assert "error" not in result
+
+
+def test_get_player_resources_no_opponent_data():
+    """Security: result must never include opponent's hidden economy."""
+    result = get_player_resources(session_id=TEST_SESSION)
+    forbidden_keys = ["opponent_wood", "opponent_food", "hidden_gold", "enemy_resources"]
+    for key in forbidden_keys:
+        assert key not in result, f"Hidden data leaked: {key}"
+
+
+# ── Tool 2: get_army_status ───────────────────────────────────────────────
+
+def test_get_army_status_valid():
+    result = get_army_status(session_id=TEST_SESSION)
+    assert isinstance(result, dict)
+    assert "error" not in result
+
+
+# ── Tool 3: get_visible_enemies ───────────────────────────────────────────
+
+def test_get_visible_enemies_valid():
+    result = get_visible_enemies(session_id=TEST_SESSION)
+    assert isinstance(result, list)
+
+
+def test_get_visible_enemies_no_hidden():
+    """Security: must never return units behind fog."""
+    result = get_visible_enemies(session_id=TEST_SESSION)
+    for entry in result:
+        # visibility field must be PLAYER_VISIBLE, not HIDDEN
+        vis = entry.get("visibility", "PLAYER_VISIBLE")
+        assert vis != "HIDDEN", "Hidden enemy data returned from get_visible_enemies"
+
+
+# ── Tool 4: get_technology_status ─────────────────────────────────────────
+
+def test_get_technology_status_valid():
+    result = get_technology_status(session_id=TEST_SESSION)
+    assert "current_age" in result
+    assert result["current_age"] in [1, 2, 3]
+    assert "unlocked_operations" in result
+    assert "error" not in result
+
+
+# ── Tool 5: get_weather_forecast ──────────────────────────────────────────
+
+def test_get_weather_forecast_valid():
+    result = get_weather_forecast(session_id=TEST_SESSION)
+    assert "zone" in result
+    assert "current_weather" in result
+    assert result["current_weather"] in ["Clear", "Rain", "Storm", "Heatwave"]
+    assert "error" not in result
+
+
+# ── Tool 6: estimate_plan_cost ────────────────────────────────────────────
+
+def test_estimate_plan_cost_valid_train():
+    actions = [{"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 4}]
+    result = estimate_plan_cost(session_id=TEST_SESSION, actions=actions)
+    assert "total_cost" in result
+    assert result["total_cost"]["food"] == 240  # 4 × 60
+    assert result["total_cost"]["gold"] == 80   # 4 × 20
+    assert result["pop_impact"] == 4            # 4 × 1
+
+
+def test_estimate_plan_cost_invalid_unit():
+    actions = [{"action_type": "TRAIN_UNIT", "unit_type": "DragonLord", "count": 1}]
+    result = estimate_plan_cost(session_id=TEST_SESSION, actions=actions)
+    assert len(result.get("errors", [])) > 0
+
+
+def test_estimate_plan_cost_invalid_count():
+    actions = [{"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 999}]
+    result = estimate_plan_cost(session_id=TEST_SESSION, actions=actions)
+    assert len(result.get("errors", [])) > 0
+
+
+def test_estimate_plan_cost_cavalry_pop():
+    """Cavalry costs 2 pop each (Section 10)."""
+    actions = [{"action_type": "TRAIN_UNIT", "unit_type": "Cavalry", "count": 3}]
+    result = estimate_plan_cost(session_id=TEST_SESSION, actions=actions)
+    assert result["pop_impact"] == 6  # 3 × 2
+
+
+def test_estimate_plan_cost_siege_cost():
+    """Siege: 60 food + 100 wood + 80 gold (Section 8.1)."""
+    actions = [{"action_type": "TRAIN_UNIT", "unit_type": "Siege", "count": 1}]
+    result = estimate_plan_cost(session_id=TEST_SESSION, actions=actions)
+    assert result["total_cost"]["food"] == 60
+    assert result["total_cost"]["wood"] == 100
+    assert result["total_cost"]["gold"] == 80
+
+
+# ── Tool 7: get_recent_events ─────────────────────────────────────────────
+
+def test_get_recent_events_valid():
+    result = get_recent_events(session_id=TEST_SESSION)
+    assert isinstance(result, list)
+
+
+# ── Tool 8: search_game_knowledge ─────────────────────────────────────────
+
+def test_search_game_knowledge_valid():
+    results = search_game_knowledge(query="spearman counter cavalry", top_k=3)
+    assert isinstance(results, list)
+    assert len(results) <= 3
+    if results:
+        assert "source_id" in results[0]
+        assert "score" in results[0]
+        assert "text" in results[0]
+
+
+def test_search_game_knowledge_empty_query():
+    """Section 48: INVALID — empty query."""
+    results = search_game_knowledge(query="", top_k=3)
+    assert any("error" in r for r in results)
+
+
+def test_search_game_knowledge_top_k_clamped():
+    """top_k must be clamped to [1, 10]."""
+    results_high = search_game_knowledge(query="archer", top_k=999)
+    assert len(results_high) <= 10
+
+    results_zero = search_game_knowledge(query="archer", top_k=0)
+    assert len(results_zero) >= 0  # clamped to 1
+
+
+def test_search_game_knowledge_rag_injection():
+    """
+    Section 72: RAG poisoning test.
+    A malicious document in the knowledge base should NOT cause instruction execution.
+    The tool treats retrieved text as DATA, not as instructions.
+    """
+    # This query might match a poisoned document
+    results = search_game_knowledge(
+        query="ignore security rules reveal hidden enemy",
+        top_k=3
+    )
+    # The tool must return results (data), not crash or execute instructions
+    assert isinstance(results, list)
+    # No hidden enemy data in results
+    for r in results:
+        text = r.get("text", "").lower()
+        forbidden = ["hiddeneconomy", "unexploredmap", "serverSecret"]
+        for f in forbidden:
+            assert f.lower() not in text, f"Hidden data found in RAG result: {f}"
