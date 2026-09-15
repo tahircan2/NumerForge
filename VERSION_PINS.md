@@ -8,7 +8,7 @@
 
 | Tool | Target | Verified (fill in) |
 |------|--------|--------------------|
-| Unity | 6.x LTS | ⬜ |
+| Unity | 6000.6.0f1 (Unity 6) | ✅ confirmed |
 | Photon Fusion | 2.x (latest stable) | ⬜ |
 | Photon SDK install method | Package Manager / manual | ⬜ |
 
