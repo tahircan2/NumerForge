@@ -1,108 +1,103 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
-using RTS.Core;
-using RTS.Buildings;
 
-namespace RTS.UI
+public class RTSUIManager : MonoBehaviour
 {
-    public class RTSUIManager : MonoBehaviour
+    [Header("Resource Display")]
+    public TMP_Text foodText;
+    public TMP_Text woodText;
+    public TMP_Text goldText;
+    public TMP_Text popText;
+
+    [Header("Selection Info")]
+    public TMP_Text selectionInfoText;
+
+    [Header("Building Training Buttons")]
+    public Button trainWorkerBtn;
+    public Button trainSpearmanBtn;
+    public Button trainArcherBtn;
+
+    [Header("Selected Building Target References")]
+    public TownCenter activeTownCenter;
+    public Barracks activeBarracks;
+    public ArcheryRange activeArcheryRange;
+
+    private void Start()
     {
-        [Header("Resource Display")]
-        public TMP_Text foodText;
-        public TMP_Text woodText;
-        public TMP_Text goldText;
-        public TMP_Text popText;
-
-        [Header("Selection Info")]
-        public TMP_Text selectionInfoText;
-
-        [Header("Building Training Buttons")]
-        public Button trainWorkerBtn;
-        public Button trainSpearmanBtn;
-        public Button trainArcherBtn;
-
-        [Header("Selected Building Target References")]
-        public TownCenter activeTownCenter;
-        public Barracks activeBarracks;
-        public ArcheryRange activeArcheryRange;
-
-        private void Start()
+        if (PlayerEconomy.Instance != null)
         {
-            if (PlayerEconomy.Instance != null)
-            {
-                PlayerEconomy.Instance.OnResourcesChanged += UpdateResourceUI;
-                UpdateResourceUI();
-            }
-
-            if (trainWorkerBtn != null) trainWorkerBtn.onClick.AddListener(OnTrainWorkerClicked);
-            if (trainSpearmanBtn != null) trainSpearmanBtn.onClick.AddListener(OnTrainSpearmanClicked);
-            if (trainArcherBtn != null) trainArcherBtn.onClick.AddListener(OnTrainArcherClicked);
+            PlayerEconomy.Instance.OnResourcesChanged += UpdateResourceUI;
+            UpdateResourceUI();
         }
 
-        private void Update()
+        if (trainWorkerBtn != null) trainWorkerBtn.onClick.AddListener(OnTrainWorkerClicked);
+        if (trainSpearmanBtn != null) trainSpearmanBtn.onClick.AddListener(OnTrainSpearmanClicked);
+        if (trainArcherBtn != null) trainArcherBtn.onClick.AddListener(OnTrainArcherClicked);
+    }
+
+    private void Update()
+    {
+        UpdateSelectionUI();
+    }
+
+    private void UpdateResourceUI()
+    {
+        if (PlayerEconomy.Instance == null) return;
+
+        if (foodText != null) foodText.text = $"Food: {PlayerEconomy.Instance.food}";
+        if (woodText != null) woodText.text = $"Wood: {PlayerEconomy.Instance.wood}";
+        if (goldText != null) goldText.text = $"Gold: {PlayerEconomy.Instance.gold}";
+        if (popText != null) popText.text = $"Pop: {PlayerEconomy.Instance.currentPopulation}/{PlayerEconomy.Instance.maxPopulation}";
+    }
+
+    private void UpdateSelectionUI()
+    {
+        if (selectionInfoText == null) return;
+
+        int count = SelectionManager.Instance != null ? SelectionManager.Instance.SelectedUnits.Count : 0;
+        if (count == 0)
         {
-            UpdateSelectionUI();
+            selectionInfoText.text = "No units selected";
         }
-
-        private void UpdateResourceUI()
+        else if (count == 1)
         {
-            if (PlayerEconomy.Instance == null) return;
-
-            if (foodText != null) foodText.text = $"Food: {PlayerEconomy.Instance.food}";
-            if (woodText != null) woodText.text = $"Wood: {PlayerEconomy.Instance.wood}";
-            if (goldText != null) goldText.text = $"Gold: {PlayerEconomy.Instance.gold}";
-            if (popText != null) popText.text = $"Pop: {PlayerEconomy.Instance.currentPopulation}/{PlayerEconomy.Instance.maxPopulation}";
+            var u = SelectionManager.Instance.SelectedUnits[0];
+            selectionInfoText.text = $"{u.unitType} (HP: {u.currentHealth}/{u.maxHealth})";
         }
-
-        private void UpdateSelectionUI()
+        else
         {
-            if (selectionInfoText == null) return;
-
-            int count = SelectionManager.Instance != null ? SelectionManager.Instance.SelectedUnits.Count : 0;
-            if (count == 0)
-            {
-                selectionInfoText.text = "No units selected";
-            }
-            else if (count == 1)
-            {
-                var u = SelectionManager.Instance.SelectedUnits[0];
-                selectionInfoText.text = $"{u.unitType} (HP: {u.currentHealth}/{u.maxHealth})";
-            }
-            else
-            {
-                selectionInfoText.text = $"{count} units selected";
-            }
+            selectionInfoText.text = $"{count} units selected";
         }
+    }
 
-        private void OnTrainWorkerClicked()
+    private void OnTrainWorkerClicked()
+    {
+        if (activeTownCenter == null) activeTownCenter = Object.FindAnyObjectByType<TownCenter>();
+        if (activeTownCenter != null)
         {
-            if (activeTownCenter == null) activeTownCenter = FindObjectOfType<TownCenter>();
-            if (activeTownCenter != null)
-            {
-                bool success = activeTownCenter.TrainWorker();
-                Debug.Log($"[UI] Train Worker: {(success ? "Queued" : "Failed (Not enough resources or pop cap)")}");
-            }
+            bool success = activeTownCenter.TrainWorker();
+            Debug.Log($"[UI] Train Worker: {(success ? "Queued" : "Failed (Not enough resources or pop cap)")}");
         }
+    }
 
-        private void OnTrainSpearmanClicked()
+    private void OnTrainSpearmanClicked()
+    {
+        if (activeBarracks == null) activeBarracks = Object.FindAnyObjectByType<Barracks>();
+        if (activeBarracks != null)
         {
-            if (activeBarracks == null) activeBarracks = FindObjectOfType<Barracks>();
-            if (activeBarracks != null)
-            {
-                bool success = activeBarracks.TrainSpearman();
-                Debug.Log($"[UI] Train Spearman: {(success ? "Queued" : "Failed")}");
-            }
+            bool success = activeBarracks.TrainSpearman();
+            Debug.Log($"[UI] Train Spearman: {(success ? "Queued" : "Failed")}");
         }
+    }
 
-        private void OnTrainArcherClicked()
+    private void OnTrainArcherClicked()
+    {
+        if (activeArcheryRange == null) activeArcheryRange = Object.FindAnyObjectByType<ArcheryRange>();
+        if (activeArcheryRange != null)
         {
-            if (activeArcheryRange == null) activeArcheryRange = FindObjectOfType<ArcheryRange>();
-            if (activeArcheryRange != null)
-            {
-                bool success = activeArcheryRange.TrainArcher();
-                Debug.Log($"[UI] Train Archer: {(success ? "Queued" : "Failed")}");
-            }
+            bool success = activeArcheryRange.TrainArcher();
+            Debug.Log($"[UI] Train Archer: {(success ? "Queued" : "Failed")}");
         }
     }
 }
