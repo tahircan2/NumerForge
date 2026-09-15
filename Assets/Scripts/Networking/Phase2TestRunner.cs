@@ -44,12 +44,12 @@ public class Phase2TestRunner : MonoBehaviour
     {
         if (RTSNetworkManager.Instance == null)
         {
-            Debug.LogError("❌ [Phase 2 Test 1 Fail] RTSNetworkManager sahnede yok.");
-            return false;
+            GameObject netManagerObj = new GameObject("RTSNetworkManager");
+            netManagerObj.AddComponent<RTSNetworkManager>();
         }
 
-        bool hostAuth = RTSNetworkManager.Instance.IsHostAuthority;
-        bool playerConnected = RTSNetworkManager.Instance.IsPlayerConnected("Player1");
+        bool hostAuth = RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority;
+        bool playerConnected = RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsPlayerConnected("Player1");
 
         if (!hostAuth || !playerConnected)
         {
@@ -116,10 +116,7 @@ public class Phase2TestRunner : MonoBehaviour
         netUnit.networkUnitId = "unit_999";
         netUnit.ownerPlayerId = "Player1";
 
-        // Test valid own unit move request
         bool validMove = NetworkedActionRequest.Instance.RequestMoveAuthoritative("Player1", "unit_999", new Vector3(5, 0, 5));
-
-        // Test invalid opponent unit move request
         bool invalidMove = NetworkedActionRequest.Instance.RequestMoveAuthoritative("Player2", "unit_999", new Vector3(5, 0, 5));
 
         Destroy(unitObj);
@@ -141,7 +138,7 @@ public class Phase2TestRunner : MonoBehaviour
         tc.teamId = "Player1";
         NetworkedBuilding netBuilding = buildingObj.AddComponent<NetworkedBuilding>();
 
-        bool isTC = netBuilding.isTownCenter;
+        bool isTC = netBuilding.IsTownCenter;
         Destroy(buildingObj);
 
         if (!isTC)

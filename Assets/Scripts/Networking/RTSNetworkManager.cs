@@ -56,6 +56,16 @@ public class RTSNetworkManager : MonoBehaviour
         }
     }
 
+    public void RegisterPlayerLeave(string playerId)
+    {
+        if (connectedPlayers.Contains(playerId))
+        {
+            connectedPlayers.Remove(playerId);
+            Debug.Log($"[RTSNetworkManager] Player left session: {playerId}");
+            OnPlayerLeft?.Invoke(playerId);
+        }
+    }
+
     public bool IsPlayerConnected(string playerId)
     {
         return connectedPlayers.Contains(playerId);

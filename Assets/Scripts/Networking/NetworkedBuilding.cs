@@ -9,9 +9,10 @@ public class NetworkedBuilding : MonoBehaviour
     [Header("Networked State")]
     public int syncedHealth;
     public int syncedMaxHealth = 500;
-    public bool isTownCenter = false;
 
     private Building baseBuilding;
+
+    public bool IsTownCenter => (baseBuilding != null ? baseBuilding is TownCenter : false);
 
     private void Awake()
     {
@@ -24,12 +25,12 @@ public class NetworkedBuilding : MonoBehaviour
 
     private void Start()
     {
+        if (baseBuilding == null) baseBuilding = GetComponent<Building>();
         if (baseBuilding != null)
         {
             syncedHealth = baseBuilding.currentHealth;
             syncedMaxHealth = baseBuilding.maxHealth;
             ownerPlayerId = baseBuilding.teamId;
-            isTownCenter = baseBuilding is TownCenter;
             baseBuilding.OnBuildingDestroyed += OnBuildingDestroyedHost;
         }
     }
@@ -39,7 +40,7 @@ public class NetworkedBuilding : MonoBehaviour
         if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority)
         {
             Debug.Log($"[NetworkedBuilding] Host confirmed destruction of {b.buildingType} for {ownerPlayerId}");
-            if (isTownCenter && GameManager.Instance != null)
+            if (IsTownCenter && GameManager.Instance != null)
             {
                 string winner = ownerPlayerId == "Player1" ? "Player2" : "Player1";
                 GameManager.Instance.EndGame(winner);
