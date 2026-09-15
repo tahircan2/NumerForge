@@ -5,7 +5,7 @@ public class SelectionManager : MonoBehaviour
 {
     public static SelectionManager Instance { get; private set; }
 
-    public LayerMask clickableLayers;
+    public LayerMask clickableLayers = ~0;
     public string playerTeam = "Player1";
 
     private List<Unit> selectedUnits = new List<Unit>();
@@ -22,6 +22,7 @@ public class SelectionManager : MonoBehaviour
             return;
         }
         Instance = this;
+        if (clickableLayers == 0) clickableLayers = ~0;
     }
 
     private void Update()
