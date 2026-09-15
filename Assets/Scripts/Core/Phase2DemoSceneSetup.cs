@@ -119,6 +119,38 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         }
     }
 
+    private TMP_FontAsset GetDefaultTMPFont()
+    {
+        TMP_FontAsset font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+        if (font == null)
+        {
+            TMP_FontAsset[] fonts = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
+            if (fonts != null && fonts.Length > 0) font = fonts[0];
+        }
+        return font;
+    }
+
+    private TextMeshProUGUI CreateTextElement(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, int fontSize, Color color, string defaultText)
+    {
+        GameObject obj = new GameObject(name);
+        obj.transform.SetParent(parent.transform, false);
+
+        RectTransform rt = obj.AddComponent<RectTransform>();
+        rt.anchorMin = anchorMin;
+        rt.anchorMax = anchorMax;
+        rt.offsetMin = offsetMin;
+        rt.offsetMax = offsetMax;
+
+        TextMeshProUGUI tmp = obj.AddComponent<TextMeshProUGUI>();
+        TMP_FontAsset font = GetDefaultTMPFont();
+        if (font != null) tmp.font = font;
+        tmp.fontSize = fontSize;
+        tmp.color = color;
+        tmp.text = defaultText;
+        tmp.alignment = TextAlignmentOptions.MidlineLeft;
+        return tmp;
+    }
+
     private void SetupUI()
     {
         if (FindAnyObjectByType<RTSUIManager>() != null) return;
@@ -126,24 +158,52 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         GameObject canvasObj = new GameObject("RTS_Canvas");
         Canvas canvas = canvasObj.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvasObj.AddComponent<CanvasScaler>();
+        CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920, 1080);
         canvasObj.AddComponent<GraphicRaycaster>();
 
-        // Text HUD Panel
-        GameObject hudTextObj = new GameObject("HUD_Text");
-        hudTextObj.transform.SetParent(canvasObj.transform, false);
+        // 1. Top HUD Background Panel
+        GameObject topPanel = new GameObject("TopHUD_Panel");
+        topPanel.transform.SetParent(canvasObj.transform, false);
 
-        RectTransform rt = hudTextObj.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.02f, 0.92f);
-        rt.anchorMax = new Vector2(0.5f, 0.98f);
+        RectTransform panelRT = topPanel.AddComponent<RectTransform>();
+        panelRT.anchorMin = new Vector2(0.01f, 0.92f);
+        panelRT.anchorMax = new Vector2(0.45f, 0.98f);
+        panelRT.offsetMin = Vector2.zero;
+        panelRT.offsetMax = Vector2.zero;
 
-        TextMeshProUGUI hudText = hudTextObj.AddComponent<TextMeshProUGUI>();
-        hudText.fontSize = 20;
-        hudText.color = Color.white;
-        hudText.text = "CSE377 RTS — Food: 200 | Wood: 200 | Gold: 100 | Pop: 0/20";
+        Image panelImg = topPanel.AddComponent<Image>();
+        panelImg.color = new Color(0.08f, 0.08f, 0.12f, 0.85f); // Dark translucent panel
 
+        // 2. Resource & Pop Text Fields inside Top Panel
+        TextMeshProUGUI foodT = CreateTextElement(topPanel, "FoodText", new Vector2(0.02f, 0.1f), new Vector2(0.24f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(0.4f, 1f, 0.4f), "Food: 200");
+        TextMeshProUGUI woodT = CreateTextElement(topPanel, "WoodText", new Vector2(0.26f, 0.1f), new Vector2(0.48f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(0.8f, 0.6f, 0.3f), "Wood: 200");
+        TextMeshProUGUI goldT = CreateTextElement(topPanel, "GoldText", new Vector2(0.50f, 0.1f), new Vector2(0.72f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(1f, 0.85f, 0.2f), "Gold: 100");
+        TextMeshProUGUI popT = CreateTextElement(topPanel, "PopText", new Vector2(0.74f, 0.1f), new Vector2(0.98f, 0.9f), Vector2.zero, Vector2.zero, 18, Color.cyan, "Pop: 0/20");
+
+        // 3. Bottom Selection Info Panel
+        GameObject btmPanel = new GameObject("BottomSelection_Panel");
+        btmPanel.transform.SetParent(canvasObj.transform, false);
+
+        RectTransform btmRT = btmPanel.AddComponent<RectTransform>();
+        btmRT.anchorMin = new Vector2(0.01f, 0.02f);
+        btmRT.anchorMax = new Vector2(0.35f, 0.12f);
+        btmRT.offsetMin = Vector2.zero;
+        btmRT.offsetMax = Vector2.zero;
+
+        Image btmImg = btmPanel.AddComponent<Image>();
+        btmImg.color = new Color(0.08f, 0.08f, 0.12f, 0.85f);
+
+        TextMeshProUGUI selInfoT = CreateTextElement(btmPanel, "SelectionInfoText", new Vector2(0.05f, 0.1f), new Vector2(0.95f, 0.9f), Vector2.zero, Vector2.zero, 16, Color.white, "No units selected");
+
+        // 4. Attach & Wire RTSUIManager
         RTSUIManager uiMgr = canvasObj.AddComponent<RTSUIManager>();
-        uiMgr.foodText = hudText;
+        uiMgr.foodText = foodT;
+        uiMgr.woodText = woodT;
+        uiMgr.goldText = goldT;
+        uiMgr.popText = popT;
+        uiMgr.selectionInfoText = selInfoT;
     }
 
     private void SpawnDemoEntities()
