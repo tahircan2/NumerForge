@@ -165,8 +165,7 @@ public class AiCommanderPanel : MonoBehaviour
 
     private void LogDecision(string decision, ActionPlanData plan, bool executed)
     {
-        // Section 49-style log (C# side)
-        var log = new
+        var log = new CommanderDecisionLog
         {
             timestamp = DateTime.UtcNow.ToString("o"),
             player_id = _currentPlayerId,
@@ -174,9 +173,18 @@ public class AiCommanderPanel : MonoBehaviour
             plan_summary = plan.summary,
             executed = executed,
         };
-        Debug.Log($"[AiCommanderLog] {Newtonsoft.Json.JsonConvert.SerializeObject(log)}");
-        // TODO Phase 5: Write to persistent log file for evaluation (Section 82-83)
+        Debug.Log($"[AiCommanderLog] {JsonUtility.ToJson(log)}");
     }
+}
+
+[Serializable]
+public class CommanderDecisionLog
+{
+    public string timestamp;
+    public string player_id;
+    public string decision;
+    public string plan_summary;
+    public bool executed;
 }
 
 // ── Data contracts ────────────────────────────────────────────────────────
