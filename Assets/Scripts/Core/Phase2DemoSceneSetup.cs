@@ -142,7 +142,16 @@ public class Phase2DemoSceneSetup : MonoBehaviour
 
     private void SetupUI()
     {
-        if (FindAnyObjectByType<RTSUIManager>() != null) return;
+        RTSUIManager existingUI = FindAnyObjectByType<RTSUIManager>();
+        if (existingUI != null)
+        {
+            Destroy(existingUI.gameObject);
+        }
+        GameObject existingCanvas = GameObject.Find("RTS_Canvas");
+        if (existingCanvas != null)
+        {
+            Destroy(existingCanvas);
+        }
 
         GameObject canvasObj = new GameObject("RTS_Canvas");
         Canvas canvas = canvasObj.AddComponent<Canvas>();
