@@ -5,13 +5,13 @@ using TMPro;
 public class RTSUIManager : MonoBehaviour
 {
     [Header("Resource Display")]
-    public TMP_Text foodText;
-    public TMP_Text woodText;
-    public TMP_Text goldText;
-    public TMP_Text popText;
+    public Text foodText;
+    public Text woodText;
+    public Text goldText;
+    public Text popText;
 
     [Header("Selection Info")]
-    public TMP_Text selectionInfoText;
+    public Text selectionInfoText;
 
     [Header("Building Training Buttons")]
     public Button trainWorkerBtn;

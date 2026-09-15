@@ -119,18 +119,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         }
     }
 
-    private TMP_FontAsset GetDefaultTMPFont()
-    {
-        TMP_FontAsset font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
-        if (font == null)
-        {
-            TMP_FontAsset[] fonts = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
-            if (fonts != null && fonts.Length > 0) font = fonts[0];
-        }
-        return font;
-    }
-
-    private TextMeshProUGUI CreateTextElement(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, int fontSize, Color color, string defaultText)
+    private Text CreateTextElement(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, int fontSize, Color color, string defaultText)
     {
         GameObject obj = new GameObject(name);
         obj.transform.SetParent(parent.transform, false);
@@ -141,14 +130,14 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         rt.offsetMin = offsetMin;
         rt.offsetMax = offsetMax;
 
-        TextMeshProUGUI tmp = obj.AddComponent<TextMeshProUGUI>();
-        TMP_FontAsset font = GetDefaultTMPFont();
-        if (font != null) tmp.font = font;
-        tmp.fontSize = fontSize;
-        tmp.color = color;
-        tmp.text = defaultText;
-        tmp.alignment = TextAlignmentOptions.MidlineLeft;
-        return tmp;
+        Text txt = obj.AddComponent<Text>();
+        txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (txt.font == null) txt.font = Font.CreateDynamicFontFromOSFont("Arial", fontSize);
+        txt.fontSize = fontSize;
+        txt.color = color;
+        txt.text = defaultText;
+        txt.alignment = TextAnchor.MiddleLeft;
+        return txt;
     }
 
     private void SetupUI()
@@ -177,10 +166,10 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         panelImg.color = new Color(0.08f, 0.08f, 0.12f, 0.85f); // Dark translucent panel
 
         // 2. Resource & Pop Text Fields inside Top Panel
-        TextMeshProUGUI foodT = CreateTextElement(topPanel, "FoodText", new Vector2(0.02f, 0.1f), new Vector2(0.24f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(0.4f, 1f, 0.4f), "Food: 200");
-        TextMeshProUGUI woodT = CreateTextElement(topPanel, "WoodText", new Vector2(0.26f, 0.1f), new Vector2(0.48f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(0.8f, 0.6f, 0.3f), "Wood: 200");
-        TextMeshProUGUI goldT = CreateTextElement(topPanel, "GoldText", new Vector2(0.50f, 0.1f), new Vector2(0.72f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(1f, 0.85f, 0.2f), "Gold: 100");
-        TextMeshProUGUI popT = CreateTextElement(topPanel, "PopText", new Vector2(0.74f, 0.1f), new Vector2(0.98f, 0.9f), Vector2.zero, Vector2.zero, 18, Color.cyan, "Pop: 0/20");
+        Text foodT = CreateTextElement(topPanel, "FoodText", new Vector2(0.02f, 0.1f), new Vector2(0.24f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(0.4f, 1f, 0.4f), "Food: 200");
+        Text woodT = CreateTextElement(topPanel, "WoodText", new Vector2(0.26f, 0.1f), new Vector2(0.48f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(0.8f, 0.6f, 0.3f), "Wood: 200");
+        Text goldT = CreateTextElement(topPanel, "GoldText", new Vector2(0.50f, 0.1f), new Vector2(0.72f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(1f, 0.85f, 0.2f), "Gold: 100");
+        Text popT = CreateTextElement(topPanel, "PopText", new Vector2(0.74f, 0.1f), new Vector2(0.98f, 0.9f), Vector2.zero, Vector2.zero, 18, Color.cyan, "Pop: 0/20");
 
         // 3. Bottom Selection Info Panel
         GameObject btmPanel = new GameObject("BottomSelection_Panel");
@@ -195,7 +184,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         Image btmImg = btmPanel.AddComponent<Image>();
         btmImg.color = new Color(0.08f, 0.08f, 0.12f, 0.85f);
 
-        TextMeshProUGUI selInfoT = CreateTextElement(btmPanel, "SelectionInfoText", new Vector2(0.05f, 0.1f), new Vector2(0.95f, 0.9f), Vector2.zero, Vector2.zero, 16, Color.white, "No units selected");
+        Text selInfoT = CreateTextElement(btmPanel, "SelectionInfoText", new Vector2(0.05f, 0.1f), new Vector2(0.95f, 0.9f), Vector2.zero, Vector2.zero, 16, Color.white, "No units selected");
 
         // 4. Attach & Wire RTSUIManager
         RTSUIManager uiMgr = canvasObj.AddComponent<RTSUIManager>();
