@@ -12,17 +12,19 @@ verify against the pins file before implementing.
 ## Project Structure
 
 ```
-CSE377-RTS/
-├── UnityRTS/              Unity 6 project
-│   └── Assets/Scripts/    C# source (Core, Units, Buildings, Combat, ...)
+CSE377-RTS/              ← Unity 6 project ROOT (opened directly in Unity Hub)
+├── Assets/
+│   └── Scripts/          C# source (Core, Units, Buildings, Combat, AI, ...)
+├── ProjectSettings/      Unity auto-generated
+├── Packages/             Unity auto-generated
 ├── ai/
-│   ├── mcp-server/        Python MCP server (8 tools)
-│   ├── agent/             LangGraph agent + ActionPlan schema
-│   └── rag/               Knowledge base + index builder
-├── evaluation/            14-prompt test set + results
-├── docs/                  Architecture + setup docs
-├── AGENTS.md              AI coding assistant rules
-└── .agents/               Antigravity skill files + MCP config
+│   ├── mcp-server/       Python MCP server (8 tools)
+│   ├── agent/            LangGraph agent + ActionPlan schema
+│   └── rag/              Knowledge base + index builder
+├── evaluation/           14-prompt test set + results
+├── docs/                 Architecture + setup docs
+├── AGENTS.md             AI coding assistant rules
+└── .agents/              Antigravity skill files + MCP config
 ```
 
 ## Quick Setup
@@ -50,7 +52,7 @@ python server.py                # Start MCP server
 
 ### Unity
 
-1. Open Unity Hub → Add → `UnityRTS/`
+1. Open Unity Hub → Add → select the `CSE377-RTS/` root folder (NOT a subfolder)
 2. Install Package Manager packages (see `docs/setup.md`)
 3. Photon Fusion: add App ID from Photon Dashboard to `PhotonAppSettings`
 
