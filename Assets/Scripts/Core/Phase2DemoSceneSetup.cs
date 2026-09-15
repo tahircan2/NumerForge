@@ -62,7 +62,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         Renderer r = ground.GetComponent<Renderer>();
         if (r != null)
         {
-            r.material.color = new Color(0.25f, 0.35f, 0.2f); // Forest green ground
+            r.material = GetColoredMaterial(new Color(0.25f, 0.35f, 0.2f)); // Forest green ground
         }
 
         // Grid Manager
@@ -134,7 +134,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         rt.anchorMin = new Vector2(0.02f, 0.92f);
         rt.anchorMax = new Vector2(0.5f, 0.98f);
 
-        TMP_Text hudText = hudTextObj.AddComponent<TMP_Text>();
+        TextMeshProUGUI hudText = hudTextObj.AddComponent<TextMeshProUGUI>();
         hudText.fontSize = 20;
         hudText.color = Color.white;
         hudText.text = "CSE377 RTS — Food: 200 | Wood: 200 | Gold: 100 | Pop: 0/20";
@@ -150,7 +150,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         tc1Obj.name = "Player1_TownCenter";
         tc1Obj.transform.position = new Vector3(-8, 1, -8);
         tc1Obj.transform.localScale = new Vector3(3, 2, 3);
-        tc1Obj.GetComponent<Renderer>().material.color = Color.blue;
+        tc1Obj.GetComponent<Renderer>().material = GetColoredMaterial(Color.blue);
 
         TownCenter tc1 = tc1Obj.AddComponent<TownCenter>();
         tc1.teamId = "Player1";
@@ -160,7 +160,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         GameObject w1Obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         w1Obj.name = "Player1_Worker";
         w1Obj.transform.position = new Vector3(-6, 1, -6);
-        w1Obj.GetComponent<Renderer>().material.color = Color.cyan;
+        w1Obj.GetComponent<Renderer>().material = GetColoredMaterial(Color.cyan);
 
         WorkerUnit w1 = w1Obj.AddComponent<WorkerUnit>();
         w1.teamId = "Player1";
@@ -171,7 +171,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         tc2Obj.name = "Player2_TownCenter";
         tc2Obj.transform.position = new Vector3(8, 1, 8);
         tc2Obj.transform.localScale = new Vector3(3, 2, 3);
-        tc2Obj.GetComponent<Renderer>().material.color = Color.red;
+        tc2Obj.GetComponent<Renderer>().material = GetColoredMaterial(Color.red);
 
         TownCenter tc2 = tc2Obj.AddComponent<TownCenter>();
         tc2.teamId = "Player2";
@@ -183,13 +183,25 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         CreateResourceNode("GoldNode_Mine", new Vector3(3, 0.5f, -3), ResourceType.Gold, new Color(1f, 0.8f, 0.2f));
     }
 
+    private Material GetColoredMaterial(Color col)
+    {
+        Shader shader = Shader.Find("Standard");
+        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Unlit/Color");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+        
+        Material mat = (shader != null) ? new Material(shader) : new Material(Shader.Find("Hidden/InternalErrorShader"));
+        mat.color = col;
+        return mat;
+    }
+
     private void CreateResourceNode(string name, Vector3 pos, ResourceType type, Color col)
     {
         GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         obj.name = name;
         obj.transform.position = pos;
         obj.transform.localScale = new Vector3(1.5f, 1.5f, 1.5f);
-        obj.GetComponent<Renderer>().material.color = col;
+        obj.GetComponent<Renderer>().material = GetColoredMaterial(col);
 
         ResourceNode res = obj.AddComponent<ResourceNode>();
         res.resourceType = type;
