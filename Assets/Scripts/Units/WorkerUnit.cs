@@ -165,6 +165,7 @@ public class WorkerUnit : Unit
             if (Time.time >= nextGatherTime)
             {
                 nextGatherTime = Time.time + gatherRateSeconds;
+                carriedResourceType = targetResource.resourceType; // Explicitly sync carried resource type
                 int gathered = targetResource.Gather(gatherAmountPerTick);
                 carriedAmount += gathered;
 

@@ -69,25 +69,33 @@ public class Unit : MonoBehaviour
 
     protected void ApplyCollisionAvoidance()
     {
-        // 1. Building / Solid Obstacle Push (Displaces unit outside building bounding boxes)
-        Collider[] nearbyColliders = Physics.OverlapSphere(transform.position, 0.75f);
+        // 1. Building / Resource Node / Obstacle Push (Displaces unit outside solid object colliders)
+        Collider[] nearbyColliders = Physics.OverlapSphere(transform.position, 0.9f);
         foreach (var c in nearbyColliders)
         {
             if (c == null || c.transform == transform || c.transform.IsChildOf(transform)) continue;
             string cName = c.name;
-            if (cName.Contains("Ground") || cName.Contains("Fog") || cName.Contains("Selection")) continue;
+            if (cName.Contains("Ground") || cName.Contains("Fog") || cName.Contains("Selection") || cName.Contains("CarryBasket")) continue;
 
-            if (c.GetComponent<Building>() != null || c.GetComponent<ArithmeticObelisk>() != null || cName.Contains("TownCenter") || cName.Contains("Obelisk") || cName.Contains("Barracks"))
+            bool isObstacle = (c.GetComponentInParent<Building>() != null) ||
+                             (c.GetComponentInParent<ResourceNode>() != null) ||
+                             (c.GetComponentInParent<ArithmeticObelisk>() != null) ||
+                             cName.Contains("TownCenter") || cName.Contains("Obelisk") ||
+                             cName.Contains("Barracks") || cName.Contains("Node") ||
+                             cName.Contains("Deposit") || cName.Contains("Forest");
+
+            if (isObstacle)
             {
                 Vector3 closestOnBuilding = c.ClosestPoint(transform.position);
                 Vector3 pushOut = transform.position - closestOnBuilding;
                 pushOut.y = 0;
 
                 float pushDist = pushOut.magnitude;
-                if (pushDist < 0.65f)
+                if (pushDist < 0.75f)
                 {
-                    Vector3 norm = (pushDist > 0.001f) ? pushOut.normalized : Vector3.forward;
-                    transform.position = closestOnBuilding + norm * 0.70f;
+                    Vector3 norm = (pushDist > 0.001f) ? pushOut.normalized : (transform.position - c.transform.position).normalized;
+                    if (norm == Vector3.zero) norm = Vector3.forward;
+                    transform.position = closestOnBuilding + norm * 0.80f;
                 }
             }
         }
