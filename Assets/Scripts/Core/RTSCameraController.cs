@@ -12,7 +12,7 @@ public class RTSCameraController : MonoBehaviour
     public bool enableEdgeScroll = false; // Disabled by default per user request
 
     [Header("Zoom")]
-    public float zoomSpeed = 15f;
+    public float zoomSpeed = 45f; // Tripled per user request
     public float minHeight = 8f;
     public float maxHeight = 28f;
 
