@@ -58,13 +58,48 @@ public class FogOfWarManager : MonoBehaviour
     {
         if (fogPlaneObj != null) return;
 
-        fogPlaneObj = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        fogPlaneObj.name = "FogOfWar_3DPlaneOverlay";
-        fogPlaneObj.transform.position = new Vector3(0, 0.08f, 0);
-        fogPlaneObj.transform.localScale = new Vector3(2.8f, 1f, 2.8f);
+        GameObject existing = GameObject.Find("FogOfWar_3DPlaneOverlay");
+        if (existing != null) Destroy(existing);
 
-        Collider c = fogPlaneObj.GetComponent<Collider>();
-        if (c != null) Destroy(c);
+        fogPlaneObj = new GameObject("FogOfWar_3DPlaneOverlay");
+        fogPlaneObj.transform.position = new Vector3(0, 0.08f, 0);
+
+        MeshFilter mf = fogPlaneObj.AddComponent<MeshFilter>();
+        MeshRenderer mr = fogPlaneObj.AddComponent<MeshRenderer>();
+
+        // Custom 3D quad mesh explicitly mapping World X: -14..+14 and Z: -14..+14 to UV (0,0)..(1,1)
+        Mesh fogMesh = new Mesh();
+        fogMesh.name = "FogPlaneMesh_ExplicitWorldCoords";
+
+        float extent = 14f; // Map extends -14 to +14 in X and Z
+        Vector3[] vertices = new Vector3[]
+        {
+            new Vector3(-extent, 0, -extent), // 0: Bottom-Left  (X = -14, Z = -14) -> UV (0, 0)
+            new Vector3( extent, 0, -extent), // 1: Bottom-Right (X = +14, Z = -14) -> UV (1, 0)
+            new Vector3(-extent, 0,  extent), // 2: Top-Left     (X = -14, Z = +14) -> UV (0, 1)
+            new Vector3( extent, 0,  extent)  // 3: Top-Right    (X = +14, Z = +14) -> UV (1, 1)
+        };
+
+        Vector2[] uvs = new Vector2[]
+        {
+            new Vector2(0f, 0f),
+            new Vector2(1f, 0f),
+            new Vector2(0f, 1f),
+            new Vector2(1f, 1f)
+        };
+
+        int[] triangles = new int[]
+        {
+            0, 2, 1,
+            2, 3, 1
+        };
+
+        fogMesh.vertices = vertices;
+        fogMesh.uv = uvs;
+        fogMesh.triangles = triangles;
+        fogMesh.RecalculateNormals();
+
+        mf.mesh = fogMesh;
 
         fog3DTexture = new Texture2D(sizeX, sizeY, TextureFormat.RGBA32, false);
         fog3DTexture.filterMode = FilterMode.Bilinear;
@@ -77,7 +112,7 @@ public class FogOfWarManager : MonoBehaviour
 
         fogMaterial = new Material(shader);
         fogMaterial.mainTexture = fog3DTexture;
-        fogPlaneObj.GetComponent<Renderer>().material = fogMaterial;
+        mr.material = fogMaterial;
     }
 
     private void Render3DFogOverlay()
