@@ -27,9 +27,14 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
 
     private void SetupTexture()
     {
-        mapTexture = new Texture2D(TexRes, TexRes, TextureFormat.RGBA32, false);
-        mapTexture.filterMode = FilterMode.Point;
-        mapPixels = new Color[TexRes * TexRes];
+        if (mapTexture == null)
+        {
+            mapTexture = new Texture2D(TexRes, TexRes, TextureFormat.RGBA32, false);
+            mapTexture.filterMode = FilterMode.Point;
+            mapTexture.wrapMode = TextureWrapMode.Clamp;
+            mapPixels = new Color[TexRes * TexRes];
+        }
+        if (miniMapImage == null) miniMapImage = GetComponent<RawImage>();
         if (miniMapImage != null)
         {
             miniMapImage.texture = mapTexture;
@@ -44,6 +49,12 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
 
     private void RenderMiniMap()
     {
+        if (mapTexture == null || mapPixels == null) SetupTexture();
+        if (miniMapImage == null) miniMapImage = GetComponent<RawImage>();
+        if (miniMapImage != null && miniMapImage.texture != mapTexture)
+        {
+            miniMapImage.texture = mapTexture;
+        }
         if (mapTexture == null || mapPixels == null) return;
 
         // 1. Shroud background by local player's Fog of War

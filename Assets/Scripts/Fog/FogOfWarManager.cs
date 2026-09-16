@@ -44,6 +44,80 @@ public class FogOfWarManager : MonoBehaviour
         }
     }
 
+    private Texture2D fog3DTexture;
+    private Color[] fog3DPixels;
+    private Material fogMaterial;
+    private GameObject fogPlaneObj;
+
+    private void Start()
+    {
+        Setup3DFogVisuals();
+    }
+
+    private void Setup3DFogVisuals()
+    {
+        if (fogPlaneObj != null) return;
+
+        fogPlaneObj = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        fogPlaneObj.name = "FogOfWar_3DPlaneOverlay";
+        fogPlaneObj.transform.position = new Vector3(0, 0.08f, 0);
+        fogPlaneObj.transform.localScale = new Vector3(2.8f, 1f, 2.8f);
+
+        Collider c = fogPlaneObj.GetComponent<Collider>();
+        if (c != null) Destroy(c);
+
+        fog3DTexture = new Texture2D(sizeX, sizeY, TextureFormat.RGBA32, false);
+        fog3DTexture.filterMode = FilterMode.Bilinear;
+        fog3DTexture.wrapMode = TextureWrapMode.Clamp;
+        fog3DPixels = new Color[sizeX * sizeY];
+
+        Shader shader = Shader.Find("Unlit/Transparent");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+
+        fogMaterial = new Material(shader);
+        fogMaterial.mainTexture = fog3DTexture;
+        fogPlaneObj.GetComponent<Renderer>().material = fogMaterial;
+    }
+
+    private void Render3DFogOverlay()
+    {
+        if (fogPlaneObj == null || fog3DTexture == null || fog3DPixels == null)
+        {
+            Setup3DFogVisuals();
+        }
+
+        FogState[,] grid = (localPlayerTeam == "Player1") ? player1Fog : player2Fog;
+        if (grid == null) return;
+
+        Color unexploredCol = new Color(0.02f, 0.02f, 0.03f, 0.94f);
+        Color exploredCol = new Color(0.06f, 0.06f, 0.08f, 0.55f);
+        Color visibleCol = new Color(0.0f, 0.0f, 0.0f, 0.0f);
+
+        for (int y = 0; y < sizeY; y++)
+        {
+            for (int x = 0; x < sizeX; x++)
+            {
+                FogState fs = grid[x, y];
+                if (fs == FogState.Unexplored)
+                {
+                    fog3DPixels[y * sizeX + x] = unexploredCol;
+                }
+                else if (fs == FogState.Explored)
+                {
+                    fog3DPixels[y * sizeX + x] = exploredCol;
+                }
+                else
+                {
+                    fog3DPixels[y * sizeX + x] = visibleCol;
+                }
+            }
+        }
+
+        fog3DTexture.SetPixels(fog3DPixels);
+        fog3DTexture.Apply();
+    }
+
     private void Update()
     {
         if (player1Fog == null || player2Fog == null)
@@ -55,6 +129,7 @@ public class FogOfWarManager : MonoBehaviour
         UpdateFogForTeam("Player2", player2Fog);
 
         ApplyEntityVisibility();
+        Render3DFogOverlay();
     }
 
     private void UpdateFogForTeam(string team, FogState[,] fogGrid)
