@@ -61,7 +61,18 @@ public class Building : MonoBehaviour
 
     public virtual bool QueueUnit(UnitType type, ResourceCost unitCost, float trainTime)
     {
-        if (PlayerEconomy.Instance == null || !PlayerEconomy.Instance.CanAfford(unitCost, 1)) return false;
+        if (PlayerEconomy.Instance == null)
+        {
+            Debug.LogError("[Building.QueueUnit] PlayerEconomy.Instance is NULL!");
+            return false;
+        }
+
+        bool canAfford = PlayerEconomy.Instance.CanAfford(unitCost, 1);
+        if (!canAfford)
+        {
+            Debug.LogWarning($"[Building.QueueUnit] CanAfford failed! Player Food: {PlayerEconomy.Instance.food}/{unitCost.food}, Wood: {PlayerEconomy.Instance.wood}/{unitCost.wood}, Gold: {PlayerEconomy.Instance.gold}/{unitCost.gold}, Pop: {PlayerEconomy.Instance.currentPopulation}/{PlayerEconomy.Instance.maxPopulation}");
+            return false;
+        }
 
         if (PlayerEconomy.Instance.DeductResources(unitCost, 1))
         {

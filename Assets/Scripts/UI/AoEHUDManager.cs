@@ -72,13 +72,13 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (PlayerEconomy.Instance == null) return;
 
-        if (foodText != null) foodText.text = $"🥩 {PlayerEconomy.Instance.food}";
-        if (woodText != null) woodText.text = $"🪵 {PlayerEconomy.Instance.wood}";
-        if (goldText != null) goldText.text = $"🪙 {PlayerEconomy.Instance.gold}";
-        if (essenceText != null) essenceText.text = $"⚛️ {PlayerEconomy.Instance.numberEssence}";
-        if (popText != null) popText.text = $"👥 {PlayerEconomy.Instance.currentPopulation}/{PlayerEconomy.Instance.maxPopulation}";
-        if (ageText != null) ageText.text = "🏛️ AGE I: ANCIENT";
-        if (weatherText != null) weatherText.text = "☀️ Contested Center: Clear (1.0x)";
+        if (foodText != null) foodText.text = $"FOOD: {PlayerEconomy.Instance.food}";
+        if (woodText != null) woodText.text = $"WOOD: {PlayerEconomy.Instance.wood}";
+        if (goldText != null) goldText.text = $"GOLD: {PlayerEconomy.Instance.gold}";
+        if (essenceText != null) essenceText.text = $"ESSENCE: {PlayerEconomy.Instance.numberEssence}";
+        if (popText != null) popText.text = $"POP: {PlayerEconomy.Instance.currentPopulation}/{PlayerEconomy.Instance.maxPopulation}";
+        if (ageText != null) ageText.text = "AGE I: ANCIENT";
+        if (weatherText != null) weatherText.text = "Contested Center: Clear (1.0x)";
     }
 
     private object lastSelectedTarget = null;

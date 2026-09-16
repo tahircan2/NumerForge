@@ -126,20 +126,6 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             fogObj.AddComponent<FogOfWarManager>();
         }
 
-        // Phase 3 automated tests
-        if (FindAnyObjectByType<Phase3TestRunner>() == null)
-        {
-            GameObject p3Obj = new GameObject("Phase3TestRunner");
-            p3Obj.AddComponent<Phase3TestRunner>();
-        }
-
-        // Phase 5 automated tests
-        if (FindAnyObjectByType<Phase5TestRunner>() == null)
-        {
-            GameObject p5Obj = new GameObject("Phase5TestRunner");
-            p5Obj.AddComponent<Phase5TestRunner>();
-        }
-
         // Age of Empires Visual Polish (Selection rings and 3D architectural decoration)
         if (FindAnyObjectByType<SelectionVisualizer>() == null && SelectionVisualizer.Instance == null)
         {
