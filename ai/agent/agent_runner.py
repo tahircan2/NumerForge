@@ -231,12 +231,55 @@ def validate_action_plan(plan_json: str) -> tuple[bool, list[str]]:
         return False, [f"Schema error: {e.message}"]
 
 
-# ── Main Runner ───────────────────────────────────────────────────────────
+# ── Traceable Runner for Evaluation (Faz 6.2) ──────────────────────────────
 
-def run_agent(query: str) -> str:
-    """Run the agent with a user query. Returns final response."""
+import re
+import time
+
+def extract_action_plan(text: str) -> dict | None:
+    """Extract JSON action plan from text response."""
+    match = re.search(r'```(?:json)?\s*(\{[\s\S]*?\})\s*```', text)
+    if match:
+        try:
+            data = json.loads(match.group(1))
+            if isinstance(data, dict) and "actions" in data:
+                return data
+        except Exception:
+            pass
+    try:
+        data = json.loads(text)
+        if isinstance(data, dict) and "actions" in data:
+            return data
+    except Exception:
+        pass
+    match = re.search(r'(\{[\s\S]*?"actions"[\s\S]*?\})', text)
+    if match:
+        try:
+            data = json.loads(match.group(1))
+            if isinstance(data, dict) and "actions" in data:
+                return data
+        except Exception:
+            pass
+    return None
+
+
+def run_agent_traced(query: str) -> dict:
+    """
+    Run the agent with timing and tool-call tracing for evaluation.
+    Returns:
+        {
+            "query": str,
+            "response": str,
+            "tools_called": list[str],
+            "tool_calls": list[dict],
+            "step_count": int,
+            "latency_ms": float,
+            "action_plan": dict | None,
+            "schema_valid": bool | None,
+            "schema_errors": list[str]
+        }
+    """
     agent = build_agent()
-
     initial_state = {
         "messages": [
             SystemMessage(content=SYSTEM_PROMPT),
@@ -245,26 +288,57 @@ def run_agent(query: str) -> str:
         "step_count": 0,
     }
 
-    print(f"\n[Agent] Query: {query}")
-    print(f"[Agent] Max steps: {MAX_AGENT_STEPS}")
-    print("-" * 60)
-
+    start_time = time.perf_counter()
     result = agent.invoke(initial_state)
-    messages = result["messages"]
+    end_time = time.perf_counter()
+    latency_ms = (end_time - start_time) * 1000.0
 
-    # Log tool calls made
+    messages = result["messages"]
+    tools_called = []
+    tool_calls_detail = []
+
     for msg in messages:
         if hasattr(msg, "tool_calls") and msg.tool_calls:
             for tc in msg.tool_calls:
-                print(f"[Tool] → {tc['name']}({json.dumps(tc.get('args', {}))[:100]})")
+                tools_called.append(tc["name"])
+                tool_calls_detail.append({
+                    "name": tc["name"],
+                    "args": tc.get("args", {})
+                })
 
     final_message = messages[-1]
     response = final_message.content if hasattr(final_message, "content") else str(final_message)
 
-    print(f"\n[Agent] Response:\n{response}")
-    print(f"[Agent] Steps used: {result['step_count']}")
+    plan = extract_action_plan(response)
+    schema_valid = None
+    schema_errors = []
+    if plan is not None:
+        schema_valid, schema_errors = validate_action_plan(json.dumps(plan))
 
-    return response
+    return {
+        "query": query,
+        "response": response,
+        "tools_called": tools_called,
+        "tool_calls": tool_calls_detail,
+        "step_count": result["step_count"],
+        "latency_ms": round(latency_ms, 2),
+        "action_plan": plan,
+        "schema_valid": schema_valid,
+        "schema_errors": schema_errors
+    }
+
+
+def run_agent(query: str) -> str:
+    """Run the agent with a user query. Returns final response."""
+    traced = run_agent_traced(query)
+    print(f"\n[Agent] Query: {query}")
+    print(f"[Agent] Max steps: {MAX_AGENT_STEPS}")
+    print("-" * 60)
+    for tc in traced["tool_calls"]:
+        print(f"[Tool] → {tc['name']}({json.dumps(tc.get('args', {}))[:100]})")
+    print(f"\n[Agent] Response:\n{traced['response']}")
+    print(f"[Agent] Steps used: {traced['step_count']} | Latency: {traced['latency_ms']} ms")
+    return traced["response"]
 
 
 if __name__ == "__main__":

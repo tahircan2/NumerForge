@@ -55,7 +55,7 @@ ai/rag/index/
 **/tests/rag/
 
 # ── Evaluation Results ────────────────────────────────────────────────────
-evaluation/results.csv
+# evaluation/results.csv (tracked for capstone deliverables)
 evaluation/logs/
 
 # ── IDE ───────────────────────────────────────────────────────────────────
