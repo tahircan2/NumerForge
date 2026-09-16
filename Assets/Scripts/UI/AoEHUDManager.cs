@@ -91,6 +91,7 @@ public class AoEHUDManager : MonoBehaviour
         Building building = SelectionManager.Instance.SelectedBuilding;
         ResourceNode resNode = SelectionManager.Instance.SelectedResourceNode;
         Unit enemyUnit = SelectionManager.Instance.SelectedEnemyUnit;
+        ArithmeticObelisk obelisk = SelectionManager.Instance.SelectedObelisk;
 
         object currentTarget = null;
         if (unitCount == 1) currentTarget = SelectionManager.Instance.SelectedUnits[0];
@@ -98,6 +99,7 @@ public class AoEHUDManager : MonoBehaviour
         else if (building != null) currentTarget = building;
         else if (resNode != null) currentTarget = resNode;
         else if (enemyUnit != null) currentTarget = enemyUnit;
+        else if (obelisk != null) currentTarget = obelisk;
 
         bool selectionChanged = (currentTarget != lastSelectedTarget);
         lastSelectedTarget = currentTarget;
@@ -123,9 +125,46 @@ public class AoEHUDManager : MonoBehaviour
         {
             ShowEnemyUnit(enemyUnit, selectionChanged);
         }
+        else if (obelisk != null)
+        {
+            ShowObelisk(obelisk, selectionChanged);
+        }
         else
         {
             ShowEmptySelection(selectionChanged);
+        }
+    }
+
+    private void ShowObelisk(ArithmeticObelisk o, bool selectionChanged)
+    {
+        if (o == null) { ShowEmptySelection(selectionChanged); return; }
+
+        if (selectionTitleText != null) selectionTitleText.text = $"🔮 {o.obeliskName}";
+        if (selectionSubtitleText != null) selectionSubtitleText.text = $"Contested Center • {o.zoneType}";
+
+        UpdateHealthBar(100, 100);
+
+        if (combatStatsText != null) combatStatsText.text = "⚡ Arithmetic Essence Multiplier: 1.5x";
+        if (arithmeticValueText != null) arithmeticValueText.text = "🔢 Mathematical Anomaly Active";
+        if (unitStatusText != null) unitStatusText.text = "Ley-line aura empowering arithmetic adept units";
+
+        if (selectionChanged)
+        {
+            ClearCommandGrid();
+            CreateGridButton("Harvest Essence\n(+10 Essence)", "⚛️", () =>
+            {
+                if (PlayerEconomy.Instance != null)
+                {
+                    PlayerEconomy.Instance.AddResource(ResourceType.Gold, 10);
+                    if (unitStatusText != null) unitStatusText.text = "⚛️ Harvested 10 Number Essence from Obelisk!";
+                    UpdateResourceRibbon();
+                }
+            });
+
+            CreateGridButton("Channel Math\n(Buff Army)", "🔮", () =>
+            {
+                if (unitStatusText != null) unitStatusText.text = "🔮 Channeled mathematical pulse! All units +1.0 Value!";
+            });
         }
     }
 
@@ -194,18 +233,28 @@ public class AoEHUDManager : MonoBehaviour
 
         if (selectionChanged)
         {
-            if (b is TownCenter tc)
+            string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
+            if (b.teamId == localTeam)
             {
-                activeTownCenter = tc;
-                RebuildCommandsForTownCenter();
-            }
-            else if (b is Barracks bk)
-            {
-                activeBarracks = bk;
-                RebuildCommandsForBarracks();
+                if (b is TownCenter tc)
+                {
+                    activeTownCenter = tc;
+                    RebuildCommandsForTownCenter();
+                }
+                else if (b is Barracks bk)
+                {
+                    activeBarracks = bk;
+                    RebuildCommandsForBarracks();
+                }
+                else
+                {
+                    ClearCommandGrid();
+                }
             }
             else
             {
+                if (selectionSubtitleText != null) selectionSubtitleText.text = $"Hostile Structure • {b.teamId}";
+                if (unitStatusText != null) unitStatusText.text = "Hostile stronghold (View Only)";
                 ClearCommandGrid();
             }
         }

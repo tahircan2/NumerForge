@@ -96,20 +96,21 @@ public class FogOfWarManager : MonoBehaviour
 
         for (int y = 0; y < sizeY; y++)
         {
+            int pixelY = sizeY - 1 - y; // Invert Y axis so texture matches 3D world space Z axis
             for (int x = 0; x < sizeX; x++)
             {
                 FogState fs = grid[x, y];
                 if (fs == FogState.Unexplored)
                 {
-                    fog3DPixels[y * sizeX + x] = unexploredCol;
+                    fog3DPixels[pixelY * sizeX + x] = unexploredCol;
                 }
                 else if (fs == FogState.Explored)
                 {
-                    fog3DPixels[y * sizeX + x] = exploredCol;
+                    fog3DPixels[pixelY * sizeX + x] = exploredCol;
                 }
                 else
                 {
-                    fog3DPixels[y * sizeX + x] = visibleCol;
+                    fog3DPixels[pixelY * sizeX + x] = visibleCol;
                 }
             }
         }
@@ -229,6 +230,15 @@ public class FogOfWarManager : MonoBehaviour
             if (canvases[i] != null && canvases[i].enabled != visible)
             {
                 canvases[i].enabled = visible;
+            }
+        }
+
+        Collider[] colliders = go.GetComponentsInChildren<Collider>(true);
+        for (int i = 0; i < colliders.Length; i++)
+        {
+            if (colliders[i] != null && colliders[i].enabled != visible)
+            {
+                colliders[i].enabled = visible;
             }
         }
     }

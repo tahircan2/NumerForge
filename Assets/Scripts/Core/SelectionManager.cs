@@ -16,6 +16,7 @@ public class SelectionManager : MonoBehaviour
     public Building SelectedBuilding { get; private set; }
     public ResourceNode SelectedResourceNode { get; private set; }
     public Unit SelectedEnemyUnit { get; private set; }
+    public ArithmeticObelisk SelectedObelisk { get; private set; }
 
     private Vector3 dragStartPos;
     private bool isDragging;
@@ -107,6 +108,15 @@ public class SelectionManager : MonoBehaviour
             {
                 SelectedResourceNode = resNode;
                 Debug.Log($"[SelectionManager] Selected resource node: {resNode.resourceType}");
+                return;
+            }
+
+            // 4. Check Arithmetic Obelisk
+            ArithmeticObelisk obelisk = hit.collider.GetComponentInParent<ArithmeticObelisk>();
+            if (obelisk != null)
+            {
+                SelectedObelisk = obelisk;
+                Debug.Log($"[SelectionManager] Selected arithmetic obelisk: {obelisk.obeliskName}");
                 return;
             }
         }
@@ -202,6 +212,7 @@ public class SelectionManager : MonoBehaviour
         SelectedBuilding = null;
         SelectedResourceNode = null;
         SelectedEnemyUnit = null;
+        SelectedObelisk = null;
     }
 
     private Rect GetScreenRect(Vector3 screenPos1, Vector3 screenPos2)

@@ -334,7 +334,11 @@ public class WorldDecorator : MonoBehaviour
             centerObelisk.transform.position = new Vector3(0, 1.5f, 0);
             centerObelisk.transform.localScale = new Vector3(0.8f, 1.5f, 0.8f);
             centerObelisk.GetComponent<Renderer>().material = CreateColorMaterial(new Color(0.55f, 0.25f, 0.85f)); // Arcane Purple
-            Destroy(centerObelisk.GetComponent<Collider>());
+
+            if (centerObelisk.GetComponent<ArithmeticObelisk>() == null)
+            {
+                centerObelisk.AddComponent<ArithmeticObelisk>();
+            }
 
             // Glowing crown rune
             GameObject rune = GameObject.CreatePrimitive(PrimitiveType.Cube);
