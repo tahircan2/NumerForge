@@ -58,6 +58,15 @@ public class GridManager : MonoBehaviour
         return grid[x, y];
     }
 
+    public Node GetNode(int x, int y)
+    {
+        if (grid != null && x >= 0 && x < gridSizeX && y >= 0 && y < gridSizeY)
+            return grid[x, y];
+        return null;
+    }
+
+    public Node[,] Grid => grid;
+
     public List<Node> GetNeighbors(Node node)
     {
         List<Node> neighbors = new List<Node>();

@@ -5,6 +5,5 @@ langgraph>=0.2.0
 langchain-openai>=0.2.0
 jsonschema>=4.20.0
 python-dotenv>=1.0.0
-# RAG library: TBD — add ChromaDB or FAISS after selection
-# chromadb>=0.5.0
-# faiss-cpu>=1.8.0
+chromadb>=0.5.0
+pytest>=7.0.0

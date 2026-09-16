@@ -17,6 +17,7 @@ public class FogOfWarManager : MonoBehaviour
     {
         if (Instance != null && Instance != this)
         {
+            enabled = false;
             Destroy(gameObject);
             return;
         }
@@ -27,6 +28,9 @@ public class FogOfWarManager : MonoBehaviour
 
     private void InitializeFog()
     {
+        if (sizeX <= 0) sizeX = 28;
+        if (sizeY <= 0) sizeY = 28;
+
         player1Fog = new FogState[sizeX, sizeY];
         player2Fog = new FogState[sizeX, sizeY];
 
@@ -42,12 +46,19 @@ public class FogOfWarManager : MonoBehaviour
 
     private void Update()
     {
+        if (player1Fog == null || player2Fog == null)
+        {
+            InitializeFog();
+        }
+
         UpdateFogForTeam("Player1", player1Fog);
         UpdateFogForTeam("Player2", player2Fog);
     }
 
     private void UpdateFogForTeam(string team, FogState[,] fogGrid)
     {
+        if (fogGrid == null) return;
+
         for (int x = 0; x < sizeX; x++)
         {
             for (int y = 0; y < sizeY; y++)
@@ -94,8 +105,11 @@ public class FogOfWarManager : MonoBehaviour
 
     public FogState GetTileState(string team, int gridX, int gridY)
     {
+        if (player1Fog == null || player2Fog == null) InitializeFog();
         if (gridX < 0 || gridX >= sizeX || gridY < 0 || gridY >= sizeY) return FogState.Unexplored;
-        return team == "Player1" ? player1Fog[gridX, gridY] : player2Fog[gridX, gridY];
+        FogState[,] grid = team == "Player1" ? player1Fog : player2Fog;
+        if (grid == null) return FogState.Unexplored;
+        return grid[gridX, gridY];
     }
 
     public bool IsTileVisible(string team, Vector3 worldPos)

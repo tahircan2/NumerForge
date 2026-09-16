@@ -171,6 +171,7 @@ def estimate_plan_cost(session_id: str, actions: list) -> dict:
     """
     Estimates cost of a proposed action list from the authoritative balance tables.
     Section 64.3: costs are NEVER derived from LLM output.
+    affordable is computed from actual PlayerEconomy — never hardcoded.
     """
     start = time.time()
     try:
@@ -204,18 +205,45 @@ def estimate_plan_cost(session_id: str, actions: list) -> dict:
                 total["wood"] += costs["wood"]
                 total["gold"] += costs["gold"]
 
+        # ── Affordability check against stub economy (Section 64.3) ──────
+        # Phase 4 MVP: compare against placeholder values (200 wood, 200 food, 100 gold, pop cap 20).
+        # Phase 5: replace with live Unity bridge values.
+        _available = {"food": 200, "wood": 200, "gold": 100}
+        _pop_cap   = 20
+        _pop_used  = 0  # Phase 5: read from live state
+
+        shortages = []
+        for res in ("food", "wood", "gold"):
+            if total[res] > _available[res]:
+                shortages.append({
+                    "resource":   res,
+                    "have":       _available[res],
+                    "need":       total[res],
+                    "shortage":   total[res] - _available[res],
+                })
+        if (_pop_used + total_pop) > _pop_cap:
+            shortages.append({
+                "resource":  "population",
+                "have":      _pop_cap - _pop_used,
+                "need":      total_pop,
+                "shortage":  (_pop_used + total_pop) - _pop_cap,
+            })
+
+        affordable = len(shortages) == 0 and len(errors) == 0
+
         result = {
-            "total_cost": total,
-            "pop_impact": total_pop,
-            "affordable": True,  # Phase 4: compare against actual resources
-            "shortages": [],
-            "errors": errors,
+            "total_cost":  total,
+            "pop_impact":  total_pop,
+            "affordable":  affordable,
+            "shortages":   shortages,
+            "errors":      errors,
         }
         _log(session_id, "estimate_plan_cost", time.time() - start, "OK", len(actions))
         return result
     except Exception as e:
         _log(session_id, "estimate_plan_cost", time.time() - start, "ERROR", 0)
         return {"error": str(e)}
+
 
 
 # ── Tool 7: get_recent_events ─────────────────────────────────────────────

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.EventSystems;
 
 public class SelectionManager : MonoBehaviour
 {
@@ -10,6 +12,10 @@ public class SelectionManager : MonoBehaviour
 
     private List<Unit> selectedUnits = new List<Unit>();
     public IReadOnlyList<Unit> SelectedUnits => selectedUnits;
+
+    public Building SelectedBuilding { get; private set; }
+    public ResourceNode SelectedResourceNode { get; private set; }
+    public Unit SelectedEnemyUnit { get; private set; }
 
     private Vector3 dragStartPos;
     private bool isDragging;
@@ -33,16 +39,26 @@ public class SelectionManager : MonoBehaviour
 
     private void HandleSelectionInput()
     {
-        if (Input.GetMouseButtonDown(0))
+        if (Mouse.current == null) return;
+
+        // Prevent world raycasts and drag box when clicking over UI
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
         {
-            dragStartPos = Input.mousePosition;
+            return;
+        }
+
+        Vector2 mousePos = Mouse.current.position.ReadValue();
+
+        if (Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            dragStartPos = mousePos;
             isDragging = true;
             SelectUnderCursor();
         }
 
-        if (Input.GetMouseButtonUp(0))
+        if (Mouse.current.leftButton.wasReleasedThisFrame)
         {
-            if (isDragging && Vector3.Distance(dragStartPos, Input.mousePosition) > 10f)
+            if (isDragging && Vector3.Distance(dragStartPos, mousePos) > 10f)
             {
                 SelectInDragBox();
             }
@@ -53,23 +69,57 @@ public class SelectionManager : MonoBehaviour
     private void SelectUnderCursor()
     {
         DeselectAll();
-        Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+        if (Mouse.current == null) return;
+
+        Vector2 mousePos = Mouse.current.position.ReadValue();
+        Ray ray = Camera.main.ScreenPointToRay(mousePos);
         if (Physics.Raycast(ray, out RaycastHit hit, 100f, clickableLayers))
         {
+            // 1. Check Unit
             Unit unit = hit.collider.GetComponentInParent<Unit>();
-            if (unit != null && unit.teamId == playerTeam)
+            if (unit != null)
             {
-                selectedUnits.Add(unit);
-                Debug.Log($"[SelectionManager] Selected single unit: {unit.unitType}");
+                if (unit.teamId == playerTeam)
+                {
+                    selectedUnits.Add(unit);
+                    Debug.Log($"[SelectionManager] Selected single unit: {unit.unitType}");
+                }
+                else
+                {
+                    SelectedEnemyUnit = unit;
+                    Debug.Log($"[SelectionManager] Selected enemy unit: {unit.unitType} ({unit.teamId})");
+                }
+                return;
+            }
+
+            // 2. Check Building
+            Building building = hit.collider.GetComponentInParent<Building>();
+            if (building != null)
+            {
+                SelectedBuilding = building;
+                Debug.Log($"[SelectionManager] Selected building: {building.buildingType} ({building.teamId})");
+                return;
+            }
+
+            // 3. Check Resource Node
+            ResourceNode resNode = hit.collider.GetComponentInParent<ResourceNode>();
+            if (resNode != null)
+            {
+                SelectedResourceNode = resNode;
+                Debug.Log($"[SelectionManager] Selected resource node: {resNode.resourceType}");
+                return;
             }
         }
     }
 
     private void SelectInDragBox()
     {
+        if (Mouse.current == null) return;
+
         DeselectAll();
         Unit[] allUnits = FindObjectsByType<Unit>();
-        Rect dragRect = GetScreenRect(dragStartPos, Input.mousePosition);
+        Vector2 mousePos = Mouse.current.position.ReadValue();
+        Rect dragRect = GetScreenRect(dragStartPos, mousePos);
 
         foreach (var u in allUnits)
         {
@@ -87,9 +137,17 @@ public class SelectionManager : MonoBehaviour
 
     private void HandleCommandInput()
     {
-        if (Input.GetMouseButtonDown(1) && selectedUnits.Count > 0)
+        if (Mouse.current == null) return;
+
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
         {
-            Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+            return;
+        }
+
+        if (Mouse.current.rightButton.wasPressedThisFrame && selectedUnits.Count > 0)
+        {
+            Vector2 mousePos = Mouse.current.position.ReadValue();
+            Ray ray = Camera.main.ScreenPointToRay(mousePos);
             if (Physics.Raycast(ray, out RaycastHit hit, 100f))
             {
                 // Check if clicked enemy unit
@@ -130,6 +188,9 @@ public class SelectionManager : MonoBehaviour
     public void DeselectAll()
     {
         selectedUnits.Clear();
+        SelectedBuilding = null;
+        SelectedResourceNode = null;
+        SelectedEnemyUnit = null;
     }
 
     private Rect GetScreenRect(Vector3 screenPos1, Vector3 screenPos2)

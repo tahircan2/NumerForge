@@ -24,7 +24,9 @@ using TMPro;
 /// </summary>
 public class AiCommanderPanel : MonoBehaviour
 {
-    // ── UI References (wire in Inspector) ────────────────────────────────
+    public static AiCommanderPanel Instance { get; private set; }
+
+    // ── UI References (wire in Inspector or via code) ────────────────────
     [Header("Panel")]
     [SerializeField] private GameObject panelRoot;
 
@@ -32,6 +34,9 @@ public class AiCommanderPanel : MonoBehaviour
     [SerializeField] private TMP_Text summaryText;
     [SerializeField] private TMP_Text confidenceText;
     [SerializeField] private TMP_Text threatText;
+    [SerializeField] private Text legacySummaryText;
+    [SerializeField] private Text legacyConfidenceText;
+    [SerializeField] private Text legacyThreatText;
 
     [Header("Actions List")]
     [SerializeField] private Transform actionsContainer;
@@ -44,10 +49,14 @@ public class AiCommanderPanel : MonoBehaviour
 
     [Header("Evidence")]
     [SerializeField] private TMP_Text evidenceText;
+    [SerializeField] private Text legacyEvidenceText;
 
     // ── Runtime state ─────────────────────────────────────────────────────
     private ActionPlanData _pendingPlan;  // Section 64.1: single pending plan
     private string _currentPlayerId;
+
+    public ActionPlanData PendingPlan => _pendingPlan;
+    public string CurrentPlayerId => _currentPlayerId;
 
     // ── Events ────────────────────────────────────────────────────────────
     public event Action<ActionPlanData> OnPlanApproved;
@@ -56,12 +65,55 @@ public class AiCommanderPanel : MonoBehaviour
     // ── Unity lifecycle ───────────────────────────────────────────────────
     private void Awake()
     {
-        approveButton.onClick.AddListener(OnApproveClicked);
-        rejectButton.onClick.AddListener(OnRejectClicked);
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+
+        if (approveButton != null)
+            approveButton.onClick.AddListener(OnApproveClicked);
+        if (rejectButton != null)
+            rejectButton.onClick.AddListener(OnRejectClicked);
         if (askWhyButton != null)
             askWhyButton.onClick.AddListener(OnAskWhyClicked);
 
         HidePanel();
+    }
+
+    /// <summary>
+    /// Programmatic initialization for scenes where UI is built dynamically.
+    /// </summary>
+    public void Initialize(
+        GameObject root,
+        Text summary,
+        Text confidence,
+        Text threat,
+        Transform container,
+        Button approve,
+        Button reject,
+        Text evidence = null)
+    {
+        panelRoot = root;
+        legacySummaryText = summary;
+        legacyConfidenceText = confidence;
+        legacyThreatText = threat;
+        actionsContainer = container;
+        approveButton = approve;
+        rejectButton = reject;
+        legacyEvidenceText = evidence;
+
+        if (approveButton != null)
+        {
+            approveButton.onClick.RemoveAllListeners();
+            approveButton.onClick.AddListener(OnApproveClicked);
+        }
+        if (rejectButton != null)
+        {
+            rejectButton.onClick.RemoveAllListeners();
+            rejectButton.onClick.AddListener(OnRejectClicked);
+        }
     }
 
     // ── Public API ────────────────────────────────────────────────────────
@@ -75,12 +127,14 @@ public class AiCommanderPanel : MonoBehaviour
         _pendingPlan = plan;   // Overwrites previous (Section 64.1)
         _currentPlayerId = playerId;
         PopulateUI(plan);
-        panelRoot.SetActive(true);
+        if (panelRoot != null)
+            panelRoot.SetActive(true);
     }
 
     public void HidePanel()
     {
-        panelRoot?.SetActive(false);
+        if (panelRoot != null)
+            panelRoot.SetActive(false);
         _pendingPlan = null;
     }
 
@@ -88,77 +142,222 @@ public class AiCommanderPanel : MonoBehaviour
 
     private void PopulateUI(ActionPlanData plan)
     {
-        summaryText.text = plan.summary;
+        if (plan == null) return;
+
+        SetText(summaryText, legacySummaryText, plan.summary);
 
         // Section 64.3: confidence is model self-assessment, not legality
-        confidenceText.text = $"Confidence: {plan.confidence:F2}";
+        SetText(confidenceText, legacyConfidenceText, $"Confidence: {plan.confidence:F2}");
 
-        // Clear old action items
-        foreach (Transform child in actionsContainer)
-            Destroy(child.gameObject);
+        // Threat text calculation based on tactical posture
+        bool hasCombat = plan.actions != null && plan.actions.Exists(a => a.actionType == "CAST_OPERATION" || a.actionType == "MOVE_GROUP");
+        string threatLevel = hasCombat ? "HIGH (Combat / Operations active)" : "LOW (Economic Expansion / Research)";
+        SetText(threatText, legacyThreatText, $"Threat Level: {threatLevel}");
+
+        SetText(evidenceText, legacyEvidenceText, $"Snapshot v{plan.snapshotVersion} | Actions: {plan.actions?.Count ?? 0}");
 
         // Populate action items
-        foreach (var action in plan.actions)
+        if (actionsContainer != null)
         {
-            var item = Instantiate(actionItemPrefab, actionsContainer);
-            var label = item.GetComponentInChildren<TMP_Text>();
-            if (label != null)
+            foreach (Transform child in actionsContainer)
+                Destroy(child.gameObject);
+
+            if (plan.actions != null)
             {
-                // Section 64.3: cost is calculated from UNITY data, not from LLM
-                string costStr = CalculateActionCostDisplay(action);
-                label.text = $"{action.actionType}: {action.description}\n{costStr}";
+                foreach (var action in plan.actions)
+                {
+                    GameObject item;
+                    if (actionItemPrefab != null)
+                    {
+                        item = Instantiate(actionItemPrefab, actionsContainer);
+                    }
+                    else
+                    {
+                        item = new GameObject("ActionItem");
+                        item.transform.SetParent(actionsContainer, false);
+                        var rt = item.AddComponent<RectTransform>();
+                        rt.sizeDelta = new Vector2(0, 48);
+                        var txt = item.AddComponent<Text>();
+                        txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                        if (txt.font == null) txt.font = Font.CreateDynamicFontFromOSFont("Arial", 14);
+                        txt.fontSize = 13;
+                        txt.color = Color.white;
+                    }
+
+                    // Section 64.3: cost is calculated from UNITY authoritative data, not from LLM
+                    string costStr = CalculateActionCostDisplay(action);
+                    string fullDesc = $"{action.actionType}: {action.description}\n{costStr}";
+
+                    var tmpLabel = item.GetComponentInChildren<TMP_Text>();
+                    if (tmpLabel != null) tmpLabel.text = fullDesc;
+
+                    var legacyLabel = item.GetComponentInChildren<Text>();
+                    if (legacyLabel != null) legacyLabel.text = fullDesc;
+                }
             }
         }
+    }
+
+    private void SetText(TMP_Text tmp, Text legacy, string text)
+    {
+        if (tmp != null) tmp.text = text;
+        if (legacy != null) legacy.text = text;
     }
 
     /// <summary>
     /// Calculate display cost from authoritative Unity data (Section 8.1–8.2 tables).
     /// NEVER use cost from LLM output.
     /// </summary>
-    private string CalculateActionCostDisplay(ActionData action)
+    public string CalculateActionCostDisplay(ActionData action)
     {
-        // TODO Phase 5: Read from GameDataManager (ScriptableObject) using Sections 8.1-8.2
-        // Example:
-        //   if (action.actionType == "TRAIN_UNIT")
-        //       var unitDef = GameDataManager.GetUnit(action.unitType);
-        //       return $"Cost: {unitDef.cost.food}F {unitDef.cost.gold}G";
-        return "(cost: see game data)";
+        if (action == null || string.IsNullOrEmpty(action.actionType))
+            return "(cost: none)";
+
+        switch (action.actionType)
+        {
+            case "TRAIN_UNIT":
+                if (!string.IsNullOrEmpty(action.unitType) && GameActionValidator.UnitDefinitions.TryGetValue(action.unitType, out var uDef))
+                {
+                    int cnt = Math.Max(1, action.count);
+                    return $"Authoritative Cost: {uDef.food * cnt}F {uDef.wood * cnt}W {uDef.gold * cnt}G | Pop: {uDef.pop * cnt} | Building: {uDef.building}";
+                }
+                return "Cost: Unknown unit definition";
+
+            case "BUILD":
+                if (!string.IsNullOrEmpty(action.buildingType) && GameActionValidator.BuildingDefinitions.TryGetValue(action.buildingType, out var bDef))
+                {
+                    return $"Authoritative Cost: {bDef.wood}W {bDef.gold}G | Req Age: {bDef.requiredAge}";
+                }
+                return "Cost: Unknown building definition";
+
+            case "MOVE_GROUP":
+                int unitCount = action.unitIds != null ? action.unitIds.Count : 0;
+                return $"Tactical Action: Move {unitCount} units to {action.targetTile} | Cost: 0";
+
+            case "RESEARCH":
+                string tId = action.technologyId ?? "Tech";
+                int rFood = tId.StartsWith("Age") ? 500 : 0;
+                int rWood = tId.StartsWith("Age") ? 0 : 100;
+                int rGold = tId.StartsWith("Age") ? 200 : 100;
+                return $"Authoritative Cost: {rFood}F {rWood}W {rGold}G | Tech: {tId}";
+
+            case "CAST_OPERATION":
+                int eCost = 20;
+                if (!string.IsNullOrEmpty(action.operationType) && GameActionValidator.OperationEssenceCosts.TryGetValue(action.operationType, out int ec))
+                    eCost = ec;
+                return $"Authoritative Cost: {eCost} Essence | Op: {action.operationType}({action.operationValue})";
+
+            default:
+                return "(Cost: Free or Non-authoritative)";
+        }
     }
 
     // ── Button handlers ───────────────────────────────────────────────────
 
-    private void OnApproveClicked()
+    public void OnApproveClicked()
     {
-        if (_pendingPlan == null) return;
+        Debug.Log("[AiCommander] APPROVE button clicked by player!");
+        if (_pendingPlan == null)
+        {
+            Debug.LogWarning("[AiCommander] No pending plan to approve.");
+            return;
+        }
 
         // Section 64.2: Atomic validation — all-or-nothing
-        // Section 64: Current-State Validation after approval
-        // TODO Phase 5: Call GameActionValidator.ValidatePlan(_pendingPlan.actions, currentState, _currentPlayerId)
-        // If all valid → route to Photon authority for execution
+        AuthoritativePlayerState state = GameActionValidator.GetCurrentAuthoritativeState(_currentPlayerId);
+        var (allValid, results) = GameActionValidator.ValidatePlan(_pendingPlan.actions, state, _currentPlayerId);
 
-        Debug.Log($"[AiCommander] APPROVE — plan: {_pendingPlan.summary}");
+        if (!allValid)
+        {
+            string failures = "";
+            foreach (var r in results)
+            {
+                if (!r.IsValid)
+                {
+                    failures += $"[{r.RejectionCode}: {r.Message}] ";
+                    Debug.LogWarning($"[AiCommander] Plan Validation Failed: {r.RejectionCode} - {r.Message}");
+                }
+            }
+            Debug.LogError($"[AiCommander FAIL] Plan rejected atomically! Details: {failures}");
+            LogDecision("REJECT_VALIDATION_FAILED", _pendingPlan, executed: false);
+            HidePanel();
+            return;
+        }
+
+        // All passed -> Execute atomically via authoritative network layer
+        Debug.Log($"[AiCommander PASS] APPROVE — plan validated & executing atomically: {_pendingPlan.summary}");
+        ExecutePlanActionsAuthoritative(_pendingPlan);
         LogDecision("APPROVE", _pendingPlan, executed: true);
 
         OnPlanApproved?.Invoke(_pendingPlan);
         HidePanel();
     }
 
-    private void OnRejectClicked()
+    public void OnRejectClicked()
     {
-        if (_pendingPlan == null) return;
+        Debug.Log("[AiCommander] REJECT button clicked by player!");
+        if (_pendingPlan == null)
+        {
+            Debug.LogWarning("[AiCommander] No pending plan to reject.");
+            return;
+        }
 
-        // Section 64: Reject → NO state change
-        Debug.Log($"[AiCommander] REJECT — plan: {_pendingPlan.summary}");
+        // Section 64: Reject -> NO state change
+        Debug.Log($"[AiCommander] REJECT — plan rejected by player: {_pendingPlan.summary}");
         LogDecision("REJECT", _pendingPlan, executed: false);
 
         OnPlanRejected?.Invoke(_pendingPlan);
         HidePanel();
     }
 
-    private void OnAskWhyClicked()
+    public void OnAskWhyClicked()
     {
-        // Optional: ask agent for reasoning without executing
-        Debug.Log("[AiCommander] ASK WHY clicked — optional feature");
+        if (_pendingPlan == null) return;
+        Debug.Log($"[AiCommander] ASK WHY — Plan reasoning: {_pendingPlan.summary} (Confidence: {_pendingPlan.confidence:F2})");
+    }
+
+    private void ExecutePlanActionsAuthoritative(ActionPlanData plan)
+    {
+        if (plan?.actions == null) return;
+
+        foreach (var action in plan.actions)
+        {
+            switch (action.actionType)
+            {
+                case "TRAIN_UNIT":
+                    BuildingType bType = BuildingType.TownCenter;
+                    if (action.unitType == "Spearman") bType = BuildingType.Barracks;
+                    else if (action.unitType == "Archer") bType = BuildingType.ArcheryRange;
+                    if (NetworkedActionRequest.Instance != null)
+                    {
+                        NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(_currentPlayerId, bType);
+                    }
+                    break;
+
+                case "MOVE_GROUP":
+                    if (action.unitIds != null && NetworkedActionRequest.Instance != null)
+                    {
+                        Vector3 targetPos = new Vector3(action.targetTile.x, 0, action.targetTile.y);
+                        foreach (var uid in action.unitIds)
+                        {
+                            NetworkedActionRequest.Instance.RequestMoveAuthoritative(_currentPlayerId, uid, targetPos);
+                        }
+                    }
+                    break;
+
+                case "BUILD":
+                    Debug.Log($"[AiCommander Execute] Authoritative build of '{action.buildingType}' at ({action.targetTile.x}, {action.targetTile.y})");
+                    break;
+
+                case "CAST_OPERATION":
+                    Debug.Log($"[AiCommander Execute] Authoritative cast operation '{action.operationType}' on target '{action.targetUnitId}'");
+                    break;
+
+                case "RESEARCH":
+                    Debug.Log($"[AiCommander Execute] Authoritative research '{action.technologyId}'");
+                    break;
+            }
+        }
     }
 
     // ── Logging ───────────────────────────────────────────────────────────
@@ -170,7 +369,7 @@ public class AiCommanderPanel : MonoBehaviour
             timestamp = DateTime.UtcNow.ToString("o"),
             player_id = _currentPlayerId,
             decision = decision,
-            plan_summary = plan.summary,
+            plan_summary = plan?.summary ?? "None",
             executed = executed,
         };
         Debug.Log($"[AiCommanderLog] {JsonUtility.ToJson(log)}");

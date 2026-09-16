@@ -17,9 +17,10 @@ import logging
 from pathlib import Path
 from typing import Annotated, TypedDict, Any
 
+# ── Load .env from mcp-server directory ──────────────────────────────────────
 from dotenv import load_dotenv
-
-load_dotenv()
+_ENV_PATH = Path(__file__).parent.parent / "mcp-server" / ".env"
+load_dotenv(dotenv_path=_ENV_PATH, override=True)
 
 logger = logging.getLogger(__name__)
 

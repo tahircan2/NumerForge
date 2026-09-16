@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class RTSCameraController : MonoBehaviour
 {
@@ -37,18 +38,22 @@ public class RTSCameraController : MonoBehaviour
         Vector3 move = Vector3.zero;
 
         // Keyboard input
-        if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) move.z += 1f;
-        if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) move.z -= 1f;
-        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) move.x += 1f;
-        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) move.x -= 1f;
+        if (Keyboard.current != null)
+        {
+            if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) move.z += 1f;
+            if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) move.z -= 1f;
+            if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) move.x += 1f;
+            if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) move.x -= 1f;
+        }
 
         // Mouse edge scroll
-        if (enableEdgeScroll)
+        if (enableEdgeScroll && Mouse.current != null)
         {
-            if (Input.mousePosition.y >= Screen.height - edgeScrollMargin) move.z += 1f;
-            if (Input.mousePosition.y <= edgeScrollMargin) move.z -= 1f;
-            if (Input.mousePosition.x >= Screen.width - edgeScrollMargin) move.x += 1f;
-            if (Input.mousePosition.x <= edgeScrollMargin) move.x -= 1f;
+            Vector2 mousePos = Mouse.current.position.ReadValue();
+            if (mousePos.y >= Screen.height - edgeScrollMargin) move.z += 1f;
+            if (mousePos.y <= edgeScrollMargin) move.z -= 1f;
+            if (mousePos.x >= Screen.width - edgeScrollMargin) move.x += 1f;
+            if (mousePos.x <= edgeScrollMargin) move.x -= 1f;
         }
 
         pos += move.normalized * moveSpeed * Time.deltaTime;
@@ -60,9 +65,12 @@ public class RTSCameraController : MonoBehaviour
 
     private void HandleZoom()
     {
-        float scroll = Input.GetAxis("Mouse ScrollWheel");
-        if (Mathf.Abs(scroll) > 0.01f)
+        if (Mouse.current == null) return;
+
+        float scrollY = Mouse.current.scroll.ReadValue().y;
+        if (Mathf.Abs(scrollY) > 0.01f)
         {
+            float scroll = scrollY * 0.01f;
             if (cam != null && cam.orthographic)
             {
                 cam.orthographicSize = Mathf.Clamp(cam.orthographicSize - scroll * zoomSpeed, minZoom, maxZoom);

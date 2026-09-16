@@ -53,21 +53,37 @@ public class RTSUIManager : MonoBehaviour
 
     private void UpdateSelectionUI()
     {
-        if (selectionInfoText == null) return;
+        if (selectionInfoText == null || SelectionManager.Instance == null) return;
 
-        int count = SelectionManager.Instance != null ? SelectionManager.Instance.SelectedUnits.Count : 0;
-        if (count == 0)
-        {
-            selectionInfoText.text = "No units selected";
-        }
-        else if (count == 1)
+        int unitCount = SelectionManager.Instance.SelectedUnits.Count;
+        Building building = SelectionManager.Instance.SelectedBuilding;
+        ResourceNode resNode = SelectionManager.Instance.SelectedResourceNode;
+        Unit enemyUnit = SelectionManager.Instance.SelectedEnemyUnit;
+
+        if (unitCount == 1)
         {
             var u = SelectionManager.Instance.SelectedUnits[0];
             selectionInfoText.text = $"{u.unitType} (HP: {u.currentHealth}/{u.maxHealth})";
         }
+        else if (unitCount > 1)
+        {
+            selectionInfoText.text = $"{unitCount} units selected";
+        }
+        else if (building != null)
+        {
+            selectionInfoText.text = $"{building.buildingType} [{building.teamId}] (HP: {building.currentHealth}/{building.maxHealth})";
+        }
+        else if (resNode != null)
+        {
+            selectionInfoText.text = $"Resource: {resNode.resourceType} ({resNode.amountRemaining}/{resNode.maxAmount})";
+        }
+        else if (enemyUnit != null)
+        {
+            selectionInfoText.text = $"Enemy {enemyUnit.unitType} [{enemyUnit.teamId}] (HP: {enemyUnit.currentHealth}/{enemyUnit.maxHealth})";
+        }
         else
         {
-            selectionInfoText.text = $"{count} units selected";
+            selectionInfoText.text = "No items selected";
         }
     }
 

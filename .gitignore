@@ -51,6 +51,8 @@ env/
 
 # ── RAG Index ─────────────────────────────────────────────────────────────
 ai/rag/index/
+*.sqlite3
+**/tests/rag/
 
 # ── Evaluation Results ────────────────────────────────────────────────────
 evaluation/results.csv

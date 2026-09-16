@@ -445,6 +445,7 @@ GameObject:
   - component: {fileID: 2058112627}
   - component: {fileID: 2058112626}
   - component: {fileID: 2058112628}
+  - component: {fileID: 2058112629}
   m_Layer: 0
   m_Name: TestRunner
   m_TagString: Untagged
@@ -493,6 +494,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Phase2TestRunner
   runOnStart: 1
+--- !u!114 &2058112629
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2058112625}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65d30f818bb4c9f408f26f88287f06d6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Phase3TestRunner
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

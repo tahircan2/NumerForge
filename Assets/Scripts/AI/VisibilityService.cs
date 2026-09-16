@@ -1,0 +1,149 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// VisibilityService — Section 43 / Section 67
+/// Single authority for AI visibility and information filtering.
+///
+/// RULE: All AI snapshot construction MUST go through FilterFor().
+/// No other code may directly populate AiSafeSnapshot fields.
+///
+/// Guarantees (Section 67):
+/// - Enemy economy is NEVER included in the snapshot.
+/// - Hidden enemy positions are NOT exposed (zone string only).
+/// - Only fog-visible enemies appear in visibleEnemies list.
+/// - playerContext is derived from session, not from user/LLM input.
+/// </summary>
+public static class VisibilityService
+{
+    // Named zones for the 28x28 grid (Section 42: zone string instead of exact position)
+    private static readonly Dictionary<string, RectInt> ZoneRects = new Dictionary<string, RectInt>
+    {
+        { "NorthGate",   new RectInt(8,  20, 12, 8)  },
+        { "SouthFlank",  new RectInt(8,  0,  12, 8)  },
+        { "WestFlank",   new RectInt(0,  8,  8,  12) },
+        { "EastFlank",   new RectInt(20, 8,  8,  12) },
+        { "CentralArea", new RectInt(8,  8,  12, 12) },
+    };
+
+    /// <summary>
+    /// Build a fog-filtered AiSafeSnapshot for the given player session.
+    /// Called by MCP tools / AI Gateway before passing state to LLM.
+    /// </summary>
+    /// <param name="playerSession">Session-derived player id — NOT from user input.</param>
+    /// <param name="matchId">Current match id.</param>
+    /// <returns>Filtered snapshot safe to send to AI model.</returns>
+    public static AiSafeSnapshot FilterFor(string playerSession, string matchId = "")
+    {
+        var snapshot = new AiSafeSnapshot();
+
+        // ── Match context (Section 61) ─────────────────────────────────
+        snapshot.matchId        = matchId;
+        snapshot.playerContext  = playerSession;   // session-derived, never user input
+        snapshot.snapshotVersion = GetSnapshotVersion();
+
+        // ── Own economy (only this player's resources) ─────────────────
+        // SECURITY: we read only the authoritative host economy.
+        // Enemy economy is NOT included anywhere in this snapshot.
+        if (PlayerEconomy.Instance != null)
+        {
+            snapshot.food              = PlayerEconomy.Instance.food;
+            snapshot.wood              = PlayerEconomy.Instance.wood;
+            snapshot.gold              = PlayerEconomy.Instance.gold;
+            snapshot.currentPopulation = PlayerEconomy.Instance.currentPopulation;
+            snapshot.populationCap     = PlayerEconomy.Instance.maxPopulation;
+        }
+
+        snapshot.currentAge = 1; // Age I for MVP
+
+        // ── Own army (all own units — no fog restriction on own units) ──
+        Unit[] allUnits = Object.FindObjectsByType<Unit>();
+        foreach (Unit u in allUnits)
+        {
+            if (u.teamId != playerSession || u.IsDead) continue;
+
+            snapshot.ownArmy.Add(new OwnUnitInfo
+            {
+                unitId       = u.unitId,
+                unitType     = u.unitType.ToString(),
+                hp           = u.currentHealth,
+                maxHp        = u.maxHealth,
+                value        = u.unitValue,
+                gridPosition = WorldToGrid(u.transform.position),
+                currentState = u.state.ToString().ToUpper()
+            });
+        }
+
+        // ── Visible enemies (fog-filtered) ─────────────────────────────
+        // SECURITY: only units whose tile is currently Visible to playerSession.
+        // Grid position is converted to zone string only — exact coords withheld.
+        foreach (Unit u in allUnits)
+        {
+            if (u.teamId == playerSession || u.IsDead) continue;
+
+            bool fogVisible = FogOfWarManager.Instance != null &&
+                              FogOfWarManager.Instance.IsTileVisible(playerSession, u.transform.position);
+
+            if (!fogVisible) continue; // hidden enemy — skip entirely
+
+            snapshot.visibleEnemies.Add(new VisibleEnemyInfo
+            {
+                unitId        = u.unitId,
+                unitType      = u.unitType.ToString(),
+                hp            = u.currentHealth,
+                maxHp         = u.maxHealth,
+                valueRevealed = false,                      // revealed only via MEASURE/combat (Section 26)
+                value         = 0,                          // not exposed unless valueRevealed
+                zone          = GetZoneName(u.transform.position) // zone only, no exact grid
+            });
+        }
+
+        // ── Weather (MVP: single contested center zone) ────────────────
+        snapshot.weather = new WeatherInfo
+        {
+            zone              = "contested_center",
+            currentWeather    = "Clear",
+            remainingSeconds  = 0,
+            nextWeather       = "Clear",
+            forecastAvailable = false
+        };
+
+        return snapshot;
+    }
+
+    // ── Helpers ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Returns a named zone string for the given world position.
+    /// Exact grid coordinates are intentionally withheld from the AI.
+    /// </summary>
+    public static string GetZoneName(Vector3 worldPos)
+    {
+        Vector2Int grid = WorldToGrid(worldPos);
+        foreach (var kvp in ZoneRects)
+        {
+            if (kvp.Value.Contains(grid)) return kvp.Key;
+        }
+        return "Unknown";
+    }
+
+    /// <summary>
+    /// Returns true if an enemy unit at worldPos is fog-visible to the given player.
+    /// Single visibility check point — other systems call this instead of FogOfWarManager directly.
+    /// </summary>
+    public static bool IsEnemyVisible(string playerSession, Vector3 worldPos)
+    {
+        if (FogOfWarManager.Instance == null) return false;
+        return FogOfWarManager.Instance.IsTileVisible(playerSession, worldPos);
+    }
+
+    private static Vector2Int WorldToGrid(Vector3 worldPos)
+    {
+        if (GridManager.Instance == null) return Vector2Int.zero;
+        Node node = GridManager.Instance.NodeFromWorldPoint(worldPos);
+        return node != null ? new Vector2Int(node.gridX, node.gridY) : Vector2Int.zero;
+    }
+
+    private static int snapshotCounter = 0;
+    private static int GetSnapshotVersion() => ++snapshotCounter;
+}
