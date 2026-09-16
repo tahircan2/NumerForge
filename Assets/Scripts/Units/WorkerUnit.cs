@@ -76,6 +76,14 @@ public class WorkerUnit : Unit
     {
         if (node == null || node.IsDepleted) return;
 
+        // If carrying a different resource type, drop off current load at TC first
+        if (carriedAmount > 0 && node.resourceType != carriedResourceType)
+        {
+            targetResource = node; // Save intended target for after dropoff
+            StartDropOffSequence();
+            return;
+        }
+
         targetResource = node;
         carriedResourceType = node.resourceType;
 

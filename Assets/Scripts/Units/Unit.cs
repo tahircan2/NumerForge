@@ -54,6 +54,8 @@ public class Unit : MonoBehaviour
     {
         if (IsDead) return;
 
+        ApplyCollisionAvoidance();
+
         switch (state)
         {
             case UnitState.Moving:
@@ -62,6 +64,55 @@ public class Unit : MonoBehaviour
             case UnitState.Attacking:
                 UpdateAttacking();
                 break;
+        }
+    }
+
+    protected void ApplyCollisionAvoidance()
+    {
+        // 1. Building / Solid Obstacle Push (Displaces unit outside building bounding boxes)
+        Collider[] nearbyColliders = Physics.OverlapSphere(transform.position, 0.75f);
+        foreach (var c in nearbyColliders)
+        {
+            if (c == null || c.transform == transform || c.transform.IsChildOf(transform)) continue;
+            string cName = c.name;
+            if (cName.Contains("Ground") || cName.Contains("Fog") || cName.Contains("Selection")) continue;
+
+            if (c.GetComponent<Building>() != null || c.GetComponent<ArithmeticObelisk>() != null || cName.Contains("TownCenter") || cName.Contains("Obelisk") || cName.Contains("Barracks"))
+            {
+                Vector3 closestOnBuilding = c.ClosestPoint(transform.position);
+                Vector3 pushOut = transform.position - closestOnBuilding;
+                pushOut.y = 0;
+
+                float pushDist = pushOut.magnitude;
+                if (pushDist < 0.65f)
+                {
+                    Vector3 norm = (pushDist > 0.001f) ? pushOut.normalized : Vector3.forward;
+                    transform.position = closestOnBuilding + norm * 0.70f;
+                }
+            }
+        }
+
+        // 2. Unit-to-Unit Separation Steering (Pushes units apart so they never overlap or ghost through each other)
+        Collider[] nearbyUnits = Physics.OverlapSphere(transform.position, 0.85f);
+        foreach (var c in nearbyUnits)
+        {
+            if (c == null || c.transform == transform || c.transform.IsChildOf(transform)) continue;
+
+            Unit otherUnit = c.GetComponentInParent<Unit>();
+            if (otherUnit != null && !otherUnit.IsDead)
+            {
+                float d = Vector3.Distance(transform.position, otherUnit.transform.position);
+                float minDist = 0.85f;
+                if (d < minDist)
+                {
+                    Vector3 pushDir = (transform.position - otherUnit.transform.position);
+                    pushDir.y = 0;
+                    if (pushDir == Vector3.zero) pushDir = new Vector3(UnityEngine.Random.Range(-0.1f, 0.1f), 0, UnityEngine.Random.Range(-0.1f, 0.1f));
+                    
+                    float pushFactor = (minDist - d) * 0.5f;
+                    transform.position += pushDir.normalized * pushFactor;
+                }
+            }
         }
     }
 
