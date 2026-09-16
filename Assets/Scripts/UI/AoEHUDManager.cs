@@ -455,7 +455,20 @@ public class AoEHUDManager : MonoBehaviour
         {
             CreateGridButton("Gather Nearest", "🌾", () =>
             {
-                ResourceNode nearest = FindAnyObjectByType<ResourceNode>();
+                ResourceNode[] nodes = FindObjectsByType<ResourceNode>();
+                ResourceNode nearest = null;
+                float minDist = float.MaxValue;
+                foreach (var node in nodes)
+                {
+                    if (node == null || node.IsDepleted) continue;
+                    float dist = Vector3.Distance(worker.transform.position, node.transform.position);
+                    if (dist < minDist)
+                    {
+                        minDist = dist;
+                        nearest = node;
+                    }
+                }
+
                 if (nearest != null)
                 {
                     worker.CommandGather(nearest);
