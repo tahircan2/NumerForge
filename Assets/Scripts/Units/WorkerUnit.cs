@@ -14,6 +14,7 @@ public class WorkerUnit : Unit
     private ResourceNode targetResource;
     private TownCenter targetDropOff;
     private float nextGatherTime;
+    private GameObject carryVisualObj;
 
     protected override void Start()
     {
@@ -25,17 +26,49 @@ public class WorkerUnit : Unit
     {
         if (IsDead) return;
 
+        UpdateCarryVisual();
+
         switch (state)
         {
             case UnitState.Gathering:
-                UpdateGathering();
+                UpdateGatheringLogic();
                 break;
             case UnitState.Carrying:
-                UpdateCarrying();
+                UpdateCarryingLogic();
                 break;
             default:
                 base.Update();
                 break;
+        }
+    }
+
+    private void UpdateCarryVisual()
+    {
+        if (carryVisualObj == null)
+        {
+            carryVisualObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            carryVisualObj.name = "Worker_CarryBasket";
+            carryVisualObj.transform.SetParent(transform, false);
+            carryVisualObj.transform.localPosition = new Vector3(0, 1.1f, -0.4f);
+            carryVisualObj.transform.localScale = new Vector3(0.4f, 0.4f, 0.4f);
+
+            Renderer r = carryVisualObj.GetComponent<Renderer>();
+            if (r != null)
+            {
+                Shader shader = Shader.Find("Standard");
+                if (shader == null) shader = Shader.Find("Sprites/Default");
+                Material mat = (shader != null) ? new Material(shader) : r.material;
+                mat.color = new Color(0.45f, 0.28f, 0.15f); // Brown leather sack
+                r.material = mat;
+            }
+
+            Collider c = carryVisualObj.GetComponent<Collider>();
+            if (c != null) Destroy(c);
+        }
+
+        if (carryVisualObj != null)
+        {
+            carryVisualObj.SetActive(carriedAmount > 0);
         }
     }
 
@@ -48,34 +81,79 @@ public class WorkerUnit : Unit
 
         if (carriedAmount >= carryCapacity)
         {
-            FindAndMoveToDropOff();
+            StartDropOffSequence();
         }
         else
         {
-            MoveTo(targetResource.transform.position);
-            state = UnitState.Gathering;
+            StartGatheringSequence();
         }
     }
 
-    private void UpdateGathering()
+    private void StartGatheringSequence()
     {
         if (targetResource == null || targetResource.IsDepleted)
         {
-            if (carriedAmount > 0)
-                FindAndMoveToDropOff();
-            else
-                state = UnitState.Idle;
+            state = UnitState.Idle;
             return;
         }
 
         float dist = Vector3.Distance(transform.position, targetResource.transform.position);
-        if (dist > attackRange)
+        if (dist > 2.0f)
         {
             MoveTo(targetResource.transform.position);
-            state = UnitState.Gathering;
+        }
+        state = UnitState.Gathering;
+    }
+
+    private void StartDropOffSequence()
+    {
+        TownCenter tc = FindNearestTownCenter();
+        if (tc != null)
+        {
+            targetDropOff = tc;
+            float dist = Vector3.Distance(transform.position, tc.transform.position);
+            if (dist > 3.0f)
+            {
+                MoveTo(tc.transform.position);
+            }
+            state = UnitState.Carrying;
         }
         else
         {
+            state = UnitState.Idle;
+        }
+    }
+
+    private void UpdateGatheringLogic()
+    {
+        if (targetResource == null || targetResource.IsDepleted)
+        {
+            if (carriedAmount > 0) StartDropOffSequence();
+            else state = UnitState.Idle;
+            return;
+        }
+
+        float dist = Vector3.Distance(transform.position, targetResource.transform.position);
+        if (dist > 2.2f)
+        {
+            // Walk towards resource node
+            if (currentPath == null || currentPathIndex >= currentPath.Count)
+            {
+                MoveTo(targetResource.transform.position);
+            }
+            else
+            {
+                UpdateMovement();
+            }
+        }
+        else
+        {
+            // Reached resource node — gather!
+            currentPath = null;
+            Vector3 dir = (targetResource.transform.position - transform.position).normalized;
+            dir.y = 0;
+            if (dir != Vector3.zero) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
+
             if (Time.time >= nextGatherTime)
             {
                 nextGatherTime = Time.time + gatherRateSeconds;
@@ -84,54 +162,49 @@ public class WorkerUnit : Unit
 
                 if (carriedAmount >= carryCapacity)
                 {
-                    FindAndMoveToDropOff();
+                    StartDropOffSequence();
                 }
             }
         }
     }
 
-    private void FindAndMoveToDropOff()
+    private void UpdateCarryingLogic()
     {
-        TownCenter tc = FindNearestTownCenter();
-        if (tc != null)
+        if (targetDropOff == null || targetDropOff.IsDestroyed)
         {
-            targetDropOff = tc;
-            MoveTo(tc.transform.position);
-            state = UnitState.Carrying;
-        }
-        else
-        {
-            state = UnitState.Idle;
-        }
-    }
-
-    private void UpdateCarrying()
-    {
-        if (targetDropOff == null)
-        {
-            state = UnitState.Idle;
-            return;
+            TownCenter tc = FindNearestTownCenter();
+            if (tc != null) targetDropOff = tc;
+            else { state = UnitState.Idle; return; }
         }
 
         float dist = Vector3.Distance(transform.position, targetDropOff.transform.position);
-        if (dist > attackRange + 1.0f)
+        if (dist > 3.2f)
         {
-            MoveTo(targetDropOff.transform.position);
-            state = UnitState.Carrying;
+            // Walk towards TownCenter
+            if (currentPath == null || currentPathIndex >= currentPath.Count)
+            {
+                MoveTo(targetDropOff.transform.position);
+            }
+            else
+            {
+                UpdateMovement();
+            }
         }
         else
         {
-            // Deposit resources
+            // Reached TownCenter — deposit resources!
+            currentPath = null;
             if (PlayerEconomy.Instance != null)
             {
                 PlayerEconomy.Instance.AddResource(carriedResourceType, carriedAmount);
+                Debug.Log($"[WorkerUnit] Deposited {carriedAmount} {carriedResourceType} to PlayerEconomy. Total Food: {PlayerEconomy.Instance.food}");
             }
             carriedAmount = 0;
 
-            // Loop back to gathering if resource still exists
+            // Loop back to resource gathering
             if (targetResource != null && !targetResource.IsDepleted)
             {
-                CommandGather(targetResource);
+                StartGatheringSequence();
             }
             else
             {
@@ -148,14 +221,12 @@ public class WorkerUnit : Unit
 
         foreach (var tc in tcs)
         {
-            if (tc.teamId == teamId)
+            if (tc == null || tc.IsDestroyed || tc.teamId != teamId) continue;
+            float d = Vector3.Distance(transform.position, tc.transform.position);
+            if (d < minDist)
             {
-                float d = Vector3.Distance(transform.position, tc.transform.position);
-                if (d < minDist)
-                {
-                    minDist = d;
-                    nearest = tc;
-                }
+                minDist = d;
+                nearest = tc;
             }
         }
 

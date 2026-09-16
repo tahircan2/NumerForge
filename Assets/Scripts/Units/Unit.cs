@@ -67,14 +67,22 @@ public class Unit : MonoBehaviour
 
     public virtual void MoveTo(Vector3 targetPos)
     {
-        if (Pathfinding.Instance == null) return;
-        List<Vector3> path = Pathfinding.Instance.FindPath(transform.position, targetPos);
-        if (path != null && path.Count > 0)
+        if (Pathfinding.Instance != null)
         {
-            currentPath = path;
-            currentPathIndex = 0;
-            state = UnitState.Moving;
+            List<Vector3> path = Pathfinding.Instance.FindPath(transform.position, targetPos);
+            if (path != null && path.Count > 0)
+            {
+                currentPath = path;
+                currentPathIndex = 0;
+                state = UnitState.Moving;
+                return;
+            }
         }
+
+        // Direct line pathfinding fallback
+        currentPath = new List<Vector3> { targetPos };
+        currentPathIndex = 0;
+        state = UnitState.Moving;
     }
 
     protected virtual void UpdateMovement()
