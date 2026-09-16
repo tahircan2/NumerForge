@@ -49,11 +49,11 @@ public class RTSCameraController : MonoBehaviour
     {
         if (Mouse.current == null || cam == null) return;
 
-        bool leftPressedThisFrame = Mouse.current.leftButton.wasPressedThisFrame;
+        bool rightPressedThisFrame = Mouse.current.rightButton.wasPressedThisFrame;
         bool middlePressedThisFrame = Mouse.current.middleButton.wasPressedThisFrame;
 
         // 1. Mouse down: initiate potential drag if not over UI
-        if (leftPressedThisFrame || middlePressedThisFrame)
+        if (rightPressedThisFrame || middlePressedThisFrame)
         {
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
             {
@@ -73,7 +73,7 @@ public class RTSCameraController : MonoBehaviour
         }
 
         // 2. Mouse held: drag camera across ground
-        bool isHeld = Mouse.current.leftButton.isPressed || Mouse.current.middleButton.isPressed;
+        bool isHeld = Mouse.current.rightButton.isPressed || Mouse.current.middleButton.isPressed;
         if (isTrackingDrag && isHeld)
         {
             Vector2 currentScreenPos = Mouse.current.position.ReadValue();
@@ -105,9 +105,9 @@ public class RTSCameraController : MonoBehaviour
         }
 
         // 3. Mouse released: end drag
-        bool leftReleased = Mouse.current.leftButton.wasReleasedThisFrame;
+        bool rightReleased = Mouse.current.rightButton.wasReleasedThisFrame;
         bool middleReleased = Mouse.current.middleButton.wasReleasedThisFrame;
-        if (leftReleased || middleReleased)
+        if (rightReleased || middleReleased)
         {
             isTrackingDrag = false;
             IsDraggingMap = false;

@@ -135,6 +135,8 @@ public class SelectionManager : MonoBehaviour
         Debug.Log($"[SelectionManager] Selected {selectedUnits.Count} units via drag box.");
     }
 
+    private Vector2 rightClickStartPos;
+
     private void HandleCommandInput()
     {
         if (Mouse.current == null) return;
@@ -144,9 +146,18 @@ public class SelectionManager : MonoBehaviour
             return;
         }
 
-        if (Mouse.current.rightButton.wasPressedThisFrame && selectedUnits.Count > 0)
+        if (Mouse.current.rightButton.wasPressedThisFrame)
         {
+            rightClickStartPos = Mouse.current.position.ReadValue();
+        }
+
+        if (Mouse.current.rightButton.wasReleasedThisFrame && selectedUnits.Count > 0)
+        {
+            if (RTSCameraController.IsDraggingMap) return;
+
             Vector2 mousePos = Mouse.current.position.ReadValue();
+            if (Vector2.Distance(rightClickStartPos, mousePos) > 8f) return;
+
             Ray ray = Camera.main.ScreenPointToRay(mousePos);
             if (Physics.Raycast(ray, out RaycastHit hit, 100f))
             {
@@ -156,7 +167,7 @@ public class SelectionManager : MonoBehaviour
                 {
                     foreach (var u in selectedUnits)
                     {
-                        u.Attack(enemyUnit);
+                        if (u != null) u.Attack(enemyUnit);
                     }
                     return;
                 }
@@ -179,7 +190,7 @@ public class SelectionManager : MonoBehaviour
                 Vector3 targetPos = hit.point;
                 foreach (var u in selectedUnits)
                 {
-                    u.MoveTo(targetPos);
+                    if (u != null) u.MoveTo(targetPos);
                 }
             }
         }
