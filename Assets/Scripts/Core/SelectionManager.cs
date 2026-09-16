@@ -196,6 +196,22 @@ public class SelectionManager : MonoBehaviour
                     return;
                 }
 
+                // Check if clicked friendly building (e.g. TownCenter / Barracks)
+                Building friendlyBuilding = hit.collider.GetComponentInParent<Building>();
+                if (friendlyBuilding != null)
+                {
+                    foreach (var u in selectedUnits)
+                    {
+                        if (u != null)
+                        {
+                            Vector3 boundaryPoint = hit.collider.ClosestPoint(u.transform.position);
+                            Vector3 stopPos = Vector3.MoveTowards(boundaryPoint, u.transform.position, 0.8f);
+                            u.MoveTo(stopPos);
+                        }
+                    }
+                    return;
+                }
+
                 // Otherwise move to ground position
                 Vector3 targetPos = hit.point;
                 foreach (var u in selectedUnits)

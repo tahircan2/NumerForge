@@ -455,12 +455,21 @@ public class AoEHUDManager : MonoBehaviour
         {
             CreateGridButton("Gather Nearest", "🌾", () =>
             {
+                string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
                 ResourceNode[] nodes = FindObjectsByType<ResourceNode>();
                 ResourceNode nearest = null;
                 float minDist = float.MaxValue;
                 foreach (var node in nodes)
                 {
                     if (node == null || node.IsDepleted) continue;
+
+                    // Skip unexplored nodes hidden in black fog
+                    if (FogOfWarManager.Instance != null)
+                    {
+                        FogState fs = FogOfWarManager.Instance.GetTileStateAtWorldPos(localTeam, node.transform.position);
+                        if (fs == FogState.Unexplored) continue;
+                    }
+
                     float dist = Vector3.Distance(worker.transform.position, node.transform.position);
                     if (dist < minDist)
                     {
@@ -476,7 +485,7 @@ public class AoEHUDManager : MonoBehaviour
                 }
                 else
                 {
-                    if (unitStatusText != null) unitStatusText.text = "❌ No accessible resource nodes nearby.";
+                    if (unitStatusText != null) unitStatusText.text = "❌ No discovered resource nodes nearby. Scout the fog first!";
                 }
             });
 

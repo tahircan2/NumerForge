@@ -37,7 +37,23 @@ public class GridManager : MonoBehaviour
             for (int y = 0; y < gridSizeY; y++)
             {
                 Vector3 worldPoint = worldBottomLeft + Vector3.right * (x * nodeDiameter + nodeRadius) + Vector3.forward * (y * nodeDiameter + nodeRadius);
-                bool walkable = !Physics.CheckSphere(worldPoint, nodeRadius, unwalkableMask);
+
+                // Detect building, resource, or obelisk colliders
+                Collider[] colliders = Physics.OverlapSphere(worldPoint, nodeRadius * 0.7f);
+                bool walkable = true;
+                foreach (var c in colliders)
+                {
+                    if (c == null) continue;
+                    string cName = c.name;
+                    if (cName.Contains("Ground") || cName.Contains("Fog") || cName.Contains("Selection") || c.GetComponent<Unit>() != null) continue;
+
+                    if (c.GetComponent<Building>() != null || c.GetComponent<ResourceNode>() != null || c.GetComponent<ArithmeticObelisk>() != null || cName.Contains("TownCenter") || cName.Contains("Obelisk") || cName.Contains("Node"))
+                    {
+                        walkable = false;
+                        break;
+                    }
+                }
+
                 grid[x, y] = new Node(walkable, worldPoint, x, y);
             }
         }

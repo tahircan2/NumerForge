@@ -261,6 +261,16 @@ public class FogOfWarManager : MonoBehaviour
             bool isDiscovered = (fs == FogState.Visible || fs == FogState.Explored);
             SetEntityVisible(r.gameObject, isDiscovered);
         }
+
+        // 4. Arithmetic Obelisk: visible if Explored or Visible (discovered by scout), hidden if Unexplored
+        ArithmeticObelisk[] obelisks = FindObjectsByType<ArithmeticObelisk>();
+        foreach (var o in obelisks)
+        {
+            if (o == null) continue;
+            FogState fs = GetTileStateAtWorldPos(localPlayerTeam, o.transform.position);
+            bool isDiscovered = (fs == FogState.Visible || fs == FogState.Explored);
+            SetEntityVisible(o.gameObject, isDiscovered);
+        }
     }
 
     private void SetEntityVisible(GameObject go, bool visible)
