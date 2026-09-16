@@ -17,6 +17,7 @@ public class Unit : MonoBehaviour
     public float attackRange = 1.5f;
     public float attackSpeed = 1.2f;
     public float moveSpeed = 3.5f;
+    public int visionRange = 5;
 
     [Header("Combat & Value System")]
     public CounterType counterType = CounterType.None;

@@ -290,16 +290,18 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         mmRawRT.offsetMin = new Vector2(4, 4);
         mmRawRT.offsetMax = new Vector2(-4, -4);
         RawImage mmRaw = mmRawObj.AddComponent<RawImage>();
+        mmRaw.raycastTarget = true;
 
-        // Viewport box
+        // Viewport box (disable raycastTarget so clicks pass through to minimap)
         GameObject vpBox = new GameObject("CameraViewportBox");
         vpBox.transform.SetParent(mmFrame.transform, false);
         RectTransform vpRT = vpBox.AddComponent<RectTransform>();
         vpRT.sizeDelta = new Vector2(28, 28);
         Image vpImg = vpBox.AddComponent<Image>();
         vpImg.color = new Color(1f, 1f, 1f, 0.45f);
+        vpImg.raycastTarget = false;
 
-        MiniMapController mmCtrl = mmFrame.AddComponent<MiniMapController>();
+        MiniMapController mmCtrl = mmRawObj.AddComponent<MiniMapController>();
         mmCtrl.miniMapRect = mmRawRT;
         mmCtrl.miniMapImage = mmRaw;
         mmCtrl.cameraViewportBox = vpRT;

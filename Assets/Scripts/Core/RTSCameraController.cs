@@ -1,38 +1,120 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.EventSystems;
 
 public class RTSCameraController : MonoBehaviour
 {
+    public static bool IsDraggingMap { get; private set; }
+
     [Header("Movement")]
     public float moveSpeed = 20f;
     public float edgeScrollMargin = 10f;
-    public bool enableEdgeScroll = true;
+    public bool enableEdgeScroll = false; // Disabled by default per user request
 
     [Header("Zoom")]
-    public float zoomSpeed = 10f;
-    public float minZoom = 5f;
-    public float maxZoom = 45f;
+    public float zoomSpeed = 15f;
+    public float minHeight = 8f;
+    public float maxHeight = 28f;
 
     [Header("Bounds Clamp")]
-    public Vector2 minBounds = new Vector2(-25f, -25f);
-    public Vector2 maxBounds = new Vector2(25f, 25f);
+    public Vector2 minBounds = new Vector2(-22f, -28f);
+    public Vector2 maxBounds = new Vector2(22f, 16f);
 
     private Camera cam;
+    private Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
+
+    private bool isTrackingDrag;
+    private Vector2 dragStartScreenPos;
+    private Vector3 dragStartGroundPos;
 
     private void Start()
     {
         cam = GetComponent<Camera>();
         if (cam == null) cam = Camera.main;
-        if (cam != null) cam.farClipPlane = 1000f;
+        if (cam != null)
+        {
+            cam.farClipPlane = 1000f;
+            cam.nearClipPlane = 0.3f;
+        }
     }
 
     private void Update()
     {
-        HandleMovement();
+        HandleDragPanning();
+        HandleKeyboardMovement();
         HandleZoom();
     }
 
-    private void HandleMovement()
+    private void HandleDragPanning()
+    {
+        if (Mouse.current == null || cam == null) return;
+
+        bool leftPressedThisFrame = Mouse.current.leftButton.wasPressedThisFrame;
+        bool middlePressedThisFrame = Mouse.current.middleButton.wasPressedThisFrame;
+
+        // 1. Mouse down: initiate potential drag if not over UI
+        if (leftPressedThisFrame || middlePressedThisFrame)
+        {
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+            {
+                isTrackingDrag = false;
+                IsDraggingMap = false;
+                return;
+            }
+
+            dragStartScreenPos = Mouse.current.position.ReadValue();
+            Ray ray = cam.ScreenPointToRay(dragStartScreenPos);
+            if (groundPlane.Raycast(ray, out float enter))
+            {
+                dragStartGroundPos = ray.GetPoint(enter);
+                isTrackingDrag = true;
+                IsDraggingMap = false;
+            }
+        }
+
+        // 2. Mouse held: drag camera across ground
+        bool isHeld = Mouse.current.leftButton.isPressed || Mouse.current.middleButton.isPressed;
+        if (isTrackingDrag && isHeld)
+        {
+            Vector2 currentScreenPos = Mouse.current.position.ReadValue();
+            float dist = Vector2.Distance(dragStartScreenPos, currentScreenPos);
+
+            if (dist > 5f)
+            {
+                IsDraggingMap = true;
+                Ray ray = cam.ScreenPointToRay(currentScreenPos);
+                if (groundPlane.Raycast(ray, out float enter))
+                {
+                    Vector3 currentGround = ray.GetPoint(enter);
+                    Vector3 worldDelta = dragStartGroundPos - currentGround;
+
+                    Vector3 pos = transform.position + worldDelta;
+                    pos.x = Mathf.Clamp(pos.x, minBounds.x, maxBounds.x);
+                    pos.z = Mathf.Clamp(pos.z, minBounds.y, maxBounds.y);
+                    pos.y = Mathf.Clamp(pos.y, minHeight, maxHeight);
+                    transform.position = pos;
+
+                    // Re-anchor to keep 1:1 ground lock under cursor
+                    Ray reRay = cam.ScreenPointToRay(currentScreenPos);
+                    if (groundPlane.Raycast(reRay, out float reEnter))
+                    {
+                        dragStartGroundPos = reRay.GetPoint(reEnter);
+                    }
+                }
+            }
+        }
+
+        // 3. Mouse released: end drag
+        bool leftReleased = Mouse.current.leftButton.wasReleasedThisFrame;
+        bool middleReleased = Mouse.current.middleButton.wasReleasedThisFrame;
+        if (leftReleased || middleReleased)
+        {
+            isTrackingDrag = false;
+            IsDraggingMap = false;
+        }
+    }
+
+    private void HandleKeyboardMovement()
     {
         Vector3 pos = transform.position;
         Vector3 move = Vector3.zero;
@@ -46,8 +128,8 @@ public class RTSCameraController : MonoBehaviour
             if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) move.x -= 1f;
         }
 
-        // Mouse edge scroll
-        if (enableEdgeScroll && Mouse.current != null)
+        // Optional mouse edge scroll (if explicitly re-enabled)
+        if (enableEdgeScroll && Mouse.current != null && !IsDraggingMap)
         {
             Vector2 mousePos = Mouse.current.position.ReadValue();
             if (mousePos.y >= Screen.height - edgeScrollMargin) move.z += 1f;
@@ -56,11 +138,13 @@ public class RTSCameraController : MonoBehaviour
             if (mousePos.x <= edgeScrollMargin) move.x -= 1f;
         }
 
-        pos += move.normalized * moveSpeed * Time.deltaTime;
-        pos.x = Mathf.Clamp(pos.x, minBounds.x, maxBounds.x);
-        pos.z = Mathf.Clamp(pos.z, minBounds.y, maxBounds.y);
-
-        transform.position = pos;
+        if (move.sqrMagnitude > 0.01f)
+        {
+            pos += move.normalized * moveSpeed * Time.deltaTime;
+            pos.x = Mathf.Clamp(pos.x, minBounds.x, maxBounds.x);
+            pos.z = Mathf.Clamp(pos.z, minBounds.y, maxBounds.y);
+            transform.position = pos;
+        }
     }
 
     private void HandleZoom()
@@ -71,16 +155,25 @@ public class RTSCameraController : MonoBehaviour
         if (Mathf.Abs(scrollY) > 0.01f)
         {
             float scroll = scrollY * 0.01f;
-            if (cam != null && cam.orthographic)
+            Vector3 forward = transform.forward;
+
+            Vector3 newPos = transform.position + forward * (scroll * zoomSpeed);
+
+            // Clamp height strictly between minHeight and maxHeight
+            if (newPos.y < minHeight)
             {
-                cam.orthographicSize = Mathf.Clamp(cam.orthographicSize - scroll * zoomSpeed, minZoom, maxZoom);
+                float factor = (minHeight - transform.position.y) / forward.y;
+                newPos = transform.position + forward * factor;
             }
-            else
+            else if (newPos.y > maxHeight)
             {
-                Vector3 pos = transform.position;
-                pos.y = Mathf.Clamp(pos.y - scroll * zoomSpeed * 2f, minZoom, maxZoom);
-                transform.position = pos;
+                float factor = (maxHeight - transform.position.y) / forward.y;
+                newPos = transform.position + forward * factor;
             }
+
+            newPos.x = Mathf.Clamp(newPos.x, minBounds.x, maxBounds.x);
+            newPos.z = Mathf.Clamp(newPos.z, minBounds.y, maxBounds.y);
+            transform.position = newPos;
         }
     }
 }

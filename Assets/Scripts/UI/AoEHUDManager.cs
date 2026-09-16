@@ -81,6 +81,8 @@ public class AoEHUDManager : MonoBehaviour
         if (weatherText != null) weatherText.text = "☀️ Contested Center: Clear (1.0x)";
     }
 
+    private object lastSelectedTarget = null;
+
     private void UpdateSelectionCard()
     {
         if (SelectionManager.Instance == null) return;
@@ -90,36 +92,46 @@ public class AoEHUDManager : MonoBehaviour
         ResourceNode resNode = SelectionManager.Instance.SelectedResourceNode;
         Unit enemyUnit = SelectionManager.Instance.SelectedEnemyUnit;
 
+        object currentTarget = null;
+        if (unitCount == 1) currentTarget = SelectionManager.Instance.SelectedUnits[0];
+        else if (unitCount > 1) currentTarget = SelectionManager.Instance.SelectedUnits;
+        else if (building != null) currentTarget = building;
+        else if (resNode != null) currentTarget = resNode;
+        else if (enemyUnit != null) currentTarget = enemyUnit;
+
+        bool selectionChanged = (currentTarget != lastSelectedTarget);
+        lastSelectedTarget = currentTarget;
+
         if (unitCount == 1)
         {
             var u = SelectionManager.Instance.SelectedUnits[0];
-            ShowSingleUnit(u);
+            ShowSingleUnit(u, selectionChanged);
         }
         else if (unitCount > 1)
         {
-            ShowMultiUnit(SelectionManager.Instance.SelectedUnits);
+            ShowMultiUnit(SelectionManager.Instance.SelectedUnits, selectionChanged);
         }
         else if (building != null)
         {
-            ShowBuilding(building);
+            ShowBuilding(building, selectionChanged);
         }
         else if (resNode != null)
         {
-            ShowResourceNode(resNode);
+            ShowResourceNode(resNode, selectionChanged);
         }
         else if (enemyUnit != null)
         {
-            ShowEnemyUnit(enemyUnit);
+            ShowEnemyUnit(enemyUnit, selectionChanged);
         }
         else
         {
-            ShowEmptySelection();
+            ShowEmptySelection(selectionChanged);
         }
     }
 
-    private void ShowSingleUnit(Unit u)
+    private void ShowSingleUnit(Unit u, bool selectionChanged)
     {
-        if (u == null || u.IsDead) { ShowEmptySelection(); return; }
+        if (u == null || u.IsDead) { ShowEmptySelection(selectionChanged); return; }
 
         if (selectionTitleText != null) selectionTitleText.text = $"{GetUnitTitle(u.unitType)}";
         if (selectionSubtitleText != null) selectionSubtitleText.text = $"Player 1 Royal Military • {u.teamId}";
@@ -141,10 +153,13 @@ public class AoEHUDManager : MonoBehaviour
             unitStatusText.text = $"Status: {u.unitState}";
         }
 
-        RebuildCommandsForUnit(u);
+        if (selectionChanged)
+        {
+            RebuildCommandsForUnit(u);
+        }
     }
 
-    private void ShowMultiUnit(IReadOnlyList<Unit> units)
+    private void ShowMultiUnit(IReadOnlyList<Unit> units, bool selectionChanged)
     {
         if (selectionTitleText != null) selectionTitleText.text = $"Battalion ({units.Count} Units Selected)";
         if (selectionSubtitleText != null) selectionSubtitleText.text = "Royal Army Army Group";
@@ -158,12 +173,15 @@ public class AoEHUDManager : MonoBehaviour
         if (arithmeticValueText != null) arithmeticValueText.text = "Multiple arithmetic entities";
         if (unitStatusText != null) unitStatusText.text = "Ready for Orders";
 
-        RebuildCommandsForMilitaryGroup();
+        if (selectionChanged)
+        {
+            RebuildCommandsForMilitaryGroup();
+        }
     }
 
-    private void ShowBuilding(Building b)
+    private void ShowBuilding(Building b, bool selectionChanged)
     {
-        if (b == null || b.IsDestroyed) { ShowEmptySelection(); return; }
+        if (b == null || b.IsDestroyed) { ShowEmptySelection(selectionChanged); return; }
 
         if (selectionTitleText != null) selectionTitleText.text = $"{b.buildingType}";
         if (selectionSubtitleText != null) selectionSubtitleText.text = $"Fortified Structure • {b.teamId}";
@@ -174,25 +192,28 @@ public class AoEHUDManager : MonoBehaviour
         if (arithmeticValueText != null) arithmeticValueText.text = "Structural Integrity: 100%";
         if (unitStatusText != null) unitStatusText.text = "Operational";
 
-        if (b is TownCenter tc)
+        if (selectionChanged)
         {
-            activeTownCenter = tc;
-            RebuildCommandsForTownCenter();
-        }
-        else if (b is Barracks bk)
-        {
-            activeBarracks = bk;
-            RebuildCommandsForBarracks();
-        }
-        else
-        {
-            ClearCommandGrid();
+            if (b is TownCenter tc)
+            {
+                activeTownCenter = tc;
+                RebuildCommandsForTownCenter();
+            }
+            else if (b is Barracks bk)
+            {
+                activeBarracks = bk;
+                RebuildCommandsForBarracks();
+            }
+            else
+            {
+                ClearCommandGrid();
+            }
         }
     }
 
-    private void ShowResourceNode(ResourceNode r)
+    private void ShowResourceNode(ResourceNode r, bool selectionChanged)
     {
-        if (r == null || r.IsDepleted) { ShowEmptySelection(); return; }
+        if (r == null || r.IsDepleted) { ShowEmptySelection(selectionChanged); return; }
 
         if (selectionTitleText != null) selectionTitleText.text = $"{r.resourceType} Deposit";
         if (selectionSubtitleText != null) selectionSubtitleText.text = "Natural Resource Node";
@@ -203,12 +224,15 @@ public class AoEHUDManager : MonoBehaviour
         if (arithmeticValueText != null) arithmeticValueText.text = "Gathering multiplier: 1.0x";
         if (unitStatusText != null) unitStatusText.text = "Harvesters may gather";
 
-        ClearCommandGrid();
+        if (selectionChanged)
+        {
+            ClearCommandGrid();
+        }
     }
 
-    private void ShowEnemyUnit(Unit e)
+    private void ShowEnemyUnit(Unit e, bool selectionChanged)
     {
-        if (e == null || e.IsDead) { ShowEmptySelection(); return; }
+        if (e == null || e.IsDead) { ShowEmptySelection(selectionChanged); return; }
 
         if (selectionTitleText != null) selectionTitleText.text = $"Hostile {e.unitType}";
         if (selectionSubtitleText != null) selectionSubtitleText.text = $"Enemy Incursion • {e.teamId}";
@@ -219,10 +243,13 @@ public class AoEHUDManager : MonoBehaviour
         if (arithmeticValueText != null) arithmeticValueText.text = $"Enemy Value: {e.arithmeticValue:F1}";
         if (unitStatusText != null) unitStatusText.text = "Hostile combatant in sight";
 
-        ClearCommandGrid();
+        if (selectionChanged)
+        {
+            ClearCommandGrid();
+        }
     }
 
-    private void ShowEmptySelection()
+    private void ShowEmptySelection(bool selectionChanged = false)
     {
         if (selectionTitleText != null) selectionTitleText.text = "No Unit Selected";
         if (selectionSubtitleText != null) selectionSubtitleText.text = "Click or drag to command units";
@@ -230,7 +257,11 @@ public class AoEHUDManager : MonoBehaviour
         if (combatStatsText != null) combatStatsText.text = "—";
         if (arithmeticValueText != null) arithmeticValueText.text = "—";
         if (unitStatusText != null) unitStatusText.text = "Awaiting command";
-        ClearCommandGrid();
+
+        if (selectionChanged)
+        {
+            ClearCommandGrid();
+        }
     }
 
     private void UpdateHealthBar(float current, float max)
@@ -287,13 +318,21 @@ public class AoEHUDManager : MonoBehaviour
             if (activeTownCenter != null)
             {
                 bool trained = activeTownCenter.TrainWorker();
+                if (unitStatusText != null)
+                {
+                    unitStatusText.text = trained ? "⚒️ Training Worker in Town Center..." : "❌ Insufficient Food (Needs 50 Food)";
+                }
                 Debug.Log($"[AoE HUD] Train Worker: {(trained ? "Success" : "Insufficient Resources")}");
                 UpdateResourceRibbon();
             }
         });
 
-        CreateGridButton("Age II Research\n(400F, 200G)", "🏛️", () =>
+        CreateGridButton("Age II Upgrade\n(400F, 200G)", "🏛️", () =>
         {
+            if (unitStatusText != null)
+            {
+                unitStatusText.text = "🏛️ Age II Feudal Upgrade: Requires 400 Food, 200 Gold";
+            }
             Debug.Log("[AoE HUD] Research Age II requested: Requires 400 Food, 200 Gold.");
         });
     }
@@ -309,6 +348,10 @@ public class AoEHUDManager : MonoBehaviour
             if (activeBarracks != null)
             {
                 bool trained = activeBarracks.TrainSpearman();
+                if (unitStatusText != null)
+                {
+                    unitStatusText.text = trained ? "🗡️ Training Phalanx Spearman..." : "❌ Insufficient Resources (60F, 20G)";
+                }
                 Debug.Log($"[AoE HUD] Train Spearman: {(trained ? "Success" : "Insufficient Resources")}");
                 UpdateResourceRibbon();
             }
@@ -320,6 +363,10 @@ public class AoEHUDManager : MonoBehaviour
             if (activeBarracks != null)
             {
                 bool trained = activeBarracks.TrainArcher();
+                if (unitStatusText != null)
+                {
+                    unitStatusText.text = trained ? "🏹 Training Composite Archer..." : "❌ Insufficient Resources (40F, 40G)";
+                }
                 Debug.Log($"[AoE HUD] Train Archer: {(trained ? "Success" : "Insufficient Resources")}");
                 UpdateResourceRibbon();
             }
@@ -331,18 +378,55 @@ public class AoEHUDManager : MonoBehaviour
         ClearCommandGrid();
         if (commandGridContainer == null) return;
 
-        if (u is WorkerUnit)
+        if (u is WorkerUnit worker)
         {
             CreateGridButton("Gather Nearest", "🌾", () =>
             {
                 ResourceNode nearest = FindAnyObjectByType<ResourceNode>();
-                if (nearest != null) (u as WorkerUnit).CommandGather(nearest);
+                if (nearest != null)
+                {
+                    worker.CommandGather(nearest);
+                    if (unitStatusText != null) unitStatusText.text = $"🌾 Gathering from {nearest.resourceType}...";
+                }
+                else
+                {
+                    if (unitStatusText != null) unitStatusText.text = "❌ No accessible resource nodes nearby.";
+                }
+            });
+
+            CreateGridButton("Scout Forward", "🗺️", () =>
+            {
+                worker.MoveTo(u.transform.position + new Vector3(4f, 0, 4f));
+                if (unitStatusText != null) unitStatusText.text = "🗺️ Scouting unexplored perimeter...";
+            });
+        }
+        else
+        {
+            CreateGridButton("Attack Hostile", "⚔️", () =>
+            {
+                Unit enemy = FindAnyObjectByType<Unit>();
+                if (enemy != null && enemy.teamId != u.teamId && !enemy.IsDead)
+                {
+                    u.Attack(enemy);
+                    if (unitStatusText != null) unitStatusText.text = $"⚔️ Engaging hostile {enemy.unitType}!";
+                }
+                else
+                {
+                    if (unitStatusText != null) unitStatusText.text = "🛡️ No hostiles in direct visual range.";
+                }
+            });
+
+            CreateGridButton("Hold Ground", "🛡️", () =>
+            {
+                u.Stop();
+                if (unitStatusText != null) unitStatusText.text = "🛡️ Unit holding defensive ground.";
             });
         }
 
         CreateGridButton("Stop Order", "⏹️", () =>
         {
             u.Stop();
+            if (unitStatusText != null) unitStatusText.text = "⏹️ Unit halted. Awaiting orders.";
         });
     }
 
@@ -354,6 +438,12 @@ public class AoEHUDManager : MonoBehaviour
         CreateGridButton("Stop All", "⏹️", () =>
         {
             foreach (var u in SelectionManager.Instance.SelectedUnits) if (u != null) u.Stop();
+            if (unitStatusText != null) unitStatusText.text = "⏹️ Entire battalion halted.";
+        });
+
+        CreateGridButton("Charge Hostiles", "⚔️", () =>
+        {
+            if (unitStatusText != null) unitStatusText.text = "⚔️ Battalion advancing in formation!";
         });
     }
 

@@ -58,7 +58,7 @@ public class SelectionManager : MonoBehaviour
 
         if (Mouse.current.leftButton.wasReleasedThisFrame)
         {
-            if (isDragging && Vector3.Distance(dragStartPos, mousePos) > 10f)
+            if (isDragging && !RTSCameraController.IsDraggingMap && Vector3.Distance(dragStartPos, mousePos) > 10f)
             {
                 SelectInDragBox();
             }

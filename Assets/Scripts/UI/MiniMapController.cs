@@ -46,33 +46,53 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
     {
         if (mapTexture == null || mapPixels == null) return;
 
-        // 1. Clear background to dark parchment/earth color
-        Color earthColor = new Color(0.18f, 0.16f, 0.12f, 0.95f);
-        Color centerZoneColor = new Color(0.24f, 0.20f, 0.28f, 0.95f); // Contested Center tint
+        // 1. Shroud background by local player's Fog of War
+        Color shroudColor = new Color(0.04f, 0.04f, 0.05f, 1f); // Deep fog of war black
+        Color exploredColor = new Color(0.13f, 0.12f, 0.10f, 1f); // Scouted territory parchment
+        Color visibleColor = new Color(0.24f, 0.22f, 0.17f, 1f); // Active sight terrain
+
+        string localTeam = (FogOfWarManager.Instance != null) ? FogOfWarManager.Instance.localPlayerTeam : "Player1";
 
         for (int y = 0; y < TexRes; y++)
         {
+            float wz = ((float)y / TexRes - 0.5f) * worldSize;
             for (int x = 0; x < TexRes; x++)
             {
-                // Highlight central circle/diamond
-                float dx = (x - TexRes / 2f) / (TexRes / 2f);
-                float dy = (y - TexRes / 2f) / (TexRes / 2f);
-                if (dx * dx + dy * dy < 0.12f)
+                float wx = ((float)x / TexRes - 0.5f) * worldSize;
+
+                FogState fs = FogState.Visible;
+                if (FogOfWarManager.Instance != null)
                 {
-                    mapPixels[y * TexRes + x] = centerZoneColor;
+                    fs = FogOfWarManager.Instance.GetTileStateAtWorldPos(localTeam, new Vector3(wx, 0, wz));
+                }
+
+                if (fs == FogState.Unexplored)
+                {
+                    mapPixels[y * TexRes + x] = shroudColor;
+                }
+                else if (fs == FogState.Explored)
+                {
+                    mapPixels[y * TexRes + x] = exploredColor;
                 }
                 else
                 {
-                    mapPixels[y * TexRes + x] = earthColor;
+                    mapPixels[y * TexRes + x] = visibleColor;
                 }
             }
         }
 
-        // 2. Plot Resource Nodes
+        // 2. Plot Resource Nodes (Only if Explored or Visible)
         ResourceNode[] resources = FindObjectsByType<ResourceNode>();
         foreach (var r in resources)
         {
             if (r == null || r.IsDepleted) continue;
+
+            if (FogOfWarManager.Instance != null)
+            {
+                FogState fs = FogOfWarManager.Instance.GetTileStateAtWorldPos(localTeam, r.transform.position);
+                if (fs == FogState.Unexplored) continue; // Hidden in shroud
+            }
+
             Color rCol = Color.yellow;
             if (r.resourceType == ResourceType.Wood) rCol = new Color(0.2f, 0.8f, 0.3f);
             else if (r.resourceType == ResourceType.Food) rCol = new Color(0.9f, 0.6f, 0.2f);
@@ -81,21 +101,35 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
             PlotMarker(r.transform.position, rCol, 2);
         }
 
-        // 3. Plot Buildings
+        // 3. Plot Buildings (Friendly always; Enemy only if Explored or Visible)
         Building[] buildings = FindObjectsByType<Building>();
         foreach (var b in buildings)
         {
             if (b == null || b.IsDestroyed) continue;
-            Color bCol = (b.teamId == "Player1") ? new Color(0.2f, 0.65f, 1f) : new Color(1f, 0.25f, 0.25f);
+
+            if (b.teamId != localTeam && FogOfWarManager.Instance != null)
+            {
+                FogState fs = FogOfWarManager.Instance.GetTileStateAtWorldPos(localTeam, b.transform.position);
+                if (fs == FogState.Unexplored) continue; // Uncharted enemy building hidden!
+            }
+
+            Color bCol = (b.teamId == localTeam) ? new Color(0.2f, 0.65f, 1f) : new Color(1f, 0.25f, 0.25f);
             PlotMarker(b.transform.position, bCol, 3);
         }
 
-        // 4. Plot Units
+        // 4. Plot Units (Friendly always; Enemy ONLY if actively Visible)
         Unit[] units = FindObjectsByType<Unit>();
         foreach (var u in units)
         {
             if (u == null || u.IsDead) continue;
-            Color uCol = (u.teamId == "Player1") ? new Color(0.4f, 0.8f, 1f) : new Color(1f, 0.35f, 0.35f);
+
+            if (u.teamId != localTeam && FogOfWarManager.Instance != null)
+            {
+                bool isVis = FogOfWarManager.Instance.IsTileVisible(localTeam, u.transform.position);
+                if (!isVis) continue; // Enemy unit hidden in fog!
+            }
+
+            Color uCol = (u.teamId == localTeam) ? new Color(0.4f, 0.8f, 1f) : new Color(1f, 0.35f, 0.35f);
             PlotMarker(u.transform.position, uCol, 1);
         }
 
@@ -154,14 +188,19 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
 
         if (RectTransformUtility.ScreenPointToLocalPointInRectangle(miniMapRect, eventData.position, eventData.pressEventCamera, out Vector2 localPoint))
         {
-            float normX = (localPoint.x / miniMapRect.rect.width) + 0.5f;
-            float normY = (localPoint.y / miniMapRect.rect.height) + 0.5f;
+            float normX = Mathf.Clamp01((localPoint.x / miniMapRect.rect.width) + 0.5f);
+            float normY = Mathf.Clamp01((localPoint.y / miniMapRect.rect.height) + 0.5f);
 
             float worldX = (normX - 0.5f) * worldSize;
             float worldZ = (normY - 0.5f) * worldSize;
 
             Vector3 currentCam = Camera.main.transform.position;
-            Camera.main.transform.position = new Vector3(worldX, currentCam.y, worldZ - 8f); // Offset for isometric angle
+            float zOffset = currentCam.y * 0.78f; // ~52-degree isometric pitch offset
+            Camera.main.transform.position = new Vector3(
+                Mathf.Clamp(worldX, -22f, 22f),
+                currentCam.y,
+                Mathf.Clamp(worldZ - zOffset, -28f, 16f)
+            );
         }
     }
 }

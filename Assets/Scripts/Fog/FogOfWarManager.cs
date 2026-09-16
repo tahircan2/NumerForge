@@ -53,6 +53,8 @@ public class FogOfWarManager : MonoBehaviour
 
         UpdateFogForTeam("Player1", player1Fog);
         UpdateFogForTeam("Player2", player2Fog);
+
+        ApplyEntityVisibility();
     }
 
     private void UpdateFogForTeam(string team, FogState[,] fogGrid)
@@ -70,16 +72,89 @@ public class FogOfWarManager : MonoBehaviour
             }
         }
 
+        // Units grant vision
         Unit[] units = FindObjectsByType<Unit>();
         foreach (var u in units)
         {
-            if (u.teamId != team || u.IsDead) continue;
+            if (u == null || u.teamId != team || u.IsDead) continue;
 
             if (GridManager.Instance == null) continue;
             Node centerNode = GridManager.Instance.NodeFromWorldPoint(u.transform.position);
             if (centerNode == null) continue;
 
-            RevealVisionRadius(centerNode.gridX, centerNode.gridY, visionRadiusTiles, fogGrid);
+            int uRadius = (u.visionRange > 0) ? (int)u.visionRange : visionRadiusTiles;
+            RevealVisionRadius(centerNode.gridX, centerNode.gridY, uRadius, fogGrid);
+        }
+
+        // Buildings grant vision
+        Building[] buildings = FindObjectsByType<Building>();
+        foreach (var b in buildings)
+        {
+            if (b == null || b.teamId != team || b.IsDestroyed) continue;
+
+            if (GridManager.Instance == null) continue;
+            Node centerNode = GridManager.Instance.NodeFromWorldPoint(b.transform.position);
+            if (centerNode == null) continue;
+
+            int bRadius = (b is TownCenter) ? 7 : 5;
+            RevealVisionRadius(centerNode.gridX, centerNode.gridY, bRadius, fogGrid);
+        }
+    }
+
+    private void ApplyEntityVisibility()
+    {
+        // 1. Enemy Units: strictly visible ONLY if tile is FogState.Visible to localPlayerTeam
+        Unit[] units = FindObjectsByType<Unit>();
+        foreach (var u in units)
+        {
+            if (u == null) continue;
+            if (u.teamId == localPlayerTeam)
+            {
+                SetEntityVisible(u.gameObject, true);
+            }
+            else
+            {
+                bool isVisible = IsTileVisible(localPlayerTeam, u.transform.position);
+                SetEntityVisible(u.gameObject, isVisible);
+            }
+        }
+
+        // 2. Enemy Buildings: visible if Explored or Visible (discovered by scout), hidden if Unexplored
+        Building[] buildings = FindObjectsByType<Building>();
+        foreach (var b in buildings)
+        {
+            if (b == null) continue;
+            if (b.teamId == localPlayerTeam)
+            {
+                SetEntityVisible(b.gameObject, true);
+            }
+            else
+            {
+                FogState fs = GetTileStateAtWorldPos(localPlayerTeam, b.transform.position);
+                bool isDiscovered = (fs == FogState.Visible || fs == FogState.Explored);
+                SetEntityVisible(b.gameObject, isDiscovered);
+            }
+        }
+    }
+
+    private void SetEntityVisible(GameObject go, bool visible)
+    {
+        Renderer[] renderers = go.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            if (renderers[i] != null && renderers[i].enabled != visible)
+            {
+                renderers[i].enabled = visible;
+            }
+        }
+
+        Canvas[] canvases = go.GetComponentsInChildren<Canvas>(true);
+        for (int i = 0; i < canvases.Length; i++)
+        {
+            if (canvases[i] != null && canvases[i].enabled != visible)
+            {
+                canvases[i].enabled = visible;
+            }
         }
     }
 
@@ -110,6 +185,14 @@ public class FogOfWarManager : MonoBehaviour
         FogState[,] grid = team == "Player1" ? player1Fog : player2Fog;
         if (grid == null) return FogState.Unexplored;
         return grid[gridX, gridY];
+    }
+
+    public FogState GetTileStateAtWorldPos(string team, Vector3 worldPos)
+    {
+        if (GridManager.Instance == null) return FogState.Unexplored;
+        Node node = GridManager.Instance.NodeFromWorldPoint(worldPos);
+        if (node == null) return FogState.Unexplored;
+        return GetTileState(team, node.gridX, node.gridY);
     }
 
     public bool IsTileVisible(string team, Vector3 worldPos)
