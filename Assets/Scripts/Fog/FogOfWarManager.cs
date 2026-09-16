@@ -251,6 +251,16 @@ public class FogOfWarManager : MonoBehaviour
                 SetEntityVisible(b.gameObject, isDiscovered);
             }
         }
+
+        // 3. Resource Nodes: visible if Explored or Visible (discovered by scout), hidden if Unexplored
+        ResourceNode[] resources = FindObjectsByType<ResourceNode>();
+        foreach (var r in resources)
+        {
+            if (r == null) continue;
+            FogState fs = GetTileStateAtWorldPos(localPlayerTeam, r.transform.position);
+            bool isDiscovered = (fs == FogState.Visible || fs == FogState.Explored);
+            SetEntityVisible(r.gameObject, isDiscovered);
+        }
     }
 
     private void SetEntityVisible(GameObject go, bool visible)

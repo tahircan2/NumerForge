@@ -23,6 +23,8 @@ public class Building : MonoBehaviour
     protected bool isTraining;
 
     public bool IsDestroyed => currentHealth <= 0;
+    public bool IsTraining => isTraining;
+    public int QueueCount => buildQueue != null ? buildQueue.Count : 0;
     public event Action<Building> OnBuildingDestroyed;
 
     protected virtual void Start()

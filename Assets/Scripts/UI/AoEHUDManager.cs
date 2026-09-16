@@ -65,6 +65,7 @@ public class AoEHUDManager : MonoBehaviour
 
     private void LateUpdate()
     {
+        UpdateResourceRibbon();
         UpdateSelectionCard();
     }
 
@@ -139,14 +140,13 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (o == null) { ShowEmptySelection(selectionChanged); return; }
 
-        if (selectionTitleText != null) selectionTitleText.text = $"🔮 {o.obeliskName}";
-        if (selectionSubtitleText != null) selectionSubtitleText.text = $"Contested Center • {o.zoneType}";
+        if (selectionTitleText != null) selectionTitleText.text = "🏛️ Number Obelisk";
+        if (selectionSubtitleText != null) selectionSubtitleText.text = "Ancient Mathematical Relic";
+        UpdateHealthBar(1000, 1000);
 
-        UpdateHealthBar(100, 100);
-
-        if (combatStatsText != null) combatStatsText.text = "⚡ Arithmetic Essence Multiplier: 1.5x";
-        if (arithmeticValueText != null) arithmeticValueText.text = "🔢 Mathematical Anomaly Active";
-        if (unitStatusText != null) unitStatusText.text = "Ley-line aura empowering arithmetic adept units";
+        if (combatStatsText != null) combatStatsText.text = "Contested Center Structure";
+        if (arithmeticValueText != null) arithmeticValueText.text = "Essence Rate: +10 / Harvest";
+        if (unitStatusText != null) unitStatusText.text = "Active";
 
         if (selectionChanged)
         {
@@ -229,7 +229,17 @@ public class AoEHUDManager : MonoBehaviour
 
         if (combatStatsText != null) combatStatsText.text = "Garrison Capacity: 5 Units";
         if (arithmeticValueText != null) arithmeticValueText.text = "Structural Integrity: 100%";
-        if (unitStatusText != null) unitStatusText.text = "Operational";
+        if (unitStatusText != null)
+        {
+            if (b.IsTraining)
+            {
+                unitStatusText.text = $"⚒️ Training Unit ({b.QueueCount} in queue)...";
+            }
+            else
+            {
+                unitStatusText.text = "Operational";
+            }
+        }
 
         if (selectionChanged)
         {

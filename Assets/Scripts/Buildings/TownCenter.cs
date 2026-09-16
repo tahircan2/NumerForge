@@ -20,7 +20,12 @@ public class TownCenter : Building
 
     protected override void SpawnUnit(UnitType type)
     {
-        Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.forward * 2.5f;
+        // Spawn 4.2 meters in front/south of TC with a slight horizontal spread so workers never overlap TC collider
+        int trainedCount = FindObjectsByType<WorkerUnit>().Length;
+        float angleOffset = (trainedCount % 5 - 2) * 15f * Mathf.Deg2Rad;
+        Vector3 spawnOffset = new Vector3(Mathf.Sin(angleOffset) * 2.0f, 0, -4.2f);
+        Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : transform.position + spawnOffset;
+        spawnPos.y = 1.0f;
 
         if (workerPrefab != null)
         {
@@ -35,10 +40,11 @@ public class TownCenter : Building
         {
             GameObject capsule = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             capsule.transform.position = spawnPos;
+            capsule.name = $"{teamId}_Worker_{trainedCount + 1}";
             WorkerUnit worker = capsule.AddComponent<WorkerUnit>();
             worker.teamId = teamId;
         }
 
-        Debug.Log($"[TownCenter] Trained worker for {teamId}");
+        Debug.Log($"[TownCenter] Trained worker for {teamId} at {spawnPos}");
     }
 }
