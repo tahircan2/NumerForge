@@ -87,30 +87,35 @@ public class FogOfWarManager : MonoBehaviour
             Setup3DFogVisuals();
         }
 
-        FogState[,] grid = (localPlayerTeam == "Player1") ? player1Fog : player2Fog;
-        if (grid == null) return;
-
         Color unexploredCol = new Color(0.02f, 0.02f, 0.03f, 0.94f);
         Color exploredCol = new Color(0.06f, 0.06f, 0.08f, 0.55f);
         Color visibleCol = new Color(0.0f, 0.0f, 0.0f, 0.0f);
 
-        for (int y = 0; y < sizeY; y++)
+        int resX = sizeX;
+        int resY = sizeY;
+
+        for (int py = 0; py < resY; py++)
         {
-            int pixelY = sizeY - 1 - y; // Invert Y axis so texture matches 3D world space Z axis
-            for (int x = 0; x < sizeX; x++)
+            // Sample world Z coordinate for this row (-14 to +14)
+            float wz = ((py + 0.5f) / resY - 0.5f) * 28f;
+            for (int px = 0; px < resX; px++)
             {
-                FogState fs = grid[x, y];
+                // Sample world X coordinate for this column (-14 to +14)
+                float wx = ((px + 0.5f) / resX - 0.5f) * 28f;
+
+                FogState fs = GetTileStateAtWorldPos(localPlayerTeam, new Vector3(wx, 0, wz));
+                int idx = py * resX + px;
                 if (fs == FogState.Unexplored)
                 {
-                    fog3DPixels[pixelY * sizeX + x] = unexploredCol;
+                    fog3DPixels[idx] = unexploredCol;
                 }
                 else if (fs == FogState.Explored)
                 {
-                    fog3DPixels[pixelY * sizeX + x] = exploredCol;
+                    fog3DPixels[idx] = exploredCol;
                 }
                 else
                 {
-                    fog3DPixels[pixelY * sizeX + x] = visibleCol;
+                    fog3DPixels[idx] = visibleCol;
                 }
             }
         }
