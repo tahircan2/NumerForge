@@ -3,8 +3,6 @@ using UnityEngine;
 
 public class PlayerEconomy : MonoBehaviour
 {
-    public static PlayerEconomy Instance { get; private set; }
-
     [Header("Starting Resources")]
     public int food = 200;
     public int wood = 200;
@@ -15,16 +13,38 @@ public class PlayerEconomy : MonoBehaviour
     public int currentPopulation = 0;
     public int maxPopulation = 20; // Section 10: Age I cap = 20
 
+    private static PlayerEconomy _instance;
+    public static PlayerEconomy Instance
+    {
+        get
+        {
+            if (_instance == null)
+            {
+                _instance = FindAnyObjectByType<PlayerEconomy>();
+                if (_instance == null)
+                {
+                    GameObject go = new GameObject("PlayerEconomy_AutoCreated");
+                    _instance = go.AddComponent<PlayerEconomy>();
+                }
+            }
+            return _instance;
+        }
+        private set
+        {
+            _instance = value;
+        }
+    }
+
     public event Action OnResourcesChanged;
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (_instance != null && _instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        _instance = this;
     }
 
     public bool CanAfford(ResourceCost cost, int popCost = 0)
