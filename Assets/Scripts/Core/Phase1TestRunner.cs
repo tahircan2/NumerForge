@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class Phase1TestRunner : MonoBehaviour
 {
-    public bool runOnStart = true;
+    public bool runOnStart = false;
 
     private void Start()
     {
@@ -145,8 +145,15 @@ public class Phase1TestRunner : MonoBehaviour
         GameObject tcObj = new GameObject("TestTownCenter");
         TownCenter tc = tcObj.AddComponent<TownCenter>();
 
-        int initialPop = PlayerEconomy.Instance.currentPopulation;
+        int initialFood = PlayerEconomy.Instance != null ? PlayerEconomy.Instance.food : 200;
+        int initialPop = PlayerEconomy.Instance != null ? PlayerEconomy.Instance.currentPopulation : 0;
         bool queued = tc.TrainWorker();
+
+        if (PlayerEconomy.Instance != null)
+        {
+            PlayerEconomy.Instance.food = initialFood;
+            PlayerEconomy.Instance.currentPopulation = initialPop;
+        }
 
         Destroy(tcObj);
 

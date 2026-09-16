@@ -363,15 +363,29 @@ public class AoEHUDManager : MonoBehaviour
 
         CreateGridButton("Train Worker\n(50 Food)", "⚒️", () =>
         {
-            if (activeTownCenter == null) activeTownCenter = FindAnyObjectByType<TownCenter>();
-            if (activeTownCenter != null)
+            string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
+            TownCenter tcToUse = activeTownCenter;
+            if (tcToUse == null || tcToUse.teamId != localTeam)
             {
-                bool trained = activeTownCenter.TrainWorker();
+                TownCenter[] tcs = FindObjectsByType<TownCenter>();
+                foreach (var t in tcs)
+                {
+                    if (t != null && t.teamId == localTeam)
+                    {
+                        tcToUse = t;
+                        break;
+                    }
+                }
+            }
+
+            if (tcToUse != null)
+            {
+                bool trained = tcToUse.TrainWorker();
                 if (unitStatusText != null)
                 {
                     unitStatusText.text = trained ? "⚒️ Training Worker in Town Center..." : "❌ Insufficient Food (Needs 50 Food)";
                 }
-                Debug.Log($"[AoE HUD] Train Worker: {(trained ? "Success" : "Insufficient Resources")}");
+                Debug.Log($"[AoE HUD] Train Worker on {tcToUse.teamId} TC: {(trained ? "Success" : "Insufficient Resources")}");
                 UpdateResourceRibbon();
             }
         });

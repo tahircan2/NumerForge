@@ -387,14 +387,6 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         // 3. AI COMMANDER HITL PANEL (Positioned Mid-Right)
         // ══════════════════════════════════════════════════════════════════
         SetupAiCommanderUI(canvasObj);
-
-        // Wire legacy RTSUIManager as fallback
-        RTSUIManager uiMgr = canvasObj.AddComponent<RTSUIManager>();
-        uiMgr.foodText = foodT;
-        uiMgr.woodText = woodT;
-        uiMgr.goldText = goldT;
-        uiMgr.popText = popT;
-        uiMgr.selectionInfoText = selTitle;
     }
 
     private void SetupAiCommanderUI(GameObject canvasObj)
