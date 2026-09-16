@@ -4,7 +4,8 @@ public enum ResourceType
 {
     Food,
     Wood,
-    Gold
+    Gold,
+    NumberEssence
 }
 
 public enum UnitType
@@ -12,7 +13,9 @@ public enum UnitType
     Worker,
     Spearman,
     Archer,
-    Cavalry
+    Cavalry,
+    Siege,
+    NumericAdept
 }
 
 public enum BuildingType

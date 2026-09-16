@@ -9,6 +9,7 @@ public class PlayerEconomy : MonoBehaviour
     public int food = 200;
     public int wood = 200;
     public int gold = 100;
+    public int numberEssence = 0;
 
     [Header("Population (Age I Cap = 20)")]
     public int currentPopulation = 0;

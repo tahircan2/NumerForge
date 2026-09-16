@@ -139,6 +139,19 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             GameObject p5Obj = new GameObject("Phase5TestRunner");
             p5Obj.AddComponent<Phase5TestRunner>();
         }
+
+        // Age of Empires Visual Polish (Selection rings and 3D architectural decoration)
+        if (FindAnyObjectByType<SelectionVisualizer>() == null && SelectionVisualizer.Instance == null)
+        {
+            GameObject svObj = new GameObject("SelectionVisualizer");
+            svObj.AddComponent<SelectionVisualizer>();
+        }
+
+        if (FindAnyObjectByType<WorldDecorator>() == null && WorldDecorator.Instance == null)
+        {
+            GameObject wdObj = new GameObject("WorldDecorator");
+            wdObj.AddComponent<WorldDecorator>();
+        }
     }
 
     private Text CreateTextElement(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, int fontSize, Color color, string defaultText, TextAnchor alignment = TextAnchor.MiddleLeft, bool raycastTarget = false)
@@ -174,15 +187,11 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         }
 
         RTSUIManager existingUI = FindAnyObjectByType<RTSUIManager>();
-        if (existingUI != null)
-        {
-            Destroy(existingUI.gameObject);
-        }
+        if (existingUI != null) Destroy(existingUI.gameObject);
+        AoEHUDManager existingAoE = FindAnyObjectByType<AoEHUDManager>();
+        if (existingAoE != null) Destroy(existingAoE.gameObject);
         GameObject existingCanvas = GameObject.Find("RTS_Canvas");
-        if (existingCanvas != null)
-        {
-            Destroy(existingCanvas);
-        }
+        if (existingCanvas != null) Destroy(existingCanvas);
 
         GameObject canvasObj = new GameObject("RTS_Canvas");
         Canvas canvas = canvasObj.AddComponent<Canvas>();
@@ -192,67 +201,226 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920, 1080);
         canvasObj.AddComponent<GraphicRaycaster>();
 
-        // 1. Top HUD Background Panel
-        GameObject topPanel = new GameObject("TopHUD_Panel");
-        topPanel.transform.SetParent(canvasObj.transform, false);
+        AoEHUDManager aoeHud = canvasObj.AddComponent<AoEHUDManager>();
 
-        RectTransform panelRT = topPanel.AddComponent<RectTransform>();
-        panelRT.anchorMin = new Vector2(0.01f, 0.92f);
-        panelRT.anchorMax = new Vector2(0.45f, 0.98f);
-        panelRT.offsetMin = Vector2.zero;
-        panelRT.offsetMax = Vector2.zero;
+        // ══════════════════════════════════════════════════════════════════
+        // 1. TOP MEDIEVAL RESOURCE RIBBON (Age of Empires Style)
+        // ══════════════════════════════════════════════════════════════════
+        GameObject topRibbon = new GameObject("AoE_TopRibbon");
+        topRibbon.transform.SetParent(canvasObj.transform, false);
+        RectTransform topRT = topRibbon.AddComponent<RectTransform>();
+        topRT.anchorMin = new Vector2(0f, 0.93f);
+        topRT.anchorMax = new Vector2(1f, 1f);
+        topRT.offsetMin = Vector2.zero;
+        topRT.offsetMax = Vector2.zero;
 
-        Image panelImg = topPanel.AddComponent<Image>();
-        panelImg.color = new Color(0.08f, 0.08f, 0.12f, 0.85f); // Dark translucent panel
+        Image topBg = topRibbon.AddComponent<Image>();
+        topBg.color = new Color(0.11f, 0.08f, 0.05f, 0.95f); // Dark oak wood
 
-        // 2. Resource & Pop Text Fields inside Top Panel
-        Text foodT = CreateTextElement(topPanel, "FoodText", new Vector2(0.02f, 0.1f), new Vector2(0.24f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(0.4f, 1f, 0.4f), "Food: 200");
-        Text woodT = CreateTextElement(topPanel, "WoodText", new Vector2(0.26f, 0.1f), new Vector2(0.48f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(0.8f, 0.6f, 0.3f), "Wood: 200");
-        Text goldT = CreateTextElement(topPanel, "GoldText", new Vector2(0.50f, 0.1f), new Vector2(0.72f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(1f, 0.85f, 0.2f), "Gold: 100");
-        Text popT = CreateTextElement(topPanel, "PopText", new Vector2(0.74f, 0.1f), new Vector2(0.98f, 0.9f), Vector2.zero, Vector2.zero, 18, Color.cyan, "Pop: 0/20");
+        // Golden bottom edge
+        GameObject topBorder = new GameObject("TopBorderLine");
+        topBorder.transform.SetParent(topRibbon.transform, false);
+        RectTransform tbRT = topBorder.AddComponent<RectTransform>();
+        tbRT.anchorMin = new Vector2(0f, 0f);
+        tbRT.anchorMax = new Vector2(1f, 0.05f);
+        tbRT.offsetMin = Vector2.zero;
+        tbRT.offsetMax = Vector2.zero;
+        Image tbImg = topBorder.AddComponent<Image>();
+        tbImg.color = new Color(0.85f, 0.72f, 0.35f, 0.9f); // Gold filigree trim
 
-        // 3. Bottom Selection Info Panel
-        GameObject btmPanel = new GameObject("BottomSelection_Panel");
-        btmPanel.transform.SetParent(canvasObj.transform, false);
+        // Resource Badges
+        Text foodT = CreateTextElement(topRibbon, "FoodText", new Vector2(0.02f, 0.1f), new Vector2(0.12f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(1f, 0.45f, 0.35f), "🥩 200", TextAnchor.MiddleCenter);
+        Text woodT = CreateTextElement(topRibbon, "WoodText", new Vector2(0.13f, 0.1f), new Vector2(0.23f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(0.85f, 0.65f, 0.35f), "🪵 200", TextAnchor.MiddleCenter);
+        Text goldT = CreateTextElement(topRibbon, "GoldText", new Vector2(0.24f, 0.1f), new Vector2(0.34f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(1f, 0.85f, 0.2f), "🪙 100", TextAnchor.MiddleCenter);
+        Text essT = CreateTextElement(topRibbon, "EssenceText", new Vector2(0.35f, 0.1f), new Vector2(0.45f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(0.85f, 0.5f, 1f), "⚛️ 0", TextAnchor.MiddleCenter);
+        Text popT = CreateTextElement(topRibbon, "PopText", new Vector2(0.46f, 0.1f), new Vector2(0.56f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(0.9f, 0.95f, 1f), "👥 1/20", TextAnchor.MiddleCenter);
+        Text ageT = CreateTextElement(topRibbon, "AgeText", new Vector2(0.58f, 0.1f), new Vector2(0.78f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(1f, 0.9f, 0.5f), "🏛️ AGE I: ANCIENT", TextAnchor.MiddleCenter);
+        Text weatherT = CreateTextElement(topRibbon, "WeatherText", new Vector2(0.79f, 0.1f), new Vector2(0.98f, 0.9f), Vector2.zero, Vector2.zero, 15, new Color(0.6f, 0.9f, 1f), "☀️ Contested Center: Clear (1.0x)", TextAnchor.MiddleRight);
 
-        RectTransform btmRT = btmPanel.AddComponent<RectTransform>();
-        btmRT.anchorMin = new Vector2(0.01f, 0.02f);
-        btmRT.anchorMax = new Vector2(0.35f, 0.12f);
-        btmRT.offsetMin = Vector2.zero;
-        btmRT.offsetMax = Vector2.zero;
+        aoeHud.foodText = foodT;
+        aoeHud.woodText = woodT;
+        aoeHud.goldText = goldT;
+        aoeHud.essenceText = essT;
+        aoeHud.popText = popT;
+        aoeHud.ageText = ageT;
+        aoeHud.weatherText = weatherT;
 
-        Image btmImg = btmPanel.AddComponent<Image>();
-        btmImg.color = new Color(0.08f, 0.08f, 0.12f, 0.85f);
+        // ══════════════════════════════════════════════════════════════════
+        // 2. BOTTOM COMMAND DECK (Age of Empires Console)
+        // ══════════════════════════════════════════════════════════════════
+        GameObject deckObj = new GameObject("AoE_BottomDeck");
+        deckObj.transform.SetParent(canvasObj.transform, false);
+        RectTransform deckRT = deckObj.AddComponent<RectTransform>();
+        deckRT.anchorMin = new Vector2(0f, 0f);
+        deckRT.anchorMax = new Vector2(0.71f, 0.23f);
+        deckRT.offsetMin = Vector2.zero;
+        deckRT.offsetMax = Vector2.zero;
 
-        Text selInfoT = CreateTextElement(btmPanel, "SelectionInfoText", new Vector2(0.05f, 0.1f), new Vector2(0.95f, 0.9f), Vector2.zero, Vector2.zero, 16, Color.white, "No units selected");
+        Image deckBg = deckObj.AddComponent<Image>();
+        deckBg.color = new Color(0.10f, 0.08f, 0.06f, 0.96f); // Medieval dark iron/wood
 
-        // 4. Attach & Wire RTSUIManager
+        // Golden top border
+        GameObject deckBorder = new GameObject("DeckBorderLine");
+        deckBorder.transform.SetParent(deckObj.transform, false);
+        RectTransform dbRT = deckBorder.AddComponent<RectTransform>();
+        dbRT.anchorMin = new Vector2(0f, 0.97f);
+        dbRT.anchorMax = new Vector2(1f, 1f);
+        dbRT.offsetMin = Vector2.zero;
+        dbRT.offsetMax = Vector2.zero;
+        Image dbImg = deckBorder.AddComponent<Image>();
+        dbImg.color = new Color(0.85f, 0.72f, 0.35f, 0.9f);
+
+        // ── A. Left: MiniMap Panel (0.01 to 0.24) ──
+        GameObject mmFrame = new GameObject("MiniMap_Frame");
+        mmFrame.transform.SetParent(deckObj.transform, false);
+        RectTransform mmRT = mmFrame.AddComponent<RectTransform>();
+        mmRT.anchorMin = new Vector2(0.015f, 0.08f);
+        mmRT.anchorMax = new Vector2(0.24f, 0.92f);
+        mmRT.offsetMin = Vector2.zero;
+        mmRT.offsetMax = Vector2.zero;
+
+        Image mmBg = mmFrame.AddComponent<Image>();
+        mmBg.color = new Color(0.18f, 0.16f, 0.12f, 1f); // Parchment tone
+
+        GameObject mmRawObj = new GameObject("MiniMap_RawImage");
+        mmRawObj.transform.SetParent(mmFrame.transform, false);
+        RectTransform mmRawRT = mmRawObj.AddComponent<RectTransform>();
+        mmRawRT.anchorMin = Vector2.zero;
+        mmRawRT.anchorMax = Vector2.one;
+        mmRawRT.offsetMin = new Vector2(4, 4);
+        mmRawRT.offsetMax = new Vector2(-4, -4);
+        RawImage mmRaw = mmRawObj.AddComponent<RawImage>();
+
+        // Viewport box
+        GameObject vpBox = new GameObject("CameraViewportBox");
+        vpBox.transform.SetParent(mmFrame.transform, false);
+        RectTransform vpRT = vpBox.AddComponent<RectTransform>();
+        vpRT.sizeDelta = new Vector2(28, 28);
+        Image vpImg = vpBox.AddComponent<Image>();
+        vpImg.color = new Color(1f, 1f, 1f, 0.45f);
+
+        MiniMapController mmCtrl = mmFrame.AddComponent<MiniMapController>();
+        mmCtrl.miniMapRect = mmRawRT;
+        mmCtrl.miniMapImage = mmRaw;
+        mmCtrl.cameraViewportBox = vpRT;
+
+        // ── B. Middle: Selection Card (0.25 to 0.66) ──
+        GameObject selCard = new GameObject("SelectionCard_Panel");
+        selCard.transform.SetParent(deckObj.transform, false);
+        RectTransform scRT = selCard.AddComponent<RectTransform>();
+        scRT.anchorMin = new Vector2(0.25f, 0.08f);
+        scRT.anchorMax = new Vector2(0.66f, 0.92f);
+        scRT.offsetMin = Vector2.zero;
+        scRT.offsetMax = Vector2.zero;
+
+        // Titles
+        Text selTitle = CreateTextElement(selCard, "SelTitle", new Vector2(0.02f, 0.78f), new Vector2(0.98f, 0.98f), Vector2.zero, Vector2.zero, 17, new Color(1f, 0.92f, 0.6f), "No Unit Selected", TextAnchor.MiddleLeft);
+        Text selSub = CreateTextElement(selCard, "SelSubtitle", new Vector2(0.02f, 0.62f), new Vector2(0.98f, 0.78f), Vector2.zero, Vector2.zero, 13, new Color(0.75f, 0.75f, 0.8f), "Click or drag units to command", TextAnchor.MiddleLeft);
+
+        // Health Bar Slider
+        GameObject hbObj = new GameObject("Sel_HealthBar");
+        hbObj.transform.SetParent(selCard.transform, false);
+        RectTransform hbRT = hbObj.AddComponent<RectTransform>();
+        hbRT.anchorMin = new Vector2(0.02f, 0.46f);
+        hbRT.anchorMax = new Vector2(0.70f, 0.58f);
+        hbRT.offsetMin = Vector2.zero;
+        hbRT.offsetMax = Vector2.zero;
+
+        Image hbBg = hbObj.AddComponent<Image>();
+        hbBg.color = new Color(0.05f, 0.05f, 0.05f, 0.9f);
+
+        GameObject fillArea = new GameObject("FillArea");
+        fillArea.transform.SetParent(hbObj.transform, false);
+        RectTransform faRT = fillArea.AddComponent<RectTransform>();
+        faRT.anchorMin = Vector2.zero;
+        faRT.anchorMax = Vector2.one;
+        faRT.offsetMin = Vector2.zero;
+        faRT.offsetMax = Vector2.zero;
+
+        GameObject fill = new GameObject("Fill");
+        fill.transform.SetParent(fillArea.transform, false);
+        RectTransform fRT = fill.AddComponent<RectTransform>();
+        fRT.sizeDelta = Vector2.zero;
+        Image fillImg = fill.AddComponent<Image>();
+        fillImg.color = new Color(0.2f, 0.85f, 0.3f);
+
+        Slider hpSlider = hbObj.AddComponent<Slider>();
+        hpSlider.targetGraphic = fillImg;
+        hpSlider.fillRect = fRT;
+
+        Text hpTxt = CreateTextElement(selCard, "HPText", new Vector2(0.72f, 0.46f), new Vector2(0.98f, 0.58f), Vector2.zero, Vector2.zero, 12, Color.white, "");
+
+        // Telemetry lines
+        Text statsTxt = CreateTextElement(selCard, "CombatStats", new Vector2(0.02f, 0.30f), new Vector2(0.98f, 0.44f), Vector2.zero, Vector2.zero, 13, new Color(0.9f, 0.85f, 0.7f), "—", TextAnchor.MiddleLeft);
+        Text valTxt = CreateTextElement(selCard, "ValueStats", new Vector2(0.02f, 0.16f), new Vector2(0.98f, 0.30f), Vector2.zero, Vector2.zero, 13, new Color(1f, 0.85f, 0.35f), "—", TextAnchor.MiddleLeft);
+        Text statTxt = CreateTextElement(selCard, "UnitStatus", new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.16f), Vector2.zero, Vector2.zero, 12, new Color(0.7f, 0.9f, 0.7f), "Awaiting command", TextAnchor.MiddleLeft);
+
+        aoeHud.selectionTitleText = selTitle;
+        aoeHud.selectionSubtitleText = selSub;
+        aoeHud.healthSlider = hpSlider;
+        aoeHud.healthFillImage = fillImg;
+        aoeHud.healthStatsText = hpTxt;
+        aoeHud.combatStatsText = statsTxt;
+        aoeHud.arithmeticValueText = valTxt;
+        aoeHud.unitStatusText = statTxt;
+
+        // ── C. Right: 3x3 Production Grid (0.67 to 0.99) ──
+        GameObject gridArea = new GameObject("AoE_CommandGrid");
+        gridArea.transform.SetParent(deckObj.transform, false);
+        RectTransform gridRT = gridArea.AddComponent<RectTransform>();
+        gridRT.anchorMin = new Vector2(0.67f, 0.08f);
+        gridRT.anchorMax = new Vector2(0.99f, 0.92f);
+        gridRT.offsetMin = Vector2.zero;
+        gridRT.offsetMax = Vector2.zero;
+
+        GridLayoutGroup glg = gridArea.AddComponent<GridLayoutGroup>();
+        glg.cellSize = new Vector2(100, 64);
+        glg.spacing = new Vector2(6, 6);
+        glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        glg.constraintCount = 3;
+
+        aoeHud.commandGridContainer = gridArea.transform;
+
+        // ══════════════════════════════════════════════════════════════════
+        // 3. AI COMMANDER HITL PANEL (Positioned Mid-Right)
+        // ══════════════════════════════════════════════════════════════════
+        SetupAiCommanderUI(canvasObj);
+
+        // Wire legacy RTSUIManager as fallback
         RTSUIManager uiMgr = canvasObj.AddComponent<RTSUIManager>();
         uiMgr.foodText = foodT;
         uiMgr.woodText = woodT;
         uiMgr.goldText = goldT;
         uiMgr.popText = popT;
-        uiMgr.selectionInfoText = selInfoT;
-
-        // 5. Setup AI Commander HITL Panel
-        SetupAiCommanderUI(canvasObj);
+        uiMgr.selectionInfoText = selTitle;
     }
 
     private void SetupAiCommanderUI(GameObject canvasObj)
     {
-        // AI Commander Container Panel (Top-Right HUD card)
+        // AI Commander Container Panel (Mid-Right HUD card, completely non-overlapping)
         GameObject aiPanelObj = new GameObject("AICommander_Panel");
         aiPanelObj.transform.SetParent(canvasObj.transform, false);
 
         RectTransform rt = aiPanelObj.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.68f, 0.48f);
-        rt.anchorMax = new Vector2(0.99f, 0.98f);
+        rt.anchorMin = new Vector2(0.72f, 0.32f);
+        rt.anchorMax = new Vector2(0.99f, 0.91f);
         rt.offsetMin = Vector2.zero;
         rt.offsetMax = Vector2.zero;
 
         Image bg = aiPanelObj.AddComponent<Image>();
-        bg.color = new Color(0.06f, 0.09f, 0.15f, 0.92f); // Deep navy translucent
+        bg.color = new Color(0.06f, 0.09f, 0.15f, 0.94f); // Deep navy translucent
         bg.raycastTarget = true;
+
+        // Golden top border
+        GameObject aiBorder = new GameObject("AIBorderLine");
+        aiBorder.transform.SetParent(aiPanelObj.transform, false);
+        RectTransform aibRT = aiBorder.AddComponent<RectTransform>();
+        aibRT.anchorMin = new Vector2(0f, 0.98f);
+        aibRT.anchorMax = new Vector2(1f, 1f);
+        aibRT.offsetMin = Vector2.zero;
+        aibRT.offsetMax = Vector2.zero;
+        Image aibImg = aiBorder.AddComponent<Image>();
+        aibImg.color = new Color(0.3f, 0.85f, 1f, 0.9f);
 
         // Header Title
         CreateTextElement(aiPanelObj, "AI_Title", new Vector2(0.04f, 0.88f), new Vector2(0.96f, 0.98f), Vector2.zero, Vector2.zero, 16, new Color(0.3f, 0.85f, 1f), "⚡ AI COMMANDER PLAN [HITL]", TextAnchor.MiddleLeft, false);

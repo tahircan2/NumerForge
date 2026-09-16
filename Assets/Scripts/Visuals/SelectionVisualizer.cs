@@ -1,0 +1,157 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// Renders ground selection rings around selected units, buildings, and resource nodes.
+/// Supports team-colored rings (Friendly: Royal Azure, Enemy: Crimson, Resource: Golden Amber).
+/// </summary>
+public class SelectionVisualizer : MonoBehaviour
+{
+    public static SelectionVisualizer Instance { get; private set; }
+
+    private readonly Dictionary<GameObject, GameObject> activeRings = new Dictionary<GameObject, GameObject>();
+    private Material ringMaterial;
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+        CreateRingMaterial();
+    }
+
+    private void CreateRingMaterial()
+    {
+        Shader shader = Shader.Find("Sprites/Default");
+        if (shader == null) shader = Shader.Find("Unlit/Color");
+        if (shader == null) shader = Shader.Find("Standard");
+
+        ringMaterial = new Material(shader);
+        ringMaterial.color = Color.white;
+    }
+
+    private void LateUpdate()
+    {
+        UpdateSelectionRings();
+        AnimateRings();
+    }
+
+    private void UpdateSelectionRings()
+    {
+        if (SelectionManager.Instance == null) return;
+
+        HashSet<GameObject> currentlySelected = new HashSet<GameObject>();
+
+        // 1. Friendly Selected Units
+        foreach (var unit in SelectionManager.Instance.SelectedUnits)
+        {
+            if (unit != null && !unit.IsDead)
+            {
+                currentlySelected.Add(unit.gameObject);
+                EnsureRing(unit.gameObject, 1.2f, new Color(0.1f, 0.65f, 1f, 0.85f)); // Royal Azure
+            }
+        }
+
+        // 2. Selected Friendly or Enemy Building
+        if (SelectionManager.Instance.SelectedBuilding != null && !SelectionManager.Instance.SelectedBuilding.IsDestroyed)
+        {
+            var b = SelectionManager.Instance.SelectedBuilding;
+            currentlySelected.Add(b.gameObject);
+            Color bColor = (b.teamId == SelectionManager.Instance.playerTeam) 
+                ? new Color(0.1f, 0.65f, 1f, 0.85f) 
+                : new Color(1f, 0.2f, 0.2f, 0.85f);
+            EnsureRing(b.gameObject, 3.8f, bColor);
+        }
+
+        // 3. Selected Resource Node
+        if (SelectionManager.Instance.SelectedResourceNode != null && !SelectionManager.Instance.SelectedResourceNode.IsDepleted)
+        {
+            var r = SelectionManager.Instance.SelectedResourceNode;
+            currentlySelected.Add(r.gameObject);
+            EnsureRing(r.gameObject, 2.2f, new Color(1f, 0.85f, 0.2f, 0.85f)); // Gold Amber
+        }
+
+        // 4. Selected Enemy Unit
+        if (SelectionManager.Instance.SelectedEnemyUnit != null && !SelectionManager.Instance.SelectedEnemyUnit.IsDead)
+        {
+            var e = SelectionManager.Instance.SelectedEnemyUnit;
+            currentlySelected.Add(e.gameObject);
+            EnsureRing(e.gameObject, 1.3f, new Color(1f, 0.2f, 0.2f, 0.85f)); // Crimson
+        }
+
+        // Remove rings for entities no longer selected
+        List<GameObject> toRemove = new List<GameObject>();
+        foreach (var kvp in activeRings)
+        {
+            if (kvp.Key == null || !currentlySelected.Contains(kvp.Key))
+            {
+                toRemove.Add(kvp.Key);
+            }
+        }
+
+        foreach (var key in toRemove)
+        {
+            if (activeRings.TryGetValue(key, out GameObject ringObj))
+            {
+                if (ringObj != null) Destroy(ringObj);
+                activeRings.Remove(key);
+            }
+        }
+    }
+
+    private void EnsureRing(GameObject target, float radius, Color color)
+    {
+        if (activeRings.ContainsKey(target))
+        {
+            // Position follow
+            if (activeRings[target] != null)
+            {
+                activeRings[target].transform.position = new Vector3(target.transform.position.x, 0.05f, target.transform.position.z);
+            }
+            return;
+        }
+
+        // Create ring decal GameObject
+        GameObject ring = new GameObject($"SelectionRing_{target.name}");
+        ring.transform.position = new Vector3(target.transform.position.x, 0.05f, target.transform.position.z);
+
+        LineRenderer lr = ring.AddComponent<LineRenderer>();
+        lr.useWorldSpace = false;
+        lr.loop = true;
+        lr.startWidth = 0.08f;
+        lr.endWidth = 0.08f;
+        lr.material = ringMaterial;
+        lr.startColor = color;
+        lr.endColor = color;
+        lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        lr.receiveShadows = false;
+
+        int segments = 32;
+        Vector3[] points = new Vector3[segments];
+        float angleStep = 360f / segments;
+        for (int i = 0; i < segments; i++)
+        {
+            float rad = Mathf.Deg2Rad * (i * angleStep);
+            points[i] = new Vector3(Mathf.Cos(rad) * radius, 0f, Mathf.Sin(rad) * radius);
+        }
+        lr.positionCount = segments;
+        lr.SetPositions(points);
+
+        activeRings[target] = ring;
+    }
+
+    private void AnimateRings()
+    {
+        float pulse = 1f + Mathf.Sin(Time.time * 4f) * 0.04f;
+        foreach (var kvp in activeRings)
+        {
+            if (kvp.Value != null)
+            {
+                kvp.Value.transform.localScale = new Vector3(pulse, 1f, pulse);
+            }
+        }
+    }
+}

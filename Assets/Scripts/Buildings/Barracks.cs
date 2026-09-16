@@ -19,11 +19,17 @@ public class Barracks : Building
         return QueueUnit(UnitType.Spearman, cost, 6.0f);
     }
 
+    public bool TrainArcher()
+    {
+        ResourceCost cost = new ResourceCost(40, 0, 40); // 40 Food, 40 Gold
+        return QueueUnit(UnitType.Archer, cost, 6.0f);
+    }
+
     protected override void SpawnUnit(UnitType type)
     {
         Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.forward * 2.5f;
 
-        if (spearmanPrefab != null)
+        if (spearmanPrefab != null && type == UnitType.Spearman)
         {
             GameObject obj = Instantiate(spearmanPrefab, spawnPos, Quaternion.identity);
             Unit unit = obj.GetComponent<Unit>();
@@ -40,10 +46,10 @@ public class Barracks : Building
             capsule.transform.position = spawnPos;
             Unit unit = capsule.AddComponent<Unit>();
             unit.teamId = teamId;
-            unit.unitType = UnitType.Spearman;
-            unit.counterType = CounterType.Spear;
+            unit.unitType = type;
+            unit.counterType = (type == UnitType.Archer) ? CounterType.Ranged : CounterType.Spear;
         }
 
-        Debug.Log($"[Barracks] Trained Spearman for {teamId}");
+        Debug.Log($"[Barracks] Trained {type} for {teamId}");
     }
 }

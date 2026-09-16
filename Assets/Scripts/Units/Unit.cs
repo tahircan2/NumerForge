@@ -21,10 +21,19 @@ public class Unit : MonoBehaviour
     [Header("Combat & Value System")]
     public CounterType counterType = CounterType.None;
     [Range(0, 10)] public int unitValue = 5; // Section 27: integer [0-10]
+    public float arithmeticValue => (float)unitValue;
 
     [Header("Runtime State")]
     public UnitState state = UnitState.Idle;
+    public UnitState unitState => state;
     public Unit attackTarget;
+
+    public void Stop()
+    {
+        state = UnitState.Idle;
+        currentPath = null;
+        attackTarget = null;
+    }
 
     protected List<Vector3> currentPath;
     protected int currentPathIndex;
