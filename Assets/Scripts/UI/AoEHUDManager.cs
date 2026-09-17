@@ -43,6 +43,7 @@ public class AoEHUDManager : MonoBehaviour
     [Header("References")]
     public TownCenter activeTownCenter;
     public Barracks activeBarracks;
+    public ArcheryRange activeArcheryRange;
 
     private void Awake()
     {
@@ -315,6 +316,11 @@ public class AoEHUDManager : MonoBehaviour
                 {
                     activeBarracks = bk;
                     RebuildCommandsForBarracks();
+                }
+                else if (b is ArcheryRange ar)
+                {
+                    activeArcheryRange = ar;
+                    RebuildCommandsForArcheryRange();
                 }
                 else
                 {
@@ -592,6 +598,27 @@ public class AoEHUDManager : MonoBehaviour
         }
     }
 
+    private void RebuildCommandsForArcheryRange()
+    {
+        ClearCommandGrid();
+        if (commandGridContainer == null) return;
+
+        CreateGridButton("Train Archer\n(40F, 40G)", "🏹", () =>
+        {
+            if (activeArcheryRange == null) activeArcheryRange = FindAnyObjectByType<ArcheryRange>();
+            if (activeArcheryRange != null)
+            {
+                bool trained = activeArcheryRange.TrainArcher();
+                if (unitStatusText != null)
+                {
+                    unitStatusText.text = trained ? "🏹 Training Composite Archer..." : "❌ Insufficient Resources (40F, 40G)";
+                }
+                Debug.Log($"[AoE HUD] Train Archer: {(trained ? "Success" : "Insufficient Resources")}");
+                UpdateResourceRibbon();
+            }
+        });
+    }
+
     private void RebuildCommandsForUnit(Unit u)
     {
         ClearCommandGrid();
@@ -675,14 +702,6 @@ public class AoEHUDManager : MonoBehaviour
                 if (BuildingPlacementManager.Instance != null)
                 {
                     BuildingPlacementManager.Instance.StartPlacement(BuildingType.ArcheryRange, worker);
-                }
-            });
-
-            CreateGridButton("Build TownCenter\n(350W, 100G)", "🏛️", () =>
-            {
-                if (BuildingPlacementManager.Instance != null)
-                {
-                    BuildingPlacementManager.Instance.StartPlacement(BuildingType.TownCenter, worker);
                 }
             });
 

@@ -106,6 +106,12 @@ public class WorkerUnit : Unit
     /// </summary>
     public bool CommandBuildBuilding(BuildingType buildingType, Vector3 worldPosition)
     {
+        if (buildingType == BuildingType.TownCenter)
+        {
+            Debug.LogWarning($"[WorkerUnit] Cannot build TownCenter: Town Center is a unique initial fortress.");
+            return false;
+        }
+
         // Resolve cost from spec
         ResourceCost cost = GetBuildingCost(buildingType);
         float duration = GetBuildingDuration(buildingType);
@@ -265,12 +271,11 @@ public class WorkerUnit : Unit
 
     public static ResourceCost GetBuildingCost(BuildingType type)
     {
-        // Master Spec Section 8.2
+        // Master Spec Section 8.2 (Town Center is pre-placed, not constructible)
         switch (type)
         {
             case BuildingType.Barracks:      return new ResourceCost(0, 150, 0);
             case BuildingType.ArcheryRange:  return new ResourceCost(0, 150, 0);
-            case BuildingType.TownCenter:    return new ResourceCost(0, 350, 100);
             case BuildingType.Stable:        return new ResourceCost(0, 180, 60);
             case BuildingType.SiegeWorkshop: return new ResourceCost(0, 220, 100);
             case BuildingType.Observatory:   return new ResourceCost(0, 120, 60);
@@ -286,7 +291,6 @@ public class WorkerUnit : Unit
         {
             case BuildingType.Barracks:      return 6.5f;
             case BuildingType.ArcheryRange:  return 6.5f;
-            case BuildingType.TownCenter:    return 10.0f;
             case BuildingType.Stable:        return 7.5f;
             case BuildingType.SiegeWorkshop: return 8.0f;
             case BuildingType.Observatory:   return 7.0f;

@@ -15,35 +15,44 @@ public class ArcheryRange : Building
 
     public bool TrainArcher()
     {
-        ResourceCost cost = new ResourceCost(50, 40, 0); // 50 Food, 40 Wood
-        return QueueUnit(UnitType.Archer, cost, 7.0f);
+        ResourceCost cost = new ResourceCost(40, 0, 40); // 40 Food, 40 Gold (Master Spec 8.1)
+        return QueueUnit(UnitType.Archer, cost, 6.0f);
     }
 
     protected override void SpawnUnit(UnitType type)
     {
         Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.forward * 2.5f;
 
-        if (archerPrefab != null)
+        GameObject capsule = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        capsule.name = $"{teamId}_Archer";
+        capsule.transform.position = spawnPos;
+
+        Unit unit = capsule.AddComponent<Unit>();
+        unit.teamId = teamId;
+        unit.unitType = UnitType.Archer;
+        unit.counterType = CounterType.Ranged;
+        unit.maxHealth = 80;
+        unit.currentHealth = 80;
+        unit.attackDamage = 12;
+        unit.armor = 0;
+        unit.attackRange = 5.5f;
+        unit.moveSpeed = 3.4f;
+        unit.unitValue = 5;
+
+        Renderer r = capsule.GetComponent<Renderer>();
+        if (r != null)
         {
-            GameObject obj = Instantiate(archerPrefab, spawnPos, Quaternion.identity);
-            Unit unit = obj.GetComponent<Unit>();
-            if (unit != null)
-            {
-                unit.teamId = teamId;
-                unit.unitType = UnitType.Archer;
-                unit.counterType = CounterType.Ranged;
-            }
-        }
-        else
-        {
-            GameObject capsule = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            capsule.transform.position = spawnPos;
-            Unit unit = capsule.AddComponent<Unit>();
-            unit.teamId = teamId;
-            unit.unitType = UnitType.Archer;
-            unit.counterType = CounterType.Ranged;
+            Color teamCol = (teamId == "Player1") ? new Color(0.15f, 0.5f, 0.95f) : new Color(0.9f, 0.2f, 0.2f);
+            r.material.color = teamCol;
         }
 
-        Debug.Log($"[ArcheryRange] Trained Archer for {teamId}");
+        capsule.AddComponent<NetworkedUnit>();
+
+        if (WorldDecorator.Instance != null)
+        {
+            WorldDecorator.Instance.DecorateUnit(unit);
+        }
+
+        Debug.Log($"[ArcheryRange] Trained Archer (HP:{unit.maxHealth}, ATK:{unit.attackDamage}, Range:{unit.attackRange}) for {teamId}");
     }
 }

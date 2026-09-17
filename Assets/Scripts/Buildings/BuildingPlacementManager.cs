@@ -53,6 +53,13 @@ public class BuildingPlacementManager : MonoBehaviour
             return;
         }
 
+        if (type == BuildingType.TownCenter)
+        {
+            if (AoEHUDManager.Instance != null)
+                AoEHUDManager.Instance.ShowStatusMessage("ℹ️ Town Center is a unique initial fortress and cannot be constructed.");
+            return;
+        }
+
         ResourceCost cost = WorkerUnit.GetBuildingCost(type);
         if (!PlayerEconomy.Instance.CanAfford(cost, 0, worker.teamId))
         {
