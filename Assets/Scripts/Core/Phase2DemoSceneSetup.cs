@@ -18,6 +18,10 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         SetupGameManagers();
         SetupUI();
         SpawnDemoEntities();
+        if (GridManager.Instance != null)
+        {
+            GridManager.Instance.RefreshGrid();
+        }
     }
 
     private void SetupCameraAndLighting()
@@ -138,6 +142,27 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             GameObject wdObj = new GameObject("WorldDecorator");
             wdObj.AddComponent<WorldDecorator>();
         }
+
+        // Dynamic Environmental Weather Manager
+        if (FindAnyObjectByType<WeatherManager>() == null && WeatherManager.Instance == null)
+        {
+            GameObject wmObj = new GameObject("WeatherManager");
+            wmObj.AddComponent<WeatherManager>();
+        }
+
+        // Victory Condition Monitor
+        if (FindAnyObjectByType<GameVictoryManager>() == null && GameVictoryManager.Instance == null)
+        {
+            GameObject vmObj = new GameObject("GameVictoryManager");
+            vmObj.AddComponent<GameVictoryManager>();
+        }
+
+        // Building Placement Manager
+        if (FindAnyObjectByType<BuildingPlacementManager>() == null && BuildingPlacementManager.Instance == null)
+        {
+            GameObject bpmObj = new GameObject("BuildingPlacementManager");
+            bpmObj.AddComponent<BuildingPlacementManager>();
+        }
     }
 
     private Text CreateTextElement(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, int fontSize, Color color, string defaultText, TextAnchor alignment = TextAnchor.MiddleLeft, bool raycastTarget = false)
@@ -158,6 +183,8 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         txt.color = color;
         txt.text = defaultText;
         txt.alignment = alignment;
+        txt.horizontalOverflow = HorizontalWrapMode.Overflow;
+        txt.verticalOverflow = VerticalWrapMode.Overflow;
         txt.raycastTarget = raycastTarget;
         return txt;
     }
@@ -524,6 +551,17 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         w1.teamId = "Player1";
         w1Obj.AddComponent<NetworkedUnit>();
 
+        // Player 1 Barracks (Blue)
+        GameObject bk1Obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        bk1Obj.name = "Player1_Barracks";
+        bk1Obj.transform.position = new Vector3(-3.5f, 1, -8f);
+        bk1Obj.transform.localScale = new Vector3(2.5f, 2f, 2.5f);
+        bk1Obj.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.2f, 0.4f, 0.8f));
+
+        Barracks bk1 = bk1Obj.AddComponent<Barracks>();
+        bk1.teamId = "Player1";
+        bk1Obj.AddComponent<NetworkedBuilding>();
+
         // Player 2 TownCenter (Red)
         GameObject tc2Obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
         tc2Obj.name = "Player2_TownCenter";
@@ -535,10 +573,62 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         tc2.teamId = "Player2";
         tc2Obj.AddComponent<NetworkedBuilding>();
 
+        // Player 2 Worker (Red)
+        GameObject w2Obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        w2Obj.name = "Player2_Worker";
+        w2Obj.transform.position = new Vector3(6, 1, 6);
+        w2Obj.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.95f, 0.4f, 0.3f));
+
+        WorkerUnit w2 = w2Obj.AddComponent<WorkerUnit>();
+        w2.teamId = "Player2";
+        w2Obj.AddComponent<NetworkedUnit>();
+
+        // Player 2 Barracks (Red)
+        GameObject bk2Obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        bk2Obj.name = "Player2_Barracks";
+        bk2Obj.transform.position = new Vector3(8f, 1, 4f);
+        bk2Obj.transform.localScale = new Vector3(2.5f, 2f, 2.5f);
+        bk2Obj.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.85f, 0.3f, 0.3f));
+
+        Barracks bk2 = bk2Obj.AddComponent<Barracks>();
+        bk2.teamId = "Player2";
+        bk2Obj.AddComponent<NetworkedBuilding>();
+
+        // Player 2 Enemy Hostile Unit (Cavalry for combat & counter-multiplier testing)
+        GameObject enemyCavObj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        enemyCavObj.name = "Player2_Cavalry";
+        enemyCavObj.transform.position = new Vector3(4.5f, 1, 4.5f);
+        enemyCavObj.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.85f, 0.2f, 0.2f));
+
+        Unit enemyCav = enemyCavObj.AddComponent<Unit>();
+        enemyCav.teamId = "Player2";
+        enemyCav.unitType = UnitType.Cavalry;
+        enemyCav.counterType = CounterType.Cavalry;
+        enemyCav.maxHealth = 180;
+        enemyCav.currentHealth = 180;
+        enemyCav.attackDamage = 18;
+        enemyCav.armor = 3;
+        enemyCav.unitValue = 8;
+        enemyCavObj.AddComponent<NetworkedUnit>();
+
         // Resource Nodes
         CreateResourceNode("FoodNode_Farmland", new Vector3(-2, 0.5f, -2), ResourceType.Food, Color.yellow);
         CreateResourceNode("WoodNode_Forest", new Vector3(0, 0.5f, 3), ResourceType.Wood, new Color(0.4f, 0.25f, 0.1f));
         CreateResourceNode("GoldNode_Mine", new Vector3(3, 0.5f, -3), ResourceType.Gold, new Color(1f, 0.8f, 0.2f));
+
+        // Arithmetic Obelisk (Contested Center)
+        GameObject centerObelisk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        centerObelisk.name = "Center_Obelisk";
+        centerObelisk.transform.position = new Vector3(0, 1.5f, 0);
+        centerObelisk.transform.localScale = new Vector3(0.8f, 1.5f, 0.8f);
+        centerObelisk.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.55f, 0.25f, 0.85f));
+        centerObelisk.AddComponent<ArithmeticObelisk>();
+
+        // Register TownCenters with victory manager
+        if (GameVictoryManager.Instance != null)
+        {
+            GameVictoryManager.Instance.RegisterTownCenters(tc1, tc2);
+        }
     }
 
     private Material GetColoredMaterial(Color col)

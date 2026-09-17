@@ -22,42 +22,93 @@ public class Pathfinding : MonoBehaviour
         Node startNode = GridManager.Instance.NodeFromWorldPoint(startPos);
         Node targetNode = GridManager.Instance.NodeFromWorldPoint(targetPos);
 
-        if (!targetNode.isWalkable) return null;
+        if (startNode == null || targetNode == null) return null;
 
+        // If start node is unwalkable (e.g. standing right against obstacle collider), find closest walkable start node
+        if (!startNode.isWalkable)
+        {
+            Node closestStart = FindClosestWalkableNode(startNode);
+            if (closestStart != null) startNode = closestStart;
+        }
+
+        // If target node is unwalkable (e.g. clicking on a building/resource), find closest walkable perimeter node
+        if (!targetNode.isWalkable)
+        {
+            Node closestWalkable = FindClosestWalkableNode(targetNode);
+            if (closestWalkable != null)
+            {
+                targetNode = closestWalkable;
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        // Isolated search structures per query to guarantee zero dirty state or cyclic parent links
         List<Node> openSet = new List<Node>();
         HashSet<Node> closedSet = new HashSet<Node>();
-        openSet.Add(startNode);
+        Dictionary<Node, Node> cameFrom = new Dictionary<Node, Node>();
+        Dictionary<Node, int> gScore = new Dictionary<Node, int>();
+        Dictionary<Node, int> fScore = new Dictionary<Node, int>();
 
-        while (openSet.Count > 0)
+        openSet.Add(startNode);
+        gScore[startNode] = 0;
+        fScore[startNode] = GetDistance(startNode, targetNode);
+
+        Node closestToTarget = startNode;
+        int closestDistance = GetDistance(startNode, targetNode);
+
+        int maxIterations = 2000;
+        int currentIterations = 0;
+
+        while (openSet.Count > 0 && currentIterations < maxIterations)
         {
+            currentIterations++;
+
+            // Find node in openSet with lowest fScore
             Node currentNode = openSet[0];
+            int currentF = fScore.ContainsKey(currentNode) ? fScore[currentNode] : int.MaxValue;
+
             for (int i = 1; i < openSet.Count; i++)
             {
-                if (openSet[i].FCost < currentNode.FCost ||
-                   (openSet[i].FCost == currentNode.FCost && openSet[i].hCost < currentNode.hCost))
+                int nodeF = fScore.ContainsKey(openSet[i]) ? fScore[openSet[i]] : int.MaxValue;
+                if (nodeF < currentF)
                 {
                     currentNode = openSet[i];
+                    currentF = nodeF;
                 }
             }
 
             openSet.Remove(currentNode);
             closedSet.Add(currentNode);
 
+            int distToTarget = GetDistance(currentNode, targetNode);
+            if (distToTarget < closestDistance)
+            {
+                closestDistance = distToTarget;
+                closestToTarget = currentNode;
+            }
+
             if (currentNode == targetNode)
             {
-                return RetracePath(startNode, targetNode);
+                return RetracePath(startNode, targetNode, cameFrom);
             }
+
+            int currentG = gScore.ContainsKey(currentNode) ? gScore[currentNode] : int.MaxValue;
 
             foreach (Node neighbor in GridManager.Instance.GetNeighbors(currentNode))
             {
                 if (!neighbor.isWalkable || closedSet.Contains(neighbor)) continue;
 
-                int newMovementCostToNeighbor = currentNode.gCost + GetDistance(currentNode, neighbor);
-                if (newMovementCostToNeighbor < neighbor.gCost || !openSet.Contains(neighbor))
+                int tentativeG = currentG + GetDistance(currentNode, neighbor);
+                int neighborG = gScore.ContainsKey(neighbor) ? gScore[neighbor] : int.MaxValue;
+
+                if (tentativeG < neighborG)
                 {
-                    neighbor.gCost = newMovementCostToNeighbor;
-                    neighbor.hCost = GetDistance(neighbor, targetNode);
-                    neighbor.parent = currentNode;
+                    cameFrom[neighbor] = currentNode;
+                    gScore[neighbor] = tentativeG;
+                    fScore[neighbor] = tentativeG + GetDistance(neighbor, targetNode);
 
                     if (!openSet.Contains(neighbor))
                     {
@@ -67,18 +118,26 @@ public class Pathfinding : MonoBehaviour
             }
         }
 
+        // Fallback: If exact path to target couldn't be reached, return best-effort path to closest reachable node
+        if (closestToTarget != null && closestToTarget != startNode && cameFrom.ContainsKey(closestToTarget))
+        {
+            return RetracePath(startNode, closestToTarget, cameFrom);
+        }
+
         return null;
     }
 
-    private List<Vector3> RetracePath(Node startNode, Node endNode)
+    private List<Vector3> RetracePath(Node startNode, Node endNode, Dictionary<Node, Node> cameFrom)
     {
         List<Vector3> path = new List<Vector3>();
         Node currentNode = endNode;
 
-        while (currentNode != startNode)
+        int safetyGuard = 1000;
+        while (currentNode != startNode && cameFrom.ContainsKey(currentNode) && safetyGuard > 0)
         {
+            safetyGuard--;
             path.Add(currentNode.worldPosition);
-            currentNode = currentNode.parent;
+            currentNode = cameFrom[currentNode];
         }
         path.Reverse();
         return path;
@@ -92,5 +151,33 @@ public class Pathfinding : MonoBehaviour
         if (dstX > dstY)
             return 14 * dstY + 10 * (dstX - dstY);
         return 14 * dstX + 10 * (dstY - dstX);
+    }
+
+    private Node FindClosestWalkableNode(Node targetNode)
+    {
+        if (GridManager.Instance == null || targetNode == null) return null;
+
+        Queue<Node> queue = new Queue<Node>();
+        HashSet<Node> visited = new HashSet<Node>();
+
+        queue.Enqueue(targetNode);
+        visited.Add(targetNode);
+
+        while (queue.Count > 0)
+        {
+            Node current = queue.Dequeue();
+            if (current.isWalkable) return current;
+
+            foreach (Node neighbor in GridManager.Instance.GetAllNeighborsRaw(current))
+            {
+                if (neighbor != null && !visited.Contains(neighbor))
+                {
+                    visited.Add(neighbor);
+                    queue.Enqueue(neighbor);
+                }
+            }
+        }
+
+        return null;
     }
 }

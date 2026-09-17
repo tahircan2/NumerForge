@@ -6,8 +6,8 @@ public class GridManager : MonoBehaviour
     public static GridManager Instance { get; private set; }
 
     [Header("Grid Settings")]
-    public int gridSizeX = 28;
-    public int gridSizeY = 28;
+    public int gridSizeX = 40;
+    public int gridSizeY = 40;
     public float nodeRadius = 0.5f;
     public LayerMask unwalkableMask;
 
@@ -27,34 +27,128 @@ public class GridManager : MonoBehaviour
         CreateGrid();
     }
 
+    private void Start()
+    {
+        RefreshGrid();
+    }
+
+    public void RefreshGrid()
+    {
+        CreateGrid();
+    }
+
     private void CreateGrid()
     {
         grid = new Node[gridSizeX, gridSizeY];
         Vector3 worldBottomLeft = transform.position - Vector3.right * (gridSizeX * nodeRadius) - Vector3.forward * (gridSizeY * nodeRadius);
 
+        // 1. Initialize all nodes with their world positions
         for (int x = 0; x < gridSizeX; x++)
         {
             for (int y = 0; y < gridSizeY; y++)
             {
                 Vector3 worldPoint = worldBottomLeft + Vector3.right * (x * nodeDiameter + nodeRadius) + Vector3.forward * (y * nodeDiameter + nodeRadius);
+                grid[x, y] = new Node(true, worldPoint, x, y);
+            }
+        }
 
-                // Detect building, resource, or obelisk colliders
-                Collider[] colliders = Physics.OverlapSphere(worldPoint, nodeRadius * 0.7f);
-                bool walkable = true;
+        // 2. Mark Buildings as unwalkable with agent clearance buffer (rounded box)
+        Building[] buildings = FindObjectsByType<Building>();
+        foreach (var b in buildings)
+        {
+            if (b == null) continue;
+            Vector3 center = b.transform.position;
+            Vector3 halfSize = b.transform.lossyScale * 0.5f;
+            MarkBoxWithClearanceUnwalkable(center, halfSize, 0.6f);
+        }
+
+        // 3. Mark Resource Nodes as unwalkable with agent clearance buffer (0.65m)
+        ResourceNode[] resources = FindObjectsByType<ResourceNode>();
+        foreach (var r in resources)
+        {
+            if (r == null || r.IsDepleted) continue;
+            Vector3 center = r.transform.position;
+            // Radius of sphere is scale.x * 0.5 + agent radius (0.65m)
+            float radius = (r.transform.lossyScale.x * 0.5f) + 0.65f;
+            MarkCircleUnwalkable(center, radius);
+        }
+
+        // 4. Mark Arithmetic Obelisks as unwalkable with agent clearance buffer
+        ArithmeticObelisk[] obelisks = FindObjectsByType<ArithmeticObelisk>();
+        foreach (var o in obelisks)
+        {
+            if (o == null) continue;
+            Vector3 center = o.transform.position;
+            float radius = (o.transform.lossyScale.x * 0.5f) + 0.65f;
+            MarkCircleUnwalkable(center, radius);
+        }
+
+        // 5. Secondary OverlapSphere check for any remaining obstacle colliders
+        for (int x = 0; x < gridSizeX; x++)
+        {
+            for (int y = 0; y < gridSizeY; y++)
+            {
+                if (!grid[x, y].isWalkable) continue;
+
+                Collider[] colliders = Physics.OverlapSphere(grid[x, y].worldPosition, nodeRadius * 0.9f);
                 foreach (var c in colliders)
                 {
                     if (c == null) continue;
                     string cName = c.name;
-                    if (cName.Contains("Ground") || cName.Contains("Fog") || cName.Contains("Selection") || c.GetComponent<Unit>() != null) continue;
+                    if (cName.Contains("Ground") || cName.Contains("Fog") || cName.Contains("Selection") || cName.Contains("CarryBasket") || c.GetComponent<Unit>() != null) continue;
 
-                    if (c.GetComponent<Building>() != null || c.GetComponent<ResourceNode>() != null || c.GetComponent<ArithmeticObelisk>() != null || cName.Contains("TownCenter") || cName.Contains("Obelisk") || cName.Contains("Node"))
+                    bool isObs = (c.GetComponentInParent<Building>() != null) ||
+                                 (c.GetComponentInParent<ResourceNode>() != null) ||
+                                 (c.GetComponentInParent<ArithmeticObelisk>() != null) ||
+                                 cName.Contains("TownCenter") || cName.Contains("Obelisk") ||
+                                 cName.Contains("Barracks") || cName.Contains("Node") ||
+                                 cName.Contains("Deposit") || cName.Contains("Forest") ||
+                                 cName.Contains("Farmland") || cName.Contains("Mine");
+
+                    if (isObs)
                     {
-                        walkable = false;
+                        grid[x, y].isWalkable = false;
                         break;
                     }
                 }
+            }
+        }
+    }
 
-                grid[x, y] = new Node(walkable, worldPoint, x, y);
+    private void MarkBoxWithClearanceUnwalkable(Vector3 center, Vector3 halfExtents, float clearance)
+    {
+        for (int x = 0; x < gridSizeX; x++)
+        {
+            for (int y = 0; y < gridSizeY; y++)
+            {
+                Vector3 nodePos = grid[x, y].worldPosition;
+                // Calculate Euclidean distance from nodePos to box in the XZ plane
+                float dx = Mathf.Max(0, Mathf.Abs(nodePos.x - center.x) - halfExtents.x);
+                float dz = Mathf.Max(0, Mathf.Abs(nodePos.z - center.z) - halfExtents.z);
+                float distToBox = Mathf.Sqrt(dx * dx + dz * dz);
+
+                if (distToBox <= clearance)
+                {
+                    grid[x, y].isWalkable = false;
+                }
+            }
+        }
+    }
+
+    private void MarkCircleUnwalkable(Vector3 center, float radius)
+    {
+        float rSq = radius * radius;
+        for (int x = 0; x < gridSizeX; x++)
+        {
+            for (int y = 0; y < gridSizeY; y++)
+            {
+                Vector3 nodePos = grid[x, y].worldPosition;
+                float dx = nodePos.x - center.x;
+                float dz = nodePos.z - center.z;
+                if ((dx * dx + dz * dz) <= rSq)
+                {
+                    grid[x, y].isWalkable = false;
+                }
             }
         }
     }
@@ -83,6 +177,29 @@ public class GridManager : MonoBehaviour
 
     public Node[,] Grid => grid;
 
+    public List<Node> GetAllNeighborsRaw(Node node)
+    {
+        List<Node> neighbors = new List<Node>();
+
+        for (int x = -1; x <= 1; x++)
+        {
+            for (int y = -1; y <= 1; y++)
+            {
+                if (x == 0 && y == 0) continue;
+
+                int checkX = node.gridX + x;
+                int checkY = node.gridY + y;
+
+                if (checkX >= 0 && checkX < gridSizeX && checkY >= 0 && checkY < gridSizeY)
+                {
+                    neighbors.Add(grid[checkX, checkY]);
+                }
+            }
+        }
+
+        return neighbors;
+    }
+
     public List<Node> GetNeighbors(Node node)
     {
         List<Node> neighbors = new List<Node>();
@@ -98,6 +215,15 @@ public class GridManager : MonoBehaviour
 
                 if (checkX >= 0 && checkX < gridSizeX && checkY >= 0 && checkY < gridSizeY)
                 {
+                    // If diagonal movement, ensure BOTH adjacent orthogonal tiles are walkable (no corner-cutting)
+                    if (x != 0 && y != 0)
+                    {
+                        if (!grid[node.gridX + x, node.gridY].isWalkable || !grid[node.gridX, node.gridY + y].isWalkable)
+                        {
+                            continue;
+                        }
+                    }
+
                     neighbors.Add(grid[checkX, checkY]);
                 }
             }

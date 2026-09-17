@@ -1,17 +1,25 @@
 using System;
 using UnityEngine;
 
-public class PlayerEconomy : MonoBehaviour
+[System.Serializable]
+public class TeamEconomyData
 {
-    [Header("Starting Resources")]
     public int food = 200;
     public int wood = 200;
     public int gold = 100;
     public int numberEssence = 0;
+    public int currentPopulation = 1;
+    public int maxPopulation = 20;
+    public int currentAge = 1;
+    public bool hasWheelbarrow = false;
+    public bool hasForging = false;
+}
 
-    [Header("Population (Age I Cap = 20)")]
-    public int currentPopulation = 0;
-    public int maxPopulation = 20; // Section 10: Age I cap = 20
+public class PlayerEconomy : MonoBehaviour
+{
+    [Header("Team Economies")]
+    public TeamEconomyData player1Economy = new TeamEconomyData();
+    public TeamEconomyData player2Economy = new TeamEconomyData();
 
     private static PlayerEconomy _instance;
     public static PlayerEconomy Instance
@@ -47,40 +55,127 @@ public class PlayerEconomy : MonoBehaviour
         _instance = this;
     }
 
-    public bool CanAfford(ResourceCost cost, int popCost = 0)
+    public TeamEconomyData GetEconomy(string teamId = null)
     {
-        bool hasResources = food >= cost.food && wood >= cost.wood && gold >= cost.gold;
-        bool hasPopCap = (currentPopulation + popCost) <= maxPopulation;
+        if (string.IsNullOrEmpty(teamId))
+        {
+            teamId = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
+        }
+        return (teamId == "Player2") ? player2Economy : player1Economy;
+    }
+
+    public TeamEconomyData ActiveEconomy => GetEconomy();
+
+    // Direct proxy properties to ensure 100% compatibility with single-player UI & calls
+    public int food { get => ActiveEconomy.food; set => ActiveEconomy.food = value; }
+    public int wood { get => ActiveEconomy.wood; set => ActiveEconomy.wood = value; }
+    public int gold { get => ActiveEconomy.gold; set => ActiveEconomy.gold = value; }
+    public int numberEssence { get => ActiveEconomy.numberEssence; set => ActiveEconomy.numberEssence = value; }
+    public int currentPopulation { get => ActiveEconomy.currentPopulation; set => ActiveEconomy.currentPopulation = value; }
+    public int maxPopulation { get => ActiveEconomy.maxPopulation; set => ActiveEconomy.maxPopulation = value; }
+    public int currentAge { get => ActiveEconomy.currentAge; set => ActiveEconomy.currentAge = value; }
+    public bool hasWheelbarrow { get => ActiveEconomy.hasWheelbarrow; set => ActiveEconomy.hasWheelbarrow = value; }
+    public bool hasForging { get => ActiveEconomy.hasForging; set => ActiveEconomy.hasForging = value; }
+
+    public void NotifyResourcesChanged()
+    {
+        OnResourcesChanged?.Invoke();
+    }
+
+    public bool CanAfford(ResourceCost cost, int popCost = 0, string teamId = null)
+    {
+        TeamEconomyData eco = GetEconomy(teamId);
+        bool hasResources = eco.food >= cost.food && eco.wood >= cost.wood && eco.gold >= cost.gold;
+        bool hasPopCap = (eco.currentPopulation + popCost) <= eco.maxPopulation;
         return hasResources && hasPopCap;
     }
 
-    public bool DeductResources(ResourceCost cost, int popCost = 0)
+    public bool DeductResources(ResourceCost cost, int popCost = 0, string teamId = null)
     {
-        if (!CanAfford(cost, popCost)) return false;
+        if (!CanAfford(cost, popCost, teamId)) return false;
 
-        food -= cost.food;
-        wood -= cost.wood;
-        gold -= cost.gold;
-        currentPopulation += popCost;
+        TeamEconomyData eco = GetEconomy(teamId);
+        eco.food -= cost.food;
+        eco.wood -= cost.wood;
+        eco.gold -= cost.gold;
+        eco.currentPopulation += popCost;
 
         OnResourcesChanged?.Invoke();
         return true;
     }
 
-    public void AddResource(ResourceType type, int amount)
+    public void AddResource(ResourceType type, int amount, string teamId = null)
     {
+        TeamEconomyData eco = GetEconomy(teamId);
         switch (type)
         {
-            case ResourceType.Food: food += amount; break;
-            case ResourceType.Wood: wood += amount; break;
-            case ResourceType.Gold: gold += amount; break;
+            case ResourceType.Food: eco.food += amount; break;
+            case ResourceType.Wood: eco.wood += amount; break;
+            case ResourceType.Gold: eco.gold += amount; break;
         }
         OnResourcesChanged?.Invoke();
     }
 
-    public void ReleasePopulation(int popCost)
+    public bool UpgradeToAge2(string teamId = null)
     {
-        currentPopulation = Mathf.Max(0, currentPopulation - popCost);
+        TeamEconomyData eco = GetEconomy(teamId);
+        ResourceCost cost = new ResourceCost(200, 0, 100);
+        if (eco.currentAge >= 2 || !DeductResources(cost, 0, teamId)) return false;
+
+        eco.currentAge = 2;
+        eco.maxPopulation = 40;
+        OnResourcesChanged?.Invoke();
+        Debug.Log($"[PlayerEconomy] 🏛️ Researched Age II (Feudal Age) for {teamId ?? "ActivePlayer"}! Pop cap expanded to 40.");
+        return true;
+    }
+
+    public bool ResearchWheelbarrow(string teamId = null)
+    {
+        TeamEconomyData eco = GetEconomy(teamId);
+        ResourceCost cost = new ResourceCost(75, 50, 0);
+        if (eco.hasWheelbarrow || !DeductResources(cost, 0, teamId)) return false;
+
+        eco.hasWheelbarrow = true;
+        string targetTeam = teamId ?? (SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1");
+        WorkerUnit[] workers = FindObjectsByType<WorkerUnit>();
+        foreach (var w in workers)
+        {
+            if (w != null && w.teamId == targetTeam)
+            {
+                w.moveSpeed *= 1.2f;
+                w.carryCapacity = 15;
+            }
+        }
+        OnResourcesChanged?.Invoke();
+        Debug.Log($"[PlayerEconomy] 🛒 Researched Wheelbarrow for {targetTeam}! Workers +20% Speed, Capacity 15.");
+        return true;
+    }
+
+    public bool ResearchForging(string teamId = null)
+    {
+        TeamEconomyData eco = GetEconomy(teamId);
+        ResourceCost cost = new ResourceCost(100, 0, 50);
+        if (eco.hasForging || !DeductResources(cost, 0, teamId)) return false;
+
+        eco.hasForging = true;
+        string targetTeam = teamId ?? (SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1");
+        Unit[] units = FindObjectsByType<Unit>();
+        foreach (var u in units)
+        {
+            if (u != null && u.teamId == targetTeam && !(u is WorkerUnit))
+            {
+                u.attackDamage += 2;
+            }
+        }
+        OnResourcesChanged?.Invoke();
+        Debug.Log($"[PlayerEconomy] ⚔️ Researched Forging for {targetTeam}! Military +2 ATK.");
+        return true;
+    }
+
+    public void ReleasePopulation(int popCost, string teamId = null)
+    {
+        TeamEconomyData eco = GetEconomy(teamId);
+        eco.currentPopulation = Mathf.Max(0, eco.currentPopulation - popCost);
         OnResourcesChanged?.Invoke();
     }
 }

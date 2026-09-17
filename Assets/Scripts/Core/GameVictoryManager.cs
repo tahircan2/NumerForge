@@ -1,0 +1,81 @@
+using System;
+using UnityEngine;
+
+/// <summary>
+/// Monitors TownCenter destruction and fires the game-over event.
+/// Attached to or referenced by Phase2DemoSceneSetup.
+/// </summary>
+public class GameVictoryManager : MonoBehaviour
+{
+    public static GameVictoryManager Instance { get; private set; }
+
+    public event Action<string> OnGameOver; // "Player1" or "Player2" = winner
+
+    private TownCenter player1TC;
+    private TownCenter player2TC;
+    private bool gameEnded = false;
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+        Instance = this;
+    }
+
+    public void RegisterTownCenters(TownCenter p1, TownCenter p2)
+    {
+        player1TC = p1;
+        player2TC = p2;
+        Debug.Log("[GameVictoryManager] Town Centers registered. Watching for destruction...");
+    }
+
+    private void Update()
+    {
+        if (gameEnded) return;
+
+        // Auto-discover if not yet registered
+        if (player1TC == null || player2TC == null)
+        {
+            TownCenter[] tcs = FindObjectsByType<TownCenter>();
+            foreach (var tc in tcs)
+            {
+                if (tc != null && !tc.IsDestroyed)
+                {
+                    if (tc.teamId == "Player1" && player1TC == null) player1TC = tc;
+                    if (tc.teamId == "Player2" && player2TC == null) player2TC = tc;
+                }
+            }
+            // Cannot evaluate victory until both teams have had their Town Centers registered
+            if (player1TC == null || player2TC == null) return;
+        }
+
+        bool p1Destroyed = (player1TC == null || player1TC.IsDestroyed);
+        bool p2Destroyed = (player2TC == null || player2TC.IsDestroyed);
+
+        if (p1Destroyed && p2Destroyed)
+        {
+            // Draw (extremely rare)
+            TriggerGameOver("Draw");
+        }
+        else if (p1Destroyed)
+        {
+            TriggerGameOver("Player2"); // Player2 wins
+        }
+        else if (p2Destroyed)
+        {
+            TriggerGameOver("Player1"); // Player1 wins
+        }
+    }
+
+    private void TriggerGameOver(string winner)
+    {
+        if (gameEnded) return;
+        gameEnded = true;
+        Debug.Log($"[GameVictoryManager] 🏆 GAME OVER — Winner: {winner}");
+        OnGameOver?.Invoke(winner);
+
+        // Pause game slightly then show screen
+        VictoryScreenUI.Show(winner, SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1");
+    }
+
+    public bool IsGameEnded => gameEnded;
+}

@@ -10,8 +10,8 @@ public class FogOfWarManager : MonoBehaviour
     private FogState[,] player1Fog;
     private FogState[,] player2Fog;
 
-    private int sizeX = 28;
-    private int sizeY = 28;
+    private int sizeX = 40;
+    private int sizeY = 40;
 
     private void Awake()
     {
@@ -28,8 +28,16 @@ public class FogOfWarManager : MonoBehaviour
 
     private void InitializeFog()
     {
-        if (sizeX <= 0) sizeX = 28;
-        if (sizeY <= 0) sizeY = 28;
+        if (GridManager.Instance != null)
+        {
+            sizeX = GridManager.Instance.gridSizeX;
+            sizeY = GridManager.Instance.gridSizeY;
+        }
+        else
+        {
+            sizeX = 40;
+            sizeY = 40;
+        }
 
         player1Fog = new FogState[sizeX, sizeY];
         player2Fog = new FogState[sizeX, sizeY];
@@ -51,6 +59,10 @@ public class FogOfWarManager : MonoBehaviour
 
     private void Start()
     {
+        if (RTSNetworkManager.Instance != null)
+        {
+            localPlayerTeam = RTSNetworkManager.Instance.localPlayerId;
+        }
         Setup3DFogVisuals();
     }
 
@@ -67,17 +79,16 @@ public class FogOfWarManager : MonoBehaviour
         MeshFilter mf = fogPlaneObj.AddComponent<MeshFilter>();
         MeshRenderer mr = fogPlaneObj.AddComponent<MeshRenderer>();
 
-        // Custom 3D quad mesh explicitly mapping World X: -14..+14 and Z: -14..+14 to UV (0,0)..(1,1)
+        float extent = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX * GridManager.Instance.nodeRadius : 20f;
         Mesh fogMesh = new Mesh();
         fogMesh.name = "FogPlaneMesh_ExplicitWorldCoords";
 
-        float extent = 14f; // Map extends -14 to +14 in X and Z
         Vector3[] vertices = new Vector3[]
         {
-            new Vector3(-extent, 0, -extent), // 0: Bottom-Left  (X = -14, Z = -14) -> UV (0, 0)
-            new Vector3( extent, 0, -extent), // 1: Bottom-Right (X = +14, Z = -14) -> UV (1, 0)
-            new Vector3(-extent, 0,  extent), // 2: Top-Left     (X = -14, Z = +14) -> UV (0, 1)
-            new Vector3( extent, 0,  extent)  // 3: Top-Right    (X = +14, Z = +14) -> UV (1, 1)
+            new Vector3(-extent, 0, -extent), // 0: Bottom-Left
+            new Vector3( extent, 0, -extent), // 1: Bottom-Right
+            new Vector3(-extent, 0,  extent), // 2: Top-Left
+            new Vector3( extent, 0,  extent)  // 3: Top-Right
         };
 
         Vector2[] uvs = new Vector2[]
@@ -128,15 +139,17 @@ public class FogOfWarManager : MonoBehaviour
 
         int resX = sizeX;
         int resY = sizeY;
+        float mapExtent = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX * GridManager.Instance.nodeRadius : 20f;
+        float mapDiameter = mapExtent * 2f;
 
         for (int py = 0; py < resY; py++)
         {
-            // Sample world Z coordinate for this row (-14 to +14)
-            float wz = ((py + 0.5f) / resY - 0.5f) * 28f;
+            // Sample world Z coordinate for this row (-mapExtent to +mapExtent)
+            float wz = ((py + 0.5f) / resY - 0.5f) * mapDiameter;
             for (int px = 0; px < resX; px++)
             {
-                // Sample world X coordinate for this column (-14 to +14)
-                float wx = ((px + 0.5f) / resX - 0.5f) * 28f;
+                // Sample world X coordinate for this column (-mapExtent to +mapExtent)
+                float wx = ((px + 0.5f) / resX - 0.5f) * mapDiameter;
 
                 FogState fs = GetTileStateAtWorldPos(localPlayerTeam, new Vector3(wx, 0, wz));
                 int idx = py * resX + px;

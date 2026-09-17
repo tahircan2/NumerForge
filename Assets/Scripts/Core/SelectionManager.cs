@@ -18,7 +18,7 @@ public class SelectionManager : MonoBehaviour
     public Unit SelectedEnemyUnit { get; private set; }
     public ArithmeticObelisk SelectedObelisk { get; private set; }
 
-    private Vector3 dragStartPos;
+    private Vector2 dragStartPos;
     private bool isDragging;
 
     private void Awake()
@@ -29,22 +29,57 @@ public class SelectionManager : MonoBehaviour
             return;
         }
         Instance = this;
-        if (clickableLayers == 0) clickableLayers = ~0;
+    }
+
+    private void Start()
+    {
+        if (RTSNetworkManager.Instance != null)
+        {
+            playerTeam = RTSNetworkManager.Instance.localPlayerId;
+        }
     }
 
     private void Update()
     {
+        HandleDebugHotkeys();
         HandleSelectionInput();
         HandleCommandInput();
+    }
+
+    private void HandleDebugHotkeys()
+    {
+        if (Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame)
+        {
+            playerTeam = (playerTeam == "Player1") ? "Player2" : "Player1";
+            DeselectAll();
+            if (FogOfWarManager.Instance != null)
+            {
+                FogOfWarManager.Instance.localPlayerTeam = playerTeam;
+            }
+            if (PlayerEconomy.Instance != null)
+            {
+                PlayerEconomy.Instance.NotifyResourcesChanged();
+            }
+            Debug.Log($"[Network Perspective] 🔄 Switched active perspective to: {playerTeam}");
+        }
     }
 
     private void HandleSelectionInput()
     {
         if (Mouse.current == null) return;
+        if (BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing)
+        {
+            isDragging = false;
+            return;
+        }
 
         // Prevent world raycasts and drag box when clicking over UI
         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
         {
+            if (Mouse.current.leftButton.wasReleasedThisFrame)
+            {
+                isDragging = false;
+            }
             return;
         }
 
@@ -54,14 +89,20 @@ public class SelectionManager : MonoBehaviour
         {
             dragStartPos = mousePos;
             isDragging = true;
-            SelectUnderCursor();
         }
 
         if (Mouse.current.leftButton.wasReleasedThisFrame)
         {
-            if (isDragging && !RTSCameraController.IsDraggingMap && Vector3.Distance(dragStartPos, mousePos) > 10f)
+            if (isDragging && !RTSCameraController.IsDraggingMap)
             {
-                SelectInDragBox();
+                if (Vector2.Distance(dragStartPos, mousePos) > 20f)
+                {
+                    SelectInDragBox();
+                }
+                else
+                {
+                    SelectUnderCursor();
+                }
             }
             isDragging = false;
         }
@@ -129,14 +170,14 @@ public class SelectionManager : MonoBehaviour
         DeselectAll();
         Unit[] allUnits = FindObjectsByType<Unit>();
         Vector2 mousePos = Mouse.current.position.ReadValue();
-        Rect dragRect = GetScreenRect(dragStartPos, mousePos);
+        Rect screenRect = GetScreenRect(dragStartPos, mousePos);
 
         foreach (var u in allUnits)
         {
-            if (u.teamId == playerTeam && !u.IsDead)
+            if (u != null && u.teamId == playerTeam && !u.IsDead)
             {
                 Vector3 screenPos = Camera.main.WorldToScreenPoint(u.transform.position);
-                if (dragRect.Contains(screenPos))
+                if (screenPos.z > 0 && screenRect.Contains(new Vector2(screenPos.x, screenPos.y)))
                 {
                     selectedUnits.Add(u);
                 }
@@ -150,6 +191,7 @@ public class SelectionManager : MonoBehaviour
     private void HandleCommandInput()
     {
         if (Mouse.current == null) return;
+        if (BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing) return;
 
         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
         {
@@ -196,13 +238,17 @@ public class SelectionManager : MonoBehaviour
                     return;
                 }
 
-                // Check if clicked friendly building (e.g. TownCenter / Barracks)
-                Building friendlyBuilding = hit.collider.GetComponentInParent<Building>();
-                if (friendlyBuilding != null)
+                // Check if clicked Arithmetic Obelisk
+                ArithmeticObelisk obelisk = hit.collider.GetComponentInParent<ArithmeticObelisk>();
+                if (obelisk != null)
                 {
                     foreach (var u in selectedUnits)
                     {
-                        if (u != null)
+                        if (u is WorkerUnit worker)
+                        {
+                            worker.CommandHarvestObelisk(obelisk);
+                        }
+                        else if (u != null)
                         {
                             Vector3 boundaryPoint = hit.collider.ClosestPoint(u.transform.position);
                             Vector3 stopPos = Vector3.MoveTowards(boundaryPoint, u.transform.position, 0.8f);
@@ -212,11 +258,84 @@ public class SelectionManager : MonoBehaviour
                     return;
                 }
 
+                // Check if clicked building (Friendly or Hostile)
+                Building targetBuilding = hit.collider.GetComponentInParent<Building>();
+                if (targetBuilding != null)
+                {
+                    if (targetBuilding.teamId != playerTeam)
+                    {
+                        // Hostile building → attack it
+                        foreach (var u in selectedUnits)
+                        {
+                            if (u != null && !u.IsDead)
+                                u.AttackBuilding(targetBuilding);
+                        }
+                    }
+                    else
+                    {
+                        // Friendly building
+                        foreach (var u in selectedUnits)
+                        {
+                            if (targetBuilding is TownCenter && u is WorkerUnit worker && worker.carriedAmount > 0)
+                            {
+                                worker.CommandDropOff();
+                            }
+                            else if (u is WorkerUnit w)
+                            {
+                                w.PlayerMoveCommand(hit.point);
+                            }
+                            else if (u != null)
+                            {
+                                u.MoveTo(hit.point);
+                            }
+                        }
+                    }
+                    return;
+                }
+
+                // Proximity snap check: If user clicked ground very close to a ResourceNode or Obelisk (within 1.8m)
+                Collider[] nearbyObjs = Physics.OverlapSphere(hit.point, 1.8f);
+                foreach (var c in nearbyObjs)
+                {
+                    ResourceNode nearbyRes = c.GetComponentInParent<ResourceNode>();
+                    if (nearbyRes != null && !nearbyRes.IsDepleted)
+                    {
+                        foreach (var u in selectedUnits)
+                        {
+                            if (u is WorkerUnit worker)
+                            {
+                                worker.CommandGather(nearbyRes);
+                            }
+                        }
+                        return;
+                    }
+
+                    ArithmeticObelisk nearbyObelisk = c.GetComponentInParent<ArithmeticObelisk>();
+                    if (nearbyObelisk != null)
+                    {
+                        foreach (var u in selectedUnits)
+                        {
+                            if (u is WorkerUnit worker)
+                            {
+                                worker.CommandHarvestObelisk(nearbyObelisk);
+                            }
+                        }
+                        return;
+                    }
+                }
+
                 // Otherwise move to ground position
                 Vector3 targetPos = hit.point;
                 foreach (var u in selectedUnits)
                 {
-                    if (u != null) u.MoveTo(targetPos);
+                    if (u is WorkerUnit worker)
+                    {
+                        worker.PlayerMoveCommand(targetPos);
+                    }
+                    else if (u != null)
+                    {
+                        u.MoveTo(targetPos);
+                    }
                 }
             }
         }
@@ -231,14 +350,59 @@ public class SelectionManager : MonoBehaviour
         SelectedObelisk = null;
     }
 
-    private Rect GetScreenRect(Vector3 screenPos1, Vector3 screenPos2)
+    private Rect GetScreenRect(Vector2 screenPos1, Vector2 screenPos2)
     {
-        screenPos1.y = Screen.height - screenPos1.y;
-        screenPos2.y = Screen.height - screenPos2.y;
+        Vector2 min = Vector2.Min(screenPos1, screenPos2);
+        Vector2 max = Vector2.Max(screenPos1, screenPos2);
+        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+    }
 
-        Vector3 topLeft = Vector3.Min(screenPos1, screenPos2);
-        Vector3 bottomRight = Vector3.Max(screenPos1, screenPos2);
+    private Rect GetGuiRect(Vector2 screenPos1, Vector2 screenPos2)
+    {
+        // Convert screen coordinates (bottom-left 0,0) to GUI coordinates (top-left 0,0)
+        Vector2 p1 = new Vector2(screenPos1.x, Screen.height - screenPos1.y);
+        Vector2 p2 = new Vector2(screenPos2.x, Screen.height - screenPos2.y);
+        Vector2 min = Vector2.Min(p1, p2);
+        Vector2 max = Vector2.Max(p1, p2);
+        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+    }
 
-        return Rect.MinMaxRect(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y);
+    private Texture2D whiteTexture;
+
+    private void OnGUI()
+    {
+        if (isDragging && Mouse.current != null)
+        {
+            Vector2 mousePos = Mouse.current.position.ReadValue();
+            if (Vector2.Distance(dragStartPos, mousePos) > 10f)
+            {
+                if (whiteTexture == null)
+                {
+                    whiteTexture = new Texture2D(1, 1);
+                    whiteTexture.SetPixel(0, 0, Color.white);
+                    whiteTexture.Apply();
+                }
+
+                Rect guiRect = GetGuiRect(dragStartPos, mousePos);
+
+                // Semi-transparent box background (Age of Empires emerald green)
+                Color prevColor = GUI.color;
+                GUI.color = new Color(0.2f, 0.85f, 0.35f, 0.18f);
+                GUI.DrawTexture(guiRect, whiteTexture);
+
+                // Crisp border lines
+                GUI.color = new Color(0.35f, 1.0f, 0.45f, 0.95f);
+                // Top
+                GUI.DrawTexture(new Rect(guiRect.xMin, guiRect.yMin, guiRect.width, 2f), whiteTexture);
+                // Bottom
+                GUI.DrawTexture(new Rect(guiRect.xMin, guiRect.yMax - 2f, guiRect.width, 2f), whiteTexture);
+                // Left
+                GUI.DrawTexture(new Rect(guiRect.xMin, guiRect.yMin, 2f, guiRect.height), whiteTexture);
+                // Right
+                GUI.DrawTexture(new Rect(guiRect.xMax - 2f, guiRect.yMin, 2f, guiRect.height), whiteTexture);
+
+                GUI.color = prevColor;
+            }
+        }
     }
 }

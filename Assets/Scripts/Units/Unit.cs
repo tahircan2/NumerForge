@@ -28,12 +28,14 @@ public class Unit : MonoBehaviour
     public UnitState state = UnitState.Idle;
     public UnitState unitState => state;
     public Unit attackTarget;
+    public Building attackTargetBuilding;
 
     public void Stop()
     {
         state = UnitState.Idle;
         currentPath = null;
         attackTarget = null;
+        attackTargetBuilding = null;
     }
 
     protected List<Vector3> currentPath;
@@ -91,11 +93,14 @@ public class Unit : MonoBehaviour
                 pushOut.y = 0;
 
                 float pushDist = pushOut.magnitude;
-                if (pushDist < 0.75f)
+                float minSafeDist = 0.85f;
+                if (pushDist < minSafeDist)
                 {
-                    Vector3 norm = (pushDist > 0.001f) ? pushOut.normalized : (transform.position - c.transform.position).normalized;
-                    if (norm == Vector3.zero) norm = Vector3.forward;
-                    transform.position = closestOnBuilding + norm * 0.80f;
+                    Vector3 pushNorm = (pushDist > 0.001f) ? pushOut.normalized : (transform.position - c.transform.position).normalized;
+                    if (pushNorm == Vector3.zero) pushNorm = Vector3.forward;
+
+                    float overlap = minSafeDist - pushDist;
+                    transform.position += pushNorm * overlap;
                 }
             }
         }
@@ -124,7 +129,7 @@ public class Unit : MonoBehaviour
         }
     }
 
-    public virtual void MoveTo(Vector3 targetPos)
+    public virtual void MoveTo(Vector3 targetPos, bool changeState = true)
     {
         if (Pathfinding.Instance != null)
         {
@@ -133,7 +138,7 @@ public class Unit : MonoBehaviour
             {
                 currentPath = path;
                 currentPathIndex = 0;
-                state = UnitState.Moving;
+                if (changeState) state = UnitState.Moving;
                 return;
             }
         }
@@ -141,56 +146,155 @@ public class Unit : MonoBehaviour
         // Direct line pathfinding fallback
         currentPath = new List<Vector3> { targetPos };
         currentPathIndex = 0;
-        state = UnitState.Moving;
+        if (changeState) state = UnitState.Moving;
     }
 
     protected virtual void UpdateMovement()
     {
         if (currentPath == null || currentPathIndex >= currentPath.Count)
         {
-            state = UnitState.Idle;
+            if (state == UnitState.Moving)
+            {
+                state = UnitState.Idle;
+            }
             return;
         }
 
         Vector3 targetNodePos = currentPath[currentPathIndex];
         targetNodePos.y = transform.position.y;
-        transform.position = Vector3.MoveTowards(transform.position, targetNodePos, moveSpeed * Time.deltaTime);
+
+        float distToWaypoint = Vector3.Distance(transform.position, targetNodePos);
+        bool isFinalWaypoint = (currentPathIndex == currentPath.Count - 1);
+        float threshold = isFinalWaypoint ? 0.25f : 0.5f;
+
+        if (distToWaypoint <= threshold)
+        {
+            currentPathIndex++;
+            if (currentPathIndex >= currentPath.Count)
+            {
+                if (state == UnitState.Moving)
+                {
+                    state = UnitState.Idle;
+                }
+                return;
+            }
+            targetNodePos = currentPath[currentPathIndex];
+            targetNodePos.y = transform.position.y;
+        }
+
+        float actualSpeed = moveSpeed * (WeatherManager.Instance != null ? WeatherManager.Instance.GetSpeedMultiplier(transform.position) : 1.0f);
+        transform.position = Vector3.MoveTowards(transform.position, targetNodePos, actualSpeed * Time.deltaTime);
 
         Vector3 dir = (targetNodePos - transform.position).normalized;
         if (dir != Vector3.zero)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
-
-        if (Vector3.Distance(transform.position, targetNodePos) < 0.1f)
-        {
-            currentPathIndex++;
-        }
     }
 
     public virtual void Attack(Unit target)
     {
         if (target == null || target.IsDead || target.teamId == teamId) return;
 
+        attackTargetBuilding = null;
         attackTarget = target;
         state = UnitState.Attacking;
+        MoveTo(target.transform.position, changeState: false);
+    }
+
+    public virtual void AttackBuilding(Building target)
+    {
+        if (target == null || target.IsDestroyed || target.teamId == teamId) return;
+
+        attackTarget = null;
+        attackTargetBuilding = target;
+        state = UnitState.Attacking;
+
+        // Move to closest point near the building edge
+        Collider bc = target.GetComponentInChildren<Collider>();
+        Vector3 closest = (bc != null) ? bc.ClosestPoint(transform.position) : target.transform.position;
+        float standOffset = Mathf.Max(0.6f, attackRange * 0.75f);
+        Vector3 approachPos = Vector3.MoveTowards(closest, transform.position, standOffset);
+        approachPos.y = transform.position.y;
+        MoveTo(approachPos, changeState: false);
+        Debug.Log($"[Unit] {unitType} ({teamId}) ordered to attack building {target.buildingType} ({target.teamId}) at {target.transform.position}");
     }
 
     protected virtual void UpdateAttacking()
     {
+        // ── Building attack branch ──────────────────────────────
+        if (attackTargetBuilding != null)
+        {
+            if (attackTargetBuilding.IsDestroyed)
+            {
+                state = UnitState.Idle;
+                attackTargetBuilding = null;
+                currentPath = null;
+                return;
+            }
+
+            float effectiveRange = Mathf.Max(1.5f, attackRange + (WeatherManager.Instance != null ? WeatherManager.Instance.GetRangeModifier(transform.position) : 0f));
+            Collider bc = attackTargetBuilding.GetComponentInChildren<Collider>();
+            Vector3 closest = (bc != null) ? bc.ClosestPoint(transform.position) : attackTargetBuilding.transform.position;
+            
+            // Measure horizontal distance to building surface
+            float distToEdge = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(closest.x, closest.z));
+
+            if (distToEdge > effectiveRange + 0.35f)
+            {
+                Vector3 goal = Vector3.MoveTowards(closest, transform.position, Mathf.Max(0.5f, effectiveRange * 0.65f));
+                goal.y = transform.position.y;
+
+                if (currentPath == null || currentPathIndex >= currentPath.Count ||
+                    Vector3.Distance(currentPath[currentPath.Count - 1], goal) > 1.2f)
+                {
+                    MoveTo(goal, changeState: false);
+                }
+                UpdateMovement();
+            }
+            else
+            {
+                currentPath = null;
+                Vector3 dir = attackTargetBuilding.transform.position - transform.position;
+                dir.y = 0;
+                if (dir != Vector3.zero)
+                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
+
+                if (Time.time >= nextAttackTime)
+                {
+                    nextAttackTime = Time.time + attackSpeed;
+                    PerformAttackOnBuilding();
+                }
+            }
+            return;
+        }
+
+        // ── Unit attack branch ──────────────────────────────────
         if (attackTarget == null || attackTarget.IsDead)
         {
             state = UnitState.Idle;
             attackTarget = null;
+            currentPath = null;
             return;
         }
 
-        float dist = Vector3.Distance(transform.position, attackTarget.transform.position);
-        if (dist > attackRange)
+        float uEffectiveRange = Mathf.Max(1.0f, attackRange + (WeatherManager.Instance != null ? WeatherManager.Instance.GetRangeModifier(transform.position) : 0f));
+        float uDist = Vector3.Distance(transform.position, attackTarget.transform.position);
+        if (uDist > uEffectiveRange)
         {
-            MoveTo(attackTarget.transform.position);
-            state = UnitState.Attacking;
+            if (currentPath == null || currentPathIndex >= currentPath.Count ||
+                (currentPath.Count > 0 && Vector3.Distance(currentPath[currentPath.Count - 1], attackTarget.transform.position) > 2.0f))
+            {
+                MoveTo(attackTarget.transform.position, changeState: false);
+            }
+            UpdateMovement();
         }
         else
         {
+            currentPath = null;
+            Vector3 dir = attackTarget.transform.position - transform.position;
+            dir.y = 0;
+            if (dir != Vector3.zero)
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
+
             if (Time.time >= nextAttackTime)
             {
                 nextAttackTime = Time.time + attackSpeed;
@@ -203,6 +307,36 @@ public class Unit : MonoBehaviour
     {
         if (attackTarget == null) return;
         CombatSystem.ExecuteAttack(this, attackTarget);
+    }
+
+    protected virtual void PerformAttackOnBuilding()
+    {
+        if (attackTargetBuilding == null || attackTargetBuilding.IsDestroyed) return;
+        int rawDmg = Mathf.Max(2, attackDamage - attackTargetBuilding.armor);
+        // Siege units deal bonus damage to buildings (3x)
+        if (unitType == UnitType.Siege) rawDmg = attackDamage * 3;
+        attackTargetBuilding.TakeDamage(rawDmg);
+
+        // Visual attack strike lunge
+        if (gameObject.activeInHierarchy)
+        {
+            StartCoroutine(AnimateAttackLunge(attackTargetBuilding.transform.position));
+        }
+
+        Debug.Log($"[Combat] ⚔️ {unitType} ({teamId}) hit building {attackTargetBuilding.buildingType} ({attackTargetBuilding.teamId}) for {rawDmg} dmg. HP: {attackTargetBuilding.currentHealth}/{attackTargetBuilding.maxHealth}");
+    }
+
+    private System.Collections.IEnumerator AnimateAttackLunge(Vector3 targetPos)
+    {
+        Vector3 origPos = transform.position;
+        Vector3 lungeDir = (targetPos - origPos).normalized;
+        lungeDir.y = 0;
+        transform.position += lungeDir * 0.18f;
+        yield return new WaitForSeconds(0.08f);
+        if (this != null && !IsDead)
+        {
+            transform.position -= lungeDir * 0.18f;
+        }
     }
 
     public virtual void TakeDamage(int damage)

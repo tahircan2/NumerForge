@@ -26,7 +26,15 @@ public class WorkerUnit : Unit
     {
         if (IsDead) return;
 
+        ApplyCollisionAvoidance();
         UpdateCarryVisual();
+
+        // Construction has its own update path
+        if (isConstructing)
+        {
+            UpdateConstruction();
+            return;
+        }
 
         switch (state)
         {
@@ -72,14 +80,295 @@ public class WorkerUnit : Unit
         }
     }
 
+    private ArithmeticObelisk targetObelisk;
+
+    // ── Construction State ───────────────────────────────────────────────
+    [Header("Construction")]
+    public bool isConstructing = false;
+    private BuildingType pendingBuildingType;
+    private Vector3 pendingBuildPosition;
+    private float constructionTimer = 0f;
+    private float constructionDuration = 0f;
+    private Building constructionTarget = null;
+
+    public void PlayerMoveCommand(Vector3 targetPos)
+    {
+        // Explicit manual move command from player: clear gather targets, obey move, preserve carried load
+        targetResource = null;
+        targetObelisk = null;
+        CancelConstruction();
+        MoveTo(targetPos, changeState: true);
+    }
+
+    /// <summary>
+    /// Orders the worker to construct a new building at the given world position.
+    /// The economy cost is deducted immediately; the building appears when work completes.
+    /// </summary>
+    public bool CommandBuildBuilding(BuildingType buildingType, Vector3 worldPosition)
+    {
+        // Resolve cost from spec
+        ResourceCost cost = GetBuildingCost(buildingType);
+        float duration = GetBuildingDuration(buildingType);
+
+        if (!PlayerEconomy.Instance.CanAfford(cost, 0, teamId))
+        {
+            Debug.LogWarning($"[WorkerUnit] Cannot afford to build {buildingType} for {teamId}.");
+            return false;
+        }
+
+        PlayerEconomy.Instance.DeductResources(cost, 0, teamId);
+
+        // Place a "under construction" ghost immediately
+        GameObject ghost = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        ghost.name = $"{teamId}_{buildingType}_UnderConstruction";
+        ghost.transform.position = worldPosition;
+        ghost.transform.localScale = new Vector3(2.5f, 2f, 2.5f);
+        Renderer rend = ghost.GetComponent<Renderer>();
+        if (rend != null)
+        {
+            Material mat = new Material(Shader.Find("Standard") ?? Shader.Find("Sprites/Default"));
+            Color teamColor = (teamId == "Player2") ? new Color(0.85f, 0.3f, 0.3f) : new Color(0.2f, 0.4f, 0.8f);
+            teamColor.a = 0.5f;
+            mat.color = teamColor;
+            rend.material = mat;
+        }
+
+        pendingBuildingType = buildingType;
+        pendingBuildPosition = worldPosition;
+        constructionDuration = duration;
+        constructionTimer = 0f;
+        constructionTarget = ghost.AddComponent<Building>(); // placeholder component
+        constructionTarget.buildingType = buildingType;
+        constructionTarget.teamId = teamId;
+        constructionTarget.currentHealth = 1; // not yet real
+
+        targetResource = null;
+        targetObelisk = null;
+        isConstructing = true;
+        state = UnitState.Moving;
+        MoveTo(worldPosition, changeState: true);
+
+        Debug.Log($"[WorkerUnit] {teamId} Worker heading to build {buildingType} at {worldPosition}");
+        return true;
+    }
+
+    private void CancelConstruction()
+    {
+        if (isConstructing && constructionTarget != null)
+        {
+            Destroy(constructionTarget.gameObject);
+        }
+        isConstructing = false;
+        constructionTarget = null;
+    }
+
+    private void UpdateConstruction()
+    {
+        if (constructionTarget == null) { isConstructing = false; state = UnitState.Idle; return; }
+
+        float dist = Vector3.Distance(transform.position, pendingBuildPosition);
+        if (dist > 2.5f)
+        {
+            UpdateMovement();
+            return;
+        }
+
+        // Worker arrived → face building, tick timer
+        currentPath = null;
+        state = UnitState.Idle; // stand still while building
+
+        Vector3 dir = (pendingBuildPosition - transform.position).normalized;
+        dir.y = 0;
+        if (dir != Vector3.zero)
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
+
+        constructionTimer += Time.deltaTime;
+        float progress = Mathf.Clamp01(constructionTimer / constructionDuration);
+
+        // Scale ghost to show progress (grows to full size)
+        if (constructionTarget != null)
+        {
+            float s = Mathf.Lerp(0.3f, 1f, progress);
+            constructionTarget.transform.localScale = new Vector3(2.5f * s, 2f * s, 2.5f * s);
+        }
+
+        if (constructionTimer >= constructionDuration)
+        {
+            CompleteBuilding();
+        }
+    }
+
+    private void CompleteBuilding()
+    {
+        if (constructionTarget != null) Destroy(constructionTarget.gameObject);
+        constructionTarget = null;
+
+        // Spawn the real building
+        SpawnCompletedBuilding(pendingBuildingType, pendingBuildPosition);
+        isConstructing = false;
+        state = UnitState.Idle;
+        Debug.Log($"[WorkerUnit] 🏗️ {teamId} Worker completed building: {pendingBuildingType}!");
+    }
+
+    private void SpawnCompletedBuilding(BuildingType type, Vector3 pos)
+    {
+        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        obj.name = $"{teamId}_{type}";
+        obj.transform.position = pos;
+        
+        Vector3 bScale = (type == BuildingType.TownCenter) ? new Vector3(3f, 2f, 3f) : new Vector3(2.5f, 2f, 2.5f);
+        obj.transform.localScale = bScale;
+
+        Color teamColor = (teamId == "Player2") ? new Color(0.85f, 0.3f, 0.3f) : new Color(0.2f, 0.4f, 0.8f);
+        obj.GetComponent<Renderer>().material.color = teamColor;
+
+        Building building;
+        switch (type)
+        {
+            case BuildingType.Barracks:
+                Barracks bk = obj.AddComponent<Barracks>();
+                bk.teamId = teamId;
+                building = bk;
+                break;
+            case BuildingType.ArcheryRange:
+                ArcheryRange ar = obj.AddComponent<ArcheryRange>();
+                ar.teamId = teamId;
+                building = ar;
+                break;
+            case BuildingType.TownCenter:
+                TownCenter tc = obj.AddComponent<TownCenter>();
+                tc.teamId = teamId;
+                building = tc;
+                if (GameVictoryManager.Instance != null)
+                {
+                    TownCenter p1 = (teamId == "Player1") ? tc : FindAnyObjectByType<TownCenter>();
+                    TownCenter p2 = (teamId == "Player2") ? tc : FindAnyObjectByType<TownCenter>();
+                    GameVictoryManager.Instance.RegisterTownCenters(p1, p2);
+                }
+                break;
+            default:
+                Building b = obj.AddComponent<Building>();
+                b.buildingType = type;
+                b.teamId = teamId;
+                building = b;
+                break;
+        }
+        obj.AddComponent<NetworkedBuilding>();
+
+        if (WorldDecorator.Instance != null)
+        {
+            WorldDecorator.Instance.DecorateBuilding(building);
+        }
+
+        Debug.Log($"[WorkerUnit] 🏗️ Building {type} ({teamId}) constructed and ready for operations at {pos}");
+    }
+
+    public static ResourceCost GetBuildingCost(BuildingType type)
+    {
+        // Master Spec Section 8.2
+        switch (type)
+        {
+            case BuildingType.Barracks:      return new ResourceCost(0, 150, 0);
+            case BuildingType.ArcheryRange:  return new ResourceCost(0, 150, 0);
+            case BuildingType.TownCenter:    return new ResourceCost(0, 350, 100);
+            case BuildingType.Stable:        return new ResourceCost(0, 180, 60);
+            case BuildingType.SiegeWorkshop: return new ResourceCost(0, 220, 100);
+            case BuildingType.Observatory:   return new ResourceCost(0, 120, 60);
+            case BuildingType.Academy:       return new ResourceCost(0, 150, 50);
+            default: return new ResourceCost(0, 150, 0);
+        }
+    }
+
+    public static float GetBuildingDuration(BuildingType type)
+    {
+        // Responsive construction duration for demo & testing (6-10s)
+        switch (type)
+        {
+            case BuildingType.Barracks:      return 6.5f;
+            case BuildingType.ArcheryRange:  return 6.5f;
+            case BuildingType.TownCenter:    return 10.0f;
+            case BuildingType.Stable:        return 7.5f;
+            case BuildingType.SiegeWorkshop: return 8.0f;
+            case BuildingType.Observatory:   return 7.0f;
+            case BuildingType.Academy:       return 7.0f;
+            default: return 6.5f;
+        }
+    }
+
+    /// <summary>
+    /// Worker moves to and gathers from the nearest non-depleted resource node.
+    /// </summary>
+    public void CommandGatherNearest()
+    {
+        ResourceNode[] allNodes = FindObjectsByType<ResourceNode>();
+        ResourceNode nearest = null;
+        float minDist = float.MaxValue;
+        foreach (var n in allNodes)
+        {
+            if (n == null || n.IsDepleted) continue;
+            float d = Vector3.Distance(transform.position, n.transform.position);
+            if (d < minDist) { minDist = d; nearest = n; }
+        }
+        if (nearest != null)
+        {
+            CommandGather(nearest);
+            Debug.Log($"[WorkerUnit] {teamId} Worker → Gather Nearest: {nearest.resourceType} at {nearest.transform.position}");
+        }
+        else
+        {
+            Debug.LogWarning($"[WorkerUnit] No available resource nodes found for {teamId} Worker.");
+        }
+    }
+
+    public void CommandDropOff()
+    {
+        targetResource = null;
+        targetObelisk = null;
+        StartDropOffSequence();
+    }
+
+    public void CommandHarvestObelisk(ArithmeticObelisk obelisk)
+    {
+        if (obelisk == null) return;
+
+        // Smart Resource Switch: If worker has carried load, drop off at TC first before harvesting Obelisk
+        if (carriedAmount > 0)
+        {
+            targetObelisk = obelisk;
+            targetResource = null;
+            Debug.Log($"[WorkerUnit] Smart Switch: Carried {carriedAmount} {carriedResourceType} load, returning to TC first before harvesting Obelisk.");
+            StartDropOffSequence();
+            return;
+        }
+
+        targetObelisk = obelisk;
+        targetResource = null;
+        StartObeliskHarvestSequence();
+    }
+
+    private void StartObeliskHarvestSequence()
+    {
+        if (targetObelisk == null)
+        {
+            state = UnitState.Idle;
+            return;
+        }
+
+        state = UnitState.Gathering;
+        MoveTo(targetObelisk.transform.position, changeState: false);
+    }
+
     public void CommandGather(ResourceNode node)
     {
         if (node == null || node.IsDepleted) return;
 
-        // If carrying a different resource type, drop off current load at TC first
+        targetObelisk = null; // Clear obelisk target when assigned to a resource node
+
+        // Smart Resource Switch: If worker is carrying a DIFFERENT resource type (e.g. Wood on back, commanded to Food), drop off current load at TC first!
         if (carriedAmount > 0 && node.resourceType != carriedResourceType)
         {
             targetResource = node; // Save intended target for after dropoff
+            Debug.Log($"[WorkerUnit] Smart Switch: Carried {carriedAmount} {carriedResourceType} load, returning to TC first before gathering {node.resourceType}.");
             StartDropOffSequence();
             return;
         }
@@ -105,12 +394,8 @@ public class WorkerUnit : Unit
             return;
         }
 
-        float dist = Vector3.Distance(transform.position, targetResource.transform.position);
-        if (dist > 2.0f)
-        {
-            MoveTo(targetResource.transform.position);
-        }
         state = UnitState.Gathering;
+        MoveTo(targetResource.transform.position, changeState: false);
     }
 
     private void StartDropOffSequence()
@@ -119,12 +404,8 @@ public class WorkerUnit : Unit
         if (tc != null)
         {
             targetDropOff = tc;
-            float dist = Vector3.Distance(transform.position, tc.transform.position);
-            if (dist > 3.0f)
-            {
-                MoveTo(tc.transform.position);
-            }
             state = UnitState.Carrying;
+            MoveTo(tc.transform.position, changeState: false);
         }
         else
         {
@@ -134,6 +415,39 @@ public class WorkerUnit : Unit
 
     private void UpdateGatheringLogic()
     {
+        if (targetObelisk != null)
+        {
+            Vector3 closestObPoint = (targetObelisk.GetComponent<Collider>() != null) ? targetObelisk.GetComponent<Collider>().ClosestPoint(transform.position) : targetObelisk.transform.position;
+            float distToObCollider = Vector3.Distance(transform.position, closestObPoint);
+            float distObelisk = Vector3.Distance(transform.position, targetObelisk.transform.position);
+
+            if (distToObCollider > 1.3f && distObelisk > 2.8f)
+            {
+                if (currentPath == null || currentPathIndex >= currentPath.Count)
+                    MoveTo(targetObelisk.transform.position, changeState: false);
+                else
+                    UpdateMovement();
+            }
+            else
+            {
+                currentPath = null;
+                Vector3 dir = (targetObelisk.transform.position - transform.position).normalized;
+                dir.y = 0;
+                if (dir != Vector3.zero) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
+
+                if (Time.time >= nextGatherTime)
+                {
+                    nextGatherTime = Time.time + gatherRateSeconds;
+                    if (PlayerEconomy.Instance != null)
+                    {
+                        PlayerEconomy.Instance.numberEssence += 10;
+                        Debug.Log($"[WorkerUnit] Harvested 10 Number Essence from Obelisk! Total Essence: {PlayerEconomy.Instance.numberEssence}");
+                    }
+                }
+            }
+            return;
+        }
+
         if (targetResource == null || targetResource.IsDepleted)
         {
             if (carriedAmount > 0) StartDropOffSequence();
@@ -141,13 +455,16 @@ public class WorkerUnit : Unit
             return;
         }
 
+        Vector3 closestResPoint = (targetResource.GetComponent<Collider>() != null) ? targetResource.GetComponent<Collider>().ClosestPoint(transform.position) : targetResource.transform.position;
+        float distToResCollider = Vector3.Distance(transform.position, closestResPoint);
         float dist = Vector3.Distance(transform.position, targetResource.transform.position);
-        if (dist > 2.2f)
+
+        if (distToResCollider > 1.3f && dist > 2.5f)
         {
             // Walk towards resource node
             if (currentPath == null || currentPathIndex >= currentPath.Count)
             {
-                MoveTo(targetResource.transform.position);
+                MoveTo(targetResource.transform.position, changeState: false);
             }
             else
             {
@@ -186,13 +503,16 @@ public class WorkerUnit : Unit
             else { state = UnitState.Idle; return; }
         }
 
+        Vector3 closestTcPoint = (targetDropOff.GetComponent<Collider>() != null) ? targetDropOff.GetComponent<Collider>().ClosestPoint(transform.position) : targetDropOff.transform.position;
+        float distToTcCollider = Vector3.Distance(transform.position, closestTcPoint);
         float dist = Vector3.Distance(transform.position, targetDropOff.transform.position);
-        if (dist > 3.2f)
+
+        if (distToTcCollider > 1.35f && dist > 3.8f)
         {
             // Walk towards TownCenter
             if (currentPath == null || currentPathIndex >= currentPath.Count)
             {
-                MoveTo(targetDropOff.transform.position);
+                MoveTo(targetDropOff.transform.position, changeState: false);
             }
             else
             {
@@ -203,15 +523,19 @@ public class WorkerUnit : Unit
         {
             // Reached TownCenter — deposit resources!
             currentPath = null;
-            if (PlayerEconomy.Instance != null)
+            if (PlayerEconomy.Instance != null && carriedAmount > 0)
             {
-                PlayerEconomy.Instance.AddResource(carriedResourceType, carriedAmount);
-                Debug.Log($"[WorkerUnit] Deposited {carriedAmount} {carriedResourceType} to PlayerEconomy. Total Food: {PlayerEconomy.Instance.food}");
+                PlayerEconomy.Instance.AddResource(carriedResourceType, carriedAmount, teamId);
+                Debug.Log($"[WorkerUnit] Deposited {carriedAmount} {carriedResourceType} to {teamId} Economy. Total Food: {PlayerEconomy.Instance.GetEconomy(teamId).food}");
             }
             carriedAmount = 0;
 
-            // Loop back to resource gathering
-            if (targetResource != null && !targetResource.IsDepleted)
+            // Loop back to resource/obelisk harvesting after Smart Switch dropoff!
+            if (targetObelisk != null)
+            {
+                StartObeliskHarvestSequence();
+            }
+            else if (targetResource != null && !targetResource.IsDepleted)
             {
                 StartGatheringSequence();
             }

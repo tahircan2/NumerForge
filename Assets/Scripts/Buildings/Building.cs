@@ -69,14 +69,15 @@ public class Building : MonoBehaviour
             return false;
         }
 
-        bool canAfford = PlayerEconomy.Instance.CanAfford(unitCost, 1);
+        bool canAfford = PlayerEconomy.Instance.CanAfford(unitCost, 1, teamId);
         if (!canAfford)
         {
-            Debug.LogWarning($"[Building.QueueUnit] CanAfford failed! Player Food: {PlayerEconomy.Instance.food}/{unitCost.food}, Wood: {PlayerEconomy.Instance.wood}/{unitCost.wood}, Gold: {PlayerEconomy.Instance.gold}/{unitCost.gold}, Pop: {PlayerEconomy.Instance.currentPopulation}/{PlayerEconomy.Instance.maxPopulation}");
+            var eco = PlayerEconomy.Instance.GetEconomy(teamId);
+            Debug.LogWarning($"[Building.QueueUnit] CanAfford failed for {teamId}! Food: {eco.food}/{unitCost.food}, Wood: {eco.wood}/{unitCost.wood}, Gold: {eco.gold}/{unitCost.gold}, Pop: {eco.currentPopulation}/{eco.maxPopulation}");
             return false;
         }
 
-        if (PlayerEconomy.Instance.DeductResources(unitCost, 1))
+        if (PlayerEconomy.Instance.DeductResources(unitCost, 1, teamId))
         {
             buildQueue.Enqueue(type);
             if (!isTraining)
@@ -98,19 +99,103 @@ public class Building : MonoBehaviour
         Debug.Log($"[Building] Spawned {type} at {spawnPos}");
     }
 
+    // ── Health Bar ───────────────────────────────────────────────────────
+    private GameObject hpBarBG;
+    private GameObject hpBarFill;
+    private bool hpBarBuilt = false;
+
+    private void EnsureHPBar()
+    {
+        if (hpBarBuilt) return;
+        hpBarBuilt = true;
+
+        hpBarBG = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        hpBarBG.name = "Building_HPBar_BG";
+        hpBarBG.transform.SetParent(transform, false);
+        hpBarBG.transform.localPosition = new Vector3(0f, 1.7f, 0f);
+        hpBarBG.transform.localScale = new Vector3(1.2f, 0.12f, 0.05f);
+        hpBarBG.GetComponent<Renderer>().material.color = new Color(0.2f, 0.2f, 0.2f);
+        Destroy(hpBarBG.GetComponent<Collider>());
+
+        hpBarFill = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        hpBarFill.name = "Building_HPBar_Fill";
+        hpBarFill.transform.SetParent(hpBarBG.transform, false);
+        hpBarFill.transform.localPosition = new Vector3(-0.5f, 0f, -0.05f);
+        hpBarFill.transform.localScale = new Vector3(1f, 1f, 0.8f);
+        hpBarFill.GetComponent<Renderer>().material.color = Color.green;
+        Destroy(hpBarFill.GetComponent<Collider>());
+    }
+
+    private void UpdateHPBar()
+    {
+        if (!hpBarBuilt || hpBarFill == null) return;
+        float pct = (float)currentHealth / Mathf.Max(1, maxHealth);
+        hpBarFill.transform.localScale = new Vector3(pct, 1f, 0.8f);
+        hpBarFill.transform.localPosition = new Vector3(-0.5f + pct * 0.5f - 0.5f, 0f, -0.05f);
+        hpBarFill.GetComponent<Renderer>().material.color = pct > 0.5f ? Color.green : (pct > 0.25f ? Color.yellow : Color.red);
+    }
+
+    private Coroutine flashRoutine;
+
     public virtual void TakeDamage(int damage)
     {
+        if (IsDestroyed) return;
+
+        EnsureHPBar();
         currentHealth -= damage;
+
+        if (gameObject.activeInHierarchy)
+        {
+            if (flashRoutine != null) StopCoroutine(flashRoutine);
+            flashRoutine = StartCoroutine(HitFlash());
+        }
+
         if (currentHealth <= 0)
         {
             currentHealth = 0;
+            UpdateHPBar();
             DestroyBuilding();
+        }
+        else
+        {
+            UpdateHPBar();
+        }
+    }
+
+    private System.Collections.IEnumerator HitFlash()
+    {
+        Renderer rend = GetComponent<Renderer>();
+        if (rend != null)
+        {
+            Color orig = rend.material.color;
+            rend.material.color = Color.white;
+            yield return new WaitForSeconds(0.1f);
+            if (rend != null && !IsDestroyed) rend.material.color = orig;
         }
     }
 
     protected virtual void DestroyBuilding()
     {
+        Debug.Log($"[Building] 💥 {buildingType} ({teamId}) has been DESTROYED!");
         OnBuildingDestroyed?.Invoke(this);
-        Destroy(gameObject, 0.2f);
+
+        // Visual: flash red
+        Renderer rend = GetComponent<Renderer>();
+        if (rend != null) rend.material.color = Color.red;
+
+        // Spawn simple debris particles effect
+        for (int i = 0; i < 6; i++)
+        {
+            GameObject debris = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            debris.name = "Debris";
+            debris.transform.position = transform.position + UnityEngine.Random.insideUnitSphere * 1.5f;
+            debris.transform.localScale = Vector3.one * UnityEngine.Random.Range(0.15f, 0.4f);
+            Renderer dr = debris.GetComponent<Renderer>();
+            if (dr != null) dr.material.color = new Color(0.3f, 0.2f, 0.1f);
+            Destroy(debris, 1.5f);
+        }
+
+        Destroy(gameObject, 0.3f);
     }
 }
+

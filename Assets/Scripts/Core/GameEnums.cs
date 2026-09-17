@@ -22,7 +22,11 @@ public enum BuildingType
 {
     TownCenter,
     Barracks,
-    ArcheryRange
+    ArcheryRange,
+    Stable,
+    SiegeWorkshop,
+    Observatory,
+    Academy
 }
 
 public enum UnitState

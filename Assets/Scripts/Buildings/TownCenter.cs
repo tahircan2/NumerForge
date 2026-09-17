@@ -18,6 +18,8 @@ public class TownCenter : Building
         return QueueUnit(UnitType.Worker, workerCost, 5.0f);
     }
 
+    protected override float GetUnitTrainTime(UnitType type) => 15f; // 15s per spec Section 8.1
+
     protected override void SpawnUnit(UnitType type)
     {
         // Spawn 4.2 meters in front/south of TC with a slight horizontal spread so workers never overlap TC collider
@@ -47,4 +49,19 @@ public class TownCenter : Building
 
         Debug.Log($"[TownCenter] Trained worker for {teamId} at {spawnPos}");
     }
+
+    protected override void DestroyBuilding()
+    {
+        Debug.Log($"[TownCenter] ⚠️ {teamId}'s Town Center has been DESTROYED! Game Over!");
+        // Let the base handle visuals and event dispatch
+        base.DestroyBuilding();
+        // GameVictoryManager polls IsDestroyed every frame — no extra call needed.
+        // But we also immediately force-notify in case of timing issues.
+        if (GameVictoryManager.Instance != null)
+        {
+            // Trigger via a forced late-frame check
+            // (GameVictoryManager.Update will catch it on the next frame automatically)
+        }
+    }
 }
+

@@ -73,13 +73,21 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (PlayerEconomy.Instance == null) return;
 
-        if (foodText != null) foodText.text = $"FOOD: {PlayerEconomy.Instance.food}";
-        if (woodText != null) woodText.text = $"WOOD: {PlayerEconomy.Instance.wood}";
-        if (goldText != null) goldText.text = $"GOLD: {PlayerEconomy.Instance.gold}";
-        if (essenceText != null) essenceText.text = $"ESSENCE: {PlayerEconomy.Instance.numberEssence}";
-        if (popText != null) popText.text = $"POP: {PlayerEconomy.Instance.currentPopulation}/{PlayerEconomy.Instance.maxPopulation}";
-        if (ageText != null) ageText.text = "AGE I: ANCIENT";
-        if (weatherText != null) weatherText.text = "Contested Center: Clear (1.0x)";
+        if (foodText != null) foodText.text = $"🥩 {PlayerEconomy.Instance.food}";
+        if (woodText != null) woodText.text = $"🪵 {PlayerEconomy.Instance.wood}";
+        if (goldText != null) goldText.text = $"🪙 {PlayerEconomy.Instance.gold}";
+        if (essenceText != null) essenceText.text = $"⚛️ {PlayerEconomy.Instance.numberEssence}";
+        if (popText != null) popText.text = $"👥 {PlayerEconomy.Instance.currentPopulation}/{PlayerEconomy.Instance.maxPopulation}";
+        if (ageText != null)
+        {
+            ageText.text = (PlayerEconomy.Instance.currentAge >= 2) ? "🏛️ AGE II: FEUDAL" : "🏛️ AGE I: ANCIENT";
+        }
+        if (weatherText != null)
+        {
+            weatherText.text = (WeatherManager.Instance != null)
+                ? WeatherManager.Instance.GetWeatherDisplayBadge()
+                : "☀️ Contested Center: Clear (1.0x)";
+        }
     }
 
     private object lastSelectedTarget = null;
@@ -153,11 +161,29 @@ public class AoEHUDManager : MonoBehaviour
             ClearCommandGrid();
             CreateGridButton("Harvest Essence\n(+10 Essence)", "⚛️", () =>
             {
-                if (PlayerEconomy.Instance != null)
+                WorkerUnit workerToUse = null;
+                if (SelectionManager.Instance != null && SelectionManager.Instance.SelectedUnits.Count > 0)
                 {
-                    PlayerEconomy.Instance.AddResource(ResourceType.Gold, 10);
-                    if (unitStatusText != null) unitStatusText.text = "⚛️ Harvested 10 Number Essence from Obelisk!";
-                    UpdateResourceRibbon();
+                    workerToUse = SelectionManager.Instance.SelectedUnits[0] as WorkerUnit;
+                }
+                if (workerToUse == null)
+                {
+                    workerToUse = FindAnyObjectByType<WorkerUnit>();
+                }
+
+                if (workerToUse != null)
+                {
+                    workerToUse.CommandHarvestObelisk(o);
+                    if (unitStatusText != null) unitStatusText.text = "🏛️ Worker dispatched to harvest Obelisk!";
+                }
+                else
+                {
+                    if (PlayerEconomy.Instance != null)
+                    {
+                        PlayerEconomy.Instance.numberEssence += 10;
+                        if (unitStatusText != null) unitStatusText.text = "⚛️ Harvested 10 Number Essence directly!";
+                        UpdateResourceRibbon();
+                    }
                 }
             });
 
@@ -184,7 +210,16 @@ public class AoEHUDManager : MonoBehaviour
 
         if (arithmeticValueText != null)
         {
-            arithmeticValueText.text = $"🔢 ARITHMETIC VALUE: {u.arithmeticValue:F1} (Factor: Normal)";
+            if (u is WorkerUnit worker)
+            {
+                arithmeticValueText.text = (worker.carriedAmount > 0) 
+                    ? $"🎒 BACKPACK: {worker.carriedAmount}/{worker.carryCapacity} {worker.carriedResourceType}" 
+                    : "🎒 BACKPACK: Empty (0/10)";
+            }
+            else
+            {
+                arithmeticValueText.text = $"🔢 ARITHMETIC VALUE: {u.arithmeticValue:F1} (Factor: Normal)";
+            }
         }
 
         if (unitStatusText != null)
@@ -200,21 +235,46 @@ public class AoEHUDManager : MonoBehaviour
 
     private void ShowMultiUnit(IReadOnlyList<Unit> units, bool selectionChanged)
     {
-        if (selectionTitleText != null) selectionTitleText.text = $"Battalion ({units.Count} Units Selected)";
-        if (selectionSubtitleText != null) selectionSubtitleText.text = "Royal Army Army Group";
-
+        int workerCount = 0;
+        int spearmanCount = 0;
+        int archerCount = 0;
+        int cavalryCount = 0;
         float totalHP = 0;
         float maxHP = 0;
-        foreach (var u in units) { if (u != null) { totalHP += u.currentHealth; maxHP += u.maxHealth; } }
+
+        foreach (var u in units)
+        {
+            if (u != null)
+            {
+                totalHP += u.currentHealth;
+                maxHP += u.maxHealth;
+                if (u is WorkerUnit) workerCount++;
+                else if (u.unitType == UnitType.Spearman) spearmanCount++;
+                else if (u.unitType == UnitType.Archer) archerCount++;
+                else if (u.unitType == UnitType.Cavalry) cavalryCount++;
+            }
+        }
+
+        if (selectionTitleText != null) selectionTitleText.text = $"Group Selection ({units.Count} Units)";
+
+        List<string> parts = new List<string>();
+        if (workerCount > 0) parts.Add($"{workerCount} Villagers");
+        if (spearmanCount > 0) parts.Add($"{spearmanCount} Spearmen");
+        if (archerCount > 0) parts.Add($"{archerCount} Archers");
+        if (cavalryCount > 0) parts.Add($"{cavalryCount} Knights");
+        if (parts.Count == 0) parts.Add($"{units.Count} Units");
+
+        if (selectionSubtitleText != null) selectionSubtitleText.text = string.Join(" • ", parts);
+
         UpdateHealthBar(totalHP, maxHP);
 
-        if (combatStatsText != null) combatStatsText.text = $"Formation Size: {units.Count} Combatants";
+        if (combatStatsText != null) combatStatsText.text = $"Battalion Size: {units.Count} Active Units";
         if (arithmeticValueText != null) arithmeticValueText.text = "Multiple arithmetic entities";
         if (unitStatusText != null) unitStatusText.text = "Ready for Orders";
 
         if (selectionChanged)
         {
-            RebuildCommandsForMilitaryGroup();
+            RebuildCommandsForGroup(units, workerCount, units.Count - workerCount);
         }
     }
 
@@ -400,14 +460,82 @@ public class AoEHUDManager : MonoBehaviour
             }
         });
 
-        CreateGridButton("Age II Upgrade\n(400F, 200G)", "🏛️", () =>
+        if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.currentAge < 2)
         {
-            if (unitStatusText != null)
+            CreateGridButton("Age II Feudal\n(200F, 100G)", "🏛️", () =>
             {
-                unitStatusText.text = "🏛️ Age II Feudal Upgrade: Requires 400 Food, 200 Gold";
-            }
-            Debug.Log("[AoE HUD] Research Age II requested: Requires 400 Food, 200 Gold.");
-        });
+                if (PlayerEconomy.Instance != null)
+                {
+                    if (!PlayerEconomy.Instance.CanAfford(new ResourceCost(200, 0, 100)))
+                    {
+                        if (unitStatusText != null) unitStatusText.text = $"❌ Insufficient Resources for Age II (Needs 200 Food, 100 Gold! Have: {PlayerEconomy.Instance.food}F, {PlayerEconomy.Instance.gold}G)";
+                        Debug.LogWarning($"[PlayerEconomy] Cannot afford Age II! Food: {PlayerEconomy.Instance.food}/200, Gold: {PlayerEconomy.Instance.gold}/100");
+                        return;
+                    }
+
+                    bool upgraded = PlayerEconomy.Instance.UpgradeToAge2();
+                    if (unitStatusText != null)
+                    {
+                        unitStatusText.text = upgraded ? "🏛️ Advanced to AGE II: FEUDAL! Pop Cap: 40, New tech unlocked!" : "❌ Insufficient Resources for Age II (200 Food, 100 Gold)";
+                    }
+                    UpdateResourceRibbon();
+                    RebuildCommandsForTownCenter();
+                }
+            });
+        }
+        else
+        {
+            // Age II Technologies available at Town Center
+            CreateGridButton("Wheelbarrow\n(75F, 50W)", "🛒", () =>
+            {
+                if (PlayerEconomy.Instance != null)
+                {
+                    if (PlayerEconomy.Instance.hasWheelbarrow)
+                    {
+                        if (unitStatusText != null) unitStatusText.text = "ℹ️ Wheelbarrow is already researched!";
+                        return;
+                    }
+                    if (!PlayerEconomy.Instance.CanAfford(new ResourceCost(75, 50, 0)))
+                    {
+                        if (unitStatusText != null) unitStatusText.text = $"❌ Insufficient Resources (Needs 75 Food, 50 Wood! Have: {PlayerEconomy.Instance.food}F, {PlayerEconomy.Instance.wood}W)";
+                        Debug.LogWarning($"[PlayerEconomy] Cannot afford Wheelbarrow! Food: {PlayerEconomy.Instance.food}/75, Wood: {PlayerEconomy.Instance.wood}/50");
+                        return;
+                    }
+
+                    bool researched = PlayerEconomy.Instance.ResearchWheelbarrow();
+                    if (unitStatusText != null)
+                    {
+                        unitStatusText.text = researched ? "🛒 Researched Wheelbarrow! Workers +20% Speed & 15 Capacity!" : "❌ Insufficient Resources (75F, 50W)";
+                    }
+                    UpdateResourceRibbon();
+                }
+            });
+
+            CreateGridButton("Forging (+2 ATK)\n(100F, 50G)", "⚔️", () =>
+            {
+                if (PlayerEconomy.Instance != null)
+                {
+                    if (PlayerEconomy.Instance.hasForging)
+                    {
+                        if (unitStatusText != null) unitStatusText.text = "ℹ️ Forging is already researched!";
+                        return;
+                    }
+                    if (!PlayerEconomy.Instance.CanAfford(new ResourceCost(100, 0, 50)))
+                    {
+                        if (unitStatusText != null) unitStatusText.text = $"❌ Insufficient Resources (Needs 100 Food, 50 Gold! Have: {PlayerEconomy.Instance.food}F, {PlayerEconomy.Instance.gold}G)";
+                        Debug.LogWarning($"[PlayerEconomy] Cannot afford Forging! Food: {PlayerEconomy.Instance.food}/100, Gold: {PlayerEconomy.Instance.gold}/50");
+                        return;
+                    }
+
+                    bool researched = PlayerEconomy.Instance.ResearchForging();
+                    if (unitStatusText != null)
+                    {
+                        unitStatusText.text = researched ? "⚔️ Researched Forging! All military units +2 ATK!" : "❌ Insufficient Resources (100F, 50G)";
+                    }
+                    UpdateResourceRibbon();
+                }
+            });
+        }
     }
 
     private void RebuildCommandsForBarracks()
@@ -444,6 +572,24 @@ public class AoEHUDManager : MonoBehaviour
                 UpdateResourceRibbon();
             }
         });
+
+        if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.currentAge >= 2)
+        {
+            CreateGridButton("Train Cavalry\n(70F, 50G)", "🐎", () =>
+            {
+                if (activeBarracks == null) activeBarracks = FindAnyObjectByType<Barracks>();
+                if (activeBarracks != null)
+                {
+                    bool trained = activeBarracks.TrainCavalry();
+                    if (unitStatusText != null)
+                    {
+                        unitStatusText.text = trained ? "🐎 Training Feudal Knight Cavalry..." : "❌ Insufficient Resources (70F, 50G)";
+                    }
+                    Debug.Log($"[AoE HUD] Train Cavalry: {(trained ? "Success" : "Insufficient Resources")}");
+                    UpdateResourceRibbon();
+                }
+            });
+        }
     }
 
     private void RebuildCommandsForUnit(Unit u)
@@ -489,6 +635,57 @@ public class AoEHUDManager : MonoBehaviour
                 }
             });
 
+            CreateGridButton("Harvest Obelisk", "🏛️", () =>
+            {
+                ArithmeticObelisk obelisk = FindAnyObjectByType<ArithmeticObelisk>();
+                if (obelisk != null)
+                {
+                    worker.CommandHarvestObelisk(obelisk);
+                    if (unitStatusText != null) unitStatusText.text = "🏛️ Moving to harvest Number Obelisk...";
+                }
+                else
+                {
+                    if (unitStatusText != null) unitStatusText.text = "❌ No Number Obelisk found in area!";
+                }
+            });
+
+            CreateGridButton("Drop Load\n(Boşalt)", "📦", () =>
+            {
+                if (worker.carriedAmount > 0)
+                {
+                    worker.CommandDropOff();
+                    if (unitStatusText != null) unitStatusText.text = $"📦 Returning to Town Center to drop off {worker.carriedAmount} {worker.carriedResourceType}...";
+                }
+                else
+                {
+                    if (unitStatusText != null) unitStatusText.text = "ℹ️ Backpack is empty (0/10).";
+                }
+            });
+
+            CreateGridButton("Build Barracks\n(150 Wood)", "🏗️", () =>
+            {
+                if (BuildingPlacementManager.Instance != null)
+                {
+                    BuildingPlacementManager.Instance.StartPlacement(BuildingType.Barracks, worker);
+                }
+            });
+
+            CreateGridButton("Build Archery\n(150 Wood)", "🏹", () =>
+            {
+                if (BuildingPlacementManager.Instance != null)
+                {
+                    BuildingPlacementManager.Instance.StartPlacement(BuildingType.ArcheryRange, worker);
+                }
+            });
+
+            CreateGridButton("Build TownCenter\n(350W, 100G)", "🏛️", () =>
+            {
+                if (BuildingPlacementManager.Instance != null)
+                {
+                    BuildingPlacementManager.Instance.StartPlacement(BuildingType.TownCenter, worker);
+                }
+            });
+
             CreateGridButton("Scout Forward", "🗺️", () =>
             {
                 worker.MoveTo(u.transform.position + new Vector3(4f, 0, 4f));
@@ -499,15 +696,30 @@ public class AoEHUDManager : MonoBehaviour
         {
             CreateGridButton("Attack Hostile", "⚔️", () =>
             {
-                Unit enemy = FindAnyObjectByType<Unit>();
-                if (enemy != null && enemy.teamId != u.teamId && !enemy.IsDead)
+                Unit[] allUnits = FindObjectsByType<Unit>();
+                Unit nearestEnemy = null;
+                float minEnemyDist = float.MaxValue;
+                foreach (var candidate in allUnits)
                 {
-                    u.Attack(enemy);
-                    if (unitStatusText != null) unitStatusText.text = $"⚔️ Engaging hostile {enemy.unitType}!";
+                    if (candidate != null && candidate.teamId != u.teamId && !candidate.IsDead)
+                    {
+                        float d = Vector3.Distance(u.transform.position, candidate.transform.position);
+                        if (d < minEnemyDist)
+                        {
+                            minEnemyDist = d;
+                            nearestEnemy = candidate;
+                        }
+                    }
+                }
+
+                if (nearestEnemy != null)
+                {
+                    u.Attack(nearestEnemy);
+                    if (unitStatusText != null) unitStatusText.text = $"⚔️ Engaging hostile {nearestEnemy.unitType}!";
                 }
                 else
                 {
-                    if (unitStatusText != null) unitStatusText.text = "🛡️ No hostiles in direct visual range.";
+                    if (unitStatusText != null) unitStatusText.text = "🛡️ No hostiles found in the area.";
                 }
             });
 
@@ -525,20 +737,140 @@ public class AoEHUDManager : MonoBehaviour
         });
     }
 
-    private void RebuildCommandsForMilitaryGroup()
+    private void RebuildCommandsForGroup(IReadOnlyList<Unit> units, int workerCount, int militaryCount)
     {
         ClearCommandGrid();
         if (commandGridContainer == null) return;
 
-        CreateGridButton("Stop All", "⏹️", () =>
+        // If workers are present in group
+        if (workerCount > 0)
         {
-            foreach (var u in SelectionManager.Instance.SelectedUnits) if (u != null) u.Stop();
-            if (unitStatusText != null) unitStatusText.text = "⏹️ Entire battalion halted.";
-        });
+            CreateGridButton("Gather Nearest\n(Workers)", "🌾", () =>
+            {
+                string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
+                ResourceNode[] nodes = FindObjectsByType<ResourceNode>();
+                int assigned = 0;
+                foreach (var u in units)
+                {
+                    if (u is WorkerUnit worker && !worker.IsDead)
+                    {
+                        ResourceNode nearest = null;
+                        float minDist = float.MaxValue;
+                        foreach (var node in nodes)
+                        {
+                            if (node == null || node.IsDepleted) continue;
+                            if (FogOfWarManager.Instance != null)
+                            {
+                                FogState fs = FogOfWarManager.Instance.GetTileStateAtWorldPos(localTeam, node.transform.position);
+                                if (fs == FogState.Unexplored) continue;
+                            }
+                            float dist = Vector3.Distance(worker.transform.position, node.transform.position);
+                            if (dist < minDist) { minDist = dist; nearest = node; }
+                        }
+                        if (nearest != null)
+                        {
+                            worker.CommandGather(nearest);
+                            assigned++;
+                        }
+                    }
+                }
+                if (unitStatusText != null) unitStatusText.text = $"🌾 Dispatched {assigned} workers to gather resources!";
+            });
 
-        CreateGridButton("Charge Hostiles", "⚔️", () =>
+            CreateGridButton("Harvest Obelisk\n(Workers)", "🏛️", () =>
+            {
+                ArithmeticObelisk obelisk = FindAnyObjectByType<ArithmeticObelisk>();
+                if (obelisk != null)
+                {
+                    int count = 0;
+                    foreach (var u in units)
+                    {
+                        if (u is WorkerUnit worker && !worker.IsDead)
+                        {
+                            worker.CommandHarvestObelisk(obelisk);
+                            count++;
+                        }
+                    }
+                    if (unitStatusText != null) unitStatusText.text = $"🏛️ Dispatched {count} workers to harvest Number Obelisk!";
+                }
+            });
+
+            CreateGridButton("Drop Off\n(Boşalt)", "📦", () =>
+            {
+                int count = 0;
+                foreach (var u in units)
+                {
+                    if (u is WorkerUnit worker && !worker.IsDead && worker.carriedAmount > 0)
+                    {
+                        worker.CommandDropOff();
+                        count++;
+                    }
+                }
+                if (unitStatusText != null) unitStatusText.text = $"📦 Returning {count} workers with load to Town Center!";
+            });
+        }
+
+        // If military units are present in group
+        if (militaryCount > 0)
         {
-            if (unitStatusText != null) unitStatusText.text = "⚔️ Battalion advancing in formation!";
+            CreateGridButton("Charge Hostiles\n(Military)", "⚔️", () =>
+            {
+                string myTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
+                Unit[] allUnits = FindObjectsByType<Unit>();
+                Unit nearestEnemy = null;
+                float minEnemyDist = float.MaxValue;
+                Vector3 myAvgPos = Vector3.zero;
+                int count = 0;
+                foreach (var u in units)
+                {
+                    if (u != null && !(u is WorkerUnit)) { myAvgPos += u.transform.position; count++; }
+                }
+                if (count > 0) myAvgPos /= count;
+                else myAvgPos = units[0].transform.position;
+
+                foreach (var candidate in allUnits)
+                {
+                    if (candidate != null && candidate.teamId != myTeam && !candidate.IsDead)
+                    {
+                        float d = Vector3.Distance(myAvgPos, candidate.transform.position);
+                        if (d < minEnemyDist)
+                        {
+                            minEnemyDist = d;
+                            nearestEnemy = candidate;
+                        }
+                    }
+                }
+
+                if (nearestEnemy != null)
+                {
+                    int ordered = 0;
+                    foreach (var u in units)
+                    {
+                        if (u != null && !u.IsDead && !(u is WorkerUnit))
+                        {
+                            u.Attack(nearestEnemy);
+                            ordered++;
+                        }
+                    }
+                    if (unitStatusText != null) unitStatusText.text = $"⚔️ {ordered} military units charging hostile {nearestEnemy.unitType}!";
+                }
+                else
+                {
+                    if (unitStatusText != null) unitStatusText.text = "🛡️ No hostiles found in area.";
+                }
+            });
+
+            CreateGridButton("Hold Ground\n(Military)", "🛡️", () =>
+            {
+                foreach (var u in units) if (u != null && !(u is WorkerUnit)) u.Stop();
+                if (unitStatusText != null) unitStatusText.text = "🛡️ Military formation holding defensive ground.";
+            });
+        }
+
+        CreateGridButton("Stop All\n(Dur)", "⏹️", () =>
+        {
+            foreach (var u in units) if (u != null) u.Stop();
+            if (unitStatusText != null) unitStatusText.text = "⏹️ Entire selected group halted.";
         });
     }
 
@@ -584,5 +916,10 @@ public class AoEHUDManager : MonoBehaviour
         txt.raycastTarget = false;
 
         commandButtons.Add(btnObj);
+    }
+
+    public void ShowStatusMessage(string msg)
+    {
+        if (unitStatusText != null) unitStatusText.text = msg;
     }
 }

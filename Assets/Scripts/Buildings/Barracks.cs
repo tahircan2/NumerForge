@@ -25,31 +25,72 @@ public class Barracks : Building
         return QueueUnit(UnitType.Archer, cost, 6.0f);
     }
 
+    public bool TrainCavalry()
+    {
+        ResourceCost cost = new ResourceCost(70, 0, 50); // 70 Food, 50 Gold (Age II Unit)
+        return QueueUnit(UnitType.Cavalry, cost, 7.5f);
+    }
+
     protected override void SpawnUnit(UnitType type)
     {
         Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.forward * 2.5f;
 
-        if (spearmanPrefab != null && type == UnitType.Spearman)
+        GameObject capsule = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        capsule.name = $"{teamId}_{type}";
+        capsule.transform.position = spawnPos;
+
+        Unit unit = capsule.AddComponent<Unit>();
+        unit.teamId = teamId;
+        unit.unitType = type;
+
+        if (type == UnitType.Spearman)
         {
-            GameObject obj = Instantiate(spearmanPrefab, spawnPos, Quaternion.identity);
-            Unit unit = obj.GetComponent<Unit>();
-            if (unit != null)
-            {
-                unit.teamId = teamId;
-                unit.unitType = UnitType.Spearman;
-                unit.counterType = CounterType.Spear;
-            }
+            unit.counterType = CounterType.Spear;
+            unit.maxHealth = 120;
+            unit.currentHealth = 120;
+            unit.attackDamage = 14;
+            unit.armor = 2;
+            unit.attackRange = 1.8f;
+            unit.moveSpeed = 3.6f;
+            unit.unitValue = 6;
         }
-        else
+        else if (type == UnitType.Archer)
         {
-            GameObject capsule = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            capsule.transform.position = spawnPos;
-            Unit unit = capsule.AddComponent<Unit>();
-            unit.teamId = teamId;
-            unit.unitType = type;
-            unit.counterType = (type == UnitType.Archer) ? CounterType.Ranged : CounterType.Spear;
+            unit.counterType = CounterType.Ranged;
+            unit.maxHealth = 80;
+            unit.currentHealth = 80;
+            unit.attackDamage = 12;
+            unit.armor = 0;
+            unit.attackRange = 5.5f;
+            unit.moveSpeed = 3.4f;
+            unit.unitValue = 5;
+        }
+        else if (type == UnitType.Cavalry)
+        {
+            unit.counterType = CounterType.Cavalry;
+            unit.maxHealth = 180;
+            unit.currentHealth = 180;
+            unit.attackDamage = 18;
+            unit.armor = 3;
+            unit.attackRange = 1.5f;
+            unit.moveSpeed = 4.8f;
+            unit.unitValue = 8;
         }
 
-        Debug.Log($"[Barracks] Trained {type} for {teamId}");
+        Renderer r = capsule.GetComponent<Renderer>();
+        if (r != null)
+        {
+            Color teamCol = (teamId == "Player1") ? new Color(0.15f, 0.5f, 0.95f) : new Color(0.9f, 0.2f, 0.2f);
+            r.material.color = teamCol;
+        }
+
+        capsule.AddComponent<NetworkedUnit>();
+
+        if (WorldDecorator.Instance != null)
+        {
+            WorldDecorator.Instance.DecorateUnit(unit);
+        }
+
+        Debug.Log($"[Barracks] Trained {type} (HP:{unit.maxHealth}, ATK:{unit.attackDamage}, Counter:{unit.counterType}, Val:{unit.unitValue}) for {teamId}");
     }
 }

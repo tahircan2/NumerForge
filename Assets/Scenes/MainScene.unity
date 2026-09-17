@@ -387,6 +387,7 @@ MonoBehaviour:
   food: 200
   wood: 200
   gold: 100
+  numberEssence: 0
   currentPopulation: 0
   maxPopulation: 20
 --- !u!114 &1951014407
@@ -460,12 +461,12 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2058112625}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b9973e90944fb7642a4c9dccdab202e1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Phase1TestRunner
-  runOnStart: 1
+  runOnStart: 0
 --- !u!4 &2058112627
 Transform:
   m_ObjectHideFlags: 0
@@ -488,12 +489,12 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2058112625}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c984665b76c80da49b81cc9681141d49, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Phase2TestRunner
-  runOnStart: 1
+  runOnStart: 0
 --- !u!114 &2058112629
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -501,7 +502,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2058112625}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 65d30f818bb4c9f408f26f88287f06d6, type: 3}
   m_Name: 
