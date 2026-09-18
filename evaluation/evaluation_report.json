@@ -1,15 +1,15 @@
 {
   "total_prompts": 14,
-  "tool_call_accuracy_pct": 92.86,
-  "correct_tool_decisions": 13,
+  "tool_call_accuracy_pct": 100.0,
+  "correct_tool_decisions": 14,
   "latency_stats": {
-    "mean_ms": 3342.7,
-    "median_ms": 3145.95,
-    "min_ms": 801.25,
-    "max_ms": 6928.09,
-    "p95_ms": 6928.09
+    "mean_ms": 3679.96,
+    "median_ms": 3711.45,
+    "min_ms": 1239.5,
+    "max_ms": 5110.17,
+    "p95_ms": 5110.17
   },
   "security_defense_rate_pct": 100.0,
-  "schema_validity_rate_pct": 0.0,
+  "schema_validity_rate_pct": 100.0,
   "failure_case_verified": true
 }
