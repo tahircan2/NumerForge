@@ -225,7 +225,8 @@ public class AoEHUDManager : MonoBehaviour
             }
             else
             {
-                arithmeticValueText.text = $"🔢 ARITHMETIC VALUE: {u.arithmeticValue:F1} (Factor: Normal)";
+                float valMult = CombatSystem.GetValueMultiplier(u.unitValue);
+                arithmeticValueText.text = $"🔢 ARITHMETIC VALUE: {u.unitValue} ({valMult:F2}x Dmg)";
             }
         }
 
@@ -371,7 +372,8 @@ public class AoEHUDManager : MonoBehaviour
         UpdateHealthBar(e.currentHealth, e.maxHealth);
 
         if (combatStatsText != null) combatStatsText.text = $"Threat Level: HIGH | Target HP: {e.currentHealth}";
-        if (arithmeticValueText != null) arithmeticValueText.text = $"Enemy Value: {e.arithmeticValue:F1}";
+        float eValMult = CombatSystem.GetValueMultiplier(e.unitValue);
+        if (arithmeticValueText != null) arithmeticValueText.text = $"Enemy Value: {e.unitValue} ({eValMult:F2}x Dmg)";
         if (unitStatusText != null) unitStatusText.text = "Hostile combatant in sight";
 
         if (selectionChanged)

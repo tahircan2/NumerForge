@@ -15,10 +15,21 @@ public static class CombatSystem
         return 1.0f;
     }
 
+    /// <summary>
+    /// Master Spec Section 27.2: Arithmetic Value Multiplier Formula
+    /// ValueMultiplier(V) = 0.5 + 0.25 * V
+    /// V in [0, 10]: V=0 -> 0.50x, V=2 -> 1.00x, V=3 -> 1.25x, V=4 -> 1.50x, V=10 -> 3.00x
+    /// </summary>
+    public static float GetValueMultiplier(int attackerValue)
+    {
+        int clampedVal = Mathf.Clamp(attackerValue, 0, 10);
+        return 0.5f + (0.25f * clampedVal);
+    }
+
+    // Overload for compatibility
     public static float GetValueMultiplier(int attackerValue, int defenderValue)
     {
-        int diff = attackerValue - defenderValue;
-        return Mathf.Clamp(1.0f + (diff * 0.05f), 0.7f, 1.5f);
+        return GetValueMultiplier(attackerValue);
     }
 
     public static void ExecuteAttack(Unit attacker, Unit defender)
@@ -26,12 +37,13 @@ public static class CombatSystem
         if (attacker == null || defender == null || defender.IsDead) return;
 
         float counterMult = GetCounterMultiplier(attacker.counterType, defender.counterType);
-        float valueMult = GetValueMultiplier(attacker.unitValue, defender.unitValue);
+        float valueMult = GetValueMultiplier(attacker.unitValue);
 
+        // Section 27.2 & 28: EffectiveDamage = Max(1, RoundToInt((BaseDamage * CounterMult * ValueMult) - Armor))
         float rawDamage = attacker.attackDamage * counterMult * valueMult;
         int netDamage = Mathf.Max(1, Mathf.RoundToInt(rawDamage - defender.armor));
 
         defender.TakeDamage(netDamage);
-        Debug.Log($"[Combat] {attacker.unitType} ({attacker.teamId}) attacked {defender.unitType} ({defender.teamId}) for {netDamage} dmg (Counter: {counterMult}x, Value: {valueMult:F2}x)");
+        Debug.Log($"[Combat] ⚔️ {attacker.unitType} ({attacker.teamId}, V:{attacker.unitValue}) attacked {defender.unitType} ({defender.teamId}, V:{defender.unitValue}) for {netDamage} dmg (Counter: {counterMult:F2}x, ValueMult: {valueMult:F2}x, Target HP: {defender.currentHealth}/{defender.maxHealth})");
     }
 }
