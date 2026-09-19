@@ -15,20 +15,8 @@ public class Barracks : Building
 
     public bool TrainSpearman()
     {
-        ResourceCost cost = new ResourceCost(60, 20, 0); // 60 Food, 20 Wood
-        return QueueUnit(UnitType.Spearman, cost, 6.0f);
-    }
-
-    public bool TrainArcher()
-    {
-        ResourceCost cost = new ResourceCost(40, 0, 40); // 40 Food, 40 Gold
-        return QueueUnit(UnitType.Archer, cost, 6.0f);
-    }
-
-    public bool TrainCavalry()
-    {
-        ResourceCost cost = new ResourceCost(70, 0, 50); // 70 Food, 50 Gold (Age II Unit)
-        return QueueUnit(UnitType.Cavalry, cost, 7.5f);
+        ResourceCost cost = new ResourceCost(60, 0, 20); // 60 Food, 20 Gold (Single Source of Truth: units.json)
+        return QueueUnit(UnitType.Spearman, cost, 6.0f, popCost: 1);
     }
 
     protected override void SpawnUnit(UnitType type)

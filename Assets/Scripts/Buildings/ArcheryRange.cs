@@ -15,8 +15,8 @@ public class ArcheryRange : Building
 
     public bool TrainArcher()
     {
-        ResourceCost cost = new ResourceCost(40, 0, 40); // 40 Food, 40 Gold (Master Spec 8.1)
-        return QueueUnit(UnitType.Archer, cost, 6.0f);
+        ResourceCost cost = new ResourceCost(40, 0, 40); // 40 Food, 40 Gold (Master Spec 8.1 & units.json)
+        return QueueUnit(UnitType.Archer, cost, 6.0f, popCost: 1);
     }
 
     protected override void SpawnUnit(UnitType type)

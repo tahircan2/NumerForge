@@ -714,7 +714,7 @@ public class AoEHUDManager : MonoBehaviour
         ClearCommandGrid();
         if (commandGridContainer == null) return;
 
-        CreateGridButton("Train Spearman\n(60F, 20G)", "🗡️", () =>
+        CreateGridButton("Train Spearman\n(60F, 20G, 1P)", "🗡️", () =>
         {
             if (activeBarracks == null) activeBarracks = FindAnyObjectByType<Barracks>();
             if (activeBarracks != null)
@@ -722,45 +722,12 @@ public class AoEHUDManager : MonoBehaviour
                 bool trained = activeBarracks.TrainSpearman();
                 if (unitStatusText != null)
                 {
-                    unitStatusText.text = trained ? "🗡️ Training Phalanx Spearman..." : "❌ Insufficient Resources (60F, 20G)";
+                    unitStatusText.text = trained ? "Training Phalanx Spearman (1 Pop)..." : "Cannot train Spearman (Needs 60F, 20G & 1 Pop)!";
                 }
-                Debug.Log($"[AoE HUD] Train Spearman: {(trained ? "Success" : "Insufficient Resources")}");
+                Debug.Log($"[AoE HUD] Train Spearman: {(trained ? "Success" : "Failed")}");
                 UpdateResourceRibbon();
             }
         });
-
-        CreateGridButton("Train Archer\n(40F, 40G)", "🏹", () =>
-        {
-            if (activeBarracks == null) activeBarracks = FindAnyObjectByType<Barracks>();
-            if (activeBarracks != null)
-            {
-                bool trained = activeBarracks.TrainArcher();
-                if (unitStatusText != null)
-                {
-                    unitStatusText.text = trained ? "🏹 Training Composite Archer..." : "❌ Insufficient Resources (40F, 40G)";
-                }
-                Debug.Log($"[AoE HUD] Train Archer: {(trained ? "Success" : "Insufficient Resources")}");
-                UpdateResourceRibbon();
-            }
-        });
-
-        if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.currentAge >= 2)
-        {
-            CreateGridButton("Train Cavalry\n(70F, 50G)", "🐎", () =>
-            {
-                if (activeBarracks == null) activeBarracks = FindAnyObjectByType<Barracks>();
-                if (activeBarracks != null)
-                {
-                    bool trained = activeBarracks.TrainCavalry();
-                    if (unitStatusText != null)
-                    {
-                        unitStatusText.text = trained ? "🐎 Training Feudal Knight Cavalry..." : "❌ Insufficient Resources (70F, 50G)";
-                    }
-                    Debug.Log($"[AoE HUD] Train Cavalry: {(trained ? "Success" : "Insufficient Resources")}");
-                    UpdateResourceRibbon();
-                }
-            });
-        }
     }
 
     private void RebuildCommandsForArcheryRange()
@@ -768,7 +735,7 @@ public class AoEHUDManager : MonoBehaviour
         ClearCommandGrid();
         if (commandGridContainer == null) return;
 
-        CreateGridButton("Train Archer\n(40F, 40G)", "🏹", () =>
+        CreateGridButton("Train Archer\n(40F, 40G, 1P)", "🏹", () =>
         {
             if (activeArcheryRange == null) activeArcheryRange = FindAnyObjectByType<ArcheryRange>();
             if (activeArcheryRange != null)
@@ -776,9 +743,9 @@ public class AoEHUDManager : MonoBehaviour
                 bool trained = activeArcheryRange.TrainArcher();
                 if (unitStatusText != null)
                 {
-                    unitStatusText.text = trained ? "🏹 Training Composite Archer..." : "❌ Insufficient Resources (40F, 40G)";
+                    unitStatusText.text = trained ? "Training Composite Archer (1 Pop)..." : "Cannot train Archer (Needs 40F, 40G & 1 Pop)!";
                 }
-                Debug.Log($"[AoE HUD] Train Archer: {(trained ? "Success" : "Insufficient Resources")}");
+                Debug.Log($"[AoE HUD] Train Archer: {(trained ? "Success" : "Failed")}");
                 UpdateResourceRibbon();
             }
         });
