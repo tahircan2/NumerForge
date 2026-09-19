@@ -163,6 +163,13 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             GameObject bpmObj = new GameObject("BuildingPlacementManager");
             bpmObj.AddComponent<BuildingPlacementManager>();
         }
+
+        // Debug / Cheat Manager (Adım 0 / Master Spec Section 99)
+        if (FindAnyObjectByType<DebugCheatManager>() == null && DebugCheatManager.Instance == null)
+        {
+            GameObject dcmObj = new GameObject("DebugCheatManager");
+            dcmObj.AddComponent<DebugCheatManager>();
+        }
     }
 
     private Text CreateTextElement(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, int fontSize, Color color, string defaultText, TextAnchor alignment = TextAnchor.MiddleLeft, bool raycastTarget = false)

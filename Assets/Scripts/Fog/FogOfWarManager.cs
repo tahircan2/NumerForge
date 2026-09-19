@@ -6,6 +6,7 @@ public class FogOfWarManager : MonoBehaviour
 
     public int visionRadiusTiles = 4;
     public string localPlayerTeam = "Player1";
+    public bool revealAllMap = false;
 
     private FogState[,] player1Fog;
     private FogState[,] player2Fog;
@@ -338,6 +339,7 @@ public class FogOfWarManager : MonoBehaviour
 
     public FogState GetTileState(string team, int gridX, int gridY)
     {
+        if (revealAllMap) return FogState.Visible;
         if (player1Fog == null || player2Fog == null) InitializeFog();
         if (gridX < 0 || gridX >= sizeX || gridY < 0 || gridY >= sizeY) return FogState.Unexplored;
         FogState[,] grid = team == "Player1" ? player1Fog : player2Fog;
