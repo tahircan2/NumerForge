@@ -268,6 +268,11 @@ public class WorkerUnit : Unit
                 obs.teamId = teamId;
                 building = obs;
                 break;
+            case BuildingType.Academy:
+                Academy ac = obj.AddComponent<Academy>();
+                ac.teamId = teamId;
+                building = ac;
+                break;
             case BuildingType.TownCenter:
                 TownCenter tc = obj.AddComponent<TownCenter>();
                 tc.teamId = teamId;

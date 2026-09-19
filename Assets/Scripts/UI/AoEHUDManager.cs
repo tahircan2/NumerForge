@@ -47,6 +47,89 @@ public class AoEHUDManager : MonoBehaviour
     private Stable activeStable;
     private SiegeWorkshop activeSiegeWorkshop;
     private Observatory activeObservatory;
+    private Academy activeAcademy;
+
+    private void RebuildCommandsForAcademy()
+    {
+        ClearCommandGrid();
+        if (commandGridContainer == null) return;
+
+        CreateGridButton("Forging (+2 ATK)\n(100F, 50G)", "⚔️", () =>
+        {
+            if (activeAcademy == null) activeAcademy = FindAnyObjectByType<Academy>();
+            if (activeAcademy != null)
+            {
+                if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.hasForging)
+                {
+                    if (unitStatusText != null) unitStatusText.text = "ℹ️ Forging is already researched!";
+                    return;
+                }
+                bool ok = activeAcademy.ResearchForging();
+                if (unitStatusText != null)
+                {
+                    unitStatusText.text = ok ? "⚔️ Researched Forging! All military units +2 ATK!" : "❌ Cannot afford Forging (100F, 50G)!";
+                }
+                UpdateResourceRibbon();
+            }
+        });
+
+        CreateGridButton("Scale Armor (+2 Arm)\n(100F, 75G)", "🛡️", () =>
+        {
+            if (activeAcademy == null) activeAcademy = FindAnyObjectByType<Academy>();
+            if (activeAcademy != null)
+            {
+                if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.hasScaleArmor)
+                {
+                    if (unitStatusText != null) unitStatusText.text = "ℹ️ Scale Armor is already researched!";
+                    return;
+                }
+                bool ok = activeAcademy.ResearchScaleArmor();
+                if (unitStatusText != null)
+                {
+                    unitStatusText.text = ok ? "🛡️ Researched Scale Armor! All military units +2 Armor!" : "❌ Cannot afford Scale Armor (100F, 75G)!";
+                }
+                UpdateResourceRibbon();
+            }
+        });
+
+        CreateGridButton("Ballistics (+1.5m Rng)\n(150W, 100G)", "🎯", () =>
+        {
+            if (activeAcademy == null) activeAcademy = FindAnyObjectByType<Academy>();
+            if (activeAcademy != null)
+            {
+                if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.hasBallistics)
+                {
+                    if (unitStatusText != null) unitStatusText.text = "ℹ️ Ballistics is already researched!";
+                    return;
+                }
+                bool ok = activeAcademy.ResearchBallistics();
+                if (unitStatusText != null)
+                {
+                    unitStatusText.text = ok ? "🎯 Researched Ballistics! Ranged units +1.5m Range!" : "❌ Cannot afford Ballistics (150W, 100G)!";
+                }
+                UpdateResourceRibbon();
+            }
+        });
+
+        CreateGridButton("Wheelbarrow (+20% Spd)\n(75F, 50W)", "🛒", () =>
+        {
+            if (activeAcademy == null) activeAcademy = FindAnyObjectByType<Academy>();
+            if (activeAcademy != null)
+            {
+                if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.hasWheelbarrow)
+                {
+                    if (unitStatusText != null) unitStatusText.text = "ℹ️ Wheelbarrow is already researched!";
+                    return;
+                }
+                bool ok = activeAcademy.ResearchWheelbarrow();
+                if (unitStatusText != null)
+                {
+                    unitStatusText.text = ok ? "🛒 Researched Wheelbarrow! Workers +20% Speed & 15 Capacity!" : "❌ Cannot afford Wheelbarrow (75F, 50W)!";
+                }
+                UpdateResourceRibbon();
+            }
+        });
+    }
 
     private void RebuildCommandsForStable()
     {
@@ -418,6 +501,11 @@ public class AoEHUDManager : MonoBehaviour
                 {
                     activeObservatory = obs;
                     RebuildCommandsForObservatory();
+                }
+                else if (b is Academy ac)
+                {
+                    activeAcademy = ac;
+                    RebuildCommandsForAcademy();
                 }
                 else
                 {

@@ -13,6 +13,8 @@ public class TeamEconomyData
     public int currentAge = 1;
     public bool hasWheelbarrow = false;
     public bool hasForging = false;
+    public bool hasScaleArmor = false;
+    public bool hasBallistics = false;
 }
 
 public class PlayerEconomy : MonoBehaviour
@@ -76,6 +78,8 @@ public class PlayerEconomy : MonoBehaviour
     public int currentAge { get => ActiveEconomy.currentAge; set => ActiveEconomy.currentAge = value; }
     public bool hasWheelbarrow { get => ActiveEconomy.hasWheelbarrow; set => ActiveEconomy.hasWheelbarrow = value; }
     public bool hasForging { get => ActiveEconomy.hasForging; set => ActiveEconomy.hasForging = value; }
+    public bool hasScaleArmor { get => ActiveEconomy.hasScaleArmor; set => ActiveEconomy.hasScaleArmor = value; }
+    public bool hasBallistics { get => ActiveEconomy.hasBallistics; set => ActiveEconomy.hasBallistics = value; }
 
     public void NotifyResourcesChanged()
     {
@@ -183,6 +187,48 @@ public class PlayerEconomy : MonoBehaviour
         }
         OnResourcesChanged?.Invoke();
         Debug.Log($"[PlayerEconomy] ⚔️ Researched Forging for {targetTeam}! Military +2 ATK.");
+        return true;
+    }
+
+    public bool ResearchScaleArmor(string teamId = null)
+    {
+        TeamEconomyData eco = GetEconomy(teamId);
+        ResourceCost cost = new ResourceCost(100, 0, 75);
+        if (eco.hasScaleArmor || !DeductResources(cost, 0, teamId)) return false;
+
+        eco.hasScaleArmor = true;
+        string targetTeam = teamId ?? (SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1");
+        Unit[] units = FindObjectsByType<Unit>();
+        foreach (var u in units)
+        {
+            if (u != null && u.teamId == targetTeam && !(u is WorkerUnit))
+            {
+                u.armor += 2;
+            }
+        }
+        OnResourcesChanged?.Invoke();
+        Debug.Log($"[PlayerEconomy] 🛡️ Researched Scale Armor for {targetTeam}! Military +2 Armor.");
+        return true;
+    }
+
+    public bool ResearchBallistics(string teamId = null)
+    {
+        TeamEconomyData eco = GetEconomy(teamId);
+        ResourceCost cost = new ResourceCost(0, 150, 100);
+        if (eco.hasBallistics || !DeductResources(cost, 0, teamId)) return false;
+
+        eco.hasBallistics = true;
+        string targetTeam = teamId ?? (SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1");
+        Unit[] units = FindObjectsByType<Unit>();
+        foreach (var u in units)
+        {
+            if (u != null && u.teamId == targetTeam && (u.unitType == UnitType.Archer || u.unitType == UnitType.NumericAdept))
+            {
+                u.attackRange += 1.5f;
+            }
+        }
+        OnResourcesChanged?.Invoke();
+        Debug.Log($"[PlayerEconomy] 🎯 Researched Ballistics for {targetTeam}! Ranged units +1.5m Range.");
         return true;
     }
 
