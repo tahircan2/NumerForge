@@ -112,6 +112,7 @@ public class PlayerEconomy : MonoBehaviour
             case ResourceType.Food: eco.food += amount; break;
             case ResourceType.Wood: eco.wood += amount; break;
             case ResourceType.Gold: eco.gold += amount; break;
+            case ResourceType.NumberEssence: eco.numberEssence += amount; break;
         }
         OnResourcesChanged?.Invoke();
     }

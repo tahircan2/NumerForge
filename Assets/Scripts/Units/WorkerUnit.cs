@@ -158,11 +158,23 @@ public class WorkerUnit : Unit
         return true;
     }
 
-    private void CancelConstruction()
+    public void CancelConstruction()
     {
-        if (isConstructing && constructionTarget != null)
+        if (isConstructing)
         {
-            Destroy(constructionTarget.gameObject);
+            if (constructionTarget != null)
+            {
+                Destroy(constructionTarget.gameObject);
+            }
+            // Refund building cost to player economy
+            ResourceCost cost = GetBuildingCost(pendingBuildingType);
+            if (PlayerEconomy.Instance != null)
+            {
+                if (cost.food > 0) PlayerEconomy.Instance.AddResource(ResourceType.Food, cost.food, teamId);
+                if (cost.wood > 0) PlayerEconomy.Instance.AddResource(ResourceType.Wood, cost.wood, teamId);
+                if (cost.gold > 0) PlayerEconomy.Instance.AddResource(ResourceType.Gold, cost.gold, teamId);
+                Debug.Log($"[WorkerUnit] ↩️ Cancelled construction of {pendingBuildingType} for {teamId}. Refunded: {cost.food}F, {cost.wood}W, {cost.gold}G.");
+            }
         }
         isConstructing = false;
         constructionTarget = null;
@@ -250,6 +262,11 @@ public class WorkerUnit : Unit
                 SiegeWorkshop sw = obj.AddComponent<SiegeWorkshop>();
                 sw.teamId = teamId;
                 building = sw;
+                break;
+            case BuildingType.Observatory:
+                Observatory obs = obj.AddComponent<Observatory>();
+                obs.teamId = teamId;
+                building = obs;
                 break;
             case BuildingType.TownCenter:
                 TownCenter tc = obj.AddComponent<TownCenter>();
@@ -355,6 +372,7 @@ public class WorkerUnit : Unit
             return;
         }
 
+        CancelConstruction();
         targetObelisk = obelisk;
         targetResource = null;
         StartObeliskHarvestSequence();
@@ -376,6 +394,7 @@ public class WorkerUnit : Unit
     {
         if (node == null || node.IsDepleted) return;
 
+        CancelConstruction();
         targetObelisk = null; // Clear obelisk target when assigned to a resource node
 
         // Smart Resource Switch: If worker is carrying a DIFFERENT resource type (e.g. Wood on back, commanded to Food), drop off current load at TC first!
@@ -578,5 +597,11 @@ public class WorkerUnit : Unit
         }
 
         return nearest;
+    }
+
+    protected override void Die()
+    {
+        CancelConstruction();
+        base.Die();
     }
 }

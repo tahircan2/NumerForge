@@ -46,6 +46,7 @@ public class AoEHUDManager : MonoBehaviour
     private ArcheryRange activeArcheryRange;
     private Stable activeStable;
     private SiegeWorkshop activeSiegeWorkshop;
+    private Observatory activeObservatory;
 
     private void RebuildCommandsForStable()
     {
@@ -85,6 +86,36 @@ public class AoEHUDManager : MonoBehaviour
                 }
                 Debug.Log($"[AoE HUD] Train Siege Engine: {(trained ? "Success" : "Failed")}");
                 UpdateResourceRibbon();
+            }
+        });
+    }
+
+    private void RebuildCommandsForObservatory()
+    {
+        ClearCommandGrid();
+        if (commandGridContainer == null) return;
+
+        CreateGridButton("Train Adept\n(50F, 60G, 2P)", "✨", () =>
+        {
+            if (activeObservatory == null) activeObservatory = FindAnyObjectByType<Observatory>();
+            if (activeObservatory != null)
+            {
+                bool trained = activeObservatory.TrainNumericAdept();
+                if (unitStatusText != null)
+                {
+                    unitStatusText.text = trained ? "✨ Training Numeric Adept (2 Pop, Arithmetic caster)..." : "❌ Cannot train Numeric Adept (Needs 50F, 60G & 2 Pop)!";
+                }
+                Debug.Log($"[AoE HUD] Train Numeric Adept: {(trained ? "Success" : "Failed")}");
+                UpdateResourceRibbon();
+            }
+        });
+
+        CreateGridButton("Forecast\nTelemetry", "🔭", () =>
+        {
+            if (activeObservatory == null) activeObservatory = FindAnyObjectByType<Observatory>();
+            if (activeObservatory != null && unitStatusText != null)
+            {
+                unitStatusText.text = $"🔭 {activeObservatory.GetWeatherForecastText()}";
             }
         });
     }
@@ -382,6 +413,11 @@ public class AoEHUDManager : MonoBehaviour
                 {
                     activeSiegeWorkshop = sw;
                     RebuildCommandsForSiegeWorkshop();
+                }
+                else if (b is Observatory obs)
+                {
+                    activeObservatory = obs;
+                    RebuildCommandsForObservatory();
                 }
                 else
                 {
