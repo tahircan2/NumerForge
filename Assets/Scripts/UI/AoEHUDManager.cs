@@ -857,8 +857,7 @@ public class AoEHUDManager : MonoBehaviour
                 }
             });
 
-            string obsLabel = (curAge >= 2) ? "Build Obs\n(120W, 60G)" : "Obs [🔒Age II]\n(120W, 60G)";
-            CreateGridButton(obsLabel, "🔭", () =>
+            CreateGridButton("Build Obs\n(120W, 60G)", "🔭", () =>
             {
                 if (BuildingPlacementManager.Instance != null)
                 {
@@ -866,8 +865,7 @@ public class AoEHUDManager : MonoBehaviour
                 }
             });
 
-            string acadLabel = (curAge >= 2) ? "Build Academy\n(150W, 50G)" : "Academy [🔒Age II]\n(150W, 50G)";
-            CreateGridButton(acadLabel, "🎓", () =>
+            CreateGridButton("Build Academy\n(150W, 50G)", "🎓", () =>
             {
                 if (BuildingPlacementManager.Instance != null)
                 {

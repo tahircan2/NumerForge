@@ -19,6 +19,11 @@ public class WorkerUnit : Unit
     protected override void Start()
     {
         unitType = UnitType.Worker;
+        maxHealth = 30;
+        attackDamage = 2;
+        armor = 0;
+        moveSpeed = 3.0f;
+        unitValue = 0;
         base.Start();
     }
 

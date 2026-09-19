@@ -37,7 +37,8 @@ public static class CombatSystem
         if (attacker == null || defender == null || defender.IsDead) return;
 
         float counterMult = GetCounterMultiplier(attacker.counterType, defender.counterType);
-        float valueMult = GetValueMultiplier(attacker.unitValue);
+        // Section 27: Workers have no Value; military units scale with Value
+        float valueMult = (attacker.unitType == UnitType.Worker) ? 1.0f : GetValueMultiplier(attacker.unitValue);
 
         // Section 27.2 & 28: EffectiveDamage = Max(1, RoundToInt((BaseDamage * CounterMult * ValueMult) - Armor))
         float rawDamage = attacker.attackDamage * counterMult * valueMult;

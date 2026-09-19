@@ -5,10 +5,14 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// DebugCheatManager (Adım 0 / Master Spec Section 99: Debug Mode)
-/// Provides an in-game cheat and debugging interface for rapid prototyping,
-/// testing combat math, resources, age advancement, vision, weather, and victory triggers.
-/// Accessible via F1 or the persistent on-screen button [🛠️ CHEATS / DEBUG].
+/// DebugCheatManager — Runtime Cheat Console for CSE-377 RTS.
+/// Master Spec Section 8, 13, 26, 27, 29, 32:
+/// - Full unit spawning (Worker, Spearman, Archer, Cavalry, Siege, Numeric Adept)
+/// - Full building spawning (Barracks, ArcheryRange, Stable, SiegeWorkshop, Observatory, Academy)
+/// - Technology research cheats (Forging, Scale Armor, Ballistics, Wheelbarrow)
+/// - Mathematical Value and Operation cheats (ADD, SUB, MUL, DIV, POW, DERIV, MEASURE)
+/// - Environmental Weather & Fog-of-War controls
+/// Accessible via F1 key or top-right button.
 /// </summary>
 public class DebugCheatManager : MonoBehaviour
 {
@@ -17,17 +21,15 @@ public class DebugCheatManager : MonoBehaviour
     [Header("State")]
     public bool isOpen = false;
 
-    private Rect windowRect = new Rect(25, 45, 540, 500);
+    private Rect windowRect = new Rect(25, 40, 600, 520);
     private int selectedTab = 0;
-    private readonly string[] tabNames = new string[] { "💰 Economy", "⚔️ Selection", "👥 Spawn", "🗺️ Vision/Weather", "🏆 Victory/Defeat" };
+    private readonly string[] tabNames = new string[] { "💰 Eco/Tech", "⚔️ Selection/Math", "👥 Units", "🏗️ Buildings", "🗺️ Vision/Weather", "🏆 Victory" };
 
     private string statusMessage = "Press F1 or click top-right button to toggle. Ready.";
     private float statusTimer = 6f;
 
-    // Tab 1: Economy
+    // Team Selectors
     private string selectedEconomyTeam = "Player1";
-
-    // Tab 3: Spawn
     private string spawnTeam = "Player1";
 
     private void Awake()
@@ -55,7 +57,6 @@ public class DebugCheatManager : MonoBehaviour
 
     private void OnGUI()
     {
-        // 1. Persistent Quick-Access Button at Top Right
         GUI.backgroundColor = isOpen ? new Color(0.9f, 0.3f, 0.3f, 0.95f) : new Color(0.18f, 0.55f, 0.85f, 0.92f);
         if (GUI.Button(new Rect(Screen.width - 180, 8, 170, 32), isOpen ? "❌ CLOSE CHEATS (F1)" : "🛠️ CHEATS / DEBUG (F1)"))
         {
@@ -65,36 +66,33 @@ public class DebugCheatManager : MonoBehaviour
 
         if (!isOpen) return;
 
-        // 2. Draggable Console Window
-        windowRect = GUI.Window(8888, windowRect, DrawCheatWindow, "🛠️ RTS CHEAT & DEBUG CONSOLE (CSE377)");
+        windowRect = GUI.Window(8888, windowRect, DrawCheatWindow, "🛠️ RTS CHEAT & DEBUG CONSOLE (CSE-377)");
     }
 
     private void DrawCheatWindow(int windowId)
     {
-        GUILayout.Space(6);
+        GUILayout.Space(4);
 
-        // Status banner
         GUI.color = Color.yellow;
         GUILayout.Label($"[STATUS]: {statusMessage}");
         GUI.color = Color.white;
 
         GUILayout.Space(4);
-
-        // Navigation Tabs
         selectedTab = GUILayout.Toolbar(selectedTab, tabNames, GUILayout.Height(28));
-        GUILayout.Space(8);
+        GUILayout.Space(6);
 
         switch (selectedTab)
         {
-            case 0: DrawEconomyTab(); break;
-            case 1: DrawSelectionTab(); break;
-            case 2: DrawSpawnTab(); break;
-            case 3: DrawVisionWeatherTab(); break;
-            case 4: DrawGameStateTab(); break;
+            case 0: DrawEconomyTechTab(); break;
+            case 1: DrawSelectionMathTab(); break;
+            case 2: DrawSpawnUnitsTab(); break;
+            case 3: DrawSpawnBuildingsTab(); break;
+            case 4: DrawVisionWeatherTab(); break;
+            case 5: DrawGameStateTab(); break;
         }
 
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button("Close Window (F1)", GUILayout.Height(26)))
+        if (GUILayout.Button("Close Window (F1)", GUILayout.Height(24)))
         {
             isOpen = false;
         }
@@ -110,9 +108,9 @@ public class DebugCheatManager : MonoBehaviour
     }
 
     // ==========================================
-    // TAB 1: ECONOMY & AGE
+    // TAB 0: ECONOMY & TECHNOLOGIES
     // ==========================================
-    private void DrawEconomyTab()
+    private void DrawEconomyTechTab()
     {
         GUILayout.Label("<b>Select Team to Modify:</b>");
         GUILayout.BeginHorizontal();
@@ -124,6 +122,7 @@ public class DebugCheatManager : MonoBehaviour
         {
             var eco = PlayerEconomy.Instance.GetEconomy(selectedEconomyTeam);
             GUILayout.Label($"Current: 🥩{eco.food} | 🪵{eco.wood} | 🪙{eco.gold} | ⚛️{eco.numberEssence} | 👥{eco.currentPopulation}/{eco.maxPopulation} | Age: {eco.currentAge}");
+            GUILayout.Label($"Techs: Forging:{(eco.hasForging ? "✅" : "❌")} | Armor:{(eco.hasScaleArmor ? "✅" : "❌")} | Ballistics:{(eco.hasBallistics ? "✅" : "❌")} | Wheelbarrow:{(eco.hasWheelbarrow ? "✅" : "❌")}");
         }
 
         GUILayout.Space(6);
@@ -138,7 +137,7 @@ public class DebugCheatManager : MonoBehaviour
 
         GUILayout.Space(4);
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Zero Resources (Test Shortage)"))
+        if (GUILayout.Button("Zero Resources"))
         {
             if (PlayerEconomy.Instance != null)
             {
@@ -161,11 +160,31 @@ public class DebugCheatManager : MonoBehaviour
         GUILayout.EndHorizontal();
 
         GUILayout.Space(6);
-        GUILayout.Label("<b>Age Advancement & Pop Cap Override:</b>");
+        GUILayout.Label("<b>Age Advancement:</b>");
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("Set Age I (Pop: 20)")) SetAge(selectedEconomyTeam, 1, 20);
         if (GUILayout.Button("Set Age II (Pop: 30)")) SetAge(selectedEconomyTeam, 2, 30);
         if (GUILayout.Button("Set Age III (Pop: 40)")) SetAge(selectedEconomyTeam, 3, 40);
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(6);
+        GUILayout.Label("<b>Military & Economy Technologies (Academy):</b>");
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Unlock All Techs"))
+        {
+            if (PlayerEconomy.Instance != null)
+            {
+                PlayerEconomy.Instance.ResearchForging(selectedEconomyTeam);
+                PlayerEconomy.Instance.ResearchScaleArmor(selectedEconomyTeam);
+                PlayerEconomy.Instance.ResearchBallistics(selectedEconomyTeam);
+                PlayerEconomy.Instance.ResearchWheelbarrow(selectedEconomyTeam);
+                SetStatus($"Unlocked all technologies for {selectedEconomyTeam}");
+            }
+        }
+        if (GUILayout.Button("+Forging (+2 ATK)")) PlayerEconomy.Instance?.ResearchForging(selectedEconomyTeam);
+        if (GUILayout.Button("+Armor (+2 Arm)")) PlayerEconomy.Instance?.ResearchScaleArmor(selectedEconomyTeam);
+        if (GUILayout.Button("+Ballistics (+1.5m)")) PlayerEconomy.Instance?.ResearchBallistics(selectedEconomyTeam);
+        if (GUILayout.Button("+Wheelbarrow")) PlayerEconomy.Instance?.ResearchWheelbarrow(selectedEconomyTeam);
         GUILayout.EndHorizontal();
     }
 
@@ -196,9 +215,9 @@ public class DebugCheatManager : MonoBehaviour
     }
 
     // ==========================================
-    // TAB 2: SELECTION SYSTEM & COMBAT VALUES
+    // TAB 1: SELECTION & VALUE / OPERATIONS
     // ==========================================
-    private void DrawSelectionTab()
+    private void DrawSelectionMathTab()
     {
         if (SelectionManager.Instance == null)
         {
@@ -213,8 +232,8 @@ public class DebugCheatManager : MonoBehaviour
         {
             var u = units[0];
             GUILayout.Label($"<b>Selected Unit:</b> {u.name} (Team: {u.teamId}, Type: {u.unitType})");
-            GUILayout.Label($"HP: {u.currentHealth} / {u.maxHealth} | Atk: {u.attackDamage} | Armor: {u.armor} | Range: {u.attackRange:F1}");
-            GUILayout.Label($"<b>Arithmetic Value:</b> {u.unitValue} (Range: 0–10 | Factor: {(u.unitValue == 0 ? "0.5x (Derivative)" : u.unitValue >= 10 ? "2.0x (Overload)" : "1.0x (Standard)")})");
+            GUILayout.Label($"HP: {u.currentHealth}/{u.maxHealth} | ATK: {u.attackDamage} | ARM: {u.armor} | SPD: {u.moveSpeed:F1} | RNG: {u.attackRange:F1}");
+            GUILayout.Label($"<b>Arithmetic Value:</b> {u.unitValue} | Multiplier: {CombatSystem.GetValueMultiplier(u.unitValue):F2}x | Revealed: {u.isValueRevealed}");
 
             GUILayout.Space(6);
             GUILayout.Label("<b>Health Cheats:</b>");
@@ -237,39 +256,38 @@ public class DebugCheatManager : MonoBehaviour
             GUILayout.EndHorizontal();
 
             GUILayout.Space(6);
-            GUILayout.Label("<b>Arithmetic Value Cheats (Section 27 Math):</b>");
+            GUILayout.Label("<b>Direct Value Presets (Section 27 Math):</b>");
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Val = 0 (0.5x Dmg)"))
-            {
-                foreach (var sel in units) if (sel != null) sel.unitValue = 0;
-                SetStatus("Set value = 0 (Derivative 0.5x combat state)");
-            }
-            if (GUILayout.Button("Val = 5 (1.0x)"))
-            {
-                foreach (var sel in units) if (sel != null) sel.unitValue = 5;
-                SetStatus("Set value = 5 (Standard combat state)");
-            }
-            if (GUILayout.Button("Val = 10 (2.0x Dmg)"))
-            {
-                foreach (var sel in units) if (sel != null) sel.unitValue = 10;
-                SetStatus("Set value = 10 (Overload 2.0x combat state)");
-            }
-            if (GUILayout.Button("Val +1"))
-            {
-                foreach (var sel in units) if (sel != null && sel.unitValue < 10) sel.unitValue++;
-                SetStatus("Incremented arithmetic value");
-            }
-            if (GUILayout.Button("Val -1"))
-            {
-                foreach (var sel in units) if (sel != null && sel.unitValue > 0) sel.unitValue--;
-                SetStatus("Decremented arithmetic value");
-            }
+            if (GUILayout.Button("V = 0 (0.5x)")) { foreach (var sel in units) if (sel != null) sel.SetValue(0); SetStatus("Set Value = 0 (0.5x Dmg)"); }
+            if (GUILayout.Button("V = 2 (1.0x)")) { foreach (var sel in units) if (sel != null) sel.SetValue(2); SetStatus("Set Value = 2 (1.0x Dmg)"); }
+            if (GUILayout.Button("V = 3 (1.25x)")) { foreach (var sel in units) if (sel != null) sel.SetValue(3); SetStatus("Set Value = 3 (1.25x Dmg)"); }
+            if (GUILayout.Button("V = 4 (1.5x)")) { foreach (var sel in units) if (sel != null) sel.SetValue(4); SetStatus("Set Value = 4 (1.5x Dmg)"); }
+            if (GUILayout.Button("V = 5 (1.75x)")) { foreach (var sel in units) if (sel != null) sel.SetValue(5); SetStatus("Set Value = 5 (1.75x Dmg)"); }
+            if (GUILayout.Button("V = 10 (3.0x)")) { foreach (var sel in units) if (sel != null) sel.SetValue(10); SetStatus("Set Value = 10 (3.0x Dmg)"); }
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(4);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Val +1")) { foreach (var sel in units) if (sel != null) sel.ModifyValue(1); SetStatus("Incremented Value"); }
+            if (GUILayout.Button("Val -1")) { foreach (var sel in units) if (sel != null) sel.ModifyValue(-1); SetStatus("Decremented Value"); }
+            if (GUILayout.Button("Reveal Value [MEASURE]")) { foreach (var sel in units) if (sel != null) sel.isValueRevealed = true; SetStatus("Revealed value on selected unit"); }
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(6);
+            GUILayout.Label("<b>Test Cast Operations (Section 29):</b>");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("ADD (+2)")) { foreach (var sel in units) if (sel != null) sel.ModifyValue(2); SetStatus("Cast ADD (+2)"); }
+            if (GUILayout.Button("SUBTRACT (-2)")) { foreach (var sel in units) if (sel != null) sel.ModifyValue(-2); SetStatus("Cast SUBTRACT (-2)"); }
+            if (GUILayout.Button("MULTIPLY (x2)")) { foreach (var sel in units) if (sel != null) sel.SetValue(sel.unitValue * 2); SetStatus("Cast MULTIPLY (x2)"); }
+            if (GUILayout.Button("DIVIDE (/2)")) { foreach (var sel in units) if (sel != null) sel.SetValue(sel.unitValue / 2); SetStatus("Cast DIVIDE (/2)"); }
+            if (GUILayout.Button("POWER (^2)")) { foreach (var sel in units) if (sel != null) sel.SetValue(sel.unitValue * sel.unitValue); SetStatus("Cast POWER (^2)"); }
+            if (GUILayout.Button("DERIVATIVE (=0)")) { foreach (var sel in units) if (sel != null) sel.SetValue(0); SetStatus("Cast DERIVATIVE (=0)"); }
             GUILayout.EndHorizontal();
         }
         else if (building != null)
         {
             GUILayout.Label($"<b>Selected Building:</b> {building.name} (Team: {building.teamId}, Type: {building.buildingType})");
-            GUILayout.Label($"HP: {building.currentHealth} / {building.maxHealth} | Armor: {building.armor} | Queue: {building.QueueCount}");
+            GUILayout.Label($"HP: {building.currentHealth}/{building.maxHealth} | Armor: {building.armor} | Queue: {building.QueueCount}");
 
             GUILayout.Space(6);
             GUILayout.BeginHorizontal();
@@ -297,9 +315,9 @@ public class DebugCheatManager : MonoBehaviour
     }
 
     // ==========================================
-    // TAB 3: INSTANT UNIT SPAWNING
+    // TAB 2: INSTANT UNIT SPAWNING
     // ==========================================
-    private void DrawSpawnTab()
+    private void DrawSpawnUnitsTab()
     {
         GUILayout.Label("<b>Spawn For Team:</b>");
         GUILayout.BeginHorizontal();
@@ -308,46 +326,27 @@ public class DebugCheatManager : MonoBehaviour
         GUILayout.EndHorizontal();
 
         GUILayout.Space(6);
-        GUILayout.Label("<b>Instant Unit Creation:</b>");
+        GUILayout.Label("<b>Instant Unit Creation (Master Spec Section 8.1):</b>");
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Spawn Worker")) SpawnUnit(spawnTeam, UnitType.Worker);
-        if (GUILayout.Button("Spawn Spearman")) SpawnUnit(spawnTeam, UnitType.Spearman);
-        if (GUILayout.Button("Spawn Archer")) SpawnUnit(spawnTeam, UnitType.Archer);
-        if (GUILayout.Button("Spawn Cavalry")) SpawnUnit(spawnTeam, UnitType.Cavalry);
+        if (GUILayout.Button("Worker\n(30HP, 2Atk)")) SpawnUnit(spawnTeam, UnitType.Worker);
+        if (GUILayout.Button("Spearman\n(50HP, 6Atk, V:2)")) SpawnUnit(spawnTeam, UnitType.Spearman);
+        if (GUILayout.Button("Archer\n(30HP, 5Atk, V:3)")) SpawnUnit(spawnTeam, UnitType.Archer);
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(4);
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Cavalry\n(70HP, 7Atk, V:4)")) SpawnUnit(spawnTeam, UnitType.Cavalry);
+        if (GUILayout.Button("Siege Engine\n(90HP, 20Atk, V:5)")) SpawnUnit(spawnTeam, UnitType.Siege);
+        if (GUILayout.Button("Numeric Adept\n(25HP, 3Atk, V:1)")) SpawnUnit(spawnTeam, UnitType.NumericAdept);
         GUILayout.EndHorizontal();
 
         GUILayout.Space(8);
-        GUILayout.Label("<i>Units spawn near team's Town Center or near current camera focus.</i>");
+        GUILayout.Label("<i>Units spawn near team's Town Center or near camera center.</i>");
     }
 
     private void SpawnUnit(string team, UnitType type)
     {
-        Vector3 spawnPos = Vector3.zero;
-
-        // Try locating team TownCenter
-        TownCenter[] tcs = FindObjectsByType<TownCenter>();
-        foreach (var tc in tcs)
-        {
-            if (tc != null && tc.teamId == team && !tc.IsDestroyed)
-            {
-                spawnPos = tc.transform.position + new Vector3(UnityEngine.Random.Range(-3f, 3f), 0, UnityEngine.Random.Range(-3f, 3f));
-                break;
-            }
-        }
-
-        if (spawnPos == Vector3.zero)
-        {
-            Camera cam = Camera.main;
-            if (cam != null)
-            {
-                Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0));
-                Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
-                if (groundPlane.Raycast(ray, out float enter))
-                {
-                    spawnPos = ray.GetPoint(enter) + new Vector3(UnityEngine.Random.Range(-2f, 2f), 0, UnityEngine.Random.Range(-2f, 2f));
-                }
-            }
-        }
+        Vector3 spawnPos = FindSpawnLocation(team);
         spawnPos.y = 1f;
 
         GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
@@ -358,37 +357,54 @@ public class DebugCheatManager : MonoBehaviour
         if (type == UnitType.Worker)
         {
             unit = obj.AddComponent<WorkerUnit>();
-            unit.maxHealth = 100;
-            unit.currentHealth = 100;
-            unit.unitValue = 5;
+            unit.maxHealth = 30;
+            unit.currentHealth = 30;
+            unit.attackDamage = 2;
+            unit.armor = 0;
+            unit.moveSpeed = 3.0f;
+            unit.unitValue = 0;
         }
         else
         {
             unit = obj.AddComponent<Unit>();
             unit.unitType = type;
-            if (type == UnitType.Spearman)
+            switch (type)
             {
-                unit.counterType = CounterType.Spear;
-                unit.maxHealth = 120; unit.currentHealth = 120;
-                unit.attackDamage = 14; unit.armor = 2;
-                unit.attackRange = 1.8f; unit.moveSpeed = 3.6f;
-                unit.unitValue = 6;
-            }
-            else if (type == UnitType.Archer)
-            {
-                unit.counterType = CounterType.Ranged;
-                unit.maxHealth = 80; unit.currentHealth = 80;
-                unit.attackDamage = 12; unit.armor = 0;
-                unit.attackRange = 5.5f; unit.moveSpeed = 3.4f;
-                unit.unitValue = 5;
-            }
-            else if (type == UnitType.Cavalry)
-            {
-                unit.counterType = CounterType.Cavalry;
-                unit.maxHealth = 180; unit.currentHealth = 180;
-                unit.attackDamage = 18; unit.armor = 3;
-                unit.attackRange = 1.5f; unit.moveSpeed = 4.8f;
-                unit.unitValue = 8;
+                case UnitType.Spearman:
+                    unit.counterType = CounterType.Spear;
+                    unit.maxHealth = 50; unit.currentHealth = 50;
+                    unit.attackDamage = 6; unit.armor = 2;
+                    unit.attackRange = 1.0f; unit.moveSpeed = 3.0f;
+                    unit.unitValue = 2;
+                    break;
+                case UnitType.Archer:
+                    unit.counterType = CounterType.Ranged;
+                    unit.maxHealth = 30; unit.currentHealth = 30;
+                    unit.attackDamage = 5; unit.armor = 0;
+                    unit.attackRange = 5.0f; unit.moveSpeed = 3.0f;
+                    unit.unitValue = 3;
+                    break;
+                case UnitType.Cavalry:
+                    unit.counterType = CounterType.Cavalry;
+                    unit.maxHealth = 70; unit.currentHealth = 70;
+                    unit.attackDamage = 7; unit.armor = 1;
+                    unit.attackRange = 1.0f; unit.moveSpeed = 5.5f;
+                    unit.unitValue = 4;
+                    break;
+                case UnitType.Siege:
+                    unit.counterType = CounterType.None;
+                    unit.maxHealth = 90; unit.currentHealth = 90;
+                    unit.attackDamage = 20; unit.armor = 0;
+                    unit.attackRange = 6.0f; unit.moveSpeed = 2.0f;
+                    unit.unitValue = 5;
+                    break;
+                case UnitType.NumericAdept:
+                    unit.counterType = CounterType.None;
+                    unit.maxHealth = 25; unit.currentHealth = 25;
+                    unit.attackDamage = 3; unit.armor = 0;
+                    unit.attackRange = 4.0f; unit.moveSpeed = 3.0f;
+                    unit.unitValue = 1;
+                    break;
             }
         }
 
@@ -410,6 +426,88 @@ public class DebugCheatManager : MonoBehaviour
     }
 
     // ==========================================
+    // TAB 3: INSTANT BUILDING SPAWNING
+    // ==========================================
+    private void DrawSpawnBuildingsTab()
+    {
+        GUILayout.Label("<b>Spawn Building For Team:</b>");
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Toggle(spawnTeam == "Player1", "Player 1 (Blue)")) spawnTeam = "Player1";
+        if (GUILayout.Toggle(spawnTeam == "Player2", "Player 2 (Red)")) spawnTeam = "Player2";
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(6);
+        GUILayout.Label("<b>Instant Building Construction:</b>");
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Barracks\n(Kışla)")) SpawnBuilding(spawnTeam, BuildingType.Barracks);
+        if (GUILayout.Button("Archery Range\n(Okçu Alanı)")) SpawnBuilding(spawnTeam, BuildingType.ArcheryRange);
+        if (GUILayout.Button("Academy\n(Akademi)")) SpawnBuilding(spawnTeam, BuildingType.Academy);
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(4);
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Stable\n(Ahır - Age II)")) SpawnBuilding(spawnTeam, BuildingType.Stable);
+        if (GUILayout.Button("Siege Workshop\n(Kuşatma - Age II)")) SpawnBuilding(spawnTeam, BuildingType.SiegeWorkshop);
+        if (GUILayout.Button("Observatory\n(Gözlemevi)")) SpawnBuilding(spawnTeam, BuildingType.Observatory);
+        GUILayout.EndHorizontal();
+    }
+
+    private void SpawnBuilding(string team, BuildingType type)
+    {
+        Vector3 spawnPos = FindSpawnLocation(team);
+        spawnPos.y = 1f;
+
+        GameObject bObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        bObj.name = $"{team}_{type}_CheatSpawned";
+        bObj.transform.position = spawnPos;
+        bObj.transform.localScale = new Vector3(2.5f, 2f, 2.5f);
+
+        Building b = null;
+        switch (type)
+        {
+            case BuildingType.Barracks:      b = bObj.AddComponent<Barracks>(); break;
+            case BuildingType.ArcheryRange:  b = bObj.AddComponent<ArcheryRange>(); break;
+            case BuildingType.Stable:        b = bObj.AddComponent<Stable>(); break;
+            case BuildingType.SiegeWorkshop: b = bObj.AddComponent<SiegeWorkshop>(); break;
+            case BuildingType.Observatory:   b = bObj.AddComponent<Observatory>(); break;
+            case BuildingType.Academy:       b = bObj.AddComponent<Academy>(); break;
+            default:                         b = bObj.AddComponent<Barracks>(); break;
+        }
+
+        b.teamId = team;
+        bObj.AddComponent<NetworkedBuilding>();
+        if (WorldDecorator.Instance != null)
+        {
+            WorldDecorator.Instance.DecorateBuilding(b);
+        }
+        SetStatus($"Spawned {type} for {team} at {spawnPos}");
+    }
+
+    private Vector3 FindSpawnLocation(string team)
+    {
+        TownCenter[] tcs = FindObjectsByType<TownCenter>();
+        foreach (var tc in tcs)
+        {
+            if (tc != null && tc.teamId == team && !tc.IsDestroyed)
+            {
+                return tc.transform.position + new Vector3(UnityEngine.Random.Range(-4f, 4f), 0, UnityEngine.Random.Range(-4f, 4f));
+            }
+        }
+
+        Camera cam = Camera.main;
+        if (cam != null)
+        {
+            Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0));
+            Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
+            if (groundPlane.Raycast(ray, out float enter))
+            {
+                return ray.GetPoint(enter) + new Vector3(UnityEngine.Random.Range(-2f, 2f), 0, UnityEngine.Random.Range(-2f, 2f));
+            }
+        }
+        return Vector3.zero;
+    }
+
+    // ==========================================
     // TAB 4: VISION & ENVIRONMENTAL WEATHER
     // ==========================================
     private void DrawVisionWeatherTab()
@@ -424,10 +522,6 @@ public class DebugCheatManager : MonoBehaviour
                 SetStatus($"Fog of War revealAllMap: {FogOfWarManager.Instance.revealAllMap}");
             }
         }
-        else
-        {
-            GUILayout.Label("FogOfWarManager not found.");
-        }
 
         GUILayout.Space(6);
         GUILayout.Label("<b>Perspective Switch:</b>");
@@ -441,6 +535,19 @@ public class DebugCheatManager : MonoBehaviour
                 if (PlayerEconomy.Instance != null) PlayerEconomy.Instance.NotifyResourcesChanged();
                 SetStatus($"Switched perspective to {SelectionManager.Instance.playerTeam}");
             }
+        }
+
+        GUILayout.Space(6);
+        GUILayout.Label("<b>Value Visibility Cheats (Master Spec Section 26):</b>");
+        if (GUILayout.Button("👁️ Reveal All Enemy Values (MEASURE All on Map)"))
+        {
+            Unit[] allUnits = FindObjectsByType<Unit>();
+            int count = 0;
+            foreach (var u in allUnits)
+            {
+                if (u != null) { u.isValueRevealed = true; count++; }
+            }
+            SetStatus($"Revealed Value badges on {count} units on field!");
         }
 
         GUILayout.Space(6);

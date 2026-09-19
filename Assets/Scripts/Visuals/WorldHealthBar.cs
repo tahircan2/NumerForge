@@ -162,10 +162,11 @@ public class WorldHealthBar : MonoBehaviour
             }
 
             // Fog-of-War Visibility Check for enemy units
-            bool isFriendly = (targetUnit.teamId == "Player1");
+            string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
+            bool isFriendly = (targetUnit.teamId == localTeam);
             if (!isFriendly && FogOfWarManager.Instance != null)
             {
-                bool inFog = !FogOfWarManager.Instance.IsTileVisible("Player1", targetUnit.transform.position);
+                bool inFog = !FogOfWarManager.Instance.IsTileVisible(localTeam, targetUnit.transform.position);
                 if (canvasObj.activeSelf == inFog)
                 {
                     canvasObj.SetActive(!inFog);
