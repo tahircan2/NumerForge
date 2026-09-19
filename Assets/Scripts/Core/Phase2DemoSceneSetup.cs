@@ -248,14 +248,14 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         Image tbImg = topBorder.AddComponent<Image>();
         tbImg.color = new Color(0.85f, 0.72f, 0.35f, 0.9f); // Gold filigree trim
 
-        // Resource Badges
-        Text foodT = CreateTextElement(topRibbon, "FoodText", new Vector2(0.02f, 0.1f), new Vector2(0.12f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(1f, 0.45f, 0.35f), "🥩 200", TextAnchor.MiddleCenter);
-        Text woodT = CreateTextElement(topRibbon, "WoodText", new Vector2(0.13f, 0.1f), new Vector2(0.23f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(0.85f, 0.65f, 0.35f), "🪵 200", TextAnchor.MiddleCenter);
-        Text goldT = CreateTextElement(topRibbon, "GoldText", new Vector2(0.24f, 0.1f), new Vector2(0.34f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(1f, 0.85f, 0.2f), "🪙 100", TextAnchor.MiddleCenter);
-        Text essT = CreateTextElement(topRibbon, "EssenceText", new Vector2(0.35f, 0.1f), new Vector2(0.45f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(0.85f, 0.5f, 1f), "⚛️ 0", TextAnchor.MiddleCenter);
-        Text popT = CreateTextElement(topRibbon, "PopText", new Vector2(0.46f, 0.1f), new Vector2(0.56f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(0.9f, 0.95f, 1f), "👥 1/20", TextAnchor.MiddleCenter);
-        Text ageT = CreateTextElement(topRibbon, "AgeText", new Vector2(0.58f, 0.1f), new Vector2(0.78f, 0.9f), Vector2.zero, Vector2.zero, 18, new Color(1f, 0.9f, 0.5f), "🏛️ AGE I: ANCIENT", TextAnchor.MiddleCenter);
-        Text weatherT = CreateTextElement(topRibbon, "WeatherText", new Vector2(0.79f, 0.1f), new Vector2(0.98f, 0.9f), Vector2.zero, Vector2.zero, 15, new Color(0.6f, 0.9f, 1f), "☀️ Contested Center: Clear (1.0x)", TextAnchor.MiddleRight);
+        // Resource Badges (Clean, readable text without broken emoji glyphs)
+        Text foodT = CreateTextElement(topRibbon, "FoodText", new Vector2(0.01f, 0.1f), new Vector2(0.13f, 0.9f), Vector2.zero, Vector2.zero, 16, new Color(1f, 0.45f, 0.35f), "Food: 200", TextAnchor.MiddleCenter);
+        Text woodT = CreateTextElement(topRibbon, "WoodText", new Vector2(0.135f, 0.1f), new Vector2(0.255f, 0.9f), Vector2.zero, Vector2.zero, 16, new Color(0.85f, 0.65f, 0.35f), "Wood: 200", TextAnchor.MiddleCenter);
+        Text goldT = CreateTextElement(topRibbon, "GoldText", new Vector2(0.26f, 0.1f), new Vector2(0.38f, 0.9f), Vector2.zero, Vector2.zero, 16, new Color(1f, 0.85f, 0.2f), "Gold: 100", TextAnchor.MiddleCenter);
+        Text essT = CreateTextElement(topRibbon, "EssenceText", new Vector2(0.385f, 0.1f), new Vector2(0.51f, 0.9f), Vector2.zero, Vector2.zero, 16, new Color(0.85f, 0.5f, 1f), "Essence: 0", TextAnchor.MiddleCenter);
+        Text popT = CreateTextElement(topRibbon, "PopText", new Vector2(0.515f, 0.1f), new Vector2(0.635f, 0.9f), Vector2.zero, Vector2.zero, 16, new Color(0.9f, 0.95f, 1f), "Pop: 1/20", TextAnchor.MiddleCenter);
+        Text ageT = CreateTextElement(topRibbon, "AgeText", new Vector2(0.64f, 0.1f), new Vector2(0.80f, 0.9f), Vector2.zero, Vector2.zero, 16, new Color(1f, 0.9f, 0.5f), "Age I (Ancient)", TextAnchor.MiddleCenter);
+        Text weatherT = CreateTextElement(topRibbon, "WeatherText", new Vector2(0.805f, 0.1f), new Vector2(0.99f, 0.9f), Vector2.zero, Vector2.zero, 14, new Color(0.6f, 0.9f, 1f), "Weather: Clear", TextAnchor.MiddleRight);
 
         aoeHud.foodText = foodT;
         aoeHud.woodText = woodT;

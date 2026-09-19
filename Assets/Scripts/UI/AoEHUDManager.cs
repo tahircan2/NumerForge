@@ -232,26 +232,26 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (PlayerEconomy.Instance == null) return;
 
-        if (foodText != null) foodText.text = $"🥩 {PlayerEconomy.Instance.food}";
-        if (woodText != null) woodText.text = $"🪵 {PlayerEconomy.Instance.wood}";
-        if (goldText != null) goldText.text = $"🪙 {PlayerEconomy.Instance.gold}";
-        if (essenceText != null) essenceText.text = $"⚛️ {PlayerEconomy.Instance.numberEssence}";
-        if (popText != null) popText.text = $"👥 {PlayerEconomy.Instance.currentPopulation}/{PlayerEconomy.Instance.maxPopulation}";
+        if (foodText != null) foodText.text = $"Food: {PlayerEconomy.Instance.food}";
+        if (woodText != null) woodText.text = $"Wood: {PlayerEconomy.Instance.wood}";
+        if (goldText != null) goldText.text = $"Gold: {PlayerEconomy.Instance.gold}";
+        if (essenceText != null) essenceText.text = $"Essence: {PlayerEconomy.Instance.numberEssence}";
+        if (popText != null) popText.text = $"Pop: {PlayerEconomy.Instance.currentPopulation}/{PlayerEconomy.Instance.maxPopulation}";
         if (ageText != null)
         {
             ageText.text = PlayerEconomy.Instance.currentAge switch
             {
-                1 => "🏛️ AGE I: ANCIENT",
-                2 => "🏛️ AGE II: FEUDAL",
-                3 => "🏛️ AGE III: IMPERIAL",
-                _ => $"🏛️ AGE {PlayerEconomy.Instance.currentAge}"
+                1 => "Age I (Ancient)",
+                2 => "Age II (Feudal)",
+                3 => "Age III (Imperial)",
+                _ => $"Age {PlayerEconomy.Instance.currentAge}"
             };
         }
         if (weatherText != null)
         {
             weatherText.text = (WeatherManager.Instance != null)
                 ? WeatherManager.Instance.GetWeatherDisplayBadge()
-                : "☀️ Contested Center: Clear (1.0x)";
+                : "Weather: Clear (1.0x)";
         }
     }
 
@@ -313,13 +313,13 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (o == null) { ShowEmptySelection(selectionChanged); return; }
 
-        if (selectionTitleText != null) selectionTitleText.text = "🏛️ Number Obelisk";
-        if (selectionSubtitleText != null) selectionSubtitleText.text = "Ancient Mathematical Relic";
+        if (selectionTitleText != null) selectionTitleText.text = "Number Obelisk";
+        if (selectionSubtitleText != null) selectionSubtitleText.text = "Ancient Mathematical Relic (Center Zone)";
         UpdateHealthBar(1000, 1000);
 
-        if (combatStatsText != null) combatStatsText.text = "Contested Center Structure";
+        if (combatStatsText != null) combatStatsText.text = "Contested Relic Structure";
         if (arithmeticValueText != null) arithmeticValueText.text = "Essence Rate: +10 / Harvest";
-        if (unitStatusText != null) unitStatusText.text = "Active";
+        if (unitStatusText != null) unitStatusText.text = "Harvesters may gather Number Essence";
 
         if (selectionChanged)
         {
@@ -339,14 +339,14 @@ public class AoEHUDManager : MonoBehaviour
                 if (workerToUse != null)
                 {
                     workerToUse.CommandHarvestObelisk(o);
-                    if (unitStatusText != null) unitStatusText.text = "🏛️ Worker dispatched to harvest Obelisk!";
+                    if (unitStatusText != null) unitStatusText.text = "Worker dispatched to harvest Obelisk!";
                 }
                 else
                 {
                     if (PlayerEconomy.Instance != null)
                     {
                         PlayerEconomy.Instance.numberEssence += 10;
-                        if (unitStatusText != null) unitStatusText.text = "⚛️ Harvested 10 Number Essence directly!";
+                        if (unitStatusText != null) unitStatusText.text = "Harvested 10 Number Essence directly!";
                         UpdateResourceRibbon();
                     }
                 }
@@ -354,7 +354,7 @@ public class AoEHUDManager : MonoBehaviour
 
             CreateGridButton("Channel Math\n(Buff Army)", "🔮", () =>
             {
-                if (unitStatusText != null) unitStatusText.text = "🔮 Channeled mathematical pulse! All units +1.0 Value!";
+                if (unitStatusText != null) unitStatusText.text = "Channeled mathematical pulse! All units +1.0 Value!";
             });
         }
     }
@@ -364,13 +364,13 @@ public class AoEHUDManager : MonoBehaviour
         if (u == null || u.IsDead) { ShowEmptySelection(selectionChanged); return; }
 
         if (selectionTitleText != null) selectionTitleText.text = $"{GetUnitTitle(u.unitType)}";
-        if (selectionSubtitleText != null) selectionSubtitleText.text = $"Player 1 Royal Military • {u.teamId}";
+        if (selectionSubtitleText != null) selectionSubtitleText.text = $"{u.teamId} Military Unit";
 
         UpdateHealthBar(u.currentHealth, u.maxHealth);
 
         if (combatStatsText != null)
         {
-            combatStatsText.text = $"⚔️ ATK: {u.attackDamage}   🛡️ ARM: {u.armor}   🎯 RNG: {u.attackRange:F1}m   ⚡ SPD: {u.moveSpeed:F1}";
+            combatStatsText.text = $"ATK: {u.attackDamage}   ARM: {u.armor}   RNG: {u.attackRange:F1}m   SPD: {u.moveSpeed:F1}";
         }
 
         if (arithmeticValueText != null)
@@ -378,13 +378,13 @@ public class AoEHUDManager : MonoBehaviour
             if (u is WorkerUnit worker)
             {
                 arithmeticValueText.text = (worker.carriedAmount > 0) 
-                    ? $"🎒 BACKPACK: {worker.carriedAmount}/{worker.carryCapacity} {worker.carriedResourceType}" 
-                    : "🎒 BACKPACK: Empty (0/10)";
+                    ? $"Backpack: {worker.carriedAmount}/{worker.carryCapacity} {worker.carriedResourceType}" 
+                    : $"Backpack: Empty (0/{worker.carryCapacity})";
             }
             else
             {
                 float valMult = CombatSystem.GetValueMultiplier(u.unitValue);
-                arithmeticValueText.text = $"🔢 ARITHMETIC VALUE: {u.unitValue} ({valMult:F2}x Dmg)";
+                arithmeticValueText.text = $"ARITHMETIC VALUE: {u.unitValue} ({valMult:F2}x Dmg)";
             }
         }
 
@@ -405,6 +405,8 @@ public class AoEHUDManager : MonoBehaviour
         int spearmanCount = 0;
         int archerCount = 0;
         int cavalryCount = 0;
+        int siegeCount = 0;
+        int adeptCount = 0;
         float totalHP = 0;
         float maxHP = 0;
 
@@ -418,6 +420,8 @@ public class AoEHUDManager : MonoBehaviour
                 else if (u.unitType == UnitType.Spearman) spearmanCount++;
                 else if (u.unitType == UnitType.Archer) archerCount++;
                 else if (u.unitType == UnitType.Cavalry) cavalryCount++;
+                else if (u.unitType == UnitType.Siege) siegeCount++;
+                else if (u.unitType == UnitType.NumericAdept) adeptCount++;
             }
         }
 
@@ -428,6 +432,8 @@ public class AoEHUDManager : MonoBehaviour
         if (spearmanCount > 0) parts.Add($"{spearmanCount} Spearmen");
         if (archerCount > 0) parts.Add($"{archerCount} Archers");
         if (cavalryCount > 0) parts.Add($"{cavalryCount} Knights");
+        if (siegeCount > 0) parts.Add($"{siegeCount} Siege");
+        if (adeptCount > 0) parts.Add($"{adeptCount} Adepts");
         if (parts.Count == 0) parts.Add($"{units.Count} Units");
 
         if (selectionSubtitleText != null) selectionSubtitleText.text = string.Join(" • ", parts);
@@ -453,13 +459,13 @@ public class AoEHUDManager : MonoBehaviour
 
         UpdateHealthBar(b.currentHealth, b.maxHealth);
 
-        if (combatStatsText != null) combatStatsText.text = "Garrison Capacity: 5 Units";
-        if (arithmeticValueText != null) arithmeticValueText.text = "Structural Integrity: 100%";
+        if (combatStatsText != null) combatStatsText.text = $"Armor: {b.armor} | Cost: Wood {b.cost.wood}, Gold {b.cost.gold}";
+        if (arithmeticValueText != null) arithmeticValueText.text = $"Structural Integrity: {(b.currentHealth * 100f / Mathf.Max(1, b.maxHealth)):F0}%";
         if (unitStatusText != null)
         {
             if (b.IsTraining)
             {
-                unitStatusText.text = $"⚒️ Training Unit ({b.QueueCount} in queue)...";
+                unitStatusText.text = $"Training Unit ({b.QueueCount} in queue)...";
             }
             else
             {
@@ -549,7 +555,7 @@ public class AoEHUDManager : MonoBehaviour
 
         UpdateHealthBar(e.currentHealth, e.maxHealth);
 
-        if (combatStatsText != null) combatStatsText.text = $"Threat Level: HIGH | Target HP: {e.currentHealth}";
+        if (combatStatsText != null) combatStatsText.text = $"ATK: {e.attackDamage}   ARM: {e.armor}   RNG: {e.attackRange:F1}m   SPD: {e.moveSpeed:F1}";
         float eValMult = CombatSystem.GetValueMultiplier(e.unitValue);
         if (arithmeticValueText != null) arithmeticValueText.text = $"Enemy Value: {e.unitValue} ({eValMult:F2}x Dmg)";
         if (unitStatusText != null) unitStatusText.text = "Hostile combatant in sight";
@@ -1122,7 +1128,7 @@ public class AoEHUDManager : MonoBehaviour
         txt.fontSize = 11;
         txt.alignment = TextAnchor.MiddleCenter;
         txt.color = new Color(0.95f, 0.92f, 0.82f); // Parchment cream
-        txt.text = $"{icon} {label}";
+        txt.text = label;
         txt.raycastTarget = false;
 
         commandButtons.Add(btnObj);

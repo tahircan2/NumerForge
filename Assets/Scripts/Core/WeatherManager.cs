@@ -135,15 +135,15 @@ public class WeatherManager : MonoBehaviour
         switch (currentWeather)
         {
             case WeatherType.Clear:
-                return $"☀️ {zoneName}: Clear (1.0x) • Next: 🌧️ {remaining}s";
+                return $"Weather: Clear (1.0x) | Next: Rain ({remaining}s)";
             case WeatherType.Rain:
-                return $"🌧️ {zoneName}: Rain (0.85x Spd) • Next: ⛈️ {remaining}s";
+                return $"Weather: Rain (0.85x Spd) | Next: Storm ({remaining}s)";
             case WeatherType.Storm:
-                return $"⛈️ {zoneName}: Storm (-30% Spd, -1.5 Rng) • Next: 🔥 {remaining}s";
+                return $"Weather: Storm (-30% Spd, -1.5 Rng) | Next: Heatwave ({remaining}s)";
             case WeatherType.Heatwave:
-                return $"🔥 {zoneName}: Heatwave (+10% Spd) • Next: ☀️ {remaining}s";
+                return $"Weather: Heatwave (+10% Spd) | Next: Clear ({remaining}s)";
             default:
-                return $"☀️ {zoneName}: Clear (1.0x)";
+                return "Weather: Clear (1.0x)";
         }
     }
 
