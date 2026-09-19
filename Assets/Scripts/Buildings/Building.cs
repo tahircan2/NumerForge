@@ -61,7 +61,7 @@ public class Building : MonoBehaviour
         }
     }
 
-    public virtual bool QueueUnit(UnitType type, ResourceCost unitCost, float trainTime)
+    public virtual bool QueueUnit(UnitType type, ResourceCost unitCost, float trainTime, int popCost = 1)
     {
         if (PlayerEconomy.Instance == null)
         {
@@ -69,15 +69,15 @@ public class Building : MonoBehaviour
             return false;
         }
 
-        bool canAfford = PlayerEconomy.Instance.CanAfford(unitCost, 1, teamId);
+        bool canAfford = PlayerEconomy.Instance.CanAfford(unitCost, popCost, teamId);
         if (!canAfford)
         {
             var eco = PlayerEconomy.Instance.GetEconomy(teamId);
-            Debug.LogWarning($"[Building.QueueUnit] CanAfford failed for {teamId}! Food: {eco.food}/{unitCost.food}, Wood: {eco.wood}/{unitCost.wood}, Gold: {eco.gold}/{unitCost.gold}, Pop: {eco.currentPopulation}/{eco.maxPopulation}");
+            Debug.LogWarning($"[Building.QueueUnit] CanAfford failed for {teamId}! Food: {eco.food}/{unitCost.food}, Wood: {eco.wood}/{unitCost.wood}, Gold: {eco.gold}/{unitCost.gold}, Pop: {eco.currentPopulation}+{popCost}/{eco.maxPopulation}");
             return false;
         }
 
-        if (PlayerEconomy.Instance.DeductResources(unitCost, 1, teamId))
+        if (PlayerEconomy.Instance.DeductResources(unitCost, popCost, teamId))
         {
             buildQueue.Enqueue(type);
             if (!isTraining)

@@ -43,7 +43,29 @@ public class AoEHUDManager : MonoBehaviour
     [Header("References")]
     public TownCenter activeTownCenter;
     public Barracks activeBarracks;
-    public ArcheryRange activeArcheryRange;
+    private ArcheryRange activeArcheryRange;
+    private Stable activeStable;
+
+    private void RebuildCommandsForStable()
+    {
+        ClearCommandGrid();
+        if (commandGridContainer == null) return;
+
+        CreateGridButton("Train Cavalry\n(70F, 50G, 2P)", "🐎", () =>
+        {
+            if (activeStable == null) activeStable = FindAnyObjectByType<Stable>();
+            if (activeStable != null)
+            {
+                bool trained = activeStable.TrainCavalry();
+                if (unitStatusText != null)
+                {
+                    unitStatusText.text = trained ? "🐎 Training Feudal Knight Cavalry (2 Pop)..." : "❌ Cannot train Cavalry (Needs 70F, 50G & 2 Pop)!";
+                }
+                Debug.Log($"[AoE HUD] Train Cavalry: {(trained ? "Success" : "Failed")}");
+                UpdateResourceRibbon();
+            }
+        });
+    }
 
     private void Awake()
     {
@@ -328,6 +350,11 @@ public class AoEHUDManager : MonoBehaviour
                 {
                     activeArcheryRange = ar;
                     RebuildCommandsForArcheryRange();
+                }
+                else if (b is Stable st)
+                {
+                    activeStable = st;
+                    RebuildCommandsForStable();
                 }
                 else
                 {

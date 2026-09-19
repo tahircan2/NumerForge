@@ -241,6 +241,11 @@ public class WorkerUnit : Unit
                 ar.teamId = teamId;
                 building = ar;
                 break;
+            case BuildingType.Stable:
+                Stable stb = obj.AddComponent<Stable>();
+                stb.teamId = teamId;
+                building = stb;
+                break;
             case BuildingType.TownCenter:
                 TownCenter tc = obj.AddComponent<TownCenter>();
                 tc.teamId = teamId;

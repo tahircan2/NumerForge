@@ -18,6 +18,7 @@ public class Unit : MonoBehaviour
     public float attackSpeed = 1.2f;
     public float moveSpeed = 3.5f;
     public int visionRange = 5;
+    public int populationCost = 1;
 
     [Header("Combat & Value System")]
     public CounterType counterType = CounterType.None;
@@ -353,7 +354,7 @@ public class Unit : MonoBehaviour
     {
         state = UnitState.Idle;
         OnUnitDied?.Invoke(this);
-        PlayerEconomy.Instance?.ReleasePopulation(1);
+        PlayerEconomy.Instance?.ReleasePopulation(populationCost, teamId);
         Destroy(gameObject, 0.2f);
     }
 }
