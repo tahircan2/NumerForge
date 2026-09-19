@@ -60,6 +60,18 @@ public class BuildingPlacementManager : MonoBehaviour
             return;
         }
 
+        // Section 13.8: Building Age Gating Check (Stable, Siege, Observatory, Academy require Age II)
+        int reqAge = GetRequiredAgeForBuilding(type);
+        int curAge = (PlayerEconomy.Instance != null) ? PlayerEconomy.Instance.GetEconomy(worker.teamId).currentAge : 1;
+        if (curAge < reqAge)
+        {
+            string ageName = reqAge switch { 2 => "Feudal Age (Age II)", 3 => "Imperial Age (Age III)", _ => $"Age {reqAge}" };
+            if (AoEHUDManager.Instance != null)
+                AoEHUDManager.Instance.ShowStatusMessage($"❌ {type} requires {ageName}! (Current: Age {curAge})");
+            Debug.LogWarning($"[BuildingPlacement] ❌ Cannot place {type}! Requires Age {reqAge}, but {worker.teamId} is Age {curAge}");
+            return;
+        }
+
         ResourceCost cost = WorkerUnit.GetBuildingCost(type);
         if (!PlayerEconomy.Instance.CanAfford(cost, 0, worker.teamId))
         {
@@ -222,5 +234,20 @@ public class BuildingPlacementManager : MonoBehaviour
         if (cost.food > 0) s += $"{cost.food} Food ";
         if (cost.gold > 0) s += $"{cost.gold} Gold ";
         return s.Trim();
+    }
+
+    public static int GetRequiredAgeForBuilding(BuildingType type)
+    {
+        switch (type)
+        {
+            case BuildingType.TownCenter:    return 1;
+            case BuildingType.Barracks:      return 1;
+            case BuildingType.ArcheryRange:  return 1;
+            case BuildingType.Stable:        return 2;
+            case BuildingType.SiegeWorkshop: return 2;
+            case BuildingType.Observatory:   return 2;
+            case BuildingType.Academy:       return 2;
+            default: return 1;
+        }
     }
 }

@@ -737,10 +737,42 @@ public class AoEHUDManager : MonoBehaviour
                 }
             });
 
-            CreateGridButton("Scout Forward", "🗺️", () =>
+            int curAge = (PlayerEconomy.Instance != null) ? PlayerEconomy.Instance.GetEconomy(worker.teamId).currentAge : 1;
+
+            string stableLabel = (curAge >= 2) ? "Build Stable\n(180W, 60G)" : "Stable [🔒Age II]\n(180W, 60G)";
+            CreateGridButton(stableLabel, "🐎", () =>
             {
-                worker.MoveTo(u.transform.position + new Vector3(4f, 0, 4f));
-                if (unitStatusText != null) unitStatusText.text = "🗺️ Scouting unexplored perimeter...";
+                if (BuildingPlacementManager.Instance != null)
+                {
+                    BuildingPlacementManager.Instance.StartPlacement(BuildingType.Stable, worker);
+                }
+            });
+
+            string siegeLabel = (curAge >= 2) ? "Build Siege\n(220W, 100G)" : "Siege [🔒Age II]\n(220W, 100G)";
+            CreateGridButton(siegeLabel, "⚙️", () =>
+            {
+                if (BuildingPlacementManager.Instance != null)
+                {
+                    BuildingPlacementManager.Instance.StartPlacement(BuildingType.SiegeWorkshop, worker);
+                }
+            });
+
+            string obsLabel = (curAge >= 2) ? "Build Obs\n(120W, 60G)" : "Obs [🔒Age II]\n(120W, 60G)";
+            CreateGridButton(obsLabel, "🔭", () =>
+            {
+                if (BuildingPlacementManager.Instance != null)
+                {
+                    BuildingPlacementManager.Instance.StartPlacement(BuildingType.Observatory, worker);
+                }
+            });
+
+            string acadLabel = (curAge >= 2) ? "Build Academy\n(150W, 50G)" : "Academy [🔒Age II]\n(150W, 50G)";
+            CreateGridButton(acadLabel, "🎓", () =>
+            {
+                if (BuildingPlacementManager.Instance != null)
+                {
+                    BuildingPlacementManager.Instance.StartPlacement(BuildingType.Academy, worker);
+                }
             });
         }
         else
