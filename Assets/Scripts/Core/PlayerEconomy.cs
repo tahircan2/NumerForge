@@ -123,9 +123,22 @@ public class PlayerEconomy : MonoBehaviour
         if (eco.currentAge >= 2 || !DeductResources(cost, 0, teamId)) return false;
 
         eco.currentAge = 2;
-        eco.maxPopulation = 40;
+        eco.maxPopulation = 30; // Section 10 & 20: Age II Pop Cap is 30
         OnResourcesChanged?.Invoke();
-        Debug.Log($"[PlayerEconomy] 🏛️ Researched Age II (Feudal Age) for {teamId ?? "ActivePlayer"}! Pop cap expanded to 40.");
+        Debug.Log($"[PlayerEconomy] 🏛️ Researched Age II (Feudal Age) for {teamId ?? "ActivePlayer"}! Pop cap expanded to 30.");
+        return true;
+    }
+
+    public bool UpgradeToAge3(string teamId = null)
+    {
+        TeamEconomyData eco = GetEconomy(teamId);
+        ResourceCost cost = new ResourceCost(500, 0, 300); // Section 8.3: 500 Food, 300 Gold
+        if (eco.currentAge != 2 || !DeductResources(cost, 0, teamId)) return false;
+
+        eco.currentAge = 3;
+        eco.maxPopulation = 40; // Section 10 & 20: Age III Pop Cap is 40
+        OnResourcesChanged?.Invoke();
+        Debug.Log($"[PlayerEconomy] 🏛️ Researched Age III (Imperial Age) for {teamId ?? "ActivePlayer"}! Pop cap expanded to 40.");
         return true;
     }
 

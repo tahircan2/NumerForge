@@ -47,14 +47,18 @@ public static class VisibilityService
         // Enemy economy is NOT included anywhere in this snapshot.
         if (PlayerEconomy.Instance != null)
         {
-            snapshot.food              = PlayerEconomy.Instance.food;
-            snapshot.wood              = PlayerEconomy.Instance.wood;
-            snapshot.gold              = PlayerEconomy.Instance.gold;
-            snapshot.currentPopulation = PlayerEconomy.Instance.currentPopulation;
-            snapshot.populationCap     = PlayerEconomy.Instance.maxPopulation;
+            var eco = PlayerEconomy.Instance.GetEconomy(playerSession);
+            snapshot.food              = eco.food;
+            snapshot.wood              = eco.wood;
+            snapshot.gold              = eco.gold;
+            snapshot.currentPopulation = eco.currentPopulation;
+            snapshot.populationCap     = eco.maxPopulation;
+            snapshot.currentAge        = eco.currentAge;
         }
-
-        snapshot.currentAge = 1; // Age I for MVP
+        else
+        {
+            snapshot.currentAge = 1;
+        }
 
         // ── Own army (all own units — no fog restriction on own units) ──
         Unit[] allUnits = Object.FindObjectsByType<Unit>();

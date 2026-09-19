@@ -81,7 +81,13 @@ public class AoEHUDManager : MonoBehaviour
         if (popText != null) popText.text = $"👥 {PlayerEconomy.Instance.currentPopulation}/{PlayerEconomy.Instance.maxPopulation}";
         if (ageText != null)
         {
-            ageText.text = (PlayerEconomy.Instance.currentAge >= 2) ? "🏛️ AGE II: FEUDAL" : "🏛️ AGE I: ANCIENT";
+            ageText.text = PlayerEconomy.Instance.currentAge switch
+            {
+                1 => "🏛️ AGE I: ANCIENT",
+                2 => "🏛️ AGE II: FEUDAL",
+                3 => "🏛️ AGE III: IMPERIAL",
+                _ => $"🏛️ AGE {PlayerEconomy.Instance.currentAge}"
+            };
         }
         if (weatherText != null)
         {
@@ -482,7 +488,7 @@ public class AoEHUDManager : MonoBehaviour
                     bool upgraded = PlayerEconomy.Instance.UpgradeToAge2();
                     if (unitStatusText != null)
                     {
-                        unitStatusText.text = upgraded ? "🏛️ Advanced to AGE II: FEUDAL! Pop Cap: 40, New tech unlocked!" : "❌ Insufficient Resources for Age II (200 Food, 100 Gold)";
+                        unitStatusText.text = upgraded ? "🏛️ Advanced to AGE II: FEUDAL! Pop Cap: 30, New tech unlocked!" : "❌ Insufficient Resources for Age II (200 Food, 100 Gold)";
                     }
                     UpdateResourceRibbon();
                     RebuildCommandsForTownCenter();
@@ -491,7 +497,31 @@ public class AoEHUDManager : MonoBehaviour
         }
         else
         {
-            // Age II Technologies available at Town Center
+            if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.currentAge == 2)
+            {
+                CreateGridButton("Age III Imperial\n(500F, 300G)", "👑", () =>
+                {
+                    if (PlayerEconomy.Instance != null)
+                    {
+                        if (!PlayerEconomy.Instance.CanAfford(new ResourceCost(500, 0, 300)))
+                        {
+                            if (unitStatusText != null) unitStatusText.text = $"❌ Insufficient Resources for Age III (Needs 500 Food, 300 Gold! Have: {PlayerEconomy.Instance.food}F, {PlayerEconomy.Instance.gold}G)";
+                            Debug.LogWarning($"[PlayerEconomy] Cannot afford Age III! Food: {PlayerEconomy.Instance.food}/500, Gold: {PlayerEconomy.Instance.gold}/300");
+                            return;
+                        }
+
+                        bool upgraded = PlayerEconomy.Instance.UpgradeToAge3();
+                        if (unitStatusText != null)
+                        {
+                            unitStatusText.text = upgraded ? "👑 Advanced to AGE III: IMPERIAL! Pop Cap: 40, Imperial mastery unlocked!" : "❌ Insufficient Resources for Age III (500 Food, 300 Gold)";
+                        }
+                        UpdateResourceRibbon();
+                        RebuildCommandsForTownCenter();
+                    }
+                });
+            }
+
+            // Technologies available at Town Center
             CreateGridButton("Wheelbarrow\n(75F, 50W)", "🛒", () =>
             {
                 if (PlayerEconomy.Instance != null)

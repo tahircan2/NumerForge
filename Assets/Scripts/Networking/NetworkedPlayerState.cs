@@ -11,9 +11,23 @@ public class NetworkedPlayerState : MonoBehaviour
     public int wood = 200;
     public int gold = 100;
     public int currentPopulation = 0;
-    public int maxPopulation = 20; // Age I cap = 20
+    public int maxPopulation = 20; // Age I cap = 20, Age II cap = 30, Age III cap = 40
+    public int currentAge = 1;
 
     public event Action OnStateChanged;
+
+    public void SetAgeAuthoritative(int newAge, int newPopCap)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            Debug.LogWarning("[NetworkedPlayerState] Only Host Authority can change Age!");
+            return;
+        }
+
+        currentAge = newAge;
+        maxPopulation = newPopCap;
+        OnStateChanged?.Invoke();
+    }
 
     public bool ModifyResourcesAuthoritative(int dFood, int dWood, int dGold, int dPop)
     {

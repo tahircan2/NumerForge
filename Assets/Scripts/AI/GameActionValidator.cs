@@ -139,16 +139,17 @@ public class GameActionValidator : MonoBehaviour
     {
         if (PlayerEconomy.Instance != null)
         {
+            var eco = PlayerEconomy.Instance.GetEconomy(playerId);
             return new AuthoritativePlayerState
             {
                 playerId = playerId,
-                food = PlayerEconomy.Instance.food,
-                wood = PlayerEconomy.Instance.wood,
-                gold = PlayerEconomy.Instance.gold,
-                currentPopulation = PlayerEconomy.Instance.currentPopulation,
-                populationCap = PlayerEconomy.Instance.maxPopulation,
-                currentAge = 1,
-                numberEssence = 100
+                food = eco.food,
+                wood = eco.wood,
+                gold = eco.gold,
+                currentPopulation = eco.currentPopulation,
+                populationCap = eco.maxPopulation,
+                currentAge = eco.currentAge,
+                numberEssence = eco.numberEssence
             };
         }
         return new AuthoritativePlayerState
