@@ -232,6 +232,31 @@ public class PlayerEconomy : MonoBehaviour
         return true;
     }
 
+    public void ApplyTechnologiesToUnit(Unit u)
+    {
+        if (u == null) return;
+        TeamEconomyData eco = GetEconomy(u.teamId);
+        if (eco == null) return;
+
+        if (u is WorkerUnit w)
+        {
+            if (eco.hasWheelbarrow)
+            {
+                w.moveSpeed *= 1.2f;
+                w.carryCapacity = 15;
+            }
+        }
+        else
+        {
+            if (eco.hasForging) u.attackDamage += 2;
+            if (eco.hasScaleArmor) u.armor += 2;
+            if (eco.hasBallistics && (u.unitType == UnitType.Archer || u.unitType == UnitType.NumericAdept))
+            {
+                u.attackRange += 1.5f;
+            }
+        }
+    }
+
     public void ReleasePopulation(int popCost, string teamId = null)
     {
         TeamEconomyData eco = GetEconomy(teamId);

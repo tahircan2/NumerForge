@@ -370,7 +370,7 @@ public class AoEHUDManager : MonoBehaviour
 
         if (combatStatsText != null)
         {
-            combatStatsText.text = $"⚔️ ATK: {u.attackDamage}   🛡️ ARM: 2   ⚡ SPD: {u.moveSpeed:F1}";
+            combatStatsText.text = $"⚔️ ATK: {u.attackDamage}   🛡️ ARM: {u.armor}   🎯 RNG: {u.attackRange:F1}m   ⚡ SPD: {u.moveSpeed:F1}";
         }
 
         if (arithmeticValueText != null)
@@ -700,57 +700,6 @@ public class AoEHUDManager : MonoBehaviour
                     }
                 });
             }
-
-            // Technologies available at Town Center
-            CreateGridButton("Wheelbarrow\n(75F, 50W)", "🛒", () =>
-            {
-                if (PlayerEconomy.Instance != null)
-                {
-                    if (PlayerEconomy.Instance.hasWheelbarrow)
-                    {
-                        if (unitStatusText != null) unitStatusText.text = "ℹ️ Wheelbarrow is already researched!";
-                        return;
-                    }
-                    if (!PlayerEconomy.Instance.CanAfford(new ResourceCost(75, 50, 0)))
-                    {
-                        if (unitStatusText != null) unitStatusText.text = $"❌ Insufficient Resources (Needs 75 Food, 50 Wood! Have: {PlayerEconomy.Instance.food}F, {PlayerEconomy.Instance.wood}W)";
-                        Debug.LogWarning($"[PlayerEconomy] Cannot afford Wheelbarrow! Food: {PlayerEconomy.Instance.food}/75, Wood: {PlayerEconomy.Instance.wood}/50");
-                        return;
-                    }
-
-                    bool researched = PlayerEconomy.Instance.ResearchWheelbarrow();
-                    if (unitStatusText != null)
-                    {
-                        unitStatusText.text = researched ? "🛒 Researched Wheelbarrow! Workers +20% Speed & 15 Capacity!" : "❌ Insufficient Resources (75F, 50W)";
-                    }
-                    UpdateResourceRibbon();
-                }
-            });
-
-            CreateGridButton("Forging (+2 ATK)\n(100F, 50G)", "⚔️", () =>
-            {
-                if (PlayerEconomy.Instance != null)
-                {
-                    if (PlayerEconomy.Instance.hasForging)
-                    {
-                        if (unitStatusText != null) unitStatusText.text = "ℹ️ Forging is already researched!";
-                        return;
-                    }
-                    if (!PlayerEconomy.Instance.CanAfford(new ResourceCost(100, 0, 50)))
-                    {
-                        if (unitStatusText != null) unitStatusText.text = $"❌ Insufficient Resources (Needs 100 Food, 50 Gold! Have: {PlayerEconomy.Instance.food}F, {PlayerEconomy.Instance.gold}G)";
-                        Debug.LogWarning($"[PlayerEconomy] Cannot afford Forging! Food: {PlayerEconomy.Instance.food}/100, Gold: {PlayerEconomy.Instance.gold}/50");
-                        return;
-                    }
-
-                    bool researched = PlayerEconomy.Instance.ResearchForging();
-                    if (unitStatusText != null)
-                    {
-                        unitStatusText.text = researched ? "⚔️ Researched Forging! All military units +2 ATK!" : "❌ Insufficient Resources (100F, 50G)";
-                    }
-                    UpdateResourceRibbon();
-                }
-            });
         }
     }
 

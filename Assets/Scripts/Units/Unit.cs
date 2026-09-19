@@ -51,6 +51,12 @@ public class Unit : MonoBehaviour
         if (string.IsNullOrEmpty(unitId))
             unitId = System.Guid.NewGuid().ToString();
         currentHealth = maxHealth;
+
+        // Apply researched team technologies to newly spawned unit
+        if (PlayerEconomy.Instance != null)
+        {
+            PlayerEconomy.Instance.ApplyTechnologiesToUnit(this);
+        }
     }
 
     protected virtual void Update()
