@@ -45,6 +45,7 @@ public class AoEHUDManager : MonoBehaviour
     public Barracks activeBarracks;
     private ArcheryRange activeArcheryRange;
     private Stable activeStable;
+    private SiegeWorkshop activeSiegeWorkshop;
 
     private void RebuildCommandsForStable()
     {
@@ -62,6 +63,27 @@ public class AoEHUDManager : MonoBehaviour
                     unitStatusText.text = trained ? "🐎 Training Feudal Knight Cavalry (2 Pop)..." : "❌ Cannot train Cavalry (Needs 70F, 50G & 2 Pop)!";
                 }
                 Debug.Log($"[AoE HUD] Train Cavalry: {(trained ? "Success" : "Failed")}");
+                UpdateResourceRibbon();
+            }
+        });
+    }
+
+    private void RebuildCommandsForSiegeWorkshop()
+    {
+        ClearCommandGrid();
+        if (commandGridContainer == null) return;
+
+        CreateGridButton("Train Siege Ram\n(60F, 100W, 80G, 3P)", "🏰", () =>
+        {
+            if (activeSiegeWorkshop == null) activeSiegeWorkshop = FindAnyObjectByType<SiegeWorkshop>();
+            if (activeSiegeWorkshop != null)
+            {
+                bool trained = activeSiegeWorkshop.TrainSiegeEngine();
+                if (unitStatusText != null)
+                {
+                    unitStatusText.text = trained ? "🏰 Training Battering Ram (3 Pop, 3x vs Buildings)..." : "❌ Cannot train Siege Engine (Needs 60F, 100W, 80G & 3 Pop)!";
+                }
+                Debug.Log($"[AoE HUD] Train Siege Engine: {(trained ? "Success" : "Failed")}");
                 UpdateResourceRibbon();
             }
         });
@@ -355,6 +377,11 @@ public class AoEHUDManager : MonoBehaviour
                 {
                     activeStable = st;
                     RebuildCommandsForStable();
+                }
+                else if (b is SiegeWorkshop sw)
+                {
+                    activeSiegeWorkshop = sw;
+                    RebuildCommandsForSiegeWorkshop();
                 }
                 else
                 {
