@@ -106,8 +106,8 @@ public class GameActionValidator : MonoBehaviour
         { "Spearman",     new UnitDefinition(60, 0,   20, 1, "Barracks",      1) },
         { "Archer",       new UnitDefinition(40, 0,   40, 1, "ArcheryRange",  1) },
         { "Cavalry",      new UnitDefinition(70, 0,   50, 2, "Stable",        2) },
-        { "Siege",        new UnitDefinition(60, 100, 80, 3, "SiegeWorkshop", 3) },
-        { "NumericAdept", new UnitDefinition(50, 0,   60, 2, "Academy",       2) }
+        { "Siege",        new UnitDefinition(60, 100, 80, 3, "SiegeWorkshop", 2) },
+        { "NumericAdept", new UnitDefinition(50, 0,   60, 2, "Observatory",   1) }
     };
 
     public static readonly Dictionary<string, BuildingDefinition> BuildingDefinitions = new Dictionary<string, BuildingDefinition>
@@ -116,20 +116,20 @@ public class GameActionValidator : MonoBehaviour
         { "Barracks",      new BuildingDefinition(0, 150, 0,   1) },
         { "ArcheryRange",  new BuildingDefinition(0, 150, 0,   1) },
         { "Stable",        new BuildingDefinition(0, 180, 60,  2) },
-        { "SiegeWorkshop", new BuildingDefinition(0, 220, 100, 3) },
-        { "Observatory",   new BuildingDefinition(0, 120, 60,  2) },
-        { "Academy",       new BuildingDefinition(0, 150, 50,  2) }
+        { "SiegeWorkshop", new BuildingDefinition(0, 220, 100, 2) },
+        { "Observatory",   new BuildingDefinition(0, 120, 60,  1) },
+        { "Academy",       new BuildingDefinition(0, 150, 50,  1) }
     };
 
     public static readonly Dictionary<string, int> OperationEssenceCosts = new Dictionary<string, int>
     {
-        { "ADD", 15 },
-        { "SUBTRACT", 20 },
-        { "MULTIPLY", 35 },
-        { "DIVIDE", 40 },
-        { "POWER", 50 },
-        { "DERIVATIVE", 30 },
-        { "MEASURE", 10 }
+        { "ADD", 10 },
+        { "SUBTRACT", 15 },
+        { "MULTIPLY", 25 },
+        { "DIVIDE", 25 },
+        { "POWER", 40 },
+        { "DERIVATIVE", 60 },
+        { "MEASURE", 5 }
     };
 
     /// <summary>

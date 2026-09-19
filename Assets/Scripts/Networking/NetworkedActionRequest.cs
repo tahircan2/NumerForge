@@ -71,6 +71,9 @@ public class NetworkedActionRequest : MonoBehaviour
                 if (b is TownCenter tc) return tc.TrainWorker();
                 if (b is Barracks bk) return bk.TrainSpearman();
                 if (b is ArcheryRange ar) return ar.TrainArcher();
+                if (b is Stable st) return st.TrainCavalry();
+                if (b is SiegeWorkshop sw) return sw.TrainSiege();
+                if (b is Observatory ob) return ob.TrainNumericAdept();
             }
         }
         return false;

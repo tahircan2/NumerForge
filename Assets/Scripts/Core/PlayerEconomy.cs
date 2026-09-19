@@ -121,6 +121,21 @@ public class PlayerEconomy : MonoBehaviour
         OnResourcesChanged?.Invoke();
     }
 
+    public bool CanAffordEssence(int amount, string teamId = null)
+    {
+        TeamEconomyData eco = GetEconomy(teamId);
+        return eco.numberEssence >= amount;
+    }
+
+    public bool DeductEssence(int amount, string teamId = null)
+    {
+        if (!CanAffordEssence(amount, teamId)) return false;
+        TeamEconomyData eco = GetEconomy(teamId);
+        eco.numberEssence -= amount;
+        OnResourcesChanged?.Invoke();
+        return true;
+    }
+
     public bool UpgradeToAge2(string teamId = null)
     {
         TeamEconomyData eco = GetEconomy(teamId);

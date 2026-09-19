@@ -96,8 +96,8 @@ public static class VisibilityService
                 unitType      = u.unitType.ToString(),
                 hp            = u.currentHealth,
                 maxHp         = u.maxHealth,
-                valueRevealed = false,                      // revealed only via MEASURE/combat (Section 26)
-                value         = 0,                          // not exposed unless valueRevealed
+                valueRevealed = u.isValueRevealed,          // revealed via MEASURE or combat (Section 26)
+                value         = u.isValueRevealed ? u.unitValue : 0, // not exposed unless valueRevealed
                 zone          = GetZoneName(u.transform.position) // zone only, no exact grid
             });
         }

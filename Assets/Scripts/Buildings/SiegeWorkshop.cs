@@ -23,6 +23,8 @@ public class SiegeWorkshop : Building
         return QueueUnit(UnitType.Siege, siegeCost, 9.0f, popCost: 3); // 3 Population
     }
 
+    public bool TrainSiege() => TrainSiegeEngine();
+
     protected override void SpawnUnit(UnitType type)
     {
         Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.forward * 2.8f;

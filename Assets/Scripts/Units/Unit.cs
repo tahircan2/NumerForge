@@ -24,6 +24,20 @@ public class Unit : MonoBehaviour
     public CounterType counterType = CounterType.None;
     [Range(0, 10)] public int unitValue = 5; // Section 27: integer [0-10]
     public float arithmeticValue => (float)unitValue;
+    public bool isValueRevealed = false; // Section 26: hidden by default for enemies until MEASURE or combat
+    public event Action<Unit> OnValueChanged;
+
+    public void ModifyValue(int delta)
+    {
+        unitValue = Mathf.Clamp(unitValue + delta, 0, 10);
+        OnValueChanged?.Invoke(this);
+    }
+
+    public void SetValue(int newValue)
+    {
+        unitValue = Mathf.Clamp(newValue, 0, 10);
+        OnValueChanged?.Invoke(this);
+    }
 
     [Header("Runtime State")]
     public UnitState state = UnitState.Idle;

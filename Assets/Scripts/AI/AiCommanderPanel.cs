@@ -328,10 +328,20 @@ public class AiCommanderPanel : MonoBehaviour
                     BuildingType bType = BuildingType.TownCenter;
                     if (action.unitType == "Spearman") bType = BuildingType.Barracks;
                     else if (action.unitType == "Archer") bType = BuildingType.ArcheryRange;
-                    if (NetworkedActionRequest.Instance != null)
+                    else if (action.unitType == "Cavalry") bType = BuildingType.Stable;
+                    else if (action.unitType == "Siege") bType = BuildingType.SiegeWorkshop;
+                    else if (action.unitType == "NumericAdept") bType = BuildingType.Observatory;
+                    else if (action.unitType == "Worker") bType = BuildingType.TownCenter;
+
+                    int trainCount = Mathf.Max(1, action.count);
+                    for (int i = 0; i < trainCount; i++)
                     {
-                        NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(_currentPlayerId, bType);
+                        if (NetworkedActionRequest.Instance != null)
+                        {
+                            NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(_currentPlayerId, bType);
+                        }
                     }
+                    Debug.Log($"[AiCommander Execute] 🛡️ TRAIN_UNIT: {trainCount}x {action.unitType} queued at {bType}.");
                     break;
 
                 case "MOVE_GROUP":
@@ -342,22 +352,165 @@ public class AiCommanderPanel : MonoBehaviour
                         {
                             NetworkedActionRequest.Instance.RequestMoveAuthoritative(_currentPlayerId, uid, targetPos);
                         }
+                        Debug.Log($"[AiCommander Execute] 🚩 MOVE_GROUP: {action.unitIds.Count} units dispatched to ({action.targetTile.x}, {action.targetTile.y}).");
                     }
                     break;
 
                 case "BUILD":
-                    Debug.Log($"[AiCommander Execute] Authoritative build of '{action.buildingType}' at ({action.targetTile.x}, {action.targetTile.y})");
+                    if (!string.IsNullOrEmpty(action.buildingType) && Enum.TryParse<BuildingType>(action.buildingType, out var buildType))
+                    {
+                        Vector3 buildPos = new Vector3(action.targetTile.x, 0, action.targetTile.y);
+                        WorkerUnit[] workers = FindObjectsByType<WorkerUnit>();
+                        WorkerUnit assignedWorker = null;
+                        float shortestDist = float.MaxValue;
+                        foreach (var w in workers)
+                        {
+                            if (w != null && w.teamId == _currentPlayerId && !w.IsDead)
+                            {
+                                float d = Vector3.Distance(w.transform.position, buildPos);
+                                if (w.state == UnitState.Idle && !w.isConstructing && d < shortestDist)
+                                {
+                                    assignedWorker = w;
+                                    shortestDist = d;
+                                }
+                                else if (assignedWorker == null)
+                                {
+                                    assignedWorker = w;
+                                }
+                            }
+                        }
+
+                        if (assignedWorker != null)
+                        {
+                            bool dispatched = assignedWorker.CommandBuildBuilding(buildType, buildPos);
+                            if (dispatched)
+                            {
+                                Debug.Log($"[AiCommander Execute] 🏗️ BUILD: Dispatched Worker {assignedWorker.unitId} to construct {buildType} at {buildPos}.");
+                            }
+                            else
+                            {
+                                Debug.LogWarning($"[AiCommander Execute FAIL] Could not dispatch worker to build {buildType} at {buildPos}.");
+                            }
+                        }
+                        else
+                        {
+                            Debug.LogWarning($"[AiCommander Execute FAIL] No available Worker found for player {_currentPlayerId} to build {buildType}!");
+                        }
+                    }
                     break;
 
                 case "CAST_OPERATION":
-                    Debug.Log($"[AiCommander Execute] Authoritative cast operation '{action.operationType}' on target '{action.targetUnitId}'");
+                    string op = action.operationType ?? "";
+                    int essenceCost = 10;
+                    if (GameActionValidator.OperationEssenceCosts.TryGetValue(op, out int ec))
+                        essenceCost = ec;
+
+                    if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.DeductEssence(essenceCost, _currentPlayerId))
+                    {
+                        Unit targetUnit = null;
+                        Unit[] allUnits = FindObjectsByType<Unit>();
+                        foreach (var u in allUnits)
+                        {
+                            if (u != null && u.unitId == action.targetUnitId)
+                            {
+                                targetUnit = u;
+                                break;
+                            }
+                        }
+
+                        if (targetUnit != null && !targetUnit.IsDead)
+                        {
+                            int prevVal = targetUnit.unitValue;
+                            int opVal = action.operationValue;
+
+                            switch (op)
+                            {
+                                case "ADD":
+                                    targetUnit.ModifyValue(opVal);
+                                    break;
+                                case "SUBTRACT":
+                                    targetUnit.ModifyValue(-opVal);
+                                    break;
+                                case "MULTIPLY":
+                                    targetUnit.SetValue(targetUnit.unitValue * opVal);
+                                    break;
+                                case "DIVIDE":
+                                    targetUnit.SetValue(targetUnit.unitValue / Mathf.Max(1, opVal));
+                                    break;
+                                case "POWER":
+                                    targetUnit.SetValue(targetUnit.unitValue * targetUnit.unitValue);
+                                    break;
+                                case "DERIVATIVE":
+                                    targetUnit.SetValue(0);
+                                    break;
+                                case "MEASURE":
+                                    targetUnit.isValueRevealed = true;
+                                    break;
+                            }
+
+                            SpawnSpellEffect(targetUnit.transform.position, op);
+                            Debug.Log($"[AiCommander Execute] 🔮 CAST_OPERATION: {op} on {targetUnit.unitType} ({targetUnit.teamId}). Value changed from {prevVal} -> {targetUnit.unitValue}. Cost: {essenceCost} Essence.");
+                        }
+                        else
+                        {
+                            Debug.LogWarning($"[AiCommander Execute FAIL] Target unit '{action.targetUnitId}' not found or already dead!");
+                        }
+                    }
+                    else
+                    {
+                        Debug.LogWarning($"[AiCommander Execute FAIL] Insufficient Number Essence for {op} (Requires {essenceCost})!");
+                    }
                     break;
 
                 case "RESEARCH":
-                    Debug.Log($"[AiCommander Execute] Authoritative research '{action.technologyId}'");
+                    string tech = action.technologyId ?? "";
+                    bool techSuccess = false;
+                    if (PlayerEconomy.Instance != null)
+                    {
+                        if (tech == "Age_II" || tech == "tech_age_2" || tech == "Age2")
+                            techSuccess = PlayerEconomy.Instance.UpgradeToAge2(_currentPlayerId);
+                        else if (tech == "Age_III" || tech == "tech_age_3" || tech == "Age3")
+                            techSuccess = PlayerEconomy.Instance.UpgradeToAge3(_currentPlayerId);
+                        else if (tech == "tech_forging" || tech == "Forging")
+                            techSuccess = PlayerEconomy.Instance.ResearchForging(_currentPlayerId);
+                        else if (tech == "tech_scale_armor" || tech == "ScaleArmor")
+                            techSuccess = PlayerEconomy.Instance.ResearchScaleArmor(_currentPlayerId);
+                        else if (tech == "tech_ballistics" || tech == "Ballistics")
+                            techSuccess = PlayerEconomy.Instance.ResearchBallistics(_currentPlayerId);
+                        else if (tech == "tech_wheelbarrow" || tech == "Wheelbarrow")
+                            techSuccess = PlayerEconomy.Instance.ResearchWheelbarrow(_currentPlayerId);
+                    }
+                    Debug.Log($"[AiCommander Execute] 🔬 RESEARCH: Tech '{tech}' result: {(techSuccess ? "SUCCESS" : "FAILED")}");
                     break;
             }
         }
+    }
+
+    private void SpawnSpellEffect(Vector3 pos, string op)
+    {
+        GameObject fx = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        fx.name = $"SpellFX_{op}";
+        fx.transform.position = pos + Vector3.up * 1.5f;
+        fx.transform.localScale = Vector3.one * 0.8f;
+
+        Collider c = fx.GetComponent<Collider>();
+        if (c != null) Destroy(c);
+
+        Renderer r = fx.GetComponent<Renderer>();
+        if (r != null)
+        {
+            Shader shader = Shader.Find("Standard");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
+            if (shader == null) shader = Shader.Find("Unlit/Color");
+            Material mat = new Material(shader);
+            Color spellColor = (op == "ADD" || op == "MULTIPLY" || op == "POWER")
+                ? new Color(0.1f, 0.9f, 0.95f, 0.8f) // Cyan for friendly buffs
+                : new Color(0.85f, 0.2f, 0.85f, 0.8f); // Purple/magenta for debuffs/resets
+            mat.color = spellColor;
+            r.material = mat;
+        }
+
+        Destroy(fx, 0.6f);
     }
 
     // ── Logging ───────────────────────────────────────────────────────────

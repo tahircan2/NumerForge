@@ -4,7 +4,11 @@ using System.Linq;
 
 /// <summary>
 /// Overhead billboard health bar and Arithmetic Value badge for units and buildings.
-/// Age of Empires aesthetic: clean, responsive, billboarded to main camera.
+/// Master Spec Section 26, 27, 28:
+/// - Military units always display 3D World-Space Value badge: [V: 2], [V: 4], etc.
+/// - Workers and Buildings have no Value badge.
+/// - Enemy unit Value is hidden ([V: ?]) until revealed by MEASURE operation or direct combat.
+/// - Billboarded to main camera.
 /// </summary>
 public class WorldHealthBar : MonoBehaviour
 {
@@ -15,8 +19,12 @@ public class WorldHealthBar : MonoBehaviour
     private GameObject canvasObj;
     private Slider healthSlider;
     private Image fillImage;
+    private CanvasGroup healthCanvasGroup;
+
+    // Value Badge UI components
+    private GameObject valueBadgeObj;
     private Text valueText;
-    private CanvasGroup canvasGroup;
+    private Image valueBadgeBg;
 
     private float lastHealth;
     private float maxHealth = 100f;
@@ -28,7 +36,7 @@ public class WorldHealthBar : MonoBehaviour
         targetUnit = unit;
         maxHealth = unit.maxHealth;
         lastHealth = unit.currentHealth;
-        SetupCanvas(unit.transform, 2.2f);
+        SetupCanvas(unit.transform, 2.3f);
     }
 
     public void Initialize(Building building)
@@ -36,7 +44,7 @@ public class WorldHealthBar : MonoBehaviour
         targetBuilding = building;
         maxHealth = building.maxHealth;
         lastHealth = building.currentHealth;
-        SetupCanvas(building.transform, 3.5f);
+        SetupCanvas(building.transform, 3.6f);
     }
 
     private void SetupCanvas(Transform parent, float heightOffset)
@@ -51,15 +59,22 @@ public class WorldHealthBar : MonoBehaviour
         Canvas canvas = canvasObj.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.WorldSpace;
 
-        canvasGroup = canvasObj.AddComponent<CanvasGroup>();
-        canvasGroup.alpha = 0f; // Hidden until damaged or selected
-
         RectTransform canvasRT = canvasObj.GetComponent<RectTransform>();
-        canvasRT.sizeDelta = new Vector2(120, 24);
+        canvasRT.sizeDelta = new Vector2(120, 36);
+
+        // 1. Health Bar Container & CanvasGroup (Auto-fades when full health, shows on damage or selection)
+        GameObject healthContainer = new GameObject("HealthBar_Container");
+        healthContainer.transform.SetParent(canvasObj.transform, false);
+        RectTransform hcRT = healthContainer.AddComponent<RectTransform>();
+        hcRT.anchoredPosition = new Vector2(0, -4);
+        hcRT.sizeDelta = new Vector2(104, 12);
+
+        healthCanvasGroup = healthContainer.AddComponent<CanvasGroup>();
+        healthCanvasGroup.alpha = 0f;
 
         // Background bar (Dark border)
         GameObject bgObj = new GameObject("Bar_BG");
-        bgObj.transform.SetParent(canvasObj.transform, false);
+        bgObj.transform.SetParent(healthContainer.transform, false);
         RectTransform bgRT = bgObj.AddComponent<RectTransform>();
         bgRT.sizeDelta = new Vector2(104, 12);
         Image bgImg = bgObj.AddComponent<Image>();
@@ -89,20 +104,35 @@ public class WorldHealthBar : MonoBehaviour
         healthSlider.maxValue = maxHealth;
         healthSlider.value = lastHealth;
 
-        // Value text badge (Arithmetic Value)
-        GameObject textObj = new GameObject("ValueBadge_Text");
-        textObj.transform.SetParent(canvasObj.transform, false);
+        // 2. Value Badge (Master Spec Section 26 & 27: Distinct badge for military units)
+        valueBadgeObj = new GameObject("ValueBadge");
+        valueBadgeObj.transform.SetParent(canvasObj.transform, false);
+        RectTransform badgeRT = valueBadgeObj.AddComponent<RectTransform>();
+        badgeRT.anchoredPosition = new Vector2(0, 11);
+        badgeRT.sizeDelta = new Vector2(56, 16);
+
+        valueBadgeBg = valueBadgeObj.AddComponent<Image>();
+        valueBadgeBg.color = new Color(0.06f, 0.08f, 0.12f, 0.88f);
+
+        GameObject textObj = new GameObject("ValueText");
+        textObj.transform.SetParent(valueBadgeObj.transform, false);
         RectTransform textRT = textObj.AddComponent<RectTransform>();
-        textRT.anchoredPosition = new Vector2(0, 14);
-        textRT.sizeDelta = new Vector2(100, 16);
+        textRT.anchorMin = Vector2.zero;
+        textRT.anchorMax = Vector2.one;
+        textRT.sizeDelta = Vector2.zero;
 
         valueText = textObj.AddComponent<Text>();
         valueText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         if (valueText.font == null) valueText.font = Font.CreateDynamicFontFromOSFont("Arial", 11);
         valueText.fontSize = 11;
+        valueText.fontStyle = FontStyle.Bold;
         valueText.alignment = TextAnchor.MiddleCenter;
-        valueText.color = new Color(1f, 0.9f, 0.5f); // Subtle gold
-        valueText.text = "V: 1.0";
+        valueText.color = new Color(1f, 0.88f, 0.25f);
+        valueText.text = "[V: 2]";
+
+        // Only military units possess an Arithmetic Value badge
+        bool isMilitary = (targetUnit != null && !(targetUnit is WorkerUnit));
+        valueBadgeObj.SetActive(isMilitary);
     }
 
     private void LateUpdate()
@@ -119,18 +149,58 @@ public class WorldHealthBar : MonoBehaviour
         }
 
         float currentHealth = 0f;
-        float arithmeticValue = 1f;
 
         if (targetUnit != null)
         {
             currentHealth = targetUnit.currentHealth;
-            arithmeticValue = targetUnit.arithmeticValue;
             isSelected = SelectionManager.Instance != null && SelectionManager.Instance.SelectedUnits.Contains(targetUnit);
             if (targetUnit.IsDead)
             {
                 Destroy(canvasObj);
                 Destroy(this);
                 return;
+            }
+
+            // Fog-of-War Visibility Check for enemy units
+            bool isFriendly = (targetUnit.teamId == "Player1");
+            if (!isFriendly && FogOfWarManager.Instance != null)
+            {
+                bool inFog = !FogOfWarManager.Instance.IsTileVisible("Player1", targetUnit.transform.position);
+                if (canvasObj.activeSelf == inFog)
+                {
+                    canvasObj.SetActive(!inFog);
+                }
+                if (inFog) return;
+            }
+
+            // Update Value Badge (Military only)
+            bool isMilitary = !(targetUnit is WorkerUnit);
+            if (valueBadgeObj != null)
+            {
+                if (valueBadgeObj.activeSelf != isMilitary) valueBadgeObj.SetActive(isMilitary);
+
+                if (isMilitary && valueText != null)
+                {
+                    if (isFriendly)
+                    {
+                        valueText.text = $"[V: {targetUnit.unitValue}]";
+                        valueText.color = new Color(1f, 0.88f, 0.25f); // Golden yellow
+                    }
+                    else
+                    {
+                        // Section 26: Value is hidden unless revealed by MEASURE or combat
+                        if (targetUnit.isValueRevealed)
+                        {
+                            valueText.text = $"[V: {targetUnit.unitValue}]";
+                            valueText.color = new Color(1f, 0.4f, 0.3f); // Threat orange-red
+                        }
+                        else
+                        {
+                            valueText.text = "[V: ?]";
+                            valueText.color = new Color(0.9f, 0.75f, 0.35f); // Mystery question mark
+                        }
+                    }
+                }
             }
         }
         else if (targetBuilding != null)
@@ -142,6 +212,11 @@ public class WorldHealthBar : MonoBehaviour
                 Destroy(canvasObj);
                 Destroy(this);
                 return;
+            }
+
+            if (valueBadgeObj != null && valueBadgeObj.activeSelf)
+            {
+                valueBadgeObj.SetActive(false);
             }
         }
         else
@@ -156,6 +231,7 @@ public class WorldHealthBar : MonoBehaviour
             lastHealth = currentHealth;
         }
 
+        // Update Health Slider
         if (healthSlider != null)
         {
             healthSlider.value = currentHealth;
@@ -168,19 +244,14 @@ public class WorldHealthBar : MonoBehaviour
                 fillImage.color = Color.Lerp(new Color(0.85f, 0.15f, 0.15f), new Color(0.9f, 0.8f, 0.1f), ratio / 0.6f);
         }
 
-        if (valueText != null)
-        {
-            valueText.text = $"V: {arithmeticValue:F1}";
-        }
-
-        // Visibility handling: show if selected, damaged recently, or hovering
+        // Health bar visibility: show if selected, damaged recently, or wounded
         if (showTimer > 0f) showTimer -= Time.deltaTime;
-        bool shouldShow = isSelected || showTimer > 0f || (currentHealth < maxHealth);
+        bool shouldShowHealth = isSelected || showTimer > 0f || (currentHealth < maxHealth);
 
-        if (canvasGroup != null)
+        if (healthCanvasGroup != null)
         {
-            float targetAlpha = shouldShow ? 1f : 0f;
-            canvasGroup.alpha = Mathf.MoveTowards(canvasGroup.alpha, targetAlpha, Time.deltaTime * 6f);
+            float targetAlpha = shouldShowHealth ? 1f : 0f;
+            healthCanvasGroup.alpha = Mathf.MoveTowards(healthCanvasGroup.alpha, targetAlpha, Time.deltaTime * 6f);
         }
     }
 }

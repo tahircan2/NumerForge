@@ -3,12 +3,22 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.EventSystems;
 
+public enum FormationType
+{
+    Line,
+    Box,
+    None
+}
+
 public class SelectionManager : MonoBehaviour
 {
     public static SelectionManager Instance { get; private set; }
 
     public LayerMask clickableLayers = ~0;
     public string playerTeam = "Player1";
+
+    [Header("Formations (Master Spec Section 22)")]
+    public FormationType currentFormation = FormationType.Line;
 
     private List<Unit> selectedUnits = new List<Unit>();
     public IReadOnlyList<Unit> SelectedUnits => selectedUnits;
@@ -324,21 +334,74 @@ public class SelectionManager : MonoBehaviour
                     }
                 }
 
-                // Otherwise move to ground position
+                // Otherwise move to ground position in formation (Section 22)
                 Vector3 targetPos = hit.point;
+                Vector3 groupCenter = Vector3.zero;
+                int activeCount = 0;
                 foreach (var u in selectedUnits)
                 {
+                    if (u != null && !u.IsDead)
+                    {
+                        groupCenter += u.transform.position;
+                        activeCount++;
+                    }
+                }
+                if (activeCount > 0) groupCenter /= activeCount;
+                Vector3 moveDir = (targetPos - groupCenter);
+                moveDir.y = 0;
+                if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
+                else moveDir = Vector3.forward;
+
+                for (int i = 0; i < selectedUnits.Count; i++)
+                {
+                    var u = selectedUnits[i];
+                    if (u == null || u.IsDead) continue;
+
+                    Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, currentFormation, moveDir);
+                    Vector3 unitTargetPos = targetPos + formationOffset;
+
                     if (u is WorkerUnit worker)
                     {
-                        worker.PlayerMoveCommand(targetPos);
+                        worker.PlayerMoveCommand(unitTargetPos);
                     }
-                    else if (u != null)
+                    else
                     {
-                        u.MoveTo(targetPos);
+                        u.MoveTo(unitTargetPos);
                     }
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Master Spec Section 22: Formation Offset Calculations (LineFormation & BoxFormation)
+    /// </summary>
+    public static Vector3 GetFormationOffset(int index, int totalCount, FormationType formation, Vector3 moveDirection)
+    {
+        if (totalCount <= 1 || formation == FormationType.None)
+            return Vector3.zero;
+
+        float spacing = 1.6f; // 1.6m interval per unit
+        Vector3 fwd = moveDirection != Vector3.zero ? moveDirection.normalized : Vector3.forward;
+        Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
+
+        if (formation == FormationType.Line)
+        {
+            float offset = (index - (totalCount - 1) * 0.5f) * spacing;
+            return right * offset;
+        }
+        else if (formation == FormationType.Box)
+        {
+            int cols = Mathf.CeilToInt(Mathf.Sqrt(totalCount));
+            int c = index % cols;
+            int r = index / cols;
+
+            float xOff = (c - (cols - 1) * 0.5f) * spacing;
+            float zOff = -(r * spacing);
+            return right * xOff + fwd * zOff;
+        }
+
+        return Vector3.zero;
     }
 
     public void DeselectAll()

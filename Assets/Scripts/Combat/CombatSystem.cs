@@ -43,6 +43,10 @@ public static class CombatSystem
         float rawDamage = attacker.attackDamage * counterMult * valueMult;
         int netDamage = Mathf.Max(1, Mathf.RoundToInt(rawDamage - defender.armor));
 
+        // Section 26: Direct combat reveals enemy unit value
+        attacker.isValueRevealed = true;
+        defender.isValueRevealed = true;
+
         defender.TakeDamage(netDamage);
         Debug.Log($"[Combat] ⚔️ {attacker.unitType} ({attacker.teamId}, V:{attacker.unitValue}) attacked {defender.unitType} ({defender.teamId}, V:{defender.unitValue}) for {netDamage} dmg (Counter: {counterMult:F2}x, ValueMult: {valueMult:F2}x, Target HP: {defender.currentHealth}/{defender.maxHealth})");
     }

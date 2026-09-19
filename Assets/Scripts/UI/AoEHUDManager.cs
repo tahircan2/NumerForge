@@ -1050,6 +1050,25 @@ public class AoEHUDManager : MonoBehaviour
             });
         }
 
+        // Master Spec Section 22: Formation Commands
+        CreateGridButton("Line Formation\n(Sıra Düzeni)", "➖", () =>
+        {
+            if (SelectionManager.Instance != null)
+            {
+                SelectionManager.Instance.currentFormation = FormationType.Line;
+                ShowStatusMessage("🎖️ Formation: Line (Sıra Düzeni - 1.6m)");
+            }
+        });
+
+        CreateGridButton("Box Formation\n(Kutu Düzeni)", "🔲", () =>
+        {
+            if (SelectionManager.Instance != null)
+            {
+                SelectionManager.Instance.currentFormation = FormationType.Box;
+                ShowStatusMessage("🎖️ Formation: Box (Kutu Düzeni)");
+            }
+        });
+
         CreateGridButton("Stop All\n(Dur)", "⏹️", () =>
         {
             foreach (var u in units) if (u != null) u.Stop();

@@ -245,8 +245,8 @@ public class BuildingPlacementManager : MonoBehaviour
             case BuildingType.ArcheryRange:  return 1;
             case BuildingType.Stable:        return 2;
             case BuildingType.SiegeWorkshop: return 2;
-            case BuildingType.Observatory:   return 2;
-            case BuildingType.Academy:       return 2;
+            case BuildingType.Observatory:   return 1;
+            case BuildingType.Academy:       return 1;
             default: return 1;
         }
     }
