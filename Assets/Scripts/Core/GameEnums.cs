@@ -8,6 +8,16 @@ public enum ResourceType
     NumberEssence
 }
 
+public enum TerrainType
+{
+    Plain,
+    Forest,
+    GoldMine,
+    Farmland,
+    Water,
+    RoughTerrain
+}
+
 public enum UnitType
 {
     Worker,

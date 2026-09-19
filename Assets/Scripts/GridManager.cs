@@ -52,7 +52,29 @@ public class GridManager : MonoBehaviour
             }
         }
 
-        // 2. Mark Buildings as unwalkable with agent clearance buffer (rounded box)
+        // 2. Classify terrain around resource clusters (Section 19: Farmland, Forest, GoldMine)
+        ResourceNode[] resources = FindObjectsByType<ResourceNode>();
+        foreach (var r in resources)
+        {
+            if (r == null) continue;
+            TerrainType tType = r.resourceType switch
+            {
+                ResourceType.Food => TerrainType.Farmland,
+                ResourceType.Wood => TerrainType.Forest,
+                ResourceType.Gold => TerrainType.GoldMine,
+                _ => TerrainType.Plain
+            };
+            float costMult = r.resourceType switch
+            {
+                ResourceType.Food => 1.1f,  // Soft cultivated farmland soil
+                ResourceType.Wood => 1.25f, // Forest undergrowth
+                ResourceType.Gold => 1.2f,  // Rocky mine terrain
+                _ => 1.0f
+            };
+            SetTerrainTypeInRadius(r.transform.position, 3.5f, tType, costMult);
+        }
+
+        // 3. Mark Buildings as unwalkable with agent clearance buffer (rounded box)
         Building[] buildings = FindObjectsByType<Building>();
         foreach (var b in buildings)
         {
@@ -62,8 +84,7 @@ public class GridManager : MonoBehaviour
             MarkBoxWithClearanceUnwalkable(center, halfSize, 0.6f);
         }
 
-        // 3. Mark Resource Nodes as unwalkable with agent clearance buffer (0.65m)
-        ResourceNode[] resources = FindObjectsByType<ResourceNode>();
+        // 4. Mark Resource Nodes as unwalkable with agent clearance buffer (0.65m)
         foreach (var r in resources)
         {
             if (r == null || r.IsDepleted) continue;
@@ -230,6 +251,31 @@ public class GridManager : MonoBehaviour
         }
 
         return neighbors;
+    }
+
+    public void SetTerrainTypeInRadius(Vector3 center, float radius, TerrainType type, float costMultiplier)
+    {
+        int radTiles = Mathf.CeilToInt(radius / nodeDiameter);
+        Node centerNode = NodeFromWorldPoint(center);
+        if (centerNode == null) return;
+
+        for (int x = -radTiles; x <= radTiles; x++)
+        {
+            for (int y = -radTiles; y <= radTiles; y++)
+            {
+                int nx = centerNode.gridX + x;
+                int ny = centerNode.gridY + y;
+                if (nx >= 0 && nx < gridSizeX && ny >= 0 && ny < gridSizeY)
+                {
+                    float dist = Vector3.Distance(grid[nx, ny].worldPosition, center);
+                    if (dist <= radius)
+                    {
+                        grid[nx, ny].terrainType = type;
+                        grid[nx, ny].movementCostMultiplier = costMultiplier;
+                    }
+                }
+            }
+        }
     }
 
     private void OnDrawGizmos()

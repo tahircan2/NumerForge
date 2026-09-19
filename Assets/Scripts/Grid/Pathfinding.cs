@@ -101,7 +101,8 @@ public class Pathfinding : MonoBehaviour
             {
                 if (!neighbor.isWalkable || closedSet.Contains(neighbor)) continue;
 
-                int tentativeG = currentG + GetDistance(currentNode, neighbor);
+                int moveCost = Mathf.RoundToInt(GetDistance(currentNode, neighbor) * neighbor.movementCostMultiplier);
+                int tentativeG = currentG + moveCost;
                 int neighborG = gScore.ContainsKey(neighbor) ? gScore[neighbor] : int.MaxValue;
 
                 if (tentativeG < neighborG)
