@@ -23,6 +23,13 @@ public class GridManager : MonoBehaviour
         }
         Instance = this;
 
+        // Guarantee battlefield centering at world origin (0, 0, 0)
+        transform.position = Vector3.zero;
+        transform.rotation = Quaternion.identity;
+        gridSizeX = 40;
+        gridSizeY = 40;
+        nodeRadius = 0.5f;
+
         nodeDiameter = nodeRadius * 2f;
         CreateGrid();
     }

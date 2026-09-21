@@ -12,13 +12,13 @@ public class RTSCameraController : MonoBehaviour
     public bool enableEdgeScroll = false; // Disabled by default per user request
 
     [Header("Zoom")]
-    public float zoomSpeed = 45f; // Tripled per user request
+    public float zoomSpeed = 45f;
     public float minHeight = 8f;
-    public float maxHeight = 28f;
+    public float maxHeight = 26f;
 
     [Header("Bounds Clamp")]
     public Vector2 minBounds = new Vector2(-22f, -28f);
-    public Vector2 maxBounds = new Vector2(22f, 16f);
+    public Vector2 maxBounds = new Vector2(22f, 18f);
 
     private Camera cam;
     private Plane groundPlane = new Plane(Vector3.up, Vector3.zero);

@@ -78,7 +78,10 @@ public class WorldHealthBar : MonoBehaviour
         RectTransform bgRT = bgObj.AddComponent<RectTransform>();
         bgRT.sizeDelta = new Vector2(104, 12);
         Image bgImg = bgObj.AddComponent<Image>();
-        bgImg.color = new Color(0.05f, 0.05f, 0.08f, 0.9f);
+        bgImg.color = new Color(0.05f, 0.05f, 0.08f, 0.95f);
+        Outline bgOut = bgObj.AddComponent<Outline>();
+        bgOut.effectColor = new Color(0f, 0f, 0f, 0.95f);
+        bgOut.effectDistance = new Vector2(1f, -1f);
 
         // Fill area
         GameObject fillAreaObj = new GameObject("FillArea");
@@ -109,10 +112,13 @@ public class WorldHealthBar : MonoBehaviour
         valueBadgeObj.transform.SetParent(canvasObj.transform, false);
         RectTransform badgeRT = valueBadgeObj.AddComponent<RectTransform>();
         badgeRT.anchoredPosition = new Vector2(0, 11);
-        badgeRT.sizeDelta = new Vector2(56, 16);
+        badgeRT.sizeDelta = new Vector2(58, 16);
 
         valueBadgeBg = valueBadgeObj.AddComponent<Image>();
-        valueBadgeBg.color = new Color(0.06f, 0.08f, 0.12f, 0.88f);
+        valueBadgeBg.color = new Color(0.06f, 0.08f, 0.12f, 0.95f);
+        Outline vOut = valueBadgeObj.AddComponent<Outline>();
+        vOut.effectColor = new Color(0.85f, 0.72f, 0.35f, 0.95f);
+        vOut.effectDistance = new Vector2(1f, -1f);
 
         GameObject textObj = new GameObject("ValueText");
         textObj.transform.SetParent(valueBadgeObj.transform, false);
@@ -123,12 +129,16 @@ public class WorldHealthBar : MonoBehaviour
 
         valueText = textObj.AddComponent<Text>();
         valueText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (valueText.font == null) valueText.font = Font.CreateDynamicFontFromOSFont("Arial", 11);
-        valueText.fontSize = 11;
+        if (valueText.font == null) valueText.font = Font.CreateDynamicFontFromOSFont("Arial", 12);
+        valueText.fontSize = 12;
         valueText.fontStyle = FontStyle.Bold;
         valueText.alignment = TextAnchor.MiddleCenter;
         valueText.color = new Color(1f, 0.88f, 0.25f);
         valueText.text = "[V: 2]";
+
+        Outline tOut = textObj.AddComponent<Outline>();
+        tOut.effectColor = Color.black;
+        tOut.effectDistance = new Vector2(1f, -1f);
 
         // Only military units possess an Arithmetic Value badge
         bool isMilitary = (targetUnit != null && !(targetUnit is WorkerUnit));

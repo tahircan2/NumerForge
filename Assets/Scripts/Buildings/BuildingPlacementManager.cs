@@ -220,6 +220,16 @@ public class BuildingPlacementManager : MonoBehaviour
         WorkerUnit workerToUse = activeWorker;
         CancelPlacement();
 
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            NetworkedActionRequest.Instance?.RequestBuildAuthoritative(workerToUse.teamId, workerToUse.unitId, typeToBuild, position);
+            if (AoEHUDManager.Instance != null)
+            {
+                AoEHUDManager.Instance.ShowStatusMessage($"🏗️ {workerToUse.teamId} Worker dispatched to construct {typeToBuild} at ({position.x:F0}, {position.z:F0})!");
+            }
+            return;
+        }
+
         bool success = workerToUse.CommandBuildBuilding(typeToBuild, position);
         if (success && AoEHUDManager.Instance != null)
         {

@@ -185,6 +185,86 @@ public class WorldDecorator : MonoBehaviour
             tip.GetComponent<Renderer>().material = CreateColorMaterial(steelColor);
             Destroy(tip.GetComponent<Collider>());
         }
+        else if (unit.unitType == UnitType.Cavalry)
+        {
+            // Cavalry: Feudal Knight Lance & Team Shield
+            GameObject shield = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            shield.name = "Knight_Shield";
+            shield.transform.SetParent(decorRoot.transform, false);
+            shield.transform.localPosition = new Vector3(-0.45f, 0.55f, 0.1f);
+            shield.transform.localScale = new Vector3(0.08f, 0.65f, 0.38f);
+            shield.GetComponent<Renderer>().material = CreateColorMaterial(teamColor);
+            Destroy(shield.GetComponent<Collider>());
+
+            GameObject lance = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            lance.name = "Knight_Lance";
+            lance.transform.SetParent(decorRoot.transform, false);
+            lance.transform.localPosition = new Vector3(0.45f, 0.75f, 0.35f);
+            lance.transform.localScale = new Vector3(0.05f, 1.7f, 0.05f);
+            lance.transform.localRotation = Quaternion.Euler(25f, 0, 0);
+            lance.GetComponent<Renderer>().material = CreateColorMaterial(steelColor);
+            Destroy(lance.GetComponent<Collider>());
+
+            // Horse Steed Base under the rider
+            GameObject steed = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            steed.name = "Knight_Steed";
+            steed.transform.SetParent(decorRoot.transform, false);
+            steed.transform.localPosition = new Vector3(0, -0.45f, 0.1f);
+            steed.transform.localScale = new Vector3(0.6f, 0.5f, 1.2f);
+            steed.GetComponent<Renderer>().material = CreateColorMaterial(new Color(0.35f, 0.22f, 0.12f)); // Chestnut horse brown
+            Destroy(steed.GetComponent<Collider>());
+        }
+        else if (unit.unitType == UnitType.Archer)
+        {
+            // Archer: Longbow & Quiver
+            GameObject bow = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            bow.name = "Archer_Bow";
+            bow.transform.SetParent(decorRoot.transform, false);
+            bow.transform.localPosition = new Vector3(0.4f, 0.55f, 0.2f);
+            bow.transform.localScale = new Vector3(0.04f, 1.0f, 0.04f);
+            bow.transform.localRotation = Quaternion.Euler(20f, 0, -15f);
+            bow.GetComponent<Renderer>().material = CreateColorMaterial(woodColor);
+            Destroy(bow.GetComponent<Collider>());
+
+            GameObject quiver = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            quiver.name = "Archer_Quiver";
+            quiver.transform.SetParent(decorRoot.transform, false);
+            quiver.transform.localPosition = new Vector3(0f, 0.55f, -0.32f);
+            quiver.transform.localScale = new Vector3(0.12f, 0.55f, 0.12f);
+            quiver.transform.localRotation = Quaternion.Euler(-25f, 0, 0);
+            quiver.GetComponent<Renderer>().material = CreateColorMaterial(woodColor);
+            Destroy(quiver.GetComponent<Collider>());
+        }
+        else if (unit.unitType == UnitType.NumericAdept)
+        {
+            // Numeric Adept: Mystic Math Staff with Glowing Orb
+            GameObject staff = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            staff.name = "Adept_Staff";
+            staff.transform.SetParent(decorRoot.transform, false);
+            staff.transform.localPosition = new Vector3(0.4f, 0.7f, 0.2f);
+            staff.transform.localScale = new Vector3(0.04f, 1.5f, 0.04f);
+            staff.GetComponent<Renderer>().material = CreateColorMaterial(woodColor);
+            Destroy(staff.GetComponent<Collider>());
+
+            GameObject orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            orb.name = "Adept_Orb";
+            orb.transform.SetParent(staff.transform, false);
+            orb.transform.localPosition = new Vector3(0, 1.05f, 0);
+            orb.transform.localScale = new Vector3(3.0f, 0.25f, 3.0f);
+            orb.GetComponent<Renderer>().material = CreateColorMaterial(new Color(0.65f, 0.2f, 0.95f));
+            Destroy(orb.GetComponent<Collider>());
+        }
+        else if (unit.unitType == UnitType.Siege)
+        {
+            // Siege: Heavy Armored Carriage Frame
+            GameObject chassis = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            chassis.name = "Siege_Chassis";
+            chassis.transform.SetParent(decorRoot.transform, false);
+            chassis.transform.localPosition = new Vector3(0, -0.2f, 0);
+            chassis.transform.localScale = new Vector3(1.2f, 0.4f, 1.4f);
+            chassis.GetComponent<Renderer>().material = CreateColorMaterial(woodColor);
+            Destroy(chassis.GetComponent<Collider>());
+        }
         else if (unit.unitType == UnitType.Worker)
         {
             // Worker carries a pickaxe/basket
@@ -354,13 +434,22 @@ public class WorldDecorator : MonoBehaviour
 
     private Material CreateColorMaterial(Color col)
     {
-        Shader shader = Shader.Find("Standard");
-        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader == null) shader = Shader.Find("Unlit/Color");
-        if (shader == null) shader = Shader.Find("Sprites/Default");
-
-        Material mat = (shader != null) ? new Material(shader) : new Material(Shader.Find("Hidden/InternalErrorShader"));
+        Material baseMat = Resources.Load<Material>("DefaultOpaque");
+        Material mat;
+        if (baseMat != null)
+        {
+            mat = new Material(baseMat);
+        }
+        else
+        {
+            Shader shader = Shader.Find("Standard");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Unlit/Color");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
+            mat = (shader != null) ? new Material(shader) : new Material(Shader.Find("Hidden/InternalErrorShader"));
+        }
         mat.color = col;
+        mat.renderQueue = 2000; // Standard Opaque Geometry Queue
         return mat;
     }
 }

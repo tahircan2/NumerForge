@@ -15,6 +15,10 @@ public class ArcheryRange : Building
 
     public bool TrainArcher()
     {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority && NetworkedActionRequest.Instance != null)
+        {
+            return NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(teamId, BuildingType.ArcheryRange);
+        }
         ResourceCost cost = new ResourceCost(40, 0, 40); // 40 Food, 40 Gold (Master Spec 8.1 & units.json)
         return QueueUnit(UnitType.Archer, cost, 6.0f, popCost: 1);
     }

@@ -24,6 +24,7 @@ public class AoEHUDManager : MonoBehaviour
     public Text popText;
     public Text ageText;
     public Text weatherText;
+    public Text networkStatusText;
 
     [Header("Middle Selection Card Elements")]
     public Text selectionTitleText;
@@ -53,17 +54,26 @@ public class AoEHUDManager : MonoBehaviour
     {
         ClearCommandGrid();
         if (commandGridContainer == null) return;
+        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
 
         CreateGridButton("Forging (+2 ATK)\n(100F, 50G)", "⚔️", () =>
         {
+            if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.GetEconomy(localTeam).hasForging)
+            {
+                if (unitStatusText != null) unitStatusText.text = "ℹ️ Forging is already researched!";
+                return;
+            }
+
+            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                NetworkedActionRequest.Instance?.RequestResearchAuthoritative(localTeam, "Forging");
+                if (unitStatusText != null) unitStatusText.text = "⚔️ Requested Forging research (Host validating)...";
+                return;
+            }
+
             if (activeAcademy == null) activeAcademy = FindAnyObjectByType<Academy>();
             if (activeAcademy != null)
             {
-                if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.hasForging)
-                {
-                    if (unitStatusText != null) unitStatusText.text = "ℹ️ Forging is already researched!";
-                    return;
-                }
                 bool ok = activeAcademy.ResearchForging();
                 if (unitStatusText != null)
                 {
@@ -75,14 +85,22 @@ public class AoEHUDManager : MonoBehaviour
 
         CreateGridButton("Scale Armor (+2 Arm)\n(100F, 75G)", "🛡️", () =>
         {
+            if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.GetEconomy(localTeam).hasScaleArmor)
+            {
+                if (unitStatusText != null) unitStatusText.text = "ℹ️ Scale Armor is already researched!";
+                return;
+            }
+
+            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                NetworkedActionRequest.Instance?.RequestResearchAuthoritative(localTeam, "ScaleArmor");
+                if (unitStatusText != null) unitStatusText.text = "🛡️ Requested Scale Armor research (Host validating)...";
+                return;
+            }
+
             if (activeAcademy == null) activeAcademy = FindAnyObjectByType<Academy>();
             if (activeAcademy != null)
             {
-                if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.hasScaleArmor)
-                {
-                    if (unitStatusText != null) unitStatusText.text = "ℹ️ Scale Armor is already researched!";
-                    return;
-                }
                 bool ok = activeAcademy.ResearchScaleArmor();
                 if (unitStatusText != null)
                 {
@@ -94,14 +112,22 @@ public class AoEHUDManager : MonoBehaviour
 
         CreateGridButton("Ballistics (+1.5m Rng)\n(150W, 100G)", "🎯", () =>
         {
+            if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.GetEconomy(localTeam).hasBallistics)
+            {
+                if (unitStatusText != null) unitStatusText.text = "ℹ️ Ballistics is already researched!";
+                return;
+            }
+
+            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                NetworkedActionRequest.Instance?.RequestResearchAuthoritative(localTeam, "Ballistics");
+                if (unitStatusText != null) unitStatusText.text = "🎯 Requested Ballistics research (Host validating)...";
+                return;
+            }
+
             if (activeAcademy == null) activeAcademy = FindAnyObjectByType<Academy>();
             if (activeAcademy != null)
             {
-                if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.hasBallistics)
-                {
-                    if (unitStatusText != null) unitStatusText.text = "ℹ️ Ballistics is already researched!";
-                    return;
-                }
                 bool ok = activeAcademy.ResearchBallistics();
                 if (unitStatusText != null)
                 {
@@ -113,14 +139,22 @@ public class AoEHUDManager : MonoBehaviour
 
         CreateGridButton("Wheelbarrow (+20% Spd)\n(75F, 50W)", "🛒", () =>
         {
+            if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.GetEconomy(localTeam).hasWheelbarrow)
+            {
+                if (unitStatusText != null) unitStatusText.text = "ℹ️ Wheelbarrow is already researched!";
+                return;
+            }
+
+            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                NetworkedActionRequest.Instance?.RequestResearchAuthoritative(localTeam, "Wheelbarrow");
+                if (unitStatusText != null) unitStatusText.text = "🛒 Requested Wheelbarrow research (Host validating)...";
+                return;
+            }
+
             if (activeAcademy == null) activeAcademy = FindAnyObjectByType<Academy>();
             if (activeAcademy != null)
             {
-                if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.hasWheelbarrow)
-                {
-                    if (unitStatusText != null) unitStatusText.text = "ℹ️ Wheelbarrow is already researched!";
-                    return;
-                }
                 bool ok = activeAcademy.ResearchWheelbarrow();
                 if (unitStatusText != null)
                 {
@@ -135,9 +169,17 @@ public class AoEHUDManager : MonoBehaviour
     {
         ClearCommandGrid();
         if (commandGridContainer == null) return;
+        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
 
         CreateGridButton("Train Cavalry\n(70F, 50G, 2P)", "🐎", () =>
         {
+            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(localTeam, BuildingType.Stable);
+                if (unitStatusText != null) unitStatusText.text = "🐎 Training Cavalry (Authoritative request sent)...";
+                return;
+            }
+
             if (activeStable == null) activeStable = FindAnyObjectByType<Stable>();
             if (activeStable != null)
             {
@@ -156,9 +198,17 @@ public class AoEHUDManager : MonoBehaviour
     {
         ClearCommandGrid();
         if (commandGridContainer == null) return;
+        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
 
         CreateGridButton("Train Siege Ram\n(60F, 100W, 80G, 3P)", "🏰", () =>
         {
+            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(localTeam, BuildingType.SiegeWorkshop);
+                if (unitStatusText != null) unitStatusText.text = "🏰 Training Siege Ram (Authoritative request sent)...";
+                return;
+            }
+
             if (activeSiegeWorkshop == null) activeSiegeWorkshop = FindAnyObjectByType<SiegeWorkshop>();
             if (activeSiegeWorkshop != null)
             {
@@ -177,9 +227,17 @@ public class AoEHUDManager : MonoBehaviour
     {
         ClearCommandGrid();
         if (commandGridContainer == null) return;
+        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
 
         CreateGridButton("Train Adept\n(50F, 60G, 2P)", "✨", () =>
         {
+            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(localTeam, BuildingType.Observatory);
+                if (unitStatusText != null) unitStatusText.text = "✨ Training Numeric Adept (Authoritative request sent)...";
+                return;
+            }
+
             if (activeObservatory == null) activeObservatory = FindAnyObjectByType<Observatory>();
             if (activeObservatory != null)
             {
@@ -252,6 +310,28 @@ public class AoEHUDManager : MonoBehaviour
             weatherText.text = (WeatherManager.Instance != null)
                 ? WeatherManager.Instance.GetWeatherDisplayBadge()
                 : "Weather: Clear (1.0x)";
+        }
+        if (networkStatusText != null && RTSNetworkManager.Instance != null)
+        {
+            if (RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                string clientState = RTSNetworkManager.Instance.isClientConnected ? "🟢 P2 Bağlı" : "⏳ P2 Bekleniyor";
+                networkStatusText.text = $"👑 HOST :{RTSNetworkManager.Instance.networkPort} | {clientState}";
+                networkStatusText.color = RTSNetworkManager.Instance.isClientConnected ? new Color(0.4f, 1f, 0.5f) : new Color(1f, 0.85f, 0.3f);
+            }
+            else
+            {
+                if (ClientNetworkSync.Instance != null && ClientNetworkSync.Instance.isConnectedToHost)
+                {
+                    networkStatusText.text = $"🟢 {RTSNetworkManager.Instance.remoteHostIp} ({ClientNetworkSync.Instance.currentPingMs:F0}ms)";
+                    networkStatusText.color = new Color(0.4f, 1f, 0.5f);
+                }
+                else
+                {
+                    networkStatusText.text = "🔴 Bağlantı Yok";
+                    networkStatusText.color = new Color(1f, 0.35f, 0.35f);
+                }
+            }
         }
     }
 
@@ -363,14 +443,14 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (u == null || u.IsDead) { ShowEmptySelection(selectionChanged); return; }
 
-        if (selectionTitleText != null) selectionTitleText.text = $"{GetUnitTitle(u.unitType)}";
-        if (selectionSubtitleText != null) selectionSubtitleText.text = $"{u.teamId} Military Unit";
+        if (selectionTitleText != null) selectionTitleText.text = $"{GetUnitTitle(u.unitType)} [{u.teamId}]";
+        if (selectionSubtitleText != null) selectionSubtitleText.text = $"{u.unitType} Archetype • Speed: {u.moveSpeed:F1} m/s";
 
         UpdateHealthBar(u.currentHealth, u.maxHealth);
 
         if (combatStatsText != null)
         {
-            combatStatsText.text = $"ATK: {u.attackDamage}   ARM: {u.armor}   RNG: {u.attackRange:F1}m   SPD: {u.moveSpeed:F1}";
+            combatStatsText.text = $"⚔️ ATK: {u.attackDamage}   🛡️ ARM: {u.armor}   🏃 SPD: {u.moveSpeed:F1}   🎯 RNG: {u.attackRange:F1}m";
         }
 
         if (arithmeticValueText != null)
@@ -378,19 +458,19 @@ public class AoEHUDManager : MonoBehaviour
             if (u is WorkerUnit worker)
             {
                 arithmeticValueText.text = (worker.carriedAmount > 0) 
-                    ? $"Backpack: {worker.carriedAmount}/{worker.carryCapacity} {worker.carriedResourceType}" 
-                    : $"Backpack: Empty (0/{worker.carryCapacity})";
+                    ? $"🎒 Backpack: {worker.carriedAmount}/{worker.carryCapacity} {worker.carriedResourceType} (Harvester)" 
+                    : $"🎒 Backpack: Empty (0/{worker.carryCapacity})";
             }
             else
             {
                 float valMult = CombatSystem.GetValueMultiplier(u.unitValue);
-                arithmeticValueText.text = $"ARITHMETIC VALUE: {u.unitValue} ({valMult:F2}x Dmg)";
+                arithmeticValueText.text = $"📐 VALUE: [V: {u.unitValue}]   |   Multiplier: {valMult:F2}x Combat Power";
             }
         }
 
         if (unitStatusText != null)
         {
-            unitStatusText.text = $"Status: {u.unitState}";
+            unitStatusText.text = $"🟢 Order: {u.unitState}";
         }
 
         if (selectionChanged)
@@ -440,9 +520,10 @@ public class AoEHUDManager : MonoBehaviour
 
         UpdateHealthBar(totalHP, maxHP);
 
-        if (combatStatsText != null) combatStatsText.text = $"Battalion Size: {units.Count} Active Units";
+        string formStr = (SelectionManager.Instance != null) ? SelectionManager.Instance.currentFormation.ToString() : "Line";
+        if (combatStatsText != null) combatStatsText.text = $"Battalion Size: {units.Count} Units | Formation: {formStr}";
         if (arithmeticValueText != null) arithmeticValueText.text = "Multiple arithmetic entities";
-        if (unitStatusText != null) unitStatusText.text = "Ready for Orders";
+        if (unitStatusText != null) unitStatusText.text = $"Ready for Orders ({formStr} Formation)";
 
         if (selectionChanged)
         {
@@ -454,22 +535,22 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (b == null || b.IsDestroyed) { ShowEmptySelection(selectionChanged); return; }
 
-        if (selectionTitleText != null) selectionTitleText.text = $"{b.buildingType}";
-        if (selectionSubtitleText != null) selectionSubtitleText.text = $"Fortified Structure • {b.teamId}";
+        if (selectionTitleText != null) selectionTitleText.text = $"{b.buildingType} [{b.teamId}]";
+        if (selectionSubtitleText != null) selectionSubtitleText.text = $"Fortified Structure • Armor: {b.armor}";
 
         UpdateHealthBar(b.currentHealth, b.maxHealth);
 
-        if (combatStatsText != null) combatStatsText.text = $"Armor: {b.armor} | Cost: Wood {b.cost.wood}, Gold {b.cost.gold}";
-        if (arithmeticValueText != null) arithmeticValueText.text = $"Structural Integrity: {(b.currentHealth * 100f / Mathf.Max(1, b.maxHealth)):F0}%";
+        if (combatStatsText != null) combatStatsText.text = $"Cost: {b.cost.wood} Wood, {b.cost.gold} Gold";
+        if (arithmeticValueText != null) arithmeticValueText.text = $"Integrity: {(b.currentHealth * 100f / Mathf.Max(1, b.maxHealth)):F0}%   |   Queue: {b.QueueCount} in production";
         if (unitStatusText != null)
         {
             if (b.IsTraining)
             {
-                unitStatusText.text = $"Training Unit ({b.QueueCount} in queue)...";
+                unitStatusText.text = $"⚙️ Training Unit ({b.QueueCount} in queue)...";
             }
             else
             {
-                unitStatusText.text = "Operational";
+                unitStatusText.text = "🟢 Operational • Awaiting Orders";
             }
         }
 
@@ -550,15 +631,25 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (e == null || e.IsDead) { ShowEmptySelection(selectionChanged); return; }
 
-        if (selectionTitleText != null) selectionTitleText.text = $"Hostile {e.unitType}";
-        if (selectionSubtitleText != null) selectionSubtitleText.text = $"Enemy Incursion • {e.teamId}";
+        if (selectionTitleText != null) selectionTitleText.text = $"HOSTILE {e.unitType} [{e.teamId}]";
+        if (selectionSubtitleText != null) selectionSubtitleText.text = $"Enemy Incursion • {e.unitType} Class";
 
         UpdateHealthBar(e.currentHealth, e.maxHealth);
 
-        if (combatStatsText != null) combatStatsText.text = $"ATK: {e.attackDamage}   ARM: {e.armor}   RNG: {e.attackRange:F1}m   SPD: {e.moveSpeed:F1}";
-        float eValMult = CombatSystem.GetValueMultiplier(e.unitValue);
-        if (arithmeticValueText != null) arithmeticValueText.text = $"Enemy Value: {e.unitValue} ({eValMult:F2}x Dmg)";
-        if (unitStatusText != null) unitStatusText.text = "Hostile combatant in sight";
+        if (combatStatsText != null) combatStatsText.text = $"⚔️ ATK: {e.attackDamage}   🛡️ ARM: {e.armor}   🏃 SPD: {e.moveSpeed:F1}   🎯 RNG: {e.attackRange:F1}m";
+
+        bool isRevealed = e.isValueRevealed;
+        if (isRevealed)
+        {
+            float eValMult = CombatSystem.GetValueMultiplier(e.unitValue);
+            if (arithmeticValueText != null) arithmeticValueText.text = $"📐 ENEMY VALUE: [V: {e.unitValue}]   |   Multiplier: {eValMult:F2}x";
+        }
+        else
+        {
+            if (arithmeticValueText != null) arithmeticValueText.text = "📐 ENEMY VALUE: [V: ?]   (Fog Masked / Unmeasured)";
+        }
+
+        if (unitStatusText != null) unitStatusText.text = "🔴 Threat: Hostile combatant sighted";
 
         if (selectionChanged)
         {
@@ -590,12 +681,13 @@ public class AoEHUDManager : MonoBehaviour
         }
         if (healthStatsText != null)
         {
-            healthStatsText.text = (max > 0) ? $"{current:F0} / {max:F0} HP" : "";
+            float pct = (max > 0) ? (current * 100f / max) : 0;
+            healthStatsText.text = (max > 0) ? $"{current:F0} / {max:F0} HP ({pct:F0}%)" : "";
         }
         if (healthFillImage != null && max > 0)
         {
             float ratio = current / max;
-            healthFillImage.color = (ratio > 0.5f) ? new Color(0.18f, 0.8f, 0.28f) : (ratio > 0.25f ? Color.yellow : Color.red);
+            healthFillImage.color = (ratio > 0.5f) ? new Color(0.18f, 0.85f, 0.28f) : (ratio > 0.25f ? new Color(1f, 0.85f, 0.2f) : new Color(1f, 0.25f, 0.25f));
         }
     }
 
@@ -628,10 +720,17 @@ public class AoEHUDManager : MonoBehaviour
     {
         ClearCommandGrid();
         if (commandGridContainer == null) return;
+        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
 
         CreateGridButton("Train Worker\n(50 Food)", "⚒️", () =>
         {
-            string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
+            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(localTeam, BuildingType.TownCenter);
+                if (unitStatusText != null) unitStatusText.text = "⚒️ Training Worker (Authoritative request sent)...";
+                return;
+            }
+
             TownCenter tcToUse = activeTownCenter;
             if (tcToUse == null || tcToUse.teamId != localTeam)
             {
@@ -658,54 +757,65 @@ public class AoEHUDManager : MonoBehaviour
             }
         });
 
-        if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.currentAge < 2)
+        int curAge = (PlayerEconomy.Instance != null) ? PlayerEconomy.Instance.GetEconomy(localTeam).currentAge : 1;
+
+        if (curAge < 2)
         {
             CreateGridButton("Age II Feudal\n(200F, 100G)", "🏛️", () =>
             {
+                if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                {
+                    NetworkedActionRequest.Instance?.RequestResearchAuthoritative(localTeam, "Age_II");
+                    if (unitStatusText != null) unitStatusText.text = "🏛️ Advancing to Age II (Host validating)...";
+                    return;
+                }
+
                 if (PlayerEconomy.Instance != null)
                 {
-                    if (!PlayerEconomy.Instance.CanAfford(new ResourceCost(200, 0, 100)))
+                    if (!PlayerEconomy.Instance.CanAfford(new ResourceCost(200, 0, 100), 0, localTeam))
                     {
-                        if (unitStatusText != null) unitStatusText.text = $"❌ Insufficient Resources for Age II (Needs 200 Food, 100 Gold! Have: {PlayerEconomy.Instance.food}F, {PlayerEconomy.Instance.gold}G)";
-                        Debug.LogWarning($"[PlayerEconomy] Cannot afford Age II! Food: {PlayerEconomy.Instance.food}/200, Gold: {PlayerEconomy.Instance.gold}/100");
+                        if (unitStatusText != null) unitStatusText.text = $"❌ Insufficient Resources for Age II (Needs 200 Food, 100 Gold!)";
                         return;
                     }
 
-                    bool upgraded = PlayerEconomy.Instance.UpgradeToAge2();
+                    bool upgraded = PlayerEconomy.Instance.UpgradeToAge2(localTeam);
                     if (unitStatusText != null)
                     {
-                        unitStatusText.text = upgraded ? "🏛️ Advanced to AGE II: FEUDAL! Pop Cap: 30, New tech unlocked!" : "❌ Insufficient Resources for Age II (200 Food, 100 Gold)";
+                        unitStatusText.text = upgraded ? "🏛️ Advanced to AGE II: FEUDAL! Pop Cap: 30, New tech unlocked!" : "❌ Insufficient Resources for Age II";
                     }
                     UpdateResourceRibbon();
                     RebuildCommandsForTownCenter();
                 }
             });
         }
-        else
+        else if (curAge == 2)
         {
-            if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.currentAge == 2)
+            CreateGridButton("Age III Imperial\n(500F, 300G)", "👑", () =>
             {
-                CreateGridButton("Age III Imperial\n(500F, 300G)", "👑", () =>
+                if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
                 {
-                    if (PlayerEconomy.Instance != null)
-                    {
-                        if (!PlayerEconomy.Instance.CanAfford(new ResourceCost(500, 0, 300)))
-                        {
-                            if (unitStatusText != null) unitStatusText.text = $"❌ Insufficient Resources for Age III (Needs 500 Food, 300 Gold! Have: {PlayerEconomy.Instance.food}F, {PlayerEconomy.Instance.gold}G)";
-                            Debug.LogWarning($"[PlayerEconomy] Cannot afford Age III! Food: {PlayerEconomy.Instance.food}/500, Gold: {PlayerEconomy.Instance.gold}/300");
-                            return;
-                        }
+                    NetworkedActionRequest.Instance?.RequestResearchAuthoritative(localTeam, "Age_III");
+                    if (unitStatusText != null) unitStatusText.text = "👑 Advancing to Age III (Host validating)...";
+                    return;
+                }
 
-                        bool upgraded = PlayerEconomy.Instance.UpgradeToAge3();
-                        if (unitStatusText != null)
-                        {
-                            unitStatusText.text = upgraded ? "👑 Advanced to AGE III: IMPERIAL! Pop Cap: 40, Imperial mastery unlocked!" : "❌ Insufficient Resources for Age III (500 Food, 300 Gold)";
-                        }
-                        UpdateResourceRibbon();
-                        RebuildCommandsForTownCenter();
+                if (PlayerEconomy.Instance != null)
+                {
+                    if (!PlayerEconomy.Instance.CanAfford(new ResourceCost(500, 0, 300), 0, localTeam))
+                    {
+                        if (unitStatusText != null) unitStatusText.text = $"❌ Insufficient Resources for Age III (Needs 500 Food, 300 Gold!)";
+                        return;
                     }
-                });
-            }
+
+                    bool upgraded = PlayerEconomy.Instance.UpgradeToAge3(localTeam);
+                    if (unitStatusText != null)
+                    {
+                        unitStatusText.text = upgraded ? "👑 Advanced to AGE III: IMPERIAL! Pop Cap: 40, Imperial mastery unlocked!" : "❌ Insufficient Resources for Age III";
+                    }
+                    UpdateResourceRibbon();
+                    RebuildCommandsForTownCenter();
+                }
+            });
         }
     }
 
@@ -713,9 +823,17 @@ public class AoEHUDManager : MonoBehaviour
     {
         ClearCommandGrid();
         if (commandGridContainer == null) return;
+        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
 
         CreateGridButton("Train Spearman\n(60F, 20G, 1P)", "🗡️", () =>
         {
+            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(localTeam, BuildingType.Barracks);
+                if (unitStatusText != null) unitStatusText.text = "🗡️ Training Spearman (Authoritative request sent)...";
+                return;
+            }
+
             if (activeBarracks == null) activeBarracks = FindAnyObjectByType<Barracks>();
             if (activeBarracks != null)
             {
@@ -734,9 +852,17 @@ public class AoEHUDManager : MonoBehaviour
     {
         ClearCommandGrid();
         if (commandGridContainer == null) return;
+        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
 
         CreateGridButton("Train Archer\n(40F, 40G, 1P)", "🏹", () =>
         {
+            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(localTeam, BuildingType.ArcheryRange);
+                if (unitStatusText != null) unitStatusText.text = "🏹 Training Archer (Authoritative request sent)...";
+                return;
+            }
+
             if (activeArcheryRange == null) activeArcheryRange = FindAnyObjectByType<ArcheryRange>();
             if (activeArcheryRange != null)
             {
@@ -785,7 +911,14 @@ public class AoEHUDManager : MonoBehaviour
 
                 if (nearest != null)
                 {
-                    worker.CommandGather(nearest);
+                    if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                    {
+                        NetworkedActionRequest.Instance?.RequestGatherAuthoritative(localTeam, worker.unitId, nearest.name);
+                    }
+                    else
+                    {
+                        worker.CommandGather(nearest);
+                    }
                     if (unitStatusText != null) unitStatusText.text = $"🌾 Gathering from {nearest.resourceType}...";
                 }
                 else
@@ -799,7 +932,14 @@ public class AoEHUDManager : MonoBehaviour
                 ArithmeticObelisk obelisk = FindAnyObjectByType<ArithmeticObelisk>();
                 if (obelisk != null)
                 {
-                    worker.CommandHarvestObelisk(obelisk);
+                    if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                    {
+                        NetworkedActionRequest.Instance?.RequestMoveAuthoritative(worker.teamId, worker.unitId, obelisk.transform.position);
+                    }
+                    else
+                    {
+                        worker.CommandHarvestObelisk(obelisk);
+                    }
                     if (unitStatusText != null) unitStatusText.text = "🏛️ Moving to harvest Number Obelisk...";
                 }
                 else
@@ -808,7 +948,7 @@ public class AoEHUDManager : MonoBehaviour
                 }
             });
 
-            CreateGridButton("Drop Load\n(Boşalt)", "📦", () =>
+            CreateGridButton("Drop Load\n(Return)", "📦", () =>
             {
                 if (worker.carriedAmount > 0)
                 {
@@ -895,7 +1035,14 @@ public class AoEHUDManager : MonoBehaviour
 
                 if (nearestEnemy != null)
                 {
-                    u.Attack(nearestEnemy);
+                    if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                    {
+                        NetworkedActionRequest.Instance?.RequestAttackUnitAuthoritative(u.teamId, u.unitId, nearestEnemy.unitId);
+                    }
+                    else
+                    {
+                        u.Attack(nearestEnemy);
+                    }
                     if (unitStatusText != null) unitStatusText.text = $"⚔️ Engaging hostile {nearestEnemy.unitType}!";
                 }
                 else
@@ -906,14 +1053,28 @@ public class AoEHUDManager : MonoBehaviour
 
             CreateGridButton("Hold Ground", "🛡️", () =>
             {
-                u.Stop();
+                if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                {
+                    NetworkedActionRequest.Instance?.RequestMoveAuthoritative(u.teamId, u.unitId, u.transform.position);
+                }
+                else
+                {
+                    u.Stop();
+                }
                 if (unitStatusText != null) unitStatusText.text = "🛡️ Unit holding defensive ground.";
             });
         }
 
         CreateGridButton("Stop Order", "⏹️", () =>
         {
-            u.Stop();
+            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                NetworkedActionRequest.Instance?.RequestMoveAuthoritative(u.teamId, u.unitId, u.transform.position);
+            }
+            else
+            {
+                u.Stop();
+            }
             if (unitStatusText != null) unitStatusText.text = "⏹️ Unit halted. Awaiting orders.";
         });
     }
@@ -950,7 +1111,14 @@ public class AoEHUDManager : MonoBehaviour
                         }
                         if (nearest != null)
                         {
-                            worker.CommandGather(nearest);
+                            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                            {
+                                NetworkedActionRequest.Instance?.RequestGatherAuthoritative(worker.teamId, worker.unitId, nearest.name);
+                            }
+                            else
+                            {
+                                worker.CommandGather(nearest);
+                            }
                             assigned++;
                         }
                     }
@@ -968,7 +1136,14 @@ public class AoEHUDManager : MonoBehaviour
                     {
                         if (u is WorkerUnit worker && !worker.IsDead)
                         {
-                            worker.CommandHarvestObelisk(obelisk);
+                            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                            {
+                                NetworkedActionRequest.Instance?.RequestMoveAuthoritative(worker.teamId, worker.unitId, obelisk.transform.position);
+                            }
+                            else
+                            {
+                                worker.CommandHarvestObelisk(obelisk);
+                            }
                             count++;
                         }
                     }
@@ -976,7 +1151,7 @@ public class AoEHUDManager : MonoBehaviour
                 }
             });
 
-            CreateGridButton("Drop Off\n(Boşalt)", "📦", () =>
+            CreateGridButton("Drop Off\n(Return)", "📦", () =>
             {
                 int count = 0;
                 foreach (var u in units)
@@ -1029,7 +1204,14 @@ public class AoEHUDManager : MonoBehaviour
                     {
                         if (u != null && !u.IsDead && !(u is WorkerUnit))
                         {
-                            u.Attack(nearestEnemy);
+                            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                            {
+                                NetworkedActionRequest.Instance?.RequestAttackUnitAuthoritative(u.teamId, u.unitId, nearestEnemy.unitId);
+                            }
+                            else
+                            {
+                                u.Attack(nearestEnemy);
+                            }
                             ordered++;
                         }
                     }
@@ -1043,33 +1225,65 @@ public class AoEHUDManager : MonoBehaviour
 
             CreateGridButton("Hold Ground\n(Military)", "🛡️", () =>
             {
-                foreach (var u in units) if (u != null && !(u is WorkerUnit)) u.Stop();
+                foreach (var u in units)
+                {
+                    if (u != null && !(u is WorkerUnit))
+                    {
+                        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                        {
+                            NetworkedActionRequest.Instance?.RequestMoveAuthoritative(u.teamId, u.unitId, u.transform.position);
+                        }
+                        else
+                        {
+                            u.Stop();
+                        }
+                    }
+                }
                 if (unitStatusText != null) unitStatusText.text = "🛡️ Military formation holding defensive ground.";
             });
         }
 
         // Master Spec Section 22: Formation Commands
-        CreateGridButton("Line Formation\n(Sıra Düzeni)", "➖", () =>
+        CreateGridButton("Line Formation\n(1.6m Line)", "➖", () =>
         {
             if (SelectionManager.Instance != null)
             {
                 SelectionManager.Instance.currentFormation = FormationType.Line;
-                ShowStatusMessage("🎖️ Formation: Line (Sıra Düzeni - 1.6m)");
+                ShowStatusMessage("🎖️ Formation: Line (1.6m Spacing)");
+                if (combatStatsText != null) combatStatsText.text = $"Battalion Size: {units.Count} Units | Formation: Line";
+                if (unitStatusText != null) unitStatusText.text = "🎖️ Formation: Line (1.6m Spacing)";
+                SelectionManager.Instance.RealignSelectedUnitsInFormation();
             }
         });
 
-        CreateGridButton("Box Formation\n(Kutu Düzeni)", "🔲", () =>
+        CreateGridButton("Box Formation\n(Square Grid)", "🔲", () =>
         {
             if (SelectionManager.Instance != null)
             {
                 SelectionManager.Instance.currentFormation = FormationType.Box;
-                ShowStatusMessage("🎖️ Formation: Box (Kutu Düzeni)");
+                ShowStatusMessage("🎖️ Formation: Box (Square Grid)");
+                if (combatStatsText != null) combatStatsText.text = $"Battalion Size: {units.Count} Units | Formation: Box";
+                if (unitStatusText != null) unitStatusText.text = "🎖️ Formation: Box (Square Grid)";
+                SelectionManager.Instance.RealignSelectedUnitsInFormation();
             }
         });
 
-        CreateGridButton("Stop All\n(Dur)", "⏹️", () =>
+        CreateGridButton("Stop All\n(Halt)", "⏹️", () =>
         {
-            foreach (var u in units) if (u != null) u.Stop();
+            foreach (var u in units)
+            {
+                if (u != null)
+                {
+                    if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                    {
+                        NetworkedActionRequest.Instance?.RequestMoveAuthoritative(u.teamId, u.unitId, u.transform.position);
+                    }
+                    else
+                    {
+                        u.Stop();
+                    }
+                }
+            }
             if (unitStatusText != null) unitStatusText.text = "⏹️ Entire selected group halted.";
         });
     }
@@ -1080,21 +1294,30 @@ public class AoEHUDManager : MonoBehaviour
         btnObj.transform.SetParent(commandGridContainer, false);
 
         RectTransform rt = btnObj.AddComponent<RectTransform>();
-        rt.sizeDelta = new Vector2(110, 68);
+        rt.sizeDelta = new Vector2(106, 60);
 
         Image img = btnObj.AddComponent<Image>();
-        img.color = new Color(0.22f, 0.17f, 0.12f, 0.95f); // Medieval bronze button
+        img.color = new Color(0.16f, 0.13f, 0.10f, 0.98f); // Medieval dark oak slate
         img.raycastTarget = true;
+
+        Outline outl = btnObj.AddComponent<Outline>();
+        outl.effectColor = new Color(0.78f, 0.65f, 0.35f, 0.95f); // Gold/Bronze trim
+        outl.effectDistance = new Vector2(1.2f, -1.2f);
 
         Button btn = btnObj.AddComponent<Button>();
         btn.targetGraphic = img;
 
         ColorBlock cb = btn.colors;
         cb.normalColor = Color.white;
-        cb.highlightedColor = new Color(1f, 0.85f, 0.35f, 1f); // Golden highlight
-        cb.pressedColor = new Color(0.12f, 0.08f, 0.04f, 1f);
+        cb.highlightedColor = new Color(1.3f, 1.15f, 0.7f, 1f); // Golden glow highlight
+        cb.pressedColor = new Color(0.5f, 0.4f, 0.25f, 1f);
         cb.selectedColor = Color.white;
         btn.colors = cb;
+
+        btn.onClick.AddListener(() =>
+        {
+            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+        });
         btn.onClick.AddListener(onClick);
 
         // Text label
@@ -1103,17 +1326,22 @@ public class AoEHUDManager : MonoBehaviour
         RectTransform txtRT = txtObj.AddComponent<RectTransform>();
         txtRT.anchorMin = Vector2.zero;
         txtRT.anchorMax = Vector2.one;
-        txtRT.offsetMin = Vector2.zero;
-        txtRT.offsetMax = Vector2.zero;
+        txtRT.offsetMin = new Vector2(2, 2);
+        txtRT.offsetMax = new Vector2(-2, -2);
 
         Text txt = txtObj.AddComponent<Text>();
         txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (txt.font == null) txt.font = Font.CreateDynamicFontFromOSFont("Arial", 11);
-        txt.fontSize = 11;
+        if (txt.font == null) txt.font = Font.CreateDynamicFontFromOSFont("Arial", 12);
+        txt.fontSize = 12;
+        txt.fontStyle = FontStyle.Bold;
         txt.alignment = TextAnchor.MiddleCenter;
-        txt.color = new Color(0.95f, 0.92f, 0.82f); // Parchment cream
+        txt.color = new Color(1f, 0.95f, 0.85f); // Rich warm ivory
         txt.text = label;
         txt.raycastTarget = false;
+
+        Outline txtOut = txtObj.AddComponent<Outline>();
+        txtOut.effectColor = new Color(0f, 0f, 0f, 0.9f);
+        txtOut.effectDistance = new Vector2(1f, -1f);
 
         commandButtons.Add(btnObj);
     }

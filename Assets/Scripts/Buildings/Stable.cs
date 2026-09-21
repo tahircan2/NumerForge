@@ -17,6 +17,10 @@ public class Stable : Building
 
     public bool TrainCavalry()
     {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority && NetworkedActionRequest.Instance != null)
+        {
+            return NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(teamId, BuildingType.Stable);
+        }
         ResourceCost cavalryCost = new ResourceCost(70, 0, 50); // 70 Food, 50 Gold (Section 8.1)
         return QueueUnit(UnitType.Cavalry, cavalryCost, 7.5f, popCost: 2); // 2 Population
     }

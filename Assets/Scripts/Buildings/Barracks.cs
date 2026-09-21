@@ -15,6 +15,10 @@ public class Barracks : Building
 
     public bool TrainSpearman()
     {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority && NetworkedActionRequest.Instance != null)
+        {
+            return NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(teamId, BuildingType.Barracks);
+        }
         ResourceCost cost = new ResourceCost(60, 0, 20); // 60 Food, 20 Gold (Single Source of Truth: units.json)
         return QueueUnit(UnitType.Spearman, cost, 6.0f, popCost: 1);
     }

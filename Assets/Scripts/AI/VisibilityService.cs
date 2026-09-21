@@ -74,13 +74,13 @@ public static class VisibilityService
                 maxHp        = u.maxHealth,
                 value        = u.unitValue,
                 gridPosition = WorldToGrid(u.transform.position),
+                worldPosition = u.transform.position,
                 currentState = u.state.ToString().ToUpper()
             });
         }
 
         // ── Visible enemies (fog-filtered) ─────────────────────────────
         // SECURITY: only units whose tile is currently Visible to playerSession.
-        // Grid position is converted to zone string only — exact coords withheld.
         foreach (Unit u in allUnits)
         {
             if (u.teamId == playerSession || u.IsDead) continue;
@@ -98,19 +98,34 @@ public static class VisibilityService
                 maxHp         = u.maxHealth,
                 valueRevealed = u.isValueRevealed,          // revealed via MEASURE or combat (Section 26)
                 value         = u.isValueRevealed ? u.unitValue : 0, // not exposed unless valueRevealed
-                zone          = GetZoneName(u.transform.position) // zone only, no exact grid
+                zone          = GetZoneName(u.transform.position),
+                worldPosition = u.transform.position
             });
         }
 
         // ── Weather (MVP: single contested center zone) ────────────────
-        snapshot.weather = new WeatherInfo
+        if (WeatherManager.Instance != null)
         {
-            zone              = "contested_center",
-            currentWeather    = "Clear",
-            remainingSeconds  = 0,
-            nextWeather       = "Clear",
-            forecastAvailable = false
-        };
+            snapshot.weather = new WeatherInfo
+            {
+                zone              = "contested_center",
+                currentWeather    = WeatherManager.Instance.currentWeather.ToString(),
+                remainingSeconds  = Mathf.RoundToInt(WeatherManager.Instance.timerRemaining),
+                nextWeather       = WeatherManager.Instance.nextWeather.ToString(),
+                forecastAvailable = true
+            };
+        }
+        else
+        {
+            snapshot.weather = new WeatherInfo
+            {
+                zone              = "contested_center",
+                currentWeather    = "Clear",
+                remainingSeconds  = 0,
+                nextWeather       = "Clear",
+                forecastAvailable = false
+            };
+        }
 
         return snapshot;
     }

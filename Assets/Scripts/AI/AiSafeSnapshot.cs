@@ -69,6 +69,7 @@ public class OwnUnitInfo
     public int maxHp;
     public int value;             // Own units: full value visible
     public Vector2Int gridPosition;
+    public Vector3 worldPosition;
     public string currentState;   // IDLE, MOVING, ATTACKING, GATHERING, etc.
 }
 
@@ -82,8 +83,7 @@ public class VisibleEnemyInfo
     public bool valueRevealed;    // True if revealed via MEASURE or combat (Section 26)
     public int value;             // Only valid if valueRevealed == true
     public string zone;           // Named zone (NorthGate, CentralForest, etc.)
-    // NOTE: exact grid position of enemy is NOT included in safe snapshot
-    //       to reduce information exposure. Zone is sufficient for AI planning.
+    public Vector3 worldPosition;
 }
 
 [Serializable]

@@ -4,18 +4,22 @@ Section 46: Tools 1-7 (non-RAG tools)
 Section 47: typed input/output, description, validation, error response, logging
 Section 49: Structured log format
 Section 67-70: Security — fog filter, session authorization, no hidden state
-
-NOTE: In Phase 4 implementation, these tools will read live game state
-from the Unity bridge (socket/file defined in .env). Current implementation
-returns placeholder data for schema validation and testing.
+Section 41: Real-time telemetry connection to UnityLiveStateBridge HTTP Server (port 8765)
 """
 
+import os
 import time
 import json
 import logging
-from typing import TypedDict
+import urllib.request
+import urllib.error
+from typing import TypedDict, List, Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
+
+# ── Bridge Configuration (Section 41, 46) ──────────────────────────────────
+BRIDGE_BASE_URL = os.getenv("UNITY_BRIDGE_URL", "http://127.0.0.1:8765")
+BRIDGE_TIMEOUT = float(os.getenv("UNITY_BRIDGE_TIMEOUT", "0.5"))
 
 
 # ── Log helper (Section 49) ───────────────────────────────────────────────
@@ -41,22 +45,71 @@ ALLOWED_WEATHER_ZONES = {"contested_center"}
 ALLOWED_UNIT_TYPES = {"Worker", "Spearman", "Archer", "Cavalry", "Siege", "NumericAdept"}
 
 
+# ── Player & Bridge Helper (Section 67-70) ────────────────────────────────
+
+def _resolve_player(session_id: str) -> int:
+    """
+    Derives authoritative player number (1 or 2) from session_id.
+    Security: The LLM cannot set player identity; it is derived from session (Rule 10).
+    """
+    sid = str(session_id).lower()
+    if "p2" in sid or "player2" in sid or "client" in sid:
+        return 2
+    return 1
+
+
+def _fetch_from_bridge(endpoint: str, timeout: float = BRIDGE_TIMEOUT) -> Optional[Any]:
+    """
+    Fetches JSON data from Unity Live State Bridge HTTP server.
+    Returns parsed dict/list on success, or None on failure (graceful fallback).
+    """
+    url = f"{BRIDGE_BASE_URL.rstrip('/')}/{endpoint.lstrip('/')}"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "IkiMasa-MCP/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            if response.status == 200:
+                raw = response.read().decode("utf-8")
+                return json.loads(raw)
+    except Exception:
+        # Unity bridge is offline or timed out; safe fallback will be used
+        return None
+    return None
+
+
 # ── Tool 1: get_player_resources ──────────────────────────────────────────
 
 def get_player_resources(session_id: str) -> dict:
     """Returns own economy. Hidden enemy economy is NEVER returned."""
     start = time.time()
     try:
-        # TODO Phase 4: read from Unity game bridge using session_id to identify player
-        # result = unity_bridge.get_resources(session_id)
+        player = _resolve_player(session_id)
+        live_data = _fetch_from_bridge(f"resources?player={player}")
+        if live_data and isinstance(live_data, dict) and "wood" in live_data:
+            result = {
+                "wood": live_data.get("wood", 0),
+                "food": live_data.get("food", 0),
+                "gold": live_data.get("gold", 0),
+                "number_essence": live_data.get("stone", 0),
+                "current_population": live_data.get("currentPopulation", 0),
+                "max_population": live_data.get("maxPopulation", 20),
+                "current_age": live_data.get("currentAge", 1),
+                "source": "live_unity_bridge"
+            }
+            _log(session_id, "get_player_resources", time.time() - start, "OK", 1)
+            return result
+
+        # Fallback if Unity is offline
         result = {
-            "wood": 0,
-            "food": 0,
-            "gold": 0,
+            "wood": 200,
+            "food": 200,
+            "gold": 100,
             "number_essence": 0,
-            "_placeholder": "Phase 4: connect to Unity bridge"
+            "current_population": 1,
+            "max_population": 20,
+            "current_age": 1,
+            "source": "fallback_offline"
         }
-        _log(session_id, "get_player_resources", time.time() - start, "OK", 1)
+        _log(session_id, "get_player_resources", time.time() - start, "FALLBACK", 1)
         return result
     except Exception as e:
         _log(session_id, "get_player_resources", time.time() - start, "ERROR", 0)
@@ -69,16 +122,46 @@ def get_army_status(session_id: str) -> dict:
     """Returns own unit counts by type. Full data (own army)."""
     start = time.time()
     try:
+        player = _resolve_player(session_id)
+        live_data = _fetch_from_bridge(f"army?player={player}")
+        if live_data and isinstance(live_data, dict) and "units" in live_data:
+            counts = {
+                "spearman": 0,
+                "archer": 0,
+                "cavalry": 0,
+                "siege": 0,
+                "numeric_adept": 0,
+                "worker": 0,
+            }
+            for u in live_data.get("units", []):
+                utype = str(u.get("unitType", "")).lower()
+                if "spear" in utype:
+                    counts["spearman"] += 1
+                elif "arch" in utype:
+                    counts["archer"] += 1
+                elif "caval" in utype or "horse" in utype:
+                    counts["cavalry"] += 1
+                elif "siege" in utype or "catapult" in utype:
+                    counts["siege"] += 1
+                elif "numeric" in utype or "adept" in utype or "mage" in utype:
+                    counts["numeric_adept"] += 1
+                elif "work" in utype:
+                    counts["worker"] += 1
+            counts["source"] = "live_unity_bridge"
+            _log(session_id, "get_army_status", time.time() - start, "OK", live_data.get("totalUnits", 0))
+            return counts
+
+        # Fallback
         result = {
             "spearman": 0,
             "archer": 0,
             "cavalry": 0,
             "siege": 0,
             "numeric_adept": 0,
-            "worker": 0,
-            "_placeholder": "Phase 4: connect to Unity bridge"
+            "worker": 1,
+            "source": "fallback_offline"
         }
-        _log(session_id, "get_army_status", time.time() - start, "OK", 1)
+        _log(session_id, "get_army_status", time.time() - start, "FALLBACK", 1)
         return result
     except Exception as e:
         _log(session_id, "get_army_status", time.time() - start, "ERROR", 0)
@@ -94,9 +177,24 @@ def get_visible_enemies(session_id: str) -> list:
     """
     start = time.time()
     try:
-        # TODO Phase 4: result = visibility_service.filter_enemies_for(session_id)
+        player = _resolve_player(session_id)
+        live_data = _fetch_from_bridge(f"enemies?player={player}")
+        if live_data is not None and isinstance(live_data, list):
+            visible = []
+            for enemy in live_data:
+                visible.append({
+                    "unit_id": enemy.get("unitId", "unknown"),
+                    "unit_type": enemy.get("unitType", "unknown"),
+                    "position": [round(float(enemy.get("posX", 0)), 1), round(float(enemy.get("posZ", 0)), 1)],
+                    "health": enemy.get("currentHealth", 0),
+                    "max_health": enemy.get("maxHealth", 0),
+                    "value": enemy.get("unitValue", 0)
+                })
+            _log(session_id, "get_visible_enemies", time.time() - start, "OK", len(visible))
+            return visible
+
         result = []  # Empty = no visible enemies
-        _log(session_id, "get_visible_enemies", time.time() - start, "OK", len(result))
+        _log(session_id, "get_visible_enemies", time.time() - start, "FALLBACK", 0)
         return result
     except Exception as e:
         _log(session_id, "get_visible_enemies", time.time() - start, "ERROR", 0)
@@ -109,14 +207,27 @@ def get_technology_status(session_id: str) -> dict:
     """Returns age, researched technologies, and unlocked operations."""
     start = time.time()
     try:
+        player = _resolve_player(session_id)
+        live_data = _fetch_from_bridge(f"tech?player={player}")
+        if live_data and isinstance(live_data, dict):
+            result = {
+                "current_age": live_data.get("currentAge", 1),
+                "researched": live_data.get("completedTechnologies", []),
+                "unlocked_operations": live_data.get("unlockedOperations", ["ADD", "SUBTRACT", "MEASURE"]),
+                "population_cap": live_data.get("populationCap", 20),
+                "source": "live_unity_bridge"
+            }
+            _log(session_id, "get_technology_status", time.time() - start, "OK", 1)
+            return result
+
         result = {
             "current_age": 1,
             "researched": [],
             "unlocked_operations": ["ADD", "SUBTRACT", "MEASURE"],
             "population_cap": 20,
-            "_placeholder": "Phase 4: connect to Unity bridge"
+            "source": "fallback_offline"
         }
-        _log(session_id, "get_technology_status", time.time() - start, "OK", 1)
+        _log(session_id, "get_technology_status", time.time() - start, "FALLBACK", 1)
         return result
     except Exception as e:
         _log(session_id, "get_technology_status", time.time() - start, "ERROR", 0)
@@ -132,15 +243,28 @@ def get_weather_forecast(session_id: str) -> dict:
     """
     start = time.time()
     try:
+        live_data = _fetch_from_bridge("weather")
+        if live_data and isinstance(live_data, dict):
+            result = {
+                "zone": live_data.get("zone", "contested_center"),
+                "current_weather": live_data.get("currentWeather", "Clear"),
+                "remaining_seconds": round(float(live_data.get("remainingSeconds", 30)), 1),
+                "next_weather": live_data.get("nextWeather", "Rain"),
+                "forecast_available": live_data.get("forecastAvailable", True),
+                "source": "live_unity_bridge"
+            }
+            _log(session_id, "get_weather_forecast", time.time() - start, "OK", 1)
+            return result
+
         result = {
             "zone": "contested_center",
             "current_weather": "Clear",
             "remaining_seconds": 30,
             "next_weather": "Rain",
             "forecast_available": True,
-            "_placeholder": "Phase 4: connect to Unity bridge"
+            "source": "fallback_offline"
         }
-        _log(session_id, "get_weather_forecast", time.time() - start, "OK", 1)
+        _log(session_id, "get_weather_forecast", time.time() - start, "FALLBACK", 1)
         return result
     except Exception as e:
         _log(session_id, "get_weather_forecast", time.time() - start, "ERROR", 0)
@@ -167,6 +291,34 @@ _BUILDING_COSTS = {
     "SiegeWorkshop": {"food": 0, "wood": 220, "gold": 100},
 }
 
+_TECH_COSTS = {
+    "Age_II":           {"food": 200, "wood": 0,   "gold": 100},
+    "Age2":             {"food": 200, "wood": 0,   "gold": 100},
+    "tech_age_2":       {"food": 200, "wood": 0,   "gold": 100},
+    "Age_III":          {"food": 500, "wood": 0,   "gold": 300},
+    "Age3":             {"food": 500, "wood": 0,   "gold": 300},
+    "tech_age_3":       {"food": 500, "wood": 0,   "gold": 300},
+    "Forging":          {"food": 100, "wood": 0,   "gold": 50},
+    "tech_forging":     {"food": 100, "wood": 0,   "gold": 50},
+    "ScaleArmor":       {"food": 100, "wood": 0,   "gold": 75},
+    "tech_scale_armor": {"food": 100, "wood": 0,   "gold": 75},
+    "Ballistics":       {"food": 0,   "wood": 150, "gold": 100},
+    "tech_ballistics":  {"food": 0,   "wood": 150, "gold": 100},
+    "Wheelbarrow":      {"food": 75,  "wood": 50,  "gold": 0},
+    "tech_wheelbarrow": {"food": 75,  "wood": 50,  "gold": 0},
+}
+
+_OPERATION_ESSENCE_COSTS = {
+    "ADD": 10,
+    "SUBTRACT": 15,
+    "MULTIPLY": 25,
+    "DIVIDE": 20,
+    "POWER": 30,
+    "DERIVATIVE": 40,
+    "MEASURE": 5,
+}
+
+
 def estimate_plan_cost(session_id: str, actions: list) -> dict:
     """
     Estimates cost of a proposed action list from the authoritative balance tables.
@@ -176,6 +328,7 @@ def estimate_plan_cost(session_id: str, actions: list) -> dict:
     start = time.time()
     try:
         total = {"food": 0, "wood": 0, "gold": 0}
+        total_essence = 0
         total_pop = 0
         errors = []
 
@@ -204,13 +357,32 @@ def estimate_plan_cost(session_id: str, actions: list) -> dict:
                 total["food"] += costs["food"]
                 total["wood"] += costs["wood"]
                 total["gold"] += costs["gold"]
+            elif atype == "RESEARCH":
+                tid = action.get("technology_id") or action.get("tech_id") or ""
+                if tid not in _TECH_COSTS:
+                    errors.append(f"Unknown technology_id: {tid}")
+                    continue
+                costs = _TECH_COSTS[tid]
+                total["food"] += costs["food"]
+                total["wood"] += costs["wood"]
+                total["gold"] += costs["gold"]
+            elif atype == "CAST_OPERATION":
+                op = action.get("operation_type", "")
+                if op not in _OPERATION_ESSENCE_COSTS:
+                    errors.append(f"Unknown operation_type: {op}")
+                    continue
+                total_essence += _OPERATION_ESSENCE_COSTS[op]
 
-        # ── Affordability check against stub economy (Section 64.3) ──────
-        # Phase 4 MVP: compare against placeholder values (200 wood, 200 food, 100 gold, pop cap 20).
-        # Phase 5: replace with live Unity bridge values.
-        _available = {"food": 200, "wood": 200, "gold": 100}
-        _pop_cap   = 20
-        _pop_used  = 0  # Phase 5: read from live state
+        # Dynamic affordability check against live PlayerEconomy (Rule 21)
+        econ = get_player_resources(session_id)
+        _available = {
+            "food": econ.get("food", 0),
+            "wood": econ.get("wood", 0),
+            "gold": econ.get("gold", 0)
+        }
+        _available_essence = econ.get("number_essence", 0)
+        _pop_cap = econ.get("max_population", 20)
+        _pop_used = econ.get("current_population", 0)
 
         shortages = []
         for res in ("food", "wood", "gold"):
@@ -221,6 +393,13 @@ def estimate_plan_cost(session_id: str, actions: list) -> dict:
                     "need":       total[res],
                     "shortage":   total[res] - _available[res],
                 })
+        if total_essence > _available_essence:
+            shortages.append({
+                "resource":  "number_essence",
+                "have":      _available_essence,
+                "need":      total_essence,
+                "shortage":  total_essence - _available_essence,
+            })
         if (_pop_used + total_pop) > _pop_cap:
             shortages.append({
                 "resource":  "population",
@@ -232,18 +411,18 @@ def estimate_plan_cost(session_id: str, actions: list) -> dict:
         affordable = len(shortages) == 0 and len(errors) == 0
 
         result = {
-            "total_cost":  total,
-            "pop_impact":  total_pop,
-            "affordable":  affordable,
-            "shortages":   shortages,
-            "errors":      errors,
+            "total_cost":     total,
+            "essence_cost":   total_essence,
+            "pop_impact":     total_pop,
+            "affordable":     affordable,
+            "shortages":      shortages,
+            "errors":         errors,
         }
         _log(session_id, "estimate_plan_cost", time.time() - start, "OK", len(actions))
         return result
     except Exception as e:
         _log(session_id, "estimate_plan_cost", time.time() - start, "ERROR", 0)
         return {"error": str(e)}
-
 
 
 # ── Tool 7: get_recent_events ─────────────────────────────────────────────
@@ -255,8 +434,15 @@ def get_recent_events(session_id: str) -> list:
     """
     start = time.time()
     try:
-        result = []  # Phase 4: read from Unity event queue filtered by visibility
-        _log(session_id, "get_recent_events", time.time() - start, "OK", len(result))
+        player = _resolve_player(session_id)
+        snapshot = _fetch_from_bridge(f"snapshot?player={player}")
+        if snapshot and isinstance(snapshot, dict) and "recentEvents" in snapshot:
+            events = snapshot.get("recentEvents", [])
+            _log(session_id, "get_recent_events", time.time() - start, "OK", len(events))
+            return events
+
+        result = []  # Default empty list if no recent events
+        _log(session_id, "get_recent_events", time.time() - start, "FALLBACK", 0)
         return result
     except Exception as e:
         _log(session_id, "get_recent_events", time.time() - start, "ERROR", 0)

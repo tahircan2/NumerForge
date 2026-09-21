@@ -31,7 +31,11 @@
 **/.DS_Store
 Thumbs.db
 crash.log
+build_test.log
+*.log
 *.stackdump
+Assets/_Recovery/
+Assets/_Recovery.meta
 
 # ── Python ────────────────────────────────────────────────────────────────
 __pycache__/

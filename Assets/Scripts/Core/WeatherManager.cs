@@ -58,11 +58,35 @@ public class WeatherManager : MonoBehaviour
 
     private void Update()
     {
+        // On client instances, weather is authoritative from Host snapshot
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            return;
+        }
+
         timerRemaining -= Time.deltaTime;
         if (timerRemaining <= 0)
         {
             CycleToNextWeather();
         }
+    }
+
+    public void SyncFromHost(string hostWeather, float remaining, string hostNextWeather)
+    {
+        if (Enum.TryParse<WeatherType>(hostWeather, true, out var curW))
+        {
+            if (currentWeather != curW)
+            {
+                currentWeather = curW;
+                ApplyWeatherAmbiance();
+                OnWeatherChanged?.Invoke(currentWeather);
+            }
+        }
+        if (Enum.TryParse<WeatherType>(hostNextWeather, true, out var nextW))
+        {
+            nextWeather = nextW;
+        }
+        timerRemaining = remaining;
     }
 
     public void CycleToNextWeather()
@@ -135,15 +159,15 @@ public class WeatherManager : MonoBehaviour
         switch (currentWeather)
         {
             case WeatherType.Clear:
-                return $"Weather: Clear (1.0x) | Next: Rain ({remaining}s)";
+                return $"☀️ Clear (1.0x) [{remaining}s]";
             case WeatherType.Rain:
-                return $"Weather: Rain (0.85x Spd) | Next: Storm ({remaining}s)";
+                return $"🌧️ Rain (0.85x) [{remaining}s]";
             case WeatherType.Storm:
-                return $"Weather: Storm (-30% Spd, -1.5 Rng) | Next: Heatwave ({remaining}s)";
+                return $"⛈️ Storm (0.70x) [{remaining}s]";
             case WeatherType.Heatwave:
-                return $"Weather: Heatwave (+10% Spd) | Next: Clear ({remaining}s)";
+                return $"🔥 Heat (1.10x) [{remaining}s]";
             default:
-                return "Weather: Clear (1.0x)";
+                return "☀️ Clear (1.0x)";
         }
     }
 

@@ -154,7 +154,7 @@ public class Pathfinding : MonoBehaviour
         return 14 * dstX + 10 * (dstY - dstX);
     }
 
-    private Node FindClosestWalkableNode(Node targetNode)
+    public Node FindClosestWalkableNode(Node targetNode)
     {
         if (GridManager.Instance == null || targetNode == null) return null;
 

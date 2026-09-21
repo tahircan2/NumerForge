@@ -1,6 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
+using System.Net.Sockets;
 using UnityEngine;
+
+public enum NetworkLobbyState
+{
+    LobbyWaiting,
+    LobbyReady,
+    StartingCountdown,
+    InGame
+}
 
 public class RTSNetworkManager : MonoBehaviour
 {
@@ -11,14 +21,27 @@ public class RTSNetworkManager : MonoBehaviour
     public bool isHost = true;
     public string localPlayerId = "Player1";
 
+    [Header("Connection IP & Port (WAN / LAN / Remote)")]
+    public string remoteHostIp = "127.0.0.1";
+    public int networkPort = 8765;
+
     [Header("Network Players")]
     public string hostPlayerId = "Player1";
     public string clientPlayerId = "Player2";
+
+    [Header("Lobby Handshake State")]
+    public NetworkLobbyState lobbyState = NetworkLobbyState.LobbyWaiting;
+    public bool isHostReady = false;
+    public bool isClientReady = false;
+    public bool isClientConnected = false;
+    public float countdownTimer = 3f;
 
     public bool IsHostAuthority => isHost;
 
     public event Action<string> OnPlayerJoined;
     public event Action<string> OnPlayerLeft;
+    public event Action OnLobbyStateChanged;
+    public event Action OnMatchStarted;
 
     private HashSet<string> connectedPlayers = new HashSet<string>();
 
@@ -31,8 +54,172 @@ public class RTSNetworkManager : MonoBehaviour
         }
         Instance = this;
 
-        // Initialize session in Awake for synchronous availability
+        bool explicitRoleSet = false;
+        // Check command-line arguments for client/host flags
+        string[] args = System.Environment.GetCommandLineArgs();
+        if (args != null)
+        {
+            for (int i = 0; i < args.Length; i++)
+            {
+                string arg = args[i];
+                if (arg.Equals("-client", StringComparison.OrdinalIgnoreCase) ||
+                    arg.Equals("-player2", StringComparison.OrdinalIgnoreCase))
+                {
+                    isHost = false;
+                    explicitRoleSet = true;
+                }
+                else if (arg.Equals("-host", StringComparison.OrdinalIgnoreCase) ||
+                         arg.Equals("-player1", StringComparison.OrdinalIgnoreCase))
+                {
+                    isHost = true;
+                    explicitRoleSet = true;
+                }
+                else if (arg.Equals("-ip", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                {
+                    remoteHostIp = args[i + 1];
+                }
+                else if (arg.Equals("-port", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length && int.TryParse(args[i + 1], out int p))
+                {
+                    networkPort = p;
+                }
+                else if (arg.Equals("-room", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                {
+                    roomName = args[i + 1];
+                }
+            }
+        }
+
+        // Auto-detect role: If no explicit command-line role flag was passed and another instance (Host) is already listening on port, default to Client (Player2)
+        if (!explicitRoleSet && IsPortInUse(networkPort))
+        {
+            isHost = false;
+            Debug.Log($"[RTSNetworkManager] 🌐 Host instance detected on port {networkPort}. Automatically starting this process as CLIENT (Player2).");
+        }
+
+        // Initialize session
         StartSession(isHost);
+    }
+
+    private void Update()
+    {
+        // Host manages match countdown when both players are ready
+        if (isHost && lobbyState == NetworkLobbyState.StartingCountdown)
+        {
+            countdownTimer -= Time.deltaTime;
+            if (countdownTimer <= 0f)
+            {
+                countdownTimer = 0f;
+                StartMatch();
+            }
+        }
+    }
+
+    public void ConfigureHost(int port = 8765)
+    {
+        networkPort = port;
+        isHost = true;
+        isClientConnected = false;
+        isHostReady = false;
+        isClientReady = false;
+        lobbyState = NetworkLobbyState.LobbyWaiting;
+        StartSession(true);
+
+        if (UnityLiveStateBridge.Instance != null)
+        {
+            UnityLiveStateBridge.Instance.port = port;
+            UnityLiveStateBridge.Instance.StartBridgeServer();
+        }
+
+        OnLobbyStateChanged?.Invoke();
+    }
+
+    public void ConfigureClient(string hostIp, int port = 8765)
+    {
+        remoteHostIp = string.IsNullOrWhiteSpace(hostIp) ? "127.0.0.1" : hostIp.Trim();
+        networkPort = port;
+        isHost = false;
+        isClientConnected = false;
+        isHostReady = false;
+        isClientReady = false;
+        lobbyState = NetworkLobbyState.LobbyWaiting;
+        StartSession(false);
+
+        if (UnityLiveStateBridge.Instance != null)
+        {
+            UnityLiveStateBridge.Instance.StopBridgeServer();
+        }
+
+        OnLobbyStateChanged?.Invoke();
+    }
+
+    public void SetLocalReady(bool ready)
+    {
+        if (isHost)
+        {
+            isHostReady = ready;
+            CheckBothReady();
+        }
+        else
+        {
+            isClientReady = ready;
+            if (ClientNetworkSync.Instance != null)
+            {
+                ClientNetworkSync.Instance.SendReadyStatus(ready);
+            }
+        }
+        OnLobbyStateChanged?.Invoke();
+    }
+
+    public void CheckBothReady()
+    {
+        if (isHostReady && isClientReady && isClientConnected)
+        {
+            if (lobbyState != NetworkLobbyState.StartingCountdown && lobbyState != NetworkLobbyState.InGame)
+            {
+                lobbyState = NetworkLobbyState.StartingCountdown;
+                countdownTimer = 3f;
+                Debug.Log("[RTSNetworkManager] ⏱️ Both players READY! Starting 3-second match countdown...");
+                OnLobbyStateChanged?.Invoke();
+            }
+        }
+        else if (lobbyState == NetworkLobbyState.StartingCountdown)
+        {
+            lobbyState = isClientConnected ? NetworkLobbyState.LobbyReady : NetworkLobbyState.LobbyWaiting;
+            countdownTimer = 3f;
+            Debug.Log("[RTSNetworkManager] ⚠️ Ready cancelled by one of the players.");
+            OnLobbyStateChanged?.Invoke();
+        }
+    }
+
+    public void StartMatch()
+    {
+        lobbyState = NetworkLobbyState.InGame;
+        Debug.Log("[RTSNetworkManager] 🚀 MATCH STARTED! Authoritative gameplay is live.");
+        OnLobbyStateChanged?.Invoke();
+        OnMatchStarted?.Invoke();
+    }
+
+    public void UpdateLobbyStatusFromHost(bool hostReady, bool clientReady, bool clientConnected, float countdown, bool matchStarted)
+    {
+        isHostReady = hostReady;
+        isClientReady = clientReady;
+        isClientConnected = clientConnected;
+        countdownTimer = countdown;
+
+        if (matchStarted && lobbyState != NetworkLobbyState.InGame)
+        {
+            StartMatch();
+        }
+        else if (!matchStarted && countdown > 0f && hostReady && clientReady)
+        {
+            lobbyState = NetworkLobbyState.StartingCountdown;
+        }
+        else if (!matchStarted)
+        {
+            lobbyState = clientConnected ? NetworkLobbyState.LobbyReady : NetworkLobbyState.LobbyWaiting;
+        }
+
+        OnLobbyStateChanged?.Invoke();
     }
 
     public void StartSession(bool asHost)
@@ -44,7 +231,88 @@ public class RTSNetworkManager : MonoBehaviour
             connectedPlayers.Add(localPlayerId);
         }
 
-        Debug.Log($"[RTSNetworkManager] Started Session '{roomName}' as {(isHost ? "HOST (Player1)" : "CLIENT (Player2)")}");
+        // Synchronize local player team across managers
+        if (SelectionManager.Instance != null)
+        {
+            SelectionManager.Instance.playerTeam = localPlayerId;
+        }
+
+        if (FogOfWarManager.Instance != null)
+        {
+            FogOfWarManager.Instance.localPlayerTeam = localPlayerId;
+        }
+
+        if (PlayerEconomy.Instance != null)
+        {
+            PlayerEconomy.Instance.NotifyResourcesChanged();
+        }
+
+        // Position camera to focus on local player's home base
+        Camera mainCam = Camera.main;
+        if (mainCam != null)
+        {
+            if (asHost)
+            {
+                mainCam.transform.position = new Vector3(0f, 22f, -16f);
+            }
+            else
+            {
+                mainCam.transform.position = new Vector3(8f, 22f, 2f);
+            }
+        }
+
+        Debug.Log($"[RTSNetworkManager] 🎮 Started Session '{roomName}' as {(isHost ? "HOST (Player1)" : "CLIENT (Player2)")}");
+    }
+
+    public string GetLocalIPAddress()
+    {
+        try
+        {
+            var host = Dns.GetHostEntry(Dns.GetHostName());
+            foreach (var ip in host.AddressList)
+            {
+                if (ip.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(ip))
+                {
+                    return ip.ToString();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning($"[RTSNetworkManager] Could not determine local IP: {ex.Message}");
+        }
+        return "127.0.0.1";
+    }
+
+    public bool IsPortInUse(int port)
+    {
+        try
+        {
+            using (var client = new TcpClient())
+            {
+                var result = client.BeginConnect("127.0.0.1", port, null, null);
+                bool success = result.AsyncWaitHandle.WaitOne(120);
+                if (success && client.Connected)
+                {
+                    client.EndConnect(result);
+                    return true;
+                }
+                return false;
+            }
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public void SwitchPerspective()
+    {
+        StartSession(!isHost);
+        if (SelectionManager.Instance != null)
+        {
+            SelectionManager.Instance.DeselectAll();
+        }
     }
 
     public void RegisterPlayerJoin(string playerId)
@@ -53,6 +321,11 @@ public class RTSNetworkManager : MonoBehaviour
         {
             connectedPlayers.Add(playerId);
             Debug.Log($"[RTSNetworkManager] Player joined session: {playerId}");
+            if (playerId == clientPlayerId)
+            {
+                isClientConnected = true;
+                OnLobbyStateChanged?.Invoke();
+            }
             OnPlayerJoined?.Invoke(playerId);
         }
     }
@@ -63,6 +336,12 @@ public class RTSNetworkManager : MonoBehaviour
         {
             connectedPlayers.Remove(playerId);
             Debug.Log($"[RTSNetworkManager] Player left session: {playerId}");
+            if (playerId == clientPlayerId)
+            {
+                isClientConnected = false;
+                isClientReady = false;
+                OnLobbyStateChanged?.Invoke();
+            }
             OnPlayerLeft?.Invoke(playerId);
         }
     }

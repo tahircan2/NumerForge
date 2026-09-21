@@ -101,57 +101,63 @@ For purely informational or cost evaluation questions (e.g., 'Can I afford 3 Arc
 """
 
 
-# ── Tool definitions (proxy to MCP) ──────────────────────────────────────
-# In Phase 4 these will call the actual MCP server.
-# For now they are stub tools that return placeholder data.
+# ── Tool definitions (connected to authoritative MCP live state & RAG) ────
+import sys, os
+from pathlib import Path
+_MCP_TOOLS_PATH = str(Path(__file__).parent.parent / "mcp-server")
+if _MCP_TOOLS_PATH not in sys.path:
+    sys.path.insert(0, _MCP_TOOLS_PATH)
+
+from tools.live_state_tools import (
+    get_player_resources as _get_player_resources,
+    get_army_status as _get_army_status,
+    get_visible_enemies as _get_visible_enemies,
+    get_technology_status as _get_technology_status,
+    get_weather_forecast as _get_weather_forecast,
+    estimate_plan_cost as _estimate_plan_cost,
+    get_recent_events as _get_recent_events,
+)
+from tools.rag_tool import search_game_knowledge as _search_game_knowledge
 
 @tool
 def get_player_resources() -> dict:
-    """Get own economy: wood, food, gold, number_essence. Does NOT reveal opponent resources."""
-    # Phase 4: call MCP server via MCP client
-    return {"wood": 200, "food": 200, "gold": 100, "number_essence": 0}
+    """Get own economy: wood, food, gold, number_essence, population. Does NOT reveal opponent resources."""
+    return _get_player_resources(session_id="agent_runner")
 
 @tool
 def get_army_status() -> dict:
-    """Get own military unit counts by type."""
-    return {"spearman": 0, "archer": 0, "cavalry": 0, "siege": 0, "numeric_adept": 0, "worker": 3}
+    """Get own military unit counts and worker counts by type."""
+    return _get_army_status(session_id="agent_runner")
 
 @tool
 def get_visible_enemies() -> list:
     """Get currently visible enemy units (fog-filtered). Hidden enemies are never returned."""
-    return []
+    return _get_visible_enemies(session_id="agent_runner")
 
 @tool
 def get_technology_status() -> dict:
     """Get current age, researched technologies, and unlocked operations."""
-    return {"current_age": 1, "researched": [], "unlocked_operations": ["ADD", "SUBTRACT", "MEASURE"], "population_cap": 20}
+    return _get_technology_status(session_id="agent_runner")
 
 @tool
 def get_weather_forecast() -> dict:
     """Get current weather in Contested Center and 20-second forecast."""
-    return {"zone": "contested_center", "current_weather": "Clear", "remaining_seconds": 30, "next_weather": "Rain"}
+    return _get_weather_forecast(session_id="agent_runner")
 
 @tool
 def estimate_plan_cost(actions: list) -> dict:
     """Estimate total resource cost and population impact of a proposed action list. Costs from Section 8.1 balance table."""
-    # Delegate to live_state_tools
-    import sys, os
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../mcp-server"))
-    from tools.live_state_tools import estimate_plan_cost as _estimate
-    return _estimate(session_id="agent_runner", actions=actions)
+    return _estimate_plan_cost(session_id="agent_runner", actions=actions)
 
 @tool
 def get_recent_events() -> list:
     """Get recent visible gameplay events (fog-filtered)."""
-    return []
+    return _get_recent_events(session_id="agent_runner")
 
 @tool
 def search_game_knowledge(query: str, top_k: int = 3) -> list:
     """Search static game knowledge: unit stats, counters, building requirements, rules, weather. Use for knowledge-only questions."""
-    import sys, os
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../mcp-server"))
-    from tools.rag_tool import search_game_knowledge as _search
-    return _search(query=query, top_k=top_k)
+    return _search_game_knowledge(query=query, top_k=top_k)
 
 
 TOOLS = [

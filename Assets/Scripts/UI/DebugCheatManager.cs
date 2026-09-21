@@ -57,17 +57,12 @@ public class DebugCheatManager : MonoBehaviour
 
     private void OnGUI()
     {
-        GUI.backgroundColor = isOpen ? new Color(0.9f, 0.3f, 0.3f, 0.95f) : new Color(0.18f, 0.55f, 0.85f, 0.92f);
-        if (GUI.Button(new Rect(Screen.width - 180, 8, 170, 32), isOpen ? "❌ CLOSE CHEATS (F1)" : "🛠️ CHEATS / DEBUG (F1)"))
-        {
-            isOpen = !isOpen;
-        }
-        GUI.backgroundColor = Color.white;
-
         if (!isOpen) return;
 
         windowRect = GUI.Window(8888, windowRect, DrawCheatWindow, "🛠️ RTS CHEAT & DEBUG CONSOLE (CSE-377)");
     }
+
+    private Vector2 scrollPosition = Vector2.zero;
 
     private void DrawCheatWindow(int windowId)
     {
@@ -78,8 +73,15 @@ public class DebugCheatManager : MonoBehaviour
         GUI.color = Color.white;
 
         GUILayout.Space(4);
+        int prevTab = selectedTab;
         selectedTab = GUILayout.Toolbar(selectedTab, tabNames, GUILayout.Height(28));
+        if (selectedTab != prevTab)
+        {
+            scrollPosition = Vector2.zero;
+        }
         GUILayout.Space(6);
+
+        scrollPosition = GUILayout.BeginScrollView(scrollPosition, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
 
         switch (selectedTab)
         {
@@ -91,7 +93,9 @@ public class DebugCheatManager : MonoBehaviour
             case 5: DrawGameStateTab(); break;
         }
 
-        GUILayout.FlexibleSpace();
+        GUILayout.EndScrollView();
+
+        GUILayout.Space(4);
         if (GUILayout.Button("Close Window (F1)", GUILayout.Height(24)))
         {
             isOpen = false;
@@ -105,6 +109,76 @@ public class DebugCheatManager : MonoBehaviour
         statusMessage = msg;
         statusTimer = 5f;
         Debug.Log($"[CheatConsole] {msg}");
+    }
+
+    private GUIStyle scrollButtonStyle;
+    private GUIStyle scrollLabelStyle;
+
+    /// <summary>
+    /// AutoScrollButton: When mouse hovers over a button whose text exceeds the button's visible width,
+    /// the text smoothly scrolls horizontally (marquee) so the user can read the entire text without truncation.
+    /// </summary>
+    private bool AutoScrollButton(string text, params GUILayoutOption[] options)
+    {
+        if (scrollButtonStyle == null)
+        {
+            scrollButtonStyle = new GUIStyle(GUI.skin.button)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                clipping = TextClipping.Clip
+            };
+        }
+        if (scrollLabelStyle == null)
+        {
+            scrollLabelStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft,
+                fontSize = 11,
+                fontStyle = FontStyle.Normal,
+                clipping = TextClipping.Clip
+            };
+            scrollLabelStyle.normal.textColor = Color.white;
+        }
+
+        GUIContent content = new GUIContent(text);
+        float textWidth = GUI.skin.button.CalcSize(content).x;
+        Rect r = GUILayoutUtility.GetRect(content, scrollButtonStyle, options);
+
+        Vector2 mousePos = Event.current.mousePosition;
+        bool isHovered = r.Contains(mousePos);
+
+        // Draw the native button background and detect click
+        bool clicked = GUI.Button(r, GUIContent.none, scrollButtonStyle);
+
+        float visibleWidth = Mathf.Max(10f, r.width - 10f);
+        GUI.BeginGroup(new Rect(r.x + 5f, r.y, visibleWidth, r.height));
+
+        if (isHovered && textWidth > visibleWidth)
+        {
+            // Single-direction continuous marquee ticker (strictly one-way scroll with seamless wrapping copy)
+            float totalSpan = textWidth + 30f;
+            float scrollOffset = (Time.realtimeSinceStartup * 45f) % totalSpan;
+            GUI.Label(new Rect(-scrollOffset, 0, textWidth + 10f, r.height), text, scrollLabelStyle);
+            if (scrollOffset > (totalSpan - visibleWidth))
+            {
+                GUI.Label(new Rect(-scrollOffset + totalSpan, 0, textWidth + 10f, r.height), text, scrollLabelStyle);
+            }
+        }
+        else
+        {
+            if (textWidth <= visibleWidth)
+            {
+                float centerX = (visibleWidth - textWidth) * 0.5f;
+                GUI.Label(new Rect(centerX, 0, textWidth, r.height), text, scrollLabelStyle);
+            }
+            else
+            {
+                GUI.Label(new Rect(0, 0, textWidth, r.height), text, scrollLabelStyle);
+            }
+        }
+
+        GUI.EndGroup();
+        return clicked;
     }
 
     // ==========================================
@@ -170,7 +244,7 @@ public class DebugCheatManager : MonoBehaviour
         GUILayout.Space(6);
         GUILayout.Label("<b>Military & Economy Technologies (Academy):</b>");
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Unlock All Techs"))
+        if (AutoScrollButton("Unlock All Techs"))
         {
             if (PlayerEconomy.Instance != null)
             {
@@ -181,10 +255,10 @@ public class DebugCheatManager : MonoBehaviour
                 SetStatus($"Unlocked all technologies for {selectedEconomyTeam}");
             }
         }
-        if (GUILayout.Button("+Forging (+2 ATK)")) PlayerEconomy.Instance?.ResearchForging(selectedEconomyTeam);
-        if (GUILayout.Button("+Armor (+2 Arm)")) PlayerEconomy.Instance?.ResearchScaleArmor(selectedEconomyTeam);
-        if (GUILayout.Button("+Ballistics (+1.5m)")) PlayerEconomy.Instance?.ResearchBallistics(selectedEconomyTeam);
-        if (GUILayout.Button("+Wheelbarrow")) PlayerEconomy.Instance?.ResearchWheelbarrow(selectedEconomyTeam);
+        if (AutoScrollButton("+Forging (+2 ATK)")) PlayerEconomy.Instance?.ResearchForging(selectedEconomyTeam);
+        if (AutoScrollButton("+Armor (+2 Arm)")) PlayerEconomy.Instance?.ResearchScaleArmor(selectedEconomyTeam);
+        if (AutoScrollButton("+Ballistics (+1.5m)")) PlayerEconomy.Instance?.ResearchBallistics(selectedEconomyTeam);
+        if (AutoScrollButton("+Wheelbarrow")) PlayerEconomy.Instance?.ResearchWheelbarrow(selectedEconomyTeam);
         GUILayout.EndHorizontal();
     }
 
@@ -312,6 +386,346 @@ public class DebugCheatManager : MonoBehaviour
         {
             GUILayout.Label("<i>No unit or building selected. Left-click an entity in the scene first.</i>");
         }
+
+        GUILayout.Space(10);
+        GUILayout.Space(10);
+        GUILayout.Label("<b>AI Commander Plan Propose & HITL Approval (Phase 3 Step 3.2):</b>");
+        GUILayout.BeginHorizontal();
+        if (AutoScrollButton("⚡ Plan: DERIVATIVE (Cav -> 0)"))
+        {
+            ProposeAiPlan("DERIVATIVE", 0, "Player2_Cavalry", "Cast DERIVATIVE on hostile Cavalry (Resets Value 8 -> 0, reducing damage to 0.5x)");
+        }
+        if (AutoScrollButton("⚡ Plan: SUBTRACT (-3)"))
+        {
+            ProposeAiPlan("SUBTRACT", 3, "Player2_Cavalry", "Cast SUBTRACT (-3) on hostile Cavalry");
+        }
+        if (AutoScrollButton("⚡ Plan: ADD (+2)"))
+        {
+            ProposeAiPlan("ADD", 2, "Player1_Spearman", "Cast ADD (+2) on friendly Spearman to buff damage to 1.5x");
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(4);
+        GUILayout.BeginHorizontal();
+        if (AutoScrollButton("⚡ Plan: TRAIN Worker (50F)"))
+        {
+            ProposeAiTrainPlan("Worker", 1, "Train 1 Worker unit at TownCenter & expand economy");
+        }
+        if (AutoScrollButton("⚡ Plan: TRAIN Spearman (50F, 20W)"))
+        {
+            ProposeAiTrainPlan("Spearman", 1, "Train 1 Spearman at Barracks for defense");
+        }
+        if (AutoScrollButton("⚡ Toggle AI Panel"))
+        {
+            var panel = FindAnyObjectByType<AiCommanderPanel>();
+            if (panel != null)
+            {
+                panel.gameObject.SetActive(!panel.gameObject.activeSelf);
+            }
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(6);
+        GUILayout.Label("<b>AI Commander BUILD & RESEARCH Plans (Phase 3 Step 3.3):</b>");
+        GUILayout.BeginHorizontal();
+        if (AutoScrollButton("⚡ Plan: BUILD ArcheryRange (-4, -6)"))
+        {
+            ProposeAiBuildPlan("ArcheryRange", new Vector2Int(-4, -6), "Construct ArcheryRange at (-4, -6) to unlock archery units");
+        }
+        if (AutoScrollButton("⚡ Plan: BUILD Barracks (-4, -4)"))
+        {
+            ProposeAiBuildPlan("Barracks", new Vector2Int(-4, -4), "Construct Barracks at (-4, -4) to produce infantry");
+        }
+        if (AutoScrollButton("⚡ Plan: BUILD Stable (-4, -8)"))
+        {
+            ProposeAiBuildPlan("Stable", new Vector2Int(-4, -8), "Construct Stable at (-4, -8) to unlock cavalry units");
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(4);
+        GUILayout.BeginHorizontal();
+        if (AutoScrollButton("⚡ Plan: RESEARCH Forging (+2 ATK)"))
+        {
+            ProposeAiResearchPlan("Forging", "Research Forging (+2 ATK for military units)");
+        }
+        if (AutoScrollButton("⚡ Plan: RESEARCH ScaleArmor (+2 Arm)"))
+        {
+            ProposeAiResearchPlan("ScaleArmor", "Research Scale Armor (+2 Armor for military units)");
+        }
+        if (AutoScrollButton("⚡ Plan: RESEARCH Age II (Pop 30)"))
+        {
+            ProposeAiResearchPlan("Age_II", "Advance civilization to Age II (Feudal Age), raising Pop Cap to 30");
+        }
+        if (AutoScrollButton("⚡ Plan: RESEARCH Wheelbarrow"))
+        {
+            ProposeAiResearchPlan("Wheelbarrow", "Research Wheelbarrow (+20% worker speed, 15 carry capacity)");
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(6);
+        GUILayout.Label("<b>AI Commander MOVE_GROUP Formations (Phase 3 Step 3.4):</b>");
+        GUILayout.BeginHorizontal();
+        if (AutoScrollButton("⚡ Plan: MOVE_GROUP (Troops -> Center)"))
+        {
+            ProposeAiMoveGroupPlan(new Vector2Int(0, 0), "Advance battalion to secure Center Obelisk at (0, 0) in formation.");
+        }
+        if (AutoScrollButton("⚡ Plan: MOVE_GROUP (Tactical Retreat)"))
+        {
+            ProposeAiMoveGroupPlan(new Vector2Int(-6, -6), "Tactical retreat: Fall back to home base in formation.");
+        }
+        if (AutoScrollButton("🎖️ Toggle: Line / Box"))
+        {
+            if (SelectionManager.Instance != null)
+            {
+                SelectionManager.Instance.currentFormation = (SelectionManager.Instance.currentFormation == FormationType.Line)
+                    ? FormationType.Box
+                    : FormationType.Line;
+                SelectionManager.Instance.RealignSelectedUnitsInFormation();
+                SetStatus($"Formation toggled to: {SelectionManager.Instance.currentFormation}");
+            }
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(4);
+        GUILayout.BeginHorizontal();
+        if (AutoScrollButton("⚡ Execute Now: MOVE_GROUP (Center)"))
+        {
+            ExecuteNowMoveGroup(new Vector2Int(0, 0));
+        }
+        if (AutoScrollButton("⚡ Execute Now: MOVE_GROUP (Retreat)"))
+        {
+            ExecuteNowMoveGroup(new Vector2Int(-6, -6));
+        }
+        var pendingPlanPanel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
+        if (pendingPlanPanel != null && pendingPlanPanel.PendingPlan != null)
+        {
+            GUI.color = Color.green;
+            if (AutoScrollButton("✅ Approve & Execute Pending Plan"))
+            {
+                pendingPlanPanel.OnApproveClicked();
+                SetStatus("Approved and executed pending AI plan!");
+            }
+            GUI.color = Color.white;
+        }
+        GUILayout.EndHorizontal();
+    }
+
+    private void ProposeAiPlan(string opType, int opVal, string targetId, string desc)
+    {
+        var panel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
+        if (panel == null)
+        {
+            SetStatus("AiCommanderPanel not found in scene!");
+            return;
+        }
+
+        var plan = new ActionPlanData
+        {
+            summary = $"Execute strategic operation: {opType} on target {targetId}.",
+            confidence = 0.95f,
+            snapshotVersion = 1,
+            actions = new List<ActionData>
+            {
+                new ActionData
+                {
+                    actionType = "CAST_OPERATION",
+                    operationType = opType,
+                    operationValue = opVal,
+                    targetUnitId = targetId,
+                    description = desc
+                }
+            }
+        };
+
+        panel.ShowPlan(plan, selectedEconomyTeam);
+        SetStatus($"Proposed AI Plan: {opType} on {targetId}");
+    }
+
+    private void ProposeAiTrainPlan(string unitType, int count, string desc)
+    {
+        var panel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
+        if (panel == null)
+        {
+            SetStatus("AiCommanderPanel not found in scene!");
+            return;
+        }
+
+        var plan = new ActionPlanData
+        {
+            summary = $"Reinforce army: {count}x {unitType}.",
+            confidence = 0.92f,
+            snapshotVersion = 1,
+            actions = new List<ActionData>
+            {
+                new ActionData
+                {
+                    actionType = "TRAIN_UNIT",
+                    unitType = unitType,
+                    count = count,
+                    description = desc
+                }
+            }
+        };
+
+        panel.ShowPlan(plan, selectedEconomyTeam);
+        SetStatus($"Proposed AI Plan: TRAIN {count}x {unitType}");
+    }
+
+    private void ProposeAiBuildPlan(string buildingType, Vector2Int targetTile, string desc)
+    {
+        var panel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
+        if (panel == null)
+        {
+            SetStatus("AiCommanderPanel not found in scene!");
+            return;
+        }
+
+        var plan = new ActionPlanData
+        {
+            summary = $"Construct {buildingType} at position ({targetTile.x}, {targetTile.y}).",
+            confidence = 0.94f,
+            snapshotVersion = 1,
+            actions = new List<ActionData>
+            {
+                new ActionData
+                {
+                    actionType = "BUILD",
+                    buildingType = buildingType,
+                    targetTile = targetTile,
+                    description = desc
+                }
+            }
+        };
+
+        panel.ShowPlan(plan, selectedEconomyTeam);
+        SetStatus($"Proposed AI Plan: BUILD {buildingType} at ({targetTile.x}, {targetTile.y})");
+    }
+
+    private void ProposeAiResearchPlan(string techId, string desc)
+    {
+        var panel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
+        if (panel == null)
+        {
+            SetStatus("AiCommanderPanel not found in scene!");
+            return;
+        }
+
+        var plan = new ActionPlanData
+        {
+            summary = $"Advance technology: Research {techId}.",
+            confidence = 0.96f,
+            snapshotVersion = 1,
+            actions = new List<ActionData>
+            {
+                new ActionData
+                {
+                    actionType = "RESEARCH",
+                    technologyId = techId,
+                    description = desc
+                }
+            }
+        };
+
+        panel.ShowPlan(plan, selectedEconomyTeam);
+        SetStatus($"Proposed AI Plan: RESEARCH {techId}");
+    }
+
+    private void ProposeAiMoveGroupPlan(Vector2Int targetTile, string desc)
+    {
+        var panel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
+        if (panel == null)
+        {
+            SetStatus("AiCommanderPanel not found in scene!");
+            return;
+        }
+
+        List<string> unitIds = new List<string>();
+        Unit[] units = FindObjectsByType<Unit>();
+        foreach (var u in units)
+        {
+            if (u != null && u.teamId == selectedEconomyTeam && !u.IsDead)
+            {
+                unitIds.Add(!string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name);
+            }
+        }
+
+        if (unitIds.Count == 0)
+        {
+            SetStatus($"No units found for {selectedEconomyTeam} to move!");
+            return;
+        }
+
+        var plan = new ActionPlanData
+        {
+            summary = $"Maneuver battalion: Advance {unitIds.Count} units to ({targetTile.x}, {targetTile.y}) in formation.",
+            confidence = 0.93f,
+            snapshotVersion = 1,
+            actions = new List<ActionData>
+            {
+                new ActionData
+                {
+                    actionType = "MOVE_GROUP",
+                    unitIds = unitIds,
+                    targetTile = targetTile,
+                    description = desc
+                }
+            }
+        };
+
+        panel.ShowPlan(plan, selectedEconomyTeam);
+        SetStatus($"Proposed AI Plan: MOVE_GROUP ({unitIds.Count} units) to ({targetTile.x}, {targetTile.y})");
+    }
+
+    private void ExecuteNowMoveGroup(Vector2Int targetTile)
+    {
+        Unit[] units = FindObjectsByType<Unit>();
+        List<Unit> teamUnits = new List<Unit>();
+        float groupSpeed = float.MaxValue;
+
+        foreach (var u in units)
+        {
+            if (u != null && u.teamId == selectedEconomyTeam && !u.IsDead)
+            {
+                teamUnits.Add(u);
+                if (u.moveSpeed < groupSpeed) groupSpeed = u.moveSpeed;
+            }
+        }
+
+        if (teamUnits.Count == 0)
+        {
+            SetStatus($"No units found for {selectedEconomyTeam} to move!");
+            return;
+        }
+
+        Vector3 targetPos = new Vector3(targetTile.x, 0, targetTile.y);
+        FormationType formation = (SelectionManager.Instance != null)
+            ? SelectionManager.Instance.currentFormation
+            : FormationType.Line;
+
+        Vector3 avgPos = Vector3.zero;
+        foreach (var u in teamUnits) avgPos += u.transform.position;
+        avgPos /= teamUnits.Count;
+
+        Vector3 moveDir = targetPos - avgPos;
+        moveDir.y = 0;
+        if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
+        else moveDir = Vector3.forward;
+
+        for (int i = 0; i < teamUnits.Count; i++)
+        {
+            var u = teamUnits[i];
+            u.formationMoveSpeed = groupSpeed;
+            Vector3 offset = SelectionManager.GetFormationOffset(i, teamUnits.Count, formation, moveDir);
+            Vector3 unitTarget = targetPos + offset;
+            if (u is WorkerUnit worker) worker.PlayerMoveCommand(unitTarget);
+            else u.MoveTo(unitTarget);
+        }
+
+        if (WorldClickFeedback.Instance != null)
+        {
+            WorldClickFeedback.Instance.PlayMovePing(targetPos);
+        }
+        SetStatus($"Dispatched {teamUnits.Count} units to ({targetTile.x}, {targetTile.y}) in {formation} formation!");
     }
 
     // ==========================================
@@ -439,16 +853,16 @@ public class DebugCheatManager : MonoBehaviour
         GUILayout.Space(6);
         GUILayout.Label("<b>Instant Building Construction:</b>");
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Barracks\n(Kışla)")) SpawnBuilding(spawnTeam, BuildingType.Barracks);
-        if (GUILayout.Button("Archery Range\n(Okçu Alanı)")) SpawnBuilding(spawnTeam, BuildingType.ArcheryRange);
-        if (GUILayout.Button("Academy\n(Akademi)")) SpawnBuilding(spawnTeam, BuildingType.Academy);
+        if (GUILayout.Button("Barracks\n(Infantry)")) SpawnBuilding(spawnTeam, BuildingType.Barracks);
+        if (GUILayout.Button("Archery Range\n(Archers)")) SpawnBuilding(spawnTeam, BuildingType.ArcheryRange);
+        if (GUILayout.Button("Academy\n(Tech & Math)")) SpawnBuilding(spawnTeam, BuildingType.Academy);
         GUILayout.EndHorizontal();
 
         GUILayout.Space(4);
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Stable\n(Ahır - Age II)")) SpawnBuilding(spawnTeam, BuildingType.Stable);
-        if (GUILayout.Button("Siege Workshop\n(Kuşatma - Age II)")) SpawnBuilding(spawnTeam, BuildingType.SiegeWorkshop);
-        if (GUILayout.Button("Observatory\n(Gözlemevi)")) SpawnBuilding(spawnTeam, BuildingType.Observatory);
+        if (GUILayout.Button("Stable\n(Cavalry - Age II)")) SpawnBuilding(spawnTeam, BuildingType.Stable);
+        if (GUILayout.Button("Siege Workshop\n(Siege - Age II)")) SpawnBuilding(spawnTeam, BuildingType.SiegeWorkshop);
+        if (GUILayout.Button("Observatory\n(Numeric Adept)")) SpawnBuilding(spawnTeam, BuildingType.Observatory);
         GUILayout.EndHorizontal();
     }
 

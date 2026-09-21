@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class FogOfWarManager : MonoBehaviour
@@ -80,7 +81,7 @@ public class FogOfWarManager : MonoBehaviour
         MeshFilter mf = fogPlaneObj.AddComponent<MeshFilter>();
         MeshRenderer mr = fogPlaneObj.AddComponent<MeshRenderer>();
 
-        float extent = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX * GridManager.Instance.nodeRadius : 20f;
+        float extent = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX * GridManager.Instance.nodeRadius : 32f;
         Mesh fogMesh = new Mesh();
         fogMesh.name = "FogPlaneMesh_ExplicitWorldCoords";
 
@@ -118,12 +119,13 @@ public class FogOfWarManager : MonoBehaviour
         fog3DTexture.wrapMode = TextureWrapMode.Clamp;
         fog3DPixels = new Color[sizeX * sizeY];
 
-        Shader shader = Shader.Find("Unlit/Transparent");
-        if (shader == null) shader = Shader.Find("Sprites/Default");
+        Shader shader = Shader.Find("Sprites/Default");
+        if (shader == null) shader = Shader.Find("Unlit/Transparent");
         if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
 
         fogMaterial = new Material(shader);
         fogMaterial.mainTexture = fog3DTexture;
+        fogMaterial.renderQueue = 3000; // Render as transparent overlay (Queue 3000) over ground (Queue 2000)
         mr.material = fogMaterial;
     }
 
@@ -132,6 +134,10 @@ public class FogOfWarManager : MonoBehaviour
         if (fogPlaneObj == null || fog3DTexture == null || fog3DPixels == null)
         {
             Setup3DFogVisuals();
+        }
+        else if (fogMaterial != null && fogMaterial.renderQueue != 3000)
+        {
+            fogMaterial.renderQueue = 3000;
         }
 
         Color unexploredCol = new Color(0.02f, 0.02f, 0.03f, 0.94f);
@@ -175,6 +181,16 @@ public class FogOfWarManager : MonoBehaviour
 
     private void Update()
     {
+        // Dynamic Player Team Synchronization (AGENTS.md Rule 21: Never hardcode or desync)
+        if (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam))
+        {
+            localPlayerTeam = SelectionManager.Instance.playerTeam;
+        }
+        else if (RTSNetworkManager.Instance != null && !string.IsNullOrEmpty(RTSNetworkManager.Instance.localPlayerId))
+        {
+            localPlayerTeam = RTSNetworkManager.Instance.localPlayerId;
+        }
+
         if (player1Fog == null || player2Fog == null)
         {
             InitializeFog();
@@ -206,7 +222,7 @@ public class FogOfWarManager : MonoBehaviour
         Unit[] units = FindObjectsByType<Unit>();
         foreach (var u in units)
         {
-            if (u == null || u.teamId != team || u.IsDead) continue;
+            if (u == null || !string.Equals(u.teamId, team, StringComparison.OrdinalIgnoreCase) || u.IsDead) continue;
 
             if (GridManager.Instance == null) continue;
             Node centerNode = GridManager.Instance.NodeFromWorldPoint(u.transform.position);
@@ -220,7 +236,7 @@ public class FogOfWarManager : MonoBehaviour
         Building[] buildings = FindObjectsByType<Building>();
         foreach (var b in buildings)
         {
-            if (b == null || b.teamId != team || b.IsDestroyed) continue;
+            if (b == null || !string.Equals(b.teamId, team, StringComparison.OrdinalIgnoreCase) || b.IsDestroyed) continue;
 
             if (GridManager.Instance == null) continue;
             Node centerNode = GridManager.Instance.NodeFromWorldPoint(b.transform.position);
@@ -238,7 +254,8 @@ public class FogOfWarManager : MonoBehaviour
         foreach (var u in units)
         {
             if (u == null) continue;
-            if (u.teamId == localPlayerTeam)
+            bool isFriendly = !string.IsNullOrEmpty(u.teamId) && string.Equals(u.teamId, localPlayerTeam, StringComparison.OrdinalIgnoreCase);
+            if (isFriendly)
             {
                 SetEntityVisible(u.gameObject, true);
             }
@@ -254,7 +271,8 @@ public class FogOfWarManager : MonoBehaviour
         foreach (var b in buildings)
         {
             if (b == null) continue;
-            if (b.teamId == localPlayerTeam)
+            bool isFriendly = !string.IsNullOrEmpty(b.teamId) && string.Equals(b.teamId, localPlayerTeam, StringComparison.OrdinalIgnoreCase);
+            if (isFriendly)
             {
                 SetEntityVisible(b.gameObject, true);
             }

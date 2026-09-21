@@ -44,11 +44,13 @@ public class Unit : MonoBehaviour
     public UnitState unitState => state;
     public Unit attackTarget;
     public Building attackTargetBuilding;
+    [System.NonSerialized] public float? formationMoveSpeed; // Synchronized group speed during formation movement
 
     public void Stop()
     {
         state = UnitState.Idle;
         currentPath = null;
+        formationMoveSpeed = null;
         attackTarget = null;
         attackTargetBuilding = null;
     }
@@ -77,6 +79,12 @@ public class Unit : MonoBehaviour
     {
         if (IsDead) return;
 
+        // Freeze actions while in lobby before match starts
+        if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame)
+        {
+            return;
+        }
+
         ApplyCollisionAvoidance();
 
         switch (state)
@@ -92,6 +100,12 @@ public class Unit : MonoBehaviour
 
     protected void ApplyCollisionAvoidance()
     {
+        // On Client, do not apply local avoidance to remote replicated units (Host is authoritative for their positions)
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority && teamId != RTSNetworkManager.Instance.localPlayerId)
+        {
+            return;
+        }
+
         // 1. Building / Resource Node / Obstacle Push (Displaces unit outside solid object colliders)
         Collider[] nearbyColliders = Physics.OverlapSphere(transform.position, 0.9f);
         foreach (var c in nearbyColliders)
@@ -157,6 +171,9 @@ public class Unit : MonoBehaviour
             List<Vector3> path = Pathfinding.Instance.FindPath(transform.position, targetPos);
             if (path != null && path.Count > 0)
             {
+                // Override the final waypoint with the exact sub-tile target position
+                // so formation offsets (1.6m) are strictly preserved at destination!
+                path[path.Count - 1] = targetPos;
                 currentPath = path;
                 currentPathIndex = 0;
                 if (changeState) state = UnitState.Moving;
@@ -172,11 +189,18 @@ public class Unit : MonoBehaviour
 
     protected virtual void UpdateMovement()
     {
+        // On Client, remote replicated units are moved by ClientNetworkSync interpolation
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority && teamId != RTSNetworkManager.Instance.localPlayerId)
+        {
+            return;
+        }
+
         if (currentPath == null || currentPathIndex >= currentPath.Count)
         {
             if (state == UnitState.Moving)
             {
                 state = UnitState.Idle;
+                formationMoveSpeed = null;
             }
             return;
         }
@@ -196,6 +220,7 @@ public class Unit : MonoBehaviour
                 if (state == UnitState.Moving)
                 {
                     state = UnitState.Idle;
+                    formationMoveSpeed = null;
                 }
                 return;
             }
@@ -203,7 +228,8 @@ public class Unit : MonoBehaviour
             targetNodePos.y = transform.position.y;
         }
 
-        float actualSpeed = moveSpeed * (WeatherManager.Instance != null ? WeatherManager.Instance.GetSpeedMultiplier(transform.position) : 1.0f);
+        float baseSpeed = formationMoveSpeed.HasValue ? formationMoveSpeed.Value : moveSpeed;
+        float actualSpeed = baseSpeed * (WeatherManager.Instance != null ? WeatherManager.Instance.GetSpeedMultiplier(transform.position) : 1.0f);
         transform.position = Vector3.MoveTowards(transform.position, targetNodePos, actualSpeed * Time.deltaTime);
 
         Vector3 dir = (targetNodePos - transform.position).normalized;
@@ -328,6 +354,11 @@ public class Unit : MonoBehaviour
     {
         if (attackTarget == null) return;
         CombatSystem.ExecuteAttack(this, attackTarget);
+
+        if (gameObject.activeInHierarchy && attackTarget != null)
+        {
+            StartCoroutine(AnimateAttackLunge(attackTarget.transform.position));
+        }
     }
 
     protected virtual void PerformAttackOnBuilding()
@@ -352,11 +383,11 @@ public class Unit : MonoBehaviour
         Vector3 origPos = transform.position;
         Vector3 lungeDir = (targetPos - origPos).normalized;
         lungeDir.y = 0;
-        transform.position += lungeDir * 0.18f;
-        yield return new WaitForSeconds(0.08f);
+        transform.position += lungeDir * 0.35f;
+        yield return new WaitForSeconds(0.1f);
         if (this != null && !IsDead)
         {
-            transform.position -= lungeDir * 0.18f;
+            transform.position -= lungeDir * 0.35f;
         }
     }
 

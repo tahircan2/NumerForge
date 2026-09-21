@@ -12,14 +12,19 @@ public class NetworkedUnit : MonoBehaviour
     public int syncedMaxHealth = 100;
     public UnitState syncedState = UnitState.Idle;
 
+    public Unit BaseUnit => baseUnit != null ? baseUnit : (baseUnit = GetComponent<Unit>());
     private Unit baseUnit;
 
     private void Awake()
     {
         baseUnit = GetComponent<Unit>();
-        if (string.IsNullOrEmpty(networkUnitId))
+        if (baseUnit != null && !string.IsNullOrEmpty(baseUnit.unitId))
         {
-            networkUnitId = System.Guid.NewGuid().ToString();
+            networkUnitId = baseUnit.unitId;
+        }
+        else if (string.IsNullOrEmpty(networkUnitId))
+        {
+            networkUnitId = !string.IsNullOrEmpty(name) ? name : System.Guid.NewGuid().ToString();
         }
     }
 
@@ -27,6 +32,10 @@ public class NetworkedUnit : MonoBehaviour
     {
         if (baseUnit != null)
         {
+            if (!string.IsNullOrEmpty(baseUnit.unitId))
+            {
+                networkUnitId = baseUnit.unitId;
+            }
             syncedHealth = baseUnit.currentHealth;
             syncedMaxHealth = baseUnit.maxHealth;
             ownerPlayerId = baseUnit.teamId;
@@ -36,20 +45,11 @@ public class NetworkedUnit : MonoBehaviour
 
     private void Update()
     {
-        if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority)
+        if (baseUnit != null)
         {
-            // Host Authority: Broadcast local state to network
-            if (baseUnit != null)
-            {
-                syncedPosition = baseUnit.transform.position;
-                syncedHealth = baseUnit.currentHealth;
-                syncedState = baseUnit.state;
-            }
-        }
-        else
-        {
-            // Client Proxy: Interpolate position from Host state
-            transform.position = Vector3.Lerp(transform.position, syncedPosition, Time.deltaTime * 10f);
+            syncedPosition = baseUnit.transform.position;
+            syncedHealth = baseUnit.currentHealth;
+            syncedState = baseUnit.state;
         }
     }
 

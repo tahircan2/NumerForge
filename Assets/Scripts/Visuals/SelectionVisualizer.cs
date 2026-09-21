@@ -31,6 +31,7 @@ public class SelectionVisualizer : MonoBehaviour
 
         ringMaterial = new Material(shader);
         ringMaterial.color = Color.white;
+        ringMaterial.renderQueue = 3050; // Render on top of fog overlay (Queue 3000)
     }
 
     private void LateUpdate()
@@ -109,20 +110,21 @@ public class SelectionVisualizer : MonoBehaviour
             // Position follow
             if (activeRings[target] != null)
             {
-                activeRings[target].transform.position = new Vector3(target.transform.position.x, 0.05f, target.transform.position.z);
+                activeRings[target].transform.position = new Vector3(target.transform.position.x, 0.08f, target.transform.position.z);
             }
             return;
         }
 
         // Create ring decal GameObject
         GameObject ring = new GameObject($"SelectionRing_{target.name}");
-        ring.transform.position = new Vector3(target.transform.position.x, 0.05f, target.transform.position.z);
+        ring.transform.position = new Vector3(target.transform.position.x, 0.08f, target.transform.position.z);
+        ring.transform.localScale = Vector3.one * 1.35f; // Initial selection pop scale
 
         LineRenderer lr = ring.AddComponent<LineRenderer>();
         lr.useWorldSpace = false;
         lr.loop = true;
-        lr.startWidth = 0.08f;
-        lr.endWidth = 0.08f;
+        lr.startWidth = 0.12f;
+        lr.endWidth = 0.12f;
         lr.material = ringMaterial;
         lr.startColor = color;
         lr.endColor = color;
@@ -150,7 +152,11 @@ public class SelectionVisualizer : MonoBehaviour
         {
             if (kvp.Value != null)
             {
-                kvp.Value.transform.localScale = new Vector3(pulse, 1f, pulse);
+                // Smoothly decay any initial scale pop down to the rhythmic pulse
+                Vector3 curScale = kvp.Value.transform.localScale;
+                float targetScale = pulse;
+                float newScale = Mathf.Lerp(curScale.x, targetScale, Time.deltaTime * 12f);
+                kvp.Value.transform.localScale = new Vector3(newScale, 1f, newScale);
             }
         }
     }

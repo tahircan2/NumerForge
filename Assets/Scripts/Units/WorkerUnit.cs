@@ -31,6 +31,12 @@ public class WorkerUnit : Unit
     {
         if (IsDead) return;
 
+        // Freeze worker actions while in lobby before match starts
+        if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame)
+        {
+            return;
+        }
+
         ApplyCollisionAvoidance();
         UpdateCarryVisual();
 

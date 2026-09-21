@@ -20,22 +20,23 @@ public class Phase2TestRunner : MonoBehaviour
         Debug.Log("===============================================");
 
         int passed = 0;
-        int total = 5;
+        int total = 6;
 
         if (TestHostSessionInitialization()) passed++;
         if (TestNetworkedPlayerState()) passed++;
         if (TestNetworkedUnitPositionSync()) passed++;
         if (TestAuthoritativeActionFlow()) passed++;
         if (TestHostWinConditionAuthority()) passed++;
+        if (TestPhase5MultiplayerIsolation()) passed++;
 
         Debug.Log("-----------------------------------------------");
         if (passed == total)
         {
-            Debug.Log($"✅ FAZ 2 AĞ DOĞRULAMA BAŞARILI! ({passed}/{total} Test Geçti)");
+            Debug.Log($"✅ FAZ 2 & FAZ 5 AĞ DOĞRULAMA BAŞARILI! ({passed}/{total} Test Geçti)");
         }
         else
         {
-            Debug.LogWarning($"⚠️ FAZ 2 AĞ DOĞRULAMA KISMEN BAŞARISIZ! ({passed}/{total} Test Geçti)");
+            Debug.LogWarning($"⚠️ AĞ DOĞRULAMA KISMEN BAŞARISIZ! ({passed}/{total} Test Geçti)");
         }
         Debug.Log("===============================================");
     }
@@ -148,6 +149,43 @@ public class Phase2TestRunner : MonoBehaviour
         }
 
         Debug.Log("✅ [Phase 2 Test 5 Pass] Host Merkezli Zafer Şartı otorite kontratı doğrulandı.");
+        return true;
+    }
+
+    private bool TestPhase5MultiplayerIsolation()
+    {
+        // 1. Economic Isolation Test
+        if (PlayerEconomy.Instance != null)
+        {
+            int initialP2Food = PlayerEconomy.Instance.player2Economy.food;
+            PlayerEconomy.Instance.player1Economy.food += 100;
+            if (PlayerEconomy.Instance.player2Economy.food != initialP2Food)
+            {
+                Debug.LogError("❌ [Phase 5 Test Fail] Player 1 kaynak değişimi Player 2'yi etkiledi! İzolasyon ihlali.");
+                return false;
+            }
+            PlayerEconomy.Instance.player1Economy.food -= 100;
+        }
+
+        // 2. Perspective Switch Test
+        if (RTSNetworkManager.Instance != null)
+        {
+            bool initialHost = RTSNetworkManager.Instance.isHost;
+            RTSNetworkManager.Instance.SwitchPerspective();
+            bool switchedHost = RTSNetworkManager.Instance.isHost;
+            string switchedPlayer = RTSNetworkManager.Instance.localPlayerId;
+
+            // Restore initial perspective
+            RTSNetworkManager.Instance.SwitchPerspective();
+
+            if (switchedHost == initialHost || switchedPlayer != "Player2")
+            {
+                Debug.LogError("❌ [Phase 5 Test Fail] Çift istemci / F2 perspektif geçişi başarısız.");
+                return false;
+            }
+        }
+
+        Debug.Log("✅ [Phase 5 Test Pass] Çok Oyunculu Durum İzolasyonu ve F2 Perspektif Senkronizasyonu doğrulandı.");
         return true;
     }
 }

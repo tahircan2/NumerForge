@@ -14,6 +14,10 @@ public class TownCenter : Building
 
     public bool TrainWorker()
     {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority && NetworkedActionRequest.Instance != null)
+        {
+            return NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(teamId, BuildingType.TownCenter);
+        }
         ResourceCost workerCost = new ResourceCost(50, 0, 0); // 50 Food
         return QueueUnit(UnitType.Worker, workerCost, 5.0f);
     }
@@ -29,10 +33,11 @@ public class TownCenter : Building
         Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : transform.position + spawnOffset;
         spawnPos.y = 1.0f;
 
+        WorkerUnit worker = null;
         if (workerPrefab != null)
         {
             GameObject obj = Instantiate(workerPrefab, spawnPos, Quaternion.identity);
-            WorkerUnit worker = obj.GetComponent<WorkerUnit>();
+            worker = obj.GetComponent<WorkerUnit>();
             if (worker != null)
             {
                 worker.teamId = teamId;
@@ -43,8 +48,19 @@ public class TownCenter : Building
             GameObject capsule = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             capsule.transform.position = spawnPos;
             capsule.name = $"{teamId}_Worker_{trainedCount + 1}";
-            WorkerUnit worker = capsule.AddComponent<WorkerUnit>();
+            worker = capsule.AddComponent<WorkerUnit>();
             worker.teamId = teamId;
+
+            Color teamCol = (teamId == "Player1") ? new Color(0.15f, 0.5f, 0.95f) : new Color(0.9f, 0.2f, 0.2f);
+            Renderer r = capsule.GetComponent<Renderer>();
+            if (r != null) r.material.color = teamCol;
+
+            capsule.AddComponent<NetworkedUnit>();
+        }
+
+        if (worker != null && WorldDecorator.Instance != null)
+        {
+            WorldDecorator.Instance.DecorateUnit(worker);
         }
 
         Debug.Log($"[TownCenter] Trained worker for {teamId} at {spawnPos}");

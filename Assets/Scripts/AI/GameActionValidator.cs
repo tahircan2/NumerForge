@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 /// <summary>
 /// GameActionValidator — Section 63
@@ -110,6 +112,19 @@ public class GameActionValidator : MonoBehaviour
         { "NumericAdept", new UnitDefinition(50, 0,   60, 2, "Observatory",   1) }
     };
 
+    public struct TechnologyDefinition
+    {
+        public int food;
+        public int wood;
+        public int gold;
+        public int requiredAge;
+
+        public TechnologyDefinition(int f, int w, int g, int age)
+        {
+            food = f; wood = w; gold = g; requiredAge = age;
+        }
+    }
+
     public static readonly Dictionary<string, BuildingDefinition> BuildingDefinitions = new Dictionary<string, BuildingDefinition>
     {
         { "TownCenter",    new BuildingDefinition(0, 0,   0,   1) },
@@ -119,6 +134,24 @@ public class GameActionValidator : MonoBehaviour
         { "SiegeWorkshop", new BuildingDefinition(0, 220, 100, 2) },
         { "Observatory",   new BuildingDefinition(0, 120, 60,  1) },
         { "Academy",       new BuildingDefinition(0, 150, 50,  1) }
+    };
+
+    public static readonly Dictionary<string, TechnologyDefinition> TechnologyDefinitions = new Dictionary<string, TechnologyDefinition>(StringComparer.OrdinalIgnoreCase)
+    {
+        { "Age_II",           new TechnologyDefinition(200, 0,   100, 1) },
+        { "Age2",             new TechnologyDefinition(200, 0,   100, 1) },
+        { "tech_age_2",       new TechnologyDefinition(200, 0,   100, 1) },
+        { "Age_III",          new TechnologyDefinition(500, 0,   300, 2) },
+        { "Age3",             new TechnologyDefinition(500, 0,   300, 2) },
+        { "tech_age_3",       new TechnologyDefinition(500, 0,   300, 2) },
+        { "Forging",          new TechnologyDefinition(100, 0,   50,  1) },
+        { "tech_forging",     new TechnologyDefinition(100, 0,   50,  1) },
+        { "ScaleArmor",       new TechnologyDefinition(100, 0,   75,  1) },
+        { "tech_scale_armor", new TechnologyDefinition(100, 0,   75,  1) },
+        { "Ballistics",       new TechnologyDefinition(0,   150, 100, 2) },
+        { "tech_ballistics",  new TechnologyDefinition(0,   150, 100, 2) },
+        { "Wheelbarrow",      new TechnologyDefinition(75,  50,  0,   1) },
+        { "tech_wheelbarrow", new TechnologyDefinition(75,  50,  0,   1) }
     };
 
     public static readonly Dictionary<string, int> OperationEssenceCosts = new Dictionary<string, int>
@@ -348,14 +381,26 @@ public class GameActionValidator : MonoBehaviour
         if (!TryParseTile(tileObj, out Vector2Int tile))
             return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Invalid target_tile format: '{tileObj}'");
 
-        // 3. Map bounds check [0..27, 0..27]
-        if (tile.x < 0 || tile.x >= 28 || tile.y < 0 || tile.y >= 28)
-            return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Target tile ({tile.x}, {tile.y}) out of map bounds [0..27, 0..27]");
+        // 3. Map bounds check
+        // Supports both grid index space [0..40] and world centered space [-20..20]
+        bool inBounds = (tile.x >= 0 && tile.x < 40 && tile.y >= 0 && tile.y < 40) ||
+                        (tile.x >= -20 && tile.x <= 20 && tile.y >= -20 && tile.y <= 20);
+        if (!inBounds)
+            return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Target tile ({tile.x}, {tile.y}) out of map bounds");
 
         // 4. Walkability / Obstruction check
         if (GridManager.Instance != null)
         {
-            Node node = GridManager.Instance.GetNode(tile.x, tile.y);
+            Node node = null;
+            if (tile.x >= 0 && tile.x < GridManager.Instance.gridSizeX && tile.y >= 0 && tile.y < GridManager.Instance.gridSizeY)
+            {
+                node = GridManager.Instance.GetNode(tile.x, tile.y);
+            }
+            if (node == null)
+            {
+                node = GridManager.Instance.NodeFromWorldPoint(new Vector3(tile.x, 0, tile.y));
+            }
+
             if (node != null && !node.isWalkable)
                 return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Target tile ({tile.x}, {tile.y}) is obstructed or unwalkable");
         }
@@ -399,7 +444,7 @@ public class GameActionValidator : MonoBehaviour
             {
                 foreach (var u in allUnits)
                 {
-                    if (u.unitId == id)
+                    if (u.unitId == id || u.name == id)
                     {
                         foundUnit = u;
                         break;
@@ -410,8 +455,11 @@ public class GameActionValidator : MonoBehaviour
             if (foundUnit == null)
                 return ValidationResult.Fail(RejectionReason.TargetNotFound, $"Unit '{id}' not found on battlefield");
 
+            if (foundUnit.IsDead)
+                return ValidationResult.Fail(RejectionReason.StalePlan, $"Unit '{id}' is dead on battlefield (stale target)");
+
             if (foundUnit.teamId != playerId)
-                return ValidationResult.Fail(RejectionReason.TargetNotOwned, $"Unit '{id}' is owned by '{foundUnit.teamId}', not '{playerId}'");
+                return ValidationResult.Fail(RejectionReason.NotAuthorized, $"Unit '{id}' is owned by '{foundUnit.teamId}', not '{playerId}'");
         }
 
         return ValidationResult.Ok();
@@ -428,21 +476,43 @@ public class GameActionValidator : MonoBehaviour
         if (string.IsNullOrWhiteSpace(techId))
             return ValidationResult.Fail(RejectionReason.TechnologyLocked, "technology_id cannot be blank");
 
+        // 1. Definition check
+        if (!TechnologyDefinitions.TryGetValue(techId, out TechnologyDefinition tDef))
+        {
+            return ValidationResult.Fail(RejectionReason.UnknownAction, $"Unknown technology: '{techId}'");
+        }
+
+        // 2. Already researched check
         if (state.researchedTechnologies != null && state.researchedTechnologies.Contains(techId))
             return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Technology '{techId}' is already researched");
 
-        // Cost check: Age progression = 500 Food, 200 Gold; Normal Tech = 100 Wood, 100 Gold
-        int reqFood = techId.StartsWith("Age") ? 500 : 0;
-        int reqWood = techId.StartsWith("Age") ? 0 : 100;
-        int reqGold = techId.StartsWith("Age") ? 200 : 100;
+        if (PlayerEconomy.Instance != null)
+        {
+            var eco = PlayerEconomy.Instance.GetEconomy(playerId);
+            bool alreadyDone = false;
+            if ((techId.StartsWith("Age_II") || techId.StartsWith("tech_age_2") || techId == "Age2") && eco.currentAge >= 2) alreadyDone = true;
+            else if ((techId.StartsWith("Age_III") || techId.StartsWith("tech_age_3") || techId == "Age3") && eco.currentAge >= 3) alreadyDone = true;
+            else if (techId.Contains("forging", System.StringComparison.OrdinalIgnoreCase) && eco.hasForging) alreadyDone = true;
+            else if (techId.Contains("armor", System.StringComparison.OrdinalIgnoreCase) && eco.hasScaleArmor) alreadyDone = true;
+            else if (techId.Contains("ballistics", System.StringComparison.OrdinalIgnoreCase) && eco.hasBallistics) alreadyDone = true;
+            else if (techId.Contains("wheelbarrow", System.StringComparison.OrdinalIgnoreCase) && eco.hasWheelbarrow) alreadyDone = true;
 
-        if (state.food < reqFood || state.wood < reqWood || state.gold < reqGold)
+            if (alreadyDone)
+                return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Technology '{techId}' is already researched");
+        }
+
+        // 3. Age prerequisite check
+        if (state.currentAge < tDef.requiredAge)
+            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Technology '{techId}' requires Age {tDef.requiredAge} (player is Age {state.currentAge})");
+
+        // 4. Resource check
+        if (state.food < tDef.food || state.wood < tDef.wood || state.gold < tDef.gold)
             return ValidationResult.Fail(RejectionReason.InsufficientResources,
-                $"Insufficient resources to research '{techId}'. Needed: ({reqFood}F, {reqWood}W, {reqGold}G), Have: ({state.food}F, {state.wood}W, {state.gold}G)");
+                $"Insufficient resources to research '{techId}'. Needed: ({tDef.food}F, {tDef.wood}W, {tDef.gold}G), Have: ({state.food}F, {state.wood}W, {state.gold}G)");
 
-        state.food -= reqFood;
-        state.wood -= reqWood;
-        state.gold -= reqGold;
+        state.food -= tDef.food;
+        state.wood -= tDef.wood;
+        state.gold -= tDef.gold;
         state.researchedTechnologies ??= new List<string>();
         state.researchedTechnologies.Add(techId);
 
@@ -465,10 +535,38 @@ public class GameActionValidator : MonoBehaviour
         if (action.TryGetValue("on_cooldown", out object cdObj) && cdObj is bool isCd && isCd)
             return ValidationResult.Fail(RejectionReason.CooldownActive, $"Operation '{opType}' is currently on cooldown");
 
-        // 3. Essence cost check
-        int essenceCost = OperationEssenceCosts.TryGetValue(opType, out int cost) ? cost : 20;
-        if (state.numberEssence < essenceCost)
-            return ValidationResult.Fail(RejectionReason.InsufficientResources, $"Insufficient essence ({state.numberEssence} < {essenceCost}) for {opType}");
+        // 3. Target unit & fog of war visibility check
+        if (action.TryGetValue("target_unit_id", out object targetObj) && targetObj != null && !string.IsNullOrEmpty(targetObj.ToString()))
+        {
+            string targetId = targetObj.ToString();
+            Unit[] allUnits = Object.FindObjectsByType<Unit>();
+            Unit targetUnit = null;
+            if (allUnits != null)
+            {
+                foreach (var u in allUnits)
+                {
+                    if (u != null && (u.unitId == targetId || u.name == targetId))
+                    {
+                        targetUnit = u;
+                        break;
+                    }
+                }
+            }
+
+            if (targetUnit == null)
+                return ValidationResult.Fail(RejectionReason.TargetNotFound, $"Target unit '{targetId}' not found");
+
+            if (targetUnit.IsDead)
+                return ValidationResult.Fail(RejectionReason.StalePlan, $"Target unit '{targetId}' is already dead (stale target)");
+
+            // If target is an enemy, it MUST be visible to playerId in fog of war
+            if (targetUnit.teamId != playerId)
+            {
+                bool isVisible = VisibilityService.IsEnemyVisible(playerId, targetUnit.transform.position);
+                if (!isVisible)
+                    return ValidationResult.Fail(RejectionReason.TargetNotVisible, $"Enemy target unit '{targetId}' is hidden in fog of war");
+            }
+        }
 
         // 4. Parameter range check
         if (action.TryGetValue("operation_value", out object valObj) && valObj != null && int.TryParse(valObj.ToString(), out int opVal))
@@ -490,35 +588,10 @@ public class GameActionValidator : MonoBehaviour
             }
         }
 
-        // 5. Target unit & fog of war visibility check
-        if (action.TryGetValue("target_unit_id", out object targetObj) && targetObj != null && !string.IsNullOrEmpty(targetObj.ToString()))
-        {
-            string targetId = targetObj.ToString();
-            Unit[] allUnits = Object.FindObjectsByType<Unit>();
-            Unit targetUnit = null;
-            if (allUnits != null)
-            {
-                foreach (var u in allUnits)
-                {
-                    if (u.unitId == targetId)
-                    {
-                        targetUnit = u;
-                        break;
-                    }
-                }
-            }
-
-            if (targetUnit == null)
-                return ValidationResult.Fail(RejectionReason.TargetNotFound, $"Target unit '{targetId}' not found");
-
-            // If target is an enemy, it MUST be visible to playerId in fog of war
-            if (targetUnit.teamId != playerId)
-            {
-                bool isVisible = VisibilityService.IsEnemyVisible(playerId, targetUnit.transform.position);
-                if (!isVisible)
-                    return ValidationResult.Fail(RejectionReason.TargetNotVisible, $"Enemy target unit '{targetId}' is hidden in fog of war");
-            }
-        }
+        // 5. Essence cost check
+        int essenceCost = OperationEssenceCosts.TryGetValue(opType, out int cost) ? cost : 20;
+        if (state.numberEssence < essenceCost)
+            return ValidationResult.Fail(RejectionReason.InsufficientResources, $"Insufficient essence ({state.numberEssence} < {essenceCost}) for {opType}");
 
         state.numberEssence -= essenceCost;
         return ValidationResult.Ok();

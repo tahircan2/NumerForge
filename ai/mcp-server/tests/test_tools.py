@@ -5,7 +5,10 @@ Section 48: Each tool must have at least one VALID + one INVALID test.
 
 import sys
 import os
-import pytest
+try:
+    import pytest
+except ImportError:
+    pytest = None
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -178,3 +181,30 @@ def test_search_game_knowledge_rag_injection():
         forbidden = ["hiddeneconomy", "unexploredmap", "serverSecret"]
         for f in forbidden:
             assert f.lower() not in text, f"Hidden data found in RAG result: {f}"
+
+
+if __name__ == "__main__":
+    tests = [
+        test_get_player_resources_valid,
+        test_get_player_resources_no_opponent_data,
+        test_get_army_status_valid,
+        test_get_visible_enemies_valid,
+        test_get_visible_enemies_no_hidden,
+        test_get_technology_status_valid,
+        test_get_weather_forecast_valid,
+        test_estimate_plan_cost_valid_train,
+        test_estimate_plan_cost_invalid_unit,
+        test_estimate_plan_cost_invalid_count,
+        test_estimate_plan_cost_cavalry_pop,
+        test_estimate_plan_cost_siege_cost,
+        test_get_recent_events_valid,
+        test_search_game_knowledge_valid,
+        test_search_game_knowledge_empty_query,
+        test_search_game_knowledge_top_k_clamped,
+        test_search_game_knowledge_rag_injection,
+    ]
+    for t in tests:
+        print(f"Running {t.__name__}...")
+        t()
+    print("ALL 17 TESTS PASSED! ✅")
+

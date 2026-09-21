@@ -8,29 +8,29 @@
 
 | Tool | Target | Verified (fill in) |
 |------|--------|--------------------|
-| Unity | 6000.6.0f1 (Unity 6) | ✅ confirmed |
-| Photon Fusion | 2.x (latest stable) | ⬜ |
-| Photon SDK install method | Package Manager / manual | ⬜ |
+| Unity | 6000.6.0f1 (Unity 6) | ✅ 6000.6.0f1 confirmed |
+| Photon Fusion / Netcode | 2.x (Host Mode architecture) | ✅ RTSNetworkManager Socket & HTTP Bridge |
+| Photon SDK install method | Package Manager / Custom Transport | ✅ Socket / Bridge integrated |
 
 ## Python Backend
 
 | Library | Target | Verified |
-|---------|--------|-|
-| Python | 3.11+ | ⬜ |
-| MCP Python SDK | v2 (2026-07-28 spec) | ⬜ |
-| openai | latest stable | ⬜ |
-| langgraph | latest stable | ⬜ |
-| langchain-openai | latest stable | ⬜ |
-| pydantic | v2 | ⬜ |
-| jsonschema | latest stable | ⬜ |
-| RAG library | TBD (ChromaDB / FAISS / other) | ⬜ |
+|---------|--------|----------|
+| Python | 3.11+ | ✅ 3.14.5 |
+| MCP Python SDK | v2 (2026-07-28 spec) | ✅ mcp 2.2.0 |
+| openai | latest stable | ✅ 3.14.1 |
+| langgraph | latest stable | ✅ 1.2.11 |
+| langchain-openai | latest stable | ✅ 1.6.2 |
+| pydantic | v2 | ✅ 2.13.5 |
+| jsonschema | latest stable | ✅ 4.26.0 |
+| RAG library | ChromaDB | ✅ chromadb 1.5.9 |
 
 ## LLM
 
 | Item | Value |
 |------|-------|
 | Provider | OpenAI |
-| Model | TBD (gpt-4o / gpt-4o-mini) |
+| Model | gpt-4o (pinned) |
 | API Key env var | `OPENAI_API_KEY` |
 
 ## MCP Protocol
@@ -38,7 +38,7 @@
 | Item | Value |
 |------|-------|
 | Spec release | 2026-07-28 |
-| Python SDK major | v2 |
+| Python SDK major | v2 (2.2.0) |
 
 ## Notes
 

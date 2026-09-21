@@ -60,17 +60,140 @@ public class SelectionManager : MonoBehaviour
     {
         if (Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame)
         {
-            playerTeam = (playerTeam == "Player1") ? "Player2" : "Player1";
-            DeselectAll();
-            if (FogOfWarManager.Instance != null)
+            if (RTSNetworkManager.Instance != null)
             {
-                FogOfWarManager.Instance.localPlayerTeam = playerTeam;
+                RTSNetworkManager.Instance.SwitchPerspective();
+                playerTeam = RTSNetworkManager.Instance.localPlayerId;
             }
-            if (PlayerEconomy.Instance != null)
+            else
             {
-                PlayerEconomy.Instance.NotifyResourcesChanged();
+                playerTeam = (playerTeam == "Player1") ? "Player2" : "Player1";
+                DeselectAll();
+                if (FogOfWarManager.Instance != null)
+                {
+                    FogOfWarManager.Instance.localPlayerTeam = playerTeam;
+                }
+                if (PlayerEconomy.Instance != null)
+                {
+                    PlayerEconomy.Instance.NotifyResourcesChanged();
+                }
             }
             Debug.Log($"[Network Perspective] 🔄 Switched active perspective to: {playerTeam}");
+        }
+
+        if (Keyboard.current != null && Keyboard.current.f3Key.wasPressedThisFrame)
+        {
+            if (FogOfWarManager.Instance != null)
+            {
+                FogOfWarManager.Instance.revealAllMap = !FogOfWarManager.Instance.revealAllMap;
+                string msg = FogOfWarManager.Instance.revealAllMap ? "👁️ Savaş Sisi: TÜMÜ AÇIK (Test Modu)" : "🌫️ Savaş Sisi: NORMAL (Fog of War)";
+                if (AoEHUDManager.Instance != null)
+                {
+                    AoEHUDManager.Instance.ShowStatusMessage(msg);
+                }
+                Debug.Log($"[FogOfWar] {msg}");
+            }
+        }
+
+        // Formation Quick Switch Hotkeys (L: Line, B: Box)
+        if (Keyboard.current != null && selectedUnits.Count > 1)
+        {
+            if (Keyboard.current.lKey.wasPressedThisFrame)
+            {
+                currentFormation = FormationType.Line;
+                if (AoEHUDManager.Instance != null)
+                {
+                    AoEHUDManager.Instance.ShowStatusMessage("🎖️ Formation: Line (1.6m Spacing)");
+                    if (AoEHUDManager.Instance.combatStatsText != null)
+                        AoEHUDManager.Instance.combatStatsText.text = $"Battalion Size: {selectedUnits.Count} Units | Formation: Line";
+                    if (AoEHUDManager.Instance.unitStatusText != null)
+                        AoEHUDManager.Instance.unitStatusText.text = "🎖️ Formation: Line (1.6m Spacing)";
+                }
+                Debug.Log("[SelectionManager] 🎖️ Switched formation to: Line (1.6m Spacing)");
+                RealignSelectedUnitsInFormation();
+            }
+            else if (Keyboard.current.bKey.wasPressedThisFrame)
+            {
+                currentFormation = FormationType.Box;
+                if (AoEHUDManager.Instance != null)
+                {
+                    AoEHUDManager.Instance.ShowStatusMessage("🎖️ Formation: Box (Square Grid)");
+                    if (AoEHUDManager.Instance.combatStatsText != null)
+                        AoEHUDManager.Instance.combatStatsText.text = $"Battalion Size: {selectedUnits.Count} Units | Formation: Box";
+                    if (AoEHUDManager.Instance.unitStatusText != null)
+                        AoEHUDManager.Instance.unitStatusText.text = "🎖️ Formation: Box (Square Grid)";
+                }
+                Debug.Log("[SelectionManager] 🎖️ Switched formation to: Box (Square Grid)");
+                RealignSelectedUnitsInFormation();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Commands all currently selected units to reposition into the current formation
+    /// around their current group center, even when standing still.
+    /// </summary>
+    public void RealignSelectedUnitsInFormation()
+    {
+        if (selectedUnits == null || selectedUnits.Count <= 1 || currentFormation == FormationType.None)
+            return;
+
+        Vector3 groupCenter = Vector3.zero;
+        int activeCount = 0;
+        float groupSpeed = float.MaxValue;
+
+        foreach (var u in selectedUnits)
+        {
+            if (u != null && !u.IsDead)
+            {
+                groupCenter += u.transform.position;
+                activeCount++;
+                if (u.moveSpeed < groupSpeed) groupSpeed = u.moveSpeed;
+            }
+        }
+
+        if (activeCount <= 1) return;
+        groupCenter /= activeCount;
+
+        // Facing direction: use camera forward projected on XZ plane or forward
+        Vector3 facingDir = Vector3.forward;
+        if (Camera.main != null)
+        {
+            facingDir = Camera.main.transform.forward;
+            facingDir.y = 0;
+            if (facingDir.sqrMagnitude > 0.001f) facingDir.Normalize();
+            else facingDir = Vector3.forward;
+        }
+
+        for (int i = 0; i < selectedUnits.Count; i++)
+        {
+            var u = selectedUnits[i];
+            if (u == null || u.IsDead) continue;
+
+            u.formationMoveSpeed = groupSpeed;
+            Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, currentFormation, facingDir);
+            Vector3 unitTargetPos = AdjustTargetForObstacles(groupCenter + formationOffset);
+
+            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, u.unitId, unitTargetPos);
+                // Also perform local move prediction for visual responsiveness
+                if (u is WorkerUnit worker) worker.PlayerMoveCommand(unitTargetPos);
+                else u.MoveTo(unitTargetPos);
+            }
+            else if (u is WorkerUnit worker)
+            {
+                worker.PlayerMoveCommand(unitTargetPos);
+            }
+            else
+            {
+                u.MoveTo(unitTargetPos);
+            }
+        }
+
+        if (WorldClickFeedback.Instance != null)
+        {
+            WorldClickFeedback.Instance.PlayMovePing(groupCenter);
         }
     }
 
@@ -141,6 +264,7 @@ public class SelectionManager : MonoBehaviour
                     SelectedEnemyUnit = unit;
                     Debug.Log($"[SelectionManager] Selected enemy unit: {unit.unitType} ({unit.teamId})");
                 }
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
                 return;
             }
 
@@ -150,6 +274,7 @@ public class SelectionManager : MonoBehaviour
             {
                 SelectedBuilding = building;
                 Debug.Log($"[SelectionManager] Selected building: {building.buildingType} ({building.teamId})");
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
                 return;
             }
 
@@ -159,6 +284,7 @@ public class SelectionManager : MonoBehaviour
             {
                 SelectedResourceNode = resNode;
                 Debug.Log($"[SelectionManager] Selected resource node: {resNode.resourceType}");
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
                 return;
             }
 
@@ -168,6 +294,7 @@ public class SelectionManager : MonoBehaviour
             {
                 SelectedObelisk = obelisk;
                 Debug.Log($"[SelectionManager] Selected arithmetic obelisk: {obelisk.obeliskName}");
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
                 return;
             }
         }
@@ -192,6 +319,10 @@ public class SelectionManager : MonoBehaviour
                     selectedUnits.Add(u);
                 }
             }
+        }
+        if (selectedUnits.Count > 0 && WorldClickFeedback.Instance != null)
+        {
+            WorldClickFeedback.Instance.PlaySelectSound();
         }
         Debug.Log($"[SelectionManager] Selected {selectedUnits.Count} units via drag box.");
     }
@@ -227,9 +358,19 @@ public class SelectionManager : MonoBehaviour
                 Unit enemyUnit = hit.collider.GetComponentInParent<Unit>();
                 if (enemyUnit != null && enemyUnit.teamId != playerTeam)
                 {
+                    if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayAttackPing(enemyUnit.transform.position, enemyUnit.transform);
                     foreach (var u in selectedUnits)
                     {
-                        if (u != null) u.Attack(enemyUnit);
+                        if (u != null)
+                        {
+                            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                            {
+                                string myId = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
+                                string enemyId = !string.IsNullOrEmpty(enemyUnit.unitId) ? enemyUnit.unitId : enemyUnit.name;
+                                NetworkedActionRequest.Instance.RequestAttackUnitAuthoritative(playerTeam, myId, enemyId);
+                            }
+                            u.Attack(enemyUnit);
+                        }
                     }
                     return;
                 }
@@ -238,10 +379,16 @@ public class SelectionManager : MonoBehaviour
                 ResourceNode resNode = hit.collider.GetComponentInParent<ResourceNode>();
                 if (resNode != null)
                 {
+                    if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayGatherPing(resNode.transform.position);
                     foreach (var u in selectedUnits)
                     {
                         if (u is WorkerUnit worker)
                         {
+                            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                            {
+                                string myId = !string.IsNullOrEmpty(worker.unitId) ? worker.unitId : worker.name;
+                                NetworkedActionRequest.Instance.RequestGatherAuthoritative(playerTeam, myId, resNode.name);
+                            }
                             worker.CommandGather(resNode);
                         }
                     }
@@ -252,6 +399,7 @@ public class SelectionManager : MonoBehaviour
                 ArithmeticObelisk obelisk = hit.collider.GetComponentInParent<ArithmeticObelisk>();
                 if (obelisk != null)
                 {
+                    if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayObeliskPing(obelisk.transform.position);
                     foreach (var u in selectedUnits)
                     {
                         if (u is WorkerUnit worker)
@@ -274,15 +422,24 @@ public class SelectionManager : MonoBehaviour
                 {
                     if (targetBuilding.teamId != playerTeam)
                     {
+                        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayAttackPing(targetBuilding.transform.position, targetBuilding.transform);
                         // Hostile building → attack it
                         foreach (var u in selectedUnits)
                         {
                             if (u != null && !u.IsDead)
+                            {
+                                if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                                {
+                                    string myId = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
+                                    NetworkedActionRequest.Instance.RequestAttackBuildingAuthoritative(playerTeam, myId, targetBuilding.name);
+                                }
                                 u.AttackBuilding(targetBuilding);
+                            }
                         }
                     }
                     else
                     {
+                        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayMovePing(targetBuilding.transform.position);
                         // Friendly building
                         foreach (var u in selectedUnits)
                         {
@@ -290,13 +447,22 @@ public class SelectionManager : MonoBehaviour
                             {
                                 worker.CommandDropOff();
                             }
-                            else if (u is WorkerUnit w)
+                            else
                             {
-                                w.PlayerMoveCommand(hit.point);
-                            }
-                            else if (u != null)
-                            {
-                                u.MoveTo(hit.point);
+                                if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                                {
+                                    string idToSend = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
+                                    NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, hit.point);
+                                }
+
+                                if (u is WorkerUnit w)
+                                {
+                                    w.PlayerMoveCommand(hit.point);
+                                }
+                                else if (u != null)
+                                {
+                                    u.MoveTo(hit.point);
+                                }
                             }
                         }
                     }
@@ -310,6 +476,7 @@ public class SelectionManager : MonoBehaviour
                     ResourceNode nearbyRes = c.GetComponentInParent<ResourceNode>();
                     if (nearbyRes != null && !nearbyRes.IsDepleted)
                     {
+                        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayGatherPing(nearbyRes.transform.position);
                         foreach (var u in selectedUnits)
                         {
                             if (u is WorkerUnit worker)
@@ -323,6 +490,7 @@ public class SelectionManager : MonoBehaviour
                     ArithmeticObelisk nearbyObelisk = c.GetComponentInParent<ArithmeticObelisk>();
                     if (nearbyObelisk != null)
                     {
+                        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayObeliskPing(nearbyObelisk.transform.position);
                         foreach (var u in selectedUnits)
                         {
                             if (u is WorkerUnit worker)
@@ -336,14 +504,17 @@ public class SelectionManager : MonoBehaviour
 
                 // Otherwise move to ground position in formation (Section 22)
                 Vector3 targetPos = hit.point;
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayMovePing(targetPos);
                 Vector3 groupCenter = Vector3.zero;
                 int activeCount = 0;
+                float groupSpeed = float.MaxValue;
                 foreach (var u in selectedUnits)
                 {
                     if (u != null && !u.IsDead)
                     {
                         groupCenter += u.transform.position;
                         activeCount++;
+                        if (u.moveSpeed < groupSpeed) groupSpeed = u.moveSpeed;
                     }
                 }
                 if (activeCount > 0) groupCenter /= activeCount;
@@ -357,10 +528,26 @@ public class SelectionManager : MonoBehaviour
                     var u = selectedUnits[i];
                     if (u == null || u.IsDead) continue;
 
-                    Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, currentFormation, moveDir);
-                    Vector3 unitTargetPos = targetPos + formationOffset;
+                    if (selectedUnits.Count > 1 && currentFormation != FormationType.None)
+                    {
+                        u.formationMoveSpeed = groupSpeed;
+                    }
+                    else
+                    {
+                        u.formationMoveSpeed = null;
+                    }
 
-                    if (u is WorkerUnit worker)
+                    Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, currentFormation, moveDir);
+                    Vector3 unitTargetPos = AdjustTargetForObstacles(targetPos + formationOffset);
+
+                    if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                    {
+                        string idToSend = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
+                        NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, unitTargetPos);
+                        if (u is WorkerUnit worker) worker.PlayerMoveCommand(unitTargetPos);
+                        else u.MoveTo(unitTargetPos);
+                    }
+                    else if (u is WorkerUnit worker)
                     {
                         worker.PlayerMoveCommand(unitTargetPos);
                     }
@@ -371,6 +558,25 @@ public class SelectionManager : MonoBehaviour
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// If the calculated formation target position falls on an unwalkable building or obstacle,
+    /// adjust it to the nearest walkable tile so units do not get blocked by or walk into buildings.
+    /// </summary>
+    public static Vector3 AdjustTargetForObstacles(Vector3 desiredPos)
+    {
+        if (GridManager.Instance == null || Pathfinding.Instance == null) return desiredPos;
+        Node node = GridManager.Instance.NodeFromWorldPoint(desiredPos);
+        if (node != null && !node.isWalkable)
+        {
+            Node walkable = Pathfinding.Instance.FindClosestWalkableNode(node);
+            if (walkable != null)
+            {
+                return new Vector3(walkable.worldPosition.x, desiredPos.y, walkable.worldPosition.z);
+            }
+        }
+        return desiredPos;
     }
 
     /// <summary>

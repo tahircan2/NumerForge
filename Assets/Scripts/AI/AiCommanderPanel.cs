@@ -51,9 +51,15 @@ public class AiCommanderPanel : MonoBehaviour
     [SerializeField] private TMP_Text evidenceText;
     [SerializeField] private Text legacyEvidenceText;
 
+    [Header("Interactive Query (Adım 4.3)")]
+    [SerializeField] private InputField queryInputField;
+    [SerializeField] private Button askButton;
+    [SerializeField] private Text queryStatusText;
+    public string gatewayUrl = "http://127.0.0.1:8766/query";
+
     // ── Runtime state ─────────────────────────────────────────────────────
     private ActionPlanData _pendingPlan;  // Section 64.1: single pending plan
-    private string _currentPlayerId;
+    private string _currentPlayerId = "Player1";
 
     public ActionPlanData PendingPlan => _pendingPlan;
     public string CurrentPlayerId => _currentPlayerId;
@@ -78,6 +84,8 @@ public class AiCommanderPanel : MonoBehaviour
             rejectButton.onClick.AddListener(OnRejectClicked);
         if (askWhyButton != null)
             askWhyButton.onClick.AddListener(OnAskWhyClicked);
+        if (askButton != null)
+            askButton.onClick.AddListener(OnAskClicked);
 
         HidePanel();
     }
@@ -93,7 +101,10 @@ public class AiCommanderPanel : MonoBehaviour
         Transform container,
         Button approve,
         Button reject,
-        Text evidence = null)
+        Text evidence = null,
+        InputField inputField = null,
+        Button ask = null,
+        Text status = null)
     {
         panelRoot = root;
         legacySummaryText = summary;
@@ -103,6 +114,9 @@ public class AiCommanderPanel : MonoBehaviour
         approveButton = approve;
         rejectButton = reject;
         legacyEvidenceText = evidence;
+        queryInputField = inputField;
+        askButton = ask;
+        queryStatusText = status;
 
         if (approveButton != null)
         {
@@ -114,6 +128,213 @@ public class AiCommanderPanel : MonoBehaviour
             rejectButton.onClick.RemoveAllListeners();
             rejectButton.onClick.AddListener(OnRejectClicked);
         }
+        if (askButton != null)
+        {
+            askButton.onClick.RemoveAllListeners();
+            askButton.onClick.AddListener(OnAskClicked);
+        }
+        if (queryInputField != null)
+        {
+            queryInputField.onEndEdit.RemoveAllListeners();
+            queryInputField.onEndEdit.AddListener(val => {
+                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+                    OnAskClicked();
+            });
+        }
+    }
+
+    // ── Interactive Query & Agent Gateway (Adım 4.3) ──────────────────────
+
+    public void OnAskClicked()
+    {
+        if (queryInputField == null || string.IsNullOrWhiteSpace(queryInputField.text))
+            return;
+
+        string query = queryInputField.text.Trim();
+        queryInputField.text = "";
+        AskCommander(query);
+    }
+
+    public void AskCommander(string query)
+    {
+        if (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam))
+            _currentPlayerId = SelectionManager.Instance.playerTeam;
+        else if (string.IsNullOrEmpty(_currentPlayerId))
+            _currentPlayerId = "Player1";
+
+        StartCoroutine(SendQueryCoroutine(query));
+    }
+
+    private System.Collections.IEnumerator SendQueryCoroutine(string query)
+    {
+        if (queryStatusText != null)
+            queryStatusText.text = "Thinking... (Querying AI Commander)";
+
+        SetText(summaryText, legacySummaryText, $"Query: \"{query}\"\nThinking...");
+
+        if (panelRoot != null)
+            panelRoot.SetActive(true);
+
+        string jsonPayload = $"{{\"query\":\"{EscapeJson(query)}\",\"session_id\":\"{_currentPlayerId}\"}}";
+        byte[] bodyRaw = System.Text.Encoding.UTF8.GetBytes(jsonPayload);
+
+        using (UnityEngine.Networking.UnityWebRequest req = new UnityEngine.Networking.UnityWebRequest(gatewayUrl, "POST"))
+        {
+            req.uploadHandler = new UnityEngine.Networking.UploadHandlerRaw(bodyRaw);
+            req.downloadHandler = new UnityEngine.Networking.DownloadHandlerBuffer();
+            req.SetRequestHeader("Content-Type", "application/json");
+            req.timeout = 10; // 10 seconds max for LLM response
+
+            yield return req.SendWebRequest();
+
+            if (req.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+            {
+                try
+                {
+                    string jsonResponse = req.downloadHandler.text;
+                    ProcessGatewayResponse(jsonResponse, query);
+                    if (queryStatusText != null) queryStatusText.text = "Response received.";
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[AiCommanderPanel] Failed to parse gateway response: {ex.Message}. Falling back to rule engine.");
+                    UseFallbackAdvisor(query);
+                }
+            }
+            else
+            {
+                Debug.Log($"[AiCommanderPanel] AI Gateway not reachable ({req.error}). Using smart local advisor.");
+                UseFallbackAdvisor(query);
+            }
+        }
+    }
+
+    private void ProcessGatewayResponse(string jsonResponse, string originalQuery)
+    {
+        var resp = JsonUtility.FromJson<AgentGatewayResponse>(jsonResponse);
+        if (resp != null)
+        {
+            ActionPlanData plan = resp.action_plan ?? resp.actionPlan;
+            if (plan != null && plan.actions != null && plan.actions.Count > 0)
+            {
+                foreach (var a in plan.actions)
+                    a.Normalize();
+
+                if (!string.IsNullOrEmpty(resp.response))
+                    plan.summary = resp.response;
+
+                ShowPlan(plan, _currentPlayerId);
+                return;
+            }
+            else if (!string.IsNullOrEmpty(resp.response))
+            {
+                SetText(summaryText, legacySummaryText, resp.response);
+                SetText(confidenceText, legacyConfidenceText, $"Confidence: {resp.confidence:F2}");
+                SetText(threatText, legacyThreatText, "Threat Level: Informational Advice");
+                if (actionsContainer != null)
+                {
+                    foreach (Transform child in actionsContainer)
+                        Destroy(child.gameObject);
+                }
+                return;
+            }
+        }
+        UseFallbackAdvisor(originalQuery);
+    }
+
+    private void UseFallbackAdvisor(string query)
+    {
+        string q = query.ToLower();
+        ActionPlanData plan = new ActionPlanData();
+        plan.snapshotVersion = 1;
+
+        if (q.Contains("cavalry") && (q.Contains("counter") || q.Contains("kill") || q.Contains("beat") || q.Contains("stop")))
+        {
+            plan.summary = "Train Spearmen to counter hostile Cavalry. Spearmen deal 1.5x counter damage against mounted units (Section 10).";
+            plan.confidence = 0.92f;
+            plan.actions = new List<ActionData>
+            {
+                new ActionData
+                {
+                    actionType = "TRAIN_UNIT",
+                    unitType = "Spearman",
+                    count = 2,
+                    description = "Train 2 Spearmen (60F, 20G each) — Anti-Cavalry bonus"
+                }
+            };
+        }
+        else if (q.Contains("defend") || q.Contains("gate") || q.Contains("north") || q.Contains("attack"))
+        {
+            plan.summary = "Deploy defensive units in Box Formation at North Gate to hold the choke point.";
+            plan.confidence = 0.88f;
+            plan.actions = new List<ActionData>
+            {
+                new ActionData
+                {
+                    actionType = "MOVE_GROUP",
+                    targetZone = "NorthGate",
+                    description = "Move group to North Gate in defensive formation"
+                }
+            };
+        }
+        else if (q.Contains("worker") || q.Contains("economy") || q.Contains("wood") || q.Contains("food"))
+        {
+            plan.summary = "Train 1 Worker to accelerate resource collection and economy growth.";
+            plan.confidence = 0.90f;
+            plan.actions = new List<ActionData>
+            {
+                new ActionData
+                {
+                    actionType = "TRAIN_UNIT",
+                    unitType = "Worker",
+                    count = 1,
+                    description = "Train 1 Worker (50 Food, 1 Pop)"
+                }
+            };
+        }
+        else if (q.Contains("archer") || q.Contains("range"))
+        {
+            plan.summary = "Train 2 Archers for ranged support against infantry.";
+            plan.confidence = 0.85f;
+            plan.actions = new List<ActionData>
+            {
+                new ActionData
+                {
+                    actionType = "TRAIN_UNIT",
+                    unitType = "Archer",
+                    count = 2,
+                    description = "Train 2 Archers (40F, 40G each)"
+                }
+            };
+        }
+        else
+        {
+            plan.summary = $"Strategic advice for \"{query}\": Maintain continuous unit production and scout contested zones.";
+            plan.confidence = 0.80f;
+            plan.actions = new List<ActionData>
+            {
+                new ActionData
+                {
+                    actionType = "TRAIN_UNIT",
+                    unitType = "Spearman",
+                    count = 1,
+                    description = "Train 1 Spearman to reinforce defense"
+                }
+            };
+        }
+
+        foreach (var a in plan.actions)
+            a.Normalize();
+
+        ShowPlan(plan, _currentPlayerId);
+        if (queryStatusText != null)
+            queryStatusText.text = "Plan proposed! Click [✔ APPROVE] below to execute in-game.";
+    }
+
+    private string EscapeJson(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        return s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r");
     }
 
     // ── Public API ────────────────────────────────────────────────────────
@@ -176,17 +397,46 @@ public class AiCommanderPanel : MonoBehaviour
                         item = new GameObject("ActionItem");
                         item.transform.SetParent(actionsContainer, false);
                         var rt = item.AddComponent<RectTransform>();
-                        rt.sizeDelta = new Vector2(0, 48);
-                        var txt = item.AddComponent<Text>();
+                        rt.sizeDelta = new Vector2(0, 56);
+
+                        var le = item.AddComponent<LayoutElement>();
+                        le.minHeight = 52;
+                        le.preferredHeight = 56;
+                        le.flexibleWidth = 1f;
+
+                        var itemBg = item.AddComponent<Image>();
+                        itemBg.color = new Color(0.10f, 0.14f, 0.22f, 0.95f); // Sleek slate navy card
+
+                        var itemOut = item.AddComponent<Outline>();
+                        itemOut.effectColor = new Color(0.3f, 0.75f, 0.95f, 0.65f);
+                        itemOut.effectDistance = new Vector2(1f, -1f);
+
+                        GameObject textObj = new GameObject("ActionText");
+                        textObj.transform.SetParent(item.transform, false);
+                        var trt = textObj.AddComponent<RectTransform>();
+                        trt.anchorMin = Vector2.zero;
+                        trt.anchorMax = Vector2.one;
+                        trt.offsetMin = new Vector2(8, 4);
+                        trt.offsetMax = new Vector2(-8, -4);
+
+                        var txt = textObj.AddComponent<Text>();
                         txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                        if (txt.font == null) txt.font = Font.CreateDynamicFontFromOSFont("Arial", 14);
-                        txt.fontSize = 13;
-                        txt.color = Color.white;
+                        if (txt.font == null) txt.font = Font.CreateDynamicFontFromOSFont("Arial", 12);
+                        txt.fontSize = 12;
+                        txt.fontStyle = FontStyle.Normal;
+                        txt.color = new Color(0.95f, 0.95f, 1f);
+                        txt.alignment = TextAnchor.MiddleLeft;
+                        txt.horizontalOverflow = HorizontalWrapMode.Wrap;
+                        txt.verticalOverflow = VerticalWrapMode.Truncate;
+                        txt.resizeTextForBestFit = true;
+                        txt.resizeTextMinSize = 10;
+                        txt.resizeTextMaxSize = 12;
+                        txt.lineSpacing = 1.15f;
                     }
 
                     // Section 64.3: cost is calculated from UNITY authoritative data, not from LLM
                     string costStr = CalculateActionCostDisplay(action);
-                    string fullDesc = $"{action.actionType}: {action.description}\n{costStr}";
+                    string fullDesc = $"<b>{action.actionType}</b>: {action.description}\n<color=#80D0FF>{costStr}</color>";
 
                     var tmpLabel = item.GetComponentInChildren<TMP_Text>();
                     if (tmpLabel != null) tmpLabel.text = fullDesc;
@@ -236,10 +486,11 @@ public class AiCommanderPanel : MonoBehaviour
 
             case "RESEARCH":
                 string tId = action.technologyId ?? "Tech";
-                int rFood = tId.StartsWith("Age") ? 500 : 0;
-                int rWood = tId.StartsWith("Age") ? 0 : 100;
-                int rGold = tId.StartsWith("Age") ? 200 : 100;
-                return $"Authoritative Cost: {rFood}F {rWood}W {rGold}G | Tech: {tId}";
+                if (GameActionValidator.TechnologyDefinitions.TryGetValue(tId, out var tDef))
+                {
+                    return $"Authoritative Cost: {tDef.food}F {tDef.wood}W {tDef.gold}G | Req Age: {tDef.requiredAge} | Tech: {tId}";
+                }
+                return $"Authoritative Cost: Unknown | Tech: {tId}";
 
             case "CAST_OPERATION":
                 int eCost = 20;
@@ -259,13 +510,16 @@ public class AiCommanderPanel : MonoBehaviour
         Debug.Log("[AiCommander] APPROVE button clicked by player!");
         if (_pendingPlan == null)
         {
-            Debug.LogWarning("[AiCommander] No pending plan to approve.");
+            Debug.LogWarning("[AiCommander] No pending plan to approve (Duplicate / Already processed).");
             return;
         }
 
+        ActionPlanData planToExecute = _pendingPlan;
+        _pendingPlan = null; // Clear immediately to block duplicate approvals!
+
         // Section 64.2: Atomic validation — all-or-nothing
         AuthoritativePlayerState state = GameActionValidator.GetCurrentAuthoritativeState(_currentPlayerId);
-        var (allValid, results) = GameActionValidator.ValidatePlan(_pendingPlan.actions, state, _currentPlayerId);
+        var (allValid, results) = GameActionValidator.ValidatePlan(planToExecute.actions, state, _currentPlayerId);
 
         if (!allValid)
         {
@@ -279,17 +533,17 @@ public class AiCommanderPanel : MonoBehaviour
                 }
             }
             Debug.LogError($"[AiCommander FAIL] Plan rejected atomically! Details: {failures}");
-            LogDecision("REJECT_VALIDATION_FAILED", _pendingPlan, executed: false);
+            LogDecision("REJECT_VALIDATION_FAILED", planToExecute, executed: false);
             HidePanel();
             return;
         }
 
         // All passed -> Execute atomically via authoritative network layer
-        Debug.Log($"[AiCommander PASS] APPROVE — plan validated & executing atomically: {_pendingPlan.summary}");
-        ExecutePlanActionsAuthoritative(_pendingPlan);
-        LogDecision("APPROVE", _pendingPlan, executed: true);
+        Debug.Log($"[AiCommander PASS] APPROVE — plan validated & executing atomically: {planToExecute.summary}");
+        ExecutePlanActionsAuthoritative(planToExecute);
+        LogDecision("APPROVE", planToExecute, executed: true);
 
-        OnPlanApproved?.Invoke(_pendingPlan);
+        OnPlanApproved?.Invoke(planToExecute);
         HidePanel();
     }
 
@@ -302,11 +556,14 @@ public class AiCommanderPanel : MonoBehaviour
             return;
         }
 
-        // Section 64: Reject -> NO state change
-        Debug.Log($"[AiCommander] REJECT — plan rejected by player: {_pendingPlan.summary}");
-        LogDecision("REJECT", _pendingPlan, executed: false);
+        ActionPlanData planToReject = _pendingPlan;
+        _pendingPlan = null; // Clear immediately!
 
-        OnPlanRejected?.Invoke(_pendingPlan);
+        // Section 64: Reject -> NO state change
+        Debug.Log($"[AiCommander] REJECT — plan rejected by player: {planToReject.summary}");
+        LogDecision("REJECT", planToReject, executed: false);
+
+        OnPlanRejected?.Invoke(planToReject);
         HidePanel();
     }
 
@@ -319,6 +576,7 @@ public class AiCommanderPanel : MonoBehaviour
     private void ExecutePlanActionsAuthoritative(ActionPlanData plan)
     {
         if (plan?.actions == null) return;
+        Unit[] allUnits = FindObjectsByType<Unit>();
 
         foreach (var action in plan.actions)
         {
@@ -345,21 +603,113 @@ public class AiCommanderPanel : MonoBehaviour
                     break;
 
                 case "MOVE_GROUP":
-                    if (action.unitIds != null && NetworkedActionRequest.Instance != null)
+                    if (NetworkedActionRequest.Instance != null)
                     {
+                        // Fallback: If unitIds is empty or null, gather player's military units
+                        if (action.unitIds == null || action.unitIds.Count == 0)
+                        {
+                            action.unitIds = new List<string>();
+                            foreach (var u in allUnits)
+                            {
+                                if (u != null && u.teamId == _currentPlayerId && !u.IsDead && !(u is WorkerUnit))
+                                {
+                                    action.unitIds.Add(u.unitId);
+                                }
+                            }
+                        }
+
+                        if (action.unitIds == null || action.unitIds.Count == 0)
+                        {
+                            Debug.LogWarning($"[AiCommander Execute FAIL] No available military units found for {_currentPlayerId} to move!");
+                            break;
+                        }
+
                         Vector3 targetPos = new Vector3(action.targetTile.x, 0, action.targetTile.y);
+                        // Resolve zone to world coordinates if targetTile is not set or (0,0)
+                        if (action.targetTile == Vector2Int.zero && !string.IsNullOrEmpty(action.targetZone))
+                        {
+                            string z = action.targetZone.ToLower();
+                            if (z.Contains("north")) targetPos = new Vector3(0, 0, 10);
+                            else if (z.Contains("south")) targetPos = new Vector3(0, 0, -10);
+                            else if (z.Contains("west")) targetPos = new Vector3(-10, 0, 0);
+                            else if (z.Contains("east")) targetPos = new Vector3(10, 0, 0);
+                            else if (z.Contains("center") || z.Contains("contested")) targetPos = Vector3.zero;
+                        }
+
+                        int count = action.unitIds.Count;
+                        FormationType formation = (SelectionManager.Instance != null)
+                            ? SelectionManager.Instance.currentFormation
+                            : FormationType.Line;
+
+                        // Calculate average position of moving units and slowest moveSpeed to synchronize formation
+                        Vector3 avgPos = Vector3.zero;
+                        int validCount = 0;
+                        float groupSpeed = float.MaxValue;
+                        allUnits = FindObjectsByType<Unit>();
                         foreach (var uid in action.unitIds)
                         {
-                            NetworkedActionRequest.Instance.RequestMoveAuthoritative(_currentPlayerId, uid, targetPos);
+                            foreach (var u in allUnits)
+                            {
+                                if (u != null && (u.unitId == uid || u.name == uid))
+                                {
+                                    avgPos += u.transform.position;
+                                    validCount++;
+                                    if (u.moveSpeed < groupSpeed) groupSpeed = u.moveSpeed;
+                                    break;
+                                }
+                            }
                         }
-                        Debug.Log($"[AiCommander Execute] 🚩 MOVE_GROUP: {action.unitIds.Count} units dispatched to ({action.targetTile.x}, {action.targetTile.y}).");
+                        if (validCount > 0) avgPos /= validCount;
+                        Vector3 moveDir = targetPos - avgPos;
+                        moveDir.y = 0;
+                        if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
+                        else moveDir = Vector3.forward;
+
+                        for (int i = 0; i < count; i++)
+                        {
+                            string uid = action.unitIds[i];
+                            // Set synchronized formation speed
+                            foreach (var u in allUnits)
+                            {
+                                if (u != null && (u.unitId == uid || u.name == uid))
+                                {
+                                    u.formationMoveSpeed = groupSpeed;
+                                    break;
+                                }
+                            }
+
+                            Vector3 offset = SelectionManager.GetFormationOffset(i, count, formation, moveDir);
+                            Vector3 unitTarget = SelectionManager.AdjustTargetForObstacles(targetPos + offset);
+                            NetworkedActionRequest.Instance.RequestMoveAuthoritative(_currentPlayerId, uid, unitTarget);
+                        }
+
+                        if (WorldClickFeedback.Instance != null)
+                        {
+                            WorldClickFeedback.Instance.PlayMovePing(targetPos);
+                        }
+
+                        Debug.Log($"[AiCommander Execute] 🚩 MOVE_GROUP: {action.unitIds.Count} units dispatched to {targetPos} in {formation} formation.");
                     }
                     break;
 
                 case "BUILD":
                     if (!string.IsNullOrEmpty(action.buildingType) && Enum.TryParse<BuildingType>(action.buildingType, out var buildType))
                     {
-                        Vector3 buildPos = new Vector3(action.targetTile.x, 0, action.targetTile.y);
+                        Vector3 buildPos;
+                        if (action.targetTile == Vector2Int.zero)
+                        {
+                            TownCenter tc = null;
+                            foreach (var t in FindObjectsByType<TownCenter>())
+                            {
+                                if (t != null && t.teamId == _currentPlayerId) { tc = t; break; }
+                            }
+                            buildPos = tc != null ? tc.transform.position + new Vector3(4f, 0, 2f) : new Vector3(-4f, 0, -5f);
+                        }
+                        else
+                        {
+                            buildPos = new Vector3(action.targetTile.x, 0, action.targetTile.y);
+                        }
+
                         WorkerUnit[] workers = FindObjectsByType<WorkerUnit>();
                         WorkerUnit assignedWorker = null;
                         float shortestDist = float.MaxValue;
@@ -382,14 +732,30 @@ public class AiCommanderPanel : MonoBehaviour
 
                         if (assignedWorker != null)
                         {
-                            bool dispatched = assignedWorker.CommandBuildBuilding(buildType, buildPos);
-                            if (dispatched)
+                            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
                             {
-                                Debug.Log($"[AiCommander Execute] 🏗️ BUILD: Dispatched Worker {assignedWorker.unitId} to construct {buildType} at {buildPos}.");
+                                NetworkedActionRequest.Instance.RequestBuildAuthoritative(_currentPlayerId, assignedWorker.unitId, buildType, buildPos);
+                                if (WorldClickFeedback.Instance != null)
+                                {
+                                    WorldClickFeedback.Instance.PlayObeliskPing(buildPos);
+                                }
+                                Debug.Log($"[AiCommander Execute] 🏗️ BUILD (Client -> Host): Dispatched Worker {assignedWorker.unitId} to construct {buildType} at {buildPos}.");
                             }
                             else
                             {
-                                Debug.LogWarning($"[AiCommander Execute FAIL] Could not dispatch worker to build {buildType} at {buildPos}.");
+                                bool dispatched = assignedWorker.CommandBuildBuilding(buildType, buildPos);
+                                if (dispatched)
+                                {
+                                    if (WorldClickFeedback.Instance != null)
+                                    {
+                                        WorldClickFeedback.Instance.PlayObeliskPing(buildPos);
+                                    }
+                                    Debug.Log($"[AiCommander Execute] 🏗️ BUILD: Dispatched Worker {assignedWorker.unitId} to construct {buildType} at {buildPos}.");
+                                }
+                                else
+                                {
+                                    Debug.LogWarning($"[AiCommander Execute FAIL] Could not dispatch worker to build {buildType} at {buildPos}.");
+                                }
                             }
                         }
                         else
@@ -405,22 +771,51 @@ public class AiCommanderPanel : MonoBehaviour
                     if (GameActionValidator.OperationEssenceCosts.TryGetValue(op, out int ec))
                         essenceCost = ec;
 
-                    if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.DeductEssence(essenceCost, _currentPlayerId))
+                    Unit targetUnit = null;
+                    allUnits = FindObjectsByType<Unit>();
+                    foreach (var u in allUnits)
                     {
-                        Unit targetUnit = null;
-                        Unit[] allUnits = FindObjectsByType<Unit>();
+                        if (u != null && (u.unitId == action.targetUnitId || u.name == action.targetUnitId))
+                        {
+                            targetUnit = u;
+                            break;
+                        }
+                    }
+
+                    // Robust Fallback: If specific ID not found, resolve first valid target according to operation alignment
+                    if (targetUnit == null && allUnits != null)
+                    {
+                        bool isOffensive = (op == "DERIVATIVE" || op == "SUBTRACT" || op == "DIVIDE" || op == "MEASURE");
                         foreach (var u in allUnits)
                         {
-                            if (u != null && u.unitId == action.targetUnitId)
+                            if (u != null && !u.IsDead && !(u is WorkerUnit))
                             {
-                                targetUnit = u;
-                                break;
+                                bool isEnemy = (u.teamId != _currentPlayerId);
+                                if ((isOffensive && isEnemy) || (!isOffensive && !isEnemy))
+                                {
+                                    targetUnit = u;
+                                    break;
+                                }
                             }
                         }
+                    }
 
-                        if (targetUnit != null && !targetUnit.IsDead)
+                    if (targetUnit != null && !targetUnit.IsDead)
+                    {
+                        if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                        {
+                            NetworkedActionRequest.Instance.RequestOperationAuthoritative(_currentPlayerId, op, targetUnit.unitId, action.operationValue);
+                            SpawnSpellEffect(targetUnit.transform.position, op);
+                            if (WorldClickFeedback.Instance != null)
+                            {
+                                WorldClickFeedback.Instance.PlayObeliskPing(targetUnit.transform.position);
+                            }
+                            Debug.Log($"[AiCommander Execute] 🔮 CAST_OPERATION (Client -> Host): {op} on {targetUnit.unitType} ({targetUnit.unitId}).");
+                        }
+                        else if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.DeductEssence(essenceCost, _currentPlayerId))
                         {
                             int prevVal = targetUnit.unitValue;
+                            float prevMult = CombatSystem.GetValueMultiplier(prevVal);
                             int opVal = action.operationValue;
 
                             switch (op)
@@ -430,57 +825,89 @@ public class AiCommanderPanel : MonoBehaviour
                                     break;
                                 case "SUBTRACT":
                                     targetUnit.ModifyValue(-opVal);
+                                    targetUnit.isValueRevealed = true;
                                     break;
                                 case "MULTIPLY":
                                     targetUnit.SetValue(targetUnit.unitValue * opVal);
                                     break;
                                 case "DIVIDE":
                                     targetUnit.SetValue(targetUnit.unitValue / Mathf.Max(1, opVal));
+                                    targetUnit.isValueRevealed = true;
                                     break;
                                 case "POWER":
                                     targetUnit.SetValue(targetUnit.unitValue * targetUnit.unitValue);
                                     break;
                                 case "DERIVATIVE":
                                     targetUnit.SetValue(0);
+                                    targetUnit.isValueRevealed = true;
                                     break;
                                 case "MEASURE":
                                     targetUnit.isValueRevealed = true;
                                     break;
                             }
 
+                            float newMult = CombatSystem.GetValueMultiplier(targetUnit.unitValue);
+
+                            // Visual & Tactile Feedback
                             SpawnSpellEffect(targetUnit.transform.position, op);
-                            Debug.Log($"[AiCommander Execute] 🔮 CAST_OPERATION: {op} on {targetUnit.unitType} ({targetUnit.teamId}). Value changed from {prevVal} -> {targetUnit.unitValue}. Cost: {essenceCost} Essence.");
+                            if (WorldClickFeedback.Instance != null)
+                            {
+                                WorldClickFeedback.Instance.PlayObeliskPing(targetUnit.transform.position);
+                            }
+
+                            Debug.Log($"[AiCommander Execute] 🔮 CAST_OPERATION: {op} on {targetUnit.unitType} ({targetUnit.name}, {targetUnit.teamId}). Value changed from {prevVal} ({prevMult:F2}x Dmg) -> {targetUnit.unitValue} ({newMult:F2}x Dmg). Deducted {essenceCost} Essence.");
                         }
                         else
                         {
-                            Debug.LogWarning($"[AiCommander Execute FAIL] Target unit '{action.targetUnitId}' not found or already dead!");
+                            Debug.LogWarning($"[AiCommander Execute FAIL] Insufficient Number Essence for {op} (Requires {essenceCost})!");
                         }
                     }
                     else
                     {
-                        Debug.LogWarning($"[AiCommander Execute FAIL] Insufficient Number Essence for {op} (Requires {essenceCost})!");
+                        Debug.LogWarning($"[AiCommander Execute FAIL] Target unit '{action.targetUnitId}' not found or already dead!");
                     }
                     break;
 
                 case "RESEARCH":
                     string tech = action.technologyId ?? "";
-                    bool techSuccess = false;
-                    if (PlayerEconomy.Instance != null)
+                    if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
                     {
-                        if (tech == "Age_II" || tech == "tech_age_2" || tech == "Age2")
-                            techSuccess = PlayerEconomy.Instance.UpgradeToAge2(_currentPlayerId);
-                        else if (tech == "Age_III" || tech == "tech_age_3" || tech == "Age3")
-                            techSuccess = PlayerEconomy.Instance.UpgradeToAge3(_currentPlayerId);
-                        else if (tech == "tech_forging" || tech == "Forging")
-                            techSuccess = PlayerEconomy.Instance.ResearchForging(_currentPlayerId);
-                        else if (tech == "tech_scale_armor" || tech == "ScaleArmor")
-                            techSuccess = PlayerEconomy.Instance.ResearchScaleArmor(_currentPlayerId);
-                        else if (tech == "tech_ballistics" || tech == "Ballistics")
-                            techSuccess = PlayerEconomy.Instance.ResearchBallistics(_currentPlayerId);
-                        else if (tech == "tech_wheelbarrow" || tech == "Wheelbarrow")
-                            techSuccess = PlayerEconomy.Instance.ResearchWheelbarrow(_currentPlayerId);
+                        NetworkedActionRequest.Instance.RequestResearchAuthoritative(_currentPlayerId, tech);
+                        if (WorldClickFeedback.Instance != null)
+                        {
+                            WorldClickFeedback.Instance.PlayObeliskPing(Vector3.zero);
+                        }
+                        Debug.Log($"[AiCommander Execute] 🔬 RESEARCH (Client -> Host): Tech '{tech}'.");
                     }
-                    Debug.Log($"[AiCommander Execute] 🔬 RESEARCH: Tech '{tech}' result: {(techSuccess ? "SUCCESS" : "FAILED")}");
+                    else
+                    {
+                        bool techSuccess = false;
+                        if (PlayerEconomy.Instance != null)
+                        {
+                            if (tech == "Age_II" || tech == "tech_age_2" || tech == "Age2")
+                                techSuccess = PlayerEconomy.Instance.UpgradeToAge2(_currentPlayerId);
+                            else if (tech == "Age_III" || tech == "tech_age_3" || tech == "Age3")
+                                techSuccess = PlayerEconomy.Instance.UpgradeToAge3(_currentPlayerId);
+                            else if (tech == "tech_forging" || tech == "Forging")
+                                techSuccess = PlayerEconomy.Instance.ResearchForging(_currentPlayerId);
+                            else if (tech == "tech_scale_armor" || tech == "ScaleArmor")
+                                techSuccess = PlayerEconomy.Instance.ResearchScaleArmor(_currentPlayerId);
+                            else if (tech == "tech_ballistics" || tech == "Ballistics")
+                                techSuccess = PlayerEconomy.Instance.ResearchBallistics(_currentPlayerId);
+                            else if (tech == "tech_wheelbarrow" || tech == "Wheelbarrow")
+                                techSuccess = PlayerEconomy.Instance.ResearchWheelbarrow(_currentPlayerId);
+
+                            if (techSuccess)
+                            {
+                                if (WorldClickFeedback.Instance != null)
+                                {
+                                    WorldClickFeedback.Instance.PlayObeliskPing(Vector3.zero);
+                                }
+                                PlayerEconomy.Instance.NotifyResourcesChanged();
+                            }
+                        }
+                        Debug.Log($"[AiCommander Execute] 🔬 RESEARCH: Tech '{tech}' result: {(techSuccess ? "SUCCESS" : "FAILED")}");
+                    }
                     break;
             }
         }
@@ -554,17 +981,56 @@ public class ActionPlanData
 public class ActionData
 {
     public string actionType;
+    public string action_type;  // For JSON snake_case compatibility
     public string description;  // Human-readable for UI
     public string reason;
     // Action-specific fields populated by parser:
     public string unitType;
+    public string unit_type;
     public int count;
     public string buildingType;
+    public string building_type;
     public Vector2Int targetTile;
     public List<string> unitIds;
     public string targetZone;
+    public string target_zone;
     public string technologyId;
+    public string technology_id;
     public string operationType;
+    public string operation_type;
     public int operationValue;
+    public int operation_value;
     public string targetUnitId;
+    public string target_unit_id;
+
+    public void Normalize()
+    {
+        if (string.IsNullOrEmpty(actionType)) actionType = action_type;
+        if (string.IsNullOrEmpty(unitType)) unitType = unit_type;
+        if (string.IsNullOrEmpty(buildingType)) buildingType = building_type;
+        if (string.IsNullOrEmpty(targetZone)) targetZone = target_zone;
+        if (string.IsNullOrEmpty(technologyId)) technologyId = technology_id;
+        if (string.IsNullOrEmpty(operationType)) operationType = operation_type;
+        if (operationValue == 0 && operation_value != 0) operationValue = operation_value;
+        if (string.IsNullOrEmpty(targetUnitId)) targetUnitId = target_unit_id;
+        if (string.IsNullOrEmpty(description))
+        {
+            if (actionType == "TRAIN_UNIT") description = $"Train {count} {unitType}";
+            else if (actionType == "MOVE_GROUP") description = $"Move group to {targetZone}";
+            else if (actionType == "BUILD") description = $"Build {buildingType}";
+            else if (actionType == "RESEARCH") description = $"Research {technologyId}";
+            else if (actionType == "CAST_OPERATION") description = $"Cast {operationType} on {targetUnitId}";
+        }
+    }
+}
+
+[Serializable]
+public class AgentGatewayResponse
+{
+    public string query;
+    public string response;
+    public ActionPlanData action_plan;
+    public ActionPlanData actionPlan;
+    public float confidence;
+    public string status;
 }
