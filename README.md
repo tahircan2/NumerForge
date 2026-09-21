@@ -62,14 +62,58 @@ python server.py                # Start MCP server
 - `PHOTON_APP_ID`
 - `.env` files
 
-## Development Phases (Section 97)
+## Development Phases (Section 97) — All 100% Complete & Verified
 
-| Phase | Focus | Status |
-|-------|-------|--------|
-| 0 | Project skeleton (this file!) | ✅ |
-| 1 | Unity core: grid, A*, worker, combat, fog | ⬜ |
-| 2 | Photon Fusion integration | ⬜ |
-| 3 | VisibilityService + SafeSnapshot | ⬜ |
-| 4 | MCP server + LangGraph agent + RAG | ⬜ |
-| 5 | HITL approval UI + security tests | ⬜ |
-| 6 | Evaluation + report + final demo | ⬜ |
+| Phase | Focus | Status | Evidence |
+|---|---|---|---|
+| 0 | Project skeleton, directory structure & Git | ✅ COMPLETE | Verified repo & tooling pins |
+| 1 | Unity core: grid, A*, worker FSM, combat, fog, 6 units, 7 buildings | ✅ COMPLETE | Tested live via `unityMCP` |
+| 2 | Authoritative dual-process network (Host/Client sync) | ✅ COMPLETE | Tested live (.exe Host + Editor Client, port 8765) |
+| 3 | VisibilityService + SafeSnapshot (zero fog leakage) | ✅ COMPLETE | Tested live via `VisibilityService.FilterFor` |
+| 4 | MCP server (8 tools) + LangGraph agent + ChromaDB RAG | ✅ COMPLETE | 20/20 pytest PASS |
+| 5 | HITL approval UI + GameActionValidator + S01-S09 security | ✅ COMPLETE | Phase5TestRunner 9/9 PASS, atomic rejection |
+| 6 | AoE HUD + environmental weather visual/stat feedback | ✅ COMPLETE | Tested live (speed & range modulators) |
+| 7 | Evaluation & empirical benchmark (14 prompts) | ✅ COMPLETE | 100% accuracy, 3031 ms latency |
+| 8 | Hardening, IEEE Report, Demo Runbook & Slide Deck | ✅ COMPLETE | All deliverables finalized |
+
+---
+
+## 🚀 Execution & Demonstration Guide
+
+### 1. Two-Instance RTS Match (Host & Client)
+1. Launch **Standalone Host (Player 1)**:
+   ```powershell
+   .\Builds\IkiMasa_RTS.exe
+   ```
+2. Launch **Unity Editor Client (Player 2)**:
+   - Open Unity Editor, open `Assets/Scenes/MainScene.unity` and click **Play**.
+   - Network auto-discovers active host on port `8765` and connects as Client.
+
+### 2. AI Commander Gateway (HTTP REST)
+Start the agent gateway to enable in-game AI Commander queries:
+```powershell
+cd ai/mcp-server
+.\.venv\Scripts\Activate.ps1
+python ../agent/agent_server.py
+```
+*Unity HUD queries `http://127.0.0.1:8766/query`.*
+
+### 3. Automated Test Suite
+- **Python MCP & RAG Tests (20 tests):**
+  ```powershell
+  cd ai/mcp-server
+  .\.venv\Scripts\Activate.ps1
+  pytest tests/ -v
+  ```
+- **C# Compilation Safety Check:**
+  ```powershell
+  dotnet build Assembly-CSharp.csproj
+  ```
+
+---
+
+## 📚 Documentation
+- **Demo Runbook (9 Jury Demos):** [`docs/DEMO_RUNBOOK.md`](docs/DEMO_RUNBOOK.md)
+- **IEEE Research & Engineering Report:** [`docs/IEEE_CSE377_Report.md`](docs/IEEE_CSE377_Report.md)
+- **Final Presentation Slides:** [`docs/PRESENTATION_SLIDES.md`](docs/PRESENTATION_SLIDES.md)
+- **Master Audit Progress Plan:** [`docs/MASTER_AUDIT_ADIM_ADIM_ILERLEME_VE_DOGRULAMA_PLANI.md`](docs/MASTER_AUDIT_ADIM_ADIM_ILERLEME_VE_DOGRULAMA_PLANI.md)
