@@ -405,25 +405,14 @@ public class WorldDecorator : MonoBehaviour
 
     private void DecorateTerrain()
     {
-        // Add stone trail or center obelisk at Contested Center (0, 0)
-        GameObject centerObelisk = GameObject.Find("Center_Obelisk");
-        if (centerObelisk == null)
+        // Decorate procedural Arithmetic Obelisk if present
+        ArithmeticObelisk obelisk = FindAnyObjectByType<ArithmeticObelisk>();
+        if (obelisk != null && obelisk.transform.Find("Arithmetic_Rune") == null)
         {
-            centerObelisk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            centerObelisk.name = "Center_Obelisk";
-            centerObelisk.transform.position = new Vector3(0, 1.5f, 0);
-            centerObelisk.transform.localScale = new Vector3(0.8f, 1.5f, 0.8f);
-            centerObelisk.GetComponent<Renderer>().material = CreateColorMaterial(new Color(0.55f, 0.25f, 0.85f)); // Arcane Purple
-
-            if (centerObelisk.GetComponent<ArithmeticObelisk>() == null)
-            {
-                centerObelisk.AddComponent<ArithmeticObelisk>();
-            }
-
-            // Glowing crown rune
+            // Glowing crown rune on procedural obelisk
             GameObject rune = GameObject.CreatePrimitive(PrimitiveType.Cube);
             rune.name = "Arithmetic_Rune";
-            rune.transform.SetParent(centerObelisk.transform, false);
+            rune.transform.SetParent(obelisk.transform, false);
             rune.transform.localPosition = new Vector3(0, 1.2f, 0);
             rune.transform.localScale = new Vector3(0.4f, 0.4f, 0.4f);
             rune.transform.localRotation = Quaternion.Euler(45, 45, 45);

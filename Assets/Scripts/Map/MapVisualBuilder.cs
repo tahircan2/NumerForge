@@ -55,6 +55,23 @@ public class MapVisualBuilder : MonoBehaviour
         {
             DestroyImmediate(existing);
         }
+
+        // Clean up legacy hardcoded static test objects (Section 142 & User Bug Fix)
+        string[] legacyNames = new string[]
+        {
+            "FoodNode_Farmland", "WoodNode_Forest", "GoldNode_Mine",
+            "Center_Obelisk", "TestFoodNode", "TestTownCenter", "TestTCBuilding",
+            "P5_TestEnemy_Concealed", "P5_TestUnit_Player1"
+        };
+        foreach (var legName in legacyNames)
+        {
+            GameObject obj = GameObject.Find(legName);
+            while (obj != null)
+            {
+                DestroyImmediate(obj);
+                obj = GameObject.Find(legName);
+            }
+        }
     }
 
     public GameObject BuildVisuals(MapRuntimeContext context)

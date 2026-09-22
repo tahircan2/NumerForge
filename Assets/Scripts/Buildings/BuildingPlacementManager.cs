@@ -210,6 +210,19 @@ public class BuildingPlacementManager : MonoBehaviour
             }
         }
 
+        // 3. Terrain check: CANNOT build on bridges, water, or unwalkable cells
+        if (GridManager.Instance != null)
+        {
+            Node n = GridManager.Instance.NodeFromWorldPoint(center);
+            if (n != null)
+            {
+                if (!n.isWalkable || n.terrainType == TerrainType.Water || n.terrainType == TerrainType.Bridge)
+                {
+                    return false;
+                }
+            }
+        }
+
         // 3. Economy check
         if (activeWorker != null && !PlayerEconomy.Instance.CanAfford(WorkerUnit.GetBuildingCost(activeBuildingType), 0, activeWorker.teamId))
         {

@@ -281,7 +281,8 @@ public class ClientNetworkSync : MonoBehaviour
                 }
             }
 
-            if (targetStates.TryGetValue(key, out string stateStr))
+            bool isRemoteUnit = (u.teamId != localId);
+            if (isRemoteUnit && targetStates.TryGetValue(key, out string stateStr))
             {
                 if (Enum.TryParse<UnitState>(stateStr, true, out var parsedState))
                 {
@@ -440,12 +441,21 @@ public class ClientNetworkSync : MonoBehaviour
             if (snap.buildings != null)
             {
                 Building[] allBuildings = FindObjectsByType<Building>();
+                HashSet<string> activeHostBuildingNames = new HashSet<string>();
+
                 foreach (var bDto in snap.buildings)
                 {
+                    if (!bDto.is_destroyed && bDto.hp > 0)
+                    {
+                        activeHostBuildingNames.Add(bDto.building_name);
+                    }
+
                     Building found = null;
+                    Vector3 dtoPos = new Vector3(bDto.pos_x, bDto.pos_y, bDto.pos_z);
+
                     foreach (var b in allBuildings)
                     {
-                        if (b != null && (b.name == bDto.building_name || b.buildingType.ToString() == bDto.building_name))
+                        if (b != null && (b.buildingId == bDto.building_name || b.name == bDto.building_name || (bDto.pos_x != 0 && Vector3.Distance(b.transform.position, dtoPos) < 0.8f)))
                         {
                             found = b;
                             break;
@@ -463,7 +473,32 @@ public class ClientNetworkSync : MonoBehaviour
                     }
                     else if (!bDto.is_destroyed && bDto.hp > 0 && bDto.pos_x != 0)
                     {
-                        SpawnClientReplicatedBuilding(bDto.building_name, bDto.building_type, bDto.team_id, new Vector3(bDto.pos_x, bDto.pos_y, bDto.pos_z), bDto.hp, bDto.max_hp);
+                        SpawnClientReplicatedBuilding(bDto.building_name, bDto.building_type, bDto.team_id, dtoPos, bDto.hp, bDto.max_hp);
+                    }
+                }
+
+                // Destroy any client ghost building missing from active host buildings
+                foreach (var cb in allBuildings)
+                {
+                    if (cb == null || cb.IsDestroyed) continue;
+                    string bKey = !string.IsNullOrEmpty(cb.buildingId) ? cb.buildingId : cb.name;
+                    if (!activeHostBuildingNames.Contains(bKey) && !activeHostBuildingNames.Contains(cb.name))
+                    {
+                        bool matchesPos = false;
+                        foreach (var bDto in snap.buildings)
+                        {
+                            if (!bDto.is_destroyed && Vector3.Distance(cb.transform.position, new Vector3(bDto.pos_x, bDto.pos_y, bDto.pos_z)) < 0.8f)
+                            {
+                                matchesPos = true;
+                                break;
+                            }
+                        }
+
+                        if (!matchesPos)
+                        {
+                            Debug.Log($"[ClientNetworkSync] 💥 Destroying client ghost building '{cb.name}' missing from host snapshot.");
+                            cb.TakeDamage(99999);
+                        }
                     }
                 }
             }

@@ -180,6 +180,13 @@ public class Building : MonoBehaviour
         Debug.Log($"[Building] 💥 {buildingType} ({teamId}) has been DESTROYED!");
         OnBuildingDestroyed?.Invoke(this);
 
+        // Disable colliders immediately so pathing, raycasts, and movement pass through destroyed building
+        Collider[] colliders = GetComponentsInChildren<Collider>();
+        foreach (var col in colliders)
+        {
+            if (col != null) col.enabled = false;
+        }
+
         // Visual: flash red
         Renderer rend = GetComponent<Renderer>();
         if (rend != null) rend.material.color = Color.red;
@@ -196,7 +203,8 @@ public class Building : MonoBehaviour
             Destroy(debris, 1.5f);
         }
 
-        Destroy(gameObject, 0.3f);
+        GridManager.Instance?.RefreshGrid();
+        Destroy(gameObject, 0.1f);
     }
 
     protected virtual void OnDestroy()

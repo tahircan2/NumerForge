@@ -841,18 +841,20 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         enemyCav.unitValue = 8;
         enemyCavObj.AddComponent<NetworkedUnit>();
 
-        // Resource Nodes
-        CreateResourceNode("FoodNode_Farmland", new Vector3(-2, 0.5f, -2), ResourceType.Food, Color.yellow);
-        CreateResourceNode("WoodNode_Forest", new Vector3(0, 0.5f, 3), ResourceType.Wood, new Color(0.4f, 0.25f, 0.1f));
-        CreateResourceNode("GoldNode_Mine", new Vector3(3, 0.5f, -3), ResourceType.Gold, new Color(1f, 0.8f, 0.2f));
+        // Legacy Resource Nodes & Obelisk (Only spawn if dynamic procedural map is NOT active)
+        if (MapLifecycleManager.Instance == null)
+        {
+            CreateResourceNode("FoodNode_Farmland", new Vector3(-2, 0.5f, -2), ResourceType.Food, Color.yellow);
+            CreateResourceNode("WoodNode_Forest", new Vector3(0, 0.5f, 3), ResourceType.Wood, new Color(0.4f, 0.25f, 0.1f));
+            CreateResourceNode("GoldNode_Mine", new Vector3(3, 0.5f, -3), ResourceType.Gold, new Color(1f, 0.8f, 0.2f));
 
-        // Arithmetic Obelisk (Contested Center)
-        GameObject centerObelisk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        centerObelisk.name = "Center_Obelisk";
-        centerObelisk.transform.position = new Vector3(0, 1.5f, 0);
-        centerObelisk.transform.localScale = new Vector3(0.8f, 1.5f, 0.8f);
-        centerObelisk.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.55f, 0.25f, 0.85f));
-        centerObelisk.AddComponent<ArithmeticObelisk>();
+            GameObject centerObelisk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            centerObelisk.name = "Center_Obelisk";
+            centerObelisk.transform.position = new Vector3(0, 1.5f, 0);
+            centerObelisk.transform.localScale = new Vector3(0.8f, 1.5f, 0.8f);
+            centerObelisk.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.55f, 0.25f, 0.85f));
+            centerObelisk.AddComponent<ArithmeticObelisk>();
+        }
 
         // Register TownCenters with victory manager
         if (GameVictoryManager.Instance != null)
