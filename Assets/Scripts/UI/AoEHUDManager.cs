@@ -14,7 +14,16 @@ using UnityEngine.UI;
 /// </summary>
 public class AoEHUDManager : MonoBehaviour
 {
-    public static AoEHUDManager Instance { get; private set; }
+    private static AoEHUDManager instance;
+    public static AoEHUDManager Instance
+    {
+        get
+        {
+            if (instance == null) instance = FindAnyObjectByType<AoEHUDManager>();
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     [Header("Top Resource Ribbon Texts")]
     public Text foodText;
@@ -263,12 +272,12 @@ public class AoEHUDManager : MonoBehaviour
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
     }
 
     private void Start()

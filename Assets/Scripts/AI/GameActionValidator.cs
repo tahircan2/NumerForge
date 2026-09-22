@@ -49,6 +49,41 @@ public class GameActionValidator : MonoBehaviour
             new ValidationResult { IsValid = false, RejectionCode = code, Message = message };
     }
 
+    // ── Request Idempotency & Double Approval Protection (Section 130, 152 & Gate A12) ──
+    private static readonly HashSet<string> ExecutedPlanIds = new HashSet<string>();
+
+    public static bool TryRegisterPlanExecution(string planId, string matchId = "DEFAULT_MATCH", string playerId = "Player1")
+    {
+        if (string.IsNullOrEmpty(planId)) return true;
+        string scopedKey = $"{matchId}:{playerId}:{planId}";
+        lock (ExecutedPlanIds)
+        {
+            if (ExecutedPlanIds.Contains(scopedKey))
+            {
+                return false; // Duplicate execution prevented!
+            }
+            ExecutedPlanIds.Add(scopedKey);
+            return true;
+        }
+    }
+
+    public static void ResetPlanExecutionHistory()
+    {
+        lock (ExecutedPlanIds)
+        {
+            ExecutedPlanIds.Clear();
+        }
+    }
+
+    public static void ResetMatchExecutionHistory(string matchId)
+    {
+        if (string.IsNullOrEmpty(matchId)) return;
+        lock (ExecutedPlanIds)
+        {
+            ExecutedPlanIds.RemoveWhere(k => k.StartsWith($"{matchId}:"));
+        }
+    }
+
     // ── Allowed action types whitelist ────────────────────────────────────
     private static readonly HashSet<string> AllowedActionTypes = new HashSet<string>
     {
@@ -381,28 +416,47 @@ public class GameActionValidator : MonoBehaviour
         if (!TryParseTile(tileObj, out Vector2Int tile))
             return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Invalid target_tile format: '{tileObj}'");
 
-        // 3. Map bounds check
-        // Supports both grid index space [0..40] and world centered space [-20..20]
-        bool inBounds = (tile.x >= 0 && tile.x < 40 && tile.y >= 0 && tile.y < 40) ||
-                        (tile.x >= -20 && tile.x <= 20 && tile.y >= -20 && tile.y <= 20);
-        if (!inBounds)
-            return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Target tile ({tile.x}, {tile.y}) out of map bounds");
+        // 3. Map bounds check (Section 39, Section 118)
+        int mapW = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX : 112;
+        int mapH = (GridManager.Instance != null) ? GridManager.Instance.gridSizeY : 112;
 
-        // 4. Walkability / Obstruction check
-        if (GridManager.Instance != null)
+        if (!CoordinateUtility.IsInBounds(tile, mapW, mapH))
+            return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Target tile ({tile.x}, {tile.y}) out of map bounds [0..{mapW}, 0..{mapH}]");
+
+        // Section 8 & 66: Owned Territory / Region Check
+        if (GridManager.Instance != null && GridManager.Instance.Context != null && GridManager.Instance.Context.Topology != null)
         {
-            Node node = null;
-            if (tile.x >= 0 && tile.x < GridManager.Instance.gridSizeX && tile.y >= 0 && tile.y < GridManager.Instance.gridSizeY)
+            int pIndex = (playerId == "Player2") ? 1 : 0;
+            if (!GridManager.Instance.Context.Topology.IsInsideOwnedBuildRegion(tile, pIndex))
             {
-                node = GridManager.Instance.GetNode(tile.x, tile.y);
+                return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Target tile ({tile.x}, {tile.y}) is outside {playerId}'s owned build region");
             }
-            if (node == null)
-            {
-                node = GridManager.Instance.NodeFromWorldPoint(new Vector3(tile.x, 0, tile.y));
-            }
+        }
 
-            if (node != null && !node.isWalkable)
-                return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Target tile ({tile.x}, {tile.y}) is obstructed or unwalkable");
+        // 4. Building Footprint & Obstruction check (Section 118)
+        int footprintSize = (btype == "TownCenter") ? 3 : 2;
+        int halfFp = footprintSize / 2;
+
+        for (int fx = tile.x - halfFp; fx <= tile.x + (footprintSize - 1 - halfFp); fx++)
+        {
+            for (int fy = tile.y - halfFp; fy <= tile.y + (footprintSize - 1 - halfFp); fy++)
+            {
+                if (!CoordinateUtility.IsInBounds(fx, fy, mapW, mapH))
+                    return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Building footprint cell ({fx}, {fy}) extends out of map bounds");
+
+                if (GridManager.Instance != null)
+                {
+                    Node fpNode = GridManager.Instance.GetNode(fx, fy);
+                    if (fpNode == null || !fpNode.isWalkable)
+                        return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Building footprint cell ({fx}, {fy}) is obstructed or unwalkable");
+
+                    if (fpNode.terrainType == TerrainType.Water)
+                        return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Building footprint cell ({fx}, {fy}) cannot be placed on water");
+
+                    if (fpNode.terrainType == TerrainType.Bridge)
+                        return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Building footprint cell ({fx}, {fy}) cannot block bridge crossing");
+                }
+            }
         }
 
         // 5. Age gating check
@@ -460,6 +514,58 @@ public class GameActionValidator : MonoBehaviour
 
             if (foundUnit.teamId != playerId)
                 return ValidationResult.Fail(RejectionReason.NotAuthorized, $"Unit '{id}' is owned by '{foundUnit.teamId}', not '{playerId}'");
+        }
+
+        // Target Destination Validation (Section 38 & 128)
+        Vector2Int targetTile = Vector2Int.zero;
+        bool hasTarget = false;
+
+        if (action.TryGetValue("target_tile", out object tileObj) && tileObj != null)
+        {
+            if (TryParseTile(tileObj, out targetTile))
+            {
+                hasTarget = true;
+            }
+        }
+        else if (action.TryGetValue("target_zone", out object zoneObj) && zoneObj != null)
+        {
+            string zoneId = zoneObj.ToString();
+            if (GridManager.Instance != null && GridManager.Instance.Context != null && GridManager.Instance.Context.Economy != null)
+            {
+                if (SemanticZoneResolver.TryResolveAnchor(zoneId, GridManager.Instance.Context.Economy.semanticZones, out Vector2Int anchor))
+                {
+                    targetTile = anchor;
+                    hasTarget = true;
+                }
+                else
+                {
+                    return ValidationResult.Fail(RejectionReason.TargetNotFound, $"Semantic zone '{zoneId}' not found on dynamic map");
+                }
+            }
+            else
+            {
+                // Fallback default semantic zones: dynamic map center (Section 37, 128 & G14)
+                hasTarget = true;
+                int defaultW = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX : 112;
+                int defaultH = (GridManager.Instance != null) ? GridManager.Instance.gridSizeY : 112;
+                targetTile = new Vector2Int(defaultW / 2, defaultH / 2);
+            }
+        }
+
+        if (hasTarget)
+        {
+            int mapW = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX : 112;
+            int mapH = (GridManager.Instance != null) ? GridManager.Instance.gridSizeY : 112;
+
+            if (!CoordinateUtility.IsInBounds(targetTile, mapW, mapH))
+                return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Destination ({targetTile.x}, {targetTile.y}) is out of map bounds");
+
+            if (GridManager.Instance != null)
+            {
+                Node destNode = GridManager.Instance.GetNode(targetTile.x, targetTile.y);
+                if (destNode != null && !destNode.isWalkable && destNode.terrainType == TerrainType.Water)
+                    return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Destination ({targetTile.x}, {targetTile.y}) is impassable water");
+            }
         }
 
         return ValidationResult.Ok();
@@ -601,6 +707,8 @@ public class GameActionValidator : MonoBehaviour
     private static bool TryParseTile(object tileObj, out Vector2Int tile)
     {
         tile = Vector2Int.zero;
+        if (tileObj == null) return false;
+
         if (tileObj is Vector2Int v2i)
         {
             tile = v2i;
@@ -611,14 +719,22 @@ public class GameActionValidator : MonoBehaviour
             tile = new Vector2Int(Mathf.RoundToInt(v2.x), Mathf.RoundToInt(v2.y));
             return true;
         }
-        if (tileObj is int[] arr && arr.Length >= 2)
+        if (tileObj is System.Collections.IDictionary dict)
         {
-            tile = new Vector2Int(arr[0], arr[1]);
-            return true;
+            object xVal = dict.Contains("x") ? dict["x"] : (dict.Contains("X") ? dict["X"] : null);
+            object yVal = dict.Contains("y") ? dict["y"] : (dict.Contains("Y") ? dict["Y"] : null);
+            if (xVal != null && yVal != null)
+            {
+                if (int.TryParse(xVal.ToString(), out int x) && int.TryParse(yVal.ToString(), out int y))
+                {
+                    tile = new Vector2Int(x, y);
+                    return true;
+                }
+            }
         }
-        if (tileObj is List<object> list && list.Count >= 2)
+        if (tileObj is System.Collections.IList list && list.Count >= 2)
         {
-            if (int.TryParse(list[0].ToString(), out int x) && int.TryParse(list[1].ToString(), out int y))
+            if (int.TryParse(list[0]?.ToString(), out int x) && int.TryParse(list[1]?.ToString(), out int y))
             {
                 tile = new Vector2Int(x, y);
                 return true;
@@ -627,7 +743,7 @@ public class GameActionValidator : MonoBehaviour
         if (tileObj is string s)
         {
             s = s.Trim('(', ')', '[', ']', ' ');
-            string[] parts = s.Split(new[] { ',', ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
+            string[] parts = s.Split(new[] { ',', ' ', ':', 'x', 'y', 'X', 'Y' }, System.StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length >= 2 && int.TryParse(parts[0], out int x) && int.TryParse(parts[1], out int y))
             {
                 tile = new Vector2Int(x, y);

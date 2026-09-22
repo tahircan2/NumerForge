@@ -32,6 +32,7 @@ public class Building : MonoBehaviour
         if (string.IsNullOrEmpty(buildingId))
             buildingId = System.Guid.NewGuid().ToString();
         currentHealth = maxHealth;
+        GridManager.Instance?.RefreshGrid();
     }
 
     protected virtual void Update()
@@ -196,6 +197,11 @@ public class Building : MonoBehaviour
         }
 
         Destroy(gameObject, 0.3f);
+    }
+
+    protected virtual void OnDestroy()
+    {
+        GridManager.Instance?.RefreshGrid();
     }
 }
 

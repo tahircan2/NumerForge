@@ -139,6 +139,18 @@ public static class VisibilityService
     public static string GetZoneName(Vector3 worldPos)
     {
         Vector2Int grid = WorldToGrid(worldPos);
+
+        // Check dynamic public zones from active map context (Section 37, 128 & G14)
+        var context = GridManager.Instance != null ? GridManager.Instance.Context : null;
+        if (context != null && context.Economy != null && context.Economy.semanticZones != null)
+        {
+            foreach (var zone in context.Economy.semanticZones)
+            {
+                if (zone.bounds.Contains(grid)) return zone.zoneId;
+            }
+        }
+
+        // Fallback for legacy static tests
         foreach (var kvp in ZoneRects)
         {
             if (kvp.Value.Contains(grid)) return kvp.Key;

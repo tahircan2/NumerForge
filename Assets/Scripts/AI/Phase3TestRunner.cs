@@ -18,7 +18,7 @@ public class Phase3TestRunner : MonoBehaviour
         RunAllPhase3Tests();
     }
 
-    private void RunAllPhase3Tests()
+    public void RunAllPhase3Tests()
     {
         Debug.Log("===============================================");
         Debug.Log("🔒 FAZ 3 GÜVENLİK DOĞRULAMA TESTLERİ BAŞLIYOR");

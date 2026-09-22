@@ -12,7 +12,14 @@ public class NetworkedBuilding : MonoBehaviour
 
     private Building baseBuilding;
 
-    public bool IsTownCenter => (baseBuilding != null ? baseBuilding is TownCenter : false);
+    public bool IsTownCenter
+    {
+        get
+        {
+            if (baseBuilding == null) baseBuilding = GetComponent<Building>();
+            return baseBuilding is TownCenter;
+        }
+    }
 
     private void Awake()
     {

@@ -75,6 +75,26 @@ python server.py                # Start MCP server
 | 6 | AoE HUD + environmental weather visual/stat feedback | ✅ COMPLETE | Tested live (speed & range modulators) |
 | 7 | Evaluation & empirical benchmark (14 prompts) | ✅ COMPLETE | 100% accuracy, 3031 ms latency |
 | 8 | Hardening, IEEE Report, Demo Runbook & Slide Deck | ✅ COMPLETE | All deliverables finalized |
+| Dynamic Map | Procedural & Scalable Map Architecture (Gates G1–G9) | ✅ COMPLETE | 100/100 Seed Regression, Canonical Hash, 0 Per-Tile GO |
+
+---
+
+## 🗺️ Dynamic Map & Scalability System (v1.1)
+
+The dynamic map architecture scales from the legacy fixed dimensions into a fully deterministic, procedural, and fair RTS battlefield:
+- **Map Presets (Master Plan v1.1 Canonical Contract):**
+  - **Small (112×112, 1v1):** 12,544 nodes, 1.0m cell, ~77m base distance.
+  - **Medium-2v2 (176×176, 2v2):** 30,976 nodes, 1.0m cell, ~120m base distance.
+  - **Medium-3v3 (192×192, 3v3):** 36,864 nodes, 1.0m cell, ~135m base distance.
+  - **Large-4v4 (256×256, 4v4):** 65,536 nodes, 1.0m cell, ~180m base distance.
+  - **Large-FFA (288×288, FFA):** 82,944 nodes, 1.0m cell, ~205m base distance.
+- **Mirrored Topology:** Mirrored spawn bases, procedural sine-wave river, and 3 strategic bridge crossings (West, Center, East).
+- **Economy & Objectives:** 0.0% variance starter resource packages (Food, Wood, Gold) and central Arithmetic Obelisk placed on equator with 100% vertical travel parity.
+- **Two-Stage Fairness Validation:** Cheap-first hard topology/resource reachability rejection followed by quantitative Euclidean parity thresholds (< 5.0% diff).
+- **Canonical Map Hash:** Bit-for-bit identical 64-char SHA-256 hash exchange and `MapReadyAck` desync barrier.
+- **Visual Chunking:** Presentation layer decoupled from data generation with 4 visual chunks and procedural river/bridge meshes (Zero per-tile GameObjects).
+- **A* Request Queue:** Frame-budgeted queue processor with automatic stale command cancellation.
+- **Verified Coverage:** 100/100 Seed Regression Suite passed with 0 failures and 95.2% minimum fairness score.
 
 ---
 

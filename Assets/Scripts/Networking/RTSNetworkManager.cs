@@ -14,7 +14,19 @@ public enum NetworkLobbyState
 
 public class RTSNetworkManager : MonoBehaviour
 {
-    public static RTSNetworkManager Instance { get; private set; }
+    private static RTSNetworkManager instance;
+    public static RTSNetworkManager Instance
+    {
+        get
+        {
+            if (instance == null)
+            {
+                instance = FindAnyObjectByType<RTSNetworkManager>();
+            }
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     [Header("Network Session Settings")]
     public string roomName = "IkiMasa_Room_1";
@@ -47,12 +59,12 @@ public class RTSNetworkManager : MonoBehaviour
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
 
         bool explicitRoleSet = false;
         // Check command-line arguments for client/host flags
@@ -157,6 +169,12 @@ public class RTSNetworkManager : MonoBehaviour
         if (isHost)
         {
             isHostReady = ready;
+            if (!isClientConnected && ready)
+            {
+                Debug.Log("[RTSNetworkManager] 🎮 Host started in solo mode (no remote client connected).");
+                StartMatch();
+                return;
+            }
             CheckBothReady();
         }
         else

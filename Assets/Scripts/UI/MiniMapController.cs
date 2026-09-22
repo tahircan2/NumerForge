@@ -41,8 +41,29 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         }
     }
 
+    private void Start()
+    {
+        UpdateWorldSizeFromGrid();
+    }
+
+    public void UpdateWorldSizeFromGrid()
+    {
+        if (GridManager.Instance != null && GridManager.Instance.Context != null)
+        {
+            worldSize = GridManager.Instance.Context.Width * GridManager.Instance.Context.CellSize;
+        }
+        else if (GridManager.Instance != null)
+        {
+            worldSize = GridManager.Instance.gridSizeX * GridManager.Instance.nodeRadius * 2f;
+        }
+    }
+
     private void LateUpdate()
     {
+        if (GridManager.Instance != null && GridManager.Instance.Context != null && Mathf.Abs(worldSize - (GridManager.Instance.Context.Width * GridManager.Instance.Context.CellSize)) > 0.1f)
+        {
+            UpdateWorldSizeFromGrid();
+        }
         RenderMiniMap();
         UpdateCameraViewportBox();
     }
@@ -207,10 +228,16 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
 
             Vector3 currentCam = Camera.main.transform.position;
             float zOffset = currentCam.y * 0.78f; // ~52-degree isometric pitch offset
+            var rtsCam = FindAnyObjectByType<RTSCameraController>();
+            float minX = rtsCam != null ? rtsCam.minBounds.x : -worldSize * 0.5f;
+            float maxX = rtsCam != null ? rtsCam.maxBounds.x : worldSize * 0.5f;
+            float minZ = rtsCam != null ? rtsCam.minBounds.y : -worldSize * 0.5f;
+            float maxZ = rtsCam != null ? rtsCam.maxBounds.y : worldSize * 0.5f;
+
             Camera.main.transform.position = new Vector3(
-                Mathf.Clamp(worldX, -22f, 22f),
+                Mathf.Clamp(worldX, minX, maxX),
                 currentCam.y,
-                Mathf.Clamp(worldZ - zOffset, -28f, 16f)
+                Mathf.Clamp(worldZ - zOffset, minZ, maxZ)
             );
         }
     }

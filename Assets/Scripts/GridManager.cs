@@ -3,7 +3,19 @@ using UnityEngine;
 
 public class GridManager : MonoBehaviour
 {
-    public static GridManager Instance { get; private set; }
+    private static GridManager instance;
+    public static GridManager Instance
+    {
+        get
+        {
+            if (instance == null)
+            {
+                instance = FindAnyObjectByType<GridManager>();
+            }
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     [Header("Grid Settings")]
     public int gridSizeX = 40;
@@ -14,22 +26,33 @@ public class GridManager : MonoBehaviour
     private Node[,] grid;
     private float nodeDiameter;
 
+    public MapRuntimeContext Context { get; private set; }
+
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
 
         // Guarantee battlefield centering at world origin (0, 0, 0)
         transform.position = Vector3.zero;
         transform.rotation = Quaternion.identity;
-        gridSizeX = 40;
-        gridSizeY = 40;
         nodeRadius = 0.5f;
+        nodeDiameter = nodeRadius * 2f;
 
+        CreateGrid();
+    }
+
+    public void InitializeWithMapContext(MapRuntimeContext context)
+    {
+        if (context == null) return;
+        Context = context;
+        gridSizeX = context.Width;
+        gridSizeY = context.Height;
+        nodeRadius = context.CellSize * 0.5f;
         nodeDiameter = nodeRadius * 2f;
         CreateGrid();
     }
@@ -42,20 +65,47 @@ public class GridManager : MonoBehaviour
     public void RefreshGrid()
     {
         CreateGrid();
+        Context?.IncrementNavigationRevision();
     }
 
     private void CreateGrid()
     {
         grid = new Node[gridSizeX, gridSizeY];
-        Vector3 worldBottomLeft = transform.position - Vector3.right * (gridSizeX * nodeRadius) - Vector3.forward * (gridSizeY * nodeRadius);
 
-        // 1. Initialize all nodes with their world positions
+        // 1. Initialize all nodes with their world positions using CoordinateUtility (Section 28)
         for (int x = 0; x < gridSizeX; x++)
         {
             for (int y = 0; y < gridSizeY; y++)
             {
-                Vector3 worldPoint = worldBottomLeft + Vector3.right * (x * nodeDiameter + nodeRadius) + Vector3.forward * (y * nodeDiameter + nodeRadius);
+                Vector3 worldPoint = CoordinateUtility.GridToWorld(x, y, gridSizeX, gridSizeY, nodeDiameter);
                 grid[x, y] = new Node(true, worldPoint, x, y);
+            }
+        }
+
+        // Apply dynamic topology (Water & Bridges) if context exists
+        if (Context != null && Context.Topology != null)
+        {
+            var top = Context.Topology;
+            foreach (var wTile in top.river.waterTiles)
+            {
+                if (CoordinateUtility.IsInBounds(wTile, gridSizeX, gridSizeY))
+                {
+                    grid[wTile.x, wTile.y].isWalkable = false;
+                    grid[wTile.x, wTile.y].terrainType = TerrainType.Water;
+                }
+            }
+
+            foreach (var b in top.bridges)
+            {
+                foreach (var bTile in b.bridgeTiles)
+                {
+                    if (CoordinateUtility.IsInBounds(bTile, gridSizeX, gridSizeY))
+                    {
+                        grid[bTile.x, bTile.y].isWalkable = true;
+                        grid[bTile.x, bTile.y].terrainType = TerrainType.Bridge;
+                        grid[bTile.x, bTile.y].movementCostMultiplier = 1.0f;
+                    }
+                }
             }
         }
 
@@ -183,17 +233,17 @@ public class GridManager : MonoBehaviour
 
     public Node NodeFromWorldPoint(Vector3 worldPosition)
     {
-        Vector3 localPos = worldPosition - transform.position;
-        float percentX = (localPos.x + gridSizeX * nodeRadius) / (gridSizeX * nodeDiameter);
-        float percentY = (localPos.z + gridSizeY * nodeRadius) / (gridSizeY * nodeDiameter);
+        if (grid == null) CreateGrid();
+        if (grid == null) return null;
 
-        percentX = Mathf.Clamp01(percentX);
-        percentY = Mathf.Clamp01(percentY);
+        Vector2Int gridCoord = CoordinateUtility.WorldToGrid(worldPosition, gridSizeX, gridSizeY, nodeDiameter);
+        if (CoordinateUtility.IsInBounds(gridCoord, gridSizeX, gridSizeY))
+        {
+            return grid[gridCoord.x, gridCoord.y];
+        }
 
-        int x = Mathf.FloorToInt(Mathf.Min(gridSizeX * percentX, gridSizeX - 1));
-        int y = Mathf.FloorToInt(Mathf.Min(gridSizeY * percentY, gridSizeY - 1));
-
-        return grid[x, y];
+        Vector2Int clamped = CoordinateUtility.ClampToBounds(gridCoord, gridSizeX, gridSizeY);
+        return grid[clamped.x, clamped.y];
     }
 
     public Node GetNode(int x, int y)

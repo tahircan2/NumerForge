@@ -41,6 +41,13 @@ public class Phase2TestRunner : MonoBehaviour
         Debug.Log("===============================================");
     }
 
+    private void SafeDestroy(GameObject go)
+    {
+        if (go == null) return;
+        if (Application.isPlaying) Destroy(go);
+        else DestroyImmediate(go);
+    }
+
     private bool TestHostSessionInitialization()
     {
         if (RTSNetworkManager.Instance == null)
@@ -48,6 +55,8 @@ public class Phase2TestRunner : MonoBehaviour
             GameObject netManagerObj = new GameObject("RTSNetworkManager");
             netManagerObj.AddComponent<RTSNetworkManager>();
         }
+
+        RTSNetworkManager.Instance.StartSession(true);
 
         bool hostAuth = RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority;
         bool playerConnected = RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsPlayerConnected("Player1");
@@ -69,7 +78,7 @@ public class Phase2TestRunner : MonoBehaviour
         pState.playerId = "Player1";
 
         bool modified = pState.ModifyResourcesAuthoritative(-50, 0, 0, 1);
-        Destroy(pStateObj);
+        SafeDestroy(pStateObj);
 
         if (!modified)
         {
@@ -90,7 +99,7 @@ public class Phase2TestRunner : MonoBehaviour
 
         bool initialized = netUnit.syncedMaxHealth == 100 && netUnit.ownerPlayerId == "Player1";
 
-        Destroy(unitObj);
+        SafeDestroy(unitObj);
 
         if (!initialized)
         {
@@ -120,7 +129,7 @@ public class Phase2TestRunner : MonoBehaviour
         bool validMove = NetworkedActionRequest.Instance.RequestMoveAuthoritative("Player1", "unit_999", new Vector3(5, 0, 5));
         bool invalidMove = NetworkedActionRequest.Instance.RequestMoveAuthoritative("Player2", "unit_999", new Vector3(5, 0, 5));
 
-        Destroy(unitObj);
+        SafeDestroy(unitObj);
 
         if (!validMove || invalidMove)
         {
@@ -140,7 +149,7 @@ public class Phase2TestRunner : MonoBehaviour
         NetworkedBuilding netBuilding = buildingObj.AddComponent<NetworkedBuilding>();
 
         bool isTC = netBuilding.IsTownCenter;
-        Destroy(buildingObj);
+        SafeDestroy(buildingObj);
 
         if (!isTC)
         {

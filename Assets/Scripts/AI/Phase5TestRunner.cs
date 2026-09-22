@@ -54,7 +54,8 @@ public class Phase5TestRunner : MonoBehaviour
         Unit enemy = enemyObj.AddComponent<Unit>();
         enemy.teamId = "Player2";
         enemy.unitId = "p5_concealed_enemy_999";
-        enemyObj.transform.position = new Vector3(13f, 1f, 13f);
+        // Place in deep enemy fog territory on dynamic map
+        enemyObj.transform.position = new Vector3(-35f, 1f, 35f);
 
         var action = new Dictionary<string, object>
         {
@@ -209,7 +210,7 @@ public class Phase5TestRunner : MonoBehaviour
         {
             ["action_type"] = "BUILD",
             ["building_type"] = "Barracks",
-            ["target_tile"] = new Vector2Int(99, 99) // Way outside [0..40] and [-20..20] map bounds
+            ["target_tile"] = new Vector2Int(999, 999) // Way outside any map bounds (112, 176, 192, 256, 288)
         };
 
         var result = GameActionValidator.Validate(outOfBoundsAction, null, "Player1");

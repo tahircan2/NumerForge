@@ -5,16 +5,28 @@ using UnityEngine.Networking;
 
 public class NetworkedActionRequest : MonoBehaviour
 {
-    public static NetworkedActionRequest Instance { get; private set; }
+    private static NetworkedActionRequest instance;
+    public static NetworkedActionRequest Instance
+    {
+        get
+        {
+            if (instance == null)
+            {
+                instance = FindAnyObjectByType<NetworkedActionRequest>();
+            }
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
         DontDestroyOnLoad(gameObject);
     }
 
@@ -349,7 +361,10 @@ public class NetworkedActionRequest : MonoBehaviour
         Unit[] allUnits = FindObjectsByType<Unit>();
         foreach (var u in allUnits)
         {
-            if (u != null && (u.unitId == id || u.name == id)) return u;
+            if (u == null) continue;
+            if (u.unitId == id || u.name == id) return u;
+            var net = u.GetComponent<NetworkedUnit>();
+            if (net != null && net.networkUnitId == id) return u;
         }
         return null;
     }

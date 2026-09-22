@@ -7,19 +7,28 @@ using UnityEngine;
 /// </summary>
 public class SelectionVisualizer : MonoBehaviour
 {
-    public static SelectionVisualizer Instance { get; private set; }
+    private static SelectionVisualizer instance;
+    public static SelectionVisualizer Instance
+    {
+        get
+        {
+            if (instance == null) instance = FindAnyObjectByType<SelectionVisualizer>();
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     private readonly Dictionary<GameObject, GameObject> activeRings = new Dictionary<GameObject, GameObject>();
     private Material ringMaterial;
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
         CreateRingMaterial();
     }
 

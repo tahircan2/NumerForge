@@ -11,7 +11,16 @@ using UnityEngine;
 /// </summary>
 public class WorldClickFeedback : MonoBehaviour
 {
-    public static WorldClickFeedback Instance { get; private set; }
+    private static WorldClickFeedback instance;
+    public static WorldClickFeedback Instance
+    {
+        get
+        {
+            if (instance == null) instance = FindAnyObjectByType<WorldClickFeedback>();
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     private Material unlitMaterial;
     private AudioSource audioSource;
@@ -21,15 +30,20 @@ public class WorldClickFeedback : MonoBehaviour
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
 
-        CreateMaterials();
-        SetupAudioSynthesizer();
+        EnsureInitialized();
+    }
+
+    public void EnsureInitialized()
+    {
+        if (unlitMaterial == null) CreateMaterials();
+        if (audioSource == null) SetupAudioSynthesizer();
     }
 
     private void CreateMaterials()
@@ -77,6 +91,7 @@ public class WorldClickFeedback : MonoBehaviour
 
     public void PlaySelectSound()
     {
+        EnsureInitialized();
         if (audioSource != null && selectClickClip != null)
         {
             audioSource.pitch = Random.Range(0.98f, 1.05f);
@@ -87,6 +102,7 @@ public class WorldClickFeedback : MonoBehaviour
     // ── 1. Ground Move Ping (Emerald Green / Cyan) ──────────────────
     public void PlayMovePing(Vector3 worldPos)
     {
+        EnsureInitialized();
         if (audioSource != null && moveClickClip != null)
         {
             audioSource.pitch = 1.0f;
@@ -149,6 +165,7 @@ public class WorldClickFeedback : MonoBehaviour
     // ── 2. Attack Target Reticle (Crimson Red) ───────────────────────
     public void PlayAttackPing(Vector3 worldPos, Transform target = null)
     {
+        EnsureInitialized();
         if (audioSource != null && attackClickClip != null)
         {
             audioSource.pitch = 0.95f;
@@ -217,6 +234,7 @@ public class WorldClickFeedback : MonoBehaviour
     // ── 3. Gather Resource Ping (Golden Amber) ──────────────────────
     public void PlayGatherPing(Vector3 worldPos)
     {
+        EnsureInitialized();
         if (audioSource != null && moveClickClip != null)
         {
             audioSource.pitch = 1.25f;
@@ -277,6 +295,7 @@ public class WorldClickFeedback : MonoBehaviour
     // ── 4. Obelisk / Relic Ping (Arcane Violet) ─────────────────────
     public void PlayObeliskPing(Vector3 worldPos)
     {
+        EnsureInitialized();
         if (audioSource != null && moveClickClip != null)
         {
             audioSource.pitch = 1.4f;

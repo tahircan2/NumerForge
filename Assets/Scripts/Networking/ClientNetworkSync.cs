@@ -12,7 +12,16 @@ using UnityEngine.Networking;
 /// </summary>
 public class ClientNetworkSync : MonoBehaviour
 {
-    public static ClientNetworkSync Instance { get; private set; }
+    private static ClientNetworkSync instance;
+    public static ClientNetworkSync Instance
+    {
+        get
+        {
+            if (instance == null) instance = FindAnyObjectByType<ClientNetworkSync>();
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     [Header("Sync Configuration")]
     public float pollInterval = 0.1f; // 10Hz snapshot polling
@@ -50,12 +59,12 @@ public class ClientNetworkSync : MonoBehaviour
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
         DontDestroyOnLoad(gameObject);
     }
 
@@ -180,6 +189,15 @@ public class ClientNetworkSync : MonoBehaviour
                     if (status != null && RTSNetworkManager.Instance != null)
                     {
                         RTSNetworkManager.Instance.UpdateLobbyStatusFromHost(status.host_ready, status.client_ready, status.client_connected, status.countdown, status.match_started);
+
+                        if (!string.IsNullOrEmpty(status.map_preset) && Enum.TryParse(status.map_preset, out MapPresetId pId))
+                        {
+                            LobbyNetworkUI.SelectedPresetId = pId;
+                        }
+                        if (status.seed > 0)
+                        {
+                            LobbyNetworkUI.SelectedSeed = status.seed;
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -205,6 +223,8 @@ public class ClientNetworkSync : MonoBehaviour
         public bool client_ready;
         public bool match_started;
         public float countdown;
+        public string map_preset;
+        public uint seed;
     }
 #pragma warning restore 0649
 

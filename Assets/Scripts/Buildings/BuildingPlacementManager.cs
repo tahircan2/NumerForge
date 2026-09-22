@@ -9,7 +9,16 @@ using UnityEngine.EventSystems;
 /// </summary>
 public class BuildingPlacementManager : MonoBehaviour
 {
-    public static BuildingPlacementManager Instance { get; private set; }
+    private static BuildingPlacementManager instance;
+    public static BuildingPlacementManager Instance
+    {
+        get
+        {
+            if (instance == null) instance = FindAnyObjectByType<BuildingPlacementManager>();
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     public bool IsPlacing { get; private set; }
 
@@ -22,12 +31,12 @@ public class BuildingPlacementManager : MonoBehaviour
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
         CreateMaterials();
     }
 
@@ -179,8 +188,10 @@ public class BuildingPlacementManager : MonoBehaviour
 
     private bool CheckPlacementValidity(Vector3 center, Vector3 size)
     {
-        // 1. Map boundaries
-        if (Mathf.Abs(center.x) > 17f || Mathf.Abs(center.z) > 17f) return false;
+        // 1. Dynamic Map boundaries (Section 134 & G14)
+        float halfW = GridManager.Instance != null ? (GridManager.Instance.gridSizeX * 0.5f - 2f) : 17f;
+        float halfH = GridManager.Instance != null ? (GridManager.Instance.gridSizeY * 0.5f - 2f) : 17f;
+        if (Mathf.Abs(center.x) > halfW || Mathf.Abs(center.z) > halfH) return false;
 
         // 2. Obstacle / entity overlap check
         Collider[] overlaps = Physics.OverlapBox(center, size * 0.45f);

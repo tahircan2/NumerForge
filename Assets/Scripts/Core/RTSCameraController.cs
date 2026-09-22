@@ -36,6 +36,21 @@ public class RTSCameraController : MonoBehaviour
             cam.farClipPlane = 1000f;
             cam.nearClipPlane = 0.3f;
         }
+
+        if (GridManager.Instance != null && GridManager.Instance.Context != null)
+        {
+            UpdateBoundsFromContext(GridManager.Instance.Context);
+        }
+    }
+
+    public void UpdateBoundsFromContext(MapRuntimeContext context)
+    {
+        if (context == null) return;
+        float halfW = context.Width * context.CellSize * 0.5f;
+        float halfH = context.Height * context.CellSize * 0.5f;
+        // Allow panning across the full playable map with offset for isometric tilt
+        minBounds = new Vector2(-halfW - 5f, -halfH - 15f);
+        maxBounds = new Vector2(halfW + 5f, halfH + 5f);
     }
 
     private void Update()
@@ -52,8 +67,12 @@ public class RTSCameraController : MonoBehaviour
         bool rightPressedThisFrame = Mouse.current.rightButton.wasPressedThisFrame;
         bool middlePressedThisFrame = Mouse.current.middleButton.wasPressedThisFrame;
 
+        // If units are selected, right click is strictly reserved for unit commands (Move / Attack / Gather)
+        bool hasSelectedUnits = (SelectionManager.Instance != null && SelectionManager.Instance.SelectedUnits != null && SelectionManager.Instance.SelectedUnits.Count > 0);
+        bool canRightDrag = !hasSelectedUnits;
+
         // 1. Mouse down: initiate potential drag if not over UI
-        if (rightPressedThisFrame || middlePressedThisFrame)
+        if ((rightPressedThisFrame && canRightDrag) || middlePressedThisFrame)
         {
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
             {
@@ -73,7 +92,7 @@ public class RTSCameraController : MonoBehaviour
         }
 
         // 2. Mouse held: drag camera across ground
-        bool isHeld = Mouse.current.rightButton.isPressed || Mouse.current.middleButton.isPressed;
+        bool isHeld = (Mouse.current.rightButton.isPressed && canRightDrag) || Mouse.current.middleButton.isPressed;
         if (isTrackingDrag && isHeld)
         {
             Vector2 currentScreenPos = Mouse.current.position.ReadValue();

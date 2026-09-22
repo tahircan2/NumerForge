@@ -12,7 +12,16 @@ public enum FormationType
 
 public class SelectionManager : MonoBehaviour
 {
-    public static SelectionManager Instance { get; private set; }
+    private static SelectionManager instance;
+    public static SelectionManager Instance
+    {
+        get
+        {
+            if (instance == null) instance = FindAnyObjectByType<SelectionManager>();
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     public LayerMask clickableLayers = ~0;
     public string playerTeam = "Player1";
@@ -33,12 +42,12 @@ public class SelectionManager : MonoBehaviour
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
     }
 
     private void Start()
@@ -349,10 +358,16 @@ public class SelectionManager : MonoBehaviour
             if (RTSCameraController.IsDraggingMap) return;
 
             Vector2 mousePos = Mouse.current.position.ReadValue();
-            if (Vector2.Distance(rightClickStartPos, mousePos) > 8f) return;
+            if (Vector2.Distance(rightClickStartPos, mousePos) > 16f) return;
 
             Ray ray = Camera.main.ScreenPointToRay(mousePos);
-            if (Physics.Raycast(ray, out RaycastHit hit, 100f))
+            bool hasHit = Physics.Raycast(ray, out RaycastHit hit, 1000f);
+
+            Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
+            bool hitPlane = groundPlane.Raycast(ray, out float enter);
+            Vector3 groundHitPos = hitPlane ? ray.GetPoint(enter) : (hasHit ? hit.point : Vector3.zero);
+
+            if (hasHit)
             {
                 // Check if clicked enemy unit
                 Unit enemyUnit = hit.collider.GetComponentInParent<Unit>();
@@ -468,93 +483,96 @@ public class SelectionManager : MonoBehaviour
                     }
                     return;
                 }
+            }
 
-                // Proximity snap check: If user clicked ground very close to a ResourceNode or Obelisk (within 1.8m)
-                Collider[] nearbyObjs = Physics.OverlapSphere(hit.point, 1.8f);
-                foreach (var c in nearbyObjs)
+            Vector3 clickCenter = hasHit ? hit.point : groundHitPos;
+
+            // Proximity snap check: If user clicked ground very close to a ResourceNode or Obelisk (within 1.8m)
+            Collider[] nearbyObjs = Physics.OverlapSphere(clickCenter, 1.8f);
+            foreach (var c in nearbyObjs)
+            {
+                ResourceNode nearbyRes = c.GetComponentInParent<ResourceNode>();
+                if (nearbyRes != null && !nearbyRes.IsDepleted)
                 {
-                    ResourceNode nearbyRes = c.GetComponentInParent<ResourceNode>();
-                    if (nearbyRes != null && !nearbyRes.IsDepleted)
+                    if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayGatherPing(nearbyRes.transform.position);
+                    foreach (var u in selectedUnits)
                     {
-                        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayGatherPing(nearbyRes.transform.position);
-                        foreach (var u in selectedUnits)
+                        if (u is WorkerUnit worker)
                         {
-                            if (u is WorkerUnit worker)
-                            {
-                                worker.CommandGather(nearbyRes);
-                            }
+                            worker.CommandGather(nearbyRes);
                         }
-                        return;
                     }
-
-                    ArithmeticObelisk nearbyObelisk = c.GetComponentInParent<ArithmeticObelisk>();
-                    if (nearbyObelisk != null)
-                    {
-                        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayObeliskPing(nearbyObelisk.transform.position);
-                        foreach (var u in selectedUnits)
-                        {
-                            if (u is WorkerUnit worker)
-                            {
-                                worker.CommandHarvestObelisk(nearbyObelisk);
-                            }
-                        }
-                        return;
-                    }
+                    return;
                 }
 
-                // Otherwise move to ground position in formation (Section 22)
-                Vector3 targetPos = hit.point;
-                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayMovePing(targetPos);
-                Vector3 groupCenter = Vector3.zero;
-                int activeCount = 0;
-                float groupSpeed = float.MaxValue;
-                foreach (var u in selectedUnits)
+                ArithmeticObelisk nearbyObelisk = c.GetComponentInParent<ArithmeticObelisk>();
+                if (nearbyObelisk != null)
                 {
-                    if (u != null && !u.IsDead)
+                    if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayObeliskPing(nearbyObelisk.transform.position);
+                    foreach (var u in selectedUnits)
                     {
-                        groupCenter += u.transform.position;
-                        activeCount++;
-                        if (u.moveSpeed < groupSpeed) groupSpeed = u.moveSpeed;
+                        if (u is WorkerUnit worker)
+                        {
+                            worker.CommandHarvestObelisk(nearbyObelisk);
+                        }
                     }
+                    return;
                 }
-                if (activeCount > 0) groupCenter /= activeCount;
-                Vector3 moveDir = (targetPos - groupCenter);
-                moveDir.y = 0;
-                if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
-                else moveDir = Vector3.forward;
+            }
 
-                for (int i = 0; i < selectedUnits.Count; i++)
+            // Otherwise move to ground position in formation (Section 22)
+            Vector3 targetPos = hasHit ? hit.point : groundHitPos;
+
+            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayMovePing(targetPos);
+            Vector3 groupCenter = Vector3.zero;
+            int activeCount = 0;
+            float groupSpeed = float.MaxValue;
+            foreach (var u in selectedUnits)
+            {
+                if (u != null && !u.IsDead)
                 {
-                    var u = selectedUnits[i];
-                    if (u == null || u.IsDead) continue;
+                    groupCenter += u.transform.position;
+                    activeCount++;
+                    if (u.moveSpeed < groupSpeed) groupSpeed = u.moveSpeed;
+                }
+            }
+            if (activeCount > 0) groupCenter /= activeCount;
+            Vector3 moveDir = (targetPos - groupCenter);
+            moveDir.y = 0;
+            if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
+            else moveDir = Vector3.forward;
 
-                    if (selectedUnits.Count > 1 && currentFormation != FormationType.None)
-                    {
-                        u.formationMoveSpeed = groupSpeed;
-                    }
-                    else
-                    {
-                        u.formationMoveSpeed = null;
-                    }
+            for (int i = 0; i < selectedUnits.Count; i++)
+            {
+                var u = selectedUnits[i];
+                if (u == null || u.IsDead) continue;
 
-                    Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, currentFormation, moveDir);
-                    Vector3 unitTargetPos = AdjustTargetForObstacles(targetPos + formationOffset);
+                if (selectedUnits.Count > 1 && currentFormation != FormationType.None)
+                {
+                    u.formationMoveSpeed = groupSpeed;
+                }
+                else
+                {
+                    u.formationMoveSpeed = null;
+                }
 
-                    if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-                    {
-                        string idToSend = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
-                        NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, unitTargetPos);
-                        if (u is WorkerUnit worker) worker.PlayerMoveCommand(unitTargetPos);
-                        else u.MoveTo(unitTargetPos);
-                    }
-                    else if (u is WorkerUnit worker)
-                    {
-                        worker.PlayerMoveCommand(unitTargetPos);
-                    }
-                    else
-                    {
-                        u.MoveTo(unitTargetPos);
-                    }
+                Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, currentFormation, moveDir);
+                Vector3 unitTargetPos = AdjustTargetForObstacles(targetPos + formationOffset);
+
+                if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                {
+                    string idToSend = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
+                    NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, unitTargetPos);
+                    if (u is WorkerUnit worker) worker.PlayerMoveCommand(unitTargetPos);
+                    else u.MoveTo(unitTargetPos);
+                }
+                else if (u is WorkerUnit worker)
+                {
+                    worker.PlayerMoveCommand(unitTargetPos);
+                }
+                else
+                {
+                    u.MoveTo(unitTargetPos);
                 }
             }
         }

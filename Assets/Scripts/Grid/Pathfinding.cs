@@ -3,16 +3,118 @@ using UnityEngine;
 
 public class Pathfinding : MonoBehaviour
 {
-    public static Pathfinding Instance { get; private set; }
+    private static Pathfinding instance;
+    public static Pathfinding Instance
+    {
+        get
+        {
+            if (instance == null)
+            {
+                instance = FindAnyObjectByType<Pathfinding>();
+            }
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
+    }
+
+    // ── Section 139: A* Request Queue & Stale Command Protection ───────────
+    public class PathRequest
+    {
+        public string requestId;
+        public string requesterId;
+        public Vector3 startPos;
+        public Vector3 targetPos;
+        public int navigationRevision;
+        public System.Action<List<Vector3>> callback;
+        public bool isCancelled;
+
+        public PathRequest(string reqId, string requester, Vector3 start, Vector3 target, int rev, System.Action<List<Vector3>> cb)
+        {
+            requestId = reqId;
+            requesterId = requester;
+            startPos = start;
+            targetPos = target;
+            navigationRevision = rev;
+            callback = cb;
+            isCancelled = false;
+        }
+    }
+
+    private readonly Queue<PathRequest> requestQueue = new Queue<PathRequest>();
+    private readonly Dictionary<string, PathRequest> pendingByRequester = new Dictionary<string, PathRequest>();
+    public int QueueDepth => requestQueue.Count;
+    public int maxPathsPerFrame = 8;
+
+    public PathRequest RequestPath(string requesterId, Vector3 startPos, Vector3 targetPos, System.Action<List<Vector3>> callback)
+    {
+        if (string.IsNullOrEmpty(requesterId)) requesterId = System.Guid.NewGuid().ToString();
+
+        // Stale command protection: Cancel any pending request for this requester so old paths don't overwrite new commands
+        if (pendingByRequester.TryGetValue(requesterId, out PathRequest existingReq))
+        {
+            existingReq.isCancelled = true;
+        }
+
+        int currentRev = (GridManager.Instance != null && GridManager.Instance.Context != null)
+            ? GridManager.Instance.Context.NavigationRevision : 0;
+
+        string reqId = "REQ_" + System.Guid.NewGuid().ToString().Substring(0, 8);
+        var req = new PathRequest(reqId, requesterId, startPos, targetPos, currentRev, callback);
+        pendingByRequester[requesterId] = req;
+        requestQueue.Enqueue(req);
+        return req;
+    }
+
+    public void CancelRequest(string requesterId)
+    {
+        if (string.IsNullOrEmpty(requesterId)) return;
+        if (pendingByRequester.TryGetValue(requesterId, out PathRequest req))
+        {
+            req.isCancelled = true;
+            pendingByRequester.Remove(requesterId);
+        }
+    }
+
+    private void Update()
+    {
+        ProcessQueue(maxPathsPerFrame);
+    }
+
+    public int ProcessQueue(int maxCount)
+    {
+        int processed = 0;
+        while (requestQueue.Count > 0 && processed < maxCount)
+        {
+            var req = requestQueue.Dequeue();
+            if (req.isCancelled)
+            {
+                if (pendingByRequester.TryGetValue(req.requesterId, out var active) && active == req)
+                {
+                    pendingByRequester.Remove(req.requesterId);
+                }
+                continue;
+            }
+
+            if (pendingByRequester.TryGetValue(req.requesterId, out var curr) && curr == req)
+            {
+                pendingByRequester.Remove(req.requesterId);
+            }
+
+            var path = FindPath(req.startPos, req.targetPos);
+            req.callback?.Invoke(path);
+            processed++;
+        }
+        return processed;
     }
 
     public List<Vector3> FindPath(Vector3 startPos, Vector3 targetPos)
@@ -146,12 +248,7 @@ public class Pathfinding : MonoBehaviour
 
     private int GetDistance(Node nodeA, Node nodeB)
     {
-        int dstX = Mathf.Abs(nodeA.gridX - nodeB.gridX);
-        int dstY = Mathf.Abs(nodeA.gridY - nodeB.gridY);
-
-        if (dstX > dstY)
-            return 14 * dstY + 10 * (dstX - dstY);
-        return 14 * dstX + 10 * (dstY - dstX);
+        return PathCostPolicy.OctileDistanceInt(nodeA.gridX, nodeA.gridY, nodeB.gridX, nodeB.gridY);
     }
 
     public Node FindClosestWalkableNode(Node targetNode)

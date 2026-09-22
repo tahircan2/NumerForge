@@ -3,7 +3,16 @@ using UnityEngine;
 
 public class FogOfWarManager : MonoBehaviour
 {
-    public static FogOfWarManager Instance { get; private set; }
+    private static FogOfWarManager instance;
+    public static FogOfWarManager Instance
+    {
+        get
+        {
+            if (instance == null) instance = FindAnyObjectByType<FogOfWarManager>();
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     public int visionRadiusTiles = 4;
     public string localPlayerTeam = "Player1";
@@ -15,15 +24,18 @@ public class FogOfWarManager : MonoBehaviour
     private int sizeX = 40;
     private int sizeY = 40;
 
+    public int SizeX => sizeX;
+    public int SizeY => sizeY;
+
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             enabled = false;
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
 
         InitializeFog();
     }
@@ -52,6 +64,30 @@ public class FogOfWarManager : MonoBehaviour
                 player2Fog[x, y] = FogState.Unexplored;
             }
         }
+    }
+
+    public void InitializeForDynamicMap(int width, int height, float cellSize)
+    {
+        sizeX = width;
+        sizeY = height;
+        player1Fog = new FogState[sizeX, sizeY];
+        player2Fog = new FogState[sizeX, sizeY];
+
+        for (int x = 0; x < sizeX; x++)
+        {
+            for (int y = 0; y < sizeY; y++)
+            {
+                player1Fog[x, y] = FogState.Unexplored;
+                player2Fog[x, y] = FogState.Unexplored;
+            }
+        }
+
+        if (fogPlaneObj != null)
+        {
+            Destroy(fogPlaneObj);
+            fogPlaneObj = null;
+        }
+        Setup3DFogVisuals();
     }
 
     private Texture2D fog3DTexture;

@@ -195,6 +195,19 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             GameObject lobbyObj = new GameObject("LobbyNetworkUI");
             lobbyObj.AddComponent<LobbyNetworkUI>();
         }
+
+        // Dynamic Map Lifecycle & Visual Builder (Section 106, 141)
+        if (FindAnyObjectByType<MapLifecycleManager>() == null && MapLifecycleManager.Instance == null)
+        {
+            GameObject mlmObj = new GameObject("MapLifecycleManager");
+            mlmObj.AddComponent<MapLifecycleManager>();
+        }
+
+        if (FindAnyObjectByType<MapVisualBuilder>() == null && MapVisualBuilder.Instance == null)
+        {
+            GameObject mvbObj = new GameObject("MapVisualBuilder");
+            mvbObj.AddComponent<MapVisualBuilder>();
+        }
     }
 
     private Text CreateTextElement(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, int fontSize, Color color, string defaultText, TextAnchor alignment = TextAnchor.MiddleLeft, bool raycastTarget = false)

@@ -346,7 +346,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                 break;
 
             case "/lobby_status":
-                responseJson = $"{{\"host_connected\":{(cachedHostConnected ? "true" : "false")},\"client_connected\":{(cachedClientConnected ? "true" : "false")},\"host_ready\":{(cachedHostReady ? "true" : "false")},\"client_ready\":{(cachedClientReady ? "true" : "false")},\"match_started\":{(cachedMatchStarted ? "true" : "false")},\"countdown\":{countdownStr}}}";
+                responseJson = $"{{\"host_connected\":{(cachedHostConnected ? "true" : "false")},\"client_connected\":{(cachedClientConnected ? "true" : "false")},\"host_ready\":{(cachedHostReady ? "true" : "false")},\"client_ready\":{(cachedClientReady ? "true" : "false")},\"match_started\":{(cachedMatchStarted ? "true" : "false")},\"countdown\":{countdownStr},\"map_preset\":\"{LobbyNetworkUI.SelectedPresetId}\",\"seed\":{LobbyNetworkUI.SelectedSeed}}}";
                 break;
 
             case "/action_request":

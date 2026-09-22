@@ -15,7 +15,8 @@ public enum TerrainType
     GoldMine,
     Farmland,
     Water,
-    RoughTerrain
+    RoughTerrain,
+    Bridge
 }
 
 public enum UnitType
