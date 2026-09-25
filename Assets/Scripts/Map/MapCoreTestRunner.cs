@@ -7,9 +7,14 @@ using UnityEngine;
 /// </summary>
 public class MapCoreTestRunner : MonoBehaviour
 {
+    public bool runOnStart = false;
+
     private void Start()
     {
-        RunAllTests();
+        if (runOnStart)
+        {
+            RunAllTests();
+        }
     }
 
     [ContextMenu("Run Gate G1 Tests")]

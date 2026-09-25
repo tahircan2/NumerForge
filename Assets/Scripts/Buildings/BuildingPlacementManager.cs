@@ -210,15 +210,29 @@ public class BuildingPlacementManager : MonoBehaviour
             }
         }
 
-        // 3. Terrain check: CANNOT build on bridges, water, or unwalkable cells
+        // 3. Terrain check: scan ALL grid cells in the building footprint (not just center)
+        // A building 2.5x2.5m occupies ~3x3 grid cells; any water/bridge/unwalkable blocks placement
         if (GridManager.Instance != null)
         {
-            Node n = GridManager.Instance.NodeFromWorldPoint(center);
-            if (n != null)
+            float footprintHalfX = size.x * 0.5f;
+            float footprintHalfZ = size.z * 0.5f;
+            float nodeDiam = GridManager.Instance.nodeRadius * 2f;
+            int stepsX = Mathf.CeilToInt(footprintHalfX / nodeDiam);
+            int stepsZ = Mathf.CeilToInt(footprintHalfZ / nodeDiam);
+
+            for (int ix = -stepsX; ix <= stepsX; ix++)
             {
-                if (!n.isWalkable || n.terrainType == TerrainType.Water || n.terrainType == TerrainType.Bridge)
+                for (int iz = -stepsZ; iz <= stepsZ; iz++)
                 {
-                    return false;
+                    Vector3 samplePos = center + new Vector3(ix * nodeDiam, 0, iz * nodeDiam);
+                    Node n = GridManager.Instance.NodeFromWorldPoint(samplePos);
+                    if (n != null)
+                    {
+                        if (!n.isWalkable || n.terrainType == TerrainType.Water || n.terrainType == TerrainType.Bridge)
+                        {
+                            return false;
+                        }
+                    }
                 }
             }
         }

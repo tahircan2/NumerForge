@@ -119,6 +119,56 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &167137810
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 167137812}
+  - component: {fileID: 167137811}
+  m_Layer: 0
+  m_Name: AssetSmokeTest
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &167137811
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 167137810}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9239e521c7845354ea4cf48c3f856ccb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AssetSmokeTest
+  autoRunOnStart: 0
+  clearPreviousOnRun: 1
+  townCenterPrefab: {fileID: 5730566896165170501, guid: a36e64003dca0fc43abced104ef96b22, type: 3}
+  barracksPrefab: {fileID: 3847176537682054633, guid: b6f455d902dbcad4a8554644650571b9, type: 3}
+  treePrefab: {fileID: 5571711999641358445, guid: eefea4aacd10f7a429392fc07161ecc8, type: 3}
+  rockPrefab: {fileID: 5236461037787333219, guid: f22b06a40f08542458c3b0391f250ff2, type: 3}
+--- !u!4 &167137812
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 167137810}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &416800159
 GameObject:
   m_ObjectHideFlags: 0
@@ -384,12 +434,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5c039e236898f594c920cbc57b7c93d0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerEconomy
-  food: 200
-  wood: 200
-  gold: 100
-  numberEssence: 0
-  currentPopulation: 0
-  maxPopulation: 20
+  player1Economy:
+    food: 200
+    wood: 200
+    gold: 100
+    numberEssence: 0
+    currentPopulation: 1
+    maxPopulation: 20
+    currentAge: 1
+    hasWheelbarrow: 0
+    hasForging: 0
+    hasScaleArmor: 0
+    hasBallistics: 0
+  player2Economy:
+    food: 200
+    wood: 200
+    gold: 100
+    numberEssence: 0
+    currentPopulation: 1
+    maxPopulation: 20
+    currentAge: 1
+    hasWheelbarrow: 0
+    hasForging: 0
+    hasScaleArmor: 0
+    hasBallistics: 0
 --- !u!114 &1951014407
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -402,6 +470,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4c443f74604010e46b93cbe6b8117dd9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Pathfinding
+  maxPathsPerFrame: 8
 --- !u!114 &1951014408
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -507,6 +576,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 65d30f818bb4c9f408f26f88287f06d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Phase3TestRunner
+  runOnStart: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -516,3 +586,4 @@ SceneRoots:
   - {fileID: 1951014409}
   - {fileID: 2058112627}
   - {fileID: 1909516959}
+  - {fileID: 167137812}

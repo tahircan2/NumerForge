@@ -93,8 +93,27 @@ public class MapVisualBuilder : MonoBehaviour
 
         // Shared materials (Section 54)
         Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Diffuse");
-        Material terrainMat = new Material(shader) { name = "M_TerrainPlain", color = new Color(0.28f, 0.48f, 0.22f) };
-        Material waterMat = new Material(shader) { name = "M_RiverWater", color = new Color(0.18f, 0.42f, 0.65f, 0.85f) };
+        Material grassAsset = Resources.Load<Material>("Art/Materials/M_Terrain_Grass");
+        Material terrainMat;
+        if (grassAsset != null)
+        {
+            terrainMat = new Material(grassAsset);
+            terrainMat.name = "M_Terrain_Grass_Runtime";
+            terrainMat.mainTextureScale = Vector2.one;
+            if (terrainMat.HasProperty("_Glossiness")) terrainMat.SetFloat("_Glossiness", 0.05f);
+        }
+        else
+        {
+            terrainMat = new Material(shader) { name = "M_TerrainPlain", color = new Color(0.28f, 0.48f, 0.22f) };
+        }
+
+        Material waterAsset = Resources.Load<Material>("Art/Materials/M_RiverWater");
+        Material waterMat = (waterAsset != null)
+            ? new Material(waterAsset) { name = "M_RiverWater_Runtime" }
+            : new Material(shader) { name = "M_RiverWater", color = new Color(0.18f, 0.48f, 0.72f, 1f) };
+        if (waterMat.HasProperty("_Glossiness")) waterMat.SetFloat("_Glossiness", 0.9f);
+        if (waterMat.HasProperty("_Metallic")) waterMat.SetFloat("_Metallic", 0.1f);
+
         Material bridgeMat = new Material(shader) { name = "M_BridgeWood", color = new Color(0.45f, 0.32f, 0.20f) };
         Material goldMat = new Material(shader) { name = "M_GoldOre", color = new Color(0.95f, 0.78f, 0.15f) };
         Material woodMat = new Material(shader) { name = "M_ForestWood", color = new Color(0.15f, 0.38f, 0.15f) };
@@ -105,7 +124,10 @@ public class MapVisualBuilder : MonoBehaviour
         int h = context.Height;
         float cs = context.CellSize;
 
-        // 1. Build 4 Visual Chunks (Section 52 & 141)
+        // 1. Build 4 Visual Chunks (Section 52 & 141) under dedicated TerrainChunks root
+        var terrainGroup = new GameObject("TerrainChunks");
+        terrainGroup.transform.SetParent(visualRoot.transform, false);
+
         int midX = w / 2;
         int midY = h / 2;
 
@@ -117,12 +139,55 @@ public class MapVisualBuilder : MonoBehaviour
             new RectInt(midX, midY, w - midX, h - midY) // NE
         };
 
-        for (int i = 0; i < chunkRects.Length; i++)
+        // Generate Highlands procedural dirt roads, paths, and clearings splatmap
+        var tcs = new List<Vector3>();
+        var bks = new List<Vector3>();
+        if (context.Topology != null && context.Topology.spawns != null && context.Topology.spawns.Count >= 2)
         {
-            BuildChunkMesh(chunkRects[i], i, w, h, cs, terrainMat);
+            tcs.Add(context.Topology.spawns[0].worldPosition);
+            tcs.Add(context.Topology.spawns[1].worldPosition);
+            bks.Add(context.Topology.spawns[0].worldPosition + new Vector3(-4f, 0, 3f));
+            bks.Add(context.Topology.spawns[1].worldPosition + new Vector3(4f, 0, -3f));
         }
 
-        // 2. Build River Mesh
+        var bridgeSouth = new List<Vector3>();
+        var bridgeNorth = new List<Vector3>();
+        if (context.Topology != null && context.Topology.bridges != null)
+        {
+            foreach (var b in context.Topology.bridges)
+            {
+                bridgeSouth.Add(CoordinateUtility.GridToWorld(b.bankSouth.x, b.bankSouth.y, w, h, cs));
+                bridgeNorth.Add(CoordinateUtility.GridToWorld(b.bankNorth.x, b.bankNorth.y, w, h, cs));
+            }
+        }
+
+        var resPoints = new List<Vector3>();
+        if (context.Economy != null && context.Economy.resources != null)
+        {
+            foreach (var r in context.Economy.resources)
+            {
+                resPoints.Add(CoordinateUtility.GridToWorld(r.tile.x, r.tile.y, w, h, cs));
+            }
+        }
+        var riverPoints = new List<Vector3>();
+        if (context.Topology != null && context.Topology.river != null && context.Topology.river.waterTiles != null)
+        {
+            foreach (var wt in context.Topology.river.waterTiles)
+            {
+                riverPoints.Add(CoordinateUtility.GridToWorld(wt.x, wt.y, w, h, cs));
+            }
+        }
+
+        Texture2D splatMap = TerrainPathGenerator.GenerateSplatMap(w, h, cs, tcs, bks, resPoints, bridgeSouth, bridgeNorth, riverPoints, 1024);
+        terrainMat.SetTexture("_SplatTex", splatMap);
+        terrainMat.SetFloat("_MapSize", Mathf.Max(w, h) * cs);
+
+        for (int i = 0; i < chunkRects.Length; i++)
+        {
+            BuildChunkMesh(terrainGroup.transform, chunkRects[i], i, w, h, cs, terrainMat);
+        }
+
+        // 2. Build River Mesh (with animated flowing water)
         BuildRiverMesh(context.Topology, w, h, cs, waterMat);
 
         // 3. Build Bridges
@@ -132,13 +197,17 @@ public class MapVisualBuilder : MonoBehaviour
         BuildEconomyEntities(context.Economy, w, h, cs, goldMat, woodMat, foodMat, obeliskMat);
 
         Debug.Log($"<color=#00FFAA>[MapVisualBuilder]</color> Dynamic map visual shell created for {w}x{h} with 4 chunks.");
+
+        // G8-4: Combine only static terrain chunk meshes into a single draw call batch (excludes animated water)
+        StaticBatchingUtility.Combine(terrainGroup);
+
         return visualRoot;
     }
 
-    private void BuildChunkMesh(RectInt rect, int chunkIndex, int mapW, int mapH, float cs, Material mat)
+    private void BuildChunkMesh(Transform parent, RectInt rect, int chunkIndex, int mapW, int mapH, float cs, Material mat)
     {
         var chunkObj = new GameObject($"Chunk_{chunkIndex}_({rect.xMin},{rect.yMin})");
-        chunkObj.transform.SetParent(visualRoot.transform, false);
+        chunkObj.transform.SetParent(parent, false);
 
         var filter = chunkObj.AddComponent<MeshFilter>();
         var renderer = chunkObj.AddComponent<MeshRenderer>();
@@ -155,7 +224,15 @@ public class MapVisualBuilder : MonoBehaviour
         mesh.vertices = new Vector3[] { p0, p1, p2, p3 };
         mesh.triangles = new int[] { 0, 2, 1, 2, 3, 1 };
         mesh.normals = new Vector3[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
-        mesh.uv = new Vector2[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) };
+        // Continuous world-space UV mapping across all chunks (1 texture tile per 4 world units)
+        float uvScale = 0.25f;
+        mesh.uv = new Vector2[]
+        {
+            new Vector2(p0.x * uvScale, p0.z * uvScale),
+            new Vector2(p1.x * uvScale, p1.z * uvScale),
+            new Vector2(p2.x * uvScale, p2.z * uvScale),
+            new Vector2(p3.x * uvScale, p3.z * uvScale)
+        };
 
         filter.sharedMesh = mesh;
         var meshCol = chunkObj.AddComponent<MeshCollider>();
@@ -169,10 +246,12 @@ public class MapVisualBuilder : MonoBehaviour
         var riverObj = new GameObject("RiverWaterVisual");
         riverObj.transform.SetParent(visualRoot.transform, false);
 
-        // Combined mesh for water surface (placed slightly below ground Y=-0.05f to avoid z-fighting)
+        // Combined mesh for water surface (placed slightly above ground Y=0.02f so river is visible)
         var filter = riverObj.AddComponent<MeshFilter>();
         var renderer = riverObj.AddComponent<MeshRenderer>();
         renderer.sharedMaterial = waterMat;
+        if (waterMat != null && waterMat.HasProperty("_WaveHeight")) waterMat.SetFloat("_WaveHeight", 0.025f);
+        riverObj.AddComponent<WaterSurfaceAnimator>();
 
         List<Vector3> verts = new List<Vector3>();
         List<int> tris = new List<int>();
@@ -180,34 +259,51 @@ public class MapVisualBuilder : MonoBehaviour
         List<Vector2> uvs = new List<Vector2>();
 
         float half = cs * 0.5f;
-        float y = -0.05f;
+        float y = 0.05f;
+        float waterUvScale = 0.15f; // Continuous world-space water UVs (seamless caustics)
 
         foreach (var wt in topology.river.waterTiles)
         {
             Vector3 center = CoordinateUtility.GridToWorld(wt.x, wt.y, mapW, mapH, cs);
-            int vStart = verts.Count;
 
-            verts.Add(new Vector3(center.x - half, y, center.z - half));
-            verts.Add(new Vector3(center.x + half, y, center.z - half));
-            verts.Add(new Vector3(center.x - half, y, center.z + half));
-            verts.Add(new Vector3(center.x + half, y, center.z + half));
+            // Subdivide tile into 2x2 grid (9 vertices, 4 quads, 8 triangles) for fluid low-poly wave animation
+            int subDiv = 2;
+            int baseIdx = verts.Count;
 
-            tris.Add(vStart);
-            tris.Add(vStart + 2);
-            tris.Add(vStart + 1);
-            tris.Add(vStart + 2);
-            tris.Add(vStart + 3);
-            tris.Add(vStart + 1);
+            for (int sy = 0; sy <= subDiv; sy++)
+            {
+                float tz = (float)sy / subDiv;
+                float vz = Mathf.Lerp(center.z - half, center.z + half, tz);
 
-            norms.Add(Vector3.up);
-            norms.Add(Vector3.up);
-            norms.Add(Vector3.up);
-            norms.Add(Vector3.up);
+                for (int sx = 0; sx <= subDiv; sx++)
+                {
+                    float tx = (float)sx / subDiv;
+                    float vx = Mathf.Lerp(center.x - half, center.x + half, tx);
 
-            uvs.Add(new Vector2(0, 0));
-            uvs.Add(new Vector2(1, 0));
-            uvs.Add(new Vector2(0, 1));
-            uvs.Add(new Vector2(1, 1));
+                    verts.Add(new Vector3(vx, y, vz));
+                    norms.Add(Vector3.up);
+                    uvs.Add(new Vector2(vx * waterUvScale, vz * waterUvScale));
+                }
+            }
+
+            int stride = subDiv + 1;
+            for (int sy = 0; sy < subDiv; sy++)
+            {
+                for (int sx = 0; sx < subDiv; sx++)
+                {
+                    int i0 = baseIdx + sy * stride + sx;
+                    int i1 = baseIdx + sy * stride + (sx + 1);
+                    int i2 = baseIdx + (sy + 1) * stride + sx;
+                    int i3 = baseIdx + (sy + 1) * stride + (sx + 1);
+
+                    tris.Add(i0);
+                    tris.Add(i2);
+                    tris.Add(i1);
+                    tris.Add(i1);
+                    tris.Add(i2);
+                    tris.Add(i3);
+                }
+            }
         }
 
         Mesh riverMesh = new Mesh { name = "RiverMesh" };
@@ -225,14 +321,11 @@ public class MapVisualBuilder : MonoBehaviour
 
         var bridgesGroup = new GameObject("Bridges");
         bridgesGroup.transform.SetParent(visualRoot.transform, false);
+        var bridgePrefab = Resources.Load<GameObject>("Art/Environment/PF_Bridge");
 
         for (int i = 0; i < topology.bridges.Count; i++)
         {
             var bridge = topology.bridges[i];
-            var bObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            bObj.name = $"Bridge_{bridge.name}_{i}";
-            bObj.transform.SetParent(bridgesGroup.transform, false);
-
             Vector3 southPos = CoordinateUtility.GridToWorld(bridge.bankSouth.x, bridge.bankSouth.y, mapW, mapH, cs);
             Vector3 northPos = CoordinateUtility.GridToWorld(bridge.bankNorth.x, bridge.bankNorth.y, mapW, mapH, cs);
             Vector3 midPos = (southPos + northPos) * 0.5f;
@@ -241,13 +334,26 @@ public class MapVisualBuilder : MonoBehaviour
             float length = Vector3.Distance(southPos, northPos) + cs;
             float width = bridge.width * cs;
 
-            bObj.transform.position = midPos;
-            bObj.transform.localScale = new Vector3(width, 0.1f, length);
-            bObj.GetComponent<Renderer>().sharedMaterial = bridgeMat;
-
-            // Bridges should not block unit movement via obstacle collider
-            var collider = bObj.GetComponent<Collider>();
-            if (collider != null) collider.isTrigger = true;
+            GameObject bObj;
+            if (bridgePrefab != null)
+            {
+                bObj = Instantiate(bridgePrefab, midPos, Quaternion.LookRotation(northPos - southPos), bridgesGroup.transform);
+                bObj.name = $"Bridge_{bridge.name}_{i}";
+                bObj.transform.localScale = new Vector3(width * 0.55f, 1.0f, length * 0.18f);
+                var colliders = bObj.GetComponentsInChildren<Collider>();
+                foreach (var c in colliders) c.isTrigger = false;
+            }
+            else
+            {
+                bObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                bObj.name = $"Bridge_{bridge.name}_{i}";
+                bObj.transform.SetParent(bridgesGroup.transform, false);
+                bObj.transform.position = midPos;
+                bObj.transform.localScale = new Vector3(width, 0.1f, length);
+                bObj.GetComponent<Renderer>().sharedMaterial = bridgeMat;
+                var collider = bObj.GetComponent<Collider>();
+                if (collider != null) collider.isTrigger = true;
+            }
         }
     }
 
@@ -276,6 +382,9 @@ public class MapVisualBuilder : MonoBehaviour
             rn.amountRemaining = r.initialAmount;
             rn.maxAmount = r.initialAmount;
 
+            // G8-4: Register in FogRegistry immediately on spawn
+            FogOfWarManager.RegisterResource(rn);
+
             var rend = nodeObj.GetComponent<Renderer>();
             rend.sharedMaterial = r.resourceType switch
             {
@@ -289,17 +398,33 @@ public class MapVisualBuilder : MonoBehaviour
         // Spawn Arithmetic Obelisk
         if (economy.obelisk != null)
         {
-            var obeliskObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            obeliskObj.name = $"ArithmeticObelisk_{economy.obelisk.entityId.value}";
-            obeliskObj.transform.SetParent(econGroup.transform, false);
-
             Vector3 oPos = CoordinateUtility.GridToWorld(economy.obelisk.tile.x, economy.obelisk.tile.y, mapW, mapH, cs);
-            oPos.y = 1.5f;
-            obeliskObj.transform.position = oPos;
-            obeliskObj.transform.localScale = new Vector3(1.5f, 3.0f, 1.5f);
+            var obeliskPrefab = Resources.Load<GameObject>("Art/Environment/PF_Obelisk");
+            GameObject obeliskObj;
 
-            obeliskObj.AddComponent<ArithmeticObelisk>();
-            obeliskObj.GetComponent<Renderer>().sharedMaterial = obeliskMat;
+            if (obeliskPrefab != null)
+            {
+                obeliskObj = Instantiate(obeliskPrefab, oPos, Quaternion.identity, econGroup.transform);
+                obeliskObj.name = $"ArithmeticObelisk_{economy.obelisk.entityId.value}";
+                obeliskObj.transform.localScale = Vector3.one * 1.5f;
+            }
+            else
+            {
+                obeliskObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                obeliskObj.name = $"ArithmeticObelisk_{economy.obelisk.entityId.value}";
+                obeliskObj.transform.SetParent(econGroup.transform, false);
+                oPos.y = 1.5f;
+                obeliskObj.transform.position = oPos;
+                obeliskObj.transform.localScale = new Vector3(1.5f, 3.0f, 1.5f);
+                obeliskObj.GetComponent<Renderer>().sharedMaterial = obeliskMat;
+            }
+
+            var ao = obeliskObj.AddComponent<ArithmeticObelisk>();
+            // G8-4: Register Obelisk in FogRegistry immediately on spawn
+            FogOfWarManager.RegisterObelisk(ao);
         }
+
+        // Immediately decorate all resource nodes with authentic 3D models (rocks, trees, farmlands)
+        WorldDecorator.Instance?.DecorateAllEntities();
     }
 }

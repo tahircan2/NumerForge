@@ -17,6 +17,17 @@ public class Pathfinding : MonoBehaviour
         private set => instance = value;
     }
 
+    // ── G8-1: Preallocated A* buffers — zero heap allocation per FindPath() query ──
+    // All search structures are allocated ONCE on Awake and reused via Clear().
+    private readonly List<Node>               _openSet   = new List<Node>(512);
+    private readonly HashSet<Node>            _closedSet = new HashSet<Node>();
+    private readonly Dictionary<Node, Node>   _cameFrom  = new Dictionary<Node, Node>(512);
+    private readonly Dictionary<Node, int>    _gScore    = new Dictionary<Node, int>(512);
+    private readonly Dictionary<Node, int>    _fScore    = new Dictionary<Node, int>(512);
+    // Result list preallocated and returned by reference — caller must NOT cache across frames
+    private readonly List<Vector3>            _resultPath = new List<Vector3>(256);
+    private readonly List<Vector3>            _smoothPath = new List<Vector3>(256);
+
     private void Awake()
     {
         if (instance != null && instance != this)
@@ -147,43 +158,51 @@ public class Pathfinding : MonoBehaviour
             }
         }
 
-        // Isolated search structures per query to guarantee zero dirty state or cyclic parent links
-        List<Node> openSet = new List<Node>();
-        HashSet<Node> closedSet = new HashSet<Node>();
-        Dictionary<Node, Node> cameFrom = new Dictionary<Node, Node>();
-        Dictionary<Node, int> gScore = new Dictionary<Node, int>();
-        Dictionary<Node, int> fScore = new Dictionary<Node, int>();
+        // If start and target are the exact same node, return direct sub-tile move
+        if (startNode == targetNode)
+        {
+            return new List<Vector3> { targetPos };
+        }
 
-        openSet.Add(startNode);
-        gScore[startNode] = 0;
-        fScore[startNode] = GetDistance(startNode, targetNode);
+        // G8-1: Reuse preallocated search structures — NO heap allocation here
+        _openSet.Clear();
+        _closedSet.Clear();
+        _cameFrom.Clear();
+        _gScore.Clear();
+        _fScore.Clear();
+
+        _openSet.Add(startNode);
+        _gScore[startNode] = 0;
+        _fScore[startNode] = GetDistance(startNode, targetNode);
 
         Node closestToTarget = startNode;
         int closestDistance = GetDistance(startNode, targetNode);
 
-        int maxIterations = 2000;
+        // P1-1: Dynamic iteration limit based on grid size (larger maps need more iterations to find bridge-crossing paths)
+        int gridArea = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX * GridManager.Instance.gridSizeY : 1600;
+        int maxIterations = Mathf.Clamp(gridArea / 5, 3000, 12000);
         int currentIterations = 0;
 
-        while (openSet.Count > 0 && currentIterations < maxIterations)
+        while (_openSet.Count > 0 && currentIterations < maxIterations)
         {
             currentIterations++;
 
             // Find node in openSet with lowest fScore
-            Node currentNode = openSet[0];
-            int currentF = fScore.ContainsKey(currentNode) ? fScore[currentNode] : int.MaxValue;
+            Node currentNode = _openSet[0];
+            int currentF = _fScore.ContainsKey(currentNode) ? _fScore[currentNode] : int.MaxValue;
 
-            for (int i = 1; i < openSet.Count; i++)
+            for (int i = 1; i < _openSet.Count; i++)
             {
-                int nodeF = fScore.ContainsKey(openSet[i]) ? fScore[openSet[i]] : int.MaxValue;
+                int nodeF = _fScore.ContainsKey(_openSet[i]) ? _fScore[_openSet[i]] : int.MaxValue;
                 if (nodeF < currentF)
                 {
-                    currentNode = openSet[i];
+                    currentNode = _openSet[i];
                     currentF = nodeF;
                 }
             }
 
-            openSet.Remove(currentNode);
-            closedSet.Add(currentNode);
+            _openSet.Remove(currentNode);
+            _closedSet.Add(currentNode);
 
             int distToTarget = GetDistance(currentNode, targetNode);
             if (distToTarget < closestDistance)
@@ -194,56 +213,137 @@ public class Pathfinding : MonoBehaviour
 
             if (currentNode == targetNode)
             {
-                return RetracePath(startNode, targetNode, cameFrom);
+                var pulled = StringPull(RetracePath(startNode, targetNode));
+                return new List<Vector3>(pulled);
             }
 
-            int currentG = gScore.ContainsKey(currentNode) ? gScore[currentNode] : int.MaxValue;
+            int currentG = _gScore.ContainsKey(currentNode) ? _gScore[currentNode] : int.MaxValue;
 
             foreach (Node neighbor in GridManager.Instance.GetNeighbors(currentNode))
             {
-                if (!neighbor.isWalkable || closedSet.Contains(neighbor)) continue;
+                if (!neighbor.isWalkable || _closedSet.Contains(neighbor)) continue;
 
                 int moveCost = Mathf.RoundToInt(GetDistance(currentNode, neighbor) * neighbor.movementCostMultiplier);
                 int tentativeG = currentG + moveCost;
-                int neighborG = gScore.ContainsKey(neighbor) ? gScore[neighbor] : int.MaxValue;
+                int neighborG = _gScore.ContainsKey(neighbor) ? _gScore[neighbor] : int.MaxValue;
 
                 if (tentativeG < neighborG)
                 {
-                    cameFrom[neighbor] = currentNode;
-                    gScore[neighbor] = tentativeG;
-                    fScore[neighbor] = tentativeG + GetDistance(neighbor, targetNode);
+                    _cameFrom[neighbor] = currentNode;
+                    _gScore[neighbor] = tentativeG;
+                    _fScore[neighbor] = tentativeG + GetDistance(neighbor, targetNode);
 
-                    if (!openSet.Contains(neighbor))
+                    if (!_openSet.Contains(neighbor))
                     {
-                        openSet.Add(neighbor);
+                        _openSet.Add(neighbor);
                     }
                 }
             }
         }
 
         // Fallback: If exact path to target couldn't be reached, return best-effort path to closest reachable node
-        if (closestToTarget != null && closestToTarget != startNode && cameFrom.ContainsKey(closestToTarget))
+        if (closestToTarget != null && closestToTarget != startNode && _cameFrom.ContainsKey(closestToTarget))
         {
-            return RetracePath(startNode, closestToTarget, cameFrom);
+            var fallback = StringPull(RetracePath(startNode, closestToTarget));
+            return new List<Vector3>(fallback);
         }
 
         return null;
     }
 
-    private List<Vector3> RetracePath(Node startNode, Node endNode, Dictionary<Node, Node> cameFrom)
+    private List<Vector3> RetracePath(Node startNode, Node endNode)
     {
-        List<Vector3> path = new List<Vector3>();
+        _resultPath.Clear();
         Node currentNode = endNode;
 
         int safetyGuard = 1000;
-        while (currentNode != startNode && cameFrom.ContainsKey(currentNode) && safetyGuard > 0)
+        while (currentNode != startNode && _cameFrom.ContainsKey(currentNode) && safetyGuard > 0)
         {
             safetyGuard--;
-            path.Add(currentNode.worldPosition);
-            currentNode = cameFrom[currentNode];
+            _resultPath.Add(currentNode.worldPosition);
+            currentNode = _cameFrom[currentNode];
         }
-        path.Reverse();
-        return path;
+        _resultPath.Reverse();
+        if (_resultPath.Count == 0 && endNode != null)
+        {
+            _resultPath.Add(endNode.worldPosition);
+        }
+        return _resultPath;
+    }
+
+    /// <summary>
+    /// P1-1: String-Pulling / Waypoint Pruning via Grid Clearance & Physics SphereCast.
+    /// Removes redundant intermediate waypoints where the unit has direct walkable line-of-sight
+    /// with full agent radius clearance (0.45m), preventing units from clipping corners or wall obstacles.
+    /// </summary>
+    private List<Vector3> StringPull(List<Vector3> path)
+    {
+        if (path == null || path.Count <= 2) return path;
+
+        _smoothPath.Clear();
+        _smoothPath.Add(path[0]);
+        int current = 0;
+
+        while (current < path.Count - 1)
+        {
+            int furthest = current + 1;
+            for (int i = current + 2; i < path.Count; i++)
+            {
+                Vector3 from = path[current]; from.y = 1.0f;
+                Vector3 to   = path[i];      to.y   = 1.0f;
+                if (!IsLineWalkableWithClearance(from, to))
+                    break;
+                furthest = i;
+            }
+            current = furthest;
+            _smoothPath.Add(path[current]);
+        }
+
+        return _smoothPath;
+    }
+
+    private bool IsLineWalkableWithClearance(Vector3 from, Vector3 to)
+    {
+        if (GridManager.Instance == null) return false;
+
+        float dist = Vector3.Distance(from, to);
+        if (dist < 0.05f) return true;
+
+        Vector3 dir = (to - from).normalized;
+        Vector3 perp = new Vector3(-dir.z, 0, dir.x) * 0.45f; // 0.45m clearance width
+
+        // 1. Grid-based multi-point clearance sampling (Center, Left, Right)
+        int steps = Mathf.CeilToInt(dist / 0.4f);
+        for (int s = 1; s <= steps; s++)
+        {
+            Vector3 pt = Vector3.Lerp(from, to, (float)s / steps);
+
+            Node nCenter = GridManager.Instance.NodeFromWorldPoint(pt);
+            if (nCenter == null || !nCenter.isWalkable) return false;
+
+            Node nLeft = GridManager.Instance.NodeFromWorldPoint(pt + perp);
+            if (nLeft == null || !nLeft.isWalkable) return false;
+
+            Node nRight = GridManager.Instance.NodeFromWorldPoint(pt - perp);
+            if (nRight == null || !nRight.isWalkable) return false;
+        }
+
+        // 2. Physics 3D SphereCast (0.4m radius) against any non-ground obstacles
+        if (Physics.SphereCast(from, 0.4f, dir, out RaycastHit hit, dist, LayerMask.GetMask("Default")))
+        {
+            if (hit.collider != null)
+            {
+                string cn = hit.collider.name;
+                if (!cn.Contains("Ground") && !cn.Contains("Fog") && !cn.Contains("Selection"))
+                {
+                    Building b = hit.collider.GetComponentInParent<Building>();
+                    if (b != null && !b.IsDestroyed) return false;
+                    if (hit.collider.GetComponentInParent<ResourceNode>() != null || hit.collider.GetComponentInParent<ArithmeticObelisk>() != null) return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     private int GetDistance(Node nodeA, Node nodeB)

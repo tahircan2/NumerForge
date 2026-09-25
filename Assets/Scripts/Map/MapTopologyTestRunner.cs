@@ -8,9 +8,14 @@ using UnityEngine;
 /// </summary>
 public class MapTopologyTestRunner : MonoBehaviour
 {
+    public bool runOnStart = false;
+
     private void Start()
     {
-        RunAllTests();
+        if (runOnStart)
+        {
+            RunAllTests();
+        }
     }
 
     [ContextMenu("Run Gate G2 Tests")]

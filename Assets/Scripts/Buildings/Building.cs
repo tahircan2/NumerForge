@@ -32,7 +32,10 @@ public class Building : MonoBehaviour
         if (string.IsNullOrEmpty(buildingId))
             buildingId = System.Guid.NewGuid().ToString();
         currentHealth = maxHealth;
-        GridManager.Instance?.RefreshGrid();
+        // Register in FogOfWar Entity Registry (replaces FindObjectsByType every frame)
+        FogOfWarManager.RegisterBuilding(this);
+        // Stamp this building's footprint locally — much faster than full RefreshGrid
+        GridManager.Instance?.StampBuildingObstacle(this);
     }
 
     protected virtual void Update()
@@ -96,44 +99,60 @@ public class Building : MonoBehaviour
 
     protected virtual void SpawnUnit(UnitType type)
     {
-        Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.forward * 2f;
+        // P1-4: Spiral spawn clearing — find nearest free grid cell to avoid unit stacking at same position
+        Vector3 baseSpawn = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.forward * 2.5f;
+        Vector3 spawnPos = FindSpiralSpawnPosition(baseSpawn);
         Debug.Log($"[Building] Spawned {type} at {spawnPos}");
     }
 
-    // ── Health Bar ───────────────────────────────────────────────────────
-    private GameObject hpBarBG;
-    private GameObject hpBarFill;
-    private bool hpBarBuilt = false;
-
-    private void EnsureHPBar()
+    /// <summary>
+    /// P1-4: Searches for the nearest walkable, physics-clear spawn position in a spiral
+    /// pattern around the base spawn point, preventing unit stacking.
+    /// </summary>
+    protected Vector3 FindSpiralSpawnPosition(Vector3 basePos)
     {
-        if (hpBarBuilt) return;
-        hpBarBuilt = true;
+        // Try the base position first
+        if (IsSpawnPositionFree(basePos)) return basePos;
 
-        hpBarBG = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        hpBarBG.name = "Building_HPBar_BG";
-        hpBarBG.transform.SetParent(transform, false);
-        hpBarBG.transform.localPosition = new Vector3(0f, 1.7f, 0f);
-        hpBarBG.transform.localScale = new Vector3(1.2f, 0.12f, 0.05f);
-        hpBarBG.GetComponent<Renderer>().material.color = new Color(0.2f, 0.2f, 0.2f);
-        Destroy(hpBarBG.GetComponent<Collider>());
-
-        hpBarFill = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        hpBarFill.name = "Building_HPBar_Fill";
-        hpBarFill.transform.SetParent(hpBarBG.transform, false);
-        hpBarFill.transform.localPosition = new Vector3(-0.5f, 0f, -0.05f);
-        hpBarFill.transform.localScale = new Vector3(1f, 1f, 0.8f);
-        hpBarFill.GetComponent<Renderer>().material.color = Color.green;
-        Destroy(hpBarFill.GetComponent<Collider>());
+        // Spiral outward: radius 1, 2, 3 tiles in 8 compass directions
+        for (int r = 1; r <= 5; r++)
+        {
+            float step = r * 1.0f;
+            Vector3[] candidates = new Vector3[]
+            {
+                basePos + new Vector3( step, 0,  0),
+                basePos + new Vector3(-step, 0,  0),
+                basePos + new Vector3( 0,    0,  step),
+                basePos + new Vector3( 0,    0, -step),
+                basePos + new Vector3( step, 0,  step),
+                basePos + new Vector3(-step, 0,  step),
+                basePos + new Vector3( step, 0, -step),
+                basePos + new Vector3(-step, 0, -step),
+            };
+            foreach (var pt in candidates)
+            {
+                if (IsSpawnPositionFree(pt)) return pt;
+            }
+        }
+        return basePos; // Final fallback
     }
 
-    private void UpdateHPBar()
+    private bool IsSpawnPositionFree(Vector3 pos)
     {
-        if (!hpBarBuilt || hpBarFill == null) return;
-        float pct = (float)currentHealth / Mathf.Max(1, maxHealth);
-        hpBarFill.transform.localScale = new Vector3(pct, 1f, 0.8f);
-        hpBarFill.transform.localPosition = new Vector3(-0.5f + pct * 0.5f - 0.5f, 0f, -0.05f);
-        hpBarFill.GetComponent<Renderer>().material.color = pct > 0.5f ? Color.green : (pct > 0.25f ? Color.yellow : Color.red);
+        // Check grid walkability
+        if (GridManager.Instance != null)
+        {
+            Node n = GridManager.Instance.NodeFromWorldPoint(pos);
+            if (n == null || !n.isWalkable) return false;
+        }
+        // Check physics: no overlapping unit or building collider
+        Collider[] cols = Physics.OverlapSphere(pos, 0.6f);
+        foreach (var c in cols)
+        {
+            if (c == null) continue;
+            if (c.GetComponentInParent<Unit>() != null || c.GetComponentInParent<Building>() != null) return false;
+        }
+        return true;
     }
 
     private Coroutine flashRoutine;
@@ -142,7 +161,6 @@ public class Building : MonoBehaviour
     {
         if (IsDestroyed) return;
 
-        EnsureHPBar();
         currentHealth -= damage;
 
         if (gameObject.activeInHierarchy)
@@ -154,12 +172,7 @@ public class Building : MonoBehaviour
         if (currentHealth <= 0)
         {
             currentHealth = 0;
-            UpdateHPBar();
             DestroyBuilding();
-        }
-        else
-        {
-            UpdateHPBar();
         }
     }
 
@@ -179,6 +192,7 @@ public class Building : MonoBehaviour
     {
         Debug.Log($"[Building] 💥 {buildingType} ({teamId}) has been DESTROYED!");
         OnBuildingDestroyed?.Invoke(this);
+        FogOfWarManager.UnregisterBuilding(this);
 
         // Disable colliders immediately so pathing, raycasts, and movement pass through destroyed building
         Collider[] colliders = GetComponentsInChildren<Collider>();
@@ -187,15 +201,22 @@ public class Building : MonoBehaviour
             if (col != null) col.enabled = false;
         }
 
-        // Visual: flash red
-        Renderer rend = GetComponent<Renderer>();
-        if (rend != null) rend.material.color = Color.red;
+        // Hide renderers and destroy overhead health bar immediately
+        Renderer[] rends = GetComponentsInChildren<Renderer>();
+        foreach (var r in rends)
+        {
+            if (r != null) r.enabled = false;
+        }
+        WorldHealthBar hb = GetComponentInChildren<WorldHealthBar>();
+        if (hb != null) Destroy(hb.gameObject);
 
-        // Spawn simple debris particles effect
+        // Spawn visual debris particles effect (without colliders)
         for (int i = 0; i < 6; i++)
         {
             GameObject debris = GameObject.CreatePrimitive(PrimitiveType.Cube);
             debris.name = "Debris";
+            Collider dc = debris.GetComponent<Collider>();
+            if (dc != null) Destroy(dc);
             debris.transform.position = transform.position + UnityEngine.Random.insideUnitSphere * 1.5f;
             debris.transform.localScale = Vector3.one * UnityEngine.Random.Range(0.15f, 0.4f);
             Renderer dr = debris.GetComponent<Renderer>();
@@ -203,13 +224,17 @@ public class Building : MonoBehaviour
             Destroy(debris, 1.5f);
         }
 
-        GridManager.Instance?.RefreshGrid();
-        Destroy(gameObject, 0.1f);
+        // P0-4 ClearBuildingObstacle: locally restore walkability for this footprint
+        GridManager.Instance?.ClearBuildingObstacle(transform.position, transform.lossyScale);
+        Destroy(gameObject, 0.05f);
     }
 
     protected virtual void OnDestroy()
     {
-        GridManager.Instance?.RefreshGrid();
+        FogOfWarManager.UnregisterBuilding(this);
+        // Note: ClearBuildingObstacle is called in DestroyBuilding for buildings killed in combat.
+        // OnDestroy covers editor-time or force-destroyed scenarios.
+        GridManager.Instance?.ClearBuildingObstacle(transform.position, transform.lossyScale);
     }
 }
 

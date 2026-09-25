@@ -43,6 +43,8 @@ public class LobbyNetworkUI : MonoBehaviour
     // Ready action & Countdown & Fog
     private Button readyBtn;
     private Text readyBtnText;
+    private Button soloStartBtn;
+    private Text soloStartBtnText;
     private Button fogToggleBtn;
     private Text fogToggleBtnText;
     private Text countdownText;
@@ -281,20 +283,26 @@ public class LobbyNetworkUI : MonoBehaviour
         p2SlotText = CreateText(slotsCard, "P2Slot", new Vector2(-90, -14), new Vector2(370, 24), 13, FontStyle.Bold, new Color(1f, 0.45f, 0.45f), "⚔️ Player 2 (Kırmızı - Client): BEKLENİYOR...", TextAnchor.MiddleLeft);
         p2ReadyBadge = CreateText(slotsCard, "P2Badge", new Vector2(210, -14), new Vector2(120, 24), 13, FontStyle.Bold, Color.gray, "[ BAĞLANMADI ]", TextAnchor.MiddleCenter);
 
-        // 9. Ready Toggle Button
-        readyBtn = CreateButton(lobbyPanel, "ReadyBtn", new Vector2(0, -118), new Vector2(340, 44), new Color(0.75f, 0.45f, 0.15f), () => OnToggleReady());
+        // 9. Ready Toggle Button (Always dedicated to multiplayer ready toggle)
+        readyBtn = CreateButton(lobbyPanel, "ReadyBtn", new Vector2(0, -98), new Vector2(340, 42), new Color(0.85f, 0.45f, 0.15f), () => OnToggleReady());
         readyBtnText = readyBtn.GetComponentInChildren<Text>();
         readyBtnText.text = "⚔️ HAZIR OL";
         readyBtnText.fontSize = 16;
 
-        // 10. Fog of War Toggle Button (For Testing / Multiplayer Verification)
-        fogToggleBtn = CreateButton(lobbyPanel, "FogToggleBtn", new Vector2(0, -170), new Vector2(340, 30), new Color(0.22f, 0.26f, 0.35f), () => OnToggleFog());
+        // 10. Solo Start Button (Dedicated separate button for Host solo testing)
+        soloStartBtn = CreateButton(lobbyPanel, "SoloStartBtn", new Vector2(0, -144), new Vector2(300, 30), new Color(0.18f, 0.40f, 0.28f), () => OnSoloStartClicked());
+        soloStartBtnText = soloStartBtn.GetComponentInChildren<Text>();
+        soloStartBtnText.text = "⚡ Tek Başına Başlat (Solo Test Modu)";
+        soloStartBtnText.fontSize = 12;
+
+        // 11. Fog of War Toggle Button (For Testing / Multiplayer Verification)
+        fogToggleBtn = CreateButton(lobbyPanel, "FogToggleBtn", new Vector2(0, -180), new Vector2(300, 26), new Color(0.22f, 0.26f, 0.35f), () => OnToggleFog());
         fogToggleBtnText = fogToggleBtn.GetComponentInChildren<Text>();
         fogToggleBtnText.text = "🌫️ Savaş Sisi: NORMAL";
-        fogToggleBtnText.fontSize = 12;
+        fogToggleBtnText.fontSize = 11;
 
-        // 11. Countdown Display Banner
-        countdownText = CreateText(lobbyPanel, "CountdownText", new Vector2(0, -215), new Vector2(600, 32), 19, FontStyle.Bold, new Color(1f, 0.3f, 0.2f), "🔥 OYUN BAŞLIYOR: 3...", TextAnchor.MiddleCenter);
+        // 12. Countdown Display Banner
+        countdownText = CreateText(lobbyPanel, "CountdownText", new Vector2(0, -218), new Vector2(600, 32), 19, FontStyle.Bold, new Color(1f, 0.3f, 0.2f), "🔥 OYUN BAŞLIYOR: 3...", TextAnchor.MiddleCenter);
         countdownText.gameObject.SetActive(false);
 
         // Footer hint
@@ -309,17 +317,6 @@ public class LobbyNetworkUI : MonoBehaviour
         bool isClientConn = RTSNetworkManager.Instance.isClientConnected;
         bool hReady = RTSNetworkManager.Instance.isHostReady;
         bool cReady = RTSNetworkManager.Instance.isClientReady;
-
-        // Smart Port & Role Detection: Is port 8765 occupied by another process?
-        bool portInUseByOther = RTSNetworkManager.Instance.IsPortInUse(8765) &&
-                                (UnityLiveStateBridge.Instance == null || !UnityLiveStateBridge.Instance.isServerRunning);
-
-        if (portInUseByOther && isHost)
-        {
-            // Auto-correct to client mode if port is held by another process
-            RTSNetworkManager.Instance.ConfigureClient("127.0.0.1", 8765);
-            isHost = false;
-        }
 
         // Header Title reflects process identity
         if (titleText != null)
@@ -339,24 +336,16 @@ public class LobbyNetworkUI : MonoBehaviour
             hostIpDisplayText.text = $"🌐 Yerel/LAN IP: {localIp}:{port}  (Aynı PC: 127.0.0.1:{port})";
         }
 
-        // Update Role Buttons Highlight & Lock status
+        // Update Role Buttons Highlight
         if (hostModeBtn != null && clientModeBtn != null)
         {
-            if (portInUseByOther)
-            {
-                hostModeBtn.interactable = false;
-                if (hostBtnText != null) hostBtnText.text = "🔒 HOST MEŞGUL (Port 8765)";
-                hostModeBtn.image.color = new Color(0.2f, 0.2f, 0.25f);
-            }
-            else
-            {
-                hostModeBtn.interactable = true;
-                if (hostBtnText != null) hostBtnText.text = isHost ? "👑 HOST AKTİF (Player 1)" : "👑 HOST OL (Player 1 - Mavi)";
-                hostModeBtn.image.color = isHost ? new Color(0.15f, 0.45f, 0.95f) : new Color(0.15f, 0.22f, 0.32f);
-            }
+            hostModeBtn.interactable = true;
+            if (hostBtnText != null) hostBtnText.text = isHost ? "👑 HOST AKTİF (Player 1)" : "👑 HOST OL (Player 1 - Mavi)";
+            hostModeBtn.image.color = isHost ? new Color(0.15f, 0.45f, 0.95f) : new Color(0.15f, 0.22f, 0.32f);
 
+            clientModeBtn.interactable = true;
             if (clientBtnText != null) clientBtnText.text = !isHost ? "⚔️ İSTEMCİ AKTİF (Player 2)" : "⚔️ KATIL (Player 2 - Kırmızı)";
-            clientModeBtn.image.color = !isHost ? new Color(0.95f, 0.25f, 0.25f) : new Color(0.32f, 0.15f, 0.15f);
+            clientModeBtn.image.color = !isHost ? new Color(0.85f, 0.25f, 0.25f) : new Color(0.32f, 0.15f, 0.15f);
         }
 
         // Dynamic Map Preset Buttons & Telemetry
@@ -447,20 +436,18 @@ public class LobbyNetworkUI : MonoBehaviour
             }
         }
 
-        // Update Ready Button
+        // Update Ready Button (Always dedicated to multiplayer ready toggle)
         if (readyBtn != null && readyBtnText != null)
         {
             bool myReady = isHost ? hReady : cReady;
-            if (isHost && !isClientConn)
-            {
-                readyBtnText.text = "⚔️ OYUNU BAŞLAT (Tek Başına / Space)";
-                readyBtn.image.color = new Color(0.2f, 0.65f, 0.3f);
-            }
-            else
-            {
-                readyBtnText.text = myReady ? "✔ HAZIR (İptal Et)" : "⚔️ HAZIR OL";
-                readyBtn.image.color = myReady ? new Color(0.2f, 0.65f, 0.3f) : new Color(0.85f, 0.45f, 0.15f);
-            }
+            readyBtnText.text = myReady ? "✔ HAZIR (İptal Et)" : "⚔️ HAZIR OL";
+            readyBtn.image.color = myReady ? new Color(0.2f, 0.65f, 0.3f) : new Color(0.85f, 0.45f, 0.15f);
+        }
+
+        // Update Solo Start Button (Only visible to Host when no second player has connected yet)
+        if (soloStartBtn != null)
+        {
+            soloStartBtn.gameObject.SetActive(isHost && !isClientConn);
         }
 
         // Update Fog Toggle Button
@@ -557,14 +544,6 @@ public class LobbyNetworkUI : MonoBehaviour
     {
         if (RTSNetworkManager.Instance != null)
         {
-            bool portInUseByOther = RTSNetworkManager.Instance.IsPortInUse(8765) &&
-                                    (UnityLiveStateBridge.Instance == null || !UnityLiveStateBridge.Instance.isServerRunning);
-            if (portInUseByOther)
-            {
-                Debug.LogWarning("[LobbyNetworkUI] ⚠️ Port 8765 başka bir uygulama (Host) tarafından kullanılıyor. Bu instance istemci olmalıdır.");
-                return;
-            }
-
             RTSNetworkManager.Instance.ConfigureHost(8765);
             RefreshUI();
         }
@@ -574,12 +553,17 @@ public class LobbyNetworkUI : MonoBehaviour
     {
         if (RTSNetworkManager.Instance != null)
         {
-            string ip = (ipInputField != null && !string.IsNullOrWhiteSpace(ipInputField.text)) ? ipInputField.text : "127.0.0.1";
-            int port = (portInputField != null && int.TryParse(portInputField.text, out int p)) ? p : 8765;
+            string ip = (ipInputField != null && !string.IsNullOrWhiteSpace(ipInputField.text)) ? ipInputField.text.Trim() : "127.0.0.1";
+            int port = (portInputField != null && int.TryParse(portInputField.text.Trim(), out int p)) ? p : 8765;
             RTSNetworkManager.Instance.ConfigureClient(ip, port);
             if (ClientNetworkSync.Instance != null)
             {
                 ClientNetworkSync.Instance.SendJoinRequest();
+            }
+            if (clientStatusText != null)
+            {
+                clientStatusText.text = $"🔄 {ip}:{port} adresine bağlanılıyor...";
+                clientStatusText.color = new Color(1f, 0.85f, 0.3f);
             }
             RefreshUI();
         }
@@ -589,12 +573,17 @@ public class LobbyNetworkUI : MonoBehaviour
     {
         if (RTSNetworkManager.Instance != null)
         {
-            string ip = (ipInputField != null && !string.IsNullOrWhiteSpace(ipInputField.text)) ? ipInputField.text : "127.0.0.1";
-            int port = (portInputField != null && int.TryParse(portInputField.text, out int p)) ? p : 8765;
+            string ip = (ipInputField != null && !string.IsNullOrWhiteSpace(ipInputField.text)) ? ipInputField.text.Trim() : "127.0.0.1";
+            int port = (portInputField != null && int.TryParse(portInputField.text.Trim(), out int p)) ? p : 8765;
             RTSNetworkManager.Instance.ConfigureClient(ip, port);
             if (ClientNetworkSync.Instance != null)
             {
                 ClientNetworkSync.Instance.SendJoinRequest();
+            }
+            if (clientStatusText != null)
+            {
+                clientStatusText.text = $"🔄 {ip}:{port} adresine bağlanılıyor...";
+                clientStatusText.color = new Color(1f, 0.85f, 0.3f);
             }
             RefreshUI();
         }
@@ -608,6 +597,14 @@ public class LobbyNetworkUI : MonoBehaviour
         bool curReady = isHost ? RTSNetworkManager.Instance.isHostReady : RTSNetworkManager.Instance.isClientReady;
         RTSNetworkManager.Instance.SetLocalReady(!curReady);
         RefreshUI();
+    }
+
+    private void OnSoloStartClicked()
+    {
+        if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            RTSNetworkManager.Instance.StartSoloMatch();
+        }
     }
 
     private void OnToggleFog()

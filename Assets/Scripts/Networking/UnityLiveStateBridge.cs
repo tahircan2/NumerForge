@@ -105,6 +105,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                 {
                     RTSNetworkManager.Instance.RegisterPlayerJoin(lobbyAct.playerId);
                     RTSNetworkManager.Instance.isClientConnected = true;
+                    RTSNetworkManager.Instance.NotifyLobbyStateChanged();
                 }
                 else if (lobbyAct.action == "READY")
                 {
@@ -118,6 +119,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                         RTSNetworkManager.Instance.isHostReady = lobbyAct.isReady;
                     }
                     RTSNetworkManager.Instance.CheckBothReady();
+                    RTSNetworkManager.Instance.NotifyLobbyStateChanged();
                 }
             }
         }
@@ -137,9 +139,25 @@ public class UnityLiveStateBridge : MonoBehaviour
             {
                 NetworkedActionRequest.Instance?.ExecuteHostAttackBuildingValidation(req.player_id, req.unit_id, req.target_id);
             }
+            else if (req.action_type == "DAMAGE_BUILDING")
+            {
+                NetworkedActionRequest.Instance?.ExecuteHostDamageBuildingValidation(req.player_id, req.target_id, req.op_param);
+            }
+            else if (req.action_type == "DAMAGE_UNIT")
+            {
+                NetworkedActionRequest.Instance?.ExecuteHostDamageUnitValidation(req.player_id, req.target_id, req.op_param);
+            }
             else if (req.action_type == "GATHER")
             {
                 NetworkedActionRequest.Instance?.ExecuteHostGatherValidation(req.player_id, req.unit_id, req.target_id);
+            }
+            else if (req.action_type == "DROP_OFF")
+            {
+                NetworkedActionRequest.Instance?.ExecuteHostDropOffValidation(req.player_id, req.unit_id);
+            }
+            else if (req.action_type == "HARVEST_OBELISK")
+            {
+                NetworkedActionRequest.Instance?.ExecuteHostHarvestObeliskValidation(req.player_id, req.unit_id, req.target_id);
             }
             else if (req.action_type == "TRAIN")
             {
@@ -286,7 +304,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             try
             {
                 HttpListenerContext context = await listener.GetContextAsync();
-                ProcessHttpRequest(context);
+                _ = Task.Run(() => ProcessHttpRequest(context));
             }
             catch (HttpListenerException) { break; }
             catch (ObjectDisposedException) { break; }
@@ -300,116 +318,132 @@ public class UnityLiveStateBridge : MonoBehaviour
 
     private void ProcessHttpRequest(HttpListenerContext context)
     {
-        var request = context.Request;
-        var response = context.Response;
-
-        // Enable Cross-Origin Resource Sharing (CORS) for external tools
-        response.Headers.Add("Access-Control-Allow-Origin", "*");
-        response.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-        response.Headers.Add("Access-Control-Allow-Headers", "Content-Type");
-        response.ContentType = "application/json; charset=utf-8";
-
-        if (request.HttpMethod == "OPTIONS")
+        try
         {
-            response.StatusCode = (int)HttpStatusCode.OK;
-            response.Close();
-            return;
-        }
+            var request = context.Request;
+            var response = context.Response;
 
-        string path = request.Url.AbsolutePath.ToLowerInvariant();
-        string playerId = request.QueryString["player_id"] ?? "Player1";
-        bool isP2 = playerId.Equals("Player2", StringComparison.OrdinalIgnoreCase);
+            // Enable Cross-Origin Resource Sharing (CORS) for external tools
+            response.Headers.Add("Access-Control-Allow-Origin", "*");
+            response.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+            response.Headers.Add("Access-Control-Allow-Headers", "Content-Type");
+            response.ContentType = "application/json; charset=utf-8";
 
-        string responseJson;
-        string matchTimeStr = cachedMatchTimeStr;
-        string countdownStr = cachedCountdownStr;
+            if (request.HttpMethod == "OPTIONS")
+            {
+                response.StatusCode = (int)HttpStatusCode.OK;
+                response.Close();
+                return;
+            }
 
-        switch (path)
-        {
-            case "/":
-            case "/health":
-            case "/status":
-                responseJson = $"{{\"status\":\"ok\",\"game\":\"CSE-377 RTS\",\"server_time\":\"{DateTime.UtcNow:o}\",\"match_time\":{matchTimeStr},\"port\":{port}}}";
-                break;
+            string path = request.Url.AbsolutePath.ToLowerInvariant();
+            string playerId = request.QueryString["player_id"] ?? "Player1";
+            bool isP2 = playerId.Equals("Player2", StringComparison.OrdinalIgnoreCase);
 
-            case "/join":
-            case "/connect":
-                pendingLobbyActions.Enqueue(new LobbyActionRequest { action = "JOIN", playerId = playerId });
-                responseJson = $"{{\"status\":\"joined\",\"player_id\":\"{playerId}\",\"is_client_connected\":true,\"is_host_ready\":{(cachedHostReady ? "true" : "false")},\"is_client_ready\":{(cachedClientReady ? "true" : "false")},\"countdown\":{countdownStr}}}";
-                break;
+            string responseJson;
+            string matchTimeStr = cachedMatchTimeStr;
+            string countdownStr = cachedCountdownStr;
 
-            case "/ready":
-                string readyVal = request.QueryString["ready"] ?? "true";
-                bool isReady = bool.TryParse(readyVal, out bool r) ? r : true;
-                pendingLobbyActions.Enqueue(new LobbyActionRequest { action = "READY", playerId = playerId, isReady = isReady });
-                responseJson = $"{{\"status\":\"ok\",\"player_id\":\"{playerId}\",\"is_ready\":{isReady.ToString().ToLowerInvariant()},\"is_host_ready\":{(cachedHostReady ? "true" : "false")},\"is_client_ready\":{(cachedClientReady ? "true" : "false")},\"countdown\":{countdownStr}}}";
-                break;
+            switch (path)
+            {
+                case "/":
+                case "/health":
+                case "/status":
+                    responseJson = $"{{\"status\":\"ok\",\"game\":\"CSE-377 RTS\",\"server_time\":\"{DateTime.UtcNow:o}\",\"match_time\":{matchTimeStr},\"port\":{port}}}";
+                    break;
 
-            case "/lobby_status":
-                responseJson = $"{{\"host_connected\":{(cachedHostConnected ? "true" : "false")},\"client_connected\":{(cachedClientConnected ? "true" : "false")},\"host_ready\":{(cachedHostReady ? "true" : "false")},\"client_ready\":{(cachedClientReady ? "true" : "false")},\"match_started\":{(cachedMatchStarted ? "true" : "false")},\"countdown\":{countdownStr},\"map_preset\":\"{LobbyNetworkUI.SelectedPresetId}\",\"seed\":{LobbyNetworkUI.SelectedSeed}}}";
-                break;
+                case "/join":
+                case "/connect":
+                    pendingLobbyActions.Enqueue(new LobbyActionRequest { action = "JOIN", playerId = playerId });
+                    cachedClientConnected = true;
+                    responseJson = $"{{\"status\":\"joined\",\"player_id\":\"{playerId}\",\"is_client_connected\":true,\"is_host_ready\":{(cachedHostReady ? "true" : "false")},\"is_client_ready\":{(cachedClientReady ? "true" : "false")},\"countdown\":{countdownStr}}}";
+                    break;
 
-            case "/action_request":
-                if (request.HttpMethod == "POST")
-                {
-                    using (var reader = new StreamReader(request.InputStream, request.ContentEncoding))
+                case "/ready":
+                    string readyVal = request.QueryString["ready"] ?? "true";
+                    bool isReady = bool.TryParse(readyVal, out bool r) ? r : true;
+                    pendingLobbyActions.Enqueue(new LobbyActionRequest { action = "READY", playerId = playerId, isReady = isReady });
+                    if (isP2) cachedClientReady = isReady;
+                    else cachedHostReady = isReady;
+                    responseJson = $"{{\"status\":\"ok\",\"player_id\":\"{playerId}\",\"is_ready\":{isReady.ToString().ToLowerInvariant()},\"is_host_ready\":{(cachedHostReady ? "true" : "false")},\"is_client_ready\":{(cachedClientReady ? "true" : "false")},\"countdown\":{countdownStr}}}";
+                    break;
+
+                case "/lobby_status":
+                    bool hConn = cachedHostConnected || (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority);
+                    bool cConn = cachedClientConnected || (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.isClientConnected);
+                    bool hReady = cachedHostReady || (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.isHostReady);
+                    bool cReady = cachedClientReady || (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.isClientReady);
+                    bool mStart = cachedMatchStarted || (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame);
+                    string cdown = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.countdownTimer.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : countdownStr;
+                    responseJson = $"{{\"host_connected\":{(hConn ? "true" : "false")},\"client_connected\":{(cConn ? "true" : "false")},\"host_ready\":{(hReady ? "true" : "false")},\"client_ready\":{(cReady ? "true" : "false")},\"match_started\":{(mStart ? "true" : "false")},\"countdown\":{cdown},\"map_preset\":\"{LobbyNetworkUI.SelectedPresetId}\",\"seed\":{LobbyNetworkUI.SelectedSeed}}}";
+                    break;
+
+                case "/action_request":
+                    if (request.HttpMethod == "POST")
                     {
-                        string jsonPayload = reader.ReadToEnd();
-                        var payload = JsonUtility.FromJson<ActionRequestPayload>(jsonPayload);
-                        if (payload != null)
+                        using (var reader = new StreamReader(request.InputStream, request.ContentEncoding))
                         {
-                            pendingActionRequests.Enqueue(payload);
-                            responseJson = "{\"status\":\"queued\"}";
-                            Debug.Log($"[UnityLiveStateBridge] 📨 Queued HTTP Action: {payload.action_type} for {payload.player_id} / unit: {payload.unit_id}");
-                        }
-                        else
-                        {
-                            responseJson = "{\"status\":\"error\",\"message\":\"invalid json payload\"}";
+                            string jsonPayload = reader.ReadToEnd();
+                            var payload = JsonUtility.FromJson<ActionRequestPayload>(jsonPayload);
+                            if (payload != null)
+                            {
+                                pendingActionRequests.Enqueue(payload);
+                                responseJson = "{\"status\":\"queued\"}";
+                                Debug.Log($"[UnityLiveStateBridge] 📨 Queued HTTP Action: {payload.action_type} for {payload.player_id} / unit: {payload.unit_id}");
+                            }
+                            else
+                            {
+                                responseJson = "{\"status\":\"error\",\"message\":\"invalid json payload\"}";
+                            }
                         }
                     }
-                }
-                else
-                {
-                    responseJson = "{\"status\":\"error\",\"message\":\"use POST for /action_request\"}";
-                }
-                break;
+                    else
+                    {
+                        responseJson = "{\"status\":\"error\",\"message\":\"use POST for /action_request\"}";
+                    }
+                    break;
 
-            case "/snapshot":
-                responseJson = isP2 ? cachedSnapshotP2 : cachedSnapshotP1;
-                break;
+                case "/snapshot":
+                    responseJson = isP2 ? cachedSnapshotP2 : cachedSnapshotP1;
+                    break;
 
-            case "/resources":
-                responseJson = isP2 ? cachedResourcesP2 : cachedResourcesP1;
-                break;
+                case "/resources":
+                    responseJson = isP2 ? cachedResourcesP2 : cachedResourcesP1;
+                    break;
 
-            case "/army":
-                responseJson = isP2 ? cachedArmyP2 : cachedArmyP1;
-                break;
+                case "/army":
+                    responseJson = isP2 ? cachedArmyP2 : cachedArmyP1;
+                    break;
 
-            case "/enemies":
-                responseJson = isP2 ? cachedEnemiesP2 : cachedEnemiesP1;
-                break;
+                case "/enemies":
+                    responseJson = isP2 ? cachedEnemiesP2 : cachedEnemiesP1;
+                    break;
 
-            case "/tech":
-            case "/technology":
-                responseJson = isP2 ? cachedTechP2 : cachedTechP1;
-                break;
+                case "/tech":
+                case "/technology":
+                    responseJson = isP2 ? cachedTechP2 : cachedTechP1;
+                    break;
 
-            case "/weather":
-                responseJson = cachedWeather;
-                break;
+                case "/weather":
+                    responseJson = cachedWeather;
+                    break;
 
-            default:
-                response.StatusCode = (int)HttpStatusCode.NotFound;
-                responseJson = $"{{\"error\":\"Not Found\",\"path\":\"{path}\"}}";
-                break;
+                default:
+                    response.StatusCode = (int)HttpStatusCode.NotFound;
+                    responseJson = $"{{\"error\":\"Not Found\",\"path\":\"{path}\"}}";
+                    break;
+            }
+
+            byte[] buffer = Encoding.UTF8.GetBytes(responseJson);
+            response.ContentLength64 = buffer.Length;
+            using (Stream output = response.OutputStream)
+            {
+                output.Write(buffer, 0, buffer.Length);
+            }
         }
-
-        byte[] buffer = Encoding.UTF8.GetBytes(responseJson);
-        response.ContentLength64 = buffer.Length;
-        using (Stream output = response.OutputStream)
+        catch (Exception)
         {
-            output.Write(buffer, 0, buffer.Length);
+            try { context.Response.Close(); } catch { }
         }
     }
 

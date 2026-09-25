@@ -58,6 +58,7 @@ public class Unit : MonoBehaviour
     protected List<Vector3> currentPath;
     protected int currentPathIndex;
     protected float nextAttackTime;
+    protected Animator unitAnimator;
 
     public bool IsDead => currentHealth <= 0;
     public event Action<Unit> OnUnitDied;
@@ -67,6 +68,11 @@ public class Unit : MonoBehaviour
         if (string.IsNullOrEmpty(unitId))
             unitId = System.Guid.NewGuid().ToString();
         currentHealth = maxHealth;
+
+        unitAnimator = GetComponentInChildren<Animator>();
+
+        // Register in FogOfWar Entity Registry (avoids FindObjectsByType per-frame)
+        FogOfWarManager.RegisterUnit(this);
 
         // Apply researched team technologies to newly spawned unit
         if (PlayerEconomy.Instance != null)
@@ -79,6 +85,8 @@ public class Unit : MonoBehaviour
     {
         if (IsDead) return;
 
+        UpdateAnimationState();
+
         // Freeze actions while in lobby before match starts
         if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame)
         {
@@ -86,6 +94,12 @@ public class Unit : MonoBehaviour
         }
 
         ApplyCollisionAvoidance();
+
+        // P2-1: AutoRetaliate — if Idle and an enemy enters aggro radius, automatically attack
+        if (state == UnitState.Idle)
+        {
+            CheckAggroRadius();
+        }
 
         switch (state)
         {
@@ -95,6 +109,68 @@ public class Unit : MonoBehaviour
             case UnitState.Attacking:
                 UpdateAttacking();
                 break;
+        }
+
+        UpdateGroundAndBridgeHeight();
+    }
+
+    /// <summary>
+    /// Dynamic 3D Ground & Bridge Height Tracking.
+    /// Smoothly snaps unit vertical position to terrain surface and arched bridge decks.
+    /// </summary>
+    protected virtual void UpdateGroundAndBridgeHeight()
+    {
+        float targetY = 1.0f;
+        int groundMask = ~LayerMask.GetMask("UI", "Ignore Raycast");
+        RaycastHit groundHit;
+        if (Physics.Raycast(new Vector3(transform.position.x, 20f, transform.position.z), Vector3.down, out groundHit, 40f, groundMask, QueryTriggerInteraction.Ignore))
+        {
+            if (groundHit.collider != null && groundHit.collider.GetComponentInParent<Unit>() == null && groundHit.collider.GetComponentInParent<Building>() == null)
+            {
+                targetY = groundHit.point.y + 1.0f;
+            }
+        }
+        float smoothY = Mathf.Lerp(transform.position.y, targetY, Time.deltaTime * 14f);
+        transform.position = new Vector3(transform.position.x, smoothY, transform.position.z);
+    }
+
+    protected virtual void UpdateAnimationState()
+    {
+        if (unitAnimator == null)
+        {
+            unitAnimator = GetComponentInChildren<Animator>();
+        }
+        if (unitAnimator != null)
+        {
+            bool isMoving = (currentPath != null && currentPathIndex < currentPath.Count);
+            unitAnimator.SetFloat("Speed", isMoving ? 1f : 0f);
+            unitAnimator.SetBool("IsAttacking", state == UnitState.Attacking && !isMoving);
+        }
+    }
+
+    private const float AggroRadius = 4.0f;
+    private float nextAggroCheckTime = 0f;
+
+    protected virtual void CheckAggroRadius()
+    {
+        // Throttle check to every 0.4s to avoid per-frame OverlapSphere costs
+        if (Time.time < nextAggroCheckTime) return;
+        nextAggroCheckTime = Time.time + 0.4f;
+
+        Collider[] nearby = Physics.OverlapSphere(transform.position, AggroRadius);
+        Unit closestEnemy = null;
+        float closestDist = float.MaxValue;
+        foreach (var c in nearby)
+        {
+            if (c == null) continue;
+            Unit u = c.GetComponentInParent<Unit>();
+            if (u == null || u == this || u.IsDead || u.teamId == teamId) continue;
+            float d = Vector3.Distance(transform.position, u.transform.position);
+            if (d < closestDist) { closestDist = d; closestEnemy = u; }
+        }
+        if (closestEnemy != null)
+        {
+            Attack(closestEnemy);
         }
     }
 
@@ -141,24 +217,50 @@ public class Unit : MonoBehaviour
         }
 
         // 2. Unit-to-Unit Separation Steering (Pushes units apart so they never overlap or ghost through each other)
-        Collider[] nearbyUnits = Physics.OverlapSphere(transform.position, 0.85f);
-        foreach (var c in nearbyUnits)
+        var regUnits = FogOfWarManager.RegisteredUnits;
+        if (regUnits != null && regUnits.Count > 0)
         {
-            if (c == null || c.transform == transform || c.transform.IsChildOf(transform)) continue;
-
-            Unit otherUnit = c.GetComponentInParent<Unit>();
-            if (otherUnit != null && !otherUnit.IsDead)
+            foreach (var otherUnit in regUnits)
             {
+                if (otherUnit == null || otherUnit == this || otherUnit.IsDead) continue;
+
                 float d = Vector3.Distance(transform.position, otherUnit.transform.position);
-                float minDist = 0.85f;
-                if (d < minDist)
+                float minSafeDist = 1.15f; // 1.0m capsule diameter + 0.15m comfort radius
+                if (d < minSafeDist)
                 {
                     Vector3 pushDir = (transform.position - otherUnit.transform.position);
                     pushDir.y = 0;
-                    if (pushDir == Vector3.zero) pushDir = new Vector3(UnityEngine.Random.Range(-0.1f, 0.1f), 0, UnityEngine.Random.Range(-0.1f, 0.1f));
-                    
-                    float pushFactor = (minDist - d) * 0.5f;
+                    if (pushDir.sqrMagnitude < 0.001f)
+                    {
+                        pushDir = new Vector3(UnityEngine.Random.Range(-0.5f, 0.5f), 0, UnityEngine.Random.Range(-0.5f, 0.5f));
+                    }
+
+                    float pushFactor = (minSafeDist - d) * 0.6f;
                     transform.position += pushDir.normalized * pushFactor;
+                }
+            }
+        }
+        else
+        {
+            Collider[] nearbyUnits = Physics.OverlapSphere(transform.position, 1.15f);
+            foreach (var c in nearbyUnits)
+            {
+                if (c == null || c.transform == transform || c.transform.IsChildOf(transform)) continue;
+
+                Unit otherUnit = c.GetComponentInParent<Unit>();
+                if (otherUnit != null && !otherUnit.IsDead)
+                {
+                    float d = Vector3.Distance(transform.position, otherUnit.transform.position);
+                    float minSafeDist = 1.15f;
+                    if (d < minSafeDist)
+                    {
+                        Vector3 pushDir = (transform.position - otherUnit.transform.position);
+                        pushDir.y = 0;
+                        if (pushDir == Vector3.zero) pushDir = new Vector3(UnityEngine.Random.Range(-0.1f, 0.1f), 0, UnityEngine.Random.Range(-0.1f, 0.1f));
+
+                        float pushFactor = (minSafeDist - d) * 0.6f;
+                        transform.position += pushDir.normalized * pushFactor;
+                    }
                 }
             }
         }
@@ -166,25 +268,39 @@ public class Unit : MonoBehaviour
 
     public virtual void MoveTo(Vector3 targetPos, bool changeState = true)
     {
+        if (IsDead) return;
+
+        // If already within arrival distance of target, consider arrived
+        if (Vector3.Distance(transform.position, targetPos) <= 0.35f)
+        {
+            currentPath = null;
+            currentPathIndex = 0;
+            if (changeState && state == UnitState.Moving) state = UnitState.Idle;
+            return;
+        }
+
         if (Pathfinding.Instance != null)
         {
             List<Vector3> path = Pathfinding.Instance.FindPath(transform.position, targetPos);
             if (path != null && path.Count > 0)
             {
-                // Override the final waypoint with the exact sub-tile target position
-                // so formation offsets (1.6m) are strictly preserved at destination!
-                path[path.Count - 1] = targetPos;
-                currentPath = path;
+                // Only override final waypoint with exact sub-tile targetPos if target is walkable
+                // If target was unwalkable (e.g. clicking inside building/resource/water), keep the walkable perimeter node found by A*!
+                Node targetNode = GridManager.Instance != null ? GridManager.Instance.NodeFromWorldPoint(targetPos) : null;
+                if (targetNode != null && targetNode.isWalkable)
+                {
+                    path[path.Count - 1] = targetPos;
+                }
+                currentPath = new List<Vector3>(path);
                 currentPathIndex = 0;
                 if (changeState) state = UnitState.Moving;
                 return;
             }
         }
 
-        // Direct line pathfinding fallback
-        currentPath = new List<Vector3> { targetPos };
-        currentPathIndex = 0;
-        if (changeState) state = UnitState.Moving;
+        // P0-2 Fix: A* failed — DO NOT use direct line. The target may be blocked by a building.
+        // Unit stays put. changeState is intentionally NOT applied.
+        Debug.LogWarning($"[Unit] {unitType} ({teamId}): A* path to {targetPos:F1} returned null — unit stays put.");
     }
 
     protected virtual void UpdateMovement()
@@ -210,7 +326,33 @@ public class Unit : MonoBehaviour
 
         float distToWaypoint = Vector3.Distance(transform.position, targetNodePos);
         bool isFinalWaypoint = (currentPathIndex == currentPath.Count - 1);
-        float threshold = isFinalWaypoint ? 0.25f : 0.5f;
+        float threshold = isFinalWaypoint ? 0.35f : 0.6f;
+
+        // If approaching final waypoint, stop cleanly if target spot is already occupied by a comrade
+        if (isFinalWaypoint && distToWaypoint <= 1.2f)
+        {
+            bool occupied = false;
+            var reg = FogOfWarManager.RegisteredUnits;
+            if (reg != null)
+            {
+                foreach (var other in reg)
+                {
+                    if (other == null || other == this || other.IsDead) continue;
+                    if (Vector3.Distance(other.transform.position, targetNodePos) < 0.85f)
+                    {
+                        occupied = true;
+                        break;
+                    }
+                }
+            }
+            if (occupied)
+            {
+                state = UnitState.Idle;
+                currentPath = null;
+                formationMoveSpeed = null;
+                return;
+            }
+        }
 
         if (distToWaypoint <= threshold)
         {
@@ -230,11 +372,38 @@ public class Unit : MonoBehaviour
 
         float baseSpeed = formationMoveSpeed.HasValue ? formationMoveSpeed.Value : moveSpeed;
         float actualSpeed = baseSpeed * (WeatherManager.Instance != null ? WeatherManager.Instance.GetSpeedMultiplier(transform.position) : 1.0f);
-        transform.position = Vector3.MoveTowards(transform.position, targetNodePos, actualSpeed * Time.deltaTime);
 
-        Vector3 dir = (targetNodePos - transform.position).normalized;
-        if (dir != Vector3.zero)
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
+        // Dynamic Separation Steering: Blend avoidance vector into movement direction so units don't walk into each other
+        Vector3 moveDir = (targetNodePos - transform.position);
+        moveDir.y = 0;
+        if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
+
+        Vector3 separation = Vector3.zero;
+        var rUnits = FogOfWarManager.RegisteredUnits;
+        if (rUnits != null)
+        {
+            foreach (var other in rUnits)
+            {
+                if (other == null || other == this || other.IsDead) continue;
+                float d = Vector3.Distance(transform.position, other.transform.position);
+                float comfortDist = 1.3f;
+                if (d < comfortDist && d > 0.001f)
+                {
+                    Vector3 away = (transform.position - other.transform.position);
+                    away.y = 0;
+                    float weight = (comfortDist - d) / comfortDist;
+                    separation += away.normalized * weight;
+                }
+            }
+        }
+
+        Vector3 desiredVelocity = (moveDir + separation * 1.2f).normalized * actualSpeed;
+        transform.position += desiredVelocity * Time.deltaTime;
+
+        Vector3 faceDir = (targetNodePos - transform.position);
+        faceDir.y = 0;
+        if (faceDir.sqrMagnitude > 0.001f)
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(faceDir.normalized), Time.deltaTime * 10f);
     }
 
     public virtual void Attack(Unit target)
@@ -317,6 +486,13 @@ public class Unit : MonoBehaviour
         // ── Unit attack branch ──────────────────────────────────
         if (attackTarget == null || attackTarget.IsDead)
         {
+            // P2-2: Target Re-acquisition — find nearest enemy instead of going Idle immediately
+            Unit nextTarget = FindNearestEnemy(AggroRadius * 1.5f);
+            if (nextTarget != null)
+            {
+                Attack(nextTarget);
+                return;
+            }
             state = UnitState.Idle;
             attackTarget = null;
             currentPath = null;
@@ -369,6 +545,12 @@ public class Unit : MonoBehaviour
         if (unitType == UnitType.Siege) rawDmg = attackDamage * 3;
         attackTargetBuilding.TakeDamage(rawDmg);
 
+        // Forward damage to Host if we are a network Client
+        if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            NetworkedActionRequest.Instance.RequestDamageBuildingAuthoritative(teamId, attackTargetBuilding.name, rawDmg);
+        }
+
         // Visual attack strike lunge
         if (gameObject.activeInHierarchy)
         {
@@ -404,8 +586,29 @@ public class Unit : MonoBehaviour
     protected virtual void Die()
     {
         state = UnitState.Idle;
+        FogOfWarManager.UnregisterUnit(this);
         OnUnitDied?.Invoke(this);
         PlayerEconomy.Instance?.ReleasePopulation(populationCost, teamId);
         Destroy(gameObject, 0.2f);
+    }
+
+    /// <summary>
+    /// P2-2 helper: finds the nearest living enemy unit within the given search radius.
+    /// Used for Target Re-acquisition when an attack target dies.
+    /// </summary>
+    protected Unit FindNearestEnemy(float searchRadius)
+    {
+        Collider[] nearby = Physics.OverlapSphere(transform.position, searchRadius);
+        Unit closest = null;
+        float closestDist = float.MaxValue;
+        foreach (var c in nearby)
+        {
+            if (c == null) continue;
+            Unit u = c.GetComponentInParent<Unit>();
+            if (u == null || u == this || u.IsDead || u.teamId == teamId) continue;
+            float d = Vector3.Distance(transform.position, u.transform.position);
+            if (d < closestDist) { closestDist = d; closest = u; }
+        }
+        return closest;
     }
 }

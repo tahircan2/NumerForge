@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class Phase2TestRunner : MonoBehaviour
 {
-    public bool runOnStart = true;
+    public bool runOnStart = false;
 
     private void Start()
     {

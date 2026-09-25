@@ -8,9 +8,14 @@ using UnityEngine;
 /// </summary>
 public class MapEconomyTestRunner : MonoBehaviour
 {
+    public bool runOnStart = false;
+
     private void Start()
     {
-        RunAllTests();
+        if (runOnStart)
+        {
+            RunAllTests();
+        }
     }
 
     [ContextMenu("Run Gate G3 Tests")]

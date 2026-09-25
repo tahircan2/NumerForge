@@ -51,6 +51,14 @@ public class RTSCameraController : MonoBehaviour
         // Allow panning across the full playable map with offset for isometric tilt
         minBounds = new Vector2(-halfW - 5f, -halfH - 15f);
         maxBounds = new Vector2(halfW + 5f, halfH + 5f);
+
+        // P2-4: Dynamically scale zoom ceiling and pan speed to map size
+        // Small (112): maxHeight=26, speed=20 | Large (256+): maxHeight=45, speed=35
+        float mapDiagonal = Mathf.Sqrt(context.Width * context.Width + context.Height * context.Height);
+        float t = Mathf.InverseLerp(112f, 288f, mapDiagonal);
+        maxHeight = Mathf.Lerp(26f, 45f, t);
+        moveSpeed = Mathf.Lerp(20f, 35f, t);
+        Debug.Log($"[RTSCameraController] Map {context.Width}x{context.Height}: maxHeight={maxHeight:F1}f, moveSpeed={moveSpeed:F1}f");
     }
 
     private void Update()
@@ -67,9 +75,8 @@ public class RTSCameraController : MonoBehaviour
         bool rightPressedThisFrame = Mouse.current.rightButton.wasPressedThisFrame;
         bool middlePressedThisFrame = Mouse.current.middleButton.wasPressedThisFrame;
 
-        // If units are selected, right click is strictly reserved for unit commands (Move / Attack / Gather)
-        bool hasSelectedUnits = (SelectionManager.Instance != null && SelectionManager.Instance.SelectedUnits != null && SelectionManager.Instance.SelectedUnits.Count > 0);
-        bool canRightDrag = !hasSelectedUnits;
+        // Right-drag panning is allowed anytime (click moves units, drag pans the map)
+        bool canRightDrag = true;
 
         // 1. Mouse down: initiate potential drag if not over UI
         if ((rightPressedThisFrame && canRightDrag) || middlePressedThisFrame)
@@ -98,7 +105,7 @@ public class RTSCameraController : MonoBehaviour
             Vector2 currentScreenPos = Mouse.current.position.ReadValue();
             float dist = Vector2.Distance(dragStartScreenPos, currentScreenPos);
 
-            if (dist > 5f)
+            if (dist > 8f)
             {
                 IsDraggingMap = true;
                 Ray ray = cam.ScreenPointToRay(currentScreenPos);
@@ -129,6 +136,7 @@ public class RTSCameraController : MonoBehaviour
         if (rightReleased || middleReleased)
         {
             isTrackingDrag = false;
+            // Delay clearing IsDraggingMap slightly or clear after update
             IsDraggingMap = false;
         }
     }

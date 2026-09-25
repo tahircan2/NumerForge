@@ -17,9 +17,14 @@ using Debug = UnityEngine.Debug;
 /// </summary>
 public class MapPerformanceTestRunner : MonoBehaviour
 {
+    public bool runOnStart = false;
+
     private void Start()
     {
-        RunAllTests();
+        if (runOnStart)
+        {
+            RunAllTests();
+        }
     }
 
     [ContextMenu("Run Gate G8 Tests")]

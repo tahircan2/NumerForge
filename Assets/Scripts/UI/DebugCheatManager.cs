@@ -894,6 +894,10 @@ public class DebugCheatManager : MonoBehaviour
         {
             WorldDecorator.Instance.DecorateBuilding(b);
         }
+        if (GridManager.Instance != null)
+        {
+            GridManager.Instance.StampBuildingObstacle(b);
+        }
         SetStatus($"Spawned {type} for {team} at {spawnPos}");
     }
 

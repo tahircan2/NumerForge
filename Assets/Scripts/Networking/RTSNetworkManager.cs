@@ -55,6 +55,8 @@ public class RTSNetworkManager : MonoBehaviour
     public event Action OnLobbyStateChanged;
     public event Action OnMatchStarted;
 
+    public void NotifyLobbyStateChanged() => OnLobbyStateChanged?.Invoke();
+
     private HashSet<string> connectedPlayers = new HashSet<string>();
 
     private void Awake()
@@ -134,6 +136,8 @@ public class RTSNetworkManager : MonoBehaviour
         isHostReady = false;
         isClientReady = false;
         lobbyState = NetworkLobbyState.LobbyWaiting;
+        connectedPlayers.Clear();
+        connectedPlayers.Add(hostPlayerId);
         StartSession(true);
 
         if (UnityLiveStateBridge.Instance != null)
@@ -154,6 +158,8 @@ public class RTSNetworkManager : MonoBehaviour
         isHostReady = false;
         isClientReady = false;
         lobbyState = NetworkLobbyState.LobbyWaiting;
+        connectedPlayers.Clear();
+        connectedPlayers.Add(clientPlayerId);
         StartSession(false);
 
         if (UnityLiveStateBridge.Instance != null)
@@ -169,12 +175,6 @@ public class RTSNetworkManager : MonoBehaviour
         if (isHost)
         {
             isHostReady = ready;
-            if (!isClientConnected && ready)
-            {
-                Debug.Log("[RTSNetworkManager] 🎮 Host started in solo mode (no remote client connected).");
-                StartMatch();
-                return;
-            }
             CheckBothReady();
         }
         else
@@ -186,6 +186,15 @@ public class RTSNetworkManager : MonoBehaviour
             }
         }
         OnLobbyStateChanged?.Invoke();
+    }
+
+    public void StartSoloMatch()
+    {
+        if (isHost)
+        {
+            Debug.Log("[RTSNetworkManager] 🎮 Host manually started in solo test mode.");
+            StartMatch();
+        }
     }
 
     public void CheckBothReady()
@@ -339,13 +348,13 @@ public class RTSNetworkManager : MonoBehaviour
         {
             connectedPlayers.Add(playerId);
             Debug.Log($"[RTSNetworkManager] Player joined session: {playerId}");
-            if (playerId == clientPlayerId)
-            {
-                isClientConnected = true;
-                OnLobbyStateChanged?.Invoke();
-            }
-            OnPlayerJoined?.Invoke(playerId);
         }
+        if (playerId == clientPlayerId)
+        {
+            isClientConnected = true;
+            OnLobbyStateChanged?.Invoke();
+        }
+        OnPlayerJoined?.Invoke(playerId);
     }
 
     public void RegisterPlayerLeave(string playerId)

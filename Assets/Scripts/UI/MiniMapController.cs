@@ -16,8 +16,24 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
     public RectTransform cameraViewportBox;
 
     private Texture2D mapTexture;
-    private Color[] mapPixels;
+    private Color32[] mapPixels;
     private const int TexRes = 128;
+
+    // 10 Hz mini-map radar update ticker
+    private const float MiniMapInterval = 0.1f;
+    private float updateTimer = 0f;
+
+    private static readonly Color32 ShroudColor = new Color32(10, 10, 13, 255);
+    private static readonly Color32 ExploredColor = new Color32(33, 30, 25, 255);
+    private static readonly Color32 VisibleColor = new Color32(61, 56, 43, 255);
+    private static readonly Color32 ColWood = new Color32(51, 204, 76, 255);
+    private static readonly Color32 ColFood = new Color32(230, 153, 51, 255);
+    private static readonly Color32 ColGold = new Color32(255, 217, 38, 255);
+    private static readonly Color32 ColDefaultRes = new Color32(255, 255, 0, 255);
+    private static readonly Color32 ColFriendlyBld = new Color32(51, 166, 255, 255);
+    private static readonly Color32 ColEnemyBld = new Color32(255, 64, 64, 255);
+    private static readonly Color32 ColFriendlyUnit = new Color32(102, 204, 255, 255);
+    private static readonly Color32 ColEnemyUnit = new Color32(255, 89, 89, 255);
 
     private void Awake()
     {
@@ -32,7 +48,7 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
             mapTexture = new Texture2D(TexRes, TexRes, TextureFormat.RGBA32, false);
             mapTexture.filterMode = FilterMode.Point;
             mapTexture.wrapMode = TextureWrapMode.Clamp;
-            mapPixels = new Color[TexRes * TexRes];
+            mapPixels = new Color32[TexRes * TexRes];
         }
         if (miniMapImage == null) miniMapImage = GetComponent<RawImage>();
         if (miniMapImage != null)
@@ -64,7 +80,14 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         {
             UpdateWorldSizeFromGrid();
         }
-        RenderMiniMap();
+
+        updateTimer += Time.deltaTime;
+        if (updateTimer >= MiniMapInterval)
+        {
+            updateTimer = 0f;
+            RenderMiniMap();
+        }
+
         UpdateCameraViewportBox();
     }
 
@@ -78,13 +101,14 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         }
         if (mapTexture == null || mapPixels == null) return;
 
+        // Dynamic player team resolution
+        string localTeam = "Player1";
+        if (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam))
+            localTeam = SelectionManager.Instance.playerTeam;
+        else if (FogOfWarManager.Instance != null && !string.IsNullOrEmpty(FogOfWarManager.Instance.localPlayerTeam))
+            localTeam = FogOfWarManager.Instance.localPlayerTeam;
+
         // 1. Shroud background by local player's Fog of War
-        Color shroudColor = new Color(0.04f, 0.04f, 0.05f, 1f); // Deep fog of war black
-        Color exploredColor = new Color(0.13f, 0.12f, 0.10f, 1f); // Scouted territory parchment
-        Color visibleColor = new Color(0.24f, 0.22f, 0.17f, 1f); // Active sight terrain
-
-        string localTeam = (FogOfWarManager.Instance != null) ? FogOfWarManager.Instance.localPlayerTeam : "Player1";
-
         for (int y = 0; y < TexRes; y++)
         {
             float wz = ((float)y / TexRes - 0.5f) * worldSize;
@@ -98,23 +122,18 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
                     fs = FogOfWarManager.Instance.GetTileStateAtWorldPos(localTeam, new Vector3(wx, 0, wz));
                 }
 
-                if (fs == FogState.Unexplored)
+                int pIdx = y * TexRes + x;
+                mapPixels[pIdx] = fs switch
                 {
-                    mapPixels[y * TexRes + x] = shroudColor;
-                }
-                else if (fs == FogState.Explored)
-                {
-                    mapPixels[y * TexRes + x] = exploredColor;
-                }
-                else
-                {
-                    mapPixels[y * TexRes + x] = visibleColor;
-                }
+                    FogState.Unexplored => ShroudColor,
+                    FogState.Explored   => ExploredColor,
+                    _                   => VisibleColor
+                };
             }
         }
 
-        // 2. Plot Resource Nodes (Only if Explored or Visible)
-        ResourceNode[] resources = FindObjectsByType<ResourceNode>();
+        // 2. Plot Resource Nodes (Use FogOfWarManager entity registry instead of FindObjectsByType)
+        var resources = FogOfWarManager.RegisteredResources;
         foreach (var r in resources)
         {
             if (r == null || r.IsDepleted) continue;
@@ -125,16 +144,19 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
                 if (fs == FogState.Unexplored) continue; // Hidden in shroud
             }
 
-            Color rCol = Color.yellow;
-            if (r.resourceType == ResourceType.Wood) rCol = new Color(0.2f, 0.8f, 0.3f);
-            else if (r.resourceType == ResourceType.Food) rCol = new Color(0.9f, 0.6f, 0.2f);
-            else if (r.resourceType == ResourceType.Gold) rCol = new Color(1f, 0.85f, 0.15f);
+            Color32 rCol = r.resourceType switch
+            {
+                ResourceType.Wood => ColWood,
+                ResourceType.Food => ColFood,
+                ResourceType.Gold => ColGold,
+                _ => ColDefaultRes
+            };
 
             PlotMarker(r.transform.position, rCol, 2);
         }
 
-        // 3. Plot Buildings (Friendly always; Enemy only if Explored or Visible)
-        Building[] buildings = FindObjectsByType<Building>();
+        // 3. Plot Buildings (Use FogOfWarManager entity registry)
+        var buildings = FogOfWarManager.RegisteredBuildings;
         foreach (var b in buildings)
         {
             if (b == null || b.IsDestroyed) continue;
@@ -145,12 +167,12 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
                 if (fs == FogState.Unexplored) continue; // Uncharted enemy building hidden!
             }
 
-            Color bCol = (b.teamId == localTeam) ? new Color(0.2f, 0.65f, 1f) : new Color(1f, 0.25f, 0.25f);
+            Color32 bCol = (b.teamId == localTeam) ? ColFriendlyBld : ColEnemyBld;
             PlotMarker(b.transform.position, bCol, 3);
         }
 
-        // 4. Plot Units (Friendly always; Enemy ONLY if actively Visible)
-        Unit[] units = FindObjectsByType<Unit>();
+        // 4. Plot Units (Use FogOfWarManager entity registry)
+        var units = FogOfWarManager.RegisteredUnits;
         foreach (var u in units)
         {
             if (u == null || u.IsDead) continue;
@@ -161,15 +183,15 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
                 if (!isVis) continue; // Enemy unit hidden in fog!
             }
 
-            Color uCol = (u.teamId == localTeam) ? new Color(0.4f, 0.8f, 1f) : new Color(1f, 0.35f, 0.35f);
+            Color32 uCol = (u.teamId == localTeam) ? ColFriendlyUnit : ColEnemyUnit;
             PlotMarker(u.transform.position, uCol, 1);
         }
 
-        mapTexture.SetPixels(mapPixels);
-        mapTexture.Apply();
+        mapTexture.SetPixels32(mapPixels);
+        mapTexture.Apply(false);
     }
 
-    private void PlotMarker(Vector3 worldPos, Color color, int size)
+    private void PlotMarker(Vector3 worldPos, Color32 color, int size)
     {
         // World coordinates (-worldSize/2 to +worldSize/2) to Texture (0 to TexRes)
         float u = (worldPos.x + worldSize * 0.5f) / worldSize;

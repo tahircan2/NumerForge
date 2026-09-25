@@ -91,42 +91,52 @@ public class MapLifecycleManager : MonoBehaviour
 
     private void InitializeSubsystems(MapRuntimeContext context)
     {
-        // 1. GridManager initialization
-        if (GridManager.Instance != null)
-        {
-            GridManager.Instance.InitializeWithMapContext(context);
-        }
-
-        // 2. Camera bounds update
+        // ── CORRECT ORDER (Section 2.2.A fix): Visuals & entities FIRST, grid LAST ─────
+        // Step 1: Camera bounds (no grid dependency)
         var rtsCam = FindAnyObjectByType<RTSCameraController>();
         if (rtsCam != null)
         {
             rtsCam.UpdateBoundsFromContext(context);
         }
 
-        // 3. MiniMap world size update
+        // Step 2: MiniMap world size (no grid dependency)
         var mmCtrl = FindAnyObjectByType<MiniMapController>();
         if (mmCtrl != null)
         {
             mmCtrl.worldSize = context.Width * context.CellSize;
         }
 
-        // 4. FogOfWarManager resize & reset
-        if (FogOfWarManager.Instance != null)
-        {
-            FogOfWarManager.Instance.InitializeForDynamicMap(context.Width, context.Height, context.CellSize);
-        }
-
-        // 5. Visual generation (Section 52, 79, 141)
+        // Step 3: Build map visuals (River mesh, bridges, ResourceNodes, Obelisk) — sets world-space positions
         if (MapVisualBuilder.Instance != null)
         {
             MapVisualBuilder.Instance.BuildVisuals(context);
         }
 
-        // 6. Reposition Town Centers and Starting Units to Spawn Points
+        // Step 4: Reposition Town Centers, Barracks and starting units to final spawn coords
+        // Must happen BEFORE GridManager so grid bakes the correct obstacle positions
         RepositionStartingEntities(context);
 
-        Debug.Log($"<color=#00FF00>[MapLifecycleManager]</color> Subsystems initialized for {context.Width}x{context.Height} map.");
+        // Step 5: NOW initialize GridManager — every building and entity is at its final position
+        // RefreshGrid() is called internally by InitializeWithMapContext → CreateGrid()
+        if (GridManager.Instance != null)
+        {
+            GridManager.Instance.InitializeWithMapContext(context);
+        }
+
+        // Step 6: FogOfWar resize & reset (needs grid size from context)
+        if (FogOfWarManager.Instance != null)
+        {
+            FogOfWarManager.Instance.InitializeForDynamicMap(context.Width, context.Height, context.CellSize);
+        }
+
+        // Step 7: 3D Nature & Entity Decoration (Scatter grass, flora, roadside details on new map)
+        if (WorldDecorator.Instance != null)
+        {
+            WorldDecorator.Instance.DecorateGround();
+            WorldDecorator.Instance.DecorateAllEntities();
+        }
+
+        Debug.Log($"<color=#00FF00>[MapLifecycleManager]</color> Subsystems initialized for {context.Width}x{context.Height} map. Grid baked AFTER entity repositioning.");
     }
 
     private void RepositionStartingEntities(MapRuntimeContext context)
@@ -146,6 +156,19 @@ public class MapLifecycleManager : MonoBehaviour
             else if (tc.teamId == "Player2")
             {
                 tc.transform.position = p2Spawn.worldPosition + Vector3.up * 1f;
+            }
+        }
+
+        var barracks = FindObjectsByType<Barracks>();
+        foreach (var b in barracks)
+        {
+            if (b.teamId == "Player1")
+            {
+                b.transform.position = p1Spawn.worldPosition + new Vector3(-4f, 1f, 3f);
+            }
+            else if (b.teamId == "Player2")
+            {
+                b.transform.position = p2Spawn.worldPosition + new Vector3(4f, 1f, -3f);
             }
         }
 

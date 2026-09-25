@@ -71,7 +71,15 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         Renderer r = ground.GetComponent<Renderer>();
         if (r != null)
         {
-            r.material = GetColoredMaterial(new Color(0.25f, 0.35f, 0.2f)); // Forest green ground
+            Material grassMat = Resources.Load<Material>("Art/Materials/M_Terrain_Grass");
+            if (grassMat != null)
+            {
+                r.material = new Material(grassMat) { mainTextureScale = new Vector2(10f, 10f) };
+            }
+            else
+            {
+                r.material = GetColoredMaterial(new Color(0.25f, 0.35f, 0.2f));
+            }
         }
 
         // Grid Manager
@@ -274,8 +282,6 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             esObj.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
         }
 
-        RTSUIManager existingUI = FindAnyObjectByType<RTSUIManager>();
-        if (existingUI != null) Destroy(existingUI.gameObject);
         AoEHUDManager existingAoE = FindAnyObjectByType<AoEHUDManager>();
         if (existingAoE != null) Destroy(existingAoE.gameObject);
         GameObject existingCanvas = GameObject.Find("RTS_Canvas");
@@ -841,8 +847,8 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         enemyCav.unitValue = 8;
         enemyCavObj.AddComponent<NetworkedUnit>();
 
-        // Legacy Resource Nodes & Obelisk (Only spawn if dynamic procedural map is NOT active)
-        if (MapLifecycleManager.Instance == null)
+        // Resource Nodes & Obelisk (Spawn in demo scene if procedural map generator is not active)
+        if (MapLifecycleManager.Instance == null || MapLifecycleManager.Instance.ActiveContext == null)
         {
             CreateResourceNode("FoodNode_Farmland", new Vector3(-2, 0.5f, -2), ResourceType.Food, Color.yellow);
             CreateResourceNode("WoodNode_Forest", new Vector3(0, 0.5f, 3), ResourceType.Wood, new Color(0.4f, 0.25f, 0.1f));

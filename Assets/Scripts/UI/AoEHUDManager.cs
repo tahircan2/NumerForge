@@ -754,6 +754,13 @@ public class AoEHUDManager : MonoBehaviour
                 }
             }
 
+            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(localTeam, BuildingType.TownCenter);
+                if (unitStatusText != null) unitStatusText.text = "⚒️ Training Worker (Authoritative request sent)...";
+                return;
+            }
+
             if (tcToUse != null)
             {
                 bool trained = tcToUse.TrainWorker();
@@ -943,7 +950,7 @@ public class AoEHUDManager : MonoBehaviour
                 {
                     if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
                     {
-                        NetworkedActionRequest.Instance?.RequestMoveAuthoritative(worker.teamId, worker.unitId, obelisk.transform.position);
+                        NetworkedActionRequest.Instance?.RequestHarvestObeliskAuthoritative(worker.teamId, worker.unitId, obelisk.name);
                     }
                     else
                     {
@@ -961,7 +968,14 @@ public class AoEHUDManager : MonoBehaviour
             {
                 if (worker.carriedAmount > 0)
                 {
-                    worker.CommandDropOff();
+                    if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                    {
+                        NetworkedActionRequest.Instance?.RequestDropOffAuthoritative(worker.teamId, worker.unitId);
+                    }
+                    else
+                    {
+                        worker.CommandDropOff();
+                    }
                     if (unitStatusText != null) unitStatusText.text = $"📦 Returning to Town Center to drop off {worker.carriedAmount} {worker.carriedResourceType}...";
                 }
                 else
@@ -1147,7 +1161,7 @@ public class AoEHUDManager : MonoBehaviour
                         {
                             if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
                             {
-                                NetworkedActionRequest.Instance?.RequestMoveAuthoritative(worker.teamId, worker.unitId, obelisk.transform.position);
+                                NetworkedActionRequest.Instance?.RequestHarvestObeliskAuthoritative(worker.teamId, worker.unitId, obelisk.name);
                             }
                             else
                             {
@@ -1167,7 +1181,14 @@ public class AoEHUDManager : MonoBehaviour
                 {
                     if (u is WorkerUnit worker && !worker.IsDead && worker.carriedAmount > 0)
                     {
-                        worker.CommandDropOff();
+                        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                        {
+                            NetworkedActionRequest.Instance?.RequestDropOffAuthoritative(worker.teamId, worker.unitId);
+                        }
+                        else
+                        {
+                            worker.CommandDropOff();
+                        }
                         count++;
                     }
                 }

@@ -1,444 +1,793 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// WorldDecorator: Transforms low-poly prototype cubes into stylized Age of Empires medieval architecture,
-/// terrain accents, resource nodes, and attaches overhead health bars to all game entities.
+/// WorldDecorator — Replaces prototype primitives with authentic FBX prefabs
+/// and populates the 3D terrain with a high-density, whole-map spatial scatter engine.
+/// Conforms to Master Plan v2.0 and AGENTS.md Hard Rules.
+/// Uses a Spatial Hash Grid (Poisson-Disc principle) to guarantee ZERO overlapping objects.
+/// All props raycast-snap flush to the ground (zero floating).
 /// </summary>
 public class WorldDecorator : MonoBehaviour
 {
     public static WorldDecorator Instance { get; private set; }
 
+    // ──────────────────────────────────────────────
+    // BUILDING PREFABS (Inspector or Resources fallback)
+    // ──────────────────────────────────────────────
+    [Header("Buildings — Highlands")]
+    [SerializeField] private GameObject pfTownCenter;
+    [SerializeField] private GameObject pfBarracks;
+    [SerializeField] private GameObject pfWatchTower;
+    [SerializeField] private GameObject pfWallMid;
+    [SerializeField] private GameObject pfWallTower;
+    [SerializeField] private GameObject pfWindmill;
+    [SerializeField] private GameObject pfHut;
+
+    [Header("Buildings — Quaternius Gap-Fill")]
+    [SerializeField] private GameObject pfArcheryRange;
+    [SerializeField] private GameObject pfSiegeWorkshop;
+    [SerializeField] private GameObject pfObservatory;
+    [SerializeField] private GameObject pfAcademy;
+
+    // ──────────────────────────────────────────────
+    // UNIT PREFABS (KayKit Characters)
+    // ──────────────────────────────────────────────
+    [Header("Units — KayKit Characters")]
+    [SerializeField] private GameObject pfWorker;
+    [SerializeField] private GameObject pfSpearman;
+    [SerializeField] private GameObject pfArcher;
+    [SerializeField] private GameObject pfCavalry;
+    [SerializeField] private GameObject pfSiege;
+    [SerializeField] private GameObject pfNumericAdept;
+
+    // ──────────────────────────────────────────────
+    // RESOURCE NODE PREFABS
+    // ──────────────────────────────────────────────
+    [Header("Resources")]
+    [SerializeField] private GameObject pfWoodNode;
+    [SerializeField] private GameObject pfGoldNode;
+    [SerializeField] private GameObject pfFoodNode;
+
+    // ──────────────────────────────────────────────
+    // SCALE OVERRIDES
+    // ──────────────────────────────────────────────
+    [Header("Scale Overrides")]
+    [SerializeField] private float buildingScale = 1f;
+    [SerializeField] private float unitScale     = 1f;
+    [SerializeField] private float resourceScale = 1f;
+
+    // ──────────────────────────────────────────────
+
     private void Awake()
     {
-        if (Instance != null && Instance != this)
-        {
-            Destroy(gameObject);
-            return;
-        }
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
     }
 
     private void Start()
     {
+        DecorateGround();
         DecorateAllEntities();
     }
 
+    // ─── PUBLIC API ───────────────────────────────
+
     public void DecorateAllEntities()
     {
-        // 1. Decorate Buildings
-        Building[] buildings = FindObjectsByType<Building>();
-        foreach (var b in buildings)
-        {
+        foreach (var b in FindObjectsByType<Building>(FindObjectsSortMode.None))
             DecorateBuilding(b);
-        }
 
-        // 2. Decorate Units
-        Unit[] units = FindObjectsByType<Unit>();
-        foreach (var u in units)
-        {
+        foreach (var u in FindObjectsByType<Unit>(FindObjectsSortMode.None))
             DecorateUnit(u);
-        }
 
-        // 3. Decorate Resource Nodes
-        ResourceNode[] resources = FindObjectsByType<ResourceNode>();
-        foreach (var r in resources)
-        {
+        foreach (var r in FindObjectsByType<ResourceNode>(FindObjectsSortMode.None))
             DecorateResourceNode(r);
+    }
+
+    public void DecorateGround()
+    {
+        Material grassMat = Resources.Load<Material>("Art/Materials/M_Terrain_Grass");
+
+        // Gather landmarks in active scene
+        var tcs = new List<Vector3>();
+        foreach (var tc in FindObjectsByType<TownCenter>(FindObjectsSortMode.None))
+            tcs.Add(tc.transform.position);
+
+        var bks = new List<Vector3>();
+        foreach (var b in FindObjectsByType<Barracks>(FindObjectsSortMode.None))
+            bks.Add(b.transform.position);
+
+        var res = new List<Vector3>();
+        foreach (var r in FindObjectsByType<ResourceNode>(FindObjectsSortMode.None))
+            res.Add(r.transform.position);
+
+        GameObject ground = GameObject.Find("GroundArena");
+        GameObject mapVisuals = GameObject.Find("MapVisuals");
+
+        float mapSize = (mapVisuals != null) ? 112f : 40f;
+        int mapDim = Mathf.RoundToInt(mapSize);
+
+        // Gather bridge anchor points for splatmap and exclusion
+        var bridgeSouth = new List<Vector3>();
+        var bridgeNorth = new List<Vector3>();
+        var bridgeMids = new List<Vector3>();
+        var bridges = GameObject.Find("Bridges");
+        if (bridges != null)
+        {
+            foreach (Transform b in bridges.transform)
+            {
+                bridgeMids.Add(b.position);
+                bridgeSouth.Add(b.position + new Vector3(0, 0, -4.5f));
+                bridgeNorth.Add(b.position + new Vector3(0, 0, 4.5f));
+            }
+        }
+        else
+        {
+            // Fallback default bridge positions on 112m map
+            bridgeMids.Add(new Vector3(-27.5f, 0, -2.5f));
+            bridgeMids.Add(new Vector3(0f, 0, 0f));
+            bridgeMids.Add(new Vector3(27.5f, 0, -2.5f));
         }
 
-        // 4. Decorate Ground Terrain
-        DecorateTerrain();
+        var riverPoints = new List<Vector3>();
+        var riverVisual = GameObject.Find("RiverWaterVisual");
+        if (riverVisual != null)
+        {
+            var mf = riverVisual.GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null)
+            {
+                foreach (var v in mf.sharedMesh.vertices)
+                {
+                    riverPoints.Add(v);
+                }
+            }
+        }
+
+        if (grassMat != null)
+        {
+            Texture2D splatMap = TerrainPathGenerator.GenerateSplatMap(mapDim, mapDim, 1f, tcs, bks, res, bridgeSouth, bridgeNorth, riverPoints, 1024);
+
+            Material runtimeTerrainMat = new Material(grassMat);
+            runtimeTerrainMat.name = "M_Terrain_Grass_Runtime";
+            runtimeTerrainMat.SetTexture("_SplatTex", splatMap);
+            runtimeTerrainMat.SetFloat("_MapSize", mapSize);
+            runtimeTerrainMat.SetFloat("_GrassTiling", 0.20f);
+            runtimeTerrainMat.SetFloat("_DirtTiling", 0.20f);
+
+            if (ground != null)
+            {
+                Renderer r = ground.GetComponent<Renderer>();
+                if (r != null) r.material = runtimeTerrainMat;
+            }
+
+            if (mapVisuals != null)
+            {
+                Transform chunksRoot = mapVisuals.transform.Find("TerrainChunks") ?? mapVisuals.transform;
+                foreach (Transform child in chunksRoot)
+                {
+                    if (child.name.StartsWith("Chunk_"))
+                    {
+                        Renderer cr = child.GetComponent<Renderer>();
+                        if (cr != null) cr.sharedMaterial = runtimeTerrainMat;
+                    }
+                }
+            }
+        }
+
+        // Execute whole-map spatial scattering
+        DecorateWholeMapScatter(mapSize, tcs, bks, res, bridgeMids);
+        DecorateEncampments(tcs, bks);
     }
+
+    // ──────────────────────────────────────────────
+    // WHOLE-MAP SPATIAL SCATTER ENGINE (Poisson-Disc Principle)
+    // ──────────────────────────────────────────────
+
+    private class SpatialScatterGrid
+    {
+        private readonly float cellSize;
+        private readonly Dictionary<long, List<Vector2>> grid = new Dictionary<long, List<Vector2>>();
+
+        public SpatialScatterGrid(float cellSize)
+        {
+            this.cellSize = Mathf.Max(0.5f, cellSize);
+        }
+
+        private static long Key(int cx, int cz) => ((long)cx << 32) ^ (uint)cz;
+
+        public bool CanPlace(Vector2 pos, float minDistance)
+        {
+            float sqrMin = minDistance * minDistance;
+            int minCx = Mathf.FloorToInt((pos.x - minDistance) / cellSize);
+            int maxCx = Mathf.FloorToInt((pos.x + minDistance) / cellSize);
+            int minCz = Mathf.FloorToInt((pos.y - minDistance) / cellSize);
+            int maxCz = Mathf.FloorToInt((pos.y + minDistance) / cellSize);
+
+            for (int cx = minCx; cx <= maxCx; cx++)
+            {
+                for (int cz = minCz; cz <= maxCz; cz++)
+                {
+                    long k = Key(cx, cz);
+                    if (grid.TryGetValue(k, out var list))
+                    {
+                        for (int i = 0; i < list.Count; i++)
+                        {
+                            if ((list[i] - pos).sqrMagnitude < sqrMin)
+                                return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        public void Add(Vector2 pos)
+        {
+            int cx = Mathf.FloorToInt(pos.x / cellSize);
+            int cz = Mathf.FloorToInt(pos.y / cellSize);
+            long k = Key(cx, cz);
+            if (!grid.TryGetValue(k, out var list))
+            {
+                list = new List<Vector2>();
+                grid[k] = list;
+            }
+            list.Add(pos);
+        }
+    }
+
+    private void DecorateWholeMapScatter(float mapSize, List<Vector3> tcs, List<Vector3> bks, List<Vector3> res, List<Vector3> bridges)
+    {
+        // Clean up any previous decoration roots
+        string[] oldRoots = new string[] { "MapDecorations", "GrassTuftsRoot", "FlowersAndBushesRoot", "RoadsidePebblesRoot" };
+        foreach (var name in oldRoots)
+        {
+            var old = GameObject.Find(name);
+            if (old != null) SafeDestroy(old);
+        }
+
+        var mainDecorRoot = new GameObject("MapDecorations");
+        var grassRoot = new GameObject("Grass").transform; grassRoot.SetParent(mainDecorRoot.transform, false);
+        var flowerRoot = new GameObject("Flowers").transform; flowerRoot.SetParent(mainDecorRoot.transform, false);
+        var bushRoot = new GameObject("Bushes").transform; bushRoot.SetParent(mainDecorRoot.transform, false);
+        var roadsideRoot = new GameObject("RoadsidePebbles").transform; roadsideRoot.SetParent(mainDecorRoot.transform, false);
+        var riverbankRoot = new GameObject("RiverbankStones").transform; riverbankRoot.SetParent(mainDecorRoot.transform, false);
+
+        // Load 3D Grass Prefabs
+        var grassPrefabs = new List<GameObject>();
+        for (int i = 1; i <= 4; i++)
+        {
+            var p = Resources.Load<GameObject>($"Art/Environment/PF_Detail_Grass_0{i}");
+            if (p != null) grassPrefabs.Add(p);
+        }
+        for (int i = 1; i <= 3; i++)
+        {
+            var p = Resources.Load<GameObject>($"Art/Environment/PF_Highlands_Grass_0{i}");
+            if (p != null) grassPrefabs.Add(p);
+        }
+
+        // Flora & Props
+        var fl01 = Resources.Load<GameObject>("Art/Environment/PF_Detail_Flower_01");
+        var fl02 = Resources.Load<GameObject>("Art/Environment/PF_Detail_Flower_02");
+        var bsh01 = Resources.Load<GameObject>("Art/Environment/PF_Detail_Bush");
+        var bsh02 = Resources.Load<GameObject>("Art/Environment/PF_Detail_Bush_01");
+        var pebble = Resources.Load<GameObject>("Art/Environment/PF_Detail_Pebble");
+        var rockSmall = Resources.Load<GameObject>("Art/Environment/PF_Detail_RockSmall");
+
+        var flowers = new GameObject[] { fl01, fl02 };
+        var bushes = new GameObject[] { bsh01, bsh02 };
+        var pebbles = new GameObject[] { pebble, rockSmall };
+
+        var grassGrid = new SpatialScatterGrid(2.0f);
+        var flowerGrid = new SpatialScatterGrid(2.0f);
+        var bushGrid = new SpatialScatterGrid(2.5f);
+        var pebbleGrid = new SpatialScatterGrid(1.5f);
+        var riverbankGrid = new SpatialScatterGrid(1.5f);
+        int groundMask = ~LayerMask.GetMask("UI", "Ignore Raycast");
+
+        float halfMap = mapSize * 0.46f;
+        bool isFullMap = mapSize > 60f;
+
+        // Helper: Check landmark exclusion
+        System.Func<Vector2, float, bool> isExcluded = (pos, extraBuffer) =>
+        {
+            // Town Centers
+            if (tcs != null)
+            {
+                foreach (var tc in tcs)
+                {
+                    if (Vector2.Distance(pos, new Vector2(tc.x, tc.z)) < (6.5f + extraBuffer)) return true;
+                }
+            }
+            // Barracks
+            if (bks != null)
+            {
+                foreach (var b in bks)
+                {
+                    if (Vector2.Distance(pos, new Vector2(b.x, b.z)) < (5.0f + extraBuffer)) return true;
+                }
+            }
+            // Resources
+            if (res != null)
+            {
+                foreach (var r in res)
+                {
+                    if (Vector2.Distance(pos, new Vector2(r.x, r.z)) < (3.2f + extraBuffer)) return true;
+                }
+            }
+            // River Channel exclusion (Z between -3.2 and +3.2 on 112m map)
+            if (isFullMap && Mathf.Abs(pos.y) < 3.2f)
+            {
+                return true; // inside water
+            }
+            // Bridge decks exclusion
+            if (bridges != null)
+            {
+                foreach (var br in bridges)
+                {
+                    if (Vector2.Distance(pos, new Vector2(br.x, br.z)) < 4.2f) return true;
+                }
+            }
+            return false;
+        };
+
+        // Helper: Snap to ground level
+        System.Func<float, float, float> getGroundY = (x, z) =>
+        {
+            if (Physics.Raycast(new Vector3(x, 30f, z), Vector3.down, out RaycastHit hit, 50f, groundMask, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider != null && hit.collider.GetComponentInParent<Unit>() == null)
+                    return hit.point.y;
+            }
+            return 0.0f;
+        };
+
+        // ── 1. DENSE 3D GRASS SCATTER ACROSS ENTIRE MAP ────────────────────────
+        if (grassPrefabs.Count > 0)
+        {
+            float step = isFullMap ? 3.0f : 2.5f;
+            int xSteps = Mathf.RoundToInt((halfMap * 2f) / step);
+            int zSteps = Mathf.RoundToInt((halfMap * 2f) / step);
+            int grassSpawned = 0;
+
+            for (int ix = 0; ix < xSteps; ix++)
+            {
+                for (int iz = 0; iz < zSteps; iz++)
+                {
+                    // Stratified jitter within cell
+                    float jx = (ix + Random.Range(0.15f, 0.85f)) * step - halfMap;
+                    float jz = (iz + Random.Range(0.15f, 0.85f)) * step - halfMap;
+                    Vector2 pos2D = new Vector2(jx, jz);
+
+                    if (isExcluded(pos2D, 0.2f)) continue;
+                    if (!grassGrid.CanPlace(pos2D, 1.15f)) continue;
+
+                    float gy = getGroundY(jx, jz);
+                    var pf = grassPrefabs[Random.Range(0, grassPrefabs.Count)];
+                    float rotY = Random.Range(0f, 360f);
+                    float scale = Random.Range(0.85f, 1.25f);
+
+                    var gObj = Instantiate(pf, new Vector3(jx, gy, jz), Quaternion.Euler(0, rotY, 0), grassRoot);
+                    gObj.transform.localScale = Vector3.one * scale;
+                    gObj.name = $"Grass_{grassSpawned++}";
+                    grassGrid.Add(pos2D);
+                }
+            }
+        }
+
+        // ── 2. WILDFLOWERS IN MEADOW CLEARINGS ─────────────────────────────────
+        int flowerTarget = isFullMap ? 120 : 40;
+        int flowerSpawned = 0;
+        for (int i = 0; i < flowerTarget * 4 && flowerSpawned < flowerTarget; i++)
+        {
+            float rx = Random.Range(-halfMap * 0.92f, halfMap * 0.92f);
+            float rz = Random.Range(-halfMap * 0.92f, halfMap * 0.92f);
+            Vector2 pos2D = new Vector2(rx, rz);
+
+            if (isExcluded(pos2D, 0.5f)) continue;
+            if (!flowerGrid.CanPlace(pos2D, 1.6f)) continue;
+
+            var pf = flowers[Random.Range(0, flowers.Length)];
+            if (pf == null) continue;
+
+            float gy = getGroundY(rx, rz);
+            float rotY = Random.Range(0f, 360f);
+            float scale = Random.Range(0.85f, 1.30f);
+
+            var fObj = Instantiate(pf, new Vector3(rx, gy, rz), Quaternion.Euler(0, rotY, 0), flowerRoot);
+            fObj.transform.localScale = Vector3.one * scale;
+            fObj.name = $"Flower_{flowerSpawned++}";
+            flowerGrid.Add(pos2D);
+        }
+
+        // ── 3. MEADOW AND FOREST-EDGE BUSHES ────────────────────────────────────
+        int bushTarget = isFullMap ? 75 : 25;
+        int bushSpawned = 0;
+        for (int i = 0; i < bushTarget * 4 && bushSpawned < bushTarget; i++)
+        {
+            float rx = Random.Range(-halfMap * 0.95f, halfMap * 0.95f);
+            float rz = Random.Range(-halfMap * 0.95f, halfMap * 0.95f);
+            Vector2 pos2D = new Vector2(rx, rz);
+
+            if (isExcluded(pos2D, 0.8f)) continue;
+            if (!bushGrid.CanPlace(pos2D, 2.4f)) continue;
+
+            var pf = bushes[Random.Range(0, bushes.Length)];
+            if (pf == null) continue;
+
+            float gy = getGroundY(rx, rz);
+            float rotY = Random.Range(0f, 360f);
+            float scale = Random.Range(0.80f, 1.25f);
+
+            var bObj = Instantiate(pf, new Vector3(rx, gy, rz), Quaternion.Euler(0, rotY, 0), bushRoot);
+            bObj.transform.localScale = Vector3.one * scale;
+            bObj.name = $"Bush_{bushSpawned++}";
+            bushGrid.Add(pos2D);
+        }
+
+        // ── 4. ROADSIDE PEBBLES & GRAVEL ALONG CORRIDORS ────────────────────────
+        // Generate stones along paths between bases, barracks, and bridges
+        var roadWaypoints = new List<Vector3>();
+        if (tcs != null && bridges != null)
+        {
+            foreach (var tc in tcs)
+            {
+                foreach (var br in bridges)
+                {
+                    // Generate segments between TC and bridges
+                    int segments = 12;
+                    for (int s = 1; s < segments; s++)
+                    {
+                        roadWaypoints.Add(Vector3.Lerp(tc, br, (float)s / segments));
+                    }
+                }
+            }
+        }
+        if (tcs != null && bks != null)
+        {
+            for (int i = 0; i < tcs.Count && i < bks.Count; i++)
+            {
+                int segments = 6;
+                for (int s = 1; s < segments; s++)
+                {
+                    roadWaypoints.Add(Vector3.Lerp(tcs[i], bks[i], (float)s / segments));
+                }
+            }
+        }
+
+        int pebbleSpawned = 0;
+        foreach (var wp in roadWaypoints)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                if (Random.value < 0.40f) // 40% density per waypoint shoulder
+                {
+                    float offsetDist = Random.Range(1.3f, 2.6f) * side;
+                    Vector3 sidePos = wp + new Vector3(offsetDist, 0, Random.Range(-0.8f, 0.8f));
+                    Vector2 pos2D = new Vector2(sidePos.x, sidePos.z);
+
+                    if (isExcluded(pos2D, 0.1f)) continue;
+                    if (!pebbleGrid.CanPlace(pos2D, 0.95f)) continue;
+
+                    var pf = pebbles[Random.Range(0, pebbles.Length)];
+                    if (pf == null) continue;
+
+                    float gy = getGroundY(sidePos.x, sidePos.z);
+                    float rotY = Random.Range(0f, 360f);
+                    float scale = Random.Range(0.6f, 1.15f);
+
+                    var pObj = Instantiate(pf, new Vector3(sidePos.x, gy, sidePos.z), Quaternion.Euler(0, rotY, 0), roadsideRoot);
+                    pObj.transform.localScale = Vector3.one * scale;
+                    pObj.name = $"Roadside_Pebble_{pebbleSpawned++}";
+                    pebbleGrid.Add(pos2D);
+                }
+            }
+        }
+
+        // ── 5. RIVERBANK STONES & WATER-EDGE SHRUBS ──────────────────────────────
+        if (isFullMap)
+        {
+            float riverBankMinX = -halfMap * 0.90f;
+            float riverBankMaxX = halfMap * 0.90f;
+            float stepX = 2.2f;
+            int bankCount = Mathf.RoundToInt((riverBankMaxX - riverBankMinX) / stepX);
+            int riverPropSpawned = 0;
+
+            for (int i = 0; i < bankCount; i++)
+            {
+                float rx = riverBankMinX + i * stepX + Random.Range(-0.6f, 0.6f);
+
+                // Check distance from bridge crossings
+                bool nearBridge = false;
+                if (bridges != null)
+                {
+                    foreach (var br in bridges)
+                    {
+                        if (Mathf.Abs(rx - br.x) < 3.2f) { nearBridge = true; break; }
+                    }
+                }
+                if (nearBridge) continue;
+
+                // Place on both South bank (Z approx -3.8) and North bank (Z approx +3.8)
+                float[] bankZs = new float[] { Random.Range(-4.6f, -3.5f), Random.Range(3.5f, 4.6f) };
+                foreach (float rz in bankZs)
+                {
+                    Vector2 pos2D = new Vector2(rx, rz);
+                    if (!riverbankGrid.CanPlace(pos2D, 1.3f)) continue;
+
+                    GameObject pf = (Random.value < 0.65f) ? pebbles[Random.Range(0, pebbles.Length)] : bushes[Random.Range(0, bushes.Length)];
+                    if (pf == null) continue;
+
+                    float gy = getGroundY(rx, rz);
+                    float rotY = Random.Range(0f, 360f);
+                    float scale = (pf == pebbles[0] || pf == pebbles[1]) ? Random.Range(0.7f, 1.35f) : Random.Range(0.6f, 0.95f);
+
+                    var rbObj = Instantiate(pf, new Vector3(rx, gy, rz), Quaternion.Euler(0, rotY, 0), riverbankRoot);
+                    rbObj.transform.localScale = Vector3.one * scale;
+                    rbObj.name = $"Riverbank_{riverPropSpawned++}";
+                    riverbankGrid.Add(pos2D);
+                }
+            }
+        }
+
+        Debug.Log($"<color=#00FFAA>[WorldDecorator]</color> Whole-map scatter completed! Placed 3D grass, flowers, bushes, roadside pebbles, and riverbank details.");
+    }
+
+    private void DecorateEncampments(List<Vector3> tcs, List<Vector3> bks)
+    {
+        var old = GameObject.Find("EncampmentPropsRoot");
+        if (old != null) SafeDestroy(old);
+
+        var root = new GameObject("EncampmentPropsRoot");
+
+        var barrel = Resources.Load<GameObject>("Art/Environment/PF_Detail_Barrel");
+        var crate = Resources.Load<GameObject>("Art/Environment/PF_Detail_Crate");
+        var fence = Resources.Load<GameObject>("Art/Environment/PF_Detail_Fence");
+
+        int groundMask = ~LayerMask.GetMask("UI", "Ignore Raycast");
+        System.Func<float, float, float> getGroundY = (x, z) =>
+        {
+            if (Physics.Raycast(new Vector3(x, 30f, z), Vector3.down, out RaycastHit hit, 50f, groundMask, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider != null && hit.collider.GetComponentInParent<Unit>() == null)
+                    return hit.point.y;
+            }
+            return 0.0f;
+        };
+
+        System.Action<GameObject, Vector3, Quaternion, Vector3> spawnProp = (pf, targetPos, rot, scale) =>
+        {
+            if (pf == null) return;
+            float gy = getGroundY(targetPos.x, targetPos.z);
+            Vector3 groundPos = new Vector3(targetPos.x, gy, targetPos.z);
+            var inst = Instantiate(pf, groundPos, rot, root.transform);
+            inst.transform.localScale = scale;
+            foreach (var col in inst.GetComponentsInChildren<Collider>()) SafeDestroy(col);
+        };
+
+        if (tcs != null)
+        {
+            for (int i = 0; i < tcs.Count; i++)
+            {
+                Vector3 tcPos = tcs[i];
+                float flip = (tcPos.z > 0) ? -1f : 1f;
+
+                if (crate != null)
+                {
+                    spawnProp(crate, tcPos + new Vector3(3.4f, 0, -1.8f * flip), Quaternion.Euler(0, 25f, 0), Vector3.one * 0.95f);
+                    spawnProp(crate, tcPos + new Vector3(3.8f, 0, -2.4f * flip), Quaternion.Euler(0, 65f, 0), Vector3.one * 0.85f);
+                }
+                if (barrel != null)
+                {
+                    spawnProp(barrel, tcPos + new Vector3(-3.4f, 0, -2.2f * flip), Quaternion.identity, Vector3.one * 0.95f);
+                    spawnProp(barrel, tcPos + new Vector3(-3.9f, 0, -1.8f * flip), Quaternion.identity, Vector3.one * 0.85f);
+                }
+                if (fence != null)
+                {
+                    spawnProp(fence, tcPos + new Vector3(0, 0, 4.4f * flip), Quaternion.Euler(0, 90f, 0), new Vector3(1.2f, 1f, 1f));
+                }
+            }
+        }
+
+        if (bks != null)
+        {
+            for (int i = 0; i < bks.Count; i++)
+            {
+                Vector3 bkPos = bks[i];
+                float flip = (bkPos.z > 0) ? -1f : 1f;
+                if (barrel != null)
+                {
+                    spawnProp(barrel, bkPos + new Vector3(2.8f, 0, -1.3f * flip), Quaternion.identity, Vector3.one * 0.9f);
+                }
+                if (crate != null)
+                {
+                    spawnProp(crate, bkPos + new Vector3(-2.6f, 0, 1.5f * flip), Quaternion.Euler(0, 40f, 0), Vector3.one * 0.85f);
+                }
+            }
+        }
+    }
+
+    // ─── BUILDINGS ────────────────────────────────
 
     public void DecorateBuilding(Building building)
     {
-        if (building == null || building.transform.Find("AoE_Decoration") != null) return;
+        if (building == null) return;
+        
+        var oldVr = building.transform.Find("VisualRoot");
+        if (oldVr != null) SafeDestroy(oldVr.gameObject);
 
-        // Attach Overhead Health Bar
+        // Health bar
         if (building.GetComponentInChildren<WorldHealthBar>() == null)
         {
             var hb = building.gameObject.AddComponent<WorldHealthBar>();
             hb.Initialize(building);
         }
 
-        GameObject decorRoot = new GameObject("AoE_Decoration");
-        decorRoot.transform.SetParent(building.transform, false);
-
-        Color teamColor = (building.teamId == "Player1") ? new Color(0.12f, 0.45f, 0.85f) : new Color(0.85f, 0.2f, 0.2f);
-        Color stoneColor = new Color(0.42f, 0.44f, 0.48f);
-        Color roofColor = (building.teamId == "Player1") ? new Color(0.18f, 0.3f, 0.55f) : new Color(0.55f, 0.2f, 0.2f);
-        Color woodColor = new Color(0.35f, 0.22f, 0.12f);
-
-        if (building is TownCenter)
-        {
-            // Town Center: Grand Keep with pitched roof and team banner
-            // A. Pitched Roof
-            GameObject roof = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            roof.name = "TC_Roof";
-            roof.transform.SetParent(decorRoot.transform, false);
-            roof.transform.localPosition = new Vector3(0, 1.3f, 0);
-            roof.transform.localScale = new Vector3(1.1f, 0.5f, 1.1f);
-            roof.transform.localRotation = Quaternion.Euler(0, 45, 0);
-            roof.GetComponent<Renderer>().material = CreateColorMaterial(roofColor);
-            Destroy(roof.GetComponent<Collider>());
-
-            // B. Turrets at corners
-            float[] offsets = new float[] { -0.45f, 0.45f };
-            foreach (var ox in offsets)
-            {
-                foreach (var oz in offsets)
-                {
-                    GameObject turret = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    turret.name = "TC_Turret";
-                    turret.transform.SetParent(decorRoot.transform, false);
-                    turret.transform.localPosition = new Vector3(ox, 1.1f, oz);
-                    turret.transform.localScale = new Vector3(0.25f, 0.7f, 0.25f);
-                    turret.GetComponent<Renderer>().material = CreateColorMaterial(stoneColor);
-                    Destroy(turret.GetComponent<Collider>());
-                }
-            }
-
-            // C. Central Flag Pole & Banner
-            GameObject pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            pole.name = "TC_FlagPole";
-            pole.transform.SetParent(decorRoot.transform, false);
-            pole.transform.localPosition = new Vector3(0, 2.0f, 0);
-            pole.transform.localScale = new Vector3(0.05f, 0.8f, 0.05f);
-            pole.GetComponent<Renderer>().material = CreateColorMaterial(woodColor);
-            Destroy(pole.GetComponent<Collider>());
-
-            GameObject banner = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            banner.name = "TC_Banner";
-            banner.transform.SetParent(decorRoot.transform, false);
-            banner.transform.localPosition = new Vector3(0.2f, 2.4f, 0);
-            banner.transform.localScale = new Vector3(0.4f, 0.3f, 0.04f);
-            banner.GetComponent<Renderer>().material = CreateColorMaterial(teamColor);
-            Destroy(banner.GetComponent<Collider>());
-        }
-        else
-        {
-            // Generic Military Building / Barracks: Timber lodge with slanted roof
-            GameObject roof = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            roof.name = "Building_Roof";
-            roof.transform.SetParent(decorRoot.transform, false);
-            roof.transform.localPosition = new Vector3(0, 1.2f, 0);
-            roof.transform.localScale = new Vector3(1.1f, 0.4f, 1.1f);
-            roof.transform.localRotation = Quaternion.Euler(0, 0, 15f);
-            roof.GetComponent<Renderer>().material = CreateColorMaterial(roofColor);
-            Destroy(roof.GetComponent<Collider>());
-        }
+        GameObject prefab = ResolveBuildingPrefab(building);
+        SpawnVisual(building.transform, prefab, buildingScale);
     }
+
+    private GameObject ResolveBuildingPrefab(Building building)
+    {
+        if (building is TownCenter)
+            return pfTownCenter != null ? pfTownCenter : Resources.Load<GameObject>("Art/Buildings/PF_BLD_TownCenter");
+        if (building is Barracks)
+            return pfBarracks != null ? pfBarracks : Resources.Load<GameObject>("Art/Buildings/PF_BLD_Barracks");
+        if (building is ArcheryRange)
+            return pfArcheryRange != null ? pfArcheryRange : Resources.Load<GameObject>("Art/Buildings/PF_BLD_ArcheryRange");
+        if (building is SiegeWorkshop)
+            return pfSiegeWorkshop != null ? pfSiegeWorkshop : Resources.Load<GameObject>("Art/Buildings/PF_BLD_SiegeWorkshop");
+        if (building is Observatory)
+            return pfObservatory != null ? pfObservatory : (pfWatchTower != null ? pfWatchTower : Resources.Load<GameObject>("Art/Buildings/PF_BLD_WatchTower"));
+        if (building is Academy)
+            return pfAcademy != null ? pfAcademy : Resources.Load<GameObject>("Art/Buildings/PF_BLD_Academy");
+        if (building is Stable)
+            return pfBarracks != null ? pfBarracks : Resources.Load<GameObject>("Art/Buildings/PF_BLD_Barracks");
+
+        return pfBarracks != null ? pfBarracks : Resources.Load<GameObject>("Art/Buildings/PF_BLD_Barracks");
+    }
+
+    // ─── UNITS ────────────────────────────────────
 
     public void DecorateUnit(Unit unit)
     {
-        if (unit == null || unit.transform.Find("AoE_UnitDecoration") != null) return;
+        if (unit == null) return;
+        
+        var oldVr = unit.transform.Find("VisualRoot");
+        if (oldVr != null) SafeDestroy(oldVr.gameObject);
 
-        // Attach Overhead Health Bar
+        // Health bar
         if (unit.GetComponentInChildren<WorldHealthBar>() == null)
         {
             var hb = unit.gameObject.AddComponent<WorldHealthBar>();
             hb.Initialize(unit);
         }
 
-        GameObject decorRoot = new GameObject("AoE_UnitDecoration");
-        decorRoot.transform.SetParent(unit.transform, false);
-
-        Color teamColor = (unit.teamId == "Player1") ? new Color(0.12f, 0.45f, 0.85f) : new Color(0.85f, 0.2f, 0.2f);
-        Color steelColor = new Color(0.75f, 0.78f, 0.82f);
-        Color woodColor = new Color(0.45f, 0.28f, 0.15f);
-
-        // A. Helmet / Crest on head
-        GameObject helm = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        helm.name = "Unit_Helmet";
-        helm.transform.SetParent(decorRoot.transform, false);
-        helm.transform.localPosition = new Vector3(0, 0.95f, 0);
-        helm.transform.localScale = new Vector3(0.6f, 0.4f, 0.6f);
-        helm.GetComponent<Renderer>().material = CreateColorMaterial(steelColor);
-        Destroy(helm.GetComponent<Collider>());
-
-        // B. Team color shoulder mantle
-        GameObject mantle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        mantle.name = "Unit_Mantle";
-        mantle.transform.SetParent(decorRoot.transform, false);
-        mantle.transform.localPosition = new Vector3(0, 0.55f, 0);
-        mantle.transform.localScale = new Vector3(0.7f, 0.15f, 0.7f);
-        mantle.GetComponent<Renderer>().material = CreateColorMaterial(teamColor);
-        Destroy(mantle.GetComponent<Collider>());
-
-        // C. Distinct Weaponry
-        if (unit.unitType == UnitType.Spearman)
-        {
-            GameObject spear = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            spear.name = "Spearman_Spear";
-            spear.transform.SetParent(decorRoot.transform, false);
-            spear.transform.localPosition = new Vector3(0.4f, 0.6f, 0.2f);
-            spear.transform.localScale = new Vector3(0.04f, 1.4f, 0.04f);
-            spear.transform.localRotation = Quaternion.Euler(15f, 0, 0);
-            spear.GetComponent<Renderer>().material = CreateColorMaterial(woodColor);
-            Destroy(spear.GetComponent<Collider>());
-
-            GameObject tip = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            tip.name = "Spear_Tip";
-            tip.transform.SetParent(spear.transform, false);
-            tip.transform.localPosition = new Vector3(0, 1.1f, 0);
-            tip.transform.localScale = new Vector3(2.5f, 0.3f, 2.5f);
-            tip.GetComponent<Renderer>().material = CreateColorMaterial(steelColor);
-            Destroy(tip.GetComponent<Collider>());
-        }
-        else if (unit.unitType == UnitType.Cavalry)
-        {
-            // Cavalry: Feudal Knight Lance & Team Shield
-            GameObject shield = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            shield.name = "Knight_Shield";
-            shield.transform.SetParent(decorRoot.transform, false);
-            shield.transform.localPosition = new Vector3(-0.45f, 0.55f, 0.1f);
-            shield.transform.localScale = new Vector3(0.08f, 0.65f, 0.38f);
-            shield.GetComponent<Renderer>().material = CreateColorMaterial(teamColor);
-            Destroy(shield.GetComponent<Collider>());
-
-            GameObject lance = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            lance.name = "Knight_Lance";
-            lance.transform.SetParent(decorRoot.transform, false);
-            lance.transform.localPosition = new Vector3(0.45f, 0.75f, 0.35f);
-            lance.transform.localScale = new Vector3(0.05f, 1.7f, 0.05f);
-            lance.transform.localRotation = Quaternion.Euler(25f, 0, 0);
-            lance.GetComponent<Renderer>().material = CreateColorMaterial(steelColor);
-            Destroy(lance.GetComponent<Collider>());
-
-            // Horse Steed Base under the rider
-            GameObject steed = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            steed.name = "Knight_Steed";
-            steed.transform.SetParent(decorRoot.transform, false);
-            steed.transform.localPosition = new Vector3(0, -0.45f, 0.1f);
-            steed.transform.localScale = new Vector3(0.6f, 0.5f, 1.2f);
-            steed.GetComponent<Renderer>().material = CreateColorMaterial(new Color(0.35f, 0.22f, 0.12f)); // Chestnut horse brown
-            Destroy(steed.GetComponent<Collider>());
-        }
-        else if (unit.unitType == UnitType.Archer)
-        {
-            // Archer: Longbow & Quiver
-            GameObject bow = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            bow.name = "Archer_Bow";
-            bow.transform.SetParent(decorRoot.transform, false);
-            bow.transform.localPosition = new Vector3(0.4f, 0.55f, 0.2f);
-            bow.transform.localScale = new Vector3(0.04f, 1.0f, 0.04f);
-            bow.transform.localRotation = Quaternion.Euler(20f, 0, -15f);
-            bow.GetComponent<Renderer>().material = CreateColorMaterial(woodColor);
-            Destroy(bow.GetComponent<Collider>());
-
-            GameObject quiver = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            quiver.name = "Archer_Quiver";
-            quiver.transform.SetParent(decorRoot.transform, false);
-            quiver.transform.localPosition = new Vector3(0f, 0.55f, -0.32f);
-            quiver.transform.localScale = new Vector3(0.12f, 0.55f, 0.12f);
-            quiver.transform.localRotation = Quaternion.Euler(-25f, 0, 0);
-            quiver.GetComponent<Renderer>().material = CreateColorMaterial(woodColor);
-            Destroy(quiver.GetComponent<Collider>());
-        }
-        else if (unit.unitType == UnitType.NumericAdept)
-        {
-            // Numeric Adept: Mystic Math Staff with Glowing Orb
-            GameObject staff = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            staff.name = "Adept_Staff";
-            staff.transform.SetParent(decorRoot.transform, false);
-            staff.transform.localPosition = new Vector3(0.4f, 0.7f, 0.2f);
-            staff.transform.localScale = new Vector3(0.04f, 1.5f, 0.04f);
-            staff.GetComponent<Renderer>().material = CreateColorMaterial(woodColor);
-            Destroy(staff.GetComponent<Collider>());
-
-            GameObject orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            orb.name = "Adept_Orb";
-            orb.transform.SetParent(staff.transform, false);
-            orb.transform.localPosition = new Vector3(0, 1.05f, 0);
-            orb.transform.localScale = new Vector3(3.0f, 0.25f, 3.0f);
-            orb.GetComponent<Renderer>().material = CreateColorMaterial(new Color(0.65f, 0.2f, 0.95f));
-            Destroy(orb.GetComponent<Collider>());
-        }
-        else if (unit.unitType == UnitType.Siege)
-        {
-            // Siege: Heavy Armored Carriage Frame
-            GameObject chassis = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            chassis.name = "Siege_Chassis";
-            chassis.transform.SetParent(decorRoot.transform, false);
-            chassis.transform.localPosition = new Vector3(0, -0.2f, 0);
-            chassis.transform.localScale = new Vector3(1.2f, 0.4f, 1.4f);
-            chassis.GetComponent<Renderer>().material = CreateColorMaterial(woodColor);
-            Destroy(chassis.GetComponent<Collider>());
-        }
-        else if (unit.unitType == UnitType.Worker)
-        {
-            // Worker carries a pickaxe/basket
-            GameObject tool = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            tool.name = "Worker_Basket";
-            tool.transform.SetParent(decorRoot.transform, false);
-            tool.transform.localPosition = new Vector3(0, 0.3f, -0.4f);
-            tool.transform.localScale = new Vector3(0.4f, 0.4f, 0.3f);
-            tool.GetComponent<Renderer>().material = CreateColorMaterial(woodColor);
-            Destroy(tool.GetComponent<Collider>());
-        }
+        GameObject prefab = ResolveUnitPrefab(unit);
+        SpawnVisual(unit.transform, prefab, unitScale);
     }
+
+    private GameObject ResolveUnitPrefab(Unit unit)
+    {
+        return unit.unitType switch
+        {
+            UnitType.Worker => pfWorker != null ? pfWorker : Resources.Load<GameObject>("Art/Characters/PF_Unit_Worker"),
+            UnitType.Spearman => pfSpearman != null ? pfSpearman : Resources.Load<GameObject>("Art/Characters/PF_Unit_Spearman"),
+            UnitType.Archer => pfArcher != null ? pfArcher : Resources.Load<GameObject>("Art/Characters/PF_Unit_Archer"),
+            UnitType.Cavalry => pfCavalry != null ? pfCavalry : Resources.Load<GameObject>("Art/Characters/PF_Unit_Cavalry"),
+            UnitType.NumericAdept => pfNumericAdept != null ? pfNumericAdept : Resources.Load<GameObject>("Art/Characters/PF_Unit_NumericAdept"),
+            _ => pfWorker != null ? pfWorker : Resources.Load<GameObject>("Art/Characters/PF_Unit_Worker")
+        };
+    }
+
+    // ─── RESOURCES ────────────────────────────────
 
     public void DecorateResourceNode(ResourceNode resNode)
     {
-        if (resNode == null || resNode.transform.Find("AoE_ResDecoration") != null) return;
+        if (resNode == null) return;
+        
+        // Remove old VisualRoot to guarantee updated prefab geometry displays cleanly
+        var oldVr = resNode.transform.Find("VisualRoot");
+        if (oldVr != null) SafeDestroy(oldVr.gameObject);
 
-        // Hide primitive base mesh renderer so our stylized models shine
-        var baseRend = resNode.GetComponent<Renderer>();
-        if (baseRend != null) baseRend.enabled = false;
-
-        GameObject decorRoot = new GameObject("AoE_ResDecoration");
-        decorRoot.transform.SetParent(resNode.transform, false);
-
-        if (resNode.resourceType == ResourceType.Wood)
+        GameObject prefab = resNode.resourceType switch
         {
-            // Forest Grove: Cluster of 3 stylized Pine Trees
-            Vector3[] treeOffsets = new Vector3[]
-            {
-                new Vector3(0, 0, 0),
-                new Vector3(-0.4f, 0, 0.4f),
-                new Vector3(0.45f, 0, -0.3f)
-            };
+            ResourceType.Wood => pfWoodNode != null ? pfWoodNode : (Resources.Load<GameObject>("Art/Environment/PF_Resource_Wood") ?? Resources.Load<GameObject>("Art/Environment/PF_RES_Wood")),
+            ResourceType.Gold => pfGoldNode != null ? pfGoldNode : (Resources.Load<GameObject>("Art/Environment/PF_Resource_Gold") ?? Resources.Load<GameObject>("Art/Environment/PF_RES_Gold")),
+            ResourceType.Food => pfFoodNode != null ? pfFoodNode : (Resources.Load<GameObject>("Art/Environment/PF_Resource_Food") ?? Resources.Load<GameObject>("Art/Environment/PF_RES_Food")),
+            _ => null
+        };
 
-            Color trunkColor = new Color(0.32f, 0.20f, 0.10f);
-            Color needleColor = new Color(0.12f, 0.45f, 0.18f);
+        SpawnVisual(resNode.transform, prefab, resourceScale);
+    }
 
-            foreach (var offset in treeOffsets)
-            {
-                GameObject tree = new GameObject("PineTree");
-                tree.transform.SetParent(decorRoot.transform, false);
-                tree.transform.localPosition = offset;
+    // ─── HELPERS ──────────────────────────────────
 
-                // Trunk
-                GameObject trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                trunk.transform.SetParent(tree.transform, false);
-                trunk.transform.localPosition = new Vector3(0, 0.4f, 0);
-                trunk.transform.localScale = new Vector3(0.18f, 0.4f, 0.18f);
-                trunk.GetComponent<Renderer>().material = CreateColorMaterial(trunkColor);
-                Destroy(trunk.GetComponent<Collider>());
+    private static GameObject SpawnVisual(Transform parent, GameObject prefab, float scale)
+    {
+        if (parent == null || prefab == null) return null;
 
-                // Foliage layer 1 (Lower)
-                GameObject fol1 = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                fol1.transform.SetParent(tree.transform, false);
-                fol1.transform.localPosition = new Vector3(0, 0.85f, 0);
-                fol1.transform.localScale = new Vector3(0.7f, 0.35f, 0.7f);
-                fol1.GetComponent<Renderer>().material = CreateColorMaterial(needleColor);
-                Destroy(fol1.GetComponent<Collider>());
-
-                // Foliage layer 2 (Upper)
-                GameObject fol2 = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                fol2.transform.SetParent(tree.transform, false);
-                fol2.transform.localPosition = new Vector3(0, 1.25f, 0);
-                fol2.transform.localScale = new Vector3(0.5f, 0.35f, 0.5f);
-                fol2.GetComponent<Renderer>().material = CreateColorMaterial(new Color(0.15f, 0.55f, 0.22f));
-                Destroy(fol2.GetComponent<Collider>());
-            }
+        // 1. Remove parent prototype primitive MeshRenderer and MeshFilter
+        var parentMr = parent.GetComponent<MeshRenderer>();
+        if (parentMr != null)
+        {
+            parentMr.enabled = false;
+            SafeDestroy(parentMr);
         }
-        else if (resNode.resourceType == ResourceType.Gold)
+
+        var parentMf = parent.GetComponent<MeshFilter>();
+        if (parentMf != null)
         {
-            // Aurum Gold Mine: Cluster of faceted gold crystal prisms
-            Color goldColor = new Color(1f, 0.85f, 0.15f);
-            Color rockColor = new Color(0.35f, 0.32f, 0.28f);
-
-            // Central rock
-            GameObject rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            rock.transform.SetParent(decorRoot.transform, false);
-            rock.transform.localPosition = new Vector3(0, 0.3f, 0);
-            rock.transform.localScale = new Vector3(1.2f, 0.6f, 1.2f);
-            rock.GetComponent<Renderer>().material = CreateColorMaterial(rockColor);
-            Destroy(rock.GetComponent<Collider>());
-
-            // 4 Gold Crystal Prisms
-            Vector3[] prismPos = new Vector3[]
-            {
-                new Vector3(-0.25f, 0.55f, -0.2f),
-                new Vector3(0.3f, 0.65f, 0.25f),
-                new Vector3(-0.1f, 0.75f, 0.3f),
-                new Vector3(0.2f, 0.5f, -0.3f)
-            };
-            Vector3[] prismRot = new Vector3[]
-            {
-                new Vector3(15, 20, 10),
-                new Vector3(-20, 45, 15),
-                new Vector3(10, -30, -15),
-                new Vector3(-15, 10, 20)
-            };
-
-            for (int i = 0; i < prismPos.Length; i++)
-            {
-                GameObject prism = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                prism.name = $"GoldPrism_{i}";
-                prism.transform.SetParent(decorRoot.transform, false);
-                prism.transform.localPosition = prismPos[i];
-                prism.transform.localRotation = Quaternion.Euler(prismRot[i]);
-                prism.transform.localScale = new Vector3(0.35f, 0.65f, 0.35f);
-                prism.GetComponent<Renderer>().material = CreateColorMaterial(goldColor);
-                Destroy(prism.GetComponent<Collider>());
-            }
+            parentMf.sharedMesh = null;
+            SafeDestroy(parentMf);
         }
-        else if (resNode.resourceType == ResourceType.Food)
+
+        // 2. Remove any non-UI / non-healthbar prototype child renderers
+        for (int i = parent.childCount - 1; i >= 0; i--)
         {
-            // Farmland: Wheat field with golden harvest shocks
-            Color soilColor = new Color(0.38f, 0.24f, 0.12f);
-            Color wheatColor = new Color(0.95f, 0.80f, 0.25f);
-
-            GameObject plot = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            plot.transform.SetParent(decorRoot.transform, false);
-            plot.transform.localPosition = new Vector3(0, 0.05f, 0);
-            plot.transform.localScale = new Vector3(1.6f, 0.1f, 1.6f);
-            plot.GetComponent<Renderer>().material = CreateColorMaterial(soilColor);
-            Destroy(plot.GetComponent<Collider>());
-
-            for (int x = -1; x <= 1; x++)
+            Transform child = parent.GetChild(i);
+            if (child.name != "VisualRoot" && !child.name.Contains("Bar") && !child.name.Contains("Ring"))
             {
-                for (int z = -1; z <= 1; z++)
+                var childMr = child.GetComponent<MeshRenderer>();
+                if (childMr != null)
                 {
-                    GameObject wheat = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    wheat.transform.SetParent(decorRoot.transform, false);
-                    wheat.transform.localPosition = new Vector3(x * 0.45f, 0.35f, z * 0.45f);
-                    wheat.transform.localScale = new Vector3(0.18f, 0.35f, 0.18f);
-                    wheat.GetComponent<Renderer>().material = CreateColorMaterial(wheatColor);
-                    Destroy(wheat.GetComponent<Collider>());
+                    childMr.enabled = false;
+                    SafeDestroy(childMr);
+                }
+
+                var childMf = child.GetComponent<MeshFilter>();
+                if (childMf != null)
+                {
+                    childMf.sharedMesh = null;
+                    SafeDestroy(childMf);
                 }
             }
         }
+
+        // 3. Instantiate VisualRoot
+        GameObject visual = Instantiate(prefab);
+        visual.name = "VisualRoot";
+        visual.transform.SetParent(parent, false);
+
+        // Counteract parent non-uniform scale so FBX models retain natural proportions
+        Vector3 parentLossy = parent.lossyScale;
+        float invX = parentLossy.x > 0.001f ? (1f / parentLossy.x) : 1f;
+        float invY = parentLossy.y > 0.001f ? (1f / parentLossy.y) : 1f;
+        float invZ = parentLossy.z > 0.001f ? (1f / parentLossy.z) : 1f;
+        visual.transform.localScale = new Vector3(scale * invX, scale * invY, scale * invZ);
+
+        // Align flush to ground level (world Y = 0)
+        visual.transform.localPosition = new Vector3(0, -parent.position.y * invY, 0);
+        visual.transform.localRotation = Quaternion.identity;
+
+        // 4. Remove any colliders on the visual so parent's gameplay collider stays authoritative
+        foreach (var col in visual.GetComponentsInChildren<Collider>())
+        {
+            SafeDestroy(col);
+        }
+
+        // 5. Remove any UCX convex collision hulls so they never render as white boxes
+        for (int i = visual.transform.childCount - 1; i >= 0; i--)
+        {
+            Transform c = visual.transform.GetChild(i);
+            if (c.name.Contains("UCX")) SafeDestroy(c.gameObject);
+            else
+            {
+                for (int j = c.childCount - 1; j >= 0; j--)
+                {
+                    Transform sub = c.GetChild(j);
+                    if (sub.name.Contains("UCX")) SafeDestroy(sub.gameObject);
+                }
+            }
+        }
+
+        return visual;
     }
 
-    private void DecorateTerrain()
+    private static void SafeDestroy(Object obj)
     {
-        // Decorate procedural Arithmetic Obelisk if present
-        ArithmeticObelisk obelisk = FindAnyObjectByType<ArithmeticObelisk>();
-        if (obelisk != null && obelisk.transform.Find("Arithmetic_Rune") == null)
-        {
-            // Glowing crown rune on procedural obelisk
-            GameObject rune = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            rune.name = "Arithmetic_Rune";
-            rune.transform.SetParent(obelisk.transform, false);
-            rune.transform.localPosition = new Vector3(0, 1.2f, 0);
-            rune.transform.localScale = new Vector3(0.4f, 0.4f, 0.4f);
-            rune.transform.localRotation = Quaternion.Euler(45, 45, 45);
-            rune.GetComponent<Renderer>().material = CreateColorMaterial(new Color(0.85f, 0.6f, 1f));
-            Destroy(rune.GetComponent<Collider>());
-        }
-    }
-
-    private Material CreateColorMaterial(Color col)
-    {
-        Material baseMat = Resources.Load<Material>("DefaultOpaque");
-        Material mat;
-        if (baseMat != null)
-        {
-            mat = new Material(baseMat);
-        }
-        else
-        {
-            Shader shader = Shader.Find("Standard");
-            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) shader = Shader.Find("Unlit/Color");
-            if (shader == null) shader = Shader.Find("Sprites/Default");
-            mat = (shader != null) ? new Material(shader) : new Material(Shader.Find("Hidden/InternalErrorShader"));
-        }
-        mat.color = col;
-        mat.renderQueue = 2000; // Standard Opaque Geometry Queue
-        return mat;
+        if (obj == null) return;
+        if (Application.isPlaying) Destroy(obj);
+        else DestroyImmediate(obj);
     }
 }

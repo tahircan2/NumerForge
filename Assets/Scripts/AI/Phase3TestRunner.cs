@@ -13,9 +13,14 @@ using UnityEngine;
 /// </summary>
 public class Phase3TestRunner : MonoBehaviour
 {
+    public bool runOnStart = false;
+
     private void Start()
     {
-        RunAllPhase3Tests();
+        if (runOnStart)
+        {
+            RunAllPhase3Tests();
+        }
     }
 
     public void RunAllPhase3Tests()

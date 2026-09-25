@@ -25,7 +25,9 @@ public class Barracks : Building
 
     protected override void SpawnUnit(UnitType type)
     {
-        Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.forward * 2.5f;
+        // P1-4: Use spiral spawn position to prevent unit stacking / physics jamming
+        Vector3 baseSpawn = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.forward * 2.5f;
+        Vector3 spawnPos = FindSpiralSpawnPosition(baseSpawn);
 
         GameObject capsule = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         capsule.name = $"{teamId}_{type}";
@@ -83,6 +85,6 @@ public class Barracks : Building
             WorldDecorator.Instance.DecorateUnit(unit);
         }
 
-        Debug.Log($"[Barracks] Trained {type} (HP:{unit.maxHealth}, ATK:{unit.attackDamage}, Counter:{unit.counterType}, Val:{unit.unitValue}) for {teamId}");
+        Debug.Log($"[Barracks] Trained {type} (HP:{unit.maxHealth}, ATK:{unit.attackDamage}, Counter:{unit.counterType}, Val:{unit.unitValue}) for {teamId} at {spawnPos:F1}");
     }
 }

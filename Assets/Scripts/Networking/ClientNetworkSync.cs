@@ -31,8 +31,10 @@ public class ClientNetworkSync : MonoBehaviour
 
     private float lastPollTime = 0f;
     private float lastLobbyPollTime = 0f;
+    private float lastJoinAttemptTime = 0f;
     private bool isPolling = false;
     private bool isLobbyPolling = false;
+    private bool isJoining = false;
 
     // Cache of target positions, rotations and states for per-frame 60fps smooth movement interpolation
     private readonly Dictionary<string, Vector3> targetPositions = new Dictionary<string, Vector3>();
@@ -86,6 +88,13 @@ public class ClientNetworkSync : MonoBehaviour
 
         if (!isInGame)
         {
+            // Auto-retry Join every 1.5 seconds until successfully connected to Host
+            if (!isConnectedToHost && Time.time - lastJoinAttemptTime >= 1.5f && !isJoining)
+            {
+                lastJoinAttemptTime = Time.time;
+                SendJoinRequest();
+            }
+
             // Poll lobby status from host at 3Hz
             if (Time.time - lastLobbyPollTime >= 0.33f && !isLobbyPolling)
             {
@@ -113,6 +122,9 @@ public class ClientNetworkSync : MonoBehaviour
 
     private IEnumerator SendJoinRequestCoroutine()
     {
+        if (isJoining) yield break;
+        isJoining = true;
+
         string pId = (RTSNetworkManager.Instance != null && !string.IsNullOrEmpty(RTSNetworkManager.Instance.localPlayerId))
             ? RTSNetworkManager.Instance.localPlayerId
             : "Player2";
@@ -120,7 +132,7 @@ public class ClientNetworkSync : MonoBehaviour
 
         using (UnityWebRequest www = UnityWebRequest.Get(url))
         {
-            www.timeout = 3;
+            www.timeout = 2;
             yield return www.SendWebRequest();
 
             if (www.result == UnityWebRequest.Result.Success)
@@ -131,14 +143,15 @@ public class ClientNetworkSync : MonoBehaviour
                 if (RTSNetworkManager.Instance != null)
                 {
                     RTSNetworkManager.Instance.isClientConnected = true;
+                    RTSNetworkManager.Instance.NotifyLobbyStateChanged();
                 }
             }
             else
             {
                 isConnectedToHost = false;
-                Debug.LogWarning($"[ClientNetworkSync] ⚠️ Join request to {url} failed: {www.error}");
             }
         }
+        isJoining = false;
     }
 
     public void SendReadyStatus(bool isReady)
@@ -161,6 +174,11 @@ public class ClientNetworkSync : MonoBehaviour
             if (www.result == UnityWebRequest.Result.Success)
             {
                 Debug.Log($"[ClientNetworkSync] Sent Ready={isReady} to Host.");
+                if (RTSNetworkManager.Instance != null)
+                {
+                    RTSNetworkManager.Instance.isClientReady = isReady;
+                    RTSNetworkManager.Instance.NotifyLobbyStateChanged();
+                }
             }
         }
     }
@@ -188,6 +206,13 @@ public class ClientNetworkSync : MonoBehaviour
                     var status = JsonUtility.FromJson<LobbyStatusDto>(json);
                     if (status != null && RTSNetworkManager.Instance != null)
                     {
+                        // If host is listening but does not have client recorded as joined, re-register join automatically
+                        if (!status.client_connected && Time.time - lastJoinAttemptTime >= 1.5f && !isJoining)
+                        {
+                            lastJoinAttemptTime = Time.time;
+                            SendJoinRequest();
+                        }
+
                         RTSNetworkManager.Instance.UpdateLobbyStatusFromHost(status.host_ready, status.client_ready, status.client_connected, status.countdown, status.match_started);
 
                         if (!string.IsNullOrEmpty(status.map_preset) && Enum.TryParse(status.map_preset, out MapPresetId pId))
@@ -626,6 +651,9 @@ public class ClientNetworkSync : MonoBehaviour
         {
             WorldDecorator.Instance.DecorateBuilding(building);
         }
+
+        // P0-3 & Kök Neden #3: Stamp obstacle footprint on client A* grid
+        GridManager.Instance?.StampBuildingObstacle(building);
 
         Debug.Log($"[ClientNetworkSync] Spawned replicated building '{buildingName}' ({bType}, {teamId}) at {pos}");
     }

@@ -419,12 +419,22 @@ public class SelectionManager : MonoBehaviour
                     {
                         if (u is WorkerUnit worker)
                         {
+                            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                            {
+                                string myId = !string.IsNullOrEmpty(worker.unitId) ? worker.unitId : worker.name;
+                                NetworkedActionRequest.Instance.RequestHarvestObeliskAuthoritative(playerTeam, myId, obelisk.name);
+                            }
                             worker.CommandHarvestObelisk(obelisk);
                         }
                         else if (u != null)
                         {
                             Vector3 boundaryPoint = hit.collider.ClosestPoint(u.transform.position);
                             Vector3 stopPos = Vector3.MoveTowards(boundaryPoint, u.transform.position, 0.8f);
+                            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                            {
+                                string myId = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
+                                NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, myId, stopPos);
+                            }
                             u.MoveTo(stopPos);
                         }
                     }
@@ -460,6 +470,11 @@ public class SelectionManager : MonoBehaviour
                         {
                             if (targetBuilding is TownCenter && u is WorkerUnit worker && worker.carriedAmount > 0)
                             {
+                                if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                                {
+                                    string myId = !string.IsNullOrEmpty(worker.unitId) ? worker.unitId : worker.name;
+                                    NetworkedActionRequest.Instance.RequestDropOffAuthoritative(playerTeam, myId);
+                                }
                                 worker.CommandDropOff();
                             }
                             else
@@ -547,7 +562,11 @@ public class SelectionManager : MonoBehaviour
                 var u = selectedUnits[i];
                 if (u == null || u.IsDead) continue;
 
-                if (selectedUnits.Count > 1 && currentFormation != FormationType.None)
+                FormationType activeFormation = (selectedUnits.Count > 1 && currentFormation == FormationType.None)
+                    ? FormationType.Box // Default to Box if None, ensuring multiple units never share the exact same coordinate
+                    : currentFormation;
+
+                if (selectedUnits.Count > 1 && activeFormation != FormationType.None)
                 {
                     u.formationMoveSpeed = groupSpeed;
                 }
@@ -556,7 +575,7 @@ public class SelectionManager : MonoBehaviour
                     u.formationMoveSpeed = null;
                 }
 
-                Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, currentFormation, moveDir);
+                Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, activeFormation, moveDir);
                 Vector3 unitTargetPos = AdjustTargetForObstacles(targetPos + formationOffset);
 
                 if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)

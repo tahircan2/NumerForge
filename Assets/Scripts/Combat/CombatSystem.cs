@@ -49,6 +49,14 @@ public static class CombatSystem
         defender.isValueRevealed = true;
 
         defender.TakeDamage(netDamage);
+
+        // Forward damage to Host if we are a network Client
+        if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            string defId = !string.IsNullOrEmpty(defender.unitId) ? defender.unitId : defender.name;
+            NetworkedActionRequest.Instance.RequestDamageUnitAuthoritative(attacker.teamId, defId, netDamage);
+        }
+
         Debug.Log($"[Combat] ⚔️ {attacker.unitType} ({attacker.teamId}, V:{attacker.unitValue}) attacked {defender.unitType} ({defender.teamId}, V:{defender.unitValue}) for {netDamage} dmg (Counter: {counterMult:F2}x, ValueMult: {valueMult:F2}x, Target HP: {defender.currentHealth}/{defender.maxHealth})");
     }
 }

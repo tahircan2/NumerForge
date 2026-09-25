@@ -7,9 +7,14 @@ using UnityEngine;
 /// </summary>
 public class MapFairnessTestRunner : MonoBehaviour
 {
+    public bool runOnStart = false;
+
     private void Start()
     {
-        RunAllTests();
+        if (runOnStart)
+        {
+            RunAllTests();
+        }
     }
 
     [ContextMenu("Run Gate G4 Tests")]

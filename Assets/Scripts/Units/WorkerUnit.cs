@@ -31,6 +31,9 @@ public class WorkerUnit : Unit
     {
         if (IsDead) return;
 
+        UpdateCarryVisual();
+        UpdateAnimationState();
+
         // Freeze worker actions while in lobby before match starts
         if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame)
         {
@@ -38,7 +41,6 @@ public class WorkerUnit : Unit
         }
 
         ApplyCollisionAvoidance();
-        UpdateCarryVisual();
 
         // Construction has its own update path
         if (isConstructing)
@@ -61,24 +63,47 @@ public class WorkerUnit : Unit
         }
     }
 
+    protected override void UpdateAnimationState()
+    {
+        base.UpdateAnimationState();
+        if (unitAnimator != null)
+        {
+            bool isMoving = (currentPath != null && currentPathIndex < currentPath.Count);
+            bool isHarvestingOrBuilding = !isMoving && (state == UnitState.Gathering || isConstructing);
+            unitAnimator.SetBool("IsGathering", isHarvestingOrBuilding);
+        }
+    }
+
     private void UpdateCarryVisual()
     {
         if (carryVisualObj == null)
         {
-            carryVisualObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            carryVisualObj.name = "Worker_CarryBasket";
-            carryVisualObj.transform.SetParent(transform, false);
-            carryVisualObj.transform.localPosition = new Vector3(0, 1.1f, -0.4f);
-            carryVisualObj.transform.localScale = new Vector3(0.4f, 0.4f, 0.4f);
-
-            Renderer r = carryVisualObj.GetComponent<Renderer>();
-            if (r != null)
+            GameObject cratePrefab = Resources.Load<GameObject>("Art/Props/PF_PROP_Crate");
+            if (cratePrefab != null)
             {
-                Shader shader = Shader.Find("Standard");
-                if (shader == null) shader = Shader.Find("Sprites/Default");
-                Material mat = (shader != null) ? new Material(shader) : r.material;
-                mat.color = new Color(0.45f, 0.28f, 0.15f); // Brown leather sack
-                r.material = mat;
+                carryVisualObj = Instantiate(cratePrefab, transform);
+                carryVisualObj.name = "Worker_CarryBasket";
+                carryVisualObj.transform.localPosition = new Vector3(0, 0.75f, -0.3f);
+                carryVisualObj.transform.localRotation = Quaternion.Euler(0, 15f, 0);
+                carryVisualObj.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
+            }
+            else
+            {
+                carryVisualObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                carryVisualObj.name = "Worker_CarryBasket";
+                carryVisualObj.transform.SetParent(transform, false);
+                carryVisualObj.transform.localPosition = new Vector3(0, 1.1f, -0.4f);
+                carryVisualObj.transform.localScale = new Vector3(0.4f, 0.4f, 0.4f);
+
+                Renderer r = carryVisualObj.GetComponent<Renderer>();
+                if (r != null)
+                {
+                    Shader shader = Shader.Find("Standard");
+                    if (shader == null) shader = Shader.Find("Sprites/Default");
+                    Material mat = (shader != null) ? new Material(shader) : r.material;
+                    mat.color = new Color(0.45f, 0.28f, 0.15f); // Brown leather sack
+                    r.material = mat;
+                }
             }
 
             Collider c = carryVisualObj.GetComponent<Collider>();
@@ -163,7 +188,8 @@ public class WorkerUnit : Unit
         targetObelisk = null;
         isConstructing = true;
         state = UnitState.Moving;
-        MoveTo(worldPosition, changeState: true);
+        // Move to perimeter of construction site (not center) to avoid ghost collider jamming
+        MoveTo(GetPerimeterApproachPoint(worldPosition, new Vector3(2.5f, 0, 2.5f)), changeState: true);
 
         Debug.Log($"[WorkerUnit] {teamId} Worker heading to build {buildingType} at {worldPosition}");
         return true;
@@ -309,7 +335,48 @@ public class WorkerUnit : Unit
             WorldDecorator.Instance.DecorateBuilding(building);
         }
 
+        // ── P0-3 Fix: Immediately stamp this building's footprint into the navigation grid ──
+        if (GridManager.Instance != null)
+        {
+            GridManager.Instance.StampBuildingObstacle(building);
+        }
+
         Debug.Log($"[WorkerUnit] 🏗️ Building {type} ({teamId}) constructed and ready for operations at {pos}");
+    }
+
+    /// <summary>
+    /// Returns the closest walkable perimeter point around a rectangular construction site.
+    /// Prevents the worker from walking into the ghost building's collider.
+    /// </summary>
+    private Vector3 GetPerimeterApproachPoint(Vector3 center, Vector3 halfExtents)
+    {
+        // Test 8 compass points around the footprint perimeter
+        Vector3[] candidates = new Vector3[]
+        {
+            center + new Vector3( halfExtents.x + 1.2f, 0,  0),
+            center + new Vector3(-halfExtents.x - 1.2f, 0,  0),
+            center + new Vector3( 0, 0,  halfExtents.z + 1.2f),
+            center + new Vector3( 0, 0, -halfExtents.z - 1.2f),
+            center + new Vector3( halfExtents.x + 1.0f, 0,  halfExtents.z + 1.0f),
+            center + new Vector3(-halfExtents.x - 1.0f, 0,  halfExtents.z + 1.0f),
+            center + new Vector3( halfExtents.x + 1.0f, 0, -halfExtents.z - 1.0f),
+            center + new Vector3(-halfExtents.x - 1.0f, 0, -halfExtents.z - 1.0f),
+        };
+
+        Vector3 closest = center;
+        float minDist = float.MaxValue;
+        foreach (var pt in candidates)
+        {
+            float d = Vector3.Distance(transform.position, pt);
+            if (d < minDist)
+            {
+                Node n = GridManager.Instance != null ? GridManager.Instance.NodeFromWorldPoint(pt) : null;
+                if (n != null && n.isWalkable) { minDist = d; closest = pt; }
+                else if (n == null) { minDist = d; closest = pt; } // fallback if no grid
+            }
+        }
+        closest.y = transform.position.y;
+        return closest;
     }
 
     public static ResourceCost GetBuildingCost(BuildingType type)
@@ -403,7 +470,8 @@ public class WorkerUnit : Unit
         }
 
         state = UnitState.Gathering;
-        MoveTo(targetObelisk.transform.position, changeState: false);
+        Vector3 approach = GetPerimeterApproachPoint(targetObelisk.transform.position, targetObelisk.transform.lossyScale * 0.5f);
+        MoveTo(approach, changeState: false);
     }
 
     public void CommandGather(ResourceNode node)
@@ -444,7 +512,8 @@ public class WorkerUnit : Unit
         }
 
         state = UnitState.Gathering;
-        MoveTo(targetResource.transform.position, changeState: false);
+        Vector3 approach = GetPerimeterApproachPoint(targetResource.transform.position, targetResource.transform.lossyScale * 0.5f);
+        MoveTo(approach, changeState: false);
     }
 
     private void StartDropOffSequence()
@@ -454,7 +523,8 @@ public class WorkerUnit : Unit
         {
             targetDropOff = tc;
             state = UnitState.Carrying;
-            MoveTo(tc.transform.position, changeState: false);
+            Vector3 approach = GetPerimeterApproachPoint(tc.transform.position, tc.transform.lossyScale * 0.5f);
+            MoveTo(approach, changeState: false);
         }
         else
         {
@@ -473,7 +543,10 @@ public class WorkerUnit : Unit
             if (distToObCollider > 1.3f && distObelisk > 2.8f)
             {
                 if (currentPath == null || currentPathIndex >= currentPath.Count)
-                    MoveTo(targetObelisk.transform.position, changeState: false);
+                {
+                    Vector3 approach = GetPerimeterApproachPoint(targetObelisk.transform.position, targetObelisk.transform.lossyScale * 0.5f);
+                    MoveTo(approach, changeState: false);
+                }
                 else
                     UpdateMovement();
             }
@@ -510,10 +583,11 @@ public class WorkerUnit : Unit
 
         if (distToResCollider > 1.3f && dist > 2.5f)
         {
-            // Walk towards resource node
+            // Walk towards resource node perimeter
             if (currentPath == null || currentPathIndex >= currentPath.Count)
             {
-                MoveTo(targetResource.transform.position, changeState: false);
+                Vector3 approach = GetPerimeterApproachPoint(targetResource.transform.position, targetResource.transform.lossyScale * 0.5f);
+                MoveTo(approach, changeState: false);
             }
             else
             {
@@ -558,10 +632,11 @@ public class WorkerUnit : Unit
 
         if (distToTcCollider > 1.35f && dist > 3.8f)
         {
-            // Walk towards TownCenter
+            // Walk towards TownCenter perimeter
             if (currentPath == null || currentPathIndex >= currentPath.Count)
             {
-                MoveTo(targetDropOff.transform.position, changeState: false);
+                Vector3 approach = GetPerimeterApproachPoint(targetDropOff.transform.position, targetDropOff.transform.lossyScale * 0.5f);
+                MoveTo(approach, changeState: false);
             }
             else
             {

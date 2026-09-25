@@ -91,9 +91,14 @@ public class FogOfWarManager : MonoBehaviour
     }
 
     private Texture2D fog3DTexture;
-    private Color[] fog3DPixels;
+    private Color32[] fog3DPixels;  // G8-2: Color32 (4 byte/px) vs Color (16 byte/px) = 4x smaller buffer
     private Material fogMaterial;
     private GameObject fogPlaneObj;
+
+    // G8-2: Pre-computed Color32 fog constants — no float→byte conversion per tick
+    private static readonly Color32 C32_UNEXPLORED = new Color32(5,  5,  7,  240);
+    private static readonly Color32 C32_EXPLORED   = new Color32(15, 15, 20, 140);
+    private static readonly Color32 C32_VISIBLE    = new Color32(0,  0,  0,  0);
 
     private void Start()
     {
@@ -153,7 +158,7 @@ public class FogOfWarManager : MonoBehaviour
         fog3DTexture = new Texture2D(sizeX, sizeY, TextureFormat.RGBA32, false);
         fog3DTexture.filterMode = FilterMode.Bilinear;
         fog3DTexture.wrapMode = TextureWrapMode.Clamp;
-        fog3DPixels = new Color[sizeX * sizeY];
+        fog3DPixels = new Color32[sizeX * sizeY]; // G8-2: 4 bytes/pixel instead of 16
 
         Shader shader = Shader.Find("Sprites/Default");
         if (shader == null) shader = Shader.Find("Unlit/Transparent");
@@ -176,10 +181,7 @@ public class FogOfWarManager : MonoBehaviour
             fogMaterial.renderQueue = 3000;
         }
 
-        Color unexploredCol = new Color(0.02f, 0.02f, 0.03f, 0.94f);
-        Color exploredCol = new Color(0.06f, 0.06f, 0.08f, 0.55f);
-        Color visibleCol = new Color(0.0f, 0.0f, 0.0f, 0.0f);
-
+        // G8-2: Pre-computed Color32 constants, no per-pixel float math
         int resX = sizeX;
         int resY = sizeY;
         float mapExtent = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX * GridManager.Instance.nodeRadius : 20f;
@@ -187,33 +189,54 @@ public class FogOfWarManager : MonoBehaviour
 
         for (int py = 0; py < resY; py++)
         {
-            // Sample world Z coordinate for this row (-mapExtent to +mapExtent)
             float wz = ((py + 0.5f) / resY - 0.5f) * mapDiameter;
             for (int px = 0; px < resX; px++)
             {
-                // Sample world X coordinate for this column (-mapExtent to +mapExtent)
                 float wx = ((px + 0.5f) / resX - 0.5f) * mapDiameter;
 
                 FogState fs = GetTileStateAtWorldPos(localPlayerTeam, new Vector3(wx, 0, wz));
                 int idx = py * resX + px;
-                if (fs == FogState.Unexplored)
+                fog3DPixels[idx] = fs switch
                 {
-                    fog3DPixels[idx] = unexploredCol;
-                }
-                else if (fs == FogState.Explored)
-                {
-                    fog3DPixels[idx] = exploredCol;
-                }
-                else
-                {
-                    fog3DPixels[idx] = visibleCol;
-                }
+                    FogState.Unexplored => C32_UNEXPLORED,
+                    FogState.Explored   => C32_EXPLORED,
+                    _                   => C32_VISIBLE
+                };
             }
         }
 
-        fog3DTexture.SetPixels(fog3DPixels);
-        fog3DTexture.Apply();
+        fog3DTexture.SetPixels32(fog3DPixels);
+        fog3DTexture.Apply(false); // false = skip mipmap update (fog texture has no mipmaps)
     }
+
+    // ── P1-3 Entity Registry ────────────────────────────────────────────────
+    // Instead of FindObjectsByType every frame (300+ scene searches/sec),
+    // units/buildings/resources register/deregister themselves here.
+    private static readonly System.Collections.Generic.HashSet<Unit> registeredUnits = new();
+    private static readonly System.Collections.Generic.HashSet<Building> registeredBuildings = new();
+    private static readonly System.Collections.Generic.HashSet<ResourceNode> registeredResources = new();
+    private static readonly System.Collections.Generic.HashSet<ArithmeticObelisk> registeredObelisks = new();
+
+    public static System.Collections.Generic.HashSet<Unit> RegisteredUnits => registeredUnits;
+    public static System.Collections.Generic.HashSet<Building> RegisteredBuildings => registeredBuildings;
+    public static System.Collections.Generic.HashSet<ResourceNode> RegisteredResources => registeredResources;
+    public static System.Collections.Generic.HashSet<ArithmeticObelisk> RegisteredObelisks => registeredObelisks;
+
+    public static void RegisterUnit(Unit u)     { if (u != null) registeredUnits.Add(u); }
+    public static void UnregisterUnit(Unit u)   { registeredUnits.Remove(u); }
+    public static void RegisterBuilding(Building b)     { if (b != null) registeredBuildings.Add(b); }
+    public static void UnregisterBuilding(Building b)   { registeredBuildings.Remove(b); }
+    public static void RegisterResource(ResourceNode r)   { if (r != null) registeredResources.Add(r); }
+    public static void UnregisterResource(ResourceNode r) { registeredResources.Remove(r); }
+    public static void RegisterObelisk(ArithmeticObelisk o)   { if (o != null) registeredObelisks.Add(o); }
+    public static void UnregisterObelisk(ArithmeticObelisk o) { registeredObelisks.Remove(o); }
+
+    // ── P1-3: 10 Hz Ticker & Dirty Flag ────────────────────────────────────
+    private const float FogUpdateInterval = 0.1f; // 10 Hz
+    private float fogUpdateTimer = 0f;
+    private bool fogDirty = true;
+
+    public void MarkFogDirty() { fogDirty = true; }
 
     private void Update()
     {
@@ -231,6 +254,12 @@ public class FogOfWarManager : MonoBehaviour
         {
             InitializeFog();
         }
+
+        // P1-3: Only recalculate fog at 10 Hz (or when marked dirty) to avoid CPU+GPU cost
+        fogUpdateTimer += Time.deltaTime;
+        if (!fogDirty && fogUpdateTimer < FogUpdateInterval) return;
+        fogUpdateTimer = 0f;
+        fogDirty = false;
 
         UpdateFogForTeam("Player1", player1Fog);
         UpdateFogForTeam("Player2", player2Fog);
@@ -254,9 +283,8 @@ public class FogOfWarManager : MonoBehaviour
             }
         }
 
-        // Units grant vision
-        Unit[] units = FindObjectsByType<Unit>();
-        foreach (var u in units)
+        // Units grant vision — use registry, NO FindObjectsByType
+        foreach (var u in registeredUnits)
         {
             if (u == null || !string.Equals(u.teamId, team, StringComparison.OrdinalIgnoreCase) || u.IsDead) continue;
 
@@ -268,9 +296,8 @@ public class FogOfWarManager : MonoBehaviour
             RevealVisionRadius(centerNode.gridX, centerNode.gridY, uRadius, fogGrid);
         }
 
-        // Buildings grant vision
-        Building[] buildings = FindObjectsByType<Building>();
-        foreach (var b in buildings)
+        // Buildings grant vision — use registry
+        foreach (var b in registeredBuildings)
         {
             if (b == null || !string.Equals(b.teamId, team, StringComparison.OrdinalIgnoreCase) || b.IsDestroyed) continue;
 
@@ -285,9 +312,8 @@ public class FogOfWarManager : MonoBehaviour
 
     private void ApplyEntityVisibility()
     {
-        // 1. Enemy Units: strictly visible ONLY if tile is FogState.Visible to localPlayerTeam
-        Unit[] units = FindObjectsByType<Unit>();
-        foreach (var u in units)
+        // 1. Enemy Units: visible ONLY if tile is FogState.Visible
+        foreach (var u in registeredUnits)
         {
             if (u == null) continue;
             bool isFriendly = !string.IsNullOrEmpty(u.teamId) && string.Equals(u.teamId, localPlayerTeam, StringComparison.OrdinalIgnoreCase);
@@ -302,9 +328,8 @@ public class FogOfWarManager : MonoBehaviour
             }
         }
 
-        // 2. Enemy Buildings: visible if Explored or Visible (discovered by scout), hidden if Unexplored
-        Building[] buildings = FindObjectsByType<Building>();
-        foreach (var b in buildings)
+        // 2. Enemy Buildings: visible if Explored or Visible
+        foreach (var b in registeredBuildings)
         {
             if (b == null) continue;
             bool isFriendly = !string.IsNullOrEmpty(b.teamId) && string.Equals(b.teamId, localPlayerTeam, StringComparison.OrdinalIgnoreCase);
@@ -320,9 +345,8 @@ public class FogOfWarManager : MonoBehaviour
             }
         }
 
-        // 3. Resource Nodes: visible if Explored or Visible (discovered by scout), hidden if Unexplored
-        ResourceNode[] resources = FindObjectsByType<ResourceNode>();
-        foreach (var r in resources)
+        // 3. Resource Nodes
+        foreach (var r in registeredResources)
         {
             if (r == null) continue;
             FogState fs = GetTileStateAtWorldPos(localPlayerTeam, r.transform.position);
@@ -330,9 +354,8 @@ public class FogOfWarManager : MonoBehaviour
             SetEntityVisible(r.gameObject, isDiscovered);
         }
 
-        // 4. Arithmetic Obelisk: visible if Explored or Visible (discovered by scout), hidden if Unexplored
-        ArithmeticObelisk[] obelisks = FindObjectsByType<ArithmeticObelisk>();
-        foreach (var o in obelisks)
+        // 4. Arithmetic Obelisks
+        foreach (var o in registeredObelisks)
         {
             if (o == null) continue;
             FogState fs = GetTileStateAtWorldPos(localPlayerTeam, o.transform.position);
@@ -341,12 +364,19 @@ public class FogOfWarManager : MonoBehaviour
         }
     }
 
+
     private void SetEntityVisible(GameObject go, bool visible)
     {
-        Renderer[] renderers = go.GetComponentsInChildren<Renderer>(true);
+        Transform vr = go.transform.Find("VisualRoot");
+        if (vr != null)
+        {
+            Renderer rootRend = go.GetComponent<Renderer>();
+            if (rootRend != null && rootRend.enabled) rootRend.enabled = false;
+        }
+        Renderer[] renderers = (vr != null) ? vr.GetComponentsInChildren<Renderer>(true) : go.GetComponentsInChildren<Renderer>(true);
         for (int i = 0; i < renderers.Length; i++)
         {
-            if (renderers[i] != null && renderers[i].enabled != visible)
+            if (renderers[i] != null && !renderers[i].gameObject.name.Contains("UCX") && renderers[i].enabled != visible)
             {
                 renderers[i].enabled = visible;
             }
@@ -361,14 +391,9 @@ public class FogOfWarManager : MonoBehaviour
             }
         }
 
-        Collider[] colliders = go.GetComponentsInChildren<Collider>(true);
-        for (int i = 0; i < colliders.Length; i++)
-        {
-            if (colliders[i] != null && colliders[i].enabled != visible)
-            {
-                colliders[i].enabled = visible;
-            }
-        }
+        // Note: Colliders are deliberately NOT disabled here.
+        // Physical obstacles (buildings, units) must remain active in PhysX so raycasts,
+        // pathfinding clearance, and unit separation steering work correctly in all fog states.
     }
 
     private void RevealVisionRadius(int cx, int cy, int radius, FogState[,] fogGrid)

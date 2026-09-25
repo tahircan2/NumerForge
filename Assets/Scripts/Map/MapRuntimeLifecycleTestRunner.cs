@@ -9,9 +9,14 @@ using UnityEngine;
 /// </summary>
 public class MapRuntimeLifecycleTestRunner : MonoBehaviour
 {
+    public bool runOnStart = false;
+
     private void Start()
     {
-        RunAllTests();
+        if (runOnStart)
+        {
+            RunAllTests();
+        }
     }
 
     [ContextMenu("Run Gate G5 Tests")]
