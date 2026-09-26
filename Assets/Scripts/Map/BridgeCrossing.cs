@@ -64,6 +64,19 @@ public class BridgeCrossing : MonoBehaviour
         closestOnSpanFlat = southPos + span * proj;
         closestOnSpanFlat.y = 0f;
         lateralDist = Vector3.Distance(new Vector3(worldPos.x, 0f, worldPos.z), closestOnSpanFlat);
+
+        // Broad-phase reject: bridges only differ in their span DIRECTION, so two bridges running
+        // parallel (e.g. both roughly north-south, offset in X) can have overlapping Z ranges even
+        // though they sit many meters apart in X. Without this, a position merely sharing this
+        // bridge's longitudinal range — regardless of how far sideways it actually is — still
+        // "matched" the corridor, and TryClampLateral would then teleport it onto this bridge's
+        // deck edge from clear across the map (observed: a unit near the center bridge got snapped
+        // onto the east bridge's railing). This caps how far off-axis this bridge can still claim a
+        // position, well beyond a single frame's separation-force drift but nowhere near another
+        // bridge's own footprint.
+        const float lateralDetectionLimit = 2.5f;
+        if (lateralDist > halfWidth + lateralDetectionLimit) return false;
+
         clampedT = Mathf.Clamp01(proj);
         return true;
     }
