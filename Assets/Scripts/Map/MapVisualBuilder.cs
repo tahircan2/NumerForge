@@ -883,38 +883,68 @@ public class MapVisualBuilder : MonoBehaviour
 
     /// <summary>
     /// Samples the bridge instance's own mesh collider along its length (via downward raycasts,
-    /// while it is still unscaled and at identity) to find how far its deck surface actually rises
-    /// from touchdown near the ends to the apex at the middle. Samples are kept away from the
-    /// extreme tips (where railing posts/foundations can spike below the true deck line).
+    /// while it is still unscaled and at identity) to find the parabolic arch's amplitude — how far
+    /// the deck rises from its bank-level ends up to the apex at the middle.
+    ///
+    /// Raycasts are filtered to hits that actually belong to this instance (RaycastAll + IsChildOf).
+    /// The deck tapers near its very tips, so a plain nearest-hit raycast there can miss the bridge
+    /// entirely and land on whatever scene geometry sits underneath (e.g. a lobby floor) — using
+    /// that as the "touchdown" reference silently inflated the measured rise by ~80% in practice.
+    /// Instead, the amplitude is solved algebraically from the apex sample plus the closest reliable
+    /// sample on each side (whatever t that turns out to be for this mesh — no assumed fixed margin),
+    /// via y(t) = baseline + 4*A*t*(1-t) ⇒ A = (apex - y(t)) / (1 - 4*t*(1-t)).
     /// </summary>
     private static float MeasureBridgeDeckArchRise(GameObject unscaledInstanceAtIdentity, Bounds naturalBounds)
     {
-        const int sampleCount = 9;
-        const float edgeMarginFraction = 0.08f;
-
-        float zMin = naturalBounds.min.z + naturalBounds.size.z * edgeMarginFraction;
-        float zMax = naturalBounds.max.z - naturalBounds.size.z * edgeMarginFraction;
+        const int sampleCount = 15;
+        float zMin = naturalBounds.min.z;
+        float zMax = naturalBounds.max.z;
         float rayStartY = naturalBounds.max.y + 5f;
         float rayDistance = naturalBounds.size.y + 10f;
 
-        float minY = float.MaxValue;
-        float maxY = float.MinValue;
-        bool anyHit = false;
+        float apexY = float.MinValue;
+        float lowEdgeY = float.NaN, lowEdgeT = 0f;
+        float highEdgeY = float.NaN, highEdgeT = 1f;
 
         for (int i = 0; i < sampleCount; i++)
         {
             float t = (float)i / (sampleCount - 1);
             float z = Mathf.Lerp(zMin, zMax, t);
             Vector3 origin = new Vector3(unscaledInstanceAtIdentity.transform.position.x, rayStartY, z);
-            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, rayDistance))
+
+            float? ownHitY = null;
+            RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, rayDistance);
+            foreach (var hit in hits)
             {
-                anyHit = true;
-                if (hit.point.y < minY) minY = hit.point.y;
-                if (hit.point.y > maxY) maxY = hit.point.y;
+                if (hit.collider.transform.IsChildOf(unscaledInstanceAtIdentity.transform))
+                {
+                    ownHitY = hit.point.y;
+                    break;
+                }
             }
+            if (!ownHitY.HasValue) continue;
+
+            if (ownHitY.Value > apexY) apexY = ownHitY.Value;
+            if (float.IsNaN(lowEdgeY) && t < 0.5f) { lowEdgeY = ownHitY.Value; lowEdgeT = t; }
+            if (t > 0.5f) { highEdgeY = ownHitY.Value; highEdgeT = t; }
         }
 
-        return anyHit ? Mathf.Max(0f, maxY - minY) : 0f;
+        if (apexY <= float.MinValue) return 0f;
+
+        float amplitudeSum = 0f;
+        int amplitudeCount = 0;
+        if (!float.IsNaN(lowEdgeY))
+        {
+            float denom = 1f - 4f * lowEdgeT * (1f - lowEdgeT);
+            if (denom > 0.01f) { amplitudeSum += (apexY - lowEdgeY) / denom; amplitudeCount++; }
+        }
+        if (!float.IsNaN(highEdgeY))
+        {
+            float denom = 1f - 4f * highEdgeT * (1f - highEdgeT);
+            if (denom > 0.01f) { amplitudeSum += (apexY - highEdgeY) / denom; amplitudeCount++; }
+        }
+
+        return amplitudeCount > 0 ? Mathf.Max(0f, amplitudeSum / amplitudeCount) : 0f;
     }
 
     private void BuildEconomyEntities(MapEconomyData economy, int mapW, int mapH, float cs,
