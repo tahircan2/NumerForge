@@ -52,8 +52,22 @@ public class RiverDefinition
     // Every consumer (pathfinding tile marking, terrain height carving, water mesh,
     // decoration placement) must read these two values instead of redefining its own
     // river-width constant, so visuals, collision and prop scatter stay perfectly aligned.
-    public float channelHalfWidthTiles = 4.0f; // Flat carved riverbed (fully unwalkable/underwater)
-    public float bankOuterWidthTiles = 6.8f;   // Outer edge of the sloped embankment (walkable land)
+    public float channelHalfWidthTiles = 4.8f; // Flat carved riverbed (fully unwalkable/underwater)
+    public float bankOuterWidthTiles = 7.6f;   // Outer edge of the sloped embankment (walkable land)
+
+    /// <summary>
+    /// How far the VISIBLE water surface should extend from the centerline — further out than
+    /// channelHalfWidthTiles (which only marks the flat, fully-submerged floor used for
+    /// pathfinding). The terrain bank rises from the riverbed floor up to grass level across
+    /// [channelHalfWidthTiles, bankOuterWidthTiles]; if the water polygon stopped at
+    /// channelHalfWidthTiles, its edge would sit exactly where the terrain is STILL at the deep
+    /// riverbed height, leaving a visible dry, near-vertical channel wall between the water's
+    /// edge and the point where the bank has actually risen enough to reach the water's own
+    /// surface height — "water cut off in mid-air" over an exposed cliff. ~75% of the way
+    /// through the bank blend is roughly where that crossing happens for the current riverbed/
+    /// edge-height constants (see GetTerrainVertexHeight / BuildRiverMesh).
+    /// </summary>
+    public float WaterVisualHalfWidthTiles => Mathf.Lerp(channelHalfWidthTiles, bankOuterWidthTiles, 0.75f);
 
     public bool IsWater(Vector2Int tile)
     {

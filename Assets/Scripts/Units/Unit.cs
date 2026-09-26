@@ -116,15 +116,18 @@ public class Unit : MonoBehaviour
 
     /// <summary>
     /// Dynamic 3D Ground & Bridge Height Tracking.
-    /// Smoothly snaps unit vertical position to terrain surface and arched bridge decks.
+    /// Smoothly snaps unit vertical position to terrain surface and arched bridge decks, and
+    /// pulls the unit back onto the deck if separation/collision pushes have shoved it sideways
+    /// off a bridge. Runs every frame regardless of state, so it catches drift from any source.
     /// </summary>
     protected virtual void UpdateGroundAndBridgeHeight()
     {
-        float groundY = MapVisualBuilder.GetTerrainHeightAtWorld(transform.position);
-        float archY = BridgeCrossing.GetBridgeArchOffset(transform.position);
-        float targetY = groundY + archY;
+        Vector3 clampedXZ = BridgeCrossing.ClampToNearestBridge(transform.position);
+        float targetY = BridgeCrossing.TryGetBridgeSurfaceY(clampedXZ, out float bridgeY)
+            ? bridgeY
+            : MapVisualBuilder.GetTerrainHeightAtWorld(clampedXZ);
         float smoothY = Mathf.Lerp(transform.position.y, targetY, Time.deltaTime * 18f);
-        transform.position = new Vector3(transform.position.x, smoothY, transform.position.z);
+        transform.position = new Vector3(clampedXZ.x, smoothY, clampedXZ.z);
     }
 
     protected virtual void UpdateAnimationState()
@@ -392,9 +395,9 @@ public class Unit : MonoBehaviour
 
         Vector3 desiredVelocity = (moveDir + separation * 1.2f).normalized * actualSpeed;
         Vector3 nextPos = transform.position + desiredVelocity * Time.deltaTime;
-        float groundY = MapVisualBuilder.GetTerrainHeightAtWorld(nextPos);
-        float archY = BridgeCrossing.GetBridgeArchOffset(nextPos);
-        nextPos.y = groundY + archY;
+        nextPos.y = BridgeCrossing.TryGetBridgeSurfaceY(nextPos, out float bridgeY)
+            ? bridgeY
+            : MapVisualBuilder.GetTerrainHeightAtWorld(nextPos);
         transform.position = nextPos;
 
         Vector3 faceDir = (targetNodePos - transform.position);

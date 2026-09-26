@@ -117,8 +117,11 @@ public class MapVisualBuilder : MonoBehaviour
         {
             waterMat = new Material(riverShader) { name = "M_RiverWater_Runtime" };
             waterMat.SetColor("_Color", vividBlue);
-            waterMat.SetColor("_DeepColor", new Color(0.05f, 0.28f, 0.62f, 0.70f));
-            waterMat.SetColor("_ShallowColor", new Color(0.22f, 0.72f, 0.88f, 0.35f));
+            // Reduced deep/shallow contrast (was near-navy vs. near-cyan) — even with a smooth
+            // analytic cross-section, that much color difference read as a hard dark "stripe"
+            // running down the exact center of the river instead of a subtle depth cue.
+            waterMat.SetColor("_DeepColor", new Color(0.10f, 0.38f, 0.66f, 0.62f));
+            waterMat.SetColor("_ShallowColor", new Color(0.20f, 0.58f, 0.80f, 0.42f));
             waterMat.SetColor("_FoamColor", new Color(0.95f, 0.98f, 1.00f, 0.75f));
             waterMat.SetFloat("_WaveHeight", 0.04f);
             waterMat.SetFloat("_WaveFreq", 2.0f);
@@ -265,7 +268,7 @@ public class MapVisualBuilder : MonoBehaviour
     {
         if (topology == null || topology.river == null || topology.river.centerline == null || topology.river.centerline.Count == 0)
         {
-            return SampleGroundNoise(fx, fy);
+            return SampleGroundNoise(fx, fy, mapW, mapH, topology);
         }
 
         float riverMidY = topology.river.GetCenterlineTileY(Mathf.RoundToInt(fx));
@@ -281,14 +284,19 @@ public class MapVisualBuilder : MonoBehaviour
         }
         else if (distY < bankOuterWidth)
         {
+            // Blend directly INTO the real surrounding terrain height (not a fixed 0 plus a
+            // damped noise term) so the bank is value-continuous with the grassland at
+            // distY == bankOuterWidth. The old formula forced height to exactly 0 with no noise
+            // right at that boundary, then handed off to full-strength SampleGroundNoise one
+            // epsilon beyond it — a real seam/step the water's edge could sit noticeably off
+            // from the visual shoreline on one side of the river but not the other.
             float t = (distY - channelHalfWidth) / (bankOuterWidth - channelHalfWidth);
             float smoothT = Mathf.SmoothStep(0f, 1f, t);
-            float bankY = Mathf.Lerp(riverbedY, 0.0f, smoothT);
-            float bankNoise = SampleGroundNoise(fx, fy) * (1f - smoothT) * 0.3f;
-            return bankY + bankNoise;
+            float groundNoise = SampleGroundNoise(fx, fy, mapW, mapH, topology);
+            return Mathf.Lerp(riverbedY, groundNoise, smoothT);
         }
 
-        return SampleGroundNoise(fx, fy);
+        return SampleGroundNoise(fx, fy, mapW, mapH, topology);
     }
 
     /// <summary>
@@ -348,6 +356,15 @@ public class MapVisualBuilder : MonoBehaviour
         return ctx.Topology.river.bankOuterWidthTiles * ctx.CellSize;
     }
 
+    /// <summary>How far the VISIBLE water surface extends (wider than the pathfinding channel — see RiverDefinition.WaterVisualHalfWidthTiles), in world meters.</summary>
+    public static float GetRiverWaterVisualHalfWidthWorld()
+    {
+        var mlm = MapLifecycleManager.Instance;
+        var ctx = mlm?.ActiveContext;
+        if (ctx?.Topology?.river == null) return 5.7f;
+        return ctx.Topology.river.WaterVisualHalfWidthTiles * ctx.CellSize;
+    }
+
     /// <summary>
     /// Computes the exact 3D terrain surface normal vector at any world-space position (X, Z).
     /// Used to align fences, props, and structures flush to slope inclines without clipping.
@@ -364,14 +381,16 @@ public class MapVisualBuilder : MonoBehaviour
 
     /// <summary>
     /// Multi-octave Perlin-noise elevation for organic RTS terrain depth illusion.
-    /// Includes prominent hill peaks up to +2.2m for strong 3D depth and shadow relief.
+    /// Gentle rolling hills with a soft, gradually-fading peak boost near the map's outer
+    /// border ring — never a hard on/off switch, so there is no cliff-like discontinuity a
+    /// unit (or its selection ring) can suddenly fall off or clip into.
     /// </summary>
-    private static float SampleGroundNoise(float fx, float fy)
+    private static float SampleGroundNoise(float fx, float fy, int mapW, int mapH, MapTopologyData topology)
     {
         const float freq1 = 0.040f;  // Main landscape rolling hills
-        const float amp1  = 0.55f;
+        const float amp1  = 0.42f;
         const float freq2 = 0.10f;   // Secondary terrain ridges
-        const float amp2  = 0.22f;
+        const float amp2  = 0.15f;
         const float freq3 = 0.28f;   // Micro ground surface texture
         const float amp3  = 0.05f;
         const float seed  = 17.3f;   // Deterministic seed offset
@@ -382,15 +401,46 @@ public class MapVisualBuilder : MonoBehaviour
 
         float baseHeight = n1 * amp1 + n2 * amp2 + n3 * amp3;
 
-        // Distinct prominent high hills near map sides/borders (+2.2m max peak)
-        float distFromCenter = Mathf.Sqrt((fx - 56f) * (fx - 56f) + (fy - 56f) * (fy - 56f));
-        if (distFromCenter > 22f)
+        // Border hills: the map's actual center (dynamic — was hardcoded to 56,56, which only
+        // happened to be correct for the 112x112 Small preset and put the "hill ring" in the
+        // wrong place, sometimes right over a player's base, on Medium/Large maps).
+        float centerX = mapW * 0.5f;
+        float centerY = mapH * 0.5f;
+        float distFromCenter = Mathf.Sqrt((fx - centerX) * (fx - centerX) + (fy - centerY) * (fy - centerY));
+
+        // Smooth 0->1 ramp across a wide band instead of a hard distFromCenter > 22 switch —
+        // that switch could add up to +2.2m in a single step at the boundary circle, which is
+        // exactly the kind of sudden terrain "cliff" that made units (and their ground-follow
+        // smoothing) appear to suddenly fall.
+        float hillBlend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(18f, 34f, distFromCenter));
+
+        // Keep hills away from player starting areas entirely: bases sit near the map's outer
+        // edge (same general region the border-hill ring occupies), so without this a player's
+        // Town Center and its nearby resource cluster could each land at a meaningfully different
+        // hill height — resources a few meters apart reading as an unintended "staircase". Smoothly
+        // fades back in past ~24 tiles from either spawn so it never creates its own hard edge.
+        if (topology != null && topology.spawns != null)
+        {
+            for (int i = 0; i < topology.spawns.Count; i++)
+            {
+                Vector2Int spawnTile = topology.spawns[i].tcTile;
+                float dx = fx - spawnTile.x;
+                float dy = fy - spawnTile.y;
+                float distToSpawn = Mathf.Sqrt(dx * dx + dy * dy);
+                float spawnClearance = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(14f, 24f, distToSpawn));
+                hillBlend *= spawnClearance;
+            }
+        }
+
+        if (hillBlend > 0f)
         {
             float hillPeak = Mathf.PerlinNoise(fx * 0.06f + 55f, fy * 0.06f + 55f);
-            if (hillPeak > 0.52f)
-            {
-                baseHeight += (hillPeak - 0.52f) * 4.5f;
-            }
+            // SmoothStep ramp instead of a Mathf.Max(0, x-threshold) clip — the clip is value-
+            // continuous but has a derivative KINK exactly at the threshold (flat, then suddenly
+            // sloped by whatever the underlying noise gradient happens to be there), which could
+            // still read as a small "step" even after the peak-height reduction below.
+            float hillContribution = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.30f, 0.88f, hillPeak)) * 0.7f; // Reduced peak height, wide ramp for a gentle slope
+            baseHeight += hillContribution * hillBlend;
         }
 
         return baseHeight;
@@ -645,26 +695,38 @@ public class MapVisualBuilder : MonoBehaviour
         riverObj.AddComponent<WaterSurfaceAnimator>();
 
         // 3D Multi-point curved contour river mesh (Section 141)
-        // 5 cross-sectional vertices per segment create 3D parabolic volume with shallow bank edges and deep center
+        // 9 cross-sectional vertices per segment with an ANALYTIC parabolic depth curve create a
+        // smooth, continuously-graded channel instead of the old 5-point lookup table, whose
+        // single center vertex at full depth (vs. 0.45 just 2.1m away) rendered as a visibly
+        // narrow dark-blue ribbon running down the exact middle of the river.
         var centerline = topology.river.centerline;
         int segCount   = centerline.Count;
+        const int stripCount = 9;
 
-        List<Vector3> verts = new List<Vector3>(segCount * 5);
-        List<int>     tris  = new List<int>(segCount * 24);
-        List<Vector3> norms = new List<Vector3>(segCount * 5);
-        List<Vector2> uvs   = new List<Vector2>(segCount * 5);
+        List<Vector3> verts = new List<Vector3>(segCount * stripCount);
+        List<int>     tris  = new List<int>(segCount * (stripCount - 1) * 6);
+        List<Vector3> norms = new List<Vector3>(segCount * stripCount);
+        List<Vector2> uvs   = new List<Vector2>(segCount * stripCount);
 
         Vector3 origin = CoordinateUtility.GetWorldOrigin(mapW, mapH, cs);
 
-        // Sub-strip offsets across river width: [0.0 = S-edge, 0.25 = S-shallow, 0.5 = center, 0.75 = N-shallow, 1.0 = N-edge]
-        // Single Source of Truth (Bolum 90): outer edge MUST equal the flat riverbed half-width
-        // used by terrain carving (GetTerrainVertexHeight), otherwise the water polygon and the
-        // carved channel disagree about where the bank starts and the shoreline looks broken
-        // or units appear to walk "through" water that visually still covers walkable ground.
-        float edgeOffset = topology.river.channelHalfWidthTiles * cs;
-        float[] stripOffsets = new float[] { -edgeOffset, -edgeOffset * 0.5f, 0.0f, edgeOffset * 0.5f, edgeOffset };
-        float[] stripHeights = new float[] { -0.15f, -0.22f, -0.25f, -0.22f, -0.15f };
-        float[] stripDepthT  = new float[] { 0.0f, 0.45f, 1.0f, 0.45f, 0.0f };
+        // Single Source of Truth (Bolum 90): the visible water surface extends to
+        // WaterVisualHalfWidthTiles — further than the flat pathfinding-blocking channel — so its
+        // edge lands where the sloped bank has actually risen back up to meet the water's own
+        // surface height, instead of stopping over the still-deep riverbed and leaving a visible
+        // dry cliff-wall gap between the water's edge and the real shoreline.
+        float edgeOffset = topology.river.WaterVisualHalfWidthTiles * cs;
+        float[] stripOffsets = new float[stripCount];
+        float[] stripHeights = new float[stripCount];
+        float[] stripDepthT  = new float[stripCount];
+        for (int k = 0; k < stripCount; k++)
+        {
+            float t = (float)k / (stripCount - 1) * 2f - 1f; // -1 (south edge) .. +1 (north edge)
+            float depth = 1f - t * t; // smooth parabola: 1.0 at center, 0.0 at both edges
+            stripOffsets[k] = t * edgeOffset;
+            stripDepthT[k]  = depth;
+            stripHeights[k] = Mathf.Lerp(-0.15f, -0.25f, depth);
+        }
 
         for (int xi = 0; xi < segCount; xi++)
         {
@@ -673,7 +735,7 @@ public class MapVisualBuilder : MonoBehaviour
             float midZ = origin.z + cl.y * cs + cs * 0.5f;
             float uvU = (float)xi / Mathf.Max(1, segCount - 1);
 
-            for (int k = 0; k < 5; k++)
+            for (int k = 0; k < stripCount; k++)
             {
                 float wz = midZ + stripOffsets[k] * cs;
                 verts.Add(new Vector3(wx, stripHeights[k], wz));
@@ -683,10 +745,10 @@ public class MapVisualBuilder : MonoBehaviour
 
             if (xi > 0)
             {
-                int bPrev = (xi - 1) * 5;
-                int bCur  = xi * 5;
+                int bPrev = (xi - 1) * stripCount;
+                int bCur  = xi * stripCount;
 
-                for (int j = 0; j < 4; j++)
+                for (int j = 0; j < stripCount - 1; j++)
                 {
                     int i0 = bPrev + j;
                     int i1 = bPrev + j + 1;
@@ -730,8 +792,18 @@ public class MapVisualBuilder : MonoBehaviour
             // and never floats or clips underground. The unit arch (BridgeCrossing) already adds
             // its parabolic offset ON TOP of this ground height, so the visual model must start
             // from the same baseline the walking units use.
-            southPos.y = GetTerrainVertexHeight(bridge.bankSouth.x, bridge.bankSouth.y, topology, mapW, mapH);
-            northPos.y = GetTerrainVertexHeight(bridge.bankNorth.x, bridge.bankNorth.y, topology, mapW, mapH);
+            //
+            // IMPORTANT: sample height via GetTerrainHeightAtWorld (world-space), NOT the
+            // GetTerrainVertexHeight(int,int) overload directly on the tile index. That overload
+            // uses GRID-LINE/corner semantics (it is how the terrain mesh's own vertices are
+            // built — see BuildChunkMesh), whereas southPos/northPos above are tile CENTERS from
+            // CoordinateUtility.GridToWorld (+0.5 offset). Sampling the corner instead of the
+            // center silently shifted the evaluated point by half a tile toward/away from the
+            // river centerline depending on which bank it was — on the sloped bank this is enough
+            // to make one side sit noticeably above the real ground and the other noticeably
+            // below it, instead of the two being symmetric.
+            southPos.y = GetTerrainHeightAtWorld(southPos);
+            northPos.y = GetTerrainHeightAtWorld(northPos);
             Vector3 midPos = (southPos + northPos) * 0.5f;
 
             float length = Vector3.Distance(southPos, northPos) + cs;
@@ -764,12 +836,28 @@ public class MapVisualBuilder : MonoBehaviour
                 // model was authored.
                 float pivotToBottom = boundsInit ? natural.min.y : 0f;
 
+                // Measure how tall the deck's OWN arch actually rises (touchdown near the ends to
+                // apex at the middle) while the instance is still unscaled and sitting at identity,
+                // instead of guessing a fixed meter value — so BridgeCrossing's unit-height curve
+                // always matches whatever bridge model is actually plugged in here.
+                float naturalArchRise = boundsInit ? MeasureBridgeDeckArchRise(bObj, natural) : 0f;
+
                 bObj.transform.localScale = new Vector3(width / naturalWidth, 1.0f, length / naturalLength);
                 bObj.transform.position = midPos - new Vector3(0f, pivotToBottom, 0f);
                 bObj.transform.rotation = bridgeRot;
 
                 var colliders = bObj.GetComponentsInChildren<Collider>();
                 foreach (var c in colliders) c.isTrigger = false;
+
+                var bc = bObj.AddComponent<BridgeCrossing>();
+                bc.southPos = southPos;
+                bc.northPos = northPos;
+                bc.halfWidth = (width * 0.5f) + 0.6f;
+                // A small deliberate exaggeration on top of the measured rise so the crossing reads
+                // clearly at RTS camera distance.
+                const float archVisualBoost = 1.15f;
+                bc.maxArchHeight = naturalArchRise > 0.01f ? naturalArchRise * archVisualBoost : 0.95f;
+                bc.approachMargin = cs;
             }
             else
             {
@@ -782,14 +870,51 @@ public class MapVisualBuilder : MonoBehaviour
                 bObj.GetComponent<Renderer>().sharedMaterial = bridgeMat;
                 var collider = bObj.GetComponent<Collider>();
                 if (collider != null) collider.isTrigger = true;
-            }
 
-            var bc = bObj.AddComponent<BridgeCrossing>();
-            bc.southPos = southPos;
-            bc.northPos = northPos;
-            bc.halfWidth = (width * 0.5f) + 0.6f;
-            bc.maxArchHeight = 0.95f;
+                var bc = bObj.AddComponent<BridgeCrossing>();
+                bc.southPos = southPos;
+                bc.northPos = northPos;
+                bc.halfWidth = (width * 0.5f) + 0.6f;
+                bc.maxArchHeight = 0f; // Flat placeholder plank — no arch to follow.
+                bc.approachMargin = cs;
+            }
         }
+    }
+
+    /// <summary>
+    /// Samples the bridge instance's own mesh collider along its length (via downward raycasts,
+    /// while it is still unscaled and at identity) to find how far its deck surface actually rises
+    /// from touchdown near the ends to the apex at the middle. Samples are kept away from the
+    /// extreme tips (where railing posts/foundations can spike below the true deck line).
+    /// </summary>
+    private static float MeasureBridgeDeckArchRise(GameObject unscaledInstanceAtIdentity, Bounds naturalBounds)
+    {
+        const int sampleCount = 9;
+        const float edgeMarginFraction = 0.08f;
+
+        float zMin = naturalBounds.min.z + naturalBounds.size.z * edgeMarginFraction;
+        float zMax = naturalBounds.max.z - naturalBounds.size.z * edgeMarginFraction;
+        float rayStartY = naturalBounds.max.y + 5f;
+        float rayDistance = naturalBounds.size.y + 10f;
+
+        float minY = float.MaxValue;
+        float maxY = float.MinValue;
+        bool anyHit = false;
+
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float t = (float)i / (sampleCount - 1);
+            float z = Mathf.Lerp(zMin, zMax, t);
+            Vector3 origin = new Vector3(unscaledInstanceAtIdentity.transform.position.x, rayStartY, z);
+            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, rayDistance))
+            {
+                anyHit = true;
+                if (hit.point.y < minY) minY = hit.point.y;
+                if (hit.point.y > maxY) maxY = hit.point.y;
+            }
+        }
+
+        return anyHit ? Mathf.Max(0f, maxY - minY) : 0f;
     }
 
     private void BuildEconomyEntities(MapEconomyData economy, int mapW, int mapH, float cs,

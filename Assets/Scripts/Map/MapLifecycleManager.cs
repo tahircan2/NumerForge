@@ -112,6 +112,21 @@ public class MapLifecycleManager : MonoBehaviour
             MapVisualBuilder.Instance.BuildVisuals(context);
         }
 
+        // Step 3.5: Spawn each player's starting Town Center/Worker/Barracks directly at the
+        // map's real dynamically-generated spawn point. Must run once per match, after visuals
+        // exist (so terrain height is sampleable) and before GridManager bakes obstacles. Only
+        // spawns if this is the first time (no TownCenter yet) — safe to call on every
+        // InitializeMap (e.g. F4 map-size cycling in the editor) without duplicating entities.
+        if (context.Topology?.spawns != null && context.Topology.spawns.Count >= 2
+            && FindAnyObjectByType<TownCenter>() == null)
+        {
+            var demoSetup = FindAnyObjectByType<Phase2DemoSceneSetup>();
+            if (demoSetup != null)
+            {
+                demoSetup.SpawnStartingPlayerEntities(context.Topology.spawns[0].worldPosition, context.Topology.spawns[1].worldPosition);
+            }
+        }
+
         // Step 4: Reposition Town Centers, Barracks and starting units to final spawn coords
         // Must happen BEFORE GridManager so grid bakes the correct obstacle positions
         RepositionStartingEntities(context);
@@ -146,6 +161,14 @@ public class MapLifecycleManager : MonoBehaviour
         var p1Spawn = context.Topology.spawns[0];
         var p2Spawn = context.Topology.spawns[1];
 
+        // NOTE: entities are snapped EXACTLY to gy (no vertical offset) here, matching
+        // WorldDecorator.SpawnVisual's own contract ("Align flush at parent position — parent is
+        // already snapped to 3D terrain height"): the real FBX prefab that gets attached as a
+        // child a moment later (DecorateAllEntities, step 7) is authored feet-at-origin, so the
+        // root must sit AT ground level, not above it. Any transient CreatePrimitive placeholder
+        // offset from SpawnStartingPlayerEntities is intentionally overwritten here — it is never
+        // actually seen, since the whole spawn sequence runs synchronously before the first frame
+        // renders.
         var tcs = FindObjectsByType<TownCenter>();
         foreach (var tc in tcs)
         {

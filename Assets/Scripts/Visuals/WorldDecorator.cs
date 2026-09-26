@@ -317,12 +317,13 @@ public class WorldDecorator : MonoBehaviour
                 }
             }
             // River Channel exclusion — follows the ACTUAL meandering centerline curve and the
-            // shared channel half-width (Single Source of Truth, AGENTS.md Bolum 90) instead of
-            // assuming the river runs straight along Z=0. The old fixed-Z assumption let grass
-            // spawn on top of the river wherever it curved away from center, and vice-versa.
+            // VISIBLE water surface's half-width (wider than the pathfinding channel, Single
+            // Source of Truth AGENTS.md Bolum 90) instead of assuming the river runs straight
+            // along Z=0 or using only the underwater-floor width. Excluding just the narrower
+            // pathfinding channel let grass spawn inside the visually-wet shoreline overlap zone.
             if (isFullMap && MapVisualBuilder.TryGetRiverCenterlineWorldZ(pos.x, out float riverZ))
             {
-                if (Mathf.Abs(pos.y - riverZ) < MapVisualBuilder.GetRiverChannelHalfWidthWorld() + 0.4f)
+                if (Mathf.Abs(pos.y - riverZ) < MapVisualBuilder.GetRiverWaterVisualHalfWidthWorld() + 0.4f)
                 {
                     return true; // inside water
                 }
@@ -499,7 +500,10 @@ public class WorldDecorator : MonoBehaviour
             int bankCount = Mathf.RoundToInt((riverBankMaxX - riverBankMinX) / stepX);
             int riverPropSpawned = 0;
 
-            float channelHalf = MapVisualBuilder.GetRiverChannelHalfWidthWorld();
+            // Inner bound uses the VISIBLE water edge (wider than the pathfinding channel), not
+            // the underwater floor width, so riverbank stones/bushes never spawn inside the
+            // shoreline overlap zone where the water surface now visually extends.
+            float channelHalf = MapVisualBuilder.GetRiverWaterVisualHalfWidthWorld();
             float bankOuter = MapVisualBuilder.GetRiverBankOuterWidthWorld();
 
             for (int i = 0; i < bankCount; i++)
