@@ -123,11 +123,15 @@ public class Unit : MonoBehaviour
     protected virtual void UpdateGroundAndBridgeHeight()
     {
         Vector3 clampedXZ = BridgeCrossing.ClampToNearestBridge(transform.position);
-        float targetY = BridgeCrossing.TryGetBridgeSurfaceY(clampedXZ, out float bridgeY)
-            ? bridgeY
-            : MapVisualBuilder.GetTerrainHeightAtWorld(clampedXZ);
-        float smoothY = Mathf.Lerp(transform.position.y, targetY, Time.deltaTime * 18f);
-        transform.position = new Vector3(clampedXZ.x, smoothY, clampedXZ.z);
+        bool onBridge = BridgeCrossing.TryGetBridgeSurfaceY(clampedXZ, out float bridgeY);
+        float targetY = onBridge ? bridgeY : MapVisualBuilder.GetTerrainHeightAtWorld(clampedXZ);
+
+        // The bridge deck is a fully known, smooth curve (no terrain noise to hide), so track it
+        // exactly instead of damping toward it — the damped lerp let a fast-moving unit visibly lag
+        // behind the arch's steeper sections and clip partway through the deck. Off-bridge terrain
+        // still lerps, since that damping is what hides small ground-noise jitter there.
+        float newY = onBridge ? targetY : Mathf.Lerp(transform.position.y, targetY, Time.deltaTime * 18f);
+        transform.position = new Vector3(clampedXZ.x, newY, clampedXZ.z);
     }
 
     protected virtual void UpdateAnimationState()

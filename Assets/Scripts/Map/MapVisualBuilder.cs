@@ -266,6 +266,12 @@ public class MapVisualBuilder : MonoBehaviour
 
     public static float GetTerrainVertexHeight(float fx, float fy, MapTopologyData topology, int mapW, int mapH)
     {
+        float height = ComputeNaturalTerrainHeight(fx, fy, topology, mapW, mapH);
+        return FlattenNearBridgeBanks(fx, fy, height, topology, mapW, mapH);
+    }
+
+    private static float ComputeNaturalTerrainHeight(float fx, float fy, MapTopologyData topology, int mapW, int mapH)
+    {
         if (topology == null || topology.river == null || topology.river.centerline == null || topology.river.centerline.Count == 0)
         {
             return SampleGroundNoise(fx, fy, mapW, mapH, topology);
@@ -297,6 +303,41 @@ public class MapVisualBuilder : MonoBehaviour
         }
 
         return SampleGroundNoise(fx, fy, mapW, mapH, topology);
+    }
+
+    /// <summary>
+    /// Flattens a small patch of ground around each bridge's two bank tiles to exactly match that
+    /// tile's own natural height, so the terrain a unit is standing on the instant before/after a
+    /// bridge never has residual bank slope right at the hand-off point — without this, the ground
+    /// right at the doorway to the bridge could still be gently descending toward the river, which
+    /// combined with the deck's own touchdown read as a visible dip-then-rise crossing on/off.
+    /// Radius scales with each bridge's own width (topology data), not a fixed map-wide constant.
+    /// </summary>
+    private static float FlattenNearBridgeBanks(float fx, float fy, float naturalHeight, MapTopologyData topology, int mapW, int mapH)
+    {
+        if (topology == null || topology.bridges == null) return naturalHeight;
+
+        float height = naturalHeight;
+        for (int i = 0; i < topology.bridges.Count; i++)
+        {
+            var bridge = topology.bridges[i];
+            float flattenRadius = bridge.width * 0.5f + 1.25f;
+            height = FlattenTowardBankTile(fx, fy, bridge.bankSouth, flattenRadius, height, topology, mapW, mapH);
+            height = FlattenTowardBankTile(fx, fy, bridge.bankNorth, flattenRadius, height, topology, mapW, mapH);
+        }
+        return height;
+    }
+
+    private static float FlattenTowardBankTile(float fx, float fy, Vector2Int bankTile, float radiusTiles, float currentHeight, MapTopologyData topology, int mapW, int mapH)
+    {
+        float dx = fx - bankTile.x;
+        float dy = fy - bankTile.y;
+        float dist = Mathf.Sqrt(dx * dx + dy * dy);
+        if (dist >= radiusTiles) return currentHeight;
+
+        float targetHeight = ComputeNaturalTerrainHeight(bankTile.x, bankTile.y, topology, mapW, mapH);
+        float blend = 1f - Mathf.SmoothStep(0f, 1f, dist / radiusTiles);
+        return Mathf.Lerp(currentHeight, targetHeight, blend);
     }
 
     /// <summary>
