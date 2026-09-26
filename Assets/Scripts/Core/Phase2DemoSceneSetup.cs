@@ -57,31 +57,13 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             sun.type = LightType.Directional;
         }
         sun.transform.rotation = Quaternion.Euler(50, -30, 0);
-        sun.intensity = 1.2f;
+        sun.intensity = 1.25f;
+        sun.shadows = LightShadows.Soft;
+        sun.shadowStrength = 0.75f;
     }
 
     private void SetupArenaAndGrid()
     {
-        // Ground Plane (40x40m grid visualization perfectly matching the 40x40 battlefield)
-        GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        ground.name = "GroundArena";
-        ground.transform.position = Vector3.zero;
-        ground.transform.localScale = new Vector3(4.0f, 1f, 4.0f);
-
-        Renderer r = ground.GetComponent<Renderer>();
-        if (r != null)
-        {
-            Material grassMat = Resources.Load<Material>("Art/Materials/M_Terrain_Grass");
-            if (grassMat != null)
-            {
-                r.material = new Material(grassMat) { mainTextureScale = new Vector2(10f, 10f) };
-            }
-            else
-            {
-                r.material = GetColoredMaterial(new Color(0.25f, 0.35f, 0.2f));
-            }
-        }
-
         // Grid Manager
         if (GridManager.Instance == null)
         {
@@ -850,9 +832,9 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         // Resource Nodes & Obelisk (Spawn in demo scene if procedural map generator is not active)
         if (MapLifecycleManager.Instance == null || MapLifecycleManager.Instance.ActiveContext == null)
         {
-            CreateResourceNode("FoodNode_Farmland", new Vector3(-2, 0.5f, -2), ResourceType.Food, Color.yellow);
-            CreateResourceNode("WoodNode_Forest", new Vector3(0, 0.5f, 3), ResourceType.Wood, new Color(0.4f, 0.25f, 0.1f));
-            CreateResourceNode("GoldNode_Mine", new Vector3(3, 0.5f, -3), ResourceType.Gold, new Color(1f, 0.8f, 0.2f));
+            CreateResourceNode("FoodNode_Farmland", new Vector3(-8f, 0.5f, 2f), ResourceType.Food, Color.yellow);
+            CreateResourceNode("WoodNode_Forest", new Vector3(0, 0.5f, 4.5f), ResourceType.Wood, new Color(0.4f, 0.25f, 0.1f));
+            CreateResourceNode("GoldNode_Mine", new Vector3(4f, 0.5f, -4f), ResourceType.Gold, new Color(1f, 0.8f, 0.2f));
 
             GameObject centerObelisk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             centerObelisk.name = "Center_Obelisk";
@@ -860,6 +842,11 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             centerObelisk.transform.localScale = new Vector3(0.8f, 1.5f, 0.8f);
             centerObelisk.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.55f, 0.25f, 0.85f));
             centerObelisk.AddComponent<ArithmeticObelisk>();
+            var obCol = centerObelisk.GetComponent<Collider>();
+            if (obCol != null) DestroyImmediate(obCol);
+            var boxCol = centerObelisk.AddComponent<BoxCollider>();
+            boxCol.size = new Vector3(2.4f, 4.5f, 2.4f);
+            boxCol.center = new Vector3(0f, 2.0f, 0f);
         }
 
         // Register TownCenters with victory manager
@@ -898,8 +885,29 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         obj.transform.localScale = new Vector3(1.5f, 1.5f, 1.5f);
         obj.GetComponent<Renderer>().material = GetColoredMaterial(col);
 
+        // Replace small primitive collider with generous box/capsule collider for effortless selection (Issue 5)
+        var defCol = obj.GetComponent<Collider>();
+        if (defCol != null) DestroyImmediate(defCol);
+
+        if (type == ResourceType.Wood)
+        {
+            var cc = obj.AddComponent<CapsuleCollider>();
+            cc.radius = 1.4f; cc.height = 5.5f; cc.center = new Vector3(0f, 2.5f, 0f);
+        }
+        else if (type == ResourceType.Food)
+        {
+            var bc = obj.AddComponent<BoxCollider>();
+            bc.size = new Vector3(3.8f, 1.8f, 3.8f); bc.center = new Vector3(0f, 0.9f, 0f);
+        }
+        else
+        {
+            var bc = obj.AddComponent<BoxCollider>();
+            bc.size = new Vector3(3.0f, 2.4f, 3.0f); bc.center = new Vector3(0f, 1.2f, 0f);
+        }
+
         ResourceNode res = obj.AddComponent<ResourceNode>();
         res.resourceType = type;
         res.amountRemaining = 500;
+        res.maxAmount = 500;
     }
 }

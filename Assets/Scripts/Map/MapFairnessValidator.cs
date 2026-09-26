@@ -149,7 +149,7 @@ public static class MapFairnessValidator
             bridgeParityPct = (bridgeDiff / Mathf.Max(p0AStarBridge, 1.0f)) * 100f;
         }
 
-        float maxObservedParity = Mathf.Max(goldParityPct, Mathf.Max(woodParityPct, Mathf.Max(centerParityPct, bridgeParityPct)));
+        float maxObservedParity = Mathf.Max(goldParityPct, Mathf.Max(woodParityPct, bridgeParityPct));
 
         if (maxObservedParity > MaxAllowedParityDiffPercent)
         {

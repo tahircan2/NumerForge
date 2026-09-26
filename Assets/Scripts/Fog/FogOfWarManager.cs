@@ -87,6 +87,11 @@ public class FogOfWarManager : MonoBehaviour
             Destroy(fogPlaneObj);
             fogPlaneObj = null;
         }
+        if (fogMistCapObj != null)
+        {
+            Destroy(fogMistCapObj);
+            fogMistCapObj = null;
+        }
         Setup3DFogVisuals();
     }
 
@@ -94,6 +99,16 @@ public class FogOfWarManager : MonoBehaviour
     private Color32[] fog3DPixels;  // G8-2: Color32 (4 byte/px) vs Color (16 byte/px) = 4x smaller buffer
     private Material fogMaterial;
     private GameObject fogPlaneObj;
+
+    // Volumetric-look upgrade: a second, terrain-hugging layer raised above the ground plane so
+    // the fog reads as an actual mist volume (thickness + soft top fade) instead of a flat 2D
+    // painted decal. Both layers are built ONCE per map (not per-frame) from the static terrain
+    // heightmap, so the runtime cost stays identical to the old flat-quad approach.
+    private GameObject fogMistCapObj;
+    private Material fogMistMaterial;
+    private const int FogMeshResolution = 48;   // Fixed vertex budget regardless of map size (2,401 verts/layer)
+    private const float FogFloorHeightOffset = 0.15f;
+    private const float FogMistCapHeight = 2.4f;
 
     // G8-2: Pre-computed Color32 fog constants — no float→byte conversion per tick
     private static readonly Color32 C32_UNEXPLORED = new Color32(5,  5,  7,  240);
@@ -115,59 +130,102 @@ public class FogOfWarManager : MonoBehaviour
 
         GameObject existing = GameObject.Find("FogOfWar_3DPlaneOverlay");
         if (existing != null) Destroy(existing);
-
-        fogPlaneObj = new GameObject("FogOfWar_3DPlaneOverlay");
-        fogPlaneObj.transform.position = new Vector3(0, 0.08f, 0);
-
-        MeshFilter mf = fogPlaneObj.AddComponent<MeshFilter>();
-        MeshRenderer mr = fogPlaneObj.AddComponent<MeshRenderer>();
+        GameObject existingCap = GameObject.Find("FogOfWar_MistCap");
+        if (existingCap != null) Destroy(existingCap);
 
         float extent = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX * GridManager.Instance.nodeRadius : 32f;
-        Mesh fogMesh = new Mesh();
-        fogMesh.name = "FogPlaneMesh_ExplicitWorldCoords";
-
-        Vector3[] vertices = new Vector3[]
-        {
-            new Vector3(-extent, 0, -extent), // 0: Bottom-Left
-            new Vector3( extent, 0, -extent), // 1: Bottom-Right
-            new Vector3(-extent, 0,  extent), // 2: Top-Left
-            new Vector3( extent, 0,  extent)  // 3: Top-Right
-        };
-
-        Vector2[] uvs = new Vector2[]
-        {
-            new Vector2(0f, 0f),
-            new Vector2(1f, 0f),
-            new Vector2(0f, 1f),
-            new Vector2(1f, 1f)
-        };
-
-        int[] triangles = new int[]
-        {
-            0, 2, 1,
-            2, 3, 1
-        };
-
-        fogMesh.vertices = vertices;
-        fogMesh.uv = uvs;
-        fogMesh.triangles = triangles;
-        fogMesh.RecalculateNormals();
-
-        mf.mesh = fogMesh;
 
         fog3DTexture = new Texture2D(sizeX, sizeY, TextureFormat.RGBA32, false);
         fog3DTexture.filterMode = FilterMode.Bilinear;
         fog3DTexture.wrapMode = TextureWrapMode.Clamp;
         fog3DPixels = new Color32[sizeX * sizeY]; // G8-2: 4 bytes/pixel instead of 16
 
-        Shader shader = Shader.Find("Sprites/Default");
+        // Layer 1: terrain-conforming "floor" — replaces the old single flat quad so the fog
+        // hugs the real ground contour (hills/riverbanks) instead of a fixed world Y, and can be
+        // depth-sorted like any other 3D surface instead of an always-on-top screen decal.
+        fogPlaneObj = new GameObject("FogOfWar_3DPlaneOverlay");
+        MeshFilter mf = fogPlaneObj.AddComponent<MeshFilter>();
+        MeshRenderer mr = fogPlaneObj.AddComponent<MeshRenderer>();
+        mf.sharedMesh = BuildTerrainConformingFogMesh(extent, FogFloorHeightOffset);
+
+        Shader shader = Shader.Find("Custom/FogOfWarOverlay");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
         if (shader == null) shader = Shader.Find("Unlit/Transparent");
-        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
 
         fogMaterial = new Material(shader);
         fogMaterial.mainTexture = fog3DTexture;
-        fogMaterial.renderQueue = 3000; // Render as transparent overlay (Queue 3000) over ground (Queue 2000)
+        fogMaterial.renderQueue = 4100; // Overlay queue with ZTest Always for progressive masking over water & 3D objects
         mr.material = fogMaterial;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+
+        // Layer 2: raised, softly-fading "mist cap" — gives the fog actual vertical thickness
+        // ("hacim") rather than a flat painted floor. It follows the same terrain contour, offset
+        // upward, and uses a dedicated shader that fades alpha with a drifting noise so it reads
+        // as a living mist volume instead of a second static decal.
+        fogMistCapObj = new GameObject("FogOfWar_MistCap");
+        MeshFilter capMf = fogMistCapObj.AddComponent<MeshFilter>();
+        MeshRenderer capMr = fogMistCapObj.AddComponent<MeshRenderer>();
+        capMf.sharedMesh = BuildTerrainConformingFogMesh(extent, FogMistCapHeight);
+
+        Shader mistShader = Shader.Find("Custom/FogOfWarMistCap");
+        if (mistShader == null) mistShader = shader;
+        fogMistMaterial = new Material(mistShader);
+        fogMistMaterial.mainTexture = fog3DTexture;
+        fogMistMaterial.renderQueue = 4101;
+        capMr.material = fogMistMaterial;
+        capMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        capMr.receiveShadows = false;
+    }
+
+    /// <summary>
+    /// Builds a subdivided quad (fixed FogMeshResolution regardless of map size, so cost stays
+    /// bounded) whose vertices sample the real terrain height, offset vertically by
+    /// heightOffset. Built once per map load — never per-frame — so this costs nothing at runtime.
+    /// </summary>
+    private Mesh BuildTerrainConformingFogMesh(float extent, float heightOffset)
+    {
+        int res = FogMeshResolution;
+        var verts = new Vector3[(res + 1) * (res + 1)];
+        var uvs = new Vector2[verts.Length];
+        var tris = new int[res * res * 6];
+
+        for (int zi = 0; zi <= res; zi++)
+        {
+            float tz = (float)zi / res;
+            float wz = Mathf.Lerp(-extent, extent, tz);
+            for (int xi = 0; xi <= res; xi++)
+            {
+                float tx = (float)xi / res;
+                float wx = Mathf.Lerp(-extent, extent, tx);
+                float groundY = MapVisualBuilder.GetTerrainHeightAtWorld(new Vector3(wx, 0, wz));
+                int vi = zi * (res + 1) + xi;
+                verts[vi] = new Vector3(wx, groundY + heightOffset, wz);
+                uvs[vi] = new Vector2(tx, tz);
+            }
+        }
+
+        int ti = 0;
+        for (int zi = 0; zi < res; zi++)
+        {
+            for (int xi = 0; xi < res; xi++)
+            {
+                int i0 = zi * (res + 1) + xi;
+                int i1 = i0 + 1;
+                int i2 = i0 + (res + 1);
+                int i3 = i2 + 1;
+                tris[ti++] = i0; tris[ti++] = i2; tris[ti++] = i1;
+                tris[ti++] = i1; tris[ti++] = i2; tris[ti++] = i3;
+            }
+        }
+
+        Mesh mesh = new Mesh { name = "FogMesh_TerrainConforming" };
+        mesh.SetVertices(verts);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
     }
 
     private void Render3DFogOverlay()
@@ -176,9 +234,10 @@ public class FogOfWarManager : MonoBehaviour
         {
             Setup3DFogVisuals();
         }
-        else if (fogMaterial != null && fogMaterial.renderQueue != 3000)
+        else
         {
-            fogMaterial.renderQueue = 3000;
+            if (fogMaterial != null && fogMaterial.renderQueue != 4100) fogMaterial.renderQueue = 4100;
+            if (fogMistMaterial != null && fogMistMaterial.renderQueue != 4101) fogMistMaterial.renderQueue = 4101;
         }
 
         // G8-2: Pre-computed Color32 constants, no per-pixel float math
@@ -207,6 +266,9 @@ public class FogOfWarManager : MonoBehaviour
 
         fog3DTexture.SetPixels32(fog3DPixels);
         fog3DTexture.Apply(false); // false = skip mipmap update (fog texture has no mipmaps)
+
+        Shader.SetGlobalTexture("_FogTex", fog3DTexture);
+        Shader.SetGlobalVector("_FogMapBounds", new Vector4(-mapExtent, -mapExtent, mapDiameter, mapDiameter));
     }
 
     // ── P1-3 Entity Registry ────────────────────────────────────────────────
@@ -216,6 +278,16 @@ public class FogOfWarManager : MonoBehaviour
     private static readonly System.Collections.Generic.HashSet<Building> registeredBuildings = new();
     private static readonly System.Collections.Generic.HashSet<ResourceNode> registeredResources = new();
     private static readonly System.Collections.Generic.HashSet<ArithmeticObelisk> registeredObelisks = new();
+
+    public class EnvironmentDecorationItem
+    {
+        public GameObject gameObject;
+        public Vector3 position;
+        public int gridX;
+        public int gridY;
+        public bool isRevealed;
+    }
+    private static readonly System.Collections.Generic.List<EnvironmentDecorationItem> registeredDecorations = new();
 
     public static System.Collections.Generic.HashSet<Unit> RegisteredUnits => registeredUnits;
     public static System.Collections.Generic.HashSet<Building> RegisteredBuildings => registeredBuildings;
@@ -230,6 +302,33 @@ public class FogOfWarManager : MonoBehaviour
     public static void UnregisterResource(ResourceNode r) { registeredResources.Remove(r); }
     public static void RegisterObelisk(ArithmeticObelisk o)   { if (o != null) registeredObelisks.Add(o); }
     public static void UnregisterObelisk(ArithmeticObelisk o) { registeredObelisks.Remove(o); }
+
+    public static void ClearEnvironmentDecorations()
+    {
+        registeredDecorations.Clear();
+    }
+
+    public static void RegisterEnvironmentDecoration(GameObject go, Vector3 worldPos)
+    {
+        if (go == null) return;
+        int gx = 0, gy = 0;
+        if (GridManager.Instance != null)
+        {
+            var node = GridManager.Instance.NodeFromWorldPoint(worldPos);
+            if (node != null) { gx = node.gridX; gy = node.gridY; }
+        }
+
+        go.SetActive(true); // Always keep active so 3D meshes render and mask progressively under FogOfWarOverlay
+
+        registeredDecorations.Add(new EnvironmentDecorationItem
+        {
+            gameObject = go,
+            position = worldPos,
+            gridX = gx,
+            gridY = gy,
+            isRevealed = true
+        });
+    }
 
     // ── P1-3: 10 Hz Ticker & Dirty Flag ────────────────────────────────────
     private const float FogUpdateInterval = 0.1f; // 10 Hz
@@ -264,8 +363,27 @@ public class FogOfWarManager : MonoBehaviour
         UpdateFogForTeam("Player1", player1Fog);
         UpdateFogForTeam("Player2", player2Fog);
 
+        UpdateDecorationVisibility();
         ApplyEntityVisibility();
         Render3DFogOverlay();
+    }
+
+    private void UpdateDecorationVisibility()
+    {
+        if (registeredDecorations.Count == 0) return;
+        for (int i = registeredDecorations.Count - 1; i >= 0; i--)
+        {
+            var d = registeredDecorations[i];
+            if (d.gameObject == null)
+            {
+                registeredDecorations.RemoveAt(i);
+                continue;
+            }
+            if (!d.gameObject.activeSelf)
+            {
+                d.gameObject.SetActive(true);
+            }
+        }
     }
 
     private void UpdateFogForTeam(string team, FogState[,] fogGrid)
@@ -312,7 +430,7 @@ public class FogOfWarManager : MonoBehaviour
 
     private void ApplyEntityVisibility()
     {
-        // 1. Enemy Units: visible ONLY if tile is FogState.Visible
+        // 1. Enemy Units: visible ONLY if tile is FogState.Visible (current line-of-sight)
         foreach (var u in registeredUnits)
         {
             if (u == null) continue;
@@ -328,7 +446,8 @@ public class FogOfWarManager : MonoBehaviour
             }
         }
 
-        // 2. Enemy Buildings: visible if Explored or Visible
+        // 2. Enemy Buildings: visible ONLY if currently in line-of-sight vision (FogState.Visible)
+        // Hard Rule 10: Enemy towers/buildings under fog of war (Unexplored or Explored) are hidden from view
         foreach (var b in registeredBuildings)
         {
             if (b == null) continue;
@@ -339,13 +458,12 @@ public class FogOfWarManager : MonoBehaviour
             }
             else
             {
-                FogState fs = GetTileStateAtWorldPos(localPlayerTeam, b.transform.position);
-                bool isDiscovered = (fs == FogState.Visible || fs == FogState.Explored);
-                SetEntityVisible(b.gameObject, isDiscovered);
+                bool isVisible = IsTileVisible(localPlayerTeam, b.transform.position);
+                SetEntityVisible(b.gameObject, isVisible);
             }
         }
 
-        // 3. Resource Nodes
+        // 3. Resource Nodes: visible once discovered (Explored or Visible)
         foreach (var r in registeredResources)
         {
             if (r == null) continue;
@@ -354,7 +472,7 @@ public class FogOfWarManager : MonoBehaviour
             SetEntityVisible(r.gameObject, isDiscovered);
         }
 
-        // 4. Arithmetic Obelisks
+        // 4. Arithmetic Obelisks: visible once discovered (Explored or Visible)
         foreach (var o in registeredObelisks)
         {
             if (o == null) continue;
@@ -367,21 +485,27 @@ public class FogOfWarManager : MonoBehaviour
 
     private void SetEntityVisible(GameObject go, bool visible)
     {
+        if (go == null) return;
+
+        // 1. Toggle VisualRoot GameObject if present (Hard Rule 8 / 10)
         Transform vr = go.transform.Find("VisualRoot");
-        if (vr != null)
+        if (vr != null && vr.gameObject.activeSelf != visible)
         {
-            Renderer rootRend = go.GetComponent<Renderer>();
-            if (rootRend != null && rootRend.enabled) rootRend.enabled = false;
+            vr.gameObject.SetActive(visible);
         }
-        Renderer[] renderers = (vr != null) ? vr.GetComponentsInChildren<Renderer>(true) : go.GetComponentsInChildren<Renderer>(true);
+
+        // 2. Comprehensive renderer toggle across root and all children (SkinnedMeshRenderer, MeshRenderer)
+        Renderer[] renderers = go.GetComponentsInChildren<Renderer>(true);
         for (int i = 0; i < renderers.Length; i++)
         {
-            if (renderers[i] != null && !renderers[i].gameObject.name.Contains("UCX") && renderers[i].enabled != visible)
+            var r = renderers[i];
+            if (r != null && !r.gameObject.name.Contains("UCX") && r.enabled != visible)
             {
-                renderers[i].enabled = visible;
+                r.enabled = visible;
             }
         }
 
+        // 3. Canvases (Overhead HealthBar, billboard UI)
         Canvas[] canvases = go.GetComponentsInChildren<Canvas>(true);
         for (int i = 0; i < canvases.Length; i++)
         {
@@ -389,6 +513,23 @@ public class FogOfWarManager : MonoBehaviour
             {
                 canvases[i].enabled = visible;
             }
+        }
+
+        // 4. CanvasGroups (Exclude HealthBar_Container so WorldHealthBar auto-fade controls alpha smoothly)
+        CanvasGroup[] groups = go.GetComponentsInChildren<CanvasGroup>(true);
+        for (int i = 0; i < groups.Length; i++)
+        {
+            if (groups[i] != null && groups[i].name != "HealthBar_Container")
+            {
+                groups[i].alpha = visible ? 1f : 0f;
+            }
+        }
+
+        // 5. Special root-attached accessories (CarryBasket, Weapons, Shields)
+        Transform basket = go.transform.Find("Worker_CarryBasket");
+        if (basket != null && basket.gameObject.activeSelf != visible)
+        {
+            basket.gameObject.SetActive(visible);
         }
 
         // Note: Colliders are deliberately NOT disabled here.

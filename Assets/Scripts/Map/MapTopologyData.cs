@@ -48,9 +48,28 @@ public class RiverDefinition
     [NonSerialized] public HashSet<Vector2Int> waterTiles = new HashSet<Vector2Int>();
     public List<Vector2Int> centerline = new List<Vector2Int>();
 
+    // Single Source of Truth (AGENTS.md Bolum 90) for river cross-section geometry.
+    // Every consumer (pathfinding tile marking, terrain height carving, water mesh,
+    // decoration placement) must read these two values instead of redefining its own
+    // river-width constant, so visuals, collision and prop scatter stay perfectly aligned.
+    public float channelHalfWidthTiles = 4.0f; // Flat carved riverbed (fully unwalkable/underwater)
+    public float bankOuterWidthTiles = 6.8f;   // Outer edge of the sloped embankment (walkable land)
+
     public bool IsWater(Vector2Int tile)
     {
         return waterTiles.Contains(tile);
+    }
+
+    /// <summary>
+    /// Samples the river centerline's Y (tile-space) at a given X, clamped to bounds.
+    /// This is the ONLY place the centerline curve should be read from so every system
+    /// (terrain carving, water mesh, decoration exclusion) agrees on the same curve.
+    /// </summary>
+    public float GetCenterlineTileY(int x)
+    {
+        if (centerline == null || centerline.Count == 0) return 0f;
+        int cx = Mathf.Clamp(x, 0, centerline.Count - 1);
+        return centerline[cx].y + 0.5f;
     }
 }
 

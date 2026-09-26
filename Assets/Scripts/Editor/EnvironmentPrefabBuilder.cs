@@ -58,9 +58,10 @@ public static class EnvironmentPrefabBuilder
 
         // 2. FOOD CLUSTER (Authentic Medieval Farmland - Perfectly Horizontal Plots)
         GameObject foodRoot = new GameObject("PF_Resource_Food");
-        // SM_CropField rotated 90 on X so it lies flat on the ground with stalks growing up
-        SpawnChild(pfCrop, foodRoot.transform, new Vector3(-1.3f, 0.20f, 0), Quaternion.Euler(90f, 0f, 0f), Vector3.one, propsMat);
-        SpawnChild(pfCrop, foodRoot.transform, new Vector3(1.3f, 0.20f, 0), Quaternion.Euler(90f, 0f, 0f), Vector3.one, propsMat);
+        // SM_CropField rotated 90 on X so it lies flat on the ground with stalks growing up (3 plots packed with no gaps)
+        SpawnChild(pfCrop, foodRoot.transform, new Vector3(-1.4f, 0.25f, 0), Quaternion.Euler(90f, 0f, 0f), Vector3.one, propsMat);
+        SpawnChild(pfCrop, foodRoot.transform, new Vector3(0.0f, 0.25f, 0), Quaternion.Euler(90f, 0f, 0f), Vector3.one, propsMat);
+        SpawnChild(pfCrop, foodRoot.transform, new Vector3(1.4f, 0.25f, 0), Quaternion.Euler(90f, 0f, 0f), Vector3.one, propsMat);
         // SM_WoodFence rotated 90 on X so fence posts stand upright
         SpawnChild(pfFence, foodRoot.transform, new Vector3(0, 0, 2.3f), Quaternion.Euler(90f, 0f, 0f), new Vector3(1.3f, 1f, 1f), propsMat);
         SpawnChild(pfFence, foodRoot.transform, new Vector3(0, 0, -2.3f), Quaternion.Euler(90f, 0f, 0f), new Vector3(1.3f, 1f, 1f), propsMat);
@@ -148,6 +149,34 @@ public static class EnvironmentPrefabBuilder
             }
         }
 
+        // If building PF_Detail_Fence, add the right-hand post leg so both ends have ground-touching posts!
+        if (targetPath.Contains("PF_Detail_Fence"))
+        {
+            GameObject rightPost = Object.Instantiate(source, instance.transform);
+            rightPost.name = "RightPostLeg";
+            rightPost.transform.localPosition = new Vector3(2.13f, 0f, 0f);
+            rightPost.transform.localRotation = defaultRot * Quaternion.Euler(0f, 180f, 0f);
+            foreach (var c in rightPost.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+            for (int i = rightPost.transform.childCount - 1; i >= 0; i--)
+            {
+                var ch = rightPost.transform.GetChild(i);
+                if (ch.name.Contains("UCX") || ch.name.Contains("Collision")) Object.DestroyImmediate(ch.gameObject);
+            }
+        }
+
+        // Scale Highlands FBX child meshes down by 0.01f to convert raw cm units to 1:1 meters
+        if (instance.transform.localScale.x > 10f)
+        {
+            instance.transform.localScale = instance.transform.localScale * 0.01f;
+        }
+        foreach (Transform ch in instance.transform)
+        {
+            if (ch.localScale.x > 10f)
+            {
+                ch.localScale = ch.localScale * 0.01f;
+            }
+        }
+
         if (matOverride != null)
         {
             foreach (var r in instance.GetComponentsInChildren<Renderer>()) r.sharedMaterial = matOverride;
@@ -162,7 +191,13 @@ public static class EnvironmentPrefabBuilder
         GameObject child = Object.Instantiate(sourcePrefab, parent);
         child.transform.localPosition = localPos;
         child.transform.localRotation = localRot;
-        child.transform.localScale = localScale;
+
+        Vector3 baseScale = sourcePrefab.transform.localScale;
+        if (baseScale.x > 10f)
+        {
+            baseScale *= 0.01f;
+        }
+        child.transform.localScale = Vector3.Scale(baseScale, localScale);
 
         // Strip child colliders and UCX hulls so authoritative A* grid is completely clean
         foreach (var c in child.GetComponentsInChildren<Collider>())

@@ -275,17 +275,27 @@ public class RTSNetworkManager : MonoBehaviour
         }
 
         // Position camera to focus on local player's home base
-        Camera mainCam = Camera.main;
-        if (mainCam != null)
+        var rtsCam = FindAnyObjectByType<RTSCameraController>();
+        string localTeam = (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam))
+            ? SelectionManager.Instance.playerTeam : (asHost ? "Player1" : "Player2");
+
+        TownCenter localTc = null;
+        var allTcs = FindObjectsByType<TownCenter>();
+        foreach (var tc in allTcs)
         {
-            if (asHost)
-            {
-                mainCam.transform.position = new Vector3(0f, 22f, -16f);
-            }
-            else
-            {
-                mainCam.transform.position = new Vector3(8f, 22f, 2f);
-            }
+            if (tc.teamId == localTeam) { localTc = tc; break; }
+        }
+
+        Vector3 spawnTarget = localTc != null ? localTc.transform.position : (asHost ? new Vector3(0f, 0f, -39f) : new Vector3(0f, 0f, 39f));
+        if (rtsCam != null)
+        {
+            rtsCam.FocusOnPosition(spawnTarget);
+        }
+        else if (Camera.main != null)
+        {
+            float gy = MapVisualBuilder.GetTerrainHeightAtWorld(spawnTarget);
+            Camera.main.transform.position = new Vector3(spawnTarget.x, gy + 20f, spawnTarget.z - 17f);
+            Camera.main.transform.rotation = Quaternion.Euler(50f, 0f, 0f);
         }
 
         Debug.Log($"[RTSNetworkManager] 🎮 Started Session '{roomName}' as {(isHost ? "HOST (Player1)" : "CLIENT (Player2)")}");

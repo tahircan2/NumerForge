@@ -93,7 +93,7 @@ public static class MapEconomyGenerator
         // Near Base Food: East of TC
         var packages = new (ResourceType type, ResourcePackageType pkgType, Vector2Int offset, int amount)[]
         {
-            (ResourceType.Food, ResourcePackageType.StarterFood, new Vector2Int(-6, 5), 500),
+            (ResourceType.Food, ResourcePackageType.StarterFood, new Vector2Int(-9, 7), 500),
             (ResourceType.Wood, ResourcePackageType.StarterWood, new Vector2Int(7, 5), 600),
             (ResourceType.Gold, ResourcePackageType.StarterGold, new Vector2Int(0, -7), 800),
             (ResourceType.Wood, ResourcePackageType.NearBaseWood, new Vector2Int(-12, -2), 600),
@@ -169,19 +169,16 @@ public static class MapEconomyGenerator
         int w = context.Width;
         int h = context.Height;
 
-        // Section 19: Obelisk placed in Contested Center candidate pool with equal A* accessibility
-        var centerBridge = topology.bridges.Count > 1 ? topology.bridges[1] : topology.bridges[0];
-        int midY = (centerBridge.bankSouth.y + centerBridge.bankNorth.y) / 2;
-        int cx = centerBridge.bankSouth.x;
+        // Position Obelisk on solid land at bottom-right (South-East) of the map
+        int targetX = Mathf.RoundToInt(w * 0.85f);
+        int targetY = Mathf.RoundToInt(h * 0.15f);
 
-        // Bounded jitter along X on the 5-tile wide bridge plaza [-1, 1]
-        int jitterX = prng.NextInt(-1, 2);
-        Vector2Int chosenTile = new Vector2Int(cx + jitterX, midY);
+        Vector2Int chosenTile = new Vector2Int(targetX, targetY);
 
         var obeliskId = new MapEntityId("ARITHMETIC_OBELISK_1");
         var worldPos = CoordinateUtility.GridToWorld(chosenTile, w, h, context.CellSize);
         data.obelisk = new ObeliskPlacementData(obeliskId, chosenTile, worldPos, 1);
-        data.MarkOccupied(chosenTile.x, chosenTile.y, 1);
+        data.MarkOccupied(chosenTile.x, chosenTile.y, 2);
     }
 
     private static bool IsValidResourceCandidate(Vector2Int tile, MapTopologyData topology, MapEconomyData data)

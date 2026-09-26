@@ -250,6 +250,50 @@ public class SelectionManager : MonoBehaviour
         }
     }
 
+    public void SelectEntity(GameObject go)
+    {
+        DeselectAll();
+        if (go == null) return;
+        Unit u = go.GetComponentInParent<Unit>();
+        if (u != null)
+        {
+            if (u.teamId == playerTeam)
+            {
+                selectedUnits.Add(u);
+            }
+            else
+            {
+                SelectedEnemyUnit = u;
+            }
+            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+            return;
+        }
+
+        Building b = go.GetComponentInParent<Building>();
+        if (b != null)
+        {
+            SelectedBuilding = b;
+            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+            return;
+        }
+
+        ResourceNode r = go.GetComponentInParent<ResourceNode>();
+        if (r != null)
+        {
+            SelectedResourceNode = r;
+            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+            return;
+        }
+
+        ArithmeticObelisk o = go.GetComponentInParent<ArithmeticObelisk>();
+        if (o != null)
+        {
+            SelectedObelisk = o;
+            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+            return;
+        }
+    }
+
     private void SelectUnderCursor()
     {
         DeselectAll();
@@ -303,6 +347,44 @@ public class SelectionManager : MonoBehaviour
             {
                 SelectedObelisk = obelisk;
                 Debug.Log($"[SelectionManager] Selected arithmetic obelisk: {obelisk.obeliskName}");
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+                return;
+            }
+        }
+
+        // 5. Forgiving spherecast fallback (0.65m radius) for effortless clicking on resources, units, or buildings (Issue 5)
+        if (Physics.SphereCast(ray, 0.65f, out RaycastHit sphereHit, 100f, clickableLayers))
+        {
+            ResourceNode sRes = sphereHit.collider.GetComponentInParent<ResourceNode>();
+            if (sRes != null)
+            {
+                SelectedResourceNode = sRes;
+                Debug.Log($"[SelectionManager] Selected resource node: {sRes.resourceType}");
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+                return;
+            }
+
+            Unit sUnit = sphereHit.collider.GetComponentInParent<Unit>();
+            if (sUnit != null)
+            {
+                if (sUnit.teamId == playerTeam) selectedUnits.Add(sUnit);
+                else SelectedEnemyUnit = sUnit;
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+                return;
+            }
+
+            Building sBld = sphereHit.collider.GetComponentInParent<Building>();
+            if (sBld != null)
+            {
+                SelectedBuilding = sBld;
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+                return;
+            }
+
+            ArithmeticObelisk sOb = sphereHit.collider.GetComponentInParent<ArithmeticObelisk>();
+            if (sOb != null)
+            {
+                SelectedObelisk = sOb;
                 if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
                 return;
             }

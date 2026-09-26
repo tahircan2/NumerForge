@@ -69,11 +69,17 @@ public class SelectionVisualizer : MonoBehaviour
         if (SelectionManager.Instance.SelectedBuilding != null && !SelectionManager.Instance.SelectedBuilding.IsDestroyed)
         {
             var b = SelectionManager.Instance.SelectedBuilding;
-            currentlySelected.Add(b.gameObject);
-            Color bColor = (b.teamId == SelectionManager.Instance.playerTeam) 
-                ? new Color(0.1f, 0.65f, 1f, 0.85f) 
-                : new Color(1f, 0.2f, 0.2f, 0.85f);
-            EnsureRing(b.gameObject, 3.8f, bColor);
+            bool isFriendly = (b.teamId == SelectionManager.Instance.playerTeam);
+            bool inFog = !isFriendly && FogOfWarManager.Instance != null && !FogOfWarManager.Instance.IsTileVisible(SelectionManager.Instance.playerTeam, b.transform.position);
+
+            if (!inFog)
+            {
+                currentlySelected.Add(b.gameObject);
+                Color bColor = isFriendly 
+                    ? new Color(0.1f, 0.65f, 1f, 0.85f) 
+                    : new Color(1f, 0.2f, 0.2f, 0.85f);
+                EnsureRing(b.gameObject, 3.8f, bColor);
+            }
         }
 
         // 3. Selected Resource Node
@@ -88,8 +94,13 @@ public class SelectionVisualizer : MonoBehaviour
         if (SelectionManager.Instance.SelectedEnemyUnit != null && !SelectionManager.Instance.SelectedEnemyUnit.IsDead)
         {
             var e = SelectionManager.Instance.SelectedEnemyUnit;
-            currentlySelected.Add(e.gameObject);
-            EnsureRing(e.gameObject, 1.3f, new Color(1f, 0.2f, 0.2f, 0.85f)); // Crimson
+            bool inFog = FogOfWarManager.Instance != null && !FogOfWarManager.Instance.IsTileVisible(SelectionManager.Instance.playerTeam, e.transform.position);
+
+            if (!inFog)
+            {
+                currentlySelected.Add(e.gameObject);
+                EnsureRing(e.gameObject, 1.3f, new Color(1f, 0.2f, 0.2f, 0.85f)); // Crimson
+            }
         }
 
         // Remove rings for entities no longer selected
@@ -116,17 +127,20 @@ public class SelectionVisualizer : MonoBehaviour
     {
         if (activeRings.ContainsKey(target))
         {
-            // Position follow
+            // Position follow — track the real terrain height (hills/riverbanks), never a fixed
+            // world Y, otherwise the ring floats above hills or sinks below the ground/riverbed.
             if (activeRings[target] != null)
             {
-                activeRings[target].transform.position = new Vector3(target.transform.position.x, 0.08f, target.transform.position.z);
+                float groundY = MapVisualBuilder.GetTerrainHeightAtWorld(target.transform.position);
+                activeRings[target].transform.position = new Vector3(target.transform.position.x, groundY + 0.08f, target.transform.position.z);
             }
             return;
         }
 
         // Create ring decal GameObject
         GameObject ring = new GameObject($"SelectionRing_{target.name}");
-        ring.transform.position = new Vector3(target.transform.position.x, 0.08f, target.transform.position.z);
+        float initialGroundY = MapVisualBuilder.GetTerrainHeightAtWorld(target.transform.position);
+        ring.transform.position = new Vector3(target.transform.position.x, initialGroundY + 0.08f, target.transform.position.z);
         ring.transform.localScale = Vector3.one * 1.35f; // Initial selection pop scale
 
         LineRenderer lr = ring.AddComponent<LineRenderer>();

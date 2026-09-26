@@ -149,49 +149,65 @@ public class MapLifecycleManager : MonoBehaviour
         var tcs = FindObjectsByType<TownCenter>();
         foreach (var tc in tcs)
         {
-            if (tc.teamId == "Player1")
-            {
-                tc.transform.position = p1Spawn.worldPosition + Vector3.up * 1f;
-            }
-            else if (tc.teamId == "Player2")
-            {
-                tc.transform.position = p2Spawn.worldPosition + Vector3.up * 1f;
-            }
+            Vector3 spawnPos = (tc.teamId == "Player1") ? p1Spawn.worldPosition : p2Spawn.worldPosition;
+            float gy = MapVisualBuilder.GetTerrainHeightAtWorld(spawnPos);
+            tc.transform.position = new Vector3(spawnPos.x, gy, spawnPos.z);
         }
 
         var barracks = FindObjectsByType<Barracks>();
         foreach (var b in barracks)
         {
-            if (b.teamId == "Player1")
-            {
-                b.transform.position = p1Spawn.worldPosition + new Vector3(-4f, 1f, 3f);
-            }
-            else if (b.teamId == "Player2")
-            {
-                b.transform.position = p2Spawn.worldPosition + new Vector3(4f, 1f, -3f);
-            }
+            Vector3 spawnPos = (b.teamId == "Player1") ? p1Spawn.worldPosition + new Vector3(-4f, 0f, 3f) : p2Spawn.worldPosition + new Vector3(4f, 0f, -3f);
+            float gy = MapVisualBuilder.GetTerrainHeightAtWorld(spawnPos);
+            b.transform.position = new Vector3(spawnPos.x, gy, spawnPos.z);
         }
 
         var units = FindObjectsByType<Unit>();
         foreach (var u in units)
         {
-            if (u.teamId == "Player1")
-            {
-                u.transform.position = p1Spawn.worldPosition + new Vector3(2f, 1f, 2f);
-            }
-            else if (u.teamId == "Player2")
-            {
-                u.transform.position = p2Spawn.worldPosition + new Vector3(-2f, 1f, -2f);
-            }
+            Vector3 spawnPos = (u.teamId == "Player1") ? p1Spawn.worldPosition + new Vector3(2f, 0f, 2f) : p2Spawn.worldPosition + new Vector3(-2f, 0f, -2f);
+            float gy = MapVisualBuilder.GetTerrainHeightAtWorld(spawnPos);
+            u.transform.position = new Vector3(spawnPos.x, gy, spawnPos.z);
         }
 
-        // Reposition camera to local player's home base
-        Camera mainCam = Camera.main;
-        if (mainCam != null)
+        var resources = FindObjectsByType<ResourceNode>();
+        foreach (var r in resources)
         {
-            bool isHost = RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority;
-            Vector3 homeBasePos = isHost ? p1Spawn.worldPosition : p2Spawn.worldPosition;
-            mainCam.transform.position = homeBasePos + new Vector3(0f, 22f, -10f);
+            float gy = MapVisualBuilder.GetTerrainHeightAtWorld(r.transform.position);
+            r.transform.position = new Vector3(r.transform.position.x, gy, r.transform.position.z);
+        }
+
+        // Reposition Arithmetic Obelisk to bottom-right of map (South-East quadrant: +38m X, -38m Z on 112m map)
+        var obelisks = FindObjectsByType<ArithmeticObelisk>();
+        foreach (var ob in obelisks)
+        {
+            Vector3 brPos = new Vector3(38f, 0f, -38f);
+            float gy = MapVisualBuilder.GetTerrainHeightAtWorld(brPos);
+            ob.transform.position = new Vector3(brPos.x, gy, brPos.z);
+        }
+
+        // Reposition camera to local player's home base (aiming camera directly at TownCenter)
+        var rtsCam = FindAnyObjectByType<RTSCameraController>();
+        string localTeam = (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam)) 
+            ? SelectionManager.Instance.playerTeam : "Player1";
+
+        TownCenter localTc = null;
+        var allTcs = FindObjectsByType<TownCenter>();
+        foreach (var tc in allTcs)
+        {
+            if (tc.teamId == localTeam) { localTc = tc; break; }
+        }
+
+        Vector3 targetCenter = (localTc != null) ? localTc.transform.position : p1Spawn.worldPosition;
+        if (rtsCam != null)
+        {
+            rtsCam.FocusOnPosition(targetCenter);
+        }
+        else if (Camera.main != null)
+        {
+            float gy = MapVisualBuilder.GetTerrainHeightAtWorld(targetCenter);
+            Camera.main.transform.position = new Vector3(targetCenter.x, gy + 20f, targetCenter.z - 17f);
+            Camera.main.transform.rotation = Quaternion.Euler(50f, 0f, 0f);
         }
     }
 }

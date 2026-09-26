@@ -84,9 +84,11 @@ public class MapVisualBuilder : MonoBehaviour
 
         ClearVisuals();
         
-        // Hide legacy static 40x40 ground plane if present
+        // Completely destroy legacy static 40x40 ground plane if present (eliminates background map & ghost collisions)
         var legacyGround = GameObject.Find("GroundArena");
-        if (legacyGround != null) legacyGround.SetActive(false);
+        if (legacyGround != null) DestroyImmediate(legacyGround);
+        var legacyPlane = GameObject.Find("Plane");
+        if (legacyPlane != null) DestroyImmediate(legacyPlane);
 
         visualRoot = new GameObject("MapVisuals");
         visualRoot.transform.position = Vector3.zero;
@@ -99,7 +101,7 @@ public class MapVisualBuilder : MonoBehaviour
         {
             terrainMat = new Material(grassAsset);
             terrainMat.name = "M_Terrain_Grass_Runtime";
-            terrainMat.mainTextureScale = Vector2.one;
+            if (terrainMat.HasProperty("_MainTex")) terrainMat.mainTextureScale = Vector2.one;
             if (terrainMat.HasProperty("_Glossiness")) terrainMat.SetFloat("_Glossiness", 0.05f);
         }
         else
@@ -107,12 +109,46 @@ public class MapVisualBuilder : MonoBehaviour
             terrainMat = new Material(shader) { name = "M_TerrainPlain", color = new Color(0.28f, 0.48f, 0.22f) };
         }
 
-        Material waterAsset = Resources.Load<Material>("Art/Materials/M_RiverWater");
-        Material waterMat = (waterAsset != null)
-            ? new Material(waterAsset) { name = "M_RiverWater_Runtime" }
-            : new Material(shader) { name = "M_RiverWater", color = new Color(0.18f, 0.48f, 0.72f, 1f) };
-        if (waterMat.HasProperty("_Glossiness")) waterMat.SetFloat("_Glossiness", 0.9f);
-        if (waterMat.HasProperty("_Metallic")) waterMat.SetFloat("_Metallic", 0.1f);
+        // Water material: custom low-poly river shader with 3D depth transparency, Fresnel reflections, and animated waves
+        Shader riverShader = Shader.Find("Custom/LowPolyRiverWater");
+        Material waterMat;
+        Color vividBlue = new Color(0.12f, 0.45f, 0.78f, 0.55f);
+        if (riverShader != null)
+        {
+            waterMat = new Material(riverShader) { name = "M_RiverWater_Runtime" };
+            waterMat.SetColor("_Color", vividBlue);
+            waterMat.SetColor("_DeepColor", new Color(0.05f, 0.28f, 0.62f, 0.70f));
+            waterMat.SetColor("_ShallowColor", new Color(0.22f, 0.72f, 0.88f, 0.35f));
+            waterMat.SetColor("_FoamColor", new Color(0.95f, 0.98f, 1.00f, 0.75f));
+            waterMat.SetFloat("_WaveHeight", 0.04f);
+            waterMat.SetFloat("_WaveFreq", 2.0f);
+            waterMat.SetFloat("_FlowSpeed", 0.80f);
+            waterMat.SetFloat("_FresnelPower", 3.0f);
+            waterMat.renderQueue = 3050; // Render AFTER opaque terrain & riverbed rocks
+        }
+        else
+        {
+            waterMat = new Material(shader) { name = "M_RiverWater_Runtime" };
+            waterMat.color = vividBlue;
+            if (waterMat.HasProperty("_BaseColor"))  waterMat.SetColor("_BaseColor", vividBlue);
+            if (waterMat.HasProperty("_Surface"))    waterMat.SetFloat("_Surface", 1f); // Transparent
+            if (waterMat.HasProperty("_Blend"))      waterMat.SetFloat("_Blend", 0f);
+            if (waterMat.HasProperty("_Smoothness")) waterMat.SetFloat("_Smoothness", 0.92f);
+            if (waterMat.HasProperty("_Metallic"))   waterMat.SetFloat("_Metallic", 0.10f);
+            waterMat.renderQueue = 3050;
+        }
+
+        Material cliffAsset = Resources.Load<Material>("Art/Materials/M_Highlands_Props");
+        Material cliffMat = new Material(shader)
+        {
+            name = "M_PerimeterCliff",
+            color = new Color(0.24f, 0.22f, 0.20f)
+        };
+        if (cliffAsset != null && cliffAsset.mainTexture != null)
+        {
+            cliffMat.mainTexture = cliffAsset.mainTexture;
+        }
+        if (cliffMat.HasProperty("_Glossiness")) cliffMat.SetFloat("_Glossiness", 0.15f);
 
         Material bridgeMat = new Material(shader) { name = "M_BridgeWood", color = new Color(0.45f, 0.32f, 0.20f) };
         Material goldMat = new Material(shader) { name = "M_GoldOre", color = new Color(0.95f, 0.78f, 0.15f) };
@@ -184,8 +220,11 @@ public class MapVisualBuilder : MonoBehaviour
 
         for (int i = 0; i < chunkRects.Length; i++)
         {
-            BuildChunkMesh(terrainGroup.transform, chunkRects[i], i, w, h, cs, terrainMat);
+            BuildChunkMesh(terrainGroup.transform, chunkRects[i], i, w, h, cs, terrainMat, context.Topology);
         }
+
+        // 1.1 Build 3D Perimeter Cliffs (Issue 2: Downward depth along -Y axis down to Y = -3.5f)
+        BuildMapPerimeterCliffs(terrainGroup.transform, w, h, cs, cliffMat, context.Topology);
 
         // 2. Build River Mesh (with animated flowing water)
         BuildRiverMesh(context.Topology, w, h, cs, waterMat);
@@ -196,7 +235,7 @@ public class MapVisualBuilder : MonoBehaviour
         // 4. Build Economy Entities (Resources & Obelisk)
         BuildEconomyEntities(context.Economy, w, h, cs, goldMat, woodMat, foodMat, obeliskMat);
 
-        Debug.Log($"<color=#00FFAA>[MapVisualBuilder]</color> Dynamic map visual shell created for {w}x{h} with 4 chunks.");
+        Debug.Log($"<color=#00FFAA>[MapVisualBuilder]</color> Dynamic 3D map created for {w}x{h} with carved riverbed, beveled banks, and 3D cliff skirts.");
 
         // G8-4: Combine only static terrain chunk meshes into a single draw call batch (excludes animated water)
         StaticBatchingUtility.Combine(terrainGroup);
@@ -204,7 +243,160 @@ public class MapVisualBuilder : MonoBehaviour
         return visualRoot;
     }
 
-    private void BuildChunkMesh(Transform parent, RectInt rect, int chunkIndex, int mapW, int mapH, float cs, Material mat)
+    /// <summary>
+    /// Computes the exact vertical terrain height Y for a grid vertex (gx, gy).
+    ///
+    /// River geometry (Section 141 / Issue 3) — widths are read from
+    /// MapTopologyData.RiverDefinition (Single Source of Truth, AGENTS.md Bolum 90)
+    /// so terrain carving, the water mesh and decoration placement never drift apart:
+    ///   - Riverbed floor:  Y = -1.1f  (deep carved channel, flat within channelHalfWidthTiles)
+    ///   - Bank slope:      channelHalfWidthTiles → bankOuterWidthTiles, smoothstep blend to grass
+    ///
+    /// Ground geometry:
+    ///   - Perlin noise micro-undulation: ±0.18f amplitude for organic RTS terrain depth illusion.
+    ///   - Noise frequency tuned to avoid tile-aligned regularity.
+    /// </summary>
+    public static float GetTerrainVertexHeight(int gx, int gy, MapTopologyData topology, int mapW, int mapH)
+    {
+        return GetTerrainVertexHeight((float)gx, (float)gy, topology, mapW, mapH);
+    }
+
+    public static float GetTerrainVertexHeight(float fx, float fy, MapTopologyData topology, int mapW, int mapH)
+    {
+        if (topology == null || topology.river == null || topology.river.centerline == null || topology.river.centerline.Count == 0)
+        {
+            return SampleGroundNoise(fx, fy);
+        }
+
+        float riverMidY = topology.river.GetCenterlineTileY(Mathf.RoundToInt(fx));
+        float distY = Mathf.Abs(fy - riverMidY);
+
+        float channelHalfWidth = topology.river.channelHalfWidthTiles;
+        float bankOuterWidth   = topology.river.bankOuterWidthTiles;
+        const float riverbedY  = -1.1f; // Deeply carved riverbed floor
+
+        if (distY <= channelHalfWidth)
+        {
+            return riverbedY; // Flat riverbed floor
+        }
+        else if (distY < bankOuterWidth)
+        {
+            float t = (distY - channelHalfWidth) / (bankOuterWidth - channelHalfWidth);
+            float smoothT = Mathf.SmoothStep(0f, 1f, t);
+            float bankY = Mathf.Lerp(riverbedY, 0.0f, smoothT);
+            float bankNoise = SampleGroundNoise(fx, fy) * (1f - smoothT) * 0.3f;
+            return bankY + bankNoise;
+        }
+
+        return SampleGroundNoise(fx, fy);
+    }
+
+    /// <summary>
+    /// Computes the exact 3D terrain height Y at any world-space position (X, Z).
+    /// Continuous float evaluation guarantees zero grid-discretization jitter.
+    /// </summary>
+    public static float GetTerrainHeightAtWorld(Vector3 worldPos)
+    {
+        var mlm = MapLifecycleManager.Instance;
+        if (mlm == null || mlm.ActiveContext == null) return 0f;
+        var ctx = mlm.ActiveContext;
+        Vector3 origin = CoordinateUtility.GetWorldOrigin(ctx.Width, ctx.Height, ctx.CellSize);
+        float fx = (worldPos.x - origin.x) / ctx.CellSize;
+        float fy = (worldPos.z - origin.z) / ctx.CellSize;
+        return GetTerrainVertexHeight(fx, fy, ctx.Topology, ctx.Width, ctx.Height);
+    }
+
+    /// <summary>
+    /// Samples the river centerline's world-space Z at a given world-space X, following the
+    /// same curve (sine-wave meander) used by terrain carving. Returns false if there is no
+    /// active river/map — callers should skip river-relative logic in that case.
+    /// Single Source of Truth consumer: WorldDecorator and any prop-scatter/exclusion code
+    /// must call this instead of assuming the river runs straight along Z=0.
+    /// </summary>
+    public static bool TryGetRiverCenterlineWorldZ(float worldX, out float worldZ)
+    {
+        var mlm = MapLifecycleManager.Instance;
+        var topology = mlm?.ActiveContext?.Topology;
+        if (topology?.river?.centerline == null || topology.river.centerline.Count == 0)
+        {
+            worldZ = 0f;
+            return false;
+        }
+        var ctx = mlm.ActiveContext;
+        Vector3 origin = CoordinateUtility.GetWorldOrigin(ctx.Width, ctx.Height, ctx.CellSize);
+        float fx = (worldX - origin.x) / ctx.CellSize;
+        float riverMidYTiles = topology.river.GetCenterlineTileY(Mathf.RoundToInt(fx));
+        worldZ = origin.z + riverMidYTiles * ctx.CellSize;
+        return true;
+    }
+
+    /// <summary>Flat carved riverbed half-width, in world meters. Single Source of Truth (Bolum 90).</summary>
+    public static float GetRiverChannelHalfWidthWorld()
+    {
+        var mlm = MapLifecycleManager.Instance;
+        var ctx = mlm?.ActiveContext;
+        if (ctx?.Topology?.river == null) return 4.0f;
+        return ctx.Topology.river.channelHalfWidthTiles * ctx.CellSize;
+    }
+
+    /// <summary>Outer edge of the sloped embankment (where the bank finishes rising to grass), in world meters.</summary>
+    public static float GetRiverBankOuterWidthWorld()
+    {
+        var mlm = MapLifecycleManager.Instance;
+        var ctx = mlm?.ActiveContext;
+        if (ctx?.Topology?.river == null) return 6.8f;
+        return ctx.Topology.river.bankOuterWidthTiles * ctx.CellSize;
+    }
+
+    /// <summary>
+    /// Computes the exact 3D terrain surface normal vector at any world-space position (X, Z).
+    /// Used to align fences, props, and structures flush to slope inclines without clipping.
+    /// </summary>
+    public static Vector3 GetTerrainNormalAtWorld(Vector3 worldPos)
+    {
+        const float d = 0.5f;
+        float hL = GetTerrainHeightAtWorld(worldPos + new Vector3(-d, 0, 0));
+        float hR = GetTerrainHeightAtWorld(worldPos + new Vector3(d, 0, 0));
+        float hD = GetTerrainHeightAtWorld(worldPos + new Vector3(0, 0, -d));
+        float hU = GetTerrainHeightAtWorld(worldPos + new Vector3(0, 0, d));
+        return new Vector3(hL - hR, d * 2.0f, hD - hU).normalized;
+    }
+
+    /// <summary>
+    /// Multi-octave Perlin-noise elevation for organic RTS terrain depth illusion.
+    /// Includes prominent hill peaks up to +2.2m for strong 3D depth and shadow relief.
+    /// </summary>
+    private static float SampleGroundNoise(float fx, float fy)
+    {
+        const float freq1 = 0.040f;  // Main landscape rolling hills
+        const float amp1  = 0.55f;
+        const float freq2 = 0.10f;   // Secondary terrain ridges
+        const float amp2  = 0.22f;
+        const float freq3 = 0.28f;   // Micro ground surface texture
+        const float amp3  = 0.05f;
+        const float seed  = 17.3f;   // Deterministic seed offset
+
+        float n1 = Mathf.PerlinNoise(fx * freq1 + seed, fy * freq1 + seed) * 2f - 1f;
+        float n2 = Mathf.PerlinNoise(fx * freq2 + seed * 2.1f, fy * freq2 + seed * 2.1f) * 2f - 1f;
+        float n3 = Mathf.PerlinNoise(fx * freq3 + seed * 3.7f, fy * freq3 + seed * 3.7f) * 2f - 1f;
+
+        float baseHeight = n1 * amp1 + n2 * amp2 + n3 * amp3;
+
+        // Distinct prominent high hills near map sides/borders (+2.2m max peak)
+        float distFromCenter = Mathf.Sqrt((fx - 56f) * (fx - 56f) + (fy - 56f) * (fy - 56f));
+        if (distFromCenter > 22f)
+        {
+            float hillPeak = Mathf.PerlinNoise(fx * 0.06f + 55f, fy * 0.06f + 55f);
+            if (hillPeak > 0.52f)
+            {
+                baseHeight += (hillPeak - 0.52f) * 4.5f;
+            }
+        }
+
+        return baseHeight;
+    }
+
+    private void BuildChunkMesh(Transform parent, RectInt rect, int chunkIndex, int mapW, int mapH, float cs, Material mat, MapTopologyData topology)
     {
         var chunkObj = new GameObject($"Chunk_{chunkIndex}_({rect.xMin},{rect.yMin})");
         chunkObj.transform.SetParent(parent, false);
@@ -212,105 +404,309 @@ public class MapVisualBuilder : MonoBehaviour
         var filter = chunkObj.AddComponent<MeshFilter>();
         var renderer = chunkObj.AddComponent<MeshRenderer>();
         renderer.sharedMaterial = mat;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        renderer.receiveShadows = true;
 
-        // Procedural Quad Mesh covering chunk bounds
-        Mesh mesh = new Mesh { name = $"ChunkMesh_{chunkIndex}" };
+        int segX = rect.width;
+        int segY = rect.height;
+        int vertCount = (segX + 1) * (segY + 1);
 
-        Vector3 p0 = CoordinateUtility.GridToWorld(rect.xMin, rect.yMin, mapW, mapH, cs) - new Vector3(cs * 0.5f, 0, cs * 0.5f);
-        Vector3 p1 = CoordinateUtility.GridToWorld(rect.xMax, rect.yMin, mapW, mapH, cs) - new Vector3(cs * 0.5f, 0, cs * 0.5f);
-        Vector3 p2 = CoordinateUtility.GridToWorld(rect.xMin, rect.yMax, mapW, mapH, cs) - new Vector3(cs * 0.5f, 0, cs * 0.5f);
-        Vector3 p3 = CoordinateUtility.GridToWorld(rect.xMax, rect.yMax, mapW, mapH, cs) - new Vector3(cs * 0.5f, 0, cs * 0.5f);
+        Vector3[] vertices = new Vector3[vertCount];
+        Vector3[] normals = new Vector3[vertCount];
+        Vector2[] uvs = new Vector2[vertCount];
 
-        mesh.vertices = new Vector3[] { p0, p1, p2, p3 };
-        mesh.triangles = new int[] { 0, 2, 1, 2, 3, 1 };
-        mesh.normals = new Vector3[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
-        // Continuous world-space UV mapping across all chunks (1 texture tile per 4 world units)
+        Vector3 origin = CoordinateUtility.GetWorldOrigin(mapW, mapH, cs);
         float uvScale = 0.25f;
-        mesh.uv = new Vector2[]
+
+        for (int y = 0; y <= segY; y++)
         {
-            new Vector2(p0.x * uvScale, p0.z * uvScale),
-            new Vector2(p1.x * uvScale, p1.z * uvScale),
-            new Vector2(p2.x * uvScale, p2.z * uvScale),
-            new Vector2(p3.x * uvScale, p3.z * uvScale)
-        };
+            int gy = rect.yMin + y;
+            float wz = origin.z + gy * cs;
+
+            for (int x = 0; x <= segX; x++)
+            {
+                int gx = rect.xMin + x;
+                float wx = origin.x + gx * cs;
+
+                float wy = GetTerrainVertexHeight(gx, gy, topology, mapW, mapH);
+                int idx = y * (segX + 1) + x;
+
+                vertices[idx] = new Vector3(wx, wy, wz);
+
+                // Compute smooth normal using central differences
+                float hNorth = GetTerrainVertexHeight(gx, gy + 1, topology, mapW, mapH);
+                float hSouth = GetTerrainVertexHeight(gx, gy - 1, topology, mapW, mapH);
+                float hEast = GetTerrainVertexHeight(gx + 1, gy, topology, mapW, mapH);
+                float hWest = GetTerrainVertexHeight(gx - 1, gy, topology, mapW, mapH);
+                float dX = (hEast - hWest) / (2f * cs);
+                float dZ = (hNorth - hSouth) / (2f * cs);
+                normals[idx] = Vector3.Normalize(new Vector3(-dX, 1f, -dZ));
+
+                uvs[idx] = new Vector2(wx * uvScale, wz * uvScale);
+            }
+        }
+
+        int[] triangles = new int[segX * segY * 6];
+        int tIdx = 0;
+        int stride = segX + 1;
+
+        for (int y = 0; y < segY; y++)
+        {
+            for (int x = 0; x < segX; x++)
+            {
+                int i0 = y * stride + x;
+                int i1 = y * stride + (x + 1);
+                int i2 = (y + 1) * stride + x;
+                int i3 = (y + 1) * stride + (x + 1);
+
+                // Quad: (i0, i2, i1) and (i1, i2, i3)
+                triangles[tIdx++] = i0;
+                triangles[tIdx++] = i2;
+                triangles[tIdx++] = i1;
+                triangles[tIdx++] = i1;
+                triangles[tIdx++] = i2;
+                triangles[tIdx++] = i3;
+            }
+        }
+
+        Mesh mesh = new Mesh { name = $"ChunkMesh_{chunkIndex}" };
+        if (vertCount > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        mesh.vertices = vertices;
+        mesh.normals = normals;
+        mesh.uv = uvs;
+        mesh.triangles = triangles;
+        mesh.RecalculateBounds();
 
         filter.sharedMesh = mesh;
         var meshCol = chunkObj.AddComponent<MeshCollider>();
         meshCol.sharedMesh = mesh;
     }
 
+    private void BuildMapPerimeterCliffs(Transform parent, int mapW, int mapH, float cs, Material cliffMat, MapTopologyData topology)
+    {
+        var cliffObj = new GameObject("MapPerimeterCliffs");
+        cliffObj.transform.SetParent(parent, false);
+
+        var filter = cliffObj.AddComponent<MeshFilter>();
+        var renderer = cliffObj.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = cliffMat;
+
+        Vector3 origin = CoordinateUtility.GetWorldOrigin(mapW, mapH, cs);
+        float minX = origin.x;
+        float maxX = origin.x + mapW * cs;
+        float minZ = origin.z;
+        float maxZ = origin.z + mapH * cs;
+        float cliffBottomY = -3.5f;
+
+        List<Vector3> verts = new List<Vector3>();
+        List<Vector3> norms = new List<Vector3>();
+        List<Vector2> uvs = new List<Vector2>();
+        List<int> tris = new List<int>();
+
+        float uvScale = 0.25f;
+
+        // 1. South Wall (z = minZ, facing -Z)
+        for (int x = 0; x < mapW; x++)
+        {
+            float x0 = minX + x * cs;
+            float x1 = minX + (x + 1) * cs;
+            float y0 = GetTerrainVertexHeight(x, 0, topology, mapW, mapH);
+            float y1 = GetTerrainVertexHeight(x + 1, 0, topology, mapW, mapH);
+
+            int b = verts.Count;
+            verts.Add(new Vector3(x0, y0, minZ));           // 0: top-left
+            verts.Add(new Vector3(x1, y1, minZ));           // 1: top-right
+            verts.Add(new Vector3(x0, cliffBottomY, minZ)); // 2: bottom-left
+            verts.Add(new Vector3(x1, cliffBottomY, minZ)); // 3: bottom-right
+
+            for (int k = 0; k < 4; k++) norms.Add(Vector3.back);
+            uvs.Add(new Vector2(x0 * uvScale, y0 * uvScale));
+            uvs.Add(new Vector2(x1 * uvScale, y1 * uvScale));
+            uvs.Add(new Vector2(x0 * uvScale, cliffBottomY * uvScale));
+            uvs.Add(new Vector2(x1 * uvScale, cliffBottomY * uvScale));
+
+            tris.Add(b + 0); tris.Add(b + 1); tris.Add(b + 3);
+            tris.Add(b + 0); tris.Add(b + 3); tris.Add(b + 2);
+        }
+
+        // 2. North Wall (z = maxZ, facing +Z)
+        for (int x = 0; x < mapW; x++)
+        {
+            float x0 = minX + x * cs;
+            float x1 = minX + (x + 1) * cs;
+            float y0 = GetTerrainVertexHeight(x, mapH, topology, mapW, mapH);
+            float y1 = GetTerrainVertexHeight(x + 1, mapH, topology, mapW, mapH);
+
+            int b = verts.Count;
+            verts.Add(new Vector3(x0, y0, maxZ));           // 0: top-left
+            verts.Add(new Vector3(x1, y1, maxZ));           // 1: top-right
+            verts.Add(new Vector3(x0, cliffBottomY, maxZ)); // 2: bottom-left
+            verts.Add(new Vector3(x1, cliffBottomY, maxZ)); // 3: bottom-right
+
+            for (int k = 0; k < 4; k++) norms.Add(Vector3.forward);
+            uvs.Add(new Vector2(x0 * uvScale, y0 * uvScale));
+            uvs.Add(new Vector2(x1 * uvScale, y1 * uvScale));
+            uvs.Add(new Vector2(x0 * uvScale, cliffBottomY * uvScale));
+            uvs.Add(new Vector2(x1 * uvScale, cliffBottomY * uvScale));
+
+            tris.Add(b + 1); tris.Add(b + 0); tris.Add(b + 2);
+            tris.Add(b + 1); tris.Add(b + 2); tris.Add(b + 3);
+        }
+
+        // 3. West Wall (x = minX, facing -X)
+        for (int y = 0; y < mapH; y++)
+        {
+            float z0 = minZ + y * cs;
+            float z1 = minZ + (y + 1) * cs;
+            float y0 = GetTerrainVertexHeight(0, y, topology, mapW, mapH);
+            float y1 = GetTerrainVertexHeight(0, y + 1, topology, mapW, mapH);
+
+            int b = verts.Count;
+            verts.Add(new Vector3(minX, y0, z0));           // 0: top-south
+            verts.Add(new Vector3(minX, y1, z1));           // 1: top-north
+            verts.Add(new Vector3(minX, cliffBottomY, z0)); // 2: bottom-south
+            verts.Add(new Vector3(minX, cliffBottomY, z1)); // 3: bottom-north
+
+            for (int k = 0; k < 4; k++) norms.Add(Vector3.left);
+            uvs.Add(new Vector2(z0 * uvScale, y0 * uvScale));
+            uvs.Add(new Vector2(z1 * uvScale, y1 * uvScale));
+            uvs.Add(new Vector2(z0 * uvScale, cliffBottomY * uvScale));
+            uvs.Add(new Vector2(z1 * uvScale, cliffBottomY * uvScale));
+
+            tris.Add(b + 1); tris.Add(b + 0); tris.Add(b + 2);
+            tris.Add(b + 1); tris.Add(b + 2); tris.Add(b + 3);
+        }
+
+        // 4. East Wall (x = maxX, facing +X)
+        for (int y = 0; y < mapH; y++)
+        {
+            float z0 = minZ + y * cs;
+            float z1 = minZ + (y + 1) * cs;
+            float y0 = GetTerrainVertexHeight(mapW, y, topology, mapW, mapH);
+            float y1 = GetTerrainVertexHeight(mapW, y + 1, topology, mapW, mapH);
+
+            int b = verts.Count;
+            verts.Add(new Vector3(maxX, y0, z0));           // 0: top-south
+            verts.Add(new Vector3(maxX, y1, z1));           // 1: top-north
+            verts.Add(new Vector3(maxX, cliffBottomY, z0)); // 2: bottom-south
+            verts.Add(new Vector3(maxX, cliffBottomY, z1)); // 3: bottom-north
+
+            for (int k = 0; k < 4; k++) norms.Add(Vector3.right);
+            uvs.Add(new Vector2(z0 * uvScale, y0 * uvScale));
+            uvs.Add(new Vector2(z1 * uvScale, y1 * uvScale));
+            uvs.Add(new Vector2(z0 * uvScale, cliffBottomY * uvScale));
+            uvs.Add(new Vector2(z1 * uvScale, cliffBottomY * uvScale));
+
+            tris.Add(b + 0); tris.Add(b + 1); tris.Add(b + 3);
+            tris.Add(b + 0); tris.Add(b + 3); tris.Add(b + 2);
+        }
+
+        // 5. Bottom Base Plate (Y = cliffBottomY, facing -Y)
+        int bBot = verts.Count;
+        verts.Add(new Vector3(minX, cliffBottomY, minZ)); // 0: SW
+        verts.Add(new Vector3(maxX, cliffBottomY, minZ)); // 1: SE
+        verts.Add(new Vector3(minX, cliffBottomY, maxZ)); // 2: NW
+        verts.Add(new Vector3(maxX, cliffBottomY, maxZ)); // 3: NE
+        for (int k = 0; k < 4; k++) norms.Add(Vector3.down);
+        uvs.Add(new Vector2(minX * uvScale, minZ * uvScale));
+        uvs.Add(new Vector2(maxX * uvScale, minZ * uvScale));
+        uvs.Add(new Vector2(minX * uvScale, maxZ * uvScale));
+        uvs.Add(new Vector2(maxX * uvScale, maxZ * uvScale));
+
+        tris.Add(bBot + 0); tris.Add(bBot + 2); tris.Add(bBot + 1);
+        tris.Add(bBot + 1); tris.Add(bBot + 2); tris.Add(bBot + 3);
+
+        Mesh cliffMesh = new Mesh { name = "MapPerimeterCliffMesh" };
+        if (verts.Count > 65535) cliffMesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        cliffMesh.SetVertices(verts);
+        cliffMesh.SetTriangles(tris, 0);
+        cliffMesh.SetNormals(norms);
+        cliffMesh.SetUVs(0, uvs);
+        cliffMesh.RecalculateBounds();
+
+        filter.sharedMesh = cliffMesh;
+        var meshCol = cliffObj.AddComponent<MeshCollider>();
+        meshCol.sharedMesh = cliffMesh;
+    }
+
     private void BuildRiverMesh(MapTopologyData topology, int mapW, int mapH, float cs, Material waterMat)
     {
-        if (topology == null || topology.river == null || topology.river.waterTiles.Count == 0) return;
+        // Guard: need centerline for ribbon approach
+        if (topology == null || topology.river == null ||
+            topology.river.centerline == null || topology.river.centerline.Count == 0) return;
 
         var riverObj = new GameObject("RiverWaterVisual");
         riverObj.transform.SetParent(visualRoot.transform, false);
 
-        // Combined mesh for water surface (placed slightly above ground Y=0.02f so river is visible)
-        var filter = riverObj.AddComponent<MeshFilter>();
+        var filter   = riverObj.AddComponent<MeshFilter>();
         var renderer = riverObj.AddComponent<MeshRenderer>();
         renderer.sharedMaterial = waterMat;
-        if (waterMat != null && waterMat.HasProperty("_WaveHeight")) waterMat.SetFloat("_WaveHeight", 0.025f);
+        if (waterMat != null && waterMat.HasProperty("_WaveHeight")) waterMat.SetFloat("_WaveHeight", 0.04f);
         riverObj.AddComponent<WaterSurfaceAnimator>();
 
-        List<Vector3> verts = new List<Vector3>();
-        List<int> tris = new List<int>();
-        List<Vector3> norms = new List<Vector3>();
-        List<Vector2> uvs = new List<Vector2>();
+        // 3D Multi-point curved contour river mesh (Section 141)
+        // 5 cross-sectional vertices per segment create 3D parabolic volume with shallow bank edges and deep center
+        var centerline = topology.river.centerline;
+        int segCount   = centerline.Count;
 
-        float half = cs * 0.5f;
-        float y = 0.05f;
-        float waterUvScale = 0.15f; // Continuous world-space water UVs (seamless caustics)
+        List<Vector3> verts = new List<Vector3>(segCount * 5);
+        List<int>     tris  = new List<int>(segCount * 24);
+        List<Vector3> norms = new List<Vector3>(segCount * 5);
+        List<Vector2> uvs   = new List<Vector2>(segCount * 5);
 
-        foreach (var wt in topology.river.waterTiles)
+        Vector3 origin = CoordinateUtility.GetWorldOrigin(mapW, mapH, cs);
+
+        // Sub-strip offsets across river width: [0.0 = S-edge, 0.25 = S-shallow, 0.5 = center, 0.75 = N-shallow, 1.0 = N-edge]
+        // Single Source of Truth (Bolum 90): outer edge MUST equal the flat riverbed half-width
+        // used by terrain carving (GetTerrainVertexHeight), otherwise the water polygon and the
+        // carved channel disagree about where the bank starts and the shoreline looks broken
+        // or units appear to walk "through" water that visually still covers walkable ground.
+        float edgeOffset = topology.river.channelHalfWidthTiles * cs;
+        float[] stripOffsets = new float[] { -edgeOffset, -edgeOffset * 0.5f, 0.0f, edgeOffset * 0.5f, edgeOffset };
+        float[] stripHeights = new float[] { -0.15f, -0.22f, -0.25f, -0.22f, -0.15f };
+        float[] stripDepthT  = new float[] { 0.0f, 0.45f, 1.0f, 0.45f, 0.0f };
+
+        for (int xi = 0; xi < segCount; xi++)
         {
-            Vector3 center = CoordinateUtility.GridToWorld(wt.x, wt.y, mapW, mapH, cs);
+            var cl = centerline[xi];
+            float wx = origin.x + cl.x * cs + cs * 0.5f;
+            float midZ = origin.z + cl.y * cs + cs * 0.5f;
+            float uvU = (float)xi / Mathf.Max(1, segCount - 1);
 
-            // Subdivide tile into 2x2 grid (9 vertices, 4 quads, 8 triangles) for fluid low-poly wave animation
-            int subDiv = 2;
-            int baseIdx = verts.Count;
-
-            for (int sy = 0; sy <= subDiv; sy++)
+            for (int k = 0; k < 5; k++)
             {
-                float tz = (float)sy / subDiv;
-                float vz = Mathf.Lerp(center.z - half, center.z + half, tz);
-
-                for (int sx = 0; sx <= subDiv; sx++)
-                {
-                    float tx = (float)sx / subDiv;
-                    float vx = Mathf.Lerp(center.x - half, center.x + half, tx);
-
-                    verts.Add(new Vector3(vx, y, vz));
-                    norms.Add(Vector3.up);
-                    uvs.Add(new Vector2(vx * waterUvScale, vz * waterUvScale));
-                }
+                float wz = midZ + stripOffsets[k] * cs;
+                verts.Add(new Vector3(wx, stripHeights[k], wz));
+                norms.Add(Vector3.up);
+                uvs.Add(new Vector2(uvU, stripDepthT[k]));
             }
 
-            int stride = subDiv + 1;
-            for (int sy = 0; sy < subDiv; sy++)
+            if (xi > 0)
             {
-                for (int sx = 0; sx < subDiv; sx++)
-                {
-                    int i0 = baseIdx + sy * stride + sx;
-                    int i1 = baseIdx + sy * stride + (sx + 1);
-                    int i2 = baseIdx + (sy + 1) * stride + sx;
-                    int i3 = baseIdx + (sy + 1) * stride + (sx + 1);
+                int bPrev = (xi - 1) * 5;
+                int bCur  = xi * 5;
 
-                    tris.Add(i0);
-                    tris.Add(i2);
-                    tris.Add(i1);
-                    tris.Add(i1);
-                    tris.Add(i2);
-                    tris.Add(i3);
+                for (int j = 0; j < 4; j++)
+                {
+                    int i0 = bPrev + j;
+                    int i1 = bPrev + j + 1;
+                    int i2 = bCur  + j;
+                    int i3 = bCur  + j + 1;
+
+                    // CCW winding (facing UP towards camera)
+                    tris.Add(i0); tris.Add(i1); tris.Add(i2);
+                    tris.Add(i1); tris.Add(i3); tris.Add(i2);
                 }
             }
         }
 
-        Mesh riverMesh = new Mesh { name = "RiverMesh" };
+        Mesh riverMesh = new Mesh { name = "RiverMesh3D" };
+        if (verts.Count > 65535) riverMesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
         riverMesh.SetVertices(verts);
         riverMesh.SetTriangles(tris, 0);
         riverMesh.SetNormals(norms);
         riverMesh.SetUVs(0, uvs);
+        riverMesh.RecalculateBounds();
 
         filter.sharedMesh = riverMesh;
     }
@@ -328,18 +724,50 @@ public class MapVisualBuilder : MonoBehaviour
             var bridge = topology.bridges[i];
             Vector3 southPos = CoordinateUtility.GridToWorld(bridge.bankSouth.x, bridge.bankSouth.y, mapW, mapH, cs);
             Vector3 northPos = CoordinateUtility.GridToWorld(bridge.bankNorth.x, bridge.bankNorth.y, mapW, mapH, cs);
+
+            // Anchor both bank ends to the REAL terrain height at that tile (instead of a fixed
+            // Y=0.05) so the bridge deck actually meets the ground on rolling hills/riverbanks
+            // and never floats or clips underground. The unit arch (BridgeCrossing) already adds
+            // its parabolic offset ON TOP of this ground height, so the visual model must start
+            // from the same baseline the walking units use.
+            southPos.y = GetTerrainVertexHeight(bridge.bankSouth.x, bridge.bankSouth.y, topology, mapW, mapH);
+            northPos.y = GetTerrainVertexHeight(bridge.bankNorth.x, bridge.bankNorth.y, topology, mapW, mapH);
             Vector3 midPos = (southPos + northPos) * 0.5f;
-            midPos.y = 0.05f;
 
             float length = Vector3.Distance(southPos, northPos) + cs;
             float width = bridge.width * cs;
+            Quaternion bridgeRot = Quaternion.LookRotation((northPos - southPos).normalized, Vector3.up);
 
             GameObject bObj;
             if (bridgePrefab != null)
             {
-                bObj = Instantiate(bridgePrefab, midPos, Quaternion.LookRotation(northPos - southPos), bridgesGroup.transform);
+                // Measure the prefab's natural (unscaled) footprint at identity transform so the
+                // fit is derived from the actual asset bounds instead of guessed magic-number
+                // scale multipliers that drift out of sync whenever the source model changes.
+                bObj = Instantiate(bridgePrefab, Vector3.zero, Quaternion.identity, bridgesGroup.transform);
+                bObj.transform.localScale = Vector3.one;
                 bObj.name = $"Bridge_{bridge.name}_{i}";
-                bObj.transform.localScale = new Vector3(width * 0.55f, 1.0f, length * 0.18f);
+
+                Renderer[] rends = bObj.GetComponentsInChildren<Renderer>();
+                Bounds natural = default;
+                bool boundsInit = false;
+                foreach (var rend in rends)
+                {
+                    if (!boundsInit) { natural = rend.bounds; boundsInit = true; }
+                    else natural.Encapsulate(rend.bounds);
+                }
+                float naturalWidth  = boundsInit ? Mathf.Max(0.01f, natural.size.x) : 1f;
+                float naturalLength = boundsInit ? Mathf.Max(0.01f, natural.size.z) : 1f;
+                // The source asset's pivot is not necessarily flush with the bottom of its own
+                // mesh (piers/legs) — measured directly from this prefab's bounds instead of
+                // assumed, so the feet always land exactly on the terrain regardless of how the
+                // model was authored.
+                float pivotToBottom = boundsInit ? natural.min.y : 0f;
+
+                bObj.transform.localScale = new Vector3(width / naturalWidth, 1.0f, length / naturalLength);
+                bObj.transform.position = midPos - new Vector3(0f, pivotToBottom, 0f);
+                bObj.transform.rotation = bridgeRot;
+
                 var colliders = bObj.GetComponentsInChildren<Collider>();
                 foreach (var c in colliders) c.isTrigger = false;
             }
@@ -349,11 +777,18 @@ public class MapVisualBuilder : MonoBehaviour
                 bObj.name = $"Bridge_{bridge.name}_{i}";
                 bObj.transform.SetParent(bridgesGroup.transform, false);
                 bObj.transform.position = midPos;
+                bObj.transform.rotation = bridgeRot;
                 bObj.transform.localScale = new Vector3(width, 0.1f, length);
                 bObj.GetComponent<Renderer>().sharedMaterial = bridgeMat;
                 var collider = bObj.GetComponent<Collider>();
                 if (collider != null) collider.isTrigger = true;
             }
+
+            var bc = bObj.AddComponent<BridgeCrossing>();
+            bc.southPos = southPos;
+            bc.northPos = northPos;
+            bc.halfWidth = (width * 0.5f) + 0.6f;
+            bc.maxArchHeight = 0.95f;
         }
     }
 
@@ -373,9 +808,33 @@ public class MapVisualBuilder : MonoBehaviour
             nodeObj.transform.SetParent(econGroup.transform, false);
 
             Vector3 pos = CoordinateUtility.GridToWorld(r.tile.x, r.tile.y, mapW, mapH, cs);
-            pos.y = 0.5f;
+            pos.y = GetTerrainHeightAtWorld(pos);
             nodeObj.transform.position = pos;
             nodeObj.transform.localScale = new Vector3(0.9f, 0.5f, 0.9f);
+
+            // Replace default tiny primitive collider with tailored generous collider for effortless RTS clicking (Issue 5)
+            var defaultCol = nodeObj.GetComponent<Collider>();
+            if (defaultCol != null) DestroyImmediate(defaultCol);
+
+            if (r.resourceType == ResourceType.Wood)
+            {
+                var cc = nodeObj.AddComponent<CapsuleCollider>();
+                cc.radius = 1.2f;
+                cc.height = 3.5f;
+                cc.center = new Vector3(0f, 1.5f, 0f);
+            }
+            else if (r.resourceType == ResourceType.Food)
+            {
+                var bc = nodeObj.AddComponent<BoxCollider>();
+                bc.size = new Vector3(2.2f, 1.8f, 2.2f);
+                bc.center = new Vector3(0f, 0.9f, 0f);
+            }
+            else // Gold
+            {
+                var bc = nodeObj.AddComponent<BoxCollider>();
+                bc.size = new Vector3(2.2f, 2.0f, 2.2f);
+                bc.center = new Vector3(0f, 1.0f, 0f);
+            }
 
             var rn = nodeObj.AddComponent<ResourceNode>();
             rn.resourceType = r.resourceType;
@@ -399,6 +858,7 @@ public class MapVisualBuilder : MonoBehaviour
         if (economy.obelisk != null)
         {
             Vector3 oPos = CoordinateUtility.GridToWorld(economy.obelisk.tile.x, economy.obelisk.tile.y, mapW, mapH, cs);
+            oPos.y = GetTerrainHeightAtWorld(oPos);
             var obeliskPrefab = Resources.Load<GameObject>("Art/Environment/PF_Obelisk");
             GameObject obeliskObj;
 
@@ -413,11 +873,17 @@ public class MapVisualBuilder : MonoBehaviour
                 obeliskObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 obeliskObj.name = $"ArithmeticObelisk_{economy.obelisk.entityId.value}";
                 obeliskObj.transform.SetParent(econGroup.transform, false);
-                oPos.y = 1.5f;
+                oPos.y += 1.5f; // Primitive cube height offset
                 obeliskObj.transform.position = oPos;
                 obeliskObj.transform.localScale = new Vector3(1.5f, 3.0f, 1.5f);
                 obeliskObj.GetComponent<Renderer>().sharedMaterial = obeliskMat;
             }
+
+            // Ensure generous collider for Obelisk
+            var obCol = obeliskObj.GetComponent<BoxCollider>();
+            if (obCol == null) obCol = obeliskObj.AddComponent<BoxCollider>();
+            obCol.size = new Vector3(2.4f, 4.5f, 2.4f);
+            obCol.center = new Vector3(0f, 2.0f, 0f);
 
             var ao = obeliskObj.AddComponent<ArithmeticObelisk>();
             // G8-4: Register Obelisk in FogRegistry immediately on spawn

@@ -280,12 +280,129 @@ public class AoEHUDManager : MonoBehaviour
         instance = this;
     }
 
-    private void Start()
+    private int lastMilitaryBuildingIndex = -1;
+    private int lastIdleWorkerIndex = -1;
+
+    private void Update()
     {
-        if (PlayerEconomy.Instance != null)
+        HandleKeyboardShortcuts();
+    }
+
+    private void HandleKeyboardShortcuts()
+    {
+        string localTeam = (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam))
+            ? SelectionManager.Instance.playerTeam
+            : "Player1";
+
+        // F1: Select and Focus Town Center
+        if (Input.GetKeyDown(KeyCode.F1))
         {
-            PlayerEconomy.Instance.OnResourcesChanged += UpdateResourceRibbon;
-            UpdateResourceRibbon();
+            TownCenter[] tcs = FindObjectsByType<TownCenter>(FindObjectsInactive.Exclude);
+            TownCenter myTC = null;
+            foreach (var tc in tcs)
+            {
+                if (tc != null && string.Equals(tc.teamId, localTeam, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    myTC = tc;
+                    break;
+                }
+            }
+            if (myTC == null && tcs.Length > 0) myTC = tcs[0];
+
+            if (myTC != null)
+            {
+                if (SelectionManager.Instance != null) SelectionManager.Instance.SelectEntity(myTC.gameObject);
+                if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(myTC.transform.position);
+                if (unitStatusText != null) unitStatusText.text = "🏛️ Focused Town Center (F1)";
+            }
+            else
+            {
+                if (unitStatusText != null) unitStatusText.text = "❌ No Town Center found!";
+            }
+        }
+        // F2: Cycle Military Buildings
+        else if (Input.GetKeyDown(KeyCode.F2))
+        {
+            Building[] allBuildings = FindObjectsByType<Building>(FindObjectsInactive.Exclude);
+            List<Building> militaryList = new List<Building>();
+            foreach (var b in allBuildings)
+            {
+                if (b == null || b.IsDestroyed) continue;
+                if (!string.IsNullOrEmpty(b.teamId) && !string.Equals(b.teamId, localTeam, System.StringComparison.OrdinalIgnoreCase)) continue;
+
+                if (b is Barracks || b is ArcheryRange || b is Stable || b is SiegeWorkshop || b is Observatory || b is Academy)
+                {
+                    militaryList.Add(b);
+                }
+            }
+
+            if (militaryList.Count == 0)
+            {
+                if (unitStatusText != null) unitStatusText.text = "⚠️ No military buildings constructed!";
+            }
+            else
+            {
+                lastMilitaryBuildingIndex = (lastMilitaryBuildingIndex + 1) % militaryList.Count;
+                Building targetBuilding = militaryList[lastMilitaryBuildingIndex];
+
+                if (SelectionManager.Instance != null) SelectionManager.Instance.SelectEntity(targetBuilding.gameObject);
+                if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(targetBuilding.transform.position);
+
+                string bName = targetBuilding.GetType().Name;
+                if (unitStatusText != null) unitStatusText.text = $"⚔️ Focused {bName} ({lastMilitaryBuildingIndex + 1}/{militaryList.Count}) (F2)";
+            }
+        }
+        // F3: Cycle Idle Workers
+        else if (Input.GetKeyDown(KeyCode.F3))
+        {
+            Unit[] allUnits = FindObjectsByType<Unit>(FindObjectsInactive.Exclude);
+            List<Unit> idleWorkers = new List<Unit>();
+            foreach (var u in allUnits)
+            {
+                if (u == null || u.IsDead) continue;
+                if (!string.IsNullOrEmpty(u.teamId) && !string.Equals(u.teamId, localTeam, System.StringComparison.OrdinalIgnoreCase)) continue;
+
+                if (u.unitType == UnitType.Worker || u.GetComponent<WorkerUnit>() != null)
+                {
+                    if (u.state == UnitState.Idle)
+                    {
+                        idleWorkers.Add(u);
+                    }
+                }
+            }
+
+            if (idleWorkers.Count == 0)
+            {
+                if (unitStatusText != null) unitStatusText.text = "✅ No idle workers!";
+            }
+            else
+            {
+                lastIdleWorkerIndex = (lastIdleWorkerIndex + 1) % idleWorkers.Count;
+                Unit targetWorker = idleWorkers[lastIdleWorkerIndex];
+
+                if (SelectionManager.Instance != null) SelectionManager.Instance.SelectEntity(targetWorker.gameObject);
+                if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(targetWorker.transform.position);
+
+                if (unitStatusText != null) unitStatusText.text = $"👷 Focused Idle Worker ({lastIdleWorkerIndex + 1}/{idleWorkers.Count}) (F3)";
+            }
+        }
+        // F4: Cycle Camera Overview / Map Center
+        else if (Input.GetKeyDown(KeyCode.F4))
+        {
+            if (RTSCameraController.Instance != null)
+            {
+                RTSCameraController.Instance.FocusOnPosition(Vector3.zero);
+                if (unitStatusText != null) unitStatusText.text = "🗺️ Reset Camera to Map Center (F4)";
+            }
+        }
+        // F5: Toggle AI Commander Panel
+        else if (Input.GetKeyDown(KeyCode.F5))
+        {
+            if (AiCommanderPanel.Instance != null)
+            {
+                AiCommanderPanel.Instance.TogglePanel();
+                if (unitStatusText != null) unitStatusText.text = "🤖 Toggled AI Commander Panel (F5)";
+            }
         }
     }
 

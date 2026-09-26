@@ -75,13 +75,13 @@ public class WorldDecorator : MonoBehaviour
 
     public void DecorateAllEntities()
     {
-        foreach (var b in FindObjectsByType<Building>(FindObjectsSortMode.None))
+        foreach (var b in FindObjectsByType<Building>())
             DecorateBuilding(b);
 
-        foreach (var u in FindObjectsByType<Unit>(FindObjectsSortMode.None))
+        foreach (var u in FindObjectsByType<Unit>())
             DecorateUnit(u);
 
-        foreach (var r in FindObjectsByType<ResourceNode>(FindObjectsSortMode.None))
+        foreach (var r in FindObjectsByType<ResourceNode>())
             DecorateResourceNode(r);
     }
 
@@ -91,15 +91,15 @@ public class WorldDecorator : MonoBehaviour
 
         // Gather landmarks in active scene
         var tcs = new List<Vector3>();
-        foreach (var tc in FindObjectsByType<TownCenter>(FindObjectsSortMode.None))
+        foreach (var tc in FindObjectsByType<TownCenter>())
             tcs.Add(tc.transform.position);
 
         var bks = new List<Vector3>();
-        foreach (var b in FindObjectsByType<Barracks>(FindObjectsSortMode.None))
+        foreach (var b in FindObjectsByType<Barracks>())
             bks.Add(b.transform.position);
 
         var res = new List<Vector3>();
-        foreach (var r in FindObjectsByType<ResourceNode>(FindObjectsSortMode.None))
+        foreach (var r in FindObjectsByType<ResourceNode>())
             res.Add(r.transform.position);
 
         GameObject ground = GameObject.Find("GroundArena");
@@ -247,6 +247,7 @@ public class WorldDecorator : MonoBehaviour
         }
 
         var mainDecorRoot = new GameObject("MapDecorations");
+        FogOfWarManager.ClearEnvironmentDecorations();
         var grassRoot = new GameObject("Grass").transform; grassRoot.SetParent(mainDecorRoot.transform, false);
         var flowerRoot = new GameObject("Flowers").transform; flowerRoot.SetParent(mainDecorRoot.transform, false);
         var bushRoot = new GameObject("Bushes").transform; bushRoot.SetParent(mainDecorRoot.transform, false);
@@ -315,10 +316,16 @@ public class WorldDecorator : MonoBehaviour
                     if (Vector2.Distance(pos, new Vector2(r.x, r.z)) < (3.2f + extraBuffer)) return true;
                 }
             }
-            // River Channel exclusion (Z between -3.2 and +3.2 on 112m map)
-            if (isFullMap && Mathf.Abs(pos.y) < 3.2f)
+            // River Channel exclusion — follows the ACTUAL meandering centerline curve and the
+            // shared channel half-width (Single Source of Truth, AGENTS.md Bolum 90) instead of
+            // assuming the river runs straight along Z=0. The old fixed-Z assumption let grass
+            // spawn on top of the river wherever it curved away from center, and vice-versa.
+            if (isFullMap && MapVisualBuilder.TryGetRiverCenterlineWorldZ(pos.x, out float riverZ))
             {
-                return true; // inside water
+                if (Mathf.Abs(pos.y - riverZ) < MapVisualBuilder.GetRiverChannelHalfWidthWorld() + 0.4f)
+                {
+                    return true; // inside water
+                }
             }
             // Bridge decks exclusion
             if (bridges != null)
@@ -331,15 +338,10 @@ public class WorldDecorator : MonoBehaviour
             return false;
         };
 
-        // Helper: Snap to ground level
+        // Helper: Snap to exact 3D terrain height
         System.Func<float, float, float> getGroundY = (x, z) =>
         {
-            if (Physics.Raycast(new Vector3(x, 30f, z), Vector3.down, out RaycastHit hit, 50f, groundMask, QueryTriggerInteraction.Ignore))
-            {
-                if (hit.collider != null && hit.collider.GetComponentInParent<Unit>() == null)
-                    return hit.point.y;
-            }
-            return 0.0f;
+            return MapVisualBuilder.GetTerrainHeightAtWorld(new Vector3(x, 0, z));
         };
 
         // ── 1. DENSE 3D GRASS SCATTER ACROSS ENTIRE MAP ────────────────────────
@@ -371,6 +373,7 @@ public class WorldDecorator : MonoBehaviour
                     gObj.transform.localScale = Vector3.one * scale;
                     gObj.name = $"Grass_{grassSpawned++}";
                     grassGrid.Add(pos2D);
+                    FogOfWarManager.RegisterEnvironmentDecoration(gObj, new Vector3(jx, gy, jz));
                 }
             }
         }
@@ -398,6 +401,7 @@ public class WorldDecorator : MonoBehaviour
             fObj.transform.localScale = Vector3.one * scale;
             fObj.name = $"Flower_{flowerSpawned++}";
             flowerGrid.Add(pos2D);
+            FogOfWarManager.RegisterEnvironmentDecoration(fObj, new Vector3(rx, gy, rz));
         }
 
         // ── 3. MEADOW AND FOREST-EDGE BUSHES ────────────────────────────────────
@@ -423,6 +427,7 @@ public class WorldDecorator : MonoBehaviour
             bObj.transform.localScale = Vector3.one * scale;
             bObj.name = $"Bush_{bushSpawned++}";
             bushGrid.Add(pos2D);
+            FogOfWarManager.RegisterEnvironmentDecoration(bObj, new Vector3(rx, gy, rz));
         }
 
         // ── 4. ROADSIDE PEBBLES & GRAVEL ALONG CORRIDORS ────────────────────────
@@ -480,6 +485,7 @@ public class WorldDecorator : MonoBehaviour
                     pObj.transform.localScale = Vector3.one * scale;
                     pObj.name = $"Roadside_Pebble_{pebbleSpawned++}";
                     pebbleGrid.Add(pos2D);
+                    FogOfWarManager.RegisterEnvironmentDecoration(pObj, new Vector3(sidePos.x, gy, sidePos.z));
                 }
             }
         }
@@ -492,6 +498,9 @@ public class WorldDecorator : MonoBehaviour
             float stepX = 2.2f;
             int bankCount = Mathf.RoundToInt((riverBankMaxX - riverBankMinX) / stepX);
             int riverPropSpawned = 0;
+
+            float channelHalf = MapVisualBuilder.GetRiverChannelHalfWidthWorld();
+            float bankOuter = MapVisualBuilder.GetRiverBankOuterWidthWorld();
 
             for (int i = 0; i < bankCount; i++)
             {
@@ -508,8 +517,15 @@ public class WorldDecorator : MonoBehaviour
                 }
                 if (nearBridge) continue;
 
-                // Place on both South bank (Z approx -3.8) and North bank (Z approx +3.8)
-                float[] bankZs = new float[] { Random.Range(-4.6f, -3.5f), Random.Range(3.5f, 4.6f) };
+                // Follow the ACTUAL meandering river centerline (Single Source of Truth) instead
+                // of assuming a straight river at Z=0. Place props on the sloped bank between the
+                // flat channel edge and the outer embankment — never inside the water itself.
+                if (!MapVisualBuilder.TryGetRiverCenterlineWorldZ(rx, out float riverZ)) continue;
+                float[] bankZs = new float[]
+                {
+                    riverZ - Random.Range(channelHalf + 0.3f, bankOuter - 0.2f),
+                    riverZ + Random.Range(channelHalf + 0.3f, bankOuter - 0.2f)
+                };
                 foreach (float rz in bankZs)
                 {
                     Vector2 pos2D = new Vector2(rx, rz);
@@ -526,6 +542,7 @@ public class WorldDecorator : MonoBehaviour
                     rbObj.transform.localScale = Vector3.one * scale;
                     rbObj.name = $"Riverbank_{riverPropSpawned++}";
                     riverbankGrid.Add(pos2D);
+                    FogOfWarManager.RegisterEnvironmentDecoration(rbObj, new Vector3(rx, gy, rz));
                 }
             }
         }
@@ -547,22 +564,30 @@ public class WorldDecorator : MonoBehaviour
         int groundMask = ~LayerMask.GetMask("UI", "Ignore Raycast");
         System.Func<float, float, float> getGroundY = (x, z) =>
         {
-            if (Physics.Raycast(new Vector3(x, 30f, z), Vector3.down, out RaycastHit hit, 50f, groundMask, QueryTriggerInteraction.Ignore))
-            {
-                if (hit.collider != null && hit.collider.GetComponentInParent<Unit>() == null)
-                    return hit.point.y;
-            }
-            return 0.0f;
+            return MapVisualBuilder.GetTerrainHeightAtWorld(new Vector3(x, 0, z));
         };
 
         System.Action<GameObject, Vector3, Quaternion, Vector3> spawnProp = (pf, targetPos, rot, scale) =>
         {
             if (pf == null) return;
+            Vector3 norm = MapVisualBuilder.GetTerrainNormalAtWorld(targetPos);
+            Quaternion slopeRot = Quaternion.FromToRotation(Vector3.up, norm) * rot;
+
             float gy = getGroundY(targetPos.x, targetPos.z);
+            if (pf.name.Contains("Fence"))
+            {
+                Vector3 leftOffset = rot * Vector3.left * 1.1f;
+                Vector3 rightOffset = rot * Vector3.right * 1.1f;
+                float yL = getGroundY(targetPos.x + leftOffset.x, targetPos.z + leftOffset.z);
+                float yR = getGroundY(targetPos.x + rightOffset.x, targetPos.z + rightOffset.z);
+                gy = Mathf.Max(gy, yL, yR);
+            }
+
             Vector3 groundPos = new Vector3(targetPos.x, gy, targetPos.z);
-            var inst = Instantiate(pf, groundPos, rot, root.transform);
-            inst.transform.localScale = scale;
+            var inst = Instantiate(pf, groundPos, slopeRot, root.transform);
+            inst.transform.localScale = Vector3.Scale(pf.transform.localScale, scale);
             foreach (var col in inst.GetComponentsInChildren<Collider>()) SafeDestroy(col);
+            FogOfWarManager.RegisterEnvironmentDecoration(inst, groundPos);
         };
 
         if (tcs != null)
@@ -613,8 +638,19 @@ public class WorldDecorator : MonoBehaviour
     {
         if (building == null) return;
         
-        var oldVr = building.transform.Find("VisualRoot");
-        if (oldVr != null) SafeDestroy(oldVr.gameObject);
+        var toPurge = new List<GameObject>();
+        foreach (Transform child in building.transform)
+        {
+            if (child.name.StartsWith("VisualRoot") || child.name == "Model")
+            {
+                toPurge.Add(child.gameObject);
+            }
+        }
+        foreach (var obj in toPurge)
+        {
+            obj.transform.SetParent(null);
+            SafeDestroy(obj);
+        }
 
         // Health bar
         if (building.GetComponentInChildren<WorldHealthBar>() == null)
@@ -629,20 +665,21 @@ public class WorldDecorator : MonoBehaviour
 
     private GameObject ResolveBuildingPrefab(Building building)
     {
-        if (building is TownCenter)
-            return pfTownCenter != null ? pfTownCenter : Resources.Load<GameObject>("Art/Buildings/PF_BLD_TownCenter");
-        if (building is Barracks)
-            return pfBarracks != null ? pfBarracks : Resources.Load<GameObject>("Art/Buildings/PF_BLD_Barracks");
-        if (building is ArcheryRange)
-            return pfArcheryRange != null ? pfArcheryRange : Resources.Load<GameObject>("Art/Buildings/PF_BLD_ArcheryRange");
-        if (building is SiegeWorkshop)
-            return pfSiegeWorkshop != null ? pfSiegeWorkshop : Resources.Load<GameObject>("Art/Buildings/PF_BLD_SiegeWorkshop");
-        if (building is Observatory)
-            return pfObservatory != null ? pfObservatory : (pfWatchTower != null ? pfWatchTower : Resources.Load<GameObject>("Art/Buildings/PF_BLD_WatchTower"));
-        if (building is Academy)
-            return pfAcademy != null ? pfAcademy : Resources.Load<GameObject>("Art/Buildings/PF_BLD_Academy");
-        if (building is Stable)
-            return pfBarracks != null ? pfBarracks : Resources.Load<GameObject>("Art/Buildings/PF_BLD_Barracks");
+        if (building == null) return null;
+        if (building is TownCenter || building.buildingType == BuildingType.TownCenter)
+            return pfTownCenter != null ? pfTownCenter : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_TownCenter") ?? Resources.Load<GameObject>("Art/Buildings/PF_TownCenter"));
+        if (building is Barracks || building.buildingType == BuildingType.Barracks)
+            return pfBarracks != null ? pfBarracks : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Barracks") ?? Resources.Load<GameObject>("Art/Buildings/PF_Barracks"));
+        if (building is ArcheryRange || building.buildingType == BuildingType.ArcheryRange)
+            return pfArcheryRange != null ? pfArcheryRange : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_ArcheryRange") ?? Resources.Load<GameObject>("Art/Buildings/PF_ArcheryRange"));
+        if (building is SiegeWorkshop || building.buildingType == BuildingType.SiegeWorkshop)
+            return pfSiegeWorkshop != null ? pfSiegeWorkshop : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_SiegeWorkshop") ?? Resources.Load<GameObject>("Art/Buildings/PF_SiegeWorkshop"));
+        if (building is Observatory || building.buildingType == BuildingType.Observatory || building.name.Contains("WatchTower"))
+            return pfWatchTower != null ? pfWatchTower : (pfObservatory != null ? pfObservatory : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_WatchTower") ?? Resources.Load<GameObject>("Art/Buildings/PF_BLD_Observatory")));
+        if (building is Academy || building.buildingType == BuildingType.Academy)
+            return pfAcademy != null ? pfAcademy : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Academy") ?? Resources.Load<GameObject>("Art/Buildings/PF_Academy"));
+        if (building is Stable || building.buildingType == BuildingType.Stable)
+            return (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Stable") ?? (pfBarracks != null ? pfBarracks : Resources.Load<GameObject>("Art/Buildings/PF_BLD_Barracks")));
 
         return pfBarracks != null ? pfBarracks : Resources.Load<GameObject>("Art/Buildings/PF_BLD_Barracks");
     }
@@ -653,8 +690,19 @@ public class WorldDecorator : MonoBehaviour
     {
         if (unit == null) return;
         
-        var oldVr = unit.transform.Find("VisualRoot");
-        if (oldVr != null) SafeDestroy(oldVr.gameObject);
+        var toPurge = new List<GameObject>();
+        foreach (Transform child in unit.transform)
+        {
+            if (child.name.StartsWith("VisualRoot") || child.name == "Model")
+            {
+                toPurge.Add(child.gameObject);
+            }
+        }
+        foreach (var obj in toPurge)
+        {
+            obj.transform.SetParent(null);
+            SafeDestroy(obj);
+        }
 
         // Health bar
         if (unit.GetComponentInChildren<WorldHealthBar>() == null)
@@ -686,9 +734,25 @@ public class WorldDecorator : MonoBehaviour
     {
         if (resNode == null) return;
         
-        // Remove old VisualRoot to guarantee updated prefab geometry displays cleanly
-        var oldVr = resNode.transform.Find("VisualRoot");
-        if (oldVr != null) SafeDestroy(oldVr.gameObject);
+        // Dynamically snap resource node position flush to 3D terrain height (keep upright orientation, NO diagonal tilting!)
+        Vector3 nodePos = resNode.transform.position;
+        float parentGy = MapVisualBuilder.GetTerrainHeightAtWorld(nodePos);
+        resNode.transform.position = new Vector3(nodePos.x, parentGy, nodePos.z);
+        resNode.transform.rotation = Quaternion.identity;
+
+        var toPurge = new List<GameObject>();
+        foreach (Transform child in resNode.transform)
+        {
+            if (child.name.StartsWith("VisualRoot") || child.name == "Model")
+            {
+                toPurge.Add(child.gameObject);
+            }
+        }
+        foreach (var obj in toPurge)
+        {
+            obj.transform.SetParent(null);
+            SafeDestroy(obj);
+        }
 
         GameObject prefab = resNode.resourceType switch
         {
@@ -698,7 +762,52 @@ public class WorldDecorator : MonoBehaviour
             _ => null
         };
 
-        SpawnVisual(resNode.transform, prefab, resourceScale);
+        GameObject visualRoot = SpawnVisual(resNode.transform, prefab, resourceScale);
+        if (visualRoot != null)
+        {
+            // Dynamically snap EVERY child item inside the deposit to sit flush on its local terrain height
+            foreach (Transform child in visualRoot.transform)
+            {
+                float childGy = MapVisualBuilder.GetTerrainHeightAtWorld(child.position);
+                Renderer r = child.GetComponentInChildren<Renderer>();
+                if (r != null && r.enabled)
+                {
+                    float meshMinY = r.bounds.min.y;
+                    float childCorrection = childGy - meshMinY;
+                    child.position += new Vector3(0f, childCorrection, 0f);
+                }
+                else
+                {
+                    float deltaY = childGy - parentGy;
+                    Vector3 lp = child.localPosition;
+                    lp.y = deltaY;
+                    child.localPosition = lp;
+                }
+            }
+
+            // Overall check on visualRoot bounding box to guarantee zero floating gap
+            Renderer[] renderers = visualRoot.GetComponentsInChildren<Renderer>();
+            if (renderers.Length > 0)
+            {
+                float lowestY = float.MaxValue;
+                foreach (var r in renderers)
+                {
+                    if (r != null && r.enabled && r.bounds.min.y < lowestY)
+                    {
+                        lowestY = r.bounds.min.y;
+                    }
+                }
+
+                if (lowestY < float.MaxValue)
+                {
+                    float heightCorrection = parentGy - lowestY;
+                    if (Mathf.Abs(heightCorrection) > 0.02f)
+                    {
+                        visualRoot.transform.position += new Vector3(0f, heightCorrection, 0f);
+                    }
+                }
+            }
+        }
     }
 
     // ─── HELPERS ──────────────────────────────────
@@ -722,26 +831,19 @@ public class WorldDecorator : MonoBehaviour
             SafeDestroy(parentMf);
         }
 
-        // 2. Remove any non-UI / non-healthbar prototype child renderers
-        for (int i = parent.childCount - 1; i >= 0; i--)
+        // 2. Remove ALL existing VisualRoot/Model and non-UI / non-healthbar prototype child objects immediately to prevent duplicate heads / double meshes
+        var toPurge = new List<GameObject>();
+        foreach (Transform child in parent)
         {
-            Transform child = parent.GetChild(i);
-            if (child.name != "VisualRoot" && !child.name.Contains("Bar") && !child.name.Contains("Ring"))
+            if (child.name.StartsWith("VisualRoot") || child.name == "Model" || (!child.name.Contains("Bar") && !child.name.Contains("Ring") && !child.name.Contains("Basket")))
             {
-                var childMr = child.GetComponent<MeshRenderer>();
-                if (childMr != null)
-                {
-                    childMr.enabled = false;
-                    SafeDestroy(childMr);
-                }
-
-                var childMf = child.GetComponent<MeshFilter>();
-                if (childMf != null)
-                {
-                    childMf.sharedMesh = null;
-                    SafeDestroy(childMf);
-                }
+                toPurge.Add(child.gameObject);
             }
+        }
+        foreach (var obj in toPurge)
+        {
+            obj.transform.SetParent(null);
+            SafeDestroy(obj);
         }
 
         // 3. Instantiate VisualRoot
@@ -756,28 +858,25 @@ public class WorldDecorator : MonoBehaviour
         float invZ = parentLossy.z > 0.001f ? (1f / parentLossy.z) : 1f;
         visual.transform.localScale = new Vector3(scale * invX, scale * invY, scale * invZ);
 
-        // Align flush to ground level (world Y = 0)
-        visual.transform.localPosition = new Vector3(0, -parent.position.y * invY, 0);
-        visual.transform.localRotation = Quaternion.identity;
+        // Align flush at parent position (parent is already snapped to 3D terrain height)
+        visual.transform.localPosition = Vector3.zero;
+        visual.transform.localRotation = prefab.transform.localRotation;
 
-        // 4. Remove any colliders on the visual so parent's gameplay collider stays authoritative
+        // 4. Remove any colliders on the visual so parent's gameplay collider stays authoritative (without destroying mesh renderers!)
         foreach (var col in visual.GetComponentsInChildren<Collider>())
         {
             SafeDestroy(col);
         }
 
-        // 5. Remove any UCX convex collision hulls so they never render as white boxes
-        for (int i = visual.transform.childCount - 1; i >= 0; i--)
+        // 5. Ensure all SkinnedMeshRenderers have valid rootBones and updateWhenOffscreen enabled (fixes duplicate head / unskinned mesh fallbacks)
+        foreach (var smr in visual.GetComponentsInChildren<SkinnedMeshRenderer>())
         {
-            Transform c = visual.transform.GetChild(i);
-            if (c.name.Contains("UCX")) SafeDestroy(c.gameObject);
-            else
+            smr.updateWhenOffscreen = true;
+            smr.enabled = true;
+            if (smr.rootBone == null)
             {
-                for (int j = c.childCount - 1; j >= 0; j--)
-                {
-                    Transform sub = c.GetChild(j);
-                    if (sub.name.Contains("UCX")) SafeDestroy(sub.gameObject);
-                }
+                Transform rootBone = visual.transform.Find("Model/Rig_Medium/root") ?? visual.transform.Find("Rig_Medium/root");
+                if (rootBone != null) smr.rootBone = rootBone;
             }
         }
 
@@ -787,7 +886,6 @@ public class WorldDecorator : MonoBehaviour
     private static void SafeDestroy(Object obj)
     {
         if (obj == null) return;
-        if (Application.isPlaying) Destroy(obj);
-        else DestroyImmediate(obj);
+        DestroyImmediate(obj);
     }
 }

@@ -156,7 +156,8 @@ public class BuildingPlacementManager : MonoBehaviour
         if (groundPlane.Raycast(ray, out float enter))
         {
             Vector3 hitPoint = ray.GetPoint(enter);
-            Vector3 snappedPos = new Vector3(Mathf.Round(hitPoint.x), 1.0f, Mathf.Round(hitPoint.z));
+            float gy = MapVisualBuilder.GetTerrainHeightAtWorld(hitPoint);
+            Vector3 snappedPos = new Vector3(Mathf.Round(hitPoint.x), gy, Mathf.Round(hitPoint.z));
             ghostObj.transform.position = snappedPos;
 
             bool isValid = CheckPlacementValidity(snappedPos, ghostObj.transform.localScale);
@@ -248,6 +249,7 @@ public class BuildingPlacementManager : MonoBehaviour
 
     private void PlaceBuilding(Vector3 position)
     {
+        position.y = MapVisualBuilder.GetTerrainHeightAtWorld(position);
         if (activeWorker == null || activeWorker.IsDead)
         {
             CancelPlacement();

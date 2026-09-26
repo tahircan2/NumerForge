@@ -4,6 +4,17 @@ using UnityEngine.EventSystems;
 
 public class RTSCameraController : MonoBehaviour
 {
+    private static RTSCameraController instance;
+    public static RTSCameraController Instance
+    {
+        get
+        {
+            if (instance == null) instance = FindAnyObjectByType<RTSCameraController>();
+            return instance;
+        }
+        private set => instance = value;
+    }
+
     public static bool IsDraggingMap { get; private set; }
 
     [Header("Movement")]
@@ -26,6 +37,16 @@ public class RTSCameraController : MonoBehaviour
     private bool isTrackingDrag;
     private Vector2 dragStartScreenPos;
     private Vector3 dragStartGroundPos;
+
+    private void Awake()
+    {
+        if (instance != null && instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        instance = this;
+    }
 
     private void Start()
     {
@@ -59,6 +80,22 @@ public class RTSCameraController : MonoBehaviour
         maxHeight = Mathf.Lerp(26f, 45f, t);
         moveSpeed = Mathf.Lerp(20f, 35f, t);
         Debug.Log($"[RTSCameraController] Map {context.Width}x{context.Height}: maxHeight={maxHeight:F1}f, moveSpeed={moveSpeed:F1}f");
+    }
+
+    public void FocusOnPosition(Vector3 targetWorldPos)
+    {
+        if (cam == null) cam = GetComponent<Camera>();
+        if (cam == null) cam = Camera.main;
+
+        float gy = MapVisualBuilder.GetTerrainHeightAtWorld(targetWorldPos);
+        Vector3 targetPos = new Vector3(targetWorldPos.x, gy + 20f, targetWorldPos.z - 17f);
+
+        targetPos.x = Mathf.Clamp(targetPos.x, minBounds.x, maxBounds.x);
+        targetPos.z = Mathf.Clamp(targetPos.z, minBounds.y, maxBounds.y);
+        targetPos.y = Mathf.Clamp(targetPos.y, minHeight, maxHeight);
+
+        transform.position = targetPos;
+        transform.rotation = Quaternion.Euler(50f, 0f, 0f);
     }
 
     private void Update()

@@ -79,6 +79,7 @@ public class WorldHealthBar : MonoBehaviour
         bgRT.sizeDelta = new Vector2(104, 12);
         Image bgImg = bgObj.AddComponent<Image>();
         bgImg.color = new Color(0.05f, 0.05f, 0.08f, 0.95f);
+        bgImg.raycastTarget = false;
         Outline bgOut = bgObj.AddComponent<Outline>();
         bgOut.effectColor = new Color(0f, 0f, 0f, 0.95f);
         bgOut.effectDistance = new Vector2(1f, -1f);
@@ -95,17 +96,16 @@ public class WorldHealthBar : MonoBehaviour
         GameObject fillObj = new GameObject("Fill");
         fillObj.transform.SetParent(fillAreaObj.transform, false);
         RectTransform fillRT = fillObj.AddComponent<RectTransform>();
+        fillRT.anchorMin = Vector2.zero;
+        fillRT.anchorMax = Vector2.one;
         fillRT.sizeDelta = Vector2.zero;
         fillImage = fillObj.AddComponent<Image>();
+        fillImage.type = Image.Type.Filled;
+        fillImage.fillMethod = Image.FillMethod.Horizontal;
+        fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
+        fillImage.fillAmount = maxHealth > 0 ? Mathf.Clamp01(lastHealth / maxHealth) : 1f;
         fillImage.color = new Color(0.2f, 0.85f, 0.3f); // Healthy green
-
-        // Slider component
-        healthSlider = bgObj.AddComponent<Slider>();
-        healthSlider.targetGraphic = fillImage;
-        healthSlider.fillRect = fillRT;
-        healthSlider.minValue = 0f;
-        healthSlider.maxValue = maxHealth;
-        healthSlider.value = lastHealth;
+        fillImage.raycastTarget = false;
 
         // 2. Value Badge (Master Spec Section 26 & 27: Distinct badge for military units)
         valueBadgeObj = new GameObject("ValueBadge");
@@ -154,8 +154,8 @@ public class WorldHealthBar : MonoBehaviour
 
         if (camTransform != null && canvasObj != null)
         {
-            // Billboard rotation towards camera
-            canvasObj.transform.rotation = camTransform.rotation;
+            // Smooth camera billboard rotation (eliminates parent transform rotation jitter)
+            canvasObj.transform.rotation = Quaternion.LookRotation(camTransform.forward, camTransform.up);
         }
 
         float currentHealth = 0f;
@@ -176,12 +176,12 @@ public class WorldHealthBar : MonoBehaviour
             bool isFriendly = (targetUnit.teamId == localTeam);
             if (!isFriendly && FogOfWarManager.Instance != null)
             {
-                bool inFog = !FogOfWarManager.Instance.IsTileVisible(localTeam, targetUnit.transform.position);
-                if (canvasObj.activeSelf == inFog)
+                bool isVisible = FogOfWarManager.Instance.IsTileVisible(localTeam, targetUnit.transform.position);
+                if (canvasObj.activeSelf != isVisible)
                 {
-                    canvasObj.SetActive(!inFog);
+                    canvasObj.SetActive(isVisible);
                 }
-                if (inFog) return;
+                if (!isVisible) return;
             }
 
             // Update Value Badge (Military only)
@@ -225,6 +225,19 @@ public class WorldHealthBar : MonoBehaviour
                 return;
             }
 
+            // Fog-of-War Visibility Check for enemy buildings
+            string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
+            bool isFriendly = (targetBuilding.teamId == localTeam);
+            if (!isFriendly && FogOfWarManager.Instance != null)
+            {
+                bool inFog = !FogOfWarManager.Instance.IsTileVisible(localTeam, targetBuilding.transform.position);
+                if (canvasObj.activeSelf == inFog)
+                {
+                    canvasObj.SetActive(!inFog);
+                }
+                if (inFog) return;
+            }
+
             if (valueBadgeObj != null && valueBadgeObj.activeSelf)
             {
                 valueBadgeObj.SetActive(false);
@@ -242,13 +255,13 @@ public class WorldHealthBar : MonoBehaviour
             lastHealth = currentHealth;
         }
 
-        // Update Health Slider
-        if (healthSlider != null)
+        // Update Health Bar fill and color
+        if (fillImage != null)
         {
-            healthSlider.value = currentHealth;
+            float ratio = maxHealth > 0 ? Mathf.Clamp01(currentHealth / maxHealth) : 1f;
+            fillImage.fillAmount = ratio;
 
-            // Color gradient: Green -> Amber -> Red
-            float ratio = maxHealth > 0 ? (currentHealth / maxHealth) : 1f;
+            // Butter smooth color gradient: Green -> Amber -> Red
             if (ratio > 0.6f)
                 fillImage.color = Color.Lerp(new Color(0.9f, 0.8f, 0.1f), new Color(0.18f, 0.85f, 0.3f), (ratio - 0.6f) / 0.4f);
             else

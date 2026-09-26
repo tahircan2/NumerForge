@@ -359,6 +359,18 @@ public class AiCommanderPanel : MonoBehaviour
         _pendingPlan = null;
     }
 
+    public void TogglePanel()
+    {
+        if (panelRoot != null)
+        {
+            panelRoot.SetActive(!panelRoot.activeSelf);
+        }
+        else
+        {
+            gameObject.SetActive(!gameObject.activeSelf);
+        }
+    }
+
     // ── UI population ─────────────────────────────────────────────────────
 
     private void PopulateUI(ActionPlanData plan)

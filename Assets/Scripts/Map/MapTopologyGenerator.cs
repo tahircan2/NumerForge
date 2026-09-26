@@ -79,7 +79,11 @@ public static class MapTopologyGenerator
         float frequency = riverPrng.NextFloat(0.04f, 0.08f);
         float phase = riverPrng.NextFloat(0.0f, Mathf.PI * 2f);
 
-        int riverHalfWidth = 1; // Total thickness = 3 tiles (-1, 0, +1)
+        // Single Source of Truth (AGENTS.md Bolum 90): the pathfinding-blocking water band
+        // must match the flat carved riverbed used by terrain height, water mesh and prop
+        // scatter (MapTopologyData.RiverDefinition.channelHalfWidthTiles), otherwise units
+        // can walk through visually-submerged ground or the shoreline looks desynced.
+        int riverHalfWidth = Mathf.Max(1, Mathf.RoundToInt(topology.river.channelHalfWidthTiles));
 
         topology.river.riverId = 1;
 
