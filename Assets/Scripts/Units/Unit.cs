@@ -393,6 +393,15 @@ public class Unit : MonoBehaviour
             }
         }
 
+        // On a narrow bridge deck, a sideways separation push would shove units toward the rails
+        // (and, once clamped, into each other's way) instead of letting them pass. Restrict the
+        // push to the bridge's own lengthwise axis there, so units too wide to fit side by side
+        // naturally fall in line and cross single-file instead of squeezing onto the railings.
+        if (BridgeCrossing.TryGetBridgeSpanAxis(transform.position, out Vector3 bridgeAxis))
+        {
+            separation = Vector3.Project(separation, bridgeAxis);
+        }
+
         Vector3 desiredVelocity = (moveDir + separation * 1.2f).normalized * actualSpeed;
         Vector3 nextPos = transform.position + desiredVelocity * Time.deltaTime;
         nextPos.y = BridgeCrossing.TryGetBridgeSurfaceY(nextPos, out float bridgeY)
