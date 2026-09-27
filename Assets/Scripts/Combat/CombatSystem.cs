@@ -30,7 +30,7 @@ public static class CombatSystem
         attacker.isValueRevealed = true;
         defender.isValueRevealed = true;
 
-        defender.TakeDamage(netDamage);
+        defender.TakeDamage(netDamage, attacker);
 
         Debug.Log($"[Combat] ⚔️ {attacker.unitType} ({attacker.teamId}, V:{attacker.unitValue}) hit {defender.unitType} ({defender.teamId}) for {netDamage}. Target HP: {defender.currentHealth}/{defender.maxHealth}");
     }

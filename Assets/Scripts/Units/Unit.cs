@@ -713,15 +713,23 @@ public class Unit : MonoBehaviour
         }
     }
 
-    public virtual void TakeDamage(int damage)
+    public virtual void TakeDamage(int damage, Unit source = null)
     {
+        if (IsDead) return;
+
         currentHealth -= damage;
         if (currentHealth <= 0)
         {
             currentHealth = 0;
             Die();
+            return;
         }
+
+        if (CanRetaliate && source != null && CombatSystem.IsAuthority)
+            Attack(source);
     }
+
+    protected virtual bool CanRetaliate => state == UnitState.Idle;
 
     protected virtual void Die()
     {
