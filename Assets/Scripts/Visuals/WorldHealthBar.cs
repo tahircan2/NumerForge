@@ -27,14 +27,13 @@ public class WorldHealthBar : MonoBehaviour
     private Image valueBadgeBg;
 
     private float lastHealth;
-    private float maxHealth = 100f;
+    private int shownValue = int.MinValue;
     private float showTimer = 0f;
     private bool isSelected = false;
 
     public void Initialize(Unit unit)
     {
         targetUnit = unit;
-        maxHealth = unit.maxHealth;
         lastHealth = unit.currentHealth;
         SetupCanvas(unit.transform, 2.3f);
     }
@@ -42,7 +41,6 @@ public class WorldHealthBar : MonoBehaviour
     public void Initialize(Building building)
     {
         targetBuilding = building;
-        maxHealth = building.maxHealth;
         lastHealth = building.currentHealth;
         SetupCanvas(building.transform, 3.6f);
     }
@@ -103,7 +101,7 @@ public class WorldHealthBar : MonoBehaviour
         fillImage.type = Image.Type.Filled;
         fillImage.fillMethod = Image.FillMethod.Horizontal;
         fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
-        fillImage.fillAmount = maxHealth > 0 ? Mathf.Clamp01(lastHealth / maxHealth) : 1f;
+        fillImage.fillAmount = 1f;
         fillImage.color = new Color(0.2f, 0.85f, 0.3f); // Healthy green
         fillImage.raycastTarget = false;
 
@@ -159,10 +157,12 @@ public class WorldHealthBar : MonoBehaviour
         }
 
         float currentHealth = 0f;
+        float maxHealth = 0f;
 
         if (targetUnit != null)
         {
             currentHealth = targetUnit.currentHealth;
+            maxHealth = targetUnit.maxHealth;
             isSelected = SelectionManager.Instance != null && SelectionManager.Instance.SelectedUnits.Contains(targetUnit);
             if (targetUnit.IsDead)
             {
@@ -192,16 +192,20 @@ public class WorldHealthBar : MonoBehaviour
 
                 if (isMilitary && valueText != null)
                 {
-                    if (isFriendly)
+                    // Encodes value + reveal state so the badge string is rebuilt only on change.
+                    bool revealed = isFriendly || targetUnit.isValueRevealed;
+                    int key = revealed ? targetUnit.unitValue * 4 + (isFriendly ? 1 : 2) : 3;
+                    if (key != shownValue)
                     {
-                        valueText.text = $"[V: {targetUnit.unitValue}]";
-                        valueText.color = new Color(1f, 0.88f, 0.25f); // Golden yellow
-                    }
-                    else
-                    {
-                        // Section 26: Value is hidden unless revealed by MEASURE or combat
-                        if (targetUnit.isValueRevealed)
+                        shownValue = key;
+                        if (isFriendly)
                         {
+                            valueText.text = $"[V: {targetUnit.unitValue}]";
+                            valueText.color = new Color(1f, 0.88f, 0.25f); // Golden yellow
+                        }
+                        else if (revealed)
+                        {
+                            // Section 26: Value is hidden unless revealed by MEASURE or combat
                             valueText.text = $"[V: {targetUnit.unitValue}]";
                             valueText.color = new Color(1f, 0.4f, 0.3f); // Threat orange-red
                         }
@@ -217,6 +221,7 @@ public class WorldHealthBar : MonoBehaviour
         else if (targetBuilding != null)
         {
             currentHealth = targetBuilding.currentHealth;
+            maxHealth = targetBuilding.maxHealth;
             isSelected = SelectionManager.Instance != null && SelectionManager.Instance.SelectedBuilding == targetBuilding;
             if (targetBuilding.IsDestroyed)
             {
