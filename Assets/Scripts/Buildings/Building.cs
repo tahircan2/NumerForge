@@ -27,6 +27,8 @@ public class Building : MonoBehaviour
 
     [Header("Spawn Settings")]
     public Transform spawnPoint;
+    public bool HasRallyPoint;
+    public Vector3 RallyPoint;
 
     protected Queue<UnitType> buildQueue = new Queue<UnitType>();
     protected float buildTimer;
@@ -178,6 +180,7 @@ public class Building : MonoBehaviour
         float offset = GameData.GetBuilding(buildingType).footprintTiles * 0.5f + 1f;
         Vector3 baseSpawn = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.back * offset;
         Unit unit = Unit.Create(type, teamId, FindSpiralSpawnPosition(baseSpawn));
+        if (HasRallyPoint) unit.MoveTo(RallyPoint);
         Debug.Log($"[Building] {teamId} {buildingType} trained {type} at {unit.transform.position:F1}");
     }
 
