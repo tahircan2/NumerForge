@@ -394,20 +394,8 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostHarvestObeliskValidation(string requestingPlayerId, string workerUnitId, string obeliskName)
     {
-        Unit u = FindUnitByIdOrName(workerUnitId);
-        WorkerUnit worker = u as WorkerUnit;
-        if (worker == null || worker.teamId != requestingPlayerId)
-        {
-            WorkerUnit[] allWorkers = FindObjectsByType<WorkerUnit>();
-            foreach (var w in allWorkers)
-            {
-                if (w != null && !w.IsDead && w.teamId == requestingPlayerId)
-                {
-                    worker = w;
-                    break;
-                }
-            }
-        }
+        WorkerUnit worker = FindUnitByIdOrName(workerUnitId) as WorkerUnit;
+        if (worker == null || worker.IsDead || worker.teamId != requestingPlayerId) return false;
 
         ArithmeticObelisk obelisk = null;
         ArithmeticObelisk[] allObelisks = FindObjectsByType<ArithmeticObelisk>();
@@ -420,7 +408,7 @@ public class NetworkedActionRequest : MonoBehaviour
             }
         }
 
-        if (worker != null && worker.teamId == requestingPlayerId && obelisk != null)
+        if (obelisk != null)
         {
             worker.CommandHarvestObelisk(obelisk);
             Debug.Log($"[ActionRequest PASS] Host ordered worker '{worker.unitId}' ({requestingPlayerId}) to harvest obelisk '{obelisk.name}'.");
