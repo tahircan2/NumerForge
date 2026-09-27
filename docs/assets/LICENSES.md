@@ -20,6 +20,13 @@
 | Mine.fbx | Quaternius Ultimate Fantasy RTS | https://quaternius.com/packs/ultimatefantasyrts.html | CC0 | No | No | Art/Source/QuaterniusRTS/ | ✅ VERIFIED |
 | Pine_1-3/CommonTree_1-3/Rock_Medium.fbx | Quaternius Stylized Nature MegaKit | https://quaternius.com/packs/stylizednaturemegakit.html | CC0 | No | No | Art/Source/NatureMegaKit/ | ✅ VERIFIED |
 | Bush_Common/Grass/Mushroom/Fern.fbx | Quaternius Stylized Nature MegaKit | https://quaternius.com/packs/stylizednaturemegakit.html | CC0 | No | No | Art/Source/NatureMegaKit/ | ✅ VERIFIED |
+| Storage_FirstAge_Level1.fbx | Quaternius Ultimate Fantasy RTS | https://quaternius.com/packs/ultimatefantasyrts.html | CC0 | No | No | Art/Source/QuaterniusRTS/ | ✅ VERIFIED (pack License.txt) — Siege Workshop |
+| Temple_FirstAge_Level1.fbx | Quaternius Ultimate Fantasy RTS | https://quaternius.com/packs/ultimatefantasyrts.html | CC0 | No | No | Art/Source/QuaterniusRTS/ | ✅ VERIFIED (pack License.txt) — Academy Age I |
+| Temple_SecondAge_Level1.fbx | Quaternius Ultimate Fantasy RTS | https://quaternius.com/packs/ultimatefantasyrts.html | CC0 | No | No | Art/Source/QuaterniusRTS/ | ✅ VERIFIED (pack License.txt) — Academy Age II (F3-12) |
+| Farm/Barrel/Crate/Logs/Resource_Tree*.fbx + Textures/ | Quaternius Ultimate Fantasy RTS | https://quaternius.com/packs/ultimatefantasyrts.html | CC0 | No | No | Art/Source/QuaterniusRTS/ | ✅ VERIFIED (pack License.txt) |
+| building_destroyed.fbx + hexagons_medieval.png | KayKit Medieval Hexagon Pack 1.0 | https://www.kaylousberg.com | CC0 | No (optional) | No | Art/Source/KayKit/Buildings/ | ✅ VERIFIED (pack License.txt) — rubble (F3-13) |
+| flag_blue.fbx / flag_red.fbx | KayKit Medieval Hexagon Pack 1.0 | https://www.kaylousberg.com | CC0 | No (optional) | No | Art/Source/KayKit/Buildings/ | ✅ VERIFIED (pack License.txt) — team flags (F3-14) |
+| Low Poly Forest Mini Pack (models, prefabs, materials, FX) | Low Poly Forest Mini Pack (`Low poly minipack/*.unitypackage`) | UNKNOWN | ⚠️ UNVERIFIED | ? | No | Art/Source/LowPolyForest/ (IMPORTED, in use) | Hard Rule §24 — no license file in pack; see DECISIONS.md 2026-09-27 |
 | Modular Village OBJ files | Styloo (Modular Village) | UNKNOWN | ⚠️ UNVERIFIED | ? | No | NOT IMPORTED | Hard Rule §24 STOP until license confirmed |
 | The Company FBX files | Styloo (The Company) | UNKNOWN | ⚠️ UNVERIFIED | ? | No | NOT IMPORTED | Hard Rule §24 STOP until license confirmed |
 
