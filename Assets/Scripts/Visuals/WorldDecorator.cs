@@ -640,20 +640,6 @@ public class WorldDecorator : MonoBehaviour
     {
         if (building == null) return;
         
-        var toPurge = new List<GameObject>();
-        foreach (Transform child in building.transform)
-        {
-            if (child.name.StartsWith("VisualRoot") || child.name == "Model")
-            {
-                toPurge.Add(child.gameObject);
-            }
-        }
-        foreach (var obj in toPurge)
-        {
-            obj.transform.SetParent(null);
-            SafeDestroy(obj);
-        }
-
         // Health bar
         if (building.GetComponentInChildren<WorldHealthBar>() == null)
         {
@@ -697,20 +683,6 @@ public class WorldDecorator : MonoBehaviour
     {
         if (unit == null) return;
         
-        var toPurge = new List<GameObject>();
-        foreach (Transform child in unit.transform)
-        {
-            if (child.name.StartsWith("VisualRoot") || child.name == "Model")
-            {
-                toPurge.Add(child.gameObject);
-            }
-        }
-        foreach (var obj in toPurge)
-        {
-            obj.transform.SetParent(null);
-            SafeDestroy(obj);
-        }
-
         // Health bar
         if (unit.GetComponentInChildren<WorldHealthBar>() == null)
         {
@@ -746,20 +718,6 @@ public class WorldDecorator : MonoBehaviour
         float parentGy = MapVisualBuilder.GetTerrainHeightAtWorld(nodePos);
         resNode.transform.position = new Vector3(nodePos.x, parentGy, nodePos.z);
         resNode.transform.rotation = Quaternion.identity;
-
-        var toPurge = new List<GameObject>();
-        foreach (Transform child in resNode.transform)
-        {
-            if (child.name.StartsWith("VisualRoot") || child.name == "Model")
-            {
-                toPurge.Add(child.gameObject);
-            }
-        }
-        foreach (var obj in toPurge)
-        {
-            obj.transform.SetParent(null);
-            SafeDestroy(obj);
-        }
 
         GameObject prefab = resNode.resourceType switch
         {
@@ -838,11 +796,11 @@ public class WorldDecorator : MonoBehaviour
             SafeDestroy(parentMf);
         }
 
-        // 2. Remove ALL existing VisualRoot/Model and non-UI / non-healthbar prototype child objects immediately to prevent duplicate heads / double meshes
+        // 2. Replace only the previous visual; spawn/rally/anchor and other gameplay children stay.
         var toPurge = new List<GameObject>();
         foreach (Transform child in parent)
         {
-            if (child.name.StartsWith("VisualRoot") || child.name == "Model" || (!child.name.Contains("Bar") && !child.name.Contains("Ring") && !child.name.Contains("Basket")))
+            if (child.name.StartsWith("VisualRoot") || child.name == "Model")
             {
                 toPurge.Add(child.gameObject);
             }
