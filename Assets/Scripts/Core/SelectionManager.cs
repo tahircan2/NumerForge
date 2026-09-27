@@ -137,6 +137,9 @@ public class SelectionManager : MonoBehaviour
             else facingDir = Vector3.forward;
         }
 
+        // M4: one claimed-tile set per command so two units in the same formation never get
+        // assigned the exact same destination tile (which caused shoving and an early "occupied" stop).
+        var claimedTiles = new HashSet<Vector2Int>();
         for (int i = 0; i < selectedUnits.Count; i++)
         {
             var u = selectedUnits[i];
@@ -144,7 +147,7 @@ public class SelectionManager : MonoBehaviour
 
             u.formationMoveSpeed = groupSpeed;
             Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, currentFormation, facingDir);
-            Vector3 unitTargetPos = AdjustTargetForObstacles(groupCenter + formationOffset);
+            Vector3 unitTargetPos = ClaimUniqueWalkableTile(groupCenter + formationOffset, claimedTiles);
 
             if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
             {
@@ -602,6 +605,8 @@ public class SelectionManager : MonoBehaviour
             if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
             else moveDir = Vector3.forward;
 
+            // M4: one claimed-tile set per command (see RealignSelectedUnitsInFormation for why).
+            var claimedTiles = new HashSet<Vector2Int>();
             for (int i = 0; i < selectedUnits.Count; i++)
             {
                 var u = selectedUnits[i];
@@ -621,7 +626,7 @@ public class SelectionManager : MonoBehaviour
                 }
 
                 Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, activeFormation, moveDir);
-                Vector3 unitTargetPos = AdjustTargetForObstacles(targetPos + formationOffset);
+                Vector3 unitTargetPos = ClaimUniqueWalkableTile(targetPos + formationOffset, claimedTiles);
 
                 if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
                 {
@@ -659,6 +664,45 @@ public class SelectionManager : MonoBehaviour
             }
         }
         return desiredPos;
+    }
+
+    /// <summary>
+    /// M4: adjusts desiredPos onto a walkable tile (as AdjustTargetForObstacles does), then, if that
+    /// tile is already claimed by an earlier unit in this same command, spirals outward for the
+    /// nearest free walkable tile instead. Without this, two units whose formation slots rounded to
+    /// the same grid cell would fight over it and one would stop early as "occupied".
+    /// </summary>
+    private static Vector3 ClaimUniqueWalkableTile(Vector3 desiredPos, HashSet<Vector2Int> claimedTiles)
+    {
+        Vector3 adjusted = AdjustTargetForObstacles(desiredPos);
+        if (GridManager.Instance == null) return adjusted;
+
+        int gx = GridManager.Instance.gridSizeX, gy = GridManager.Instance.gridSizeY;
+        float cellSize = GridManager.Instance.nodeRadius * 2f;
+        Vector2Int tile = CoordinateUtility.WorldToGrid(adjusted, gx, gy, cellSize);
+
+        Node direct = GridManager.Instance.GetNode(tile.x, tile.y);
+        if (direct != null && direct.isWalkable && claimedTiles.Add(tile))
+        {
+            return direct.worldPosition;
+        }
+
+        for (int r = 1; r <= 6; r++)
+        {
+            for (int dx = -r; dx <= r; dx++)
+            {
+                for (int dy = -r; dy <= r; dy++)
+                {
+                    if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != r) continue; // ring perimeter only
+                    Vector2Int candidate = new Vector2Int(tile.x + dx, tile.y + dy);
+                    Node n = GridManager.Instance.GetNode(candidate.x, candidate.y);
+                    if (n == null || !n.isWalkable) continue;
+                    if (claimedTiles.Add(candidate)) return n.worldPosition;
+                }
+            }
+        }
+
+        return adjusted; // extremely crowded — fall back to the shared spot rather than block the command
     }
 
     /// <summary>

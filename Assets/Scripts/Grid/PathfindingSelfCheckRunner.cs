@@ -1,0 +1,226 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// F2 acceptance test (docs/KAPSAMLI_EKSIK_GIDERME_PLANI_v1.md 2.3 "Doğruluk"): AStarCore's result
+/// must match a brute-force Dijkstra reference on random grids, never corner-cut a diagonal move,
+/// and always fall back to the closest reachable cell for an unreachable target instead of failing.
+/// Pure data test — no scene/GridManager dependency, so it can run standalone via ContextMenu or
+/// execute_code.
+/// </summary>
+public class PathfindingSelfCheckRunner : MonoBehaviour
+{
+    [ContextMenu("Run A* Self-Check")]
+    public static bool RunAllTests()
+    {
+        Debug.Log("<b><color=#00FFAA>[PathfindingSelfCheckRunner]</color> Starting A* correctness self-check...</b>");
+        int passed = 0, failed = 0;
+        void Assert(bool condition, string testName)
+        {
+            if (condition) { passed++; }
+            else { failed++; Debug.LogError($"<color=#FF0000>✘ FAIL:</color> {testName}"); }
+        }
+
+        var rng = new System.Random(1337);
+        const int gridCount = 40;
+        const int size = 20;
+
+        for (int g = 0; g < gridCount; g++)
+        {
+            bool[,] walkable = new bool[size, size];
+            for (int x = 0; x < size; x++)
+                for (int y = 0; y < size; y++)
+                    walkable[x, y] = rng.NextDouble() > 0.28; // ~28% obstacle density
+
+            bool IsWalkable(int x, int y) => x >= 0 && x < size && y >= 0 && y < size && walkable[x, y];
+            float CostMult(int x, int y) => 1f;
+
+            Vector2Int start = RandomWalkableTile(rng, size, walkable);
+            Vector2Int target = RandomWalkableTile(rng, size, walkable);
+            if (start == target) continue;
+
+            var buf = new AStarCore.Buffers(size, size);
+            var tilePath = new List<Vector2Int>();
+            var result = AStarCore.FindPath(buf, size, size, start.x, start.y, target.x, target.y,
+                IsWalkable, CostMult, size * size, tilePath);
+
+            float reference = DijkstraReference(walkable, size, start, target);
+
+            if (reference < 0f)
+            {
+                if (HasAnyEscapeFromStart(walkable, size, start))
+                {
+                    // Target unreachable, but start isn't completely sealed off — AStarCore must
+                    // still return a real, walkable fallback node reachable from start (P3/P4),
+                    // never a hard failure with no path at all.
+                    Assert(result.found && !result.exactTarget, $"Grid {g}: unreachable target falls back to nearest reachable node (found={result.found}, exactTarget={result.exactTarget})");
+                    if (result.found)
+                    {
+                        Vector2Int fallback = tilePath[tilePath.Count - 1];
+                        Assert(IsWalkable(fallback.x, fallback.y), $"Grid {g}: fallback node is walkable");
+                        Assert(DijkstraReference(walkable, size, start, fallback) >= 0f, $"Grid {g}: fallback node is actually reachable from start");
+                    }
+                }
+                else
+                {
+                    // Start is completely sealed in by obstacles/corner-cut rules — no fallback can
+                    // exist, so AStarCore correctly reporting "not found" is the right answer here.
+                    Assert(!result.found, $"Grid {g}: start fully sealed in — correctly reports no path at all");
+                }
+            }
+            else
+            {
+                Assert(result.found && result.exactTarget, $"Grid {g}: reachable target is found exactly");
+                if (result.found && result.exactTarget)
+                {
+                    Assert(Mathf.Abs(result.cost - reference) < 0.01f, $"Grid {g}: A* cost {result.cost:F2} matches Dijkstra reference {reference:F2}");
+                }
+            }
+
+            // No diagonal corner-cutting anywhere along the returned path.
+            bool cornerCutFound = false;
+            for (int i = 1; i < tilePath.Count; i++)
+            {
+                Vector2Int a = tilePath[i - 1], b = tilePath[i];
+                int dx = b.x - a.x, dy = b.y - a.y;
+                if (dx != 0 && dy != 0 && (!IsWalkable(a.x + dx, a.y) || !IsWalkable(a.x, a.y + dy)))
+                {
+                    cornerCutFound = true;
+                    break;
+                }
+            }
+            Assert(!cornerCutFound, $"Grid {g}: path never cuts a diagonal corner");
+        }
+
+        Debug.Log($"<b><color=#00FFAA>[PathfindingSelfCheckRunner]</color> Completed: {passed} PASSED, {failed} FAILED.</b>");
+        return failed == 0;
+    }
+
+    /// <summary>F2 acceptance test (2.3 "Performans"): 256x256 grid, 1000 random queries, average
+    /// under 1ms, max under 8ms, zero GC per search. Compiled through Unity's normal pipeline (not
+    /// the MCP execute_code CodeDom path, which is dramatically slower and not representative).</summary>
+    [ContextMenu("Run A* Perf Check")]
+    public static string RunPerfCheck()
+    {
+        const int size = 256;
+        var rng = new System.Random(99);
+        bool[,] walkable = new bool[size, size];
+        for (int x = 0; x < size; x++)
+            for (int y = 0; y < size; y++)
+                walkable[x, y] = rng.NextDouble() > 0.2;
+
+        bool IsWalkable(int x, int y) => x >= 0 && x < size && y >= 0 && y < size && walkable[x, y];
+        float CostMult(int x, int y) => 1f;
+
+        var buildSw = System.Diagnostics.Stopwatch.StartNew();
+        var buf = new AStarCore.Buffers(size, size);
+        buildSw.Stop();
+
+        var tilePath = new List<Vector2Int>(1024);
+        for (int i = 0; i < 5; i++)
+        {
+            tilePath.Clear();
+            AStarCore.FindPath(buf, size, size, 1, 1, size - 2, size - 2, IsWalkable, CostMult, size * size, tilePath);
+        }
+
+        long before = System.GC.GetTotalMemory(true);
+        const int queries = 1000;
+        double totalMs = 0, maxMs = 0;
+        for (int i = 0; i < queries; i++)
+        {
+            int sx = rng.Next(size), sy = rng.Next(size);
+            int tx = rng.Next(size), ty = rng.Next(size);
+            tilePath.Clear();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            AStarCore.FindPath(buf, size, size, sx, sy, tx, ty, IsWalkable, CostMult, size * size, tilePath);
+            sw.Stop();
+            double ms = sw.Elapsed.TotalMilliseconds;
+            totalMs += ms;
+            if (ms > maxMs) maxMs = ms;
+        }
+        long after = System.GC.GetTotalMemory(false);
+
+        string summary = $"buildMs={buildSw.Elapsed.TotalMilliseconds:F2} avgMs={totalMs / queries:F4} maxMs={maxMs:F4} allocDeltaBytes={after - before}";
+        Debug.Log($"<b><color=#00FFAA>[PathfindingSelfCheckRunner]</color> Perf check: {summary}</b>");
+        return summary;
+    }
+
+    private static Vector2Int RandomWalkableTile(System.Random rng, int size, bool[,] walkable)
+    {
+        for (int attempt = 0; attempt < 200; attempt++)
+        {
+            int x = rng.Next(size), y = rng.Next(size);
+            if (walkable[x, y]) return new Vector2Int(x, y);
+        }
+        return new Vector2Int(0, 0);
+    }
+
+    /// <summary>True if start has at least one legally-reachable neighbour (respecting the same
+    /// corner-cutting rule as AStarCore) — false means start is fully sealed in, so "no path found
+    /// at all" (not even a fallback) is the correct answer, not a bug.</summary>
+    private static bool HasAnyEscapeFromStart(bool[,] walkable, int size, Vector2Int start)
+    {
+        int[] dx = { 1, -1, 0, 0, 1, 1, -1, -1 };
+        int[] dy = { 0, 0, 1, -1, 1, -1, 1, -1 };
+        for (int i = 0; i < 8; i++)
+        {
+            int nx = start.x + dx[i], ny = start.y + dy[i];
+            if (nx < 0 || nx >= size || ny < 0 || ny >= size || !walkable[nx, ny]) continue;
+            if (i >= 4 && (!walkable[start.x + dx[i], start.y] || !walkable[start.x, start.y + dy[i]])) continue;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Brute-force reference shortest path cost (uniform octile edge costs, corner-cutting
+    /// forbidden — same movement rules as AStarCore) via Dijkstra. -1 if unreachable.</summary>
+    private static float DijkstraReference(bool[,] walkable, int size, Vector2Int start, Vector2Int target)
+    {
+        if (!walkable[start.x, start.y] || !walkable[target.x, target.y]) return -1f;
+
+        float[,] dist = new float[size, size];
+        bool[,] visited = new bool[size, size];
+        for (int x = 0; x < size; x++)
+            for (int y = 0; y < size; y++)
+                dist[x, y] = float.MaxValue;
+        dist[start.x, start.y] = 0f;
+
+        int[] dx = { 1, -1, 0, 0, 1, 1, -1, -1 };
+        int[] dy = { 0, 0, 1, -1, 1, -1, 1, -1 };
+
+        for (int iter = 0; iter < size * size; iter++)
+        {
+            Vector2Int current = new Vector2Int(-1, -1);
+            float best = float.MaxValue;
+            for (int x = 0; x < size; x++)
+            {
+                for (int y = 0; y < size; y++)
+                {
+                    if (!visited[x, y] && dist[x, y] < best)
+                    {
+                        best = dist[x, y];
+                        current = new Vector2Int(x, y);
+                    }
+                }
+            }
+            if (current.x < 0) break;
+            if (current == target) return dist[current.x, current.y];
+            visited[current.x, current.y] = true;
+
+            for (int i = 0; i < 8; i++)
+            {
+                int nx = current.x + dx[i], ny = current.y + dy[i];
+                if (nx < 0 || nx >= size || ny < 0 || ny >= size || !walkable[nx, ny]) continue;
+                if (i >= 4 && (!walkable[current.x + dx[i], current.y] || !walkable[current.x, current.y + dy[i]])) continue;
+
+                float cost = (i >= 4) ? PathCostPolicy.DiagonalCost : PathCostPolicy.OrthogonalCost;
+                float nd = dist[current.x, current.y] + cost;
+                if (nd < dist[nx, ny]) dist[nx, ny] = nd;
+            }
+        }
+
+        return dist[target.x, target.y] < float.MaxValue ? dist[target.x, target.y] : -1f;
+    }
+}
+#endif

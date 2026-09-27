@@ -277,7 +277,7 @@ public class MapVisualBuilder : MonoBehaviour
             return SampleGroundNoise(fx, fy, mapW, mapH, topology);
         }
 
-        float riverMidY = topology.river.GetCenterlineTileY(Mathf.RoundToInt(fx));
+        float riverMidY = topology.river.GetCenterlineTileYSmooth(fx);
         float distY = Mathf.Abs(fy - riverMidY);
 
         float channelHalfWidth = topology.river.channelHalfWidthTiles;
@@ -374,7 +374,7 @@ public class MapVisualBuilder : MonoBehaviour
         var ctx = mlm.ActiveContext;
         Vector3 origin = CoordinateUtility.GetWorldOrigin(ctx.Width, ctx.Height, ctx.CellSize);
         float fx = (worldX - origin.x) / ctx.CellSize;
-        float riverMidYTiles = topology.river.GetCenterlineTileY(Mathf.RoundToInt(fx));
+        float riverMidYTiles = topology.river.GetCenterlineTileYSmooth(fx);
         worldZ = origin.z + riverMidYTiles * ctx.CellSize;
         return true;
     }

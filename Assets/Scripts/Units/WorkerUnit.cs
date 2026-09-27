@@ -34,17 +34,18 @@ public class WorkerUnit : Unit
         if (IsDead) return;
 
         UpdateCarryVisual();
-        UpdateAnimationState();
 
-        // Freeze worker actions while in lobby before match starts
-        if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame)
-        {
-            return;
-        }
+        // M7: avoidance and ground/bridge height used to only run via base.Update()'s Idle/Moving/
+        // Attacking branch — meaning a worker Gathering/Carrying/Constructing never tracked terrain
+        // height at all, and Idle/Moving workers got avoidance applied twice (once directly, once
+        // again inside base.Update()). base.Update() now handles animation state, the lobby freeze,
+        // avoidance and ground height exactly once, then dispatches to our RunStateMachine override.
+        base.Update();
+    }
 
-        ApplyCollisionAvoidance();
-
-        // Construction has its own update path
+    /// <summary>Worker-specific states on top of Unit's Idle/Moving/Attacking (M7).</summary>
+    protected override void RunStateMachine()
+    {
         if (isConstructing)
         {
             UpdateConstruction();
@@ -60,7 +61,7 @@ public class WorkerUnit : Unit
                 UpdateCarryingLogic();
                 break;
             default:
-                base.Update();
+                base.RunStateMachine();
                 break;
         }
     }

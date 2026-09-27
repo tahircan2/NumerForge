@@ -54,6 +54,29 @@ public class Unit : MonoBehaviour
     protected float nextAttackTime;
     protected Animator unitAnimator;
 
+    // M5: minimum time between attack-chase repaths, so a fast-moving target can't trigger a new
+    // A* search every single frame.
+    private float nextChaseRepathTime;
+    private const float ChaseRepathInterval = 0.25f;
+
+    // M1: repath when the grid changes mid-route (a building finishes on the path ahead).
+    private Vector3 lastPathTargetPos;
+    private int pathNavigationRevision = -1;
+
+    // M2: stuck detection — if barely moving while "Moving" for a while, try one repath, then give up.
+    private Vector3 stuckCheckPos;
+    private float stuckCheckTime;
+    private int stuckRepathAttempts;
+    private const float StuckCheckInterval = 1.0f;
+    private const float StuckMinProgress = 0.3f;
+    private const int MaxStuckRepathAttempts = 2;
+
+    protected static int CurrentNavigationRevision()
+    {
+        var ctx = GridManager.Instance != null ? GridManager.Instance.Context : null;
+        return ctx != null ? ctx.NavigationRevision : -1;
+    }
+
     public bool IsDead => currentHealth <= 0;
 
     // Base stats are applied in Awake so a unit is never "dead" (HP 0) between AddComponent and Start.
@@ -142,8 +165,18 @@ public class Unit : MonoBehaviour
             return;
         }
 
+        // M7: avoidance and ground/bridge height are common per-frame steps that must run exactly
+        // once regardless of which state-specific logic runs below — WorkerUnit overrides
+        // RunStateMachine (not Update) for its Gathering/Carrying/Constructing states so it always
+        // gets both without duplicating (or skipping) either.
         ApplyCollisionAvoidance();
+        RunStateMachine();
+        UpdateGroundAndBridgeHeight();
+    }
 
+    /// <summary>State-specific behaviour only — no avoidance/ground-height here (see Update()).</summary>
+    protected virtual void RunStateMachine()
+    {
         // P2-1: AutoRetaliate — if Idle and an enemy enters aggro radius, automatically attack
         if (state == UnitState.Idle)
         {
@@ -159,8 +192,6 @@ public class Unit : MonoBehaviour
                 UpdateAttacking();
                 break;
         }
-
-        UpdateGroundAndBridgeHeight();
     }
 
     /// <summary>
@@ -200,17 +231,23 @@ public class Unit : MonoBehaviour
     private const float AggroRadius = 4.0f;
     private float nextAggroCheckTime = 0f;
 
+    // M6 (partial): shared NonAlloc buffer for all per-unit overlap checks — removes the per-call
+    // Collider[] heap allocation Physics.OverlapSphere makes internally. Safe to share because all
+    // calls happen sequentially on the main thread with no reentrancy between them.
+    private static readonly Collider[] SharedOverlapBuffer = new Collider[24];
+
     protected virtual void CheckAggroRadius()
     {
-        // Throttle check to every 0.4s to avoid per-frame OverlapSphere costs
+        // Throttle check to every 0.4s to avoid per-frame overlap costs
         if (Time.time < nextAggroCheckTime) return;
         nextAggroCheckTime = Time.time + 0.4f;
 
-        Collider[] nearby = Physics.OverlapSphere(transform.position, AggroRadius);
+        int count = Physics.OverlapSphereNonAlloc(transform.position, AggroRadius, SharedOverlapBuffer);
         Unit closestEnemy = null;
         float closestDist = float.MaxValue;
-        foreach (var c in nearby)
+        for (int i = 0; i < count; i++)
         {
+            Collider c = SharedOverlapBuffer[i];
             if (c == null) continue;
             Unit u = c.GetComponentInParent<Unit>();
             if (u == null || u == this || u.IsDead || u.teamId == teamId) continue;
@@ -231,20 +268,18 @@ public class Unit : MonoBehaviour
             return;
         }
 
+        Vector3 positionBeforePush = transform.position;
+
         // 1. Building / Resource Node / Obstacle Push (Displaces unit outside solid object colliders)
-        Collider[] nearbyColliders = Physics.OverlapSphere(transform.position, 0.9f);
-        foreach (var c in nearbyColliders)
+        int obstacleCount = Physics.OverlapSphereNonAlloc(transform.position, 0.9f, SharedOverlapBuffer);
+        for (int i = 0; i < obstacleCount; i++)
         {
+            Collider c = SharedOverlapBuffer[i];
             if (c == null || c.transform == transform || c.transform.IsChildOf(transform)) continue;
-            string cName = c.name;
-            if (cName.Contains("Ground") || cName.Contains("Fog") || cName.Contains("Selection") || cName.Contains("CarryBasket")) continue;
 
             bool isObstacle = (c.GetComponentInParent<Building>() != null) ||
                              (c.GetComponentInParent<ResourceNode>() != null) ||
-                             (c.GetComponentInParent<ArithmeticObelisk>() != null) ||
-                             cName.Contains("TownCenter") || cName.Contains("Obelisk") ||
-                             cName.Contains("Barracks") || cName.Contains("Node") ||
-                             cName.Contains("Deposit") || cName.Contains("Forest");
+                             (c.GetComponentInParent<ArithmeticObelisk>() != null);
 
             if (isObstacle)
             {
@@ -291,9 +326,10 @@ public class Unit : MonoBehaviour
         }
         else
         {
-            Collider[] nearbyUnits = Physics.OverlapSphere(transform.position, 1.15f);
-            foreach (var c in nearbyUnits)
+            int unitCount = Physics.OverlapSphereNonAlloc(transform.position, 1.15f, SharedOverlapBuffer);
+            for (int i = 0; i < unitCount; i++)
             {
+                Collider c = SharedOverlapBuffer[i];
                 if (c == null || c.transform == transform || c.transform.IsChildOf(transform)) continue;
 
                 Unit otherUnit = c.GetComponentInParent<Unit>();
@@ -313,6 +349,18 @@ public class Unit : MonoBehaviour
                 }
             }
         }
+
+        // M3: if the combined pushes above shoved the unit onto an unwalkable tile (e.g. squeezed
+        // between two obstacles into a water/building cell), undo the whole displacement rather than
+        // let the unit stand somewhere the grid doesn't consider walkable.
+        if (GridManager.Instance != null)
+        {
+            Node afterPush = GridManager.Instance.NodeFromWorldPoint(transform.position);
+            if (afterPush != null && !afterPush.isWalkable)
+            {
+                transform.position = positionBeforePush;
+            }
+        }
     }
 
     public virtual void MoveTo(Vector3 targetPos, bool changeState = true)
@@ -330,18 +378,18 @@ public class Unit : MonoBehaviour
 
         if (Pathfinding.Instance != null)
         {
+            // Pathfinding.FindPath already decides whether the final waypoint should be the exact
+            // sub-tile targetPos or a substituted/fallback node — see its targetSubstituted logic.
             List<Vector3> path = Pathfinding.Instance.FindPath(transform.position, targetPos);
             if (path != null && path.Count > 0)
             {
-                // Only override final waypoint with exact sub-tile targetPos if target is walkable
-                // If target was unwalkable (e.g. clicking inside building/resource/water), keep the walkable perimeter node found by A*!
-                Node targetNode = GridManager.Instance != null ? GridManager.Instance.NodeFromWorldPoint(targetPos) : null;
-                if (targetNode != null && targetNode.isWalkable)
-                {
-                    path[path.Count - 1] = targetPos;
-                }
-                currentPath = new List<Vector3>(path);
+                currentPath = path;
                 currentPathIndex = 0;
+                lastPathTargetPos = targetPos;
+                pathNavigationRevision = CurrentNavigationRevision();
+                stuckCheckPos = transform.position;
+                stuckCheckTime = Time.time + StuckCheckInterval;
+                stuckRepathAttempts = 0;
                 if (changeState) state = UnitState.Moving;
                 return;
             }
@@ -368,6 +416,42 @@ public class Unit : MonoBehaviour
                 formationMoveSpeed = null;
             }
             return;
+        }
+
+        // M1: the grid changed since this path was planned (a building finished or was destroyed
+        // somewhere on the map) — repath to the same destination instead of walking a stale route.
+        int navRev = CurrentNavigationRevision();
+        if (navRev != pathNavigationRevision)
+        {
+            MoveTo(lastPathTargetPos, changeState: false);
+            if (currentPath == null || currentPathIndex >= currentPath.Count) return;
+        }
+
+        // M2: stuck detection — if barely moving for a full second while trying to, repath a couple
+        // of times before giving up in place (instead of pushing against the same obstacle forever).
+        if (Time.time >= stuckCheckTime)
+        {
+            float progressed = Vector3.Distance(transform.position, stuckCheckPos);
+            stuckCheckPos = transform.position;
+            stuckCheckTime = Time.time + StuckCheckInterval;
+
+            if (progressed < StuckMinProgress)
+            {
+                if (stuckRepathAttempts >= MaxStuckRepathAttempts)
+                {
+                    state = UnitState.Idle;
+                    currentPath = null;
+                    formationMoveSpeed = null;
+                    return;
+                }
+                stuckRepathAttempts++;
+                MoveTo(lastPathTargetPos, changeState: false);
+                if (currentPath == null || currentPathIndex >= currentPath.Count) return;
+            }
+            else
+            {
+                stuckRepathAttempts = 0;
+            }
         }
 
         Vector3 targetNodePos = currentPath[currentPathIndex];
@@ -521,9 +605,11 @@ public class Unit : MonoBehaviour
                 Vector3 goal = Vector3.MoveTowards(closest, transform.position, Mathf.Max(0.5f, effectiveRange * 0.65f));
                 goal.y = transform.position.y;
 
-                if (currentPath == null || currentPathIndex >= currentPath.Count ||
-                    Vector3.Distance(currentPath[currentPath.Count - 1], goal) > 1.2f)
+                bool needsRepath = currentPath == null || currentPathIndex >= currentPath.Count ||
+                    Vector3.Distance(currentPath[currentPath.Count - 1], goal) > 1.2f;
+                if (needsRepath && Time.time >= nextChaseRepathTime)
                 {
+                    nextChaseRepathTime = Time.time + ChaseRepathInterval;
                     MoveTo(goal, changeState: false);
                 }
                 UpdateMovement();
@@ -565,9 +651,11 @@ public class Unit : MonoBehaviour
         float uDist = Vector3.Distance(transform.position, attackTarget.transform.position);
         if (uDist > uEffectiveRange)
         {
-            if (currentPath == null || currentPathIndex >= currentPath.Count ||
-                (currentPath.Count > 0 && Vector3.Distance(currentPath[currentPath.Count - 1], attackTarget.transform.position) > 2.0f))
+            bool needsRepath = currentPath == null || currentPathIndex >= currentPath.Count ||
+                (currentPath.Count > 0 && Vector3.Distance(currentPath[currentPath.Count - 1], attackTarget.transform.position) > 2.0f);
+            if (needsRepath && Time.time >= nextChaseRepathTime)
             {
+                nextChaseRepathTime = Time.time + ChaseRepathInterval;
                 MoveTo(attackTarget.transform.position, changeState: false);
             }
             UpdateMovement();
@@ -648,11 +736,12 @@ public class Unit : MonoBehaviour
     /// </summary>
     protected Unit FindNearestEnemy(float searchRadius)
     {
-        Collider[] nearby = Physics.OverlapSphere(transform.position, searchRadius);
+        int count = Physics.OverlapSphereNonAlloc(transform.position, searchRadius, SharedOverlapBuffer);
         Unit closest = null;
         float closestDist = float.MaxValue;
-        foreach (var c in nearby)
+        for (int i = 0; i < count; i++)
         {
+            Collider c = SharedOverlapBuffer[i];
             if (c == null) continue;
             Unit u = c.GetComponentInParent<Unit>();
             if (u == null || u == this || u.IsDead || u.teamId == teamId) continue;

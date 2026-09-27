@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -17,16 +18,20 @@ public class Pathfinding : MonoBehaviour
         private set => instance = value;
     }
 
-    // ── G8-1: Preallocated A* buffers — zero heap allocation per FindPath() query ──
-    // All search structures are allocated ONCE on Awake and reused via Clear().
-    private readonly List<Node>               _openSet   = new List<Node>(512);
-    private readonly HashSet<Node>            _closedSet = new HashSet<Node>();
-    private readonly Dictionary<Node, Node>   _cameFrom  = new Dictionary<Node, Node>(512);
-    private readonly Dictionary<Node, int>    _gScore    = new Dictionary<Node, int>(512);
-    private readonly Dictionary<Node, int>    _fScore    = new Dictionary<Node, int>(512);
-    // Result list preallocated and returned by reference — caller must NOT cache across frames
-    private readonly List<Vector3>            _resultPath = new List<Vector3>(256);
-    private readonly List<Vector3>            _smoothPath = new List<Vector3>(256);
+    // P1/P2/P8/P9: one shared binary-heap A* core (AStarCore) with persistent, reused buffers —
+    // zero heap allocation per FindPath() query after the first call for a given grid size.
+    private AStarCore.Buffers _buffers;
+    private Func<int, int, bool> _isWalkableFn;
+    private Func<int, int, float> _costFn;
+
+    // Tile-space result of the last AStarCore search; converted to world-space waypoints below.
+    private readonly List<Vector2Int> _tilePath = new List<Vector2Int>(256);
+    private readonly List<Vector3> _resultPath = new List<Vector3>(256);
+    private readonly List<Vector3> _smoothPath = new List<Vector3>(256);
+
+    // Reused BFS scratch for FindClosestWalkableNode — avoids a fresh Queue/HashSet per call.
+    private readonly Queue<Node> _bfsQueue = new Queue<Node>(64);
+    private readonly HashSet<Node> _bfsVisited = new HashSet<Node>();
 
     private void Awake()
     {
@@ -36,7 +41,15 @@ public class Pathfinding : MonoBehaviour
             return;
         }
         instance = this;
+
+        // Cached method-group delegates — created once, so passing them into AStarCore every
+        // FindPath call never allocates a new closure.
+        _isWalkableFn = GridIsWalkable;
+        _costFn = GridCostMultiplier;
     }
+
+    private bool GridIsWalkable(int x, int y) => GridManager.Instance != null && GridManager.Instance.IsWalkable(x, y);
+    private float GridCostMultiplier(int x, int y) => GridManager.Instance != null ? GridManager.Instance.GetCostMultiplier(x, y) : 1f;
 
     // ── Section 139: A* Request Queue & Stale Command Protection ───────────
     public class PathRequest
@@ -130,12 +143,24 @@ public class Pathfinding : MonoBehaviour
 
     public List<Vector3> FindPath(Vector3 startPos, Vector3 targetPos)
     {
-        if (GridManager.Instance == null) return null;
+        var gm = GridManager.Instance;
+        if (gm == null) return null;
 
-        Node startNode = GridManager.Instance.NodeFromWorldPoint(startPos);
-        Node targetNode = GridManager.Instance.NodeFromWorldPoint(targetPos);
+        // Defensive lazy-init: Awake() normally sets these, but a Pathfinding component created and
+        // used within the same synchronous call (Editor tooling, test harnesses) can run before
+        // Unity's own Awake scheduling reaches it — never leave these null on first real use.
+        _isWalkableFn ??= GridIsWalkable;
+        _costFn ??= GridCostMultiplier;
 
+        Node startNode = gm.NodeFromWorldPoint(startPos);
+        Node targetNode = gm.NodeFromWorldPoint(targetPos);
         if (startNode == null || targetNode == null) return null;
+
+        // Tracks whether targetNode still IS the caller's actual requested tile — once it has been
+        // substituted for any reason (unwalkable click, disconnected region) the exact sub-tile
+        // targetPos must never be spliced back onto the end of the path (P3/P4: that would send the
+        // unit's final waypoint into a building or across the water it couldn't actually reach).
+        bool targetSubstituted = false;
 
         // If start node is unwalkable (e.g. standing right against obstacle collider), find closest walkable start node
         if (!startNode.isWalkable)
@@ -148,133 +173,67 @@ public class Pathfinding : MonoBehaviour
         if (!targetNode.isWalkable)
         {
             Node closestWalkable = FindClosestWalkableNode(targetNode);
-            if (closestWalkable != null)
-            {
-                targetNode = closestWalkable;
-            }
-            else
-            {
-                return null;
-            }
+            if (closestWalkable == null) return null;
+            targetNode = closestWalkable;
+            targetSubstituted = true;
         }
 
-        // If start and target are the exact same node, return direct sub-tile move
         if (startNode == targetNode)
         {
-            return new List<Vector3> { targetPos };
+            return new List<Vector3> { targetSubstituted ? targetNode.worldPosition : targetPos };
         }
 
-        // G8-1: Reuse preallocated search structures — NO heap allocation here
-        _openSet.Clear();
-        _closedSet.Clear();
-        _cameFrom.Clear();
-        _gScore.Clear();
-        _fScore.Clear();
-
-        _openSet.Add(startNode);
-        _gScore[startNode] = 0;
-        _fScore[startNode] = GetDistance(startNode, targetNode);
-
-        Node closestToTarget = startNode;
-        int closestDistance = GetDistance(startNode, targetNode);
-
-        // P1-1: Dynamic iteration limit based on grid size (larger maps need more iterations to find bridge-crossing paths)
-        int gridArea = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX * GridManager.Instance.gridSizeY : 1600;
-        int maxIterations = Mathf.Clamp(gridArea / 5, 3000, 12000);
-        int currentIterations = 0;
-
-        while (_openSet.Count > 0 && currentIterations < maxIterations)
+        // P4: start/target sit in disconnected regions (opposite riverbank, sealed-off area) — jump
+        // straight to the nearest reachable tile in the START's region instead of burning the whole
+        // iteration budget discovering that the exact target can never be reached.
+        if (startNode.region >= 0 && targetNode.region >= 0 && startNode.region != targetNode.region)
         {
-            currentIterations++;
-
-            // Find node in openSet with lowest fScore
-            Node currentNode = _openSet[0];
-            int currentF = _fScore.ContainsKey(currentNode) ? _fScore[currentNode] : int.MaxValue;
-
-            for (int i = 1; i < _openSet.Count; i++)
-            {
-                int nodeF = _fScore.ContainsKey(_openSet[i]) ? _fScore[_openSet[i]] : int.MaxValue;
-                if (nodeF < currentF)
-                {
-                    currentNode = _openSet[i];
-                    currentF = nodeF;
-                }
-            }
-
-            _openSet.Remove(currentNode);
-            _closedSet.Add(currentNode);
-
-            int distToTarget = GetDistance(currentNode, targetNode);
-            if (distToTarget < closestDistance)
-            {
-                closestDistance = distToTarget;
-                closestToTarget = currentNode;
-            }
-
-            if (currentNode == targetNode)
-            {
-                var pulled = StringPull(RetracePath(startNode, targetNode));
-                return new List<Vector3>(pulled);
-            }
-
-            int currentG = _gScore.ContainsKey(currentNode) ? _gScore[currentNode] : int.MaxValue;
-
-            foreach (Node neighbor in GridManager.Instance.GetNeighbors(currentNode))
-            {
-                if (!neighbor.isWalkable || _closedSet.Contains(neighbor)) continue;
-
-                int moveCost = Mathf.RoundToInt(GetDistance(currentNode, neighbor) * neighbor.movementCostMultiplier);
-                int tentativeG = currentG + moveCost;
-                int neighborG = _gScore.ContainsKey(neighbor) ? _gScore[neighbor] : int.MaxValue;
-
-                if (tentativeG < neighborG)
-                {
-                    _cameFrom[neighbor] = currentNode;
-                    _gScore[neighbor] = tentativeG;
-                    _fScore[neighbor] = tentativeG + GetDistance(neighbor, targetNode);
-
-                    if (!_openSet.Contains(neighbor))
-                    {
-                        _openSet.Add(neighbor);
-                    }
-                }
-            }
+            Node reachable = FindClosestWalkableNode(targetNode, startNode.region);
+            if (reachable == null) return null;
+            targetNode = reachable;
+            targetSubstituted = true;
+            if (startNode == targetNode) return new List<Vector3> { targetNode.worldPosition };
         }
 
-        // Fallback: If exact path to target couldn't be reached, return best-effort path to closest reachable node
-        if (closestToTarget != null && closestToTarget != startNode && _cameFrom.ContainsKey(closestToTarget))
-        {
-            var fallback = StringPull(RetracePath(startNode, closestToTarget));
-            return new List<Vector3>(fallback);
-        }
+        int width = gm.gridSizeX, height = gm.gridSizeY;
+        _buffers ??= new AStarCore.Buffers(width, height);
+        _tilePath.Clear();
 
-        return null;
-    }
+        int maxIterations = width * height; // safety net only — the heap naturally stops once the
+                                             // reachable component is exhausted (P3), this just bounds worst case.
+        var result = AStarCore.FindPath(_buffers, width, height,
+            startNode.gridX, startNode.gridY, targetNode.gridX, targetNode.gridY,
+            _isWalkableFn, _costFn, maxIterations, _tilePath);
 
-    private List<Vector3> RetracePath(Node startNode, Node endNode)
-    {
+        if (!result.found) return null;
+
         _resultPath.Clear();
-        Node currentNode = endNode;
+        foreach (var tile in _tilePath)
+        {
+            Node n = gm.GetNode(tile.x, tile.y);
+            _resultPath.Add(n != null ? n.worldPosition : CoordinateUtility.GridToWorld(tile.x, tile.y, width, height, gm.nodeRadius * 2f));
+        }
 
-        int safetyGuard = 1000;
-        while (currentNode != startNode && _cameFrom.ContainsKey(currentNode) && safetyGuard > 0)
+        var smoothed = StringPull(_resultPath);
+        var pathOut = new List<Vector3>(smoothed);
+
+        // Only override the final waypoint with the exact sub-tile targetPos when the caller's own
+        // requested tile was walkable AND actually reached — never for a substituted or
+        // fallen-back-to destination (that would send the unit's last step into a building or the
+        // unreachable side of a river it never actually crossed).
+        if (!targetSubstituted && result.exactTarget && pathOut.Count > 0)
         {
-            safetyGuard--;
-            _resultPath.Add(currentNode.worldPosition);
-            currentNode = _cameFrom[currentNode];
+            pathOut[pathOut.Count - 1] = targetPos;
         }
-        _resultPath.Reverse();
-        if (_resultPath.Count == 0 && endNode != null)
-        {
-            _resultPath.Add(endNode.worldPosition);
-        }
-        return _resultPath;
+        return pathOut;
     }
 
     /// <summary>
-    /// P1-1: String-Pulling / Waypoint Pruning via Grid Clearance & Physics SphereCast.
-    /// Removes redundant intermediate waypoints where the unit has direct walkable line-of-sight
-    /// with full agent radius clearance (0.45m), preventing units from clipping corners or wall obstacles.
+    /// Grid-based supercover line-of-sight smoothing (P6): no Physics calls, so host and client
+    /// always agree. A candidate shortcut is rejected if any sampled point (center + agent-radius
+    /// offsets either side) is unwalkable OR sits on higher-cost terrain (forest/rough/farmland/
+    /// gold) — the point of a shortcut is to skip unnecessary waypoints on open ground, not to cut
+    /// through terrain the full search deliberately routed around.
     /// </summary>
     private List<Vector3> StringPull(List<Vector3> path)
     {
@@ -289,9 +248,7 @@ public class Pathfinding : MonoBehaviour
             int furthest = current + 1;
             for (int i = current + 2; i < path.Count; i++)
             {
-                Vector3 from = path[current]; from.y = 1.0f;
-                Vector3 to   = path[i];      to.y   = 1.0f;
-                if (!IsLineWalkableWithClearance(from, to))
+                if (!IsLineWalkableWithClearance(path[current], path[i]))
                     break;
                 furthest = i;
             }
@@ -304,7 +261,8 @@ public class Pathfinding : MonoBehaviour
 
     private bool IsLineWalkableWithClearance(Vector3 from, Vector3 to)
     {
-        if (GridManager.Instance == null) return false;
+        var gm = GridManager.Instance;
+        if (gm == null) return false;
 
         float dist = Vector3.Distance(from, to);
         if (dist < 0.05f) return true;
@@ -312,66 +270,51 @@ public class Pathfinding : MonoBehaviour
         Vector3 dir = (to - from).normalized;
         Vector3 perp = new Vector3(-dir.z, 0, dir.x) * 0.45f; // 0.45m clearance width
 
-        // 1. Grid-based multi-point clearance sampling (Center, Left, Right)
         int steps = Mathf.CeilToInt(dist / 0.4f);
         for (int s = 1; s <= steps; s++)
         {
             Vector3 pt = Vector3.Lerp(from, to, (float)s / steps);
-
-            Node nCenter = GridManager.Instance.NodeFromWorldPoint(pt);
-            if (nCenter == null || !nCenter.isWalkable) return false;
-
-            Node nLeft = GridManager.Instance.NodeFromWorldPoint(pt + perp);
-            if (nLeft == null || !nLeft.isWalkable) return false;
-
-            Node nRight = GridManager.Instance.NodeFromWorldPoint(pt - perp);
-            if (nRight == null || !nRight.isWalkable) return false;
-        }
-
-        // 2. Physics 3D SphereCast (0.4m radius) against any non-ground obstacles
-        if (Physics.SphereCast(from, 0.4f, dir, out RaycastHit hit, dist, LayerMask.GetMask("Default")))
-        {
-            if (hit.collider != null)
-            {
-                string cn = hit.collider.name;
-                if (!cn.Contains("Ground") && !cn.Contains("Fog") && !cn.Contains("Selection"))
-                {
-                    Building b = hit.collider.GetComponentInParent<Building>();
-                    if (b != null && !b.IsDestroyed) return false;
-                    if (hit.collider.GetComponentInParent<ResourceNode>() != null || hit.collider.GetComponentInParent<ArithmeticObelisk>() != null) return false;
-                }
-            }
+            if (!IsPointClearForShortcut(pt) || !IsPointClearForShortcut(pt + perp) || !IsPointClearForShortcut(pt - perp))
+                return false;
         }
 
         return true;
     }
 
-    private int GetDistance(Node nodeA, Node nodeB)
+    private bool IsPointClearForShortcut(Vector3 worldPos)
     {
-        return PathCostPolicy.OctileDistanceInt(nodeA.gridX, nodeA.gridY, nodeB.gridX, nodeB.gridY);
+        Node n = GridManager.Instance.NodeFromWorldPoint(worldPos);
+        if (n == null || !n.isWalkable) return false;
+        return PathCostPolicy.GetTerrainCostMultiplier(n.terrainType) <= 1.0f;
     }
 
-    public Node FindClosestWalkableNode(Node targetNode)
+    /// <summary>Finds the closest walkable node to targetNode via BFS (P5), optionally restricted to
+    /// a required connected-component region so the result is guaranteed reachable from a given
+    /// start. Reuses pooled Queue/HashSet — no per-call allocation.</summary>
+    public Node FindClosestWalkableNode(Node targetNode, int requiredRegion = -1)
     {
-        if (GridManager.Instance == null || targetNode == null) return null;
+        var gm = GridManager.Instance;
+        if (gm == null || targetNode == null) return null;
 
-        Queue<Node> queue = new Queue<Node>();
-        HashSet<Node> visited = new HashSet<Node>();
+        _bfsQueue.Clear();
+        _bfsVisited.Clear();
 
-        queue.Enqueue(targetNode);
-        visited.Add(targetNode);
+        _bfsQueue.Enqueue(targetNode);
+        _bfsVisited.Add(targetNode);
 
-        while (queue.Count > 0)
+        while (_bfsQueue.Count > 0)
         {
-            Node current = queue.Dequeue();
-            if (current.isWalkable) return current;
-
-            foreach (Node neighbor in GridManager.Instance.GetAllNeighborsRaw(current))
+            Node current = _bfsQueue.Dequeue();
+            if (current.isWalkable && (requiredRegion < 0 || current.region == requiredRegion))
             {
-                if (neighbor != null && !visited.Contains(neighbor))
+                return current;
+            }
+
+            foreach (Node neighbor in gm.GetAllNeighborsRaw(current))
+            {
+                if (neighbor != null && _bfsVisited.Add(neighbor))
                 {
-                    visited.Add(neighbor);
-                    queue.Enqueue(neighbor);
+                    _bfsQueue.Enqueue(neighbor);
                 }
             }
         }

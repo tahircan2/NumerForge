@@ -333,10 +333,19 @@ public static class MapFairnessValidator
         return MapValidationResult.Pass(1f, 0f, 0f, 0f);
     }
 
+    // P9: share the exact same binary-heap A* core as the runtime Pathfinding (AStarCore) instead of
+    // a second, weaker implementation (the old version used a linear-scan open list and an arbitrary
+    // 4000-iteration cap, which silently failed Large_4v4/Large_FFA validation and fell back to Small).
+    private static readonly AStarCore.Buffers _buffers = new AStarCore.Buffers(1, 1);
+    private static MapTopologyData _walkableTopologyCache;
+    private static readonly Func<int, int, bool> _isWalkableFn = (x, y) => _walkableTopologyCache.IsWalkable(x, y);
+    private static readonly Func<int, int, float> _flatCostFn = (x, y) => 1f; // offline validation ignores resource-terrain cost
+
     /// <summary>
-    /// Pure C# Deterministic A* Path Distance Calculator.
-    /// Supports 8-directional travel with 1.0 orthogonal, 1.414 diagonal cost,
-    /// strict diagonal corner-cutting prevention, and water blocking.
+    /// Deterministic A* path distance, sharing AStarCore with the runtime Pathfinding (P9).
+    /// 8-directional travel, octile heuristic, strict diagonal corner-cutting prevention, water
+    /// blocking. If the target tile itself is occupied (resource/obelisk), routes to the closest
+    /// reachable adjacent tile first.
     /// </summary>
     public static float ComputeAStarPathDistance(Vector2Int start, Vector2Int target, MapTopologyData topology, int w, int h)
     {
@@ -372,85 +381,11 @@ public static class MapFairnessValidator
             if (!found) return -1f;
         }
 
-        var openList = new List<Vector2Int>(128);
-        var closedSet = new HashSet<Vector2Int>();
-        var gScore = new Dictionary<Vector2Int, float>(512);
-        var fScore = new Dictionary<Vector2Int, float>(512);
+        _walkableTopologyCache = topology;
+        var result = AStarCore.FindPath(_buffers, w, h, start.x, start.y, actualTarget.x, actualTarget.y,
+            _isWalkableFn, _flatCostFn, w * h, null);
+        _walkableTopologyCache = null;
 
-        openList.Add(start);
-        gScore[start] = 0f;
-        fScore[start] = PathCostPolicy.OctileDistance(start, actualTarget);
-
-        int maxIterations = 4000;
-        int it = 0;
-
-        int[] dx = { 1, -1, 0, 0, 1, 1, -1, -1 };
-        int[] dy = { 0, 0, 1, -1, 1, -1, 1, -1 };
-        float[] costs = {
-            PathCostPolicy.OrthogonalCost, PathCostPolicy.OrthogonalCost,
-            PathCostPolicy.OrthogonalCost, PathCostPolicy.OrthogonalCost,
-            PathCostPolicy.DiagonalCost, PathCostPolicy.DiagonalCost,
-            PathCostPolicy.DiagonalCost, PathCostPolicy.DiagonalCost
-        };
-
-        while (openList.Count > 0 && it < maxIterations)
-        {
-            it++;
-            int bestIdx = 0;
-            float bestF = fScore.TryGetValue(openList[0], out float f0) ? f0 : float.MaxValue;
-
-            for (int i = 1; i < openList.Count; i++)
-            {
-                float f = fScore.TryGetValue(openList[i], out float fVal) ? fVal : float.MaxValue;
-                if (f < bestF)
-                {
-                    bestF = f;
-                    bestIdx = i;
-                }
-            }
-
-            Vector2Int current = openList[bestIdx];
-            if (current == actualTarget)
-            {
-                return gScore[current];
-            }
-
-            openList.RemoveAt(bestIdx);
-            closedSet.Add(current);
-
-            float currentG = gScore[current];
-
-            for (int i = 0; i < 8; i++)
-            {
-                int nx = current.x + dx[i];
-                int ny = current.y + dy[i];
-                var neighbor = new Vector2Int(nx, ny);
-
-                if (!CoordinateUtility.IsInBounds(neighbor, w, h)) continue;
-                if (!topology.IsWalkable(nx, ny) || closedSet.Contains(neighbor)) continue;
-
-                // Shared diagonal corner-cutting prevention: Both adjacent orthogonal tiles must be walkable
-                if (i >= 4)
-                {
-                    if (PathCostPolicy.IsCornerCutting(current.x, current.y, nx, ny, (cx, cy) => topology.IsWalkable(cx, cy)))
-                        continue;
-                }
-
-                float tentativeG = currentG + costs[i];
-                float neighborG = gScore.TryGetValue(neighbor, out float oldG) ? oldG : float.MaxValue;
-
-                if (tentativeG < neighborG)
-                {
-                    gScore[neighbor] = tentativeG;
-                    fScore[neighbor] = tentativeG + PathCostPolicy.OctileDistance(neighbor, actualTarget);
-                    if (!openList.Contains(neighbor))
-                    {
-                        openList.Add(neighbor);
-                    }
-                }
-            }
-        }
-
-        return -1f; // Target unreachable
+        return (result.found && result.exactTarget) ? result.cost : -1f;
     }
 }

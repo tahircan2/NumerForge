@@ -122,7 +122,13 @@ public class BridgeCrossing : MonoBehaviour
     public bool TryClampLateral(Vector3 worldPos, out Vector3 clampedPos)
     {
         clampedPos = worldPos;
-        if (!TryProjectOntoSpan(worldPos, out _, out _, out float lateralDist, out Vector3 closestOnSpanFlat)) return false;
+        if (!TryProjectOntoSpan(worldPos, out float rawProj, out _, out float lateralDist, out Vector3 closestOnSpanFlat)) return false;
+
+        // M8: only pull a position sideways onto the deck axis while it is actually ON the deck
+        // (0 <= t <= 1). Without this, a unit merely standing on the riverbank within the bridge's
+        // approach-margin corridor — never intending to cross — could get yanked up to 2.5m toward
+        // the deck's centerline just for sharing its longitudinal range.
+        if (rawProj < 0f || rawProj > 1f) return false;
 
         float maxLateral = Mathf.Max(0.1f, halfWidth - DeckEdgeBuffer);
         if (lateralDist <= maxLateral) return false;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public enum MapLifecycleState
@@ -185,10 +186,21 @@ public class MapLifecycleManager : MonoBehaviour
             b.transform.position = new Vector3(spawnPos.x, gy, spawnPos.z);
         }
 
+        // M10: spread each team's starting units in a ring around their spawn point instead of
+        // collapsing every one of them onto the exact same offset (they used to be stacked, then
+        // shoved apart by collision avoidance the instant the match started).
         var units = FindObjectsByType<Unit>();
+        var unitIndexByTeam = new Dictionary<string, int>();
         foreach (var u in units)
         {
-            Vector3 spawnPos = (u.teamId == "Player1") ? p1Spawn.worldPosition + new Vector3(2f, 0f, 2f) : p2Spawn.worldPosition + new Vector3(-2f, 0f, -2f);
+            Vector3 basePos = (u.teamId == "Player1") ? p1Spawn.worldPosition : p2Spawn.worldPosition;
+            int index = unitIndexByTeam.TryGetValue(u.teamId, out int c) ? c : 0;
+            unitIndexByTeam[u.teamId] = index + 1;
+
+            float angle = index * 137.5f * Mathf.Deg2Rad; // golden-angle spread avoids ring banding
+            float radius = 2.2f + 0.5f * (index / 8);
+            Vector3 ringOffset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+            Vector3 spawnPos = basePos + ringOffset;
             float gy = MapVisualBuilder.GetTerrainHeightAtWorld(spawnPos);
             u.transform.position = new Vector3(spawnPos.x, gy, spawnPos.z);
         }
@@ -200,14 +212,10 @@ public class MapLifecycleManager : MonoBehaviour
             r.transform.position = new Vector3(r.transform.position.x, gy, r.transform.position.z);
         }
 
-        // Reposition Arithmetic Obelisk to bottom-right of map (South-East quadrant: +38m X, -38m Z on 112m map)
-        var obelisks = FindObjectsByType<ArithmeticObelisk>();
-        foreach (var ob in obelisks)
-        {
-            Vector3 brPos = new Vector3(38f, 0f, -38f);
-            float gy = MapVisualBuilder.GetTerrainHeightAtWorld(brPos);
-            ob.transform.position = new Vector3(brPos.x, gy, brPos.z);
-        }
+        // M10: the Obelisk is NOT repositioned here anymore — it was being overwritten to a hardcoded
+        // (38, -38) map-corner offset that only happened to be right for the 112x112 Small preset,
+        // stomping the real position MapVisualBuilder.BuildEconomyEntities already placed it at from
+        // the map generator's own context.Economy.obelisk.tile (correct on every preset size).
 
         // Reposition camera to local player's home base (aiming camera directly at TownCenter)
         var rtsCam = FindAnyObjectByType<RTSCameraController>();

@@ -261,7 +261,7 @@ public class Building : MonoBehaviour
         }
 
         // P0-4 ClearBuildingObstacle: locally restore walkability for this footprint
-        GridManager.Instance?.ClearBuildingObstacle(transform.position, transform.lossyScale);
+        GridManager.Instance?.ClearBuildingObstacle(this);
         Destroy(gameObject, 0.05f);
     }
 
@@ -270,7 +270,7 @@ public class Building : MonoBehaviour
         FogOfWarManager.UnregisterBuilding(this);
         // Note: ClearBuildingObstacle is called in DestroyBuilding for buildings killed in combat.
         // OnDestroy covers editor-time or force-destroyed scenarios.
-        GridManager.Instance?.ClearBuildingObstacle(transform.position, transform.lossyScale);
+        GridManager.Instance?.ClearBuildingObstacle(this);
     }
 }
 

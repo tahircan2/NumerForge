@@ -131,7 +131,21 @@ public class MapAiSecurityTestRunner : MonoBehaviour
         var enemyResult = GameActionValidator.Validate(enemyTerritoryAction, playerState.Clone(), "Player1");
         Assert(!enemyResult.IsValid && enemyResult.RejectionCode == GameActionValidator.RejectionReason.InvalidBuildLocation, "AI build in enemy territory rejected (OUTSIDE_OWNED_REGION)");
 
-        // Test 6: Valid AI Build inside Owned Territory (first owned tile whose full buildings.json footprint is clear)
+        // Test 6: Valid AI Build inside Owned Territory (first owned tile whose full buildings.json footprint is clear).
+        // Barracks requires a TownCenter prerequisite (every real match always has one, isStartingBuilding),
+        // which this bare Grid+MapLifecycle test fixture never spawns — register one so the check is realistic.
+        if (!PlayerEconomy.TeamHasBuilding("Player1", BuildingType.TownCenter))
+        {
+            var tcGo = new GameObject("TestTownCenter_Player1");
+            var tc = tcGo.AddComponent<TownCenter>();
+            tc.teamId = "Player1";
+            // Building.Awake() (which sets currentHealth from GameData) is a MonoBehaviour lifecycle
+            // callback — Edit Mode does not guarantee it has run synchronously by the time
+            // AddComponent returns here, so set health directly rather than depending on its timing.
+            tc.currentHealth = 1;
+            FogOfWarManager.RegisterBuilding(tc);
+        }
+
         Vector2Int validTile = FindClearBuildTile(GameData.GetBuilding(BuildingType.Barracks).footprintTiles, 0);
         var validAction = new Dictionary<string, object>
         {

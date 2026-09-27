@@ -75,15 +75,20 @@ public class RiverDefinition
     }
 
     /// <summary>
-    /// Samples the river centerline's Y (tile-space) at a given X, clamped to bounds.
-    /// This is the ONLY place the centerline curve should be read from so every system
-    /// (terrain carving, water mesh, decoration exclusion) agrees on the same curve.
+    /// Samples the river centerline's Y (tile-space) at a given world-space-derived X, lerping
+    /// between the two neighbouring integer columns (M9) instead of rounding to the nearest one —
+    /// a plain RoundToInt produced a visible ~0.75m height step at each column's rounding boundary.
+    /// This is the ONLY place the centerline curve should be read from so every system (terrain
+    /// carving, water mesh, decoration exclusion, bridge alignment) agrees on the same curve.
     /// </summary>
-    public float GetCenterlineTileY(int x)
+    public float GetCenterlineTileYSmooth(float x)
     {
         if (centerline == null || centerline.Count == 0) return 0f;
-        int cx = Mathf.Clamp(x, 0, centerline.Count - 1);
-        return centerline[cx].y + 0.5f;
+        float clamped = Mathf.Clamp(x, 0f, centerline.Count - 1);
+        int x0 = Mathf.FloorToInt(clamped);
+        int x1 = Mathf.Min(x0 + 1, centerline.Count - 1);
+        float t = clamped - x0;
+        return Mathf.Lerp(centerline[x0].y + 0.5f, centerline[x1].y + 0.5f, t);
     }
 }
 
