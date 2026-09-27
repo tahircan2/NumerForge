@@ -155,7 +155,10 @@ Value visibility: Enemy Value is hidden by default. Revealed by:
 | DERIVATIVE | Value = 0 (derivative-inspired reset) | Visible enemy | III | 60 | 45s | 3 |
 
 Operations are cast by a Numeric Adept. Cooldown is per caster. MULTIPLY and POWER are
-temporary: after 20 seconds the previous Value returns.
+temporary: after 20 seconds the Value they added is removed again (min 0). Value changes
+made by other operations in the meantime persist; each boost expires on its own timer.
+MEASURE reveals the target's Value for 30 seconds, then it is hidden again; re-casting
+MEASURE extends the reveal. A combat reveal is permanent.
 
 Parameter limits:
 - ADD/SUBTRACT: N ∈ {1, 2, 3}

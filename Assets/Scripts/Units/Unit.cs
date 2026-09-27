@@ -23,6 +23,17 @@ public class Unit : MonoBehaviour
     [Header("Combat & Value System")]
     [Range(0, 10)] public int unitValue; // Section 27: integer [0-10]
     public bool isValueRevealed = false; // Section 26: hidden by default for enemies until MEASURE or combat
+    private float valueRevealExpiresAt; // 0 = no expiry (hidden, or permanently revealed by combat)
+
+    /// <summary>seconds &lt;= 0 reveals permanently (combat); a timed reveal never shortens an existing one.</summary>
+    public void RevealValue(float seconds = 0f)
+    {
+        if (seconds <= 0f) valueRevealExpiresAt = 0f;
+        else if (!isValueRevealed || valueRevealExpiresAt > 0f)
+            valueRevealExpiresAt = Mathf.Max(valueRevealExpiresAt, Time.time + seconds);
+        isValueRevealed = true;
+    }
+
     public void ModifyValue(int delta)
     {
         unitValue = Mathf.Clamp(unitValue + delta, 0, 10);
@@ -158,6 +169,12 @@ public class Unit : MonoBehaviour
     protected virtual void Update()
     {
         if (IsDead) return;
+
+        if (valueRevealExpiresAt > 0f && Time.time >= valueRevealExpiresAt)
+        {
+            isValueRevealed = false;
+            valueRevealExpiresAt = 0f;
+        }
 
         UpdateAnimationState();
 
