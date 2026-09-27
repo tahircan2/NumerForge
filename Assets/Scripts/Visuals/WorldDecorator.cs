@@ -672,34 +672,37 @@ public class WorldDecorator : MonoBehaviour
     private GameObject ResolveBuildingPrefab(Building building)
     {
         if (building == null) return null;
-        if (building is TownCenter || building.buildingType == BuildingType.TownCenter)
-            return pfTownCenter != null ? pfTownCenter : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_TownCenter") ?? Resources.Load<GameObject>("Art/Buildings/PF_TownCenter"));
-        if (building is Barracks || building.buildingType == BuildingType.Barracks)
-            return pfBarracks != null ? pfBarracks : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Barracks") ?? Resources.Load<GameObject>("Art/Buildings/PF_Barracks"));
-        if (building is ArcheryRange || building.buildingType == BuildingType.ArcheryRange)
-            return pfArcheryRange != null ? pfArcheryRange : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_ArcheryRange") ?? Resources.Load<GameObject>("Art/Buildings/PF_ArcheryRange"));
-        if (building is SiegeWorkshop || building.buildingType == BuildingType.SiegeWorkshop)
-            return pfSiegeWorkshop != null ? pfSiegeWorkshop : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_SiegeWorkshop") ?? Resources.Load<GameObject>("Art/Buildings/PF_SiegeWorkshop"));
-        if (building is Observatory || building.buildingType == BuildingType.Observatory || building.name.Contains("WatchTower"))
-            // F3 3.11: the dedicated Observatory prefab (WatchTower + crystal accessory) takes
-            // priority now that it exists — the plain WallTower/WatchTower prefab was previously
-            // checked first, giving Observatory no visual identity of its own.
-            return pfObservatory != null ? pfObservatory : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Observatory") ?? (pfWatchTower != null ? pfWatchTower : Resources.Load<GameObject>("Art/Buildings/PF_BLD_WatchTower")));
-        if (building is Academy || building.buildingType == BuildingType.Academy)
-        {
-            if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.GetEconomy(building.teamId).currentAge >= 2)
-            {
-                var age2 = Resources.Load<GameObject>("Art/Buildings/PF_BLD_Academy_Age2");
-                if (age2 != null) return age2;
-            }
-            return pfAcademy != null ? pfAcademy : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Academy") ?? Resources.Load<GameObject>("Art/Buildings/PF_Academy"));
-        }
-        if (building is Stable || building.buildingType == BuildingType.Stable)
-            // F3 3.10: dedicated Hut+fence Stable prefab — no longer falls back to Barracks (which
-            // made Stable render as a visually identical duplicate of it).
-            return Resources.Load<GameObject>("Art/Buildings/PF_BLD_Stable");
+        BuildingType type = building.name.Contains("WatchTower") ? BuildingType.Observatory : building.buildingType;
+        return ResolveBuildingPrefab(type, building.teamId);
+    }
 
-        return pfBarracks != null ? pfBarracks : Resources.Load<GameObject>("Art/Buildings/PF_BLD_Barracks");
+    public GameObject ResolveBuildingPrefab(BuildingType type, string teamId)
+    {
+        switch (type)
+        {
+            case BuildingType.TownCenter:
+                return pfTownCenter != null ? pfTownCenter : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_TownCenter") ?? Resources.Load<GameObject>("Art/Buildings/PF_TownCenter"));
+            case BuildingType.ArcheryRange:
+                return pfArcheryRange != null ? pfArcheryRange : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_ArcheryRange") ?? Resources.Load<GameObject>("Art/Buildings/PF_ArcheryRange"));
+            case BuildingType.SiegeWorkshop:
+                return pfSiegeWorkshop != null ? pfSiegeWorkshop : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_SiegeWorkshop") ?? Resources.Load<GameObject>("Art/Buildings/PF_SiegeWorkshop"));
+            case BuildingType.Observatory:
+                // F3 3.11: the dedicated Observatory prefab (WatchTower + crystal accessory) takes
+                // priority over the plain WatchTower fallback.
+                return pfObservatory != null ? pfObservatory : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Observatory") ?? (pfWatchTower != null ? pfWatchTower : Resources.Load<GameObject>("Art/Buildings/PF_BLD_WatchTower")));
+            case BuildingType.Academy:
+                if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.GetEconomy(teamId).currentAge >= 2)
+                {
+                    var age2 = Resources.Load<GameObject>("Art/Buildings/PF_BLD_Academy_Age2");
+                    if (age2 != null) return age2;
+                }
+                return pfAcademy != null ? pfAcademy : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Academy") ?? Resources.Load<GameObject>("Art/Buildings/PF_Academy"));
+            case BuildingType.Stable:
+                // F3 3.10: dedicated Hut+fence Stable prefab, not a Barracks duplicate.
+                return Resources.Load<GameObject>("Art/Buildings/PF_BLD_Stable");
+            default:
+                return pfBarracks != null ? pfBarracks : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Barracks") ?? Resources.Load<GameObject>("Art/Buildings/PF_Barracks"));
+        }
     }
 
     // ─── UNITS ────────────────────────────────────
