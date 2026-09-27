@@ -26,7 +26,7 @@
 | Farm/Barrel/Crate/Logs/Resource_Tree*.fbx + Textures/ | Quaternius Ultimate Fantasy RTS | https://quaternius.com/packs/ultimatefantasyrts.html | CC0 | No | No | Art/Source/QuaterniusRTS/ | ✅ VERIFIED (pack License.txt) |
 | building_destroyed.fbx + hexagons_medieval.png | KayKit Medieval Hexagon Pack 1.0 | https://www.kaylousberg.com | CC0 | No (optional) | No | Art/Source/KayKit/Buildings/ | ✅ VERIFIED (pack License.txt) — rubble (F3-13) |
 | flag_blue.fbx / flag_red.fbx | KayKit Medieval Hexagon Pack 1.0 | https://www.kaylousberg.com | CC0 | No (optional) | No | Art/Source/KayKit/Buildings/ | ✅ VERIFIED (pack License.txt) — team flags (F3-14) |
-| Low Poly Forest Mini Pack (models, prefabs, materials, FX) | Low Poly Forest Mini Pack (`Low poly minipack/*.unitypackage`) | UNKNOWN | ⚠️ UNVERIFIED | ? | No | Art/Source/LowPolyForest/ (IMPORTED, in use) | Hard Rule §24 — no license file in pack; see DECISIONS.md 2026-09-27 |
+| Low Poly Forest Mini Pack (models, prefabs, materials, FX) | BluBlu Games — Low Poly Forest Mini Pack (itch.io, free) | https://blublu-games.itch.io/free-low-poly-nature-pack | ⚠️ UNVERIFIED | ? | No | Art/Source/LowPolyForest/ (IMPORTED, in use) | Hard Rule §24 — no license file in pack or unitypackage, none stated on the itch.io page; see DECISIONS.md 2026-09-27 |
 | Modular Village OBJ files | Styloo (Modular Village) | UNKNOWN | ⚠️ UNVERIFIED | ? | No | NOT IMPORTED | Hard Rule §24 STOP until license confirmed |
 | The Company FBX files | Styloo (The Company) | UNKNOWN | ⚠️ UNVERIFIED | ? | No | NOT IMPORTED | Hard Rule §24 STOP until license confirmed |
 
