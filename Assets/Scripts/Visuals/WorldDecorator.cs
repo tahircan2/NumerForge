@@ -677,11 +677,16 @@ public class WorldDecorator : MonoBehaviour
         if (building is SiegeWorkshop || building.buildingType == BuildingType.SiegeWorkshop)
             return pfSiegeWorkshop != null ? pfSiegeWorkshop : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_SiegeWorkshop") ?? Resources.Load<GameObject>("Art/Buildings/PF_SiegeWorkshop"));
         if (building is Observatory || building.buildingType == BuildingType.Observatory || building.name.Contains("WatchTower"))
-            return pfWatchTower != null ? pfWatchTower : (pfObservatory != null ? pfObservatory : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_WatchTower") ?? Resources.Load<GameObject>("Art/Buildings/PF_BLD_Observatory")));
+            // F3 3.11: the dedicated Observatory prefab (WatchTower + crystal accessory) takes
+            // priority now that it exists — the plain WallTower/WatchTower prefab was previously
+            // checked first, giving Observatory no visual identity of its own.
+            return pfObservatory != null ? pfObservatory : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Observatory") ?? (pfWatchTower != null ? pfWatchTower : Resources.Load<GameObject>("Art/Buildings/PF_BLD_WatchTower")));
         if (building is Academy || building.buildingType == BuildingType.Academy)
             return pfAcademy != null ? pfAcademy : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Academy") ?? Resources.Load<GameObject>("Art/Buildings/PF_Academy"));
         if (building is Stable || building.buildingType == BuildingType.Stable)
-            return (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Stable") ?? (pfBarracks != null ? pfBarracks : Resources.Load<GameObject>("Art/Buildings/PF_BLD_Barracks")));
+            // F3 3.10: dedicated Hut+fence Stable prefab — no longer falls back to Barracks (which
+            // made Stable render as a visually identical duplicate of it).
+            return Resources.Load<GameObject>("Art/Buildings/PF_BLD_Stable");
 
         return pfBarracks != null ? pfBarracks : Resources.Load<GameObject>("Art/Buildings/PF_BLD_Barracks");
     }

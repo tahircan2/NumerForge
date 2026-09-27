@@ -75,11 +75,15 @@ public class BuildingPlacementManager : MonoBehaviour
         activeWorker = worker;
         IsPlacing = true;
 
-        Vector3 scale = (type == BuildingType.TownCenter) ? new Vector3(3f, 2f, 3f) : new Vector3(2.5f, 2f, 2.5f);
+        // F3 3.4: ghost matches the real buildings.json footprint (in tiles -> meters) instead of a
+        // fixed 2.5m cube, so the preview actually shows how much space the building will occupy.
+        float cellSize = GridManager.Instance != null ? GridManager.Instance.nodeRadius * 2f : 1f;
+        int footprint = GameData.GetBuilding(type).footprintTiles;
+        Vector3 scale = new Vector3(footprint * cellSize, 2f, footprint * cellSize);
         ghostObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
         ghostObj.name = "Building_Placement_Ghost";
         ghostObj.transform.localScale = scale;
-        
+
         // Remove collider so raycasts pass through ghost
         Collider c = ghostObj.GetComponent<Collider>();
         if (c != null) Destroy(c);
@@ -169,56 +173,14 @@ public class BuildingPlacementManager : MonoBehaviour
 
     private bool CheckPlacementValidity(Vector3 center, Vector3 size)
     {
-        // 1. Dynamic Map boundaries (Section 134 & G14)
-        float halfW = GridManager.Instance != null ? (GridManager.Instance.gridSizeX * 0.5f - 2f) : 17f;
-        float halfH = GridManager.Instance != null ? (GridManager.Instance.gridSizeY * 0.5f - 2f) : 17f;
-        if (Mathf.Abs(center.x) > halfW || Mathf.Abs(center.z) > halfH) return false;
-
-        // 2. Obstacle / entity overlap check
-        Collider[] overlaps = Physics.OverlapBox(center, size * 0.45f);
-        foreach (var col in overlaps)
+        // F3 3.3: the same grid-driven check used by the host's authoritative BUILD execution and
+        // the AI validator — no more separate Physics.OverlapBox + collider-name guessing here.
+        string teamId = activeWorker != null ? activeWorker.teamId : "Player1";
+        if (!BuildingPlacementManager.IsPlacementLocationValid(activeBuildingType, center, teamId, out _))
         {
-            if (col == null || col.gameObject == ghostObj) continue;
-            string n = col.name;
-            if (n.Contains("Ground") || n.Contains("Fog") || n.Contains("Selection") || n.Contains("Ghost")) continue;
-
-            if (col.GetComponentInParent<Building>() != null ||
-                col.GetComponentInParent<ResourceNode>() != null ||
-                col.GetComponentInParent<ArithmeticObelisk>() != null ||
-                n.Contains("TownCenter") || n.Contains("Barracks") || n.Contains("Node") || n.Contains("Forest"))
-            {
-                return false;
-            }
+            return false;
         }
 
-        // 3. Terrain check: scan ALL grid cells in the building footprint (not just center)
-        // A building 2.5x2.5m occupies ~3x3 grid cells; any water/bridge/unwalkable blocks placement
-        if (GridManager.Instance != null)
-        {
-            float footprintHalfX = size.x * 0.5f;
-            float footprintHalfZ = size.z * 0.5f;
-            float nodeDiam = GridManager.Instance.nodeRadius * 2f;
-            int stepsX = Mathf.CeilToInt(footprintHalfX / nodeDiam);
-            int stepsZ = Mathf.CeilToInt(footprintHalfZ / nodeDiam);
-
-            for (int ix = -stepsX; ix <= stepsX; ix++)
-            {
-                for (int iz = -stepsZ; iz <= stepsZ; iz++)
-                {
-                    Vector3 samplePos = center + new Vector3(ix * nodeDiam, 0, iz * nodeDiam);
-                    Node n = GridManager.Instance.NodeFromWorldPoint(samplePos);
-                    if (n != null)
-                    {
-                        if (!n.isWalkable || n.terrainType == TerrainType.Water || n.terrainType == TerrainType.Bridge)
-                        {
-                            return false;
-                        }
-                    }
-                }
-            }
-        }
-
-        // 3. Economy check
         if (activeWorker != null && !PlayerEconomy.Instance.CanAfford(GameData.GetBuilding(activeBuildingType).cost, 0, activeWorker.teamId))
         {
             return false;
@@ -257,7 +219,9 @@ public class BuildingPlacementManager : MonoBehaviour
         }
     }
 
-    /// <summary>Data-driven gate (buildings.json): constructible, age, prerequisite buildings, cost.</summary>
+    /// <summary>Data-driven gate (buildings.json): constructible, age, prerequisite buildings, cost.
+    /// Does NOT check position — see IsPlacementLocationValid for that (F3 3.3: kept separate so
+    /// StartPlacement can gate the button before the player has even picked a spot).</summary>
     public static bool CanStartBuilding(BuildingType type, string teamId, out string reason)
     {
         var d = GameData.GetBuilding(type);
@@ -279,5 +243,81 @@ public class BuildingPlacementManager : MonoBehaviour
             }
         }
         return reason == null;
+    }
+
+    /// <summary>
+    /// F3 3.3: the ONE placement-location check (map bounds, owned build region, full
+    /// buildings.json footprint against water/bridge/obstruction) — shared by the human HUD ghost
+    /// (this file), the network host's authoritative BUILD execution (WorkerUnit.CommandBuildBuilding,
+    /// reached both from a local player and from NetworkedActionRequest on behalf of a client), and
+    /// the AI action-plan validator (GameActionValidator.ValidateBuild). Before this fix, the host's
+    /// BUILD path for a network CLIENT skipped position validation entirely — a client could request
+    /// a build tile anywhere, including inside another building or in enemy territory.
+    /// </summary>
+    public static bool IsPlacementLocationValid(BuildingType type, Vector2Int tile, string teamId, out string reason)
+    {
+        reason = null;
+        var gm = GridManager.Instance;
+        int mapW = gm != null ? gm.gridSizeX : 112;
+        int mapH = gm != null ? gm.gridSizeY : 112;
+
+        if (!CoordinateUtility.IsInBounds(tile, mapW, mapH))
+        {
+            reason = $"({tile.x}, {tile.y}) is out of map bounds.";
+            return false;
+        }
+
+        if (gm != null && gm.Context != null && gm.Context.Topology != null)
+        {
+            int playerIndex = (teamId == "Player2") ? 1 : 0;
+            if (!gm.Context.Topology.IsInsideOwnedBuildRegion(tile, playerIndex))
+            {
+                reason = $"({tile.x}, {tile.y}) is outside {teamId}'s owned build region.";
+                return false;
+            }
+        }
+
+        int footprint = GameData.GetBuilding(type).footprintTiles;
+        int half = footprint / 2;
+        for (int fx = tile.x - half; fx <= tile.x + (footprint - 1 - half); fx++)
+        {
+            for (int fy = tile.y - half; fy <= tile.y + (footprint - 1 - half); fy++)
+            {
+                if (!CoordinateUtility.IsInBounds(fx, fy, mapW, mapH))
+                {
+                    reason = $"Footprint cell ({fx}, {fy}) extends out of map bounds.";
+                    return false;
+                }
+                Node n = gm != null ? gm.GetNode(fx, fy) : null;
+                if (n == null || !n.isWalkable)
+                {
+                    reason = $"Footprint cell ({fx}, {fy}) is obstructed or unwalkable.";
+                    return false;
+                }
+                if (n.terrainType == TerrainType.Water)
+                {
+                    reason = $"Footprint cell ({fx}, {fy}) is on water.";
+                    return false;
+                }
+                if (n.terrainType == TerrainType.Bridge)
+                {
+                    reason = $"Footprint cell ({fx}, {fy}) would block a bridge crossing.";
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>World-space convenience overload of IsPlacementLocationValid.</summary>
+    public static bool IsPlacementLocationValid(BuildingType type, Vector3 worldPos, string teamId, out string reason)
+    {
+        var gm = GridManager.Instance;
+        float cellSize = gm != null ? gm.nodeRadius * 2f : 1f;
+        int mapW = gm != null ? gm.gridSizeX : 112;
+        int mapH = gm != null ? gm.gridSizeY : 112;
+        Vector2Int tile = CoordinateUtility.WorldToGrid(worldPos, mapW, mapH, cellSize);
+        return IsPlacementLocationValid(type, tile, teamId, out reason);
     }
 }
