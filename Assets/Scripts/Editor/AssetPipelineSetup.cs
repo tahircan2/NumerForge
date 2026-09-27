@@ -253,7 +253,9 @@ public static class AssetPipelineSetup
         GameObject model = Object.Instantiate(fbxAsset, root.transform);
         model.name = "Model";
         model.transform.localPosition = Vector3.zero;
-        model.transform.localRotation = Quaternion.identity;
+        // Keep the FBX root's axis-conversion rotation (Highlands/Quaternius import at ±90° X);
+        // resetting it to identity lays the model on its side.
+        model.transform.localRotation = fbxAsset.transform.localRotation;
         model.transform.localScale = scale;
 
         // Clean up: hide UCX collision meshes and remove physics colliders on the visual model
@@ -357,7 +359,7 @@ public static class AssetPipelineSetup
         GameObject hut = Object.Instantiate(hutFbx, root.transform);
         hut.name = "Model";
         hut.transform.localPosition = new Vector3(-0.6f, 0, -0.6f);
-        hut.transform.localRotation = Quaternion.identity;
+        hut.transform.localRotation = hutFbx.transform.localRotation;
         hut.transform.localScale = Vector3.one * hutScale;
         foreach (var rend in hut.GetComponentsInChildren<Renderer>())
         {
@@ -381,7 +383,7 @@ public static class AssetPipelineSetup
                 GameObject fence = Object.Instantiate(fenceFbx, root.transform);
                 fence.name = $"Fence_{i}";
                 fence.transform.localPosition = pos;
-                fence.transform.localRotation = Quaternion.Euler(0, -ringDegrees[i] + 90, 0);
+                fence.transform.localRotation = Quaternion.Euler(0, -ringDegrees[i] + 90, 0) * fenceFbx.transform.localRotation;
                 fence.transform.localScale = Vector3.one;
                 foreach (var rend in fence.GetComponentsInChildren<Renderer>())
                 {
@@ -420,7 +422,7 @@ public static class AssetPipelineSetup
         GameObject tower = Object.Instantiate(towerFbx, root.transform);
         tower.name = "Model";
         tower.transform.localPosition = Vector3.zero;
-        tower.transform.localRotation = Quaternion.identity;
+        tower.transform.localRotation = towerFbx.transform.localRotation;
         tower.transform.localScale = new Vector3(0.6f, 0.6f, 0.6f);
         foreach (var rend in tower.GetComponentsInChildren<Renderer>())
         {
