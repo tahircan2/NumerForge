@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using UnityEngine;
 
 public class Phase1TestRunner : MonoBehaviour
@@ -167,3 +168,4 @@ public class Phase1TestRunner : MonoBehaviour
         return true;
     }
 }
+#endif

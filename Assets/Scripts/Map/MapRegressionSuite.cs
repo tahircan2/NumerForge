@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -215,3 +216,4 @@ public class MapRegressionSuite : MonoBehaviour
         return sliceFailed == 0;
     }
 }
+#endif

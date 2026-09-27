@@ -117,16 +117,10 @@ public class LobbyNetworkUI : MonoBehaviour
 
     private void Update()
     {
-        // F4: Live Cycle Map Size Shortcut in-game or lobby (Section 108, 141)
-        if (Input.GetKeyDown(KeyCode.F4))
-        {
-            CycleMapSizeInGame();
-        }
+        if (lobbyPanel == null || !lobbyPanel.activeInHierarchy) return;
 
-        if (lobbyPanel == null || !lobbyPanel.activeSelf) return;
-
-        // Space / Return / F1: Quick start game in singleplayer or when host is ready
-        if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.F1))
+        // Space / Return: Quick start game in singleplayer or when host is ready
+        if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return))
         {
             if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority)
             {
@@ -218,7 +212,7 @@ public class LobbyNetworkUI : MonoBehaviour
         CreateText(clientConfigGroup, "PortLabel", new Vector2(40, 8), new Vector2(50, 26), 13, FontStyle.Bold, Color.white, "Port:", TextAnchor.MiddleRight);
         portInputField = CreateInputField(clientConfigGroup, "PortInput", new Vector2(105, 8), new Vector2(65, 30), "8765");
 
-        connectBtn = CreateButton(clientConfigGroup, "ConnectBtn", new Vector2(210, 8), new Vector2(110, 32), new Color(0.2f, 0.55f, 0.35f), () => OnConnectClicked());
+        connectBtn = CreateButton(clientConfigGroup, "ConnectBtn", new Vector2(210, 8), new Vector2(110, 32), new Color(0.2f, 0.55f, 0.35f), () => OnSelectClientMode());
         Text cbt = connectBtn.GetComponentInChildren<Text>();
         cbt.text = "🔌 Bağlan";
 
@@ -296,17 +290,20 @@ public class LobbyNetworkUI : MonoBehaviour
         soloStartBtnText.fontSize = 12;
 
         // 11. Fog of War Toggle Button (For Testing / Multiplayer Verification)
-        fogToggleBtn = CreateButton(lobbyPanel, "FogToggleBtn", new Vector2(0, -180), new Vector2(300, 26), new Color(0.22f, 0.26f, 0.35f), () => OnToggleFog());
-        fogToggleBtnText = fogToggleBtn.GetComponentInChildren<Text>();
-        fogToggleBtnText.text = "🌫️ Savaş Sisi: NORMAL";
-        fogToggleBtnText.fontSize = 11;
+        if (Debug.isDebugBuild)
+        {
+            fogToggleBtn = CreateButton(lobbyPanel, "FogToggleBtn", new Vector2(0, -180), new Vector2(300, 26), new Color(0.22f, 0.26f, 0.35f), () => OnToggleFog());
+            fogToggleBtnText = fogToggleBtn.GetComponentInChildren<Text>();
+            fogToggleBtnText.text = "🌫️ Savaş Sisi: NORMAL";
+            fogToggleBtnText.fontSize = 11;
+        }
 
         // 12. Countdown Display Banner
         countdownText = CreateText(lobbyPanel, "CountdownText", new Vector2(0, -218), new Vector2(600, 32), 19, FontStyle.Bold, new Color(1f, 0.3f, 0.2f), "🔥 OYUN BAŞLIYOR: 3...", TextAnchor.MiddleCenter);
         countdownText.gameObject.SetActive(false);
 
         // Footer hint
-        CreateText(lobbyPanel, "FooterHint", new Vector2(0, -260), new Vector2(640, 20), 11, FontStyle.Normal, new Color(0.5f, 0.55f, 0.6f), "İki oyuncu da hazır verdiğinde oyun başlar. (F4: Harita Boyutu Değiştir | F3: Sis Aç/Kapat)", TextAnchor.MiddleCenter);
+        CreateText(lobbyPanel, "FooterHint", new Vector2(0, -260), new Vector2(640, 20), 11, FontStyle.Normal, new Color(0.5f, 0.55f, 0.6f), "İki oyuncu da hazır verdiğinde oyun başlar.", TextAnchor.MiddleCenter);
     }
 
     public void RefreshUI()
@@ -513,33 +510,6 @@ public class LobbyNetworkUI : MonoBehaviour
         }
     }
 
-    public void CycleMapSizeInGame()
-    {
-        if (SelectedPresetId == MapPresetId.Small_1v1)
-            SelectedPresetId = MapPresetId.Medium_2v2;
-        else if (SelectedPresetId == MapPresetId.Medium_2v2)
-            SelectedPresetId = MapPresetId.Large_4v4;
-        else
-            SelectedPresetId = MapPresetId.Small_1v1;
-
-        Debug.Log($"[LobbyNetworkUI] 🔄 F4 pressed: Map preset switched to {SelectedPresetId}");
-
-        if (MapLifecycleManager.Instance != null)
-        {
-            uint activeSeed = SelectedSeed == 0 ? 42 : SelectedSeed;
-            MatchMapConfig config = new MatchMapConfig
-            {
-                mapPresetId = SelectedPresetId,
-                seed = activeSeed,
-                playerCount = 2,
-                gameModeId = GameModeId.Mode_1v1
-            };
-            MapLifecycleManager.Instance.InitializeMap(config);
-        }
-
-        RefreshUI();
-    }
-
     private void OnSelectHostMode()
     {
         if (RTSNetworkManager.Instance != null)
@@ -550,26 +520,6 @@ public class LobbyNetworkUI : MonoBehaviour
     }
 
     private void OnSelectClientMode()
-    {
-        if (RTSNetworkManager.Instance != null)
-        {
-            string ip = (ipInputField != null && !string.IsNullOrWhiteSpace(ipInputField.text)) ? ipInputField.text.Trim() : "127.0.0.1";
-            int port = (portInputField != null && int.TryParse(portInputField.text.Trim(), out int p)) ? p : 8765;
-            RTSNetworkManager.Instance.ConfigureClient(ip, port);
-            if (ClientNetworkSync.Instance != null)
-            {
-                ClientNetworkSync.Instance.SendJoinRequest();
-            }
-            if (clientStatusText != null)
-            {
-                clientStatusText.text = $"🔄 {ip}:{port} adresine bağlanılıyor...";
-                clientStatusText.color = new Color(1f, 0.85f, 0.3f);
-            }
-            RefreshUI();
-        }
-    }
-
-    private void OnConnectClicked()
     {
         if (RTSNetworkManager.Instance != null)
         {

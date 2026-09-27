@@ -26,12 +26,6 @@ public static class CombatSystem
         return 0.5f + (0.25f * clampedVal);
     }
 
-    // Overload for compatibility
-    public static float GetValueMultiplier(int attackerValue, int defenderValue)
-    {
-        return GetValueMultiplier(attackerValue);
-    }
-
     public static void ExecuteAttack(Unit attacker, Unit defender)
     {
         if (attacker == null || defender == null || defender.IsDead) return;

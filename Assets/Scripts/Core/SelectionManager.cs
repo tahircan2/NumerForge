@@ -60,50 +60,13 @@ public class SelectionManager : MonoBehaviour
 
     private void Update()
     {
-        HandleDebugHotkeys();
+        HandleFormationHotkeys();
         HandleSelectionInput();
         HandleCommandInput();
     }
 
-    private void HandleDebugHotkeys()
+    private void HandleFormationHotkeys()
     {
-        if (Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame)
-        {
-            if (RTSNetworkManager.Instance != null)
-            {
-                RTSNetworkManager.Instance.SwitchPerspective();
-                playerTeam = RTSNetworkManager.Instance.localPlayerId;
-            }
-            else
-            {
-                playerTeam = (playerTeam == "Player1") ? "Player2" : "Player1";
-                DeselectAll();
-                if (FogOfWarManager.Instance != null)
-                {
-                    FogOfWarManager.Instance.localPlayerTeam = playerTeam;
-                }
-                if (PlayerEconomy.Instance != null)
-                {
-                    PlayerEconomy.Instance.NotifyResourcesChanged();
-                }
-            }
-            Debug.Log($"[Network Perspective] 🔄 Switched active perspective to: {playerTeam}");
-        }
-
-        if (Keyboard.current != null && Keyboard.current.f3Key.wasPressedThisFrame)
-        {
-            if (FogOfWarManager.Instance != null)
-            {
-                FogOfWarManager.Instance.revealAllMap = !FogOfWarManager.Instance.revealAllMap;
-                string msg = FogOfWarManager.Instance.revealAllMap ? "👁️ Savaş Sisi: TÜMÜ AÇIK (Test Modu)" : "🌫️ Savaş Sisi: NORMAL (Fog of War)";
-                if (AoEHUDManager.Instance != null)
-                {
-                    AoEHUDManager.Instance.ShowStatusMessage(msg);
-                }
-                Debug.Log($"[FogOfWar] {msg}");
-            }
-        }
-
         // Formation Quick Switch Hotkeys (L: Line, B: Box)
         if (Keyboard.current != null && selectedUnits.Count > 1)
         {

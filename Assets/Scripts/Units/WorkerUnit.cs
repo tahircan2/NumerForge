@@ -328,7 +328,6 @@ public class WorkerUnit : Unit
                 building = b;
                 break;
         }
-        obj.AddComponent<NetworkedBuilding>();
 
         if (WorldDecorator.Instance != null)
         {
@@ -406,31 +405,6 @@ public class WorkerUnit : Unit
             case BuildingType.Observatory:   return 7.0f;
             case BuildingType.Academy:       return 7.0f;
             default: return 6.5f;
-        }
-    }
-
-    /// <summary>
-    /// Worker moves to and gathers from the nearest non-depleted resource node.
-    /// </summary>
-    public void CommandGatherNearest()
-    {
-        ResourceNode[] allNodes = FindObjectsByType<ResourceNode>();
-        ResourceNode nearest = null;
-        float minDist = float.MaxValue;
-        foreach (var n in allNodes)
-        {
-            if (n == null || n.IsDepleted) continue;
-            float d = Vector3.Distance(transform.position, n.transform.position);
-            if (d < minDist) { minDist = d; nearest = n; }
-        }
-        if (nearest != null)
-        {
-            CommandGather(nearest);
-            Debug.Log($"[WorkerUnit] {teamId} Worker → Gather Nearest: {nearest.resourceType} at {nearest.transform.position}");
-        }
-        else
-        {
-            Debug.LogWarning($"[WorkerUnit] No available resource nodes found for {teamId} Worker.");
         }
     }
 

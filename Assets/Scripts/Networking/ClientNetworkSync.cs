@@ -602,7 +602,6 @@ public class ClientNetworkSync : MonoBehaviour
         unit.maxHealth = maxHp;
         unit.currentHealth = hp;
 
-        obj.AddComponent<NetworkedUnit>();
         targetPositions[unitId] = pos;
         targetRotations[unitId] = rotY;
         targetStates[unitId] = stateStr;

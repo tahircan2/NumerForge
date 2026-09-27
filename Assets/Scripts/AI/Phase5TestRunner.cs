@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -341,3 +342,4 @@ public class Phase5TestRunner : MonoBehaviour
         else DestroyImmediate(obj);
     }
 }
+#endif

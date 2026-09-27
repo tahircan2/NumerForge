@@ -108,7 +108,6 @@ public class Observatory : Building
         var orbCol = orb.GetComponent<Collider>();
         if (orbCol != null) Object.Destroy(orbCol);
 
-        adeptObj.AddComponent<NetworkedUnit>();
 
         if (WorldDecorator.Instance != null)
         {

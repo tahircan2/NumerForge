@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -9,26 +8,12 @@ using TMPro;
 /// </summary>
 public class Phase2DemoSceneSetup : MonoBehaviour
 {
-    public bool isStandaloneClient = false;
-
     private void Awake()
     {
         SetupCameraAndLighting();
         SetupArenaAndGrid();
         SetupGameManagers();
         SetupUI();
-        // NOTE: starting player entities (Town Center/Worker/Barracks) used to be created HERE,
-        // at a hardcoded placeholder position (-8,-8)/(8,8), on every scene load — visible behind
-        // the lobby screen as a tiny, wrongly-scaled placeholder layout until MapLifecycleManager
-        // moved them to their real dynamic spawn point on match start. That two-step "spawn
-        // somewhere fake, then teleport" is what made the lobby background look like a different
-        // map. Entity creation now happens once, at the CORRECT dynamic spawn position, via
-        // SpawnStartingPlayerEntities() called from MapLifecycleManager AFTER the real map exists
-        // (see MapLifecycleManager.InitializeSubsystems) — see that method below.
-        if (GridManager.Instance != null)
-        {
-            GridManager.Instance.RefreshGrid();
-        }
     }
 
     private void SetupCameraAndLighting()
@@ -172,8 +157,8 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             bpmObj.AddComponent<BuildingPlacementManager>();
         }
 
-        // Debug / Cheat Manager (Adım 0 / Master Spec Section 99)
-        if (FindAnyObjectByType<DebugCheatManager>() == null && DebugCheatManager.Instance == null)
+        // Debug / Cheat Manager — editor and development builds only, never in release builds
+        if (Debug.isDebugBuild && FindAnyObjectByType<DebugCheatManager>() == null && DebugCheatManager.Instance == null)
         {
             GameObject dcmObj = new GameObject("DebugCheatManager");
             dcmObj.AddComponent<DebugCheatManager>();
@@ -700,41 +685,10 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         // Attach and wire AiCommanderPanel component
         AiCommanderPanel panel = aiPanelObj.AddComponent<AiCommanderPanel>();
         panel.Initialize(aiPanelObj, summaryText, confText, threatText, actionsArea.transform, approveBtn, rejectBtn, null, inputField, askBtn, null);
-
-        // Ensure Player 1 starts with ample resources so BUILD, RESEARCH, and CAST_OPERATION are immediately testable
-        if (PlayerEconomy.Instance != null)
-        {
-            PlayerEconomy.Instance.player1Economy.food = 400;
-            PlayerEconomy.Instance.player1Economy.wood = 400;
-            PlayerEconomy.Instance.player1Economy.gold = 250;
-            PlayerEconomy.Instance.player1Economy.numberEssence = 60;
-            PlayerEconomy.Instance.NotifyResourcesChanged();
-        }
-
-        // Show initial demonstration plan for HITL approval (Faz 3 Adım 3.2: CAST_OPERATION DERIVATIVE)
-        var demoPlan = new ActionPlanData
-        {
-            summary = "Cast DERIVATIVE on hostile Cavalry to neutralize high combat damage.",
-            confidence = 0.95f,
-            snapshotVersion = 1,
-            actions = new List<ActionData>
-            {
-                new ActionData
-                {
-                    actionType = "CAST_OPERATION",
-                    operationType = "DERIVATIVE",
-                    operationValue = 0,
-                    targetUnitId = "Player2_Cavalry",
-                    description = "Cast DERIVATIVE on enemy Cavalry (Resets Value 8 -> 0, reducing damage to 0.5x)"
-                }
-            }
-        };
-        panel.ShowPlan(demoPlan, "Player1");
     }
 
     /// <summary>
-    /// Creates each player's starting Town Center, Worker, Barracks (plus the Player1 Spearman
-    /// and Player2 Cavalry test-combat units) directly at the map's real, dynamically-generated
+    /// Creates each player's starting Town Center, Worker and Barracks directly at the map's real, dynamically-generated
     /// spawn position. Called once by MapLifecycleManager after the dynamic map (terrain, river,
     /// bridges, economy) has been built for the match — never at scene load — so no placeholder
     /// layout is ever visible behind the lobby, and no separate reposition pass is needed.
@@ -755,7 +709,6 @@ public class Phase2DemoSceneSetup : MonoBehaviour
 
         TownCenter tc1 = tc1Obj.AddComponent<TownCenter>();
         tc1.teamId = "Player1";
-        tc1Obj.AddComponent<NetworkedBuilding>();
 
         // Player 1 Worker
         GameObject w1Obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
@@ -767,26 +720,6 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         WorkerUnit w1 = w1Obj.AddComponent<WorkerUnit>();
         w1.unitId = "Player1_Worker";
         w1.teamId = "Player1";
-        w1Obj.AddComponent<NetworkedUnit>();
-
-        // Player 1 Spearman (Contesting the Center Obelisk and providing line-of-sight)
-        GameObject sp1Obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        sp1Obj.name = "Player1_Spearman";
-        Vector3 sp1Pos = Vector3.Lerp(p1TcPos, p2TcPos, 0.5f);
-        sp1Obj.transform.position = new Vector3(sp1Pos.x, MapVisualBuilder.GetTerrainHeightAtWorld(sp1Pos) + 1f, sp1Pos.z);
-        sp1Obj.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.2f, 0.6f, 0.95f));
-
-        Unit sp1 = sp1Obj.AddComponent<Unit>();
-        sp1.unitId = "Player1_Spearman";
-        sp1.teamId = "Player1";
-        sp1.unitType = UnitType.Spearman;
-        sp1.counterType = CounterType.Spear;
-        sp1.maxHealth = 120;
-        sp1.currentHealth = 120;
-        sp1.attackDamage = 12;
-        sp1.armor = 2;
-        sp1.unitValue = 5;
-        sp1Obj.AddComponent<NetworkedUnit>();
 
         // Player 1 Barracks (Blue)
         GameObject bk1Obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -798,7 +731,6 @@ public class Phase2DemoSceneSetup : MonoBehaviour
 
         Barracks bk1 = bk1Obj.AddComponent<Barracks>();
         bk1.teamId = "Player1";
-        bk1Obj.AddComponent<NetworkedBuilding>();
 
         // Player 2 TownCenter (Red)
         GameObject tc2Obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -809,7 +741,6 @@ public class Phase2DemoSceneSetup : MonoBehaviour
 
         TownCenter tc2 = tc2Obj.AddComponent<TownCenter>();
         tc2.teamId = "Player2";
-        tc2Obj.AddComponent<NetworkedBuilding>();
 
         // Player 2 Worker (Red)
         GameObject w2Obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
@@ -821,7 +752,6 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         WorkerUnit w2 = w2Obj.AddComponent<WorkerUnit>();
         w2.unitId = "Player2_Worker";
         w2.teamId = "Player2";
-        w2Obj.AddComponent<NetworkedUnit>();
 
         // Player 2 Barracks (Red)
         GameObject bk2Obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -833,26 +763,6 @@ public class Phase2DemoSceneSetup : MonoBehaviour
 
         Barracks bk2 = bk2Obj.AddComponent<Barracks>();
         bk2.teamId = "Player2";
-        bk2Obj.AddComponent<NetworkedBuilding>();
-
-        // Player 2 Enemy Hostile Unit (Cavalry for combat & counter-multiplier testing)
-        GameObject enemyCavObj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        enemyCavObj.name = "Player2_Cavalry";
-        Vector3 cavPos = Vector3.Lerp(p2TcPos, p1TcPos, 0.5f);
-        enemyCavObj.transform.position = new Vector3(cavPos.x, MapVisualBuilder.GetTerrainHeightAtWorld(cavPos) + 1f, cavPos.z);
-        enemyCavObj.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.85f, 0.2f, 0.2f));
-
-        Unit enemyCav = enemyCavObj.AddComponent<Unit>();
-        enemyCav.unitId = "Player2_Cavalry";
-        enemyCav.teamId = "Player2";
-        enemyCav.unitType = UnitType.Cavalry;
-        enemyCav.counterType = CounterType.Cavalry;
-        enemyCav.maxHealth = 180;
-        enemyCav.currentHealth = 180;
-        enemyCav.attackDamage = 18;
-        enemyCav.armor = 3;
-        enemyCav.unitValue = 8;
-        enemyCavObj.AddComponent<NetworkedUnit>();
 
         // Register TownCenters with victory manager
         if (GameVictoryManager.Instance != null)

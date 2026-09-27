@@ -116,7 +116,7 @@ public class MapLifecycleManager : MonoBehaviour
         // map's real dynamically-generated spawn point. Must run once per match, after visuals
         // exist (so terrain height is sampleable) and before GridManager bakes obstacles. Only
         // spawns if this is the first time (no TownCenter yet) — safe to call on every
-        // InitializeMap (e.g. F4 map-size cycling in the editor) without duplicating entities.
+        // InitializeMap without duplicating entities.
         if (context.Topology?.spawns != null && context.Topology.spawns.Count >= 2
             && FindAnyObjectByType<TownCenter>() == null)
         {

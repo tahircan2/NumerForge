@@ -44,7 +44,6 @@ public class AoEHUDManager : MonoBehaviour
     public Text combatStatsText;
     public Text arithmeticValueText;
     public Text unitStatusText;
-    public Image portraitImage;
 
     [Header("Right Command Grid")]
     public Transform commandGridContainer;
@@ -525,44 +524,9 @@ public class AoEHUDManager : MonoBehaviour
 
         if (combatStatsText != null) combatStatsText.text = "Contested Relic Structure";
         if (arithmeticValueText != null) arithmeticValueText.text = "Essence Rate: +10 / Harvest";
-        if (unitStatusText != null) unitStatusText.text = "Harvesters may gather Number Essence";
 
-        if (selectionChanged)
-        {
-            ClearCommandGrid();
-            CreateGridButton("Harvest Essence\n(+10 Essence)", "⚛️", () =>
-            {
-                WorkerUnit workerToUse = null;
-                if (SelectionManager.Instance != null && SelectionManager.Instance.SelectedUnits.Count > 0)
-                {
-                    workerToUse = SelectionManager.Instance.SelectedUnits[0] as WorkerUnit;
-                }
-                if (workerToUse == null)
-                {
-                    workerToUse = FindAnyObjectByType<WorkerUnit>();
-                }
-
-                if (workerToUse != null)
-                {
-                    workerToUse.CommandHarvestObelisk(o);
-                    if (unitStatusText != null) unitStatusText.text = "Worker dispatched to harvest Obelisk!";
-                }
-                else
-                {
-                    if (PlayerEconomy.Instance != null)
-                    {
-                        PlayerEconomy.Instance.numberEssence += 10;
-                        if (unitStatusText != null) unitStatusText.text = "Harvested 10 Number Essence directly!";
-                        UpdateResourceRibbon();
-                    }
-                }
-            });
-
-            CreateGridButton("Channel Math\n(Buff Army)", "🔮", () =>
-            {
-                if (unitStatusText != null) unitStatusText.text = "Channeled mathematical pulse! All units +1.0 Value!";
-            });
-        }
+        if (unitStatusText != null) unitStatusText.text = "Select workers and right-click the Obelisk to harvest";
+        if (selectionChanged) ClearCommandGrid();
     }
 
     private void ShowSingleUnit(Unit u, bool selectionChanged)
@@ -869,13 +833,6 @@ public class AoEHUDManager : MonoBehaviour
                         break;
                     }
                 }
-            }
-
-            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(localTeam, BuildingType.TownCenter);
-                if (unitStatusText != null) unitStatusText.text = "⚒️ Training Worker (Authoritative request sent)...";
-                return;
             }
 
             if (tcToUse != null)

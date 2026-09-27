@@ -733,7 +733,6 @@ public class MapVisualBuilder : MonoBehaviour
         var renderer = riverObj.AddComponent<MeshRenderer>();
         renderer.sharedMaterial = waterMat;
         if (waterMat != null && waterMat.HasProperty("_WaveHeight")) waterMat.SetFloat("_WaveHeight", 0.04f);
-        riverObj.AddComponent<WaterSurfaceAnimator>();
 
         // 3D Multi-point curved contour river mesh (Section 141)
         // 9 cross-sectional vertices per segment with an ANALYTIC parabolic depth curve create a

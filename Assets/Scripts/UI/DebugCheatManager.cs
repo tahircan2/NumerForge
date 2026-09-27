@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 /// - Technology research cheats (Forging, Scale Armor, Ballistics, Wheelbarrow)
 /// - Mathematical Value and Operation cheats (ADD, SUB, MUL, DIV, POW, DERIV, MEASURE)
 /// - Environmental Weather & Fog-of-War controls
-/// Accessible via F1 key or top-right button.
+/// Editor / development builds only, host only. Toggle with F1.
 /// </summary>
 public class DebugCheatManager : MonoBehaviour
 {
@@ -25,8 +25,7 @@ public class DebugCheatManager : MonoBehaviour
     private int selectedTab = 0;
     private readonly string[] tabNames = new string[] { "💰 Eco/Tech", "⚔️ Selection/Math", "👥 Units", "🏗️ Buildings", "🗺️ Vision/Weather", "🏆 Victory" };
 
-    private string statusMessage = "Press F1 or click top-right button to toggle. Ready.";
-    private float statusTimer = 6f;
+    private string statusMessage = "Press F1 to toggle. Ready.";
 
     // Team Selectors
     private string selectedEconomyTeam = "Player1";
@@ -44,14 +43,17 @@ public class DebugCheatManager : MonoBehaviour
 
     private void Update()
     {
+        // Cheats mutate local state only, so a network client must never use them (instant desync).
+        bool isAuthority = RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority;
+        if (!isAuthority)
+        {
+            isOpen = false;
+            return;
+        }
+
         if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame)
         {
             isOpen = !isOpen;
-        }
-
-        if (statusTimer > 0)
-        {
-            statusTimer -= Time.deltaTime;
         }
     }
 
@@ -107,7 +109,6 @@ public class DebugCheatManager : MonoBehaviour
     private void SetStatus(string msg)
     {
         statusMessage = msg;
-        statusTimer = 5f;
         Debug.Log($"[CheatConsole] {msg}");
     }
 
@@ -391,17 +392,17 @@ public class DebugCheatManager : MonoBehaviour
         GUILayout.Space(10);
         GUILayout.Label("<b>AI Commander Plan Propose & HITL Approval (Phase 3 Step 3.2):</b>");
         GUILayout.BeginHorizontal();
-        if (AutoScrollButton("⚡ Plan: DERIVATIVE (Cav -> 0)"))
+        if (AutoScrollButton("⚡ Plan: DERIVATIVE (enemy -> 0)"))
         {
-            ProposeAiPlan("DERIVATIVE", 0, "Player2_Cavalry", "Cast DERIVATIVE on hostile Cavalry (Resets Value 8 -> 0, reducing damage to 0.5x)");
+            ProposeAiPlan("DERIVATIVE", 0, FindCheatTargetId(enemy: true), "Cast DERIVATIVE on a hostile military unit (Value -> 0, damage 0.5x)");
         }
         if (AutoScrollButton("⚡ Plan: SUBTRACT (-3)"))
         {
-            ProposeAiPlan("SUBTRACT", 3, "Player2_Cavalry", "Cast SUBTRACT (-3) on hostile Cavalry");
+            ProposeAiPlan("SUBTRACT", 3, FindCheatTargetId(enemy: true), "Cast SUBTRACT (-3) on a hostile military unit");
         }
         if (AutoScrollButton("⚡ Plan: ADD (+2)"))
         {
-            ProposeAiPlan("ADD", 2, "Player1_Spearman", "Cast ADD (+2) on friendly Spearman to buff damage to 1.5x");
+            ProposeAiPlan("ADD", 2, FindCheatTargetId(enemy: false), "Cast ADD (+2) on a friendly military unit");
         }
         GUILayout.EndHorizontal();
 
@@ -510,8 +511,23 @@ public class DebugCheatManager : MonoBehaviour
         GUILayout.EndHorizontal();
     }
 
+    private string FindCheatTargetId(bool enemy)
+    {
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+        {
+            if (u == null || u.IsDead || u.unitType == UnitType.Worker) continue;
+            if ((u.teamId != selectedEconomyTeam) == enemy) return u.unitId;
+        }
+        return null;
+    }
+
     private void ProposeAiPlan(string opType, int opVal, string targetId, string desc)
     {
+        if (string.IsNullOrEmpty(targetId))
+        {
+            SetStatus($"No {(opType == "ADD" ? "friendly" : "enemy")} military unit on the map to target.");
+            return;
+        }
         var panel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
         if (panel == null)
         {
@@ -830,7 +846,6 @@ public class DebugCheatManager : MonoBehaviour
             r.material.color = teamCol;
         }
 
-        obj.AddComponent<NetworkedUnit>();
         if (WorldDecorator.Instance != null)
         {
             WorldDecorator.Instance.DecorateUnit(unit);
@@ -889,7 +904,6 @@ public class DebugCheatManager : MonoBehaviour
         }
 
         b.teamId = team;
-        bObj.AddComponent<NetworkedBuilding>();
         if (WorldDecorator.Instance != null)
         {
             WorldDecorator.Instance.DecorateBuilding(b);

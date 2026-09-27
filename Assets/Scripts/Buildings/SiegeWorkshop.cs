@@ -78,7 +78,6 @@ public class SiegeWorkshop : Building
             if (col != null) Object.Destroy(col);
         }
 
-        siegeObj.AddComponent<NetworkedUnit>();
 
         if (WorldDecorator.Instance != null)
         {

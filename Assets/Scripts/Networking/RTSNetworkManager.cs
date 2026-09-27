@@ -343,15 +343,6 @@ public class RTSNetworkManager : MonoBehaviour
         }
     }
 
-    public void SwitchPerspective()
-    {
-        StartSession(!isHost);
-        if (SelectionManager.Instance != null)
-        {
-            SelectionManager.Instance.DeselectAll();
-        }
-    }
-
     public void RegisterPlayerJoin(string playerId)
     {
         if (!connectedPlayers.Contains(playerId))

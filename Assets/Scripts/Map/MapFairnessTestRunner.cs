@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System;
 using UnityEngine;
 
@@ -93,3 +94,4 @@ public class MapFairnessTestRunner : MonoBehaviour
         return failed == 0;
     }
 }
+#endif

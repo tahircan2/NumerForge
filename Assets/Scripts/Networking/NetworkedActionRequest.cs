@@ -551,8 +551,6 @@ public class NetworkedActionRequest : MonoBehaviour
         {
             if (u == null) continue;
             if (u.unitId == id || u.name == id) return u;
-            var net = u.GetComponent<NetworkedUnit>();
-            if (net != null && net.networkUnitId == id) return u;
         }
         return null;
     }

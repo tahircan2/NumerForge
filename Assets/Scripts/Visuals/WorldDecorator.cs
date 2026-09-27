@@ -284,7 +284,6 @@ public class WorldDecorator : MonoBehaviour
         var bushGrid = new SpatialScatterGrid(2.5f);
         var pebbleGrid = new SpatialScatterGrid(1.5f);
         var riverbankGrid = new SpatialScatterGrid(1.5f);
-        int groundMask = ~LayerMask.GetMask("UI", "Ignore Raycast");
 
         float halfMap = mapSize * 0.46f;
         bool isFullMap = mapSize > 60f;
@@ -565,7 +564,6 @@ public class WorldDecorator : MonoBehaviour
         var crate = Resources.Load<GameObject>("Art/Environment/PF_Detail_Crate");
         var fence = Resources.Load<GameObject>("Art/Environment/PF_Detail_Fence");
 
-        int groundMask = ~LayerMask.GetMask("UI", "Ignore Raycast");
         System.Func<float, float, float> getGroundY = (x, z) =>
         {
             return MapVisualBuilder.GetTerrainHeightAtWorld(new Vector3(x, 0, z));

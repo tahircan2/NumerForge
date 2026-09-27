@@ -78,7 +78,6 @@ public class Barracks : Building
             r.material.color = teamCol;
         }
 
-        capsule.AddComponent<NetworkedUnit>();
 
         if (WorldDecorator.Instance != null)
         {
