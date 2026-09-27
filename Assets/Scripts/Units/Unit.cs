@@ -38,6 +38,8 @@ public class Unit : MonoBehaviour
     public UnitState unitState => state;
     public Unit attackTarget;
     public Building attackTargetBuilding;
+    public bool holdGround;
+    private bool chaseTarget = true;
     [System.NonSerialized] public float? formationMoveSpeed; // Synchronized group speed during formation movement
 
     public void Stop()
@@ -243,7 +245,8 @@ public class Unit : MonoBehaviour
         if (Time.time < nextAggroCheckTime) return;
         nextAggroCheckTime = Time.time + 0.4f;
 
-        int count = Physics.OverlapSphereNonAlloc(transform.position, AggroRadius, SharedOverlapBuffer);
+        float radius = holdGround ? Mathf.Max(1.0f, attackRange) : AggroRadius;
+        int count = Physics.OverlapSphereNonAlloc(transform.position, radius, SharedOverlapBuffer);
         Unit closestEnemy = null;
         float closestDist = float.MaxValue;
         for (int i = 0; i < count; i++)
@@ -257,7 +260,7 @@ public class Unit : MonoBehaviour
         }
         if (closestEnemy != null)
         {
-            Attack(closestEnemy);
+            AutoEngage(closestEnemy);
         }
     }
 
@@ -560,7 +563,17 @@ public class Unit : MonoBehaviour
         attackTargetBuilding = null;
         attackTarget = target;
         state = UnitState.Attacking;
+        chaseTarget = true;
         MoveTo(target.transform.position, changeState: false);
+    }
+
+    // Aggro, retaliation and re-acquisition: under Hold Ground the unit fights only what is in range.
+    private void AutoEngage(Unit target)
+    {
+        Attack(target);
+        if (!holdGround || attackTarget != target) return;
+        chaseTarget = false;
+        currentPath = null;
     }
 
     public virtual void AttackBuilding(Building target)
@@ -639,7 +652,7 @@ public class Unit : MonoBehaviour
             Unit nextTarget = FindNearestEnemy(AggroRadius * 1.5f);
             if (nextTarget != null)
             {
-                Attack(nextTarget);
+                AutoEngage(nextTarget);
                 return;
             }
             state = UnitState.Idle;
@@ -650,6 +663,11 @@ public class Unit : MonoBehaviour
 
         float uEffectiveRange = Mathf.Max(1.0f, attackRange + (WeatherManager.Instance != null ? WeatherManager.Instance.GetRangeModifier(transform.position) : 0f));
         float uDist = Vector3.Distance(transform.position, attackTarget.transform.position);
+        if (uDist > uEffectiveRange && !chaseTarget)
+        {
+            Stop();
+            return;
+        }
         if (uDist > uEffectiveRange)
         {
             bool needsRepath = currentPath == null || currentPathIndex >= currentPath.Count ||
@@ -726,7 +744,7 @@ public class Unit : MonoBehaviour
         }
 
         if (CanRetaliate && source != null && CombatSystem.IsAuthority)
-            Attack(source);
+            AutoEngage(source);
     }
 
     protected virtual bool CanRetaliate => state == UnitState.Idle;

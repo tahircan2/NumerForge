@@ -757,32 +757,29 @@ public class AoEHUDManager : MonoBehaviour
                 }
             });
 
-            CreateGridButton("Hold Ground", "🛡️", () =>
+            CreateGridButton(u.holdGround ? "Release Ground" : "Hold Ground", "🛡️", () =>
             {
-                if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-                {
-                    NetworkedActionRequest.Instance?.RequestMoveAuthoritative(u.teamId, u.unitId, u.transform.position);
-                }
-                else
-                {
-                    u.Stop();
-                }
-                if (unitStatusText != null) unitStatusText.text = "🛡️ Unit holding defensive ground.";
+                bool hold = !u.holdGround;
+                IssueStop(u, hold);
+                if (unitStatusText != null) unitStatusText.text = hold ? "🛡️ Unit holding defensive ground." : "⚔️ Unit free to pursue.";
             });
         }
 
         CreateGridButton("Stop Order", "⏹️", () =>
         {
-            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                NetworkedActionRequest.Instance?.RequestMoveAuthoritative(u.teamId, u.unitId, u.transform.position);
-            }
-            else
-            {
-                u.Stop();
-            }
+            IssueStop(u);
             if (unitStatusText != null) unitStatusText.text = "⏹️ Unit halted. Awaiting orders.";
         });
+    }
+
+    private static void IssueStop(Unit u, bool? holdGround = null)
+    {
+        // Local copy drives the toggle label; the client snapshot does not carry stance.
+        if (holdGround.HasValue) u.holdGround = holdGround.Value;
+        if (NetworkedActionRequest.Instance != null)
+            NetworkedActionRequest.Instance.RequestStopAuthoritative(u.teamId, u.unitId, holdGround);
+        else
+            u.Stop();
     }
 
     private void RebuildCommandsForGroup(IReadOnlyList<Unit> units, int workerCount, int militaryCount)
@@ -941,16 +938,7 @@ public class AoEHUDManager : MonoBehaviour
                 foreach (var u in units)
                 {
                     if (u != null && !(u is WorkerUnit))
-                    {
-                        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-                        {
-                            NetworkedActionRequest.Instance?.RequestMoveAuthoritative(u.teamId, u.unitId, u.transform.position);
-                        }
-                        else
-                        {
-                            u.Stop();
-                        }
-                    }
+                        IssueStop(u, true);
                 }
                 if (unitStatusText != null) unitStatusText.text = "🛡️ Military formation holding defensive ground.";
             });

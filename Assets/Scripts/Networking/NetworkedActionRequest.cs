@@ -52,6 +52,23 @@ public class NetworkedActionRequest : MonoBehaviour
         return ExecuteHostMoveValidation(requestingPlayerId, unitNetworkId, targetPos);
     }
 
+    public bool RequestStopAuthoritative(string requestingPlayerId, string unitNetworkId, bool? holdGround = null)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            SendActionRequest(new ActionRequestPayload
+            {
+                action_type = holdGround.HasValue ? "HOLD_GROUND" : "STOP",
+                player_id = requestingPlayerId,
+                unit_id = unitNetworkId,
+                op_param = holdGround == true ? 1 : 0
+            });
+            return true;
+        }
+
+        return ExecuteHostStopValidation(requestingPlayerId, unitNetworkId, holdGround);
+    }
+
     public bool RequestAttackUnitAuthoritative(string requestingPlayerId, string unitNetworkId, string targetUnitNetworkId)
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
@@ -236,6 +253,16 @@ public class NetworkedActionRequest : MonoBehaviour
 
         Debug.LogWarning($"[ActionRequest FAIL] Unit '{unitNetworkId}' not found on Host!");
         return false;
+    }
+
+    public bool ExecuteHostStopValidation(string requestingPlayerId, string unitNetworkId, bool? holdGround)
+    {
+        Unit u = FindUnitByIdOrName(unitNetworkId);
+        if (u == null || u.teamId != requestingPlayerId) return false;
+
+        if (holdGround.HasValue) u.holdGround = holdGround.Value;
+        u.Stop();
+        return true;
     }
 
     public bool ExecuteHostAttackUnitValidation(string requestingPlayerId, string unitNetworkId, string targetUnitNetworkId)
@@ -530,7 +557,7 @@ public class NetworkedActionRequest : MonoBehaviour
 [Serializable]
 public class ActionRequestPayload
 {
-    public string action_type; // MOVE, ATTACK_UNIT, ATTACK_BUILDING, GATHER, TRAIN, BUILD, RESEARCH, CAST_OPERATION
+    public string action_type; // MOVE, STOP, HOLD_GROUND, ATTACK_UNIT, ATTACK_BUILDING, GATHER, TRAIN, BUILD, RESEARCH, CAST_OPERATION
     public string player_id;
     public string unit_id;
     public string target_id;
