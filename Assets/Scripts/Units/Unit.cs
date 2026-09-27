@@ -704,9 +704,7 @@ public class Unit : MonoBehaviour
         CombatSystem.ExecuteAttack(this, attackTarget);
 
         if (gameObject.activeInHierarchy && attackTarget != null)
-        {
-            StartCoroutine(AnimateAttackLunge(attackTarget.transform.position));
-        }
+            PlayAttackVisual(attackTarget.transform.position);
     }
 
     protected virtual void PerformAttackOnBuilding()
@@ -714,11 +712,19 @@ public class Unit : MonoBehaviour
         if (attackTargetBuilding == null || attackTargetBuilding.IsDestroyed) return;
         CombatSystem.ExecuteAttackOnBuilding(this, attackTargetBuilding);
 
-        // Visual attack strike lunge
         if (gameObject.activeInHierarchy)
-        {
-            StartCoroutine(AnimateAttackLunge(attackTargetBuilding.transform.position));
-        }
+            PlayAttackVisual(attackTargetBuilding.transform.position);
+    }
+
+    // ponytail: melee reach in units.json is <= 1; anything beyond it shoots a tracer.
+    private bool IsRanged => attackRange > 2f;
+
+    private void PlayAttackVisual(Vector3 targetPos)
+    {
+        if (IsRanged && WorldClickFeedback.Instance != null)
+            WorldClickFeedback.Instance.PlayProjectileTracer(transform.position, targetPos);
+        else
+            StartCoroutine(AnimateAttackLunge(targetPos));
     }
 
     private System.Collections.IEnumerator AnimateAttackLunge(Vector3 targetPos)
@@ -757,7 +763,17 @@ public class Unit : MonoBehaviour
         state = UnitState.Idle;
         FogOfWarManager.UnregisterUnit(this);
         PlayerEconomy.Instance?.ReleasePopulation(populationCost, teamId);
-        Destroy(gameObject, 0.2f);
+
+        foreach (var col in GetComponentsInChildren<Collider>()) col.enabled = false;
+        if (unitAnimator == null) unitAnimator = GetComponentInChildren<Animator>();
+        if (unitAnimator != null)
+        {
+            // AnyState -> Attack on IsAttacking would otherwise override Die.
+            unitAnimator.SetBool("IsAttacking", false);
+            unitAnimator.Play("Die");
+            Destroy(gameObject, 1.5f);
+        }
+        else Destroy(gameObject, 0.2f);
     }
 
     /// <summary>

@@ -162,6 +162,38 @@ public class WorldClickFeedback : MonoBehaviour
         Destroy(pingObj);
     }
 
+    public void PlayProjectileTracer(Vector3 from, Vector3 to)
+    {
+        EnsureInitialized();
+        StartCoroutine(AnimateProjectileTracer(from + Vector3.up * 1.2f, to + Vector3.up * 1f));
+    }
+
+    private IEnumerator AnimateProjectileTracer(Vector3 from, Vector3 to)
+    {
+        GameObject tracerObj = new GameObject("ProjectileTracer_FX");
+        LineRenderer line = tracerObj.AddComponent<LineRenderer>();
+        line.positionCount = 2;
+        line.startWidth = 0.06f;
+        line.endWidth = 0.03f;
+        line.material = unlitMaterial;
+        line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        line.receiveShadows = false;
+        line.startColor = new Color(1f, 0.9f, 0.6f, 0.9f);
+        line.endColor = new Color(1f, 0.75f, 0.3f, 0.9f);
+
+        const float duration = 0.18f;
+        const float tail = 0.35f;
+        for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
+        {
+            float t = elapsed / duration;
+            line.SetPosition(0, Vector3.Lerp(from, to, Mathf.Max(0f, t - tail)));
+            line.SetPosition(1, Vector3.Lerp(from, to, t));
+            yield return null;
+        }
+
+        Destroy(tracerObj);
+    }
+
     // ── 2. Attack Target Reticle (Crimson Red) ───────────────────────
     public void PlayAttackPing(Vector3 worldPos, Transform target = null)
     {

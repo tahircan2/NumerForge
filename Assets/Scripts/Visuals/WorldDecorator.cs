@@ -719,7 +719,13 @@ public class WorldDecorator : MonoBehaviour
         }
 
         GameObject prefab = ResolveUnitPrefab(unit);
-        SpawnVisual(unit.transform, prefab, unitScale);
+        GameObject visual = SpawnVisual(unit.transform, prefab, unitScale);
+        if (visual == null) return;
+
+        // Clips are Generic KayKit Rig_Medium; the Animator must sit on the parent of Rig_Medium.
+        Transform rigParent = visual.transform.Find("Model") ?? visual.transform;
+        if (!rigParent.TryGetComponent(out Animator animator)) animator = rigParent.gameObject.AddComponent<Animator>();
+        animator.runtimeAnimatorController = Resources.Load<RuntimeAnimatorController>("Art/Characters/AC_Unit_Humanoid");
     }
 
     private GameObject ResolveUnitPrefab(Unit unit)
