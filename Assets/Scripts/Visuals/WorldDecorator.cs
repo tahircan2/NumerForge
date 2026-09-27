@@ -651,6 +651,13 @@ public class WorldDecorator : MonoBehaviour
         SpawnVisual(building.transform, prefab, buildingScale);
     }
 
+    public void RefreshAgeDressing(string teamId)
+    {
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b != null && b.teamId == teamId && (b is Academy || b.buildingType == BuildingType.Academy))
+                DecorateBuilding(b);
+    }
+
     private GameObject ResolveBuildingPrefab(Building building)
     {
         if (building == null) return null;
@@ -668,7 +675,14 @@ public class WorldDecorator : MonoBehaviour
             // checked first, giving Observatory no visual identity of its own.
             return pfObservatory != null ? pfObservatory : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Observatory") ?? (pfWatchTower != null ? pfWatchTower : Resources.Load<GameObject>("Art/Buildings/PF_BLD_WatchTower")));
         if (building is Academy || building.buildingType == BuildingType.Academy)
+        {
+            if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.GetEconomy(building.teamId).currentAge >= 2)
+            {
+                var age2 = Resources.Load<GameObject>("Art/Buildings/PF_BLD_Academy_Age2");
+                if (age2 != null) return age2;
+            }
             return pfAcademy != null ? pfAcademy : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Academy") ?? Resources.Load<GameObject>("Art/Buildings/PF_Academy"));
+        }
         if (building is Stable || building.buildingType == BuildingType.Stable)
             // F3 3.10: dedicated Hut+fence Stable prefab — no longer falls back to Barracks (which
             // made Stable render as a visually identical duplicate of it).
