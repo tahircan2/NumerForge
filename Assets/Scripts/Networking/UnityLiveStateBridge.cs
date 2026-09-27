@@ -639,6 +639,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             if (b == null) continue;
             list.Add(new LiveBuildingDto
             {
+                building_id = b.buildingId,
                 building_name = b.name,
                 building_type = b.buildingType.ToString(),
                 team_id = b.teamId,
@@ -735,6 +736,7 @@ public class UnityLiveStateBridge : MonoBehaviour
     [Serializable]
     public class LiveBuildingDto
     {
+        public string building_id;
         public string building_name;
         public string building_type;
         public string team_id;

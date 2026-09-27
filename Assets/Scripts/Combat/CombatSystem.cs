@@ -54,7 +54,7 @@ public static class CombatSystem
         // Forward damage to Host if we are a network Client
         if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
         {
-            NetworkedActionRequest.Instance.RequestDamageBuildingAuthoritative(attacker.teamId, target.name, netDamage);
+            NetworkedActionRequest.Instance.RequestDamageBuildingAuthoritative(attacker.teamId, target.buildingId, netDamage);
         }
 
         Debug.Log($"[Combat] ⚔️ {attacker.unitType} ({attacker.teamId}) hit {target.buildingType} ({target.teamId}) for {netDamage}. HP: {target.currentHealth}/{target.maxHealth}");

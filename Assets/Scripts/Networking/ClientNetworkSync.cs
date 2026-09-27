@@ -468,24 +468,38 @@ public class ClientNetworkSync : MonoBehaviour
             if (snap.buildings != null)
             {
                 Building[] allBuildings = FindObjectsByType<Building>();
-                HashSet<string> activeHostBuildingNames = new HashSet<string>();
+                HashSet<string> activeHostBuildingIds = new HashSet<string>();
 
                 foreach (var bDto in snap.buildings)
                 {
-                    if (!bDto.is_destroyed && bDto.hp > 0)
+                    if (!bDto.is_destroyed && bDto.hp > 0 && !string.IsNullOrEmpty(bDto.building_id))
                     {
-                        activeHostBuildingNames.Add(bDto.building_name);
+                        activeHostBuildingIds.Add(bDto.building_id);
                     }
 
+                    // F3.8: match by the host-assigned buildingId, not the "{team}_{type}" GameObject
+                    // name — identical buildings of the same type/team share that name, so name
+                    // matching (and any fuzzy fallback on it) can silently target the wrong building.
                     Building found = null;
                     Vector3 dtoPos = new Vector3(bDto.pos_x, bDto.pos_y, bDto.pos_z);
 
                     foreach (var b in allBuildings)
                     {
-                        if (b != null && (b.buildingId == bDto.building_name || b.name == bDto.building_name || (bDto.pos_x != 0 && Vector3.Distance(b.transform.position, dtoPos) < 0.8f)))
+                        if (b != null && !string.IsNullOrEmpty(bDto.building_id) && b.buildingId == bDto.building_id)
                         {
                             found = b;
                             break;
+                        }
+                    }
+                    if (found == null && bDto.pos_x != 0)
+                    {
+                        foreach (var b in allBuildings)
+                        {
+                            if (b != null && Vector3.Distance(b.transform.position, dtoPos) < 0.8f)
+                            {
+                                found = b;
+                                break;
+                            }
                         }
                     }
 
@@ -494,6 +508,7 @@ public class ClientNetworkSync : MonoBehaviour
                         found.currentHealth = bDto.hp;
                         found.maxHealth = bDto.max_hp;
                         found.IsUnderConstruction = bDto.is_under_construction;
+                        if (string.IsNullOrEmpty(found.buildingId)) found.buildingId = bDto.building_id;
                         if (bDto.is_destroyed && !found.IsDestroyed)
                         {
                             found.TakeDamage(99999);
@@ -501,7 +516,7 @@ public class ClientNetworkSync : MonoBehaviour
                     }
                     else if (!bDto.is_destroyed && bDto.hp > 0 && bDto.pos_x != 0)
                     {
-                        SpawnClientReplicatedBuilding(bDto.building_name, bDto.building_type, bDto.team_id, dtoPos, bDto.hp, bDto.max_hp, bDto.is_under_construction);
+                        SpawnClientReplicatedBuilding(bDto.building_id, bDto.building_name, bDto.building_type, bDto.team_id, dtoPos, bDto.hp, bDto.max_hp, bDto.is_under_construction);
                     }
                 }
 
@@ -509,8 +524,7 @@ public class ClientNetworkSync : MonoBehaviour
                 foreach (var cb in allBuildings)
                 {
                     if (cb == null || cb.IsDestroyed) continue;
-                    string bKey = !string.IsNullOrEmpty(cb.buildingId) ? cb.buildingId : cb.name;
-                    if (!activeHostBuildingNames.Contains(bKey) && !activeHostBuildingNames.Contains(cb.name))
+                    if (!activeHostBuildingIds.Contains(cb.buildingId ?? ""))
                     {
                         bool matchesPos = false;
                         foreach (var bDto in snap.buildings)
@@ -602,7 +616,7 @@ public class ClientNetworkSync : MonoBehaviour
         Debug.Log($"[ClientNetworkSync] Spawned replicated unit '{unitId}' ({teamId}) at {pos}");
     }
 
-    private void SpawnClientReplicatedBuilding(string buildingName, string buildingTypeStr, string teamId, Vector3 pos, int hp, int maxHp, bool isUnderConstruction)
+    private void SpawnClientReplicatedBuilding(string buildingId, string buildingName, string buildingTypeStr, string teamId, Vector3 pos, int hp, int maxHp, bool isUnderConstruction)
     {
         Enum.TryParse<BuildingType>(buildingTypeStr, out var bType);
         GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -628,6 +642,7 @@ public class ClientNetworkSync : MonoBehaviour
             default:                         building = obj.AddComponent<Building>(); break;
         }
 
+        building.buildingId = buildingId; // must be set before Start() runs, or Start() assigns a fresh GUID that won't match the host's
         building.teamId = teamId;
         building.buildingType = bType;
         building.currentHealth = hp;
