@@ -146,6 +146,8 @@ public class WorkerUnit : Unit
     /// </summary>
     public bool CommandBuildBuilding(BuildingType buildingType, Vector3 worldPosition)
     {
+        CancelConstruction(); // a second build order replaces the first — refund and destroy its ghost
+
         // Every BUILD path (HUD, AI plan, network request) ends here, so the data-driven gate and the
         // position gate both live here too — a network client's build request reaches this method
         // directly (NetworkedActionRequest.ExecuteHostBuildValidation) without going through the HUD
@@ -388,6 +390,7 @@ public class WorkerUnit : Unit
 
     public void CommandDropOff()
     {
+        CancelConstruction();
         targetResource = null;
         targetObelisk = null;
         StartDropOffSequence();
@@ -400,6 +403,7 @@ public class WorkerUnit : Unit
         // Smart Resource Switch: If worker has carried load, drop off at TC first before harvesting Obelisk
         if (carriedAmount > 0)
         {
+            CancelConstruction();
             targetObelisk = obelisk;
             targetResource = null;
             Debug.Log($"[WorkerUnit] Smart Switch: Carried {carriedAmount} {carriedResourceType} load, returning to TC first before harvesting Obelisk.");
