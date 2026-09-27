@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -40,6 +41,7 @@ public static class OperationService
         PlayerEconomy.Instance.DeductEssence(def.essenceCost, caster.teamId);
         readyAt[(caster, def.name)] = Time.time + def.cooldown;
 
+        int before = target.unitValue;
         switch (def.name)
         {
             case "ADD":        target.ModifyValue(n); break;
@@ -48,11 +50,20 @@ public static class OperationService
             case "DIVIDE":     target.SetValue(target.unitValue / n); break;
             case "POWER":      target.SetValue(target.unitValue * target.unitValue); break;
             case "DERIVATIVE": target.SetValue(0); break;
-            case "MEASURE":    target.isValueRevealed = true; break;
+            case "MEASURE":    target.RevealValue(def.revealSeconds); break;
         }
+        int gain = target.unitValue - before;
+        if (def.durationSeconds > 0f && gain > 0) target.StartCoroutine(RemoveGain(target, gain, def.durationSeconds));
 
         Debug.Log($"[Operation PASS] {def.name}({n}) by {caster.unitId} on {target.unitId} → Value {target.unitValue}.");
         return true;
+    }
+
+    // Removes only the gain so Value changes made during the effect persist (rules.md).
+    private static IEnumerator RemoveGain(Unit target, int gain, float seconds)
+    {
+        yield return new WaitForSeconds(seconds);
+        if (target != null && !target.IsDead) target.ModifyValue(-gain);
     }
 
     private static string Check(Unit caster, string op, Unit target, int n, out GameData.OperationDef def)
