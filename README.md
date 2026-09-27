@@ -136,4 +136,4 @@ python ../agent/agent_server.py
 - **Demo Runbook (9 Jury Demos):** [`docs/DEMO_RUNBOOK.md`](docs/DEMO_RUNBOOK.md)
 - **IEEE Research & Engineering Report:** [`docs/IEEE_CSE377_Report.md`](docs/IEEE_CSE377_Report.md)
 - **Final Presentation Slides:** [`docs/PRESENTATION_SLIDES.md`](docs/PRESENTATION_SLIDES.md)
-- **Master Audit Progress Plan:** [`docs/MASTER_AUDIT_ADIM_ADIM_ILERLEME_VE_DOGRULAMA_PLANI.md`](docs/MASTER_AUDIT_ADIM_ADIM_ILERLEME_VE_DOGRULAMA_PLANI.md)
+- **Eksik Giderme Planı (güncel):** [`docs/KAPSAMLI_EKSIK_GIDERME_PLANI_v1.md`](docs/KAPSAMLI_EKSIK_GIDERME_PLANI_v1.md)
