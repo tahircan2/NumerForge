@@ -96,6 +96,17 @@ public class AoEHUDManager : MonoBehaviour
         {
             CreateGridButton("Forecast\nTelemetry", "🔭", () => ShowStatusMessage($"🔭 {obs.GetWeatherForecastText()}"));
         }
+
+        // F3.7: cancel the last queued unit and refund its cost. Host-only for now — no
+        // network request type exists yet for a client to ask the host to cancel.
+        if (b.QueueCount > 0 && !IsNetworkClient)
+        {
+            CreateGridButton($"Cancel Last\n({b.QueueCount} queued)", "❌", () =>
+            {
+                bool ok = b.CancelLastQueuedUnit();
+                ShowStatusMessage(ok ? "❌ Cancelled last queued unit, refunded." : "❌ Nothing to cancel.");
+            });
+        }
     }
 
     private void ResearchFromHud(GameData.TechDef tech)

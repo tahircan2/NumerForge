@@ -147,6 +147,25 @@ public class Building : MonoBehaviour
 
     private static float GetUnitTrainTime(UnitType type) => GameData.GetUnit(type).trainTime / GameData.DevProductionSpeed;
 
+    /// <summary>Cancels the most recently queued (last) unit, refunding its resource and
+    /// population cost. Does not touch the unit currently training at the front of the queue.</summary>
+    public bool CancelLastQueuedUnit()
+    {
+        if (buildQueue.Count == 0) return false;
+
+        var items = new List<UnitType>(buildQueue);
+        UnitType cancelled = items[items.Count - 1];
+        items.RemoveAt(items.Count - 1);
+        buildQueue = new Queue<UnitType>(items);
+
+        var ud = GameData.GetUnit(cancelled);
+        PlayerEconomy.Instance.Refund(ud.cost, ud.populationCost, teamId);
+        if (buildQueue.Count == 0) isTraining = false;
+
+        Debug.Log($"[Building] {teamId} {buildingType}: cancelled queued {cancelled}, refunded {GameData.FormatCost(ud.cost)} + {ud.populationCost}P");
+        return true;
+    }
+
     private void SpawnUnit(UnitType type)
     {
         // Spawn just outside the footprint (1 tile = 1 m) and spiral out to the nearest free cell so units never stack.
@@ -242,6 +261,17 @@ public class Building : MonoBehaviour
     protected virtual void DestroyBuilding()
     {
         Debug.Log($"[Building] 💥 {buildingType} ({teamId}) has been DESTROYED!");
+
+        // Refund every unit still waiting in the queue — their cost was paid at TrainUnit time
+        // and the building can no longer produce them.
+        foreach (var type in buildQueue)
+        {
+            var ud = GameData.GetUnit(type);
+            PlayerEconomy.Instance.Refund(ud.cost, ud.populationCost, teamId);
+        }
+        buildQueue.Clear();
+        isTraining = false;
+
         OnBuildingDestroyed?.Invoke(this);
         FogOfWarManager.UnregisterBuilding(this);
 
