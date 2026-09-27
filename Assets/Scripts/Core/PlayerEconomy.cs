@@ -218,6 +218,7 @@ public class PlayerEconomy : MonoBehaviour
         {
             eco.currentAge = Mathf.Max(eco.currentAge, tech.age);
             eco.maxPopulation = Mathf.Max(eco.maxPopulation, tech.populationCap);
+            if (WorldDecorator.Instance != null) WorldDecorator.Instance.RefreshAgeDressing(teamId);
         }
 
         // Units that already ran Start() get the effect now; units spawned later get it from ApplyResearchedTechnologies.
