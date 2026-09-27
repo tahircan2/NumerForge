@@ -78,7 +78,7 @@ public class AoEHUDManager : MonoBehaviour
                 }
                 bool ok = b.CanTrain(type, out string reason) && b.TrainUnit(type);
                 ShowStatusMessage(ok ? $"Training {type} ({d.trainTime / GameData.DevProductionSpeed:F0}s)..." : $"❌ Cannot train {type}: {reason}");
-            });
+            }, () => b.CanTrain(type, out string why) ? null : why);
         }
 
         if (b.buildingType == BuildingType.Academy)
@@ -90,7 +90,8 @@ public class AoEHUDManager : MonoBehaviour
                 if (tech.IsAge ? tech.age != eco.currentAge + 1 : eco.HasResearched(tech.key)) continue;
                 var t = tech;
                 string lockTag = (!t.IsAge && eco.currentAge < t.age) ? $" [Age {t.age}]" : "";
-                CreateGridButton($"{t.key}{lockTag}\n({GameData.FormatCost(t.cost)})", t.IsAge ? "🏛️" : "🔬", () => ResearchFromHud(t));
+                CreateGridButton($"{t.key}{lockTag}\n({GameData.FormatCost(t.cost)})", t.IsAge ? "🏛️" : "🔬", () => ResearchFromHud(t),
+                    () => PlayerEconomy.Instance.CanResearch(t.key, LocalTeam, out string why) ? null : why);
             }
         }
 
@@ -359,6 +360,8 @@ public class AoEHUDManager : MonoBehaviour
     {
         UpdateResourceRibbon();
         UpdateSelectionCard();
+        foreach (var (btn, blocked) in gatedButtons)
+            if (btn != null) btn.interactable = blocked() == null;
     }
 
     public void UpdateResourceRibbon()
@@ -408,6 +411,7 @@ public class AoEHUDManager : MonoBehaviour
 
     private object lastSelectedTarget = null;
     private int lastSelectionVersion;
+    private int lastAge;
     private GameData.TechDef shownResearch;
 
     private void UpdateSelectionCard()
@@ -429,9 +433,11 @@ public class AoEHUDManager : MonoBehaviour
         else if (obelisk != null) currentTarget = obelisk;
 
         int version = SelectionManager.Instance.SelectionVersion;
-        bool selectionChanged = currentTarget != lastSelectedTarget || version != lastSelectionVersion;
+        int age = PlayerEconomy.Instance.GetEconomy(LocalTeam).currentAge;
+        bool selectionChanged = currentTarget != lastSelectedTarget || version != lastSelectionVersion || age != lastAge;
         lastSelectedTarget = currentTarget;
         lastSelectionVersion = version;
+        lastAge = age;
 
         if (unitCount == 1)
         {
@@ -715,6 +721,7 @@ public class AoEHUDManager : MonoBehaviour
             if (btn != null) Destroy(btn);
         }
         commandButtons.Clear();
+        gatedButtons.Clear();
         opButtons.Clear();
         opParamText = null;
     }
@@ -819,7 +826,7 @@ public class AoEHUDManager : MonoBehaviour
                 CreateGridButton($"Build {type}{lockTag}\n({GameData.FormatCost(d.cost)})", "🏗️", () =>
                 {
                     if (BuildingPlacementManager.Instance != null) BuildingPlacementManager.Instance.StartPlacement(type, worker);
-                });
+                }, () => BuildingPlacementManager.CanStartBuilding(type, worker.teamId, out string why) ? null : why);
             }
         }
         else
@@ -1092,7 +1099,10 @@ public class AoEHUDManager : MonoBehaviour
         });
     }
 
-    private Button CreateGridButton(string label, string icon, UnityEngine.Events.UnityAction onClick)
+    private readonly List<(Button btn, System.Func<string> blocked)> gatedButtons = new List<(Button, System.Func<string>)>();
+
+    /// <param name="blocked">Returns why the action cannot run now (null = allowed); disables the button and is shown on hover.</param>
+    private Button CreateGridButton(string label, string icon, UnityEngine.Events.UnityAction onClick, System.Func<string> blocked = null)
     {
         GameObject btnObj = new GameObject($"CmdBtn_{icon}");
         btnObj.transform.SetParent(commandGridContainer, false);
@@ -1146,6 +1156,20 @@ public class AoEHUDManager : MonoBehaviour
         Outline txtOut = txtObj.AddComponent<Outline>();
         txtOut.effectColor = new Color(0f, 0f, 0f, 0.9f);
         txtOut.effectDistance = new Vector2(1f, -1f);
+
+        if (blocked != null)
+        {
+            gatedButtons.Add((btn, blocked));
+            btn.interactable = blocked() == null;
+        }
+        string tip = label.Replace("\n", " ");
+        var hover = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+        hover.callback.AddListener(_ =>
+        {
+            string why = blocked?.Invoke();
+            ShowStatusMessage(why != null ? $"🔒 {why}" : tip);
+        });
+        btnObj.AddComponent<EventTrigger>().triggers.Add(hover);
 
         commandButtons.Add(btnObj);
         return btn;
