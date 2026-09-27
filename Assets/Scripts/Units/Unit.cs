@@ -51,6 +51,8 @@ public class Unit : MonoBehaviour
     public Building attackTargetBuilding;
     public bool holdGround;
     private bool chaseTarget = true;
+    // Plan 8.6: engage enemies met on the way, then resume toward this point.
+    private Vector3? attackMoveTarget;
     [System.NonSerialized] public float? formationMoveSpeed; // Synchronized group speed during formation movement
 
     public void Stop()
@@ -60,6 +62,21 @@ public class Unit : MonoBehaviour
         formationMoveSpeed = null;
         attackTarget = null;
         attackTargetBuilding = null;
+    }
+
+    public void AttackMove(Vector3 targetPos)
+    {
+        MoveTo(targetPos);
+        attackMoveTarget = targetPos;
+    }
+
+    private void ResumeAttackMoveOrIdle()
+    {
+        attackTarget = null;
+        attackTargetBuilding = null;
+        currentPath = null;
+        state = UnitState.Idle;
+        if (attackMoveTarget.HasValue) AttackMove(attackMoveTarget.Value);
     }
 
     protected List<Vector3> currentPath;
@@ -198,7 +215,9 @@ public class Unit : MonoBehaviour
     {
         // P2-1: AutoRetaliate — if Idle and an enemy enters aggro radius, automatically attack
         bool simulatesCombat = CombatSystem.IsAuthority;
-        if (state == UnitState.Idle && simulatesCombat)
+        // Every arrival/give-up path ends in Idle, so Idle is where an attack-move ends.
+        if (state == UnitState.Idle) attackMoveTarget = null;
+        if ((state == UnitState.Idle || (state == UnitState.Moving && attackMoveTarget.HasValue)) && simulatesCombat)
         {
             CheckAggroRadius();
         }
@@ -390,6 +409,7 @@ public class Unit : MonoBehaviour
     public virtual void MoveTo(Vector3 targetPos, bool changeState = true)
     {
         if (IsDead) return;
+        if (changeState) attackMoveTarget = null;
 
         // If already within arrival distance of target, consider arrived
         if (Vector3.Distance(transform.position, targetPos) <= 0.35f)
@@ -581,6 +601,7 @@ public class Unit : MonoBehaviour
         if (target == null || target.IsDead || target.teamId == teamId || !CanSee(target)) return;
 
         attackTargetBuilding = null;
+        attackMoveTarget = null;
         attackTarget = target;
         state = UnitState.Attacking;
         chaseTarget = true;
@@ -593,7 +614,9 @@ public class Unit : MonoBehaviour
     // Aggro, retaliation and re-acquisition: under Hold Ground the unit fights only what is in range.
     private void AutoEngage(Unit target)
     {
+        var resumeTo = attackMoveTarget;
         Attack(target);
+        attackMoveTarget = resumeTo;
         if (!holdGround || attackTarget != target) return;
         chaseTarget = false;
         currentPath = null;
@@ -604,6 +627,7 @@ public class Unit : MonoBehaviour
         if (target == null || target.IsDestroyed || target.teamId == teamId) return;
 
         attackTarget = null;
+        attackMoveTarget = null;
         attackTargetBuilding = target;
         state = UnitState.Attacking;
 
@@ -678,9 +702,7 @@ public class Unit : MonoBehaviour
                 AutoEngage(nextTarget);
                 return;
             }
-            state = UnitState.Idle;
-            attackTarget = null;
-            currentPath = null;
+            ResumeAttackMoveOrIdle();
             return;
         }
 
