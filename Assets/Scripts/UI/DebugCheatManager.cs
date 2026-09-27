@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 /// Master Spec Section 8, 13, 26, 27, 29, 32:
 /// - Full unit spawning (Worker, Spearman, Archer, Cavalry, Siege, Numeric Adept)
 /// - Full building spawning (Barracks, ArcheryRange, Stable, SiegeWorkshop, Observatory, Academy)
-/// - Technology research cheats (Forging, Scale Armor, Ballistics, Wheelbarrow)
+/// - Technology research cheats (technologies.json)
 /// - Mathematical Value and Operation cheats (ADD, SUB, MUL, DIV, POW, DERIV, MEASURE)
 /// - Environmental Weather & Fog-of-War controls
 /// Editor / development builds only, host only. Toggle with F1.
