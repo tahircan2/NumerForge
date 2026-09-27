@@ -33,6 +33,7 @@ public class GameActionValidator : MonoBehaviour
         public const string StalePlan               = "STALE_PLAN";
         public const string NotAuthorized           = "NOT_AUTHORIZED";
         public const string InvalidBuildLocation    = "INVALID_BUILD_LOCATION";
+        public const string TargetOutOfRange        = "TARGET_OUT_OF_RANGE";
     }
 
     // ── Validation result ─────────────────────────────────────────────────
@@ -493,12 +494,9 @@ public class GameActionValidator : MonoBehaviour
         if (opDef == null || opDef.name != opType)
             return ValidationResult.Fail(RejectionReason.UnknownAction, $"Unknown operation_type: '{opType}'");
 
-        // 2. Age & cooldown check
+        // 2. Age check
         if (state.currentAge < opDef.age)
             return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Operation '{opType}' requires Age {opDef.age} (player is Age {state.currentAge})");
-
-        if (action.TryGetValue("on_cooldown", out object cdObj) && cdObj is bool isCd && isCd)
-            return ValidationResult.Fail(RejectionReason.CooldownActive, $"Operation '{opType}' is currently on cooldown");
 
         // 3. Target unit: exists, alive, correct side (operations.json "target"), visible if enemy
         if (!action.TryGetValue("target_unit_id", out object targetObj) || targetObj == null || string.IsNullOrEmpty(targetObj.ToString()))
@@ -527,6 +525,20 @@ public class GameActionValidator : MonoBehaviour
 
         if (isEnemy && !VisibilityService.IsEnemyVisible(playerId, targetUnit.transform.position))
             return ValidationResult.Fail(RejectionReason.TargetNotVisible, $"Enemy target unit '{targetId}' is hidden in fog of war");
+
+        if (targetUnit.unitType == UnitType.Worker)
+            return ValidationResult.Fail(RejectionReason.TargetNotOwned, $"Target unit '{targetId}' has no Value");
+
+        // Same caster the executor will use; cooldown comes from host state, never from the plan.
+        Unit caster = OperationService.NearestAdept(playerId, targetUnit.transform.position);
+        if (caster == null)
+            return ValidationResult.Fail(RejectionReason.TargetNotFound, $"No Numeric Adept to cast {opType}");
+
+        if (Vector3.Distance(caster.transform.position, targetUnit.transform.position) > opDef.range)
+            return ValidationResult.Fail(RejectionReason.TargetOutOfRange, $"Target unit '{targetId}' is out of {opType} range ({opDef.range})");
+
+        if (OperationService.CooldownRemaining(caster, opType) > 0f)
+            return ValidationResult.Fail(RejectionReason.CooldownActive, $"Operation '{opType}' is currently on cooldown");
 
         // 4. Parameter range check (operations.json paramMin..paramMax; 0..0 = no parameter)
         int opVal = 0;
