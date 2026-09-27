@@ -100,6 +100,7 @@ public class RTSCameraController : MonoBehaviour
 
     private void Update()
     {
+        if (EscMenuUI.IsOpen) return;
         HandleDragPanning();
         HandleKeyboardMovement();
         HandleZoom();

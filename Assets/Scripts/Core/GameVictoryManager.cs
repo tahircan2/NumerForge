@@ -75,16 +75,30 @@ public class GameVictoryManager : MonoBehaviour
         }
     }
 
-    private void TriggerGameOver(string winner)
+    /// <summary>Host/offline only; a client asks through <c>NetworkedActionRequest.RequestSurrender</c>.</summary>
+    public void Surrender(string loserTeam)
+    {
+        if (!CombatSystem.IsAuthority || (loserTeam != "Player1" && loserTeam != "Player2")) return;
+        TriggerGameOver(loserTeam == "Player1" ? "Player2" : "Player1", true);
+    }
+
+    /// <summary>Client: the host snapshot carries the match result.</summary>
+    public void ApplyHostResult(string winner, bool bySurrender) => TriggerGameOver(winner, bySurrender);
+
+    private void TriggerGameOver(string winner, bool bySurrender = false)
     {
         if (gameEnded) return;
         gameEnded = true;
-        Debug.Log($"[GameVictoryManager] 🏆 GAME OVER — Winner: {winner}");
+        Winner = winner;
+        EndedBySurrender = bySurrender;
+        Debug.Log($"[GameVictoryManager] 🏆 GAME OVER — Winner: {winner}{(bySurrender ? " (surrender)" : "")}");
         OnGameOver?.Invoke(winner);
 
         // Pause game slightly then show screen
-        VictoryScreenUI.Show(winner, SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1");
+        VictoryScreenUI.Show(winner, SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1", bySurrender);
     }
 
     public bool IsGameEnded => gameEnded;
+    public string Winner { get; private set; }
+    public bool EndedBySurrender { get; private set; }
 }

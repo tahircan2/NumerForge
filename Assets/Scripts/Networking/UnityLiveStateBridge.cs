@@ -136,6 +136,12 @@ public class UnityLiveStateBridge : MonoBehaviour
             {
                 NetworkedActionRequest.Instance?.ExecuteHostStopValidation(req.player_id, req.unit_id, req.action_type == "HOLD_GROUND" ? req.op_param != 0 : (bool?)null);
             }
+            else if (req.action_type == "SURRENDER")
+            {
+                // The only remote peer is the client; the body's player_id is not trusted to pick the loser.
+                if (RTSNetworkManager.Instance != null)
+                    GameVictoryManager.Instance?.Surrender(RTSNetworkManager.Instance.clientPlayerId);
+            }
             else if (req.action_type == "ATTACK_UNIT")
             {
                 NetworkedActionRequest.Instance?.ExecuteHostAttackUnitValidation(req.player_id, req.unit_id, req.target_id);
@@ -511,7 +517,9 @@ public class UnityLiveStateBridge : MonoBehaviour
                 remaining_seconds = snap.weather?.remainingSeconds ?? 0,
                 next_weather = snap.weather?.nextWeather ?? "Clear",
                 forecast_available = snap.weather?.forecastAvailable ?? false
-            }
+            },
+            match_winner = GameVictoryManager.Instance != null ? GameVictoryManager.Instance.Winner ?? "" : "",
+            match_surrender = GameVictoryManager.Instance != null && GameVictoryManager.Instance.EndedBySurrender
         };
 
         if (snap.ownArmy != null)
@@ -730,6 +738,8 @@ public class UnityLiveStateBridge : MonoBehaviour
         public List<LiveResourceNodeDto> resource_nodes;
         public LiveTechDto technologies;
         public LiveWeatherDto weather;
+        public string match_winner;
+        public bool match_surrender;
     }
 
     [Serializable]

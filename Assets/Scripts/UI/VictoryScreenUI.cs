@@ -31,23 +31,23 @@ public class VictoryScreenUI : MonoBehaviour
     }
 
     // ── Static entry point ───────────────────────────────────────────
-    public static void Show(string winner, string localPlayer)
+    public static void Show(string winner, string localPlayer, bool bySurrender = false)
     {
         if (Instance == null)
         {
             GameObject go = new GameObject("VictoryScreenUI");
             Instance = go.AddComponent<VictoryScreenUI>();
         }
-        Instance.StartCoroutine(Instance.ShowCoroutine(winner, localPlayer));
+        Instance.StartCoroutine(Instance.ShowCoroutine(winner, localPlayer, bySurrender));
     }
 
     // ── Coroutine: fade in then show ─────────────────────────────────
-    private IEnumerator ShowCoroutine(string winner, string localPlayer)
+    private IEnumerator ShowCoroutine(string winner, string localPlayer, bool bySurrender)
     {
 
         yield return new WaitForSeconds(0.6f); // tiny drama delay
 
-        ApplyTheme(winner, localPlayer);
+        ApplyTheme(winner, localPlayer, bySurrender);
         panel.SetActive(true);
 
         // Animate panel scale pop-in
@@ -62,10 +62,11 @@ public class VictoryScreenUI : MonoBehaviour
         panel.transform.localScale = Vector3.one;
     }
 
-    private void ApplyTheme(string winner, string localPlayer)
+    private void ApplyTheme(string winner, string localPlayer, bool bySurrender)
     {
 
         bool iAmWinner = (winner == localPlayer) || (winner == "Draw");
+        string loser = winner == "Player1" ? "Player2" : "Player1";
         float matchDuration = Time.time - matchStartTime;
         int minutes = Mathf.FloorToInt(matchDuration / 60f);
         int seconds = Mathf.FloorToInt(matchDuration % 60f);
@@ -86,14 +87,14 @@ public class VictoryScreenUI : MonoBehaviour
             panelColor = new Color(0.05f, 0.14f, 0.06f, 0.97f);
             glowColor  = new Color(0.25f, 1f, 0.35f, 0.35f);
             titleStr   = "🏆  VICTORY";
-            subtitleStr = $"{winner} has conquered the battlefield!";
+            subtitleStr = bySurrender ? $"{loser} surrendered!" : $"{winner} has conquered the battlefield!";
         }
         else
         {
             panelColor = new Color(0.16f, 0.03f, 0.03f, 0.97f);
             glowColor  = new Color(1f, 0.15f, 0.15f, 0.3f);
             titleStr   = "💀  DEFEAT";
-            subtitleStr = $"{winner} has destroyed your Town Center!";
+            subtitleStr = bySurrender ? "You surrendered." : $"{winner} has destroyed your Town Center!";
         }
 
         if (bgImage != null) bgImage.color = panelColor;
@@ -106,7 +107,7 @@ public class VictoryScreenUI : MonoBehaviour
             statsText.text = $"Viewing As: <b>{localPlayer}</b>\n" +
                              $"Match Duration: {minutes:00}:{seconds:00}\n" +
                              $"Winner: {(winner == "Draw" ? "No one" : winner)}\n" +
-                             $"Town Center Destroyed: {(winner == "Draw" ? "Both" : (winner == "Player1" ? "Player2" : "Player1"))}";
+                             (bySurrender ? $"Surrendered: {loser}" : $"Town Center Destroyed: {(winner == "Draw" ? "Both" : loser)}");
         }
     }
 

@@ -69,6 +69,16 @@ public class NetworkedActionRequest : MonoBehaviour
         return ExecuteHostStopValidation(requestingPlayerId, unitNetworkId, holdGround);
     }
 
+    public void RequestSurrender(string requestingPlayerId)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            SendActionRequest(new ActionRequestPayload { action_type = "SURRENDER", player_id = requestingPlayerId });
+            return;
+        }
+        GameVictoryManager.Instance?.Surrender(requestingPlayerId);
+    }
+
     public bool RequestAttackUnitAuthoritative(string requestingPlayerId, string unitNetworkId, string targetUnitNetworkId)
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
@@ -543,7 +553,7 @@ public class NetworkedActionRequest : MonoBehaviour
 [Serializable]
 public class ActionRequestPayload
 {
-    public string action_type; // MOVE, STOP, HOLD_GROUND, ATTACK_UNIT, ATTACK_BUILDING, GATHER, TRAIN, BUILD, RESEARCH, CAST_OPERATION
+    public string action_type; // MOVE, STOP, HOLD_GROUND, SURRENDER, ATTACK_UNIT, ATTACK_BUILDING, GATHER, TRAIN, BUILD, RESEARCH, CAST_OPERATION
     public string player_id;
     public string unit_id;
     public string target_id;

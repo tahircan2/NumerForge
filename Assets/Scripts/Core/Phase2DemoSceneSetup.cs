@@ -150,6 +150,11 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             vmObj.AddComponent<GameVictoryManager>();
         }
 
+        if (FindAnyObjectByType<EscMenuUI>() == null)
+        {
+            new GameObject("EscMenuUI").AddComponent<EscMenuUI>();
+        }
+
         // Building Placement Manager
         if (FindAnyObjectByType<BuildingPlacementManager>() == null && BuildingPlacementManager.Instance == null)
         {

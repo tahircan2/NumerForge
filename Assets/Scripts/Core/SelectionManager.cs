@@ -60,6 +60,7 @@ public class SelectionManager : MonoBehaviour
 
     private void Update()
     {
+        if (EscMenuUI.IsOpen) return;
         HandleFormationHotkeys();
         HandleSelectionInput();
         HandleCommandInput();
