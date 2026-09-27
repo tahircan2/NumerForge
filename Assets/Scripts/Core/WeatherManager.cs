@@ -26,11 +26,6 @@ public class WeatherManager : MonoBehaviour
         private set => instance = value;
     }
 
-    [Header("Weather Zone Settings")]
-    public string zoneName = "Contested Center";
-    public Vector3 zoneCenter = Vector3.zero;
-    public float zoneRadius = 11f;
-
     [Header("Current State")]
     public WeatherType currentWeather = WeatherType.Clear;
     public WeatherType nextWeather = WeatherType.Rain;
@@ -132,9 +127,10 @@ public class WeatherManager : MonoBehaviour
 
     public bool IsInWeatherZone(Vector3 position)
     {
-        Vector2 pos2D = new Vector2(position.x, position.z);
-        Vector2 center2D = new Vector2(zoneCenter.x, zoneCenter.z);
-        return Vector2.Distance(pos2D, center2D) <= zoneRadius;
+        var context = GridManager.Instance != null ? GridManager.Instance.Context : null;
+        if (context == null) return false;
+        Vector2Int tile = CoordinateUtility.WorldToGrid(position, context.Width, context.Height, context.CellSize);
+        return context.ContestedCenterBounds.Contains(tile);
     }
 
     public float GetSpeedMultiplier(Vector3 position)
