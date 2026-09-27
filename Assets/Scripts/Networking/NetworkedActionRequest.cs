@@ -88,42 +88,6 @@ public class NetworkedActionRequest : MonoBehaviour
         return ExecuteHostAttackBuildingValidation(requestingPlayerId, unitNetworkId, targetBuildingName);
     }
 
-    public bool RequestDamageBuildingAuthoritative(string requestingPlayerId, string targetBuildingName, int damage)
-    {
-        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-        {
-            ActionRequestPayload payload = new ActionRequestPayload
-            {
-                action_type = "DAMAGE_BUILDING",
-                player_id = requestingPlayerId,
-                target_id = targetBuildingName,
-                op_param = damage
-            };
-            SendActionRequest(payload);
-            return true;
-        }
-
-        return ExecuteHostDamageBuildingValidation(requestingPlayerId, targetBuildingName, damage);
-    }
-
-    public bool RequestDamageUnitAuthoritative(string requestingPlayerId, string targetUnitId, int damage)
-    {
-        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-        {
-            ActionRequestPayload payload = new ActionRequestPayload
-            {
-                action_type = "DAMAGE_UNIT",
-                player_id = requestingPlayerId,
-                target_id = targetUnitId,
-                op_param = damage
-            };
-            SendActionRequest(payload);
-            return true;
-        }
-
-        return ExecuteHostDamageUnitValidation(requestingPlayerId, targetUnitId, damage);
-    }
-
     public bool RequestGatherAuthoritative(string requestingPlayerId, string unitNetworkId, string resourceNodeName)
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
@@ -303,35 +267,6 @@ public class NetworkedActionRequest : MonoBehaviour
             return true;
         }
 
-        return false;
-    }
-
-    public bool ExecuteHostDamageBuildingValidation(string requestingPlayerId, string targetBuildingName, int damage)
-    {
-        Building targetBuilding = FindBuildingByName(targetBuildingName);
-        if (targetBuilding != null && !targetBuilding.IsDestroyed)
-        {
-            if (targetBuilding.teamId != requestingPlayerId)
-            {
-                targetBuilding.TakeDamage(damage);
-                Debug.Log($"[ActionRequest PASS] Host registered {damage} damage to building '{targetBuildingName}' from {requestingPlayerId}. Remaining HP: {targetBuilding.currentHealth}/{targetBuilding.maxHealth}");
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public bool ExecuteHostDamageUnitValidation(string requestingPlayerId, string targetUnitId, int damage)
-    {
-        Unit targetUnit = FindUnitByIdOrName(targetUnitId);
-        if (targetUnit != null && !targetUnit.IsDead)
-        {
-            if (targetUnit.teamId != requestingPlayerId)
-            {
-                targetUnit.TakeDamage(damage);
-                return true;
-            }
-        }
         return false;
     }
 

@@ -178,7 +178,8 @@ public class Unit : MonoBehaviour
     protected virtual void RunStateMachine()
     {
         // P2-1: AutoRetaliate — if Idle and an enemy enters aggro radius, automatically attack
-        if (state == UnitState.Idle)
+        bool simulatesCombat = CombatSystem.IsAuthority;
+        if (state == UnitState.Idle && simulatesCombat)
         {
             CheckAggroRadius();
         }
@@ -189,7 +190,7 @@ public class Unit : MonoBehaviour
                 UpdateMovement();
                 break;
             case UnitState.Attacking:
-                UpdateAttacking();
+                if (simulatesCombat) UpdateAttacking();
                 break;
         }
     }
