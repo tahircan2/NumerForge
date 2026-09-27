@@ -72,7 +72,13 @@ public class PlayerEconomy : MonoBehaviour
 
     public TeamEconomyData GetEconomy(string teamId = null)
     {
-        return (GetTeamOrLocal(teamId) == "Player2") ? player2Economy : player1Economy;
+        // Fail closed: an unknown team must never read or spend another team's economy.
+        switch (GetTeamOrLocal(teamId))
+        {
+            case "Player1": return player1Economy;
+            case "Player2": return player2Economy;
+            default: throw new ArgumentException($"Unknown team '{teamId}'", nameof(teamId));
+        }
     }
 
     public void NotifyResourcesChanged()
