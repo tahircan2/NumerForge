@@ -782,17 +782,8 @@ public class AiCommanderPanel : MonoBehaviour
 
                 case "CAST_OPERATION":
                     string op = action.operationType ?? "";
-                    var opDef = GameData.GetOperation(op);
-                    if (opDef == null)
-                    {
-                        Debug.LogWarning($"[AiCommander Execute FAIL] Unknown operation '{op}'.");
-                        break;
-                    }
-                    int essenceCost = opDef.essenceCost;
-
                     Unit targetUnit = null;
-                    allUnits = FindObjectsByType<Unit>();
-                    foreach (var u in allUnits)
+                    foreach (var u in FindObjectsByType<Unit>())
                     {
                         if (u != null && (u.unitId == action.targetUnitId || u.name == action.targetUnitId))
                         {
@@ -801,89 +792,31 @@ public class AiCommanderPanel : MonoBehaviour
                         }
                     }
 
-                    // Robust Fallback: If specific ID not found, resolve first valid target according to operation alignment
-                    if (targetUnit == null && allUnits != null)
+                    if (targetUnit == null || targetUnit.IsDead)
                     {
-                        bool isOffensive = (op == "DERIVATIVE" || op == "SUBTRACT" || op == "DIVIDE" || op == "MEASURE");
-                        foreach (var u in allUnits)
-                        {
-                            if (u != null && !u.IsDead && !(u is WorkerUnit))
-                            {
-                                bool isEnemy = (u.teamId != _currentPlayerId);
-                                if ((isOffensive && isEnemy) || (!isOffensive && !isEnemy))
-                                {
-                                    targetUnit = u;
-                                    break;
-                                }
-                            }
-                        }
+                        Debug.LogWarning($"[AiCommander Execute FAIL] Target unit '{action.targetUnitId}' not found or already dead!");
+                        break;
                     }
 
-                    if (targetUnit != null && !targetUnit.IsDead)
+                    if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
                     {
-                        if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-                        {
-                            NetworkedActionRequest.Instance.RequestOperationAuthoritative(_currentPlayerId, op, targetUnit.unitId, action.operationValue);
-                            SpawnSpellEffect(targetUnit.transform.position, op);
-                            if (WorldClickFeedback.Instance != null)
-                            {
-                                WorldClickFeedback.Instance.PlayObeliskPing(targetUnit.transform.position);
-                            }
-                            Debug.Log($"[AiCommander Execute] 🔮 CAST_OPERATION (Client -> Host): {op} on {targetUnit.unitType} ({targetUnit.unitId}).");
-                        }
-                        else if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.DeductEssence(essenceCost, _currentPlayerId))
-                        {
-                            int prevVal = targetUnit.unitValue;
-                            float prevMult = GameData.ValueMultiplier(prevVal);
-                            int opVal = action.operationValue;
-
-                            switch (op)
-                            {
-                                case "ADD":
-                                    targetUnit.ModifyValue(opVal);
-                                    break;
-                                case "SUBTRACT":
-                                    targetUnit.ModifyValue(-opVal);
-                                    targetUnit.isValueRevealed = true;
-                                    break;
-                                case "MULTIPLY":
-                                    targetUnit.SetValue(targetUnit.unitValue * opVal);
-                                    break;
-                                case "DIVIDE":
-                                    targetUnit.SetValue(targetUnit.unitValue / Mathf.Max(1, opVal));
-                                    targetUnit.isValueRevealed = true;
-                                    break;
-                                case "POWER":
-                                    targetUnit.SetValue(targetUnit.unitValue * targetUnit.unitValue);
-                                    break;
-                                case "DERIVATIVE":
-                                    targetUnit.SetValue(0);
-                                    targetUnit.isValueRevealed = true;
-                                    break;
-                                case "MEASURE":
-                                    targetUnit.isValueRevealed = true;
-                                    break;
-                            }
-
-                            float newMult = GameData.ValueMultiplier(targetUnit.unitValue);
-
-                            // Visual & Tactile Feedback
-                            SpawnSpellEffect(targetUnit.transform.position, op);
-                            if (WorldClickFeedback.Instance != null)
-                            {
-                                WorldClickFeedback.Instance.PlayObeliskPing(targetUnit.transform.position);
-                            }
-
-                            Debug.Log($"[AiCommander Execute] 🔮 CAST_OPERATION: {op} on {targetUnit.unitType} ({targetUnit.name}, {targetUnit.teamId}). Value changed from {prevVal} ({prevMult:F2}x Dmg) -> {targetUnit.unitValue} ({newMult:F2}x Dmg). Deducted {essenceCost} Essence.");
-                        }
-                        else
-                        {
-                            Debug.LogWarning($"[AiCommander Execute FAIL] Insufficient Number Essence for {op} (Requires {essenceCost})!");
-                        }
+                        NetworkedActionRequest.Instance.RequestOperationAuthoritative(_currentPlayerId, op, targetUnit.unitId, action.operationValue);
+                        Debug.Log($"[AiCommander Execute] 🔮 CAST_OPERATION (Client -> Host): {op} on {targetUnit.unitType} ({targetUnit.unitId}).");
                     }
                     else
                     {
-                        Debug.LogWarning($"[AiCommander Execute FAIL] Target unit '{action.targetUnitId}' not found or already dead!");
+                        Unit caster = OperationService.NearestAdept(_currentPlayerId, targetUnit.transform.position);
+                        if (!OperationService.TryCast(caster, op, targetUnit, action.operationValue, out string castReason))
+                        {
+                            Debug.LogWarning($"[AiCommander Execute FAIL] {op}: {castReason}");
+                            break;
+                        }
+                    }
+
+                    SpawnSpellEffect(targetUnit.transform.position, op);
+                    if (WorldClickFeedback.Instance != null)
+                    {
+                        WorldClickFeedback.Instance.PlayObeliskPing(targetUnit.transform.position);
                     }
                     break;
 

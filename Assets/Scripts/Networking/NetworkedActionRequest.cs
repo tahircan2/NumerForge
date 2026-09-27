@@ -463,16 +463,7 @@ public class NetworkedActionRequest : MonoBehaviour
         Unit target = FindUnitByIdOrName(targetUnitId);
         if (target == null) return false;
 
-        // ponytail: payload has no caster id, so the host picks the requester's nearest Adept; add caster_id with the 5.5 panel / F7.
-        Unit caster = null;
-        float best = float.MaxValue;
-        foreach (var u in FindObjectsByType<Unit>())
-        {
-            if (u.teamId != requestingPlayerId || u.unitType != UnitType.NumericAdept || u.IsDead) continue;
-            float d = Vector3.Distance(u.transform.position, target.transform.position);
-            if (d < best) { best = d; caster = u; }
-        }
-
+        Unit caster = OperationService.NearestAdept(requestingPlayerId, target.transform.position);
         return OperationService.TryCast(caster, operation, target, opParam, out _);
     }
 
