@@ -145,10 +145,19 @@ public class WorkerUnit : Unit
     /// </summary>
     public bool CommandBuildBuilding(BuildingType buildingType, Vector3 worldPosition)
     {
-        // Every BUILD path (HUD, AI plan, network request) ends here, so the data-driven gate lives here too.
+        // Every BUILD path (HUD, AI plan, network request) ends here, so the data-driven gate and the
+        // position gate both live here too — a network client's build request reaches this method
+        // directly (NetworkedActionRequest.ExecuteHostBuildValidation) without going through the HUD
+        // ghost, so skipping the location check here would let a client build anywhere.
         if (!BuildingPlacementManager.CanStartBuilding(buildingType, teamId, out string reason))
         {
             Debug.LogWarning($"[WorkerUnit] {teamId} cannot build {buildingType}: {reason}");
+            return false;
+        }
+
+        if (!BuildingPlacementManager.IsPlacementLocationValid(buildingType, worldPosition, teamId, out string locationReason))
+        {
+            Debug.LogWarning($"[WorkerUnit] {teamId} cannot build {buildingType} at {worldPosition}: {locationReason}");
             return false;
         }
 
