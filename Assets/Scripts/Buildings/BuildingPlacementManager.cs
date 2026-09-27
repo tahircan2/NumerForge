@@ -113,7 +113,7 @@ public class BuildingPlacementManager : MonoBehaviour
 
     private void Update()
     {
-        if (!IsPlacing || ghostObj == null || Mouse.current == null) return;
+        if (!IsPlacing || ghostObj == null || Mouse.current == null || EscMenuUI.IsOpen) return;
 
         // Cancel on Escape or Right-click
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)

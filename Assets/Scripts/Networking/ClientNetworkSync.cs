@@ -390,6 +390,11 @@ public class ClientNetworkSync : MonoBehaviour
                 WeatherManager.Instance.SyncFromHost(snap.weather.current_weather, snap.weather.remaining_seconds, snap.weather.next_weather);
             }
 
+            if (!string.IsNullOrEmpty(snap.match_winner) && GameVictoryManager.Instance != null)
+            {
+                GameVictoryManager.Instance.ApplyHostResult(snap.match_winner, snap.match_surrender);
+            }
+
             // 3. Sync Resource Nodes
             if (snap.resource_nodes != null)
             {
