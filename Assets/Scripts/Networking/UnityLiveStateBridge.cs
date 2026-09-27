@@ -645,6 +645,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                 hp = b.currentHealth,
                 max_hp = b.maxHealth,
                 is_destroyed = b.IsDestroyed,
+                is_under_construction = b.IsUnderConstruction,
                 pos_x = b.transform.position.x,
                 pos_y = b.transform.position.y,
                 pos_z = b.transform.position.z
@@ -740,6 +741,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int hp;
         public int max_hp;
         public bool is_destroyed;
+        public bool is_under_construction;
         public float pos_x;
         public float pos_y;
         public float pos_z;

@@ -359,7 +359,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
         foreach (var b in buildings)
         {
-            if (b == null || b.IsDestroyed || b.teamId != requestingPlayerId || b.buildingType != buildingType)
+            if (b == null || b.IsDestroyed || b.IsUnderConstruction || b.teamId != requestingPlayerId || b.buildingType != buildingType)
                 continue;
 
             int q = b.QueueCount + (b.IsTraining ? 1 : 0);

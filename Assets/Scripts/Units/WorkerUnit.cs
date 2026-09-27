@@ -129,6 +129,7 @@ public class WorkerUnit : Unit
     private float constructionTimer = 0f;
     private float constructionDuration = 0f;
     private Building constructionTarget = null;
+    private Bounds pendingFootprintBounds;
 
     public void PlayerMoveCommand(Vector3 targetPos)
     {
@@ -165,11 +166,13 @@ public class WorkerUnit : Unit
         float duration = def.buildTime / GameData.DevProductionSpeed;
         PlayerEconomy.Instance.DeductResources(def.cost, 0, teamId);
 
-        // Place a "under construction" ghost immediately
+        pendingFootprintBounds = Building.FootprintBounds(buildingType, worldPosition);
+
+        // Place a "under construction" ghost immediately, sized to the real footprint
         GameObject ghost = GameObject.CreatePrimitive(PrimitiveType.Cube);
         ghost.name = $"{teamId}_{buildingType}_UnderConstruction";
         ghost.transform.position = worldPosition;
-        ghost.transform.localScale = new Vector3(2.5f, 2f, 2.5f);
+        ghost.transform.localScale = pendingFootprintBounds.size;
         Renderer rend = ghost.GetComponent<Renderer>();
         if (rend != null)
         {
@@ -188,15 +191,17 @@ public class WorkerUnit : Unit
         constructionTarget = ghost.AddComponent<Building>(); // placeholder component (proper construction site: F3)
         constructionTarget.buildingType = buildingType;
         constructionTarget.teamId = teamId;
+        constructionTarget.IsUnderConstruction = true;
         ghost.SetActive(true);
-        constructionTarget.currentHealth = 1; // not yet real
+        constructionTarget.currentHealth = 1; // grows with progress in UpdateConstruction
 
         targetResource = null;
         targetObelisk = null;
         isConstructing = true;
         state = UnitState.Moving;
         // Move to perimeter of construction site (not center) to avoid ghost collider jamming
-        MoveTo(GetPerimeterApproachPoint(worldPosition, new Vector3(2.5f, 0, 2.5f)), changeState: true);
+        Vector3 footprintHalfExtents = new Vector3(pendingFootprintBounds.extents.x, 0, pendingFootprintBounds.extents.z);
+        MoveTo(GetPerimeterApproachPoint(worldPosition, footprintHalfExtents), changeState: true);
 
         Debug.Log($"[WorkerUnit] {teamId} Worker heading to build {buildingType} at {worldPosition}");
         return true;
@@ -222,8 +227,8 @@ public class WorkerUnit : Unit
     {
         if (constructionTarget == null) { isConstructing = false; state = UnitState.Idle; return; }
 
-        float dist = Vector3.Distance(transform.position, pendingBuildPosition);
-        if (dist > 2.5f)
+        float distToFootprint = Vector3.Distance(transform.position, pendingFootprintBounds.ClosestPoint(transform.position));
+        if (distToFootprint > 1.3f)
         {
             UpdateMovement();
             return;
@@ -241,11 +246,13 @@ public class WorkerUnit : Unit
         constructionTimer += Time.deltaTime;
         float progress = Mathf.Clamp01(constructionTimer / constructionDuration);
 
-        // Scale ghost to show progress (grows to full size)
+        // Scale ghost to show progress (grows to full size) and grow HP with it so a snapshot's
+        // currentHealth/maxHealth reads as "under construction" rather than a near-dead building
         if (constructionTarget != null)
         {
             float s = Mathf.Lerp(0.3f, 1f, progress);
-            constructionTarget.transform.localScale = new Vector3(2.5f * s, 2f * s, 2.5f * s);
+            constructionTarget.transform.localScale = new Vector3(pendingFootprintBounds.size.x * s, pendingFootprintBounds.size.y * s, pendingFootprintBounds.size.z * s);
+            constructionTarget.currentHealth = Mathf.Max(1, Mathf.RoundToInt(constructionTarget.maxHealth * progress));
         }
 
         if (constructionTimer >= constructionDuration)

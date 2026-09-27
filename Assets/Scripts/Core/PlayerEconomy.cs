@@ -264,7 +264,7 @@ public class PlayerEconomy : MonoBehaviour
     {
         foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
-            if (b != null && !b.IsDestroyed && b.teamId == teamId && b.buildingType == type) return true;
+            if (b != null && !b.IsDestroyed && !b.IsUnderConstruction && b.teamId == teamId && b.buildingType == type) return true;
         }
         return false;
     }

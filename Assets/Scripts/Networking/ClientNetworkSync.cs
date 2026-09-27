@@ -493,6 +493,7 @@ public class ClientNetworkSync : MonoBehaviour
                     {
                         found.currentHealth = bDto.hp;
                         found.maxHealth = bDto.max_hp;
+                        found.IsUnderConstruction = bDto.is_under_construction;
                         if (bDto.is_destroyed && !found.IsDestroyed)
                         {
                             found.TakeDamage(99999);
@@ -500,7 +501,7 @@ public class ClientNetworkSync : MonoBehaviour
                     }
                     else if (!bDto.is_destroyed && bDto.hp > 0 && bDto.pos_x != 0)
                     {
-                        SpawnClientReplicatedBuilding(bDto.building_name, bDto.building_type, bDto.team_id, dtoPos, bDto.hp, bDto.max_hp);
+                        SpawnClientReplicatedBuilding(bDto.building_name, bDto.building_type, bDto.team_id, dtoPos, bDto.hp, bDto.max_hp, bDto.is_under_construction);
                     }
                 }
 
@@ -601,7 +602,7 @@ public class ClientNetworkSync : MonoBehaviour
         Debug.Log($"[ClientNetworkSync] Spawned replicated unit '{unitId}' ({teamId}) at {pos}");
     }
 
-    private void SpawnClientReplicatedBuilding(string buildingName, string buildingTypeStr, string teamId, Vector3 pos, int hp, int maxHp)
+    private void SpawnClientReplicatedBuilding(string buildingName, string buildingTypeStr, string teamId, Vector3 pos, int hp, int maxHp, bool isUnderConstruction)
     {
         Enum.TryParse<BuildingType>(buildingTypeStr, out var bType);
         GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -631,6 +632,7 @@ public class ClientNetworkSync : MonoBehaviour
         building.buildingType = bType;
         building.currentHealth = hp;
         building.maxHealth = maxHp;
+        building.IsUnderConstruction = isUnderConstruction;
 
         if (WorldDecorator.Instance != null)
         {
