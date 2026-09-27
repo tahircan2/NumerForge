@@ -79,8 +79,6 @@ public class SelectionManager : MonoBehaviour
                     AoEHUDManager.Instance.ShowStatusMessage("🎖️ Formation: Line (1.6m Spacing)");
                     if (AoEHUDManager.Instance.combatStatsText != null)
                         AoEHUDManager.Instance.combatStatsText.text = $"Battalion Size: {selectedUnits.Count} Units | Formation: Line";
-                    if (AoEHUDManager.Instance.unitStatusText != null)
-                        AoEHUDManager.Instance.unitStatusText.text = "🎖️ Formation: Line (1.6m Spacing)";
                 }
                 Debug.Log("[SelectionManager] 🎖️ Switched formation to: Line (1.6m Spacing)");
                 RealignSelectedUnitsInFormation();
@@ -93,8 +91,6 @@ public class SelectionManager : MonoBehaviour
                     AoEHUDManager.Instance.ShowStatusMessage("🎖️ Formation: Box (Square Grid)");
                     if (AoEHUDManager.Instance.combatStatsText != null)
                         AoEHUDManager.Instance.combatStatsText.text = $"Battalion Size: {selectedUnits.Count} Units | Formation: Box";
-                    if (AoEHUDManager.Instance.unitStatusText != null)
-                        AoEHUDManager.Instance.unitStatusText.text = "🎖️ Formation: Box (Square Grid)";
                 }
                 Debug.Log("[SelectionManager] 🎖️ Switched formation to: Box (Square Grid)");
                 RealignSelectedUnitsInFormation();
