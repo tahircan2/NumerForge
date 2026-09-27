@@ -240,15 +240,17 @@ public class MatchScoreboardUI : MonoBehaviour
         int p1MaxPop = p1Eco != null ? p1Eco.maxPopulation : 20;
         int p2MaxPop = p2Eco != null ? p2Eco.maxPopulation : 20;
 
+        string localTeam = SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1";
+
         if (p1RowText != null)
         {
-            p1RowText.text = string.Format("👑 Player 1 (Blue)     {0,-8} {1,2}/{2,-2}   {3,4}     {4,4}     {5,4}     {6,4}        {7,2}      {8,5}",
+            p1RowText.text = localTeam != "Player1" ? HiddenRow("👑 Player 1 (Blue)     ", p1Age) : string.Format("👑 Player 1 (Blue)     {0,-8} {1,2}/{2,-2}   {3,4}     {4,4}     {5,4}     {6,4}        {7,2}      {8,5}",
                 p1Age, p1Pop, p1MaxPop, p1Food, p1Wood, p1Gold, p1Ess, p1Military, p1Score);
         }
 
         if (p2RowText != null)
         {
-            p2RowText.text = string.Format("⚔️ Player 2 (Red)      {0,-8} {1,2}/{2,-2}   {3,4}     {4,4}     {5,4}     {6,4}        {7,2}      {8,5}",
+            p2RowText.text = localTeam != "Player2" ? HiddenRow("⚔️ Player 2 (Red)      ", p2Age) : string.Format("⚔️ Player 2 (Red)      {0,-8} {1,2}/{2,-2}   {3,4}     {4,4}     {5,4}     {6,4}        {7,2}      {8,5}",
                 p2Age, p2Pop, p2MaxPop, p2Food, p2Wood, p2Gold, p2Ess, p2Military, p2Score);
         }
 
@@ -262,6 +264,10 @@ public class MatchScoreboardUI : MonoBehaviour
                 $"💡 Tip: Press [TAB] or click [✕] to close.";
         }
     }
+
+    // Enemy economy, population and army are fog-hidden; age stays public.
+    private static string HiddenRow(string label, string age) =>
+        string.Format("{0}{1,-8}  ?/?       ?        ?        ?        ?         ?          ?", label, age);
 
     private Text CreateStyledText(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, int fontSize, Color color, string defaultText, TextAnchor alignment)
     {

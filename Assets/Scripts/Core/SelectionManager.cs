@@ -63,6 +63,8 @@ public class SelectionManager : MonoBehaviour
     private void Update()
     {
         if (selectedUnits.RemoveAll(u => u == null || u.IsDead) > 0) SelectionVersion++;
+        if (SelectedEnemyUnit != null && IsHiddenEnemy(SelectedEnemyUnit)) SelectedEnemyUnit = null;
+        if (SelectedBuilding != null && IsHiddenEnemy(SelectedBuilding)) SelectedBuilding = null;
         if (EscMenuUI.IsOpen) return;
         HandleControlGroups();
         HandleFormationHotkeys();
@@ -372,6 +374,13 @@ public class SelectionManager : MonoBehaviour
         }
     }
 
+    // Fog hides renderers but keeps colliders, so every raycast must reject enemies the local team cannot see.
+    private bool IsHiddenEnemy(Component c)
+    {
+        string team = c.GetComponentInParent<Unit>()?.teamId ?? c.GetComponentInParent<Building>()?.teamId;
+        return team != null && team != playerTeam && !VisibilityService.IsEnemyVisible(playerTeam, c.transform.position);
+    }
+
     private void SelectUnderCursor()
     {
         DeselectAll();
@@ -379,7 +388,7 @@ public class SelectionManager : MonoBehaviour
 
         Vector2 mousePos = Mouse.current.position.ReadValue();
         Ray ray = Camera.main.ScreenPointToRay(mousePos);
-        if (Physics.Raycast(ray, out RaycastHit hit, 100f, clickableLayers))
+        if (Physics.Raycast(ray, out RaycastHit hit, 100f, clickableLayers) && !IsHiddenEnemy(hit.collider))
         {
             // 1. Check Unit
             Unit unit = hit.collider.GetComponentInParent<Unit>();
@@ -431,7 +440,7 @@ public class SelectionManager : MonoBehaviour
         }
 
         // 5. Forgiving spherecast fallback (0.65m radius) for effortless clicking on resources, units, or buildings (Issue 5)
-        if (Physics.SphereCast(ray, 0.65f, out RaycastHit sphereHit, 100f, clickableLayers))
+        if (Physics.SphereCast(ray, 0.65f, out RaycastHit sphereHit, 100f, clickableLayers) && !IsHiddenEnemy(sphereHit.collider))
         {
             ResourceNode sRes = sphereHit.collider.GetComponentInParent<ResourceNode>();
             if (sRes != null)
@@ -550,7 +559,7 @@ public class SelectionManager : MonoBehaviour
             bool hitPlane = groundPlane.Raycast(ray, out float enter);
             Vector3 groundHitPos = hitPlane ? ray.GetPoint(enter) : (hasHit ? hit.point : Vector3.zero);
 
-            if (hasHit)
+            if (hasHit && !IsHiddenEnemy(hit.collider))
             {
                 // Check if clicked enemy unit
                 Unit enemyUnit = hit.collider.GetComponentInParent<Unit>();

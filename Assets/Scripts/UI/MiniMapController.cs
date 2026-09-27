@@ -163,8 +163,7 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
 
             if (b.teamId != localTeam && FogOfWarManager.Instance != null)
             {
-                FogState fs = FogOfWarManager.Instance.GetTileStateAtWorldPos(localTeam, b.transform.position);
-                if (fs == FogState.Unexplored) continue; // Uncharted enemy building hidden!
+                if (!FogOfWarManager.Instance.IsTileVisible(localTeam, b.transform.position)) continue;
             }
 
             Color32 bCol = (b.teamId == localTeam) ? ColFriendlyBld : ColEnemyBld;
