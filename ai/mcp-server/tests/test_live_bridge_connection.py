@@ -110,18 +110,19 @@ def test_mock_unity_server_integration():
                 ]
             elif "tech" in self.path:
                 payload = {
-                    "currentAge": 2,
-                    "populationCap": 30,
-                    "completedTechnologies": ["Age_I", "Forging"],
-                    "unlockedOperations": ["ADD", "SUBTRACT", "MEASURE", "MULTIPLY"]
+                    "current_age": 2,
+                    "population_cap": 30,
+                    "researched": ["Age_I", "Forging"],
+                    "unlocked_operations": ["ADD", "SUBTRACT", "MEASURE", "MULTIPLY"]
                 }
             elif "weather" in self.path:
+                has_observatory = "player=1" in self.path
                 payload = {
                     "zone": "contested_center",
-                    "currentWeather": "Rain",
-                    "remainingSeconds": 25.0,
-                    "nextWeather": "Storm",
-                    "forecastAvailable": True
+                    "current_weather": "Rain",
+                    "remaining_seconds": 25,
+                    "next_weather": "Storm" if has_observatory else "Unknown",
+                    "forecast_available": has_observatory
                 }
             else:
                 payload = {"status": "ok"}
@@ -176,6 +177,9 @@ def test_mock_unity_server_integration():
         assert weather.get("source") == "live_unity_bridge"
         assert weather["current_weather"] == "Rain"
         assert weather["remaining_seconds"] == 25.0
+        assert weather["forecast_available"] is True and weather["next_weather"] == "Storm"
+        weather_p2 = get_weather_forecast("session_p2")
+        assert weather_p2["forecast_available"] is False and weather_p2["next_weather"] == "Unknown"
 
         # Test Dynamic Plan Estimation against live resources (550W, 480F, 320G)
         actions = [

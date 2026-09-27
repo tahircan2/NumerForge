@@ -106,13 +106,14 @@ public static class VisibilityService
         // ── Weather (MVP: single contested center zone) ────────────────
         if (WeatherManager.Instance != null)
         {
+            bool forecast = PlayerEconomy.TeamHasBuilding(playerSession, BuildingType.Observatory);
             snapshot.weather = new WeatherInfo
             {
                 zone              = "contested_center",
                 currentWeather    = WeatherManager.Instance.currentWeather.ToString(),
                 remainingSeconds  = Mathf.RoundToInt(WeatherManager.Instance.timerRemaining),
-                nextWeather       = WeatherManager.Instance.nextWeather.ToString(),
-                forecastAvailable = true
+                nextWeather       = forecast ? WeatherManager.Instance.nextWeather.ToString() : "Unknown",
+                forecastAvailable = forecast
             };
         }
         else
@@ -122,7 +123,7 @@ public static class VisibilityService
                 zone              = "contested_center",
                 currentWeather    = "Clear",
                 remainingSeconds  = 0,
-                nextWeather       = "Clear",
+                nextWeather       = "Unknown",
                 forecastAvailable = false
             };
         }
