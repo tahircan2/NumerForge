@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
+using UnityEngine.EventSystems;
 
 /// <summary>
 /// AoEHUDManager: Master Age of Empires style HUD manager.
@@ -137,6 +139,102 @@ public class AoEHUDManager : MonoBehaviour
     private void Update()
     {
         HandleKeyboardShortcuts();
+        HandleOperationTargeting();
+    }
+
+    private readonly List<(Button btn, Text txt, GameData.OperationDef op)> opButtons = new List<(Button, Text, GameData.OperationDef)>();
+    private Text opParamText;
+    private int opParam = 1;
+    private GameData.OperationDef pendingOp;
+    private Unit pendingCaster;
+    private int targetingEndFrame = -1;
+
+    /// <summary>True while an operation awaits a target click (and on the frame it ends), so world clicks are not also selections/orders.</summary>
+    public static bool OperationTargeting => instance != null && (instance.pendingOp != null || Time.frameCount == instance.targetingEndFrame);
+
+    private static int ParamFor(GameData.OperationDef op, int n) => op.paramMax == 0 ? 0 : Mathf.Clamp(n, op.paramMin, op.paramMax);
+
+    private void AddOperationButtons(Unit adept)
+    {
+        int maxN = 1;
+        foreach (var op in GameData.Operations) maxN = Mathf.Max(maxN, op.paramMax);
+        opParamText = CreateGridButton("", "🔢", () => opParam = opParam % maxN + 1).GetComponentInChildren<Text>();
+
+        foreach (var op in GameData.Operations)
+        {
+            var def = op;
+            var btn = CreateGridButton(def.name, "✨", () =>
+            {
+                pendingOp = def;
+                pendingCaster = adept;
+                ShowStatusMessage($"✨ {def.name}: left-click a {def.target} unit (right-click / Esc cancels)");
+            });
+            opButtons.Add((btn, btn.GetComponentInChildren<Text>(), def));
+        }
+    }
+
+    private void RefreshOperationButtons(Unit adept)
+    {
+        if (opParamText != null) opParamText.text = $"Parameter\nN = {opParam}";
+        foreach (var (btn, txt, op) in opButtons)
+        {
+            if (btn == null) continue;
+            string block = OperationService.CasterBlock(adept, op);
+            btn.interactable = block == null;
+            int n = ParamFor(op, opParam);
+            float cd = OperationService.CooldownRemaining(adept, op.name);
+            string tail = block == null ? $"{op.essenceCost}E • {op.target}" : cd > 0f ? $"cooldown {Mathf.CeilToInt(cd)}s" : block;
+            txt.text = $"{(n > 0 ? $"{op.name}({n})" : op.name)}\n{tail}";
+        }
+    }
+
+    private void EndTargeting(string msg)
+    {
+        pendingOp = null;
+        pendingCaster = null;
+        targetingEndFrame = Time.frameCount;
+        ShowStatusMessage(msg);
+    }
+
+    private void HandleOperationTargeting()
+    {
+        if (pendingOp == null) return;
+        if (pendingCaster == null || pendingCaster.IsDead
+            || (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            || (Mouse.current != null && Mouse.current.rightButton.wasReleasedThisFrame))
+        {
+            EndTargeting("⏹️ Operation cancelled.");
+            return;
+        }
+        if (Mouse.current == null || !Mouse.current.leftButton.wasReleasedThisFrame) return;
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+        CastPendingAt(Mouse.current.position.ReadValue());
+    }
+
+    private void CastPendingAt(Vector2 screenPos)
+    {
+        Ray ray = Camera.main.ScreenPointToRay(screenPos);
+        Unit target = null;
+        if (Physics.Raycast(ray, out RaycastHit hit, 1000f)) target = hit.collider.GetComponentInParent<Unit>();
+        if (target == null && Physics.SphereCast(ray, 0.65f, out RaycastHit sHit, 1000f)) target = sHit.collider.GetComponentInParent<Unit>();
+        // A fogged enemy must read as "nothing there", not "not visible".
+        if (target != null && target.teamId != pendingCaster.teamId && !pendingCaster.CanSee(target)) target = null;
+        if (target == null) { EndTargeting("❌ No unit under cursor."); return; }
+
+        var op = pendingOp;
+        int n = ParamFor(op, opParam);
+        string reason = null;
+        bool ok;
+        if (IsNetworkClient)
+        {
+            // ponytail: client request has no caster id, host picks the team's nearest Adept (F7).
+            ok = NetworkedActionRequest.Instance != null
+                && NetworkedActionRequest.Instance.RequestOperationAuthoritative(pendingCaster.teamId, op.name, target.unitId, n);
+            if (!ok) reason = "no connection";
+        }
+        else ok = OperationService.TryCast(pendingCaster, op.name, target, n, out reason);
+
+        EndTargeting(ok ? $"✨ {op.name} cast on {target.unitType}" : $"❌ {op.name}: {reason}");
     }
 
     private void HandleKeyboardShortcuts()
@@ -406,7 +504,7 @@ public class AoEHUDManager : MonoBehaviour
             }
         }
 
-        if (unitStatusText != null)
+        if (unitStatusText != null && Time.time >= statusHoldUntil)
         {
             unitStatusText.text = $"🟢 Order: {u.unitState}";
         }
@@ -415,6 +513,7 @@ public class AoEHUDManager : MonoBehaviour
         {
             RebuildCommandsForUnit(u);
         }
+        if (u.unitType == UnitType.NumericAdept && u.teamId == LocalTeam) RefreshOperationButtons(u);
     }
 
     private void ShowMultiUnit(IReadOnlyList<Unit> units, bool selectionChanged)
@@ -623,6 +722,8 @@ public class AoEHUDManager : MonoBehaviour
             if (btn != null) Destroy(btn);
         }
         commandButtons.Clear();
+        opButtons.Clear();
+        opParamText = null;
     }
 
     private void RebuildCommandsForUnit(Unit u)
@@ -772,6 +873,8 @@ public class AoEHUDManager : MonoBehaviour
                 IssueStop(u, hold);
                 if (unitStatusText != null) unitStatusText.text = hold ? "🛡️ Unit holding defensive ground." : "⚔️ Unit free to pursue.";
             });
+
+            if (u.unitType == UnitType.NumericAdept && u.teamId == LocalTeam) AddOperationButtons(u);
         }
 
         CreateGridButton("Stop Order", "⏹️", () =>
@@ -998,7 +1101,7 @@ public class AoEHUDManager : MonoBehaviour
         });
     }
 
-    private void CreateGridButton(string label, string icon, UnityEngine.Events.UnityAction onClick)
+    private Button CreateGridButton(string label, string icon, UnityEngine.Events.UnityAction onClick)
     {
         GameObject btnObj = new GameObject($"CmdBtn_{icon}");
         btnObj.transform.SetParent(commandGridContainer, false);
@@ -1054,10 +1157,14 @@ public class AoEHUDManager : MonoBehaviour
         txtOut.effectDistance = new Vector2(1f, -1f);
 
         commandButtons.Add(btnObj);
+        return btn;
     }
+
+    private float statusHoldUntil;
 
     public void ShowStatusMessage(string msg)
     {
+        statusHoldUntil = Time.time + 3f;
         if (unitStatusText != null) unitStatusText.text = msg;
     }
 }

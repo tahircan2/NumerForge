@@ -175,7 +175,7 @@ public class SelectionManager : MonoBehaviour
     private void HandleSelectionInput()
     {
         if (Mouse.current == null) return;
-        if (BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing)
+        if ((BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing) || AoEHUDManager.OperationTargeting)
         {
             isDragging = false;
             return;
@@ -390,6 +390,7 @@ public class SelectionManager : MonoBehaviour
     {
         if (Mouse.current == null) return;
         if (BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing) return;
+        if (AoEHUDManager.OperationTargeting) return;
 
         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
         {
