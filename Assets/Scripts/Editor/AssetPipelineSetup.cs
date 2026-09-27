@@ -151,6 +151,9 @@ public static class AssetPipelineSetup
         GetOrCreateMaterial("M_Quaternius_Temple_Age2",
             "Assets/Art/Source/QuaterniusRTS/Textures/Temple_SecondAge_Level1.png");
 
+        GetOrCreateMaterial("M_KayKit_Hexagons",
+            "Assets/Art/Source/KayKit/Buildings/hexagons_medieval.png");
+
         GetOrCreateMaterial("M_Quaternius_Gold",
             "Assets/Art/Source/QuaterniusRTS/Textures/Resource_Gold_1.png");
 
@@ -205,6 +208,8 @@ public static class AssetPipelineSetup
         BuildWrapperPrefabAutoFit("PF_BLD_SiegeWorkshop", "Assets/Art/Source/QuaterniusRTS/Storage_FirstAge_Level1.fbx", "M_Quaternius_Storage", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
         BuildWrapperPrefabAutoFit("PF_BLD_Academy", "Assets/Art/Source/QuaterniusRTS/Temple_FirstAge_Level1.fbx", "M_Quaternius_Temple", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
         BuildWrapperPrefabAutoFit("PF_BLD_Academy_Age2", "Assets/Art/Source/QuaterniusRTS/Temple_SecondAge_Level1.fbx", "M_Quaternius_Temple_Age2", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
+        // Unit-sized; Building.DestroyBuilding scales it to the destroyed footprint.
+        BuildWrapperPrefabAutoFit("PF_BLD_Rubble", "Assets/Art/Source/KayKit/Buildings/building_destroyed.fbx", "M_KayKit_Hexagons", BLD_PREFAB_DIR, RES_BLD_DIR, 1f);
 
         // F3 3.10: Stable has no dedicated horse/stable model in either pack (DECISIONS.md) — a
         // Highlands Hut (groom's quarters) ringed with a wood-fence paddock reads as a stable
