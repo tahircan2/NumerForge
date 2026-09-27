@@ -139,14 +139,6 @@ public class UnityLiveStateBridge : MonoBehaviour
             {
                 NetworkedActionRequest.Instance?.ExecuteHostAttackBuildingValidation(req.player_id, req.unit_id, req.target_id);
             }
-            else if (req.action_type == "DAMAGE_BUILDING")
-            {
-                NetworkedActionRequest.Instance?.ExecuteHostDamageBuildingValidation(req.player_id, req.target_id, req.op_param);
-            }
-            else if (req.action_type == "DAMAGE_UNIT")
-            {
-                NetworkedActionRequest.Instance?.ExecuteHostDamageUnitValidation(req.player_id, req.target_id, req.op_param);
-            }
             else if (req.action_type == "GATHER")
             {
                 NetworkedActionRequest.Instance?.ExecuteHostGatherValidation(req.player_id, req.unit_id, req.target_id);
