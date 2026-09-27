@@ -31,6 +31,8 @@ public class SelectionManager : MonoBehaviour
 
     private List<Unit> selectedUnits = new List<Unit>();
     public IReadOnlyList<Unit> SelectedUnits => selectedUnits;
+    /// <summary>Bumped on every selection change; group → group reuses the same list, so identity alone misses it.</summary>
+    public int SelectionVersion { get; private set; }
 
     public Building SelectedBuilding { get; private set; }
     public ResourceNode SelectedResourceNode { get; private set; }
@@ -772,6 +774,7 @@ public class SelectionManager : MonoBehaviour
 
     public void DeselectAll()
     {
+        SelectionVersion++;
         selectedUnits.Clear();
         SelectedBuilding = null;
         SelectedResourceNode = null;

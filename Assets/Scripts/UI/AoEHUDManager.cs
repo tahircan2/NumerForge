@@ -407,6 +407,7 @@ public class AoEHUDManager : MonoBehaviour
     }
 
     private object lastSelectedTarget = null;
+    private int lastSelectionVersion;
     private GameData.TechDef shownResearch;
 
     private void UpdateSelectionCard()
@@ -427,8 +428,10 @@ public class AoEHUDManager : MonoBehaviour
         else if (enemyUnit != null) currentTarget = enemyUnit;
         else if (obelisk != null) currentTarget = obelisk;
 
-        bool selectionChanged = (currentTarget != lastSelectedTarget);
+        int version = SelectionManager.Instance.SelectionVersion;
+        bool selectionChanged = currentTarget != lastSelectedTarget || version != lastSelectionVersion;
         lastSelectedTarget = currentTarget;
+        lastSelectionVersion = version;
 
         if (unitCount == 1)
         {
