@@ -38,7 +38,8 @@ public class UnityLiveStateBridge : MonoBehaviour
     private string cachedEnemiesP2 = "[]";
     private string cachedTechP1 = "{}";
     private string cachedTechP2 = "{}";
-    private string cachedWeather = "{}";
+    private string cachedWeatherP1 = "{}";
+    private string cachedWeatherP2 = "{}";
 
     private void Awake()
     {
@@ -333,7 +334,8 @@ public class UnityLiveStateBridge : MonoBehaviour
             }
 
             string path = request.Url.AbsolutePath.ToLowerInvariant();
-            string playerId = request.QueryString["player_id"] ?? "Player1";
+            // MCP tools send player=1|2; action/lobby callers send player_id=PlayerN.
+            string playerId = request.QueryString["player_id"] ?? (request.QueryString["player"] == "2" ? "Player2" : "Player1");
             bool isP2 = playerId.Equals("Player2", StringComparison.OrdinalIgnoreCase);
 
             string responseJson;
@@ -421,7 +423,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                     break;
 
                 case "/weather":
-                    responseJson = cachedWeather;
+                    responseJson = isP2 ? cachedWeatherP2 : cachedWeatherP1;
                     break;
 
                 default:
@@ -467,7 +469,8 @@ public class UnityLiveStateBridge : MonoBehaviour
         cachedEnemiesP2 = JsonUtility.ToJson(new VisibleEnemyListWrapper { visible_enemies = respP2.visible_enemies });
         cachedTechP2 = JsonUtility.ToJson(respP2.technologies);
 
-        cachedWeather = JsonUtility.ToJson(respP1.weather);
+        cachedWeatherP1 = JsonUtility.ToJson(respP1.weather);
+        cachedWeatherP2 = JsonUtility.ToJson(respP2.weather);
     }
 
     private LiveStateResponse BuildResponseDto(string playerId, AiSafeSnapshot snap)

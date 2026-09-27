@@ -238,19 +238,21 @@ def get_technology_status(session_id: str) -> dict:
 
 def get_weather_forecast(session_id: str) -> dict:
     """
-    Returns Contested Center weather state + 20s forecast.
+    Returns Contested Center weather state; next weather only for an Observatory owner.
     MVP: single zone only (Section 34).
     """
     start = time.time()
     try:
-        live_data = _fetch_from_bridge("weather")
+        player = _resolve_player(session_id)
+        live_data = _fetch_from_bridge(f"weather?player={player}")
         if live_data and isinstance(live_data, dict):
+            forecast = bool(live_data.get("forecast_available", False))
             result = {
                 "zone": live_data.get("zone", "contested_center"),
-                "current_weather": live_data.get("currentWeather", "Clear"),
-                "remaining_seconds": round(float(live_data.get("remainingSeconds", 30)), 1),
-                "next_weather": live_data.get("nextWeather", "Rain"),
-                "forecast_available": live_data.get("forecastAvailable", True),
+                "current_weather": live_data.get("current_weather", "Clear"),
+                "remaining_seconds": round(float(live_data.get("remaining_seconds", 30)), 1),
+                "next_weather": live_data.get("next_weather", "Unknown") if forecast else "Unknown",
+                "forecast_available": forecast,
                 "source": "live_unity_bridge"
             }
             _log(session_id, "get_weather_forecast", time.time() - start, "OK", 1)
@@ -260,8 +262,8 @@ def get_weather_forecast(session_id: str) -> dict:
             "zone": "contested_center",
             "current_weather": "Clear",
             "remaining_seconds": 30,
-            "next_weather": "Rain",
-            "forecast_available": True,
+            "next_weather": "Unknown",
+            "forecast_available": False,
             "source": "fallback_offline"
         }
         _log(session_id, "get_weather_forecast", time.time() - start, "FALLBACK", 1)
