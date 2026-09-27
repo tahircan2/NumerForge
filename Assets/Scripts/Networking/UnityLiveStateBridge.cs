@@ -131,6 +131,10 @@ public class UnityLiveStateBridge : MonoBehaviour
             {
                 NetworkedActionRequest.Instance?.ExecuteHostMoveValidation(req.player_id, req.unit_id, new Vector3(req.target_x, req.target_y, req.target_z));
             }
+            else if (req.action_type == "STOP" || req.action_type == "HOLD_GROUND")
+            {
+                NetworkedActionRequest.Instance?.ExecuteHostStopValidation(req.player_id, req.unit_id, req.action_type == "HOLD_GROUND" ? req.op_param != 0 : (bool?)null);
+            }
             else if (req.action_type == "ATTACK_UNIT")
             {
                 NetworkedActionRequest.Instance?.ExecuteHostAttackUnitValidation(req.player_id, req.unit_id, req.target_id);
