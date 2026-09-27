@@ -185,7 +185,7 @@ public class RTSCameraController : MonoBehaviour
         Vector3 move = Vector3.zero;
 
         // Keyboard input
-        if (Keyboard.current != null)
+        if (Keyboard.current != null && !SelectionManager.IsTypingInField)
         {
             if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) move.z += 1f;
             if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) move.z -= 1f;
@@ -215,6 +215,7 @@ public class RTSCameraController : MonoBehaviour
     private void HandleZoom()
     {
         if (Mouse.current == null) return;
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
 
         float scrollY = Mouse.current.scroll.ReadValue().y;
         if (Mathf.Abs(scrollY) > 0.01f)

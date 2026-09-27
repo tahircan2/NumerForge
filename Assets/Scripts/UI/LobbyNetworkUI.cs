@@ -120,9 +120,10 @@ public class LobbyNetworkUI : MonoBehaviour
         if (lobbyPanel == null || !lobbyPanel.activeInHierarchy) return;
 
         // Space / Return: Quick start game in singleplayer or when host is ready
-        if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return))
+        if ((Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return)) && !SelectionManager.IsTypingInField)
         {
-            if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority)
+            if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority
+                && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame)
             {
                 OnToggleReady();
             }

@@ -60,15 +60,28 @@ public class SelectionManager : MonoBehaviour
         }
     }
 
+    /// <summary>Plan 8.10: a focused text field owns the keyboard; world hotkeys and camera keys stay off.</summary>
+    public static bool IsTypingInField
+    {
+        get
+        {
+            var go = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            return go != null && go.TryGetComponent(out UnityEngine.UI.InputField field) && field.isFocused;
+        }
+    }
+
     private void Update()
     {
         if (selectedUnits.RemoveAll(u => u == null || u.IsDead) > 0) SelectionVersion++;
         if (SelectedEnemyUnit != null && IsHiddenEnemy(SelectedEnemyUnit)) SelectedEnemyUnit = null;
         if (SelectedBuilding != null && IsHiddenEnemy(SelectedBuilding)) SelectedBuilding = null;
         if (EscMenuUI.IsOpen) return;
-        HandleControlGroups();
-        HandleFormationHotkeys();
-        if (HandleAttackMove()) return;
+        if (!IsTypingInField)
+        {
+            HandleControlGroups();
+            HandleFormationHotkeys();
+            if (HandleAttackMove()) return;
+        }
         HandleSelectionInput();
         HandleCommandInput();
     }

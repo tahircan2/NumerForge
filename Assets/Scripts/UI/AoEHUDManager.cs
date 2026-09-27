@@ -140,7 +140,7 @@ public class AoEHUDManager : MonoBehaviour
     private void Update()
     {
         if (EscMenuUI.IsOpen) return;
-        HandleKeyboardShortcuts();
+        if (!SelectionManager.IsTypingInField) HandleKeyboardShortcuts();
         HandleOperationTargeting();
     }
 
