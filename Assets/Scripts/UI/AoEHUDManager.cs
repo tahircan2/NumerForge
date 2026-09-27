@@ -159,7 +159,6 @@ public class AoEHUDManager : MonoBehaviour
                     break;
                 }
             }
-            if (myTC == null && tcs.Length > 0) myTC = tcs[0];
 
             if (myTC != null)
             {
