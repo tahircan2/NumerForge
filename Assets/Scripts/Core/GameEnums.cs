@@ -49,14 +49,6 @@ public enum UnitState
     Attacking
 }
 
-public enum CounterType
-{
-    None,
-    Spear,
-    Ranged,
-    Cavalry
-}
-
 public enum FogState
 {
     Unexplored,

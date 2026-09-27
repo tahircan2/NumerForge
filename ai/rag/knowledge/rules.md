@@ -1,8 +1,8 @@
 # Game Rules — İki Masa Knowledge Base
 
-> Version: v1.2 | Source: CSE377_Iki_Masa_MASTER_v1_2.md
-> This file is part of the RAG knowledge base. Do NOT edit independently
-> from the master design doc. Single Source of Truth (Section 90).
+> Version: v1.3 | Source of numbers: units.json, buildings.json, technologies.json,
+> operations.json, game_constants.json (same folder). Unity (GameData) and the MCP server
+> read those files directly, so every number below must match them (Single Source of Truth, Section 90).
 
 ---
 
@@ -35,11 +35,19 @@ NumericAdept:
 | Food | Farmland tile | Unit production, technology, economy |
 | Wood | Forest tile | Buildings, basic military (Siege) |
 | Gold | Gold Mine tile | Advanced units, technology |
-| Number Essence | Observatory (passive) | Mathematical Operations only |
+| Number Essence | Observatory (passive), Arithmetic Obelisk (worker harvest) | Mathematical Operations only |
 
 Starting resources: Food 200, Wood 200, Gold 100, Number Essence 0.
 
-Worker carry capacity: Food 10, Wood 10, Gold 8 (per trip).
+Worker carry capacity: Food 10, Wood 10, Gold 8 (per trip). Wheelbarrow adds +5.
+Gathering: 2 units per tick, one tick per second.
+
+Number Essence:
+- Observatory: +2 every 5 seconds per Observatory (Essence Focus: x1.5 → +3).
+- Arithmetic Obelisk: +1 every 2 seconds per harvesting worker.
+- Storage cap: 200 (production above the cap is lost).
+
+Production queue: at most 5 units per building (cost and population are paid when queued).
 
 ---
 
@@ -73,16 +81,39 @@ Town Center (start)
   └── Worker (TC produces)
 ```
 
-**Stable and SiegeWorkshop cannot be built until Age II** (Section 13.8).
+**Stable and SiegeWorkshop cannot be built until Age II** (Section 13.8) and also need an Academy.
+
+---
+
+## AGES & TECHNOLOGIES (technologies.json)
+
+All research happens at the Academy (an Academy is a prerequisite of every entry).
+
+| Research | Age needed | Cost | Effect |
+|----------|-----------|------|--------|
+| Age II | Age I | 400F 200G | Pop cap 30; unlocks Cavalry, Siege, Stable, Siege Workshop, MULTIPLY, DIVIDE |
+| Age III | Age II | 800F 400G | Pop cap 40; unlocks POWER, DERIVATIVE |
+| Wheelbarrow | I | 75F 50W | Worker carry +5, Worker speed x1.1 |
+| Iron Spears | I (needs Barracks) | 100F 50G | Spearman damage +2 |
+| Composite Bow | I (needs Archery Range) | 100F 75G | Archer range +1.5 |
+| Essence Focus | II (needs Observatory) | 150G | Observatory essence x1.5 |
+| Forging | II | 150F 100G | All military units damage +1 |
+| Scale Armor | III | 200F 150G | All military units armor +1 |
+
+Effects apply to existing and newly trained units of the researching player.
 
 ---
 
 ## COMBAT RULES (Section 23–28)
 
 ### Basic Combat
-- Units attack when in range with attack cooldown between strikes
-- Damage formula: `EffectiveDamage = BaseDamage × ValueMultiplier(v)`
-- ValueMultiplier: `0.5 + 0.25 × value` (capped at v=10 → 3.0x)
+- Units attack when in range, waiting `attackCooldown` seconds between strikes
+- Damage vs units: `max(1, round(BaseDamage × Counter × ValueMultiplier(v) × Siege) − TargetArmor)`
+- Damage vs buildings: `max(1, round(BaseDamage × ValueMultiplier(v) × Siege) − BuildingArmor)`
+- Counter: 1.5 if the attacker counters the target, 0.75 if the target counters the attacker, else 1.0
+- Siege: x3.0 against buildings, x0.5 against units (1.0 for every other unit)
+- ValueMultiplier: `0.5 + 0.25 × value` (capped at v=10 → 3.0x). Workers have no Value and always use 1.0
+- Coefficients live in game_constants.json (`combat`)
 
 ### Value System (Section 27)
 - Every military unit has an integer Value ∈ [0, 10]
@@ -113,15 +144,18 @@ Value visibility: Enemy Value is hidden by default. Revealed by:
 
 ## MATHEMATICAL OPERATIONS (Section 29–31)
 
-| Operation | Effect | Target | Age |
-|-----------|--------|--------|-----|
-| ADD N | Value += N | Friendly | I |
-| SUBTRACT N | Value -= N (min 0) | Visible enemy | I |
-| MEASURE | Reveal enemy Value | Visible enemy | I |
-| MULTIPLY N | Value = min(10, Value × N) | Friendly | II |
-| DIVIDE N | Value = floor(Value / N) | Visible enemy | II |
-| POWER | Value = min(10, Value²) | Friendly | III |
-| DERIVATIVE | Value = 0 (derivative-inspired reset) | Visible enemy | III |
+| Operation | Effect | Target | Age | Essence | Cooldown | Range |
+|-----------|--------|--------|-----|---------|----------|-------|
+| ADD N | Value += N | Friendly | I | 10 | 8s | 4 |
+| SUBTRACT N | Value -= N (min 0) | Visible enemy | I | 15 | 10s | 5 |
+| MEASURE | Reveal enemy Value for 30s | Visible enemy | I | 5 | 6s | 6 |
+| MULTIPLY N | Value = min(10, Value × N) for 20s | Friendly | II | 25 | 20s | 4 |
+| DIVIDE N | Value = floor(Value / N) | Visible enemy | II | 25 | 20s | 5 |
+| POWER | Value = min(10, Value²) for 20s | Friendly | III | 40 | 30s | 4 |
+| DERIVATIVE | Value = 0 (derivative-inspired reset) | Visible enemy | III | 60 | 45s | 3 |
+
+Operations are cast by a Numeric Adept. Cooldown is per caster. MULTIPLY and POWER are
+temporary: after 20 seconds the previous Value returns.
 
 Parameter limits:
 - ADD/SUBTRACT: N ∈ {1, 2, 3}
@@ -131,7 +165,7 @@ Parameter limits:
 
 **All enemy-targeting operations require currently VISIBLE target.**
 
-Number Essence costs and cooldowns: see Section 8.3 of master doc.
+Essence costs, cooldowns, ranges and parameter limits: operations.json.
 
 ---
 

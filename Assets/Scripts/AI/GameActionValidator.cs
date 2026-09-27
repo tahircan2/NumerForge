@@ -90,147 +90,41 @@ public class GameActionValidator : MonoBehaviour
         "TRAIN_UNIT", "BUILD", "MOVE_GROUP", "RESEARCH", "CAST_OPERATION"
     };
 
-    // ── Allowed unit types whitelist ──────────────────────────────────────
-    private static readonly HashSet<string> AllowedUnitTypes = new HashSet<string>
-    {
-        "Worker", "Spearman", "Archer", "Cavalry", "Siege", "NumericAdept"
-    };
+    // Unit / building / technology / operation definitions all come from GameData (ai/rag/knowledge/*.json).
 
-    // ── Allowed building types whitelist ──────────────────────────────────
-    private static readonly HashSet<string> AllowedBuildingTypes = new HashSet<string>
-    {
-        "TownCenter", "Barracks", "ArcheryRange", "Stable", "SiegeWorkshop", "Observatory", "Academy"
-    };
-
-    // ── Allowed operation types whitelist ─────────────────────────────────
-    private static readonly HashSet<string> AllowedOperationTypes = new HashSet<string>
-    {
-        "ADD", "SUBTRACT", "MULTIPLY", "DIVIDE", "POWER", "DERIVATIVE", "MEASURE"
-    };
-
-    // ── Authoritative Cost & Definition Tables (Section 8.1 & 8.2) ────────
-    public struct UnitDefinition
-    {
-        public int food;
-        public int wood;
-        public int gold;
-        public int pop;
-        public string building;
-        public int requiredAge;
-
-        public UnitDefinition(int f, int w, int g, int p, string b, int age)
-        {
-            food = f; wood = w; gold = g; pop = p; building = b; requiredAge = age;
-        }
-    }
-
-    public struct BuildingDefinition
-    {
-        public int food;
-        public int wood;
-        public int gold;
-        public int requiredAge;
-
-        public BuildingDefinition(int f, int w, int g, int age)
-        {
-            food = f; wood = w; gold = g; requiredAge = age;
-        }
-    }
-
-    public static readonly Dictionary<string, UnitDefinition> UnitDefinitions = new Dictionary<string, UnitDefinition>
-    {
-        { "Worker",       new UnitDefinition(50, 0,   0,  1, "TownCenter",    1) },
-        { "Spearman",     new UnitDefinition(60, 0,   20, 1, "Barracks",      1) },
-        { "Archer",       new UnitDefinition(40, 0,   40, 1, "ArcheryRange",  1) },
-        { "Cavalry",      new UnitDefinition(70, 0,   50, 2, "Stable",        2) },
-        { "Siege",        new UnitDefinition(60, 100, 80, 3, "SiegeWorkshop", 2) },
-        { "NumericAdept", new UnitDefinition(50, 0,   60, 2, "Observatory",   1) }
-    };
-
-    public struct TechnologyDefinition
-    {
-        public int food;
-        public int wood;
-        public int gold;
-        public int requiredAge;
-
-        public TechnologyDefinition(int f, int w, int g, int age)
-        {
-            food = f; wood = w; gold = g; requiredAge = age;
-        }
-    }
-
-    public static readonly Dictionary<string, BuildingDefinition> BuildingDefinitions = new Dictionary<string, BuildingDefinition>
-    {
-        { "TownCenter",    new BuildingDefinition(0, 0,   0,   1) },
-        { "Barracks",      new BuildingDefinition(0, 150, 0,   1) },
-        { "ArcheryRange",  new BuildingDefinition(0, 150, 0,   1) },
-        { "Stable",        new BuildingDefinition(0, 180, 60,  2) },
-        { "SiegeWorkshop", new BuildingDefinition(0, 220, 100, 2) },
-        { "Observatory",   new BuildingDefinition(0, 120, 60,  1) },
-        { "Academy",       new BuildingDefinition(0, 150, 50,  1) }
-    };
-
-    public static readonly Dictionary<string, TechnologyDefinition> TechnologyDefinitions = new Dictionary<string, TechnologyDefinition>(StringComparer.OrdinalIgnoreCase)
-    {
-        { "Age_II",           new TechnologyDefinition(200, 0,   100, 1) },
-        { "Age2",             new TechnologyDefinition(200, 0,   100, 1) },
-        { "tech_age_2",       new TechnologyDefinition(200, 0,   100, 1) },
-        { "Age_III",          new TechnologyDefinition(500, 0,   300, 2) },
-        { "Age3",             new TechnologyDefinition(500, 0,   300, 2) },
-        { "tech_age_3",       new TechnologyDefinition(500, 0,   300, 2) },
-        { "Forging",          new TechnologyDefinition(100, 0,   50,  1) },
-        { "tech_forging",     new TechnologyDefinition(100, 0,   50,  1) },
-        { "ScaleArmor",       new TechnologyDefinition(100, 0,   75,  1) },
-        { "tech_scale_armor", new TechnologyDefinition(100, 0,   75,  1) },
-        { "Ballistics",       new TechnologyDefinition(0,   150, 100, 2) },
-        { "tech_ballistics",  new TechnologyDefinition(0,   150, 100, 2) },
-        { "Wheelbarrow",      new TechnologyDefinition(75,  50,  0,   1) },
-        { "tech_wheelbarrow", new TechnologyDefinition(75,  50,  0,   1) }
-    };
-
-    public static readonly Dictionary<string, int> OperationEssenceCosts = new Dictionary<string, int>
-    {
-        { "ADD", 10 },
-        { "SUBTRACT", 15 },
-        { "MULTIPLY", 25 },
-        { "DIVIDE", 25 },
-        { "POWER", 40 },
-        { "DERIVATIVE", 60 },
-        { "MEASURE", 5 }
-    };
-
-    /// <summary>
-    /// Helper to get current authoritative state from PlayerEconomy singleton or default fallback.
-    /// </summary>
+    /// <summary>Current authoritative state of a player, taken from PlayerEconomy.</summary>
     public static AuthoritativePlayerState GetCurrentAuthoritativeState(string playerId)
     {
-        if (PlayerEconomy.Instance != null)
-        {
-            var eco = PlayerEconomy.Instance.GetEconomy(playerId);
-            return new AuthoritativePlayerState
-            {
-                playerId = playerId,
-                food = eco.food,
-                wood = eco.wood,
-                gold = eco.gold,
-                currentPopulation = eco.currentPopulation,
-                populationCap = eco.maxPopulation,
-                currentAge = eco.currentAge,
-                numberEssence = eco.numberEssence
-            };
-        }
+        var eco = PlayerEconomy.Instance.GetEconomy(playerId);
         return new AuthoritativePlayerState
         {
             playerId = playerId,
-            food = 200,
-            wood = 200,
-            gold = 100,
-            currentPopulation = 0,
-            populationCap = 20,
-            currentAge = 1,
-            numberEssence = 100
+            food = eco.food,
+            wood = eco.wood,
+            gold = eco.gold,
+            currentPopulation = eco.currentPopulation,
+            populationCap = eco.maxPopulation,
+            currentAge = eco.currentAge,
+            numberEssence = eco.numberEssence,
+            researchedTechnologies = new List<string>(eco.researched)
         };
+    }
+
+    // Exact enum-name whitelist (Enum.TryParse would also accept numbers like "3").
+    private static bool TryParseExact<T>(string s, out T value) where T : struct
+    {
+        value = default;
+        return !string.IsNullOrEmpty(s) && Enum.IsDefined(typeof(T), s) && Enum.TryParse(s, out value);
+    }
+
+    private static bool CanAfford(AuthoritativePlayerState s, ResourceCost c, int times = 1) =>
+        s.food >= c.food * times && s.wood >= c.wood * times && s.gold >= c.gold * times;
+
+    private static void Spend(AuthoritativePlayerState s, ResourceCost c, int times = 1)
+    {
+        s.food -= c.food * times;
+        s.wood -= c.wood * times;
+        s.gold -= c.gold * times;
     }
 
     /// <summary>
@@ -342,57 +236,46 @@ public class GameActionValidator : MonoBehaviour
         if (!action.TryGetValue("unit_type", out object unitTypeObj) || unitTypeObj == null)
             return ValidationResult.Fail(RejectionReason.UnknownAction, "Missing unit_type");
         string unitType = unitTypeObj.ToString();
-        if (!AllowedUnitTypes.Contains(unitType))
+        if (!TryParseExact(unitType, out UnitType ut))
             return ValidationResult.Fail(RejectionReason.UnknownAction, $"Unknown unit_type: '{unitType}'");
 
-        // 2. count validation [1, 20]
+        // 2. count validation [1, 20] (action_plan.schema.json)
         if (!action.TryGetValue("count", out object countObj) || !int.TryParse(countObj.ToString(), out int count))
             return ValidationResult.Fail(RejectionReason.InvalidCount, "Missing or invalid count");
         if (count < 1 || count > 20)
             return ValidationResult.Fail(RejectionReason.InvalidCount, $"Count {count} out of range [1, 20]");
 
-        if (!UnitDefinitions.TryGetValue(unitType, out UnitDefinition def))
-            return ValidationResult.Fail(RejectionReason.UnknownAction, $"Unit definition not found: '{unitType}'");
+        var def = GameData.GetUnit(ut);
 
         // 3. Age / Technology gate check
-        if (state.currentAge < def.requiredAge)
-            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Unit '{unitType}' requires Age {def.requiredAge} (player is Age {state.currentAge})");
+        if (state.currentAge < def.minAge)
+            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Unit '{unitType}' requires Age {def.minAge} (player is Age {state.currentAge})");
 
-        // 4. Required Building check
-        Building[] existingBuildings = Object.FindObjectsByType<Building>();
-        if (existingBuildings != null && existingBuildings.Length > 0)
+        // 4. Required Building check + free production queue slots (a partially executed plan would break atomicity)
+        if (!TryParseExact(def.trainedAt, out BuildingType producer) || !PlayerEconomy.TeamHasBuilding(playerId, producer))
+            return ValidationResult.Fail(RejectionReason.RequiredBuildingMissing, $"Missing required building '{def.trainedAt}' for unit '{unitType}'");
+
+        int freeSlots = 0;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
-            bool hasBuilding = false;
-            foreach (var b in existingBuildings)
-            {
-                if (b.teamId == playerId && (b.buildingType.ToString() == def.building || b.name.Contains(def.building)))
-                {
-                    hasBuilding = true;
-                    break;
-                }
-            }
-            if (!hasBuilding)
-                return ValidationResult.Fail(RejectionReason.RequiredBuildingMissing, $"Missing required building '{def.building}' for unit '{unitType}'");
+            if (b != null && !b.IsDestroyed && b.teamId == playerId && b.buildingType == producer)
+                freeSlots += Mathf.Max(0, GameData.Constants.productionQueueLimit - b.QueueCount);
         }
+        if (count > freeSlots)
+            return ValidationResult.Fail(RejectionReason.InvalidCount, $"Only {freeSlots} free {producer} queue slot(s) for {count}x {unitType}");
 
         // 5. Population cap check
-        int totalPop = def.pop * count;
+        int totalPop = def.populationCost * count;
         if (state.currentPopulation + totalPop > state.populationCap)
             return ValidationResult.Fail(RejectionReason.PopulationCapExceeded, $"Pop cap exceeded: {state.currentPopulation} + {totalPop} > {state.populationCap}");
 
         // 6. Resources check
-        int totalFood = def.food * count;
-        int totalWood = def.wood * count;
-        int totalGold = def.gold * count;
-
-        if (state.food < totalFood || state.wood < totalWood || state.gold < totalGold)
+        if (!CanAfford(state, def.cost, count))
             return ValidationResult.Fail(RejectionReason.InsufficientResources,
-                $"Insufficient resources for {count}x {unitType}. Needed: ({totalFood}F, {totalWood}W, {totalGold}G), Have: ({state.food}F, {state.wood}W, {state.gold}G)");
+                $"Insufficient resources for {count}x {unitType}. Needed: {GameData.FormatCost(def.cost)} each, Have: ({state.food}F, {state.wood}W, {state.gold}G)");
 
         // Deduct from working state for atomic multi-action plans
-        state.food -= totalFood;
-        state.wood -= totalWood;
-        state.gold -= totalGold;
+        Spend(state, def.cost, count);
         state.currentPopulation += totalPop;
 
         return ValidationResult.Ok();
@@ -406,8 +289,12 @@ public class GameActionValidator : MonoBehaviour
         if (!action.TryGetValue("building_type", out object btypeObj) || btypeObj == null)
             return ValidationResult.Fail(RejectionReason.UnknownAction, "Missing building_type");
         string btype = btypeObj.ToString();
-        if (!AllowedBuildingTypes.Contains(btype))
+        if (!TryParseExact(btype, out BuildingType bt))
             return ValidationResult.Fail(RejectionReason.UnknownAction, $"Unknown building_type: '{btype}'");
+
+        var bDef = GameData.GetBuilding(bt);
+        if (bDef.isStartingBuilding)
+            return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"'{btype}' is a starting building and cannot be constructed");
 
         // 2. target_tile coordinates parse
         if (!action.TryGetValue("target_tile", out object tileObj) || tileObj == null)
@@ -433,8 +320,8 @@ public class GameActionValidator : MonoBehaviour
             }
         }
 
-        // 4. Building Footprint & Obstruction check (Section 118)
-        int footprintSize = (btype == "TownCenter") ? 3 : 2;
+        // 4. Building Footprint & Obstruction check (Section 118, footprint from buildings.json)
+        int footprintSize = bDef.footprintTiles;
         int halfFp = footprintSize / 2;
 
         for (int fx = tile.x - halfFp; fx <= tile.x + (footprintSize - 1 - halfFp); fx++)
@@ -459,22 +346,26 @@ public class GameActionValidator : MonoBehaviour
             }
         }
 
-        // 5. Age gating check
-        if (!BuildingDefinitions.TryGetValue(btype, out BuildingDefinition bDef))
-            return ValidationResult.Fail(RejectionReason.UnknownAction, $"Unknown building definition: '{btype}'");
+        // 5. Age gating & prerequisite buildings
+        if (state.currentAge < bDef.minAge)
+            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Building '{btype}' requires Age {bDef.minAge} (player is Age {state.currentAge})");
 
-        if (state.currentAge < bDef.requiredAge)
-            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Building '{btype}' requires Age {bDef.requiredAge} (player is Age {state.currentAge})");
+        if (bDef.prerequisites != null)
+        {
+            foreach (string p in bDef.prerequisites)
+            {
+                if (TryParseExact(p, out BuildingType req) && !PlayerEconomy.TeamHasBuilding(playerId, req))
+                    return ValidationResult.Fail(RejectionReason.RequiredBuildingMissing, $"Building '{btype}' requires a {p}");
+            }
+        }
 
         // 6. Resource check
-        if (state.food < bDef.food || state.wood < bDef.wood || state.gold < bDef.gold)
+        if (!CanAfford(state, bDef.cost))
             return ValidationResult.Fail(RejectionReason.InsufficientResources,
-                $"Insufficient resources for '{btype}'. Needed: ({bDef.wood}W, {bDef.gold}G), Have: ({state.wood}W, {state.gold}G)");
+                $"Insufficient resources for '{btype}'. Needed: {GameData.FormatCost(bDef.cost)}, Have: ({state.food}F, {state.wood}W, {state.gold}G)");
 
         // Deduct from working state
-        state.food -= bDef.food;
-        state.wood -= bDef.wood;
-        state.gold -= bDef.gold;
+        Spend(state, bDef.cost);
 
         return ValidationResult.Ok();
     }
@@ -582,45 +473,45 @@ public class GameActionValidator : MonoBehaviour
         if (string.IsNullOrWhiteSpace(techId))
             return ValidationResult.Fail(RejectionReason.TechnologyLocked, "technology_id cannot be blank");
 
-        // 1. Definition check
-        if (!TechnologyDefinitions.TryGetValue(techId, out TechnologyDefinition tDef))
-        {
+        // 1. Definition check (key, id, name or alias from technologies.json)
+        var tDef = GameData.FindTechnology(techId);
+        if (tDef == null)
             return ValidationResult.Fail(RejectionReason.UnknownAction, $"Unknown technology: '{techId}'");
-        }
+
+        state.researchedTechnologies ??= new List<string>();
 
         // 2. Already researched check
-        if (state.researchedTechnologies != null && state.researchedTechnologies.Contains(techId))
-            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Technology '{techId}' is already researched");
+        if (state.researchedTechnologies.Contains(tDef.key) || (tDef.IsAge && state.currentAge >= tDef.age))
+            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Technology '{tDef.key}' is already researched");
 
-        if (PlayerEconomy.Instance != null)
+        // 3. Age check: an age needs the previous age, a technology needs its age
+        int neededAge = tDef.IsAge ? tDef.age - 1 : tDef.age;
+        if (tDef.IsAge ? state.currentAge != neededAge : state.currentAge < neededAge)
+            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"'{tDef.key}' requires Age {neededAge} (player is Age {state.currentAge})");
+
+        // 4. Prerequisites: owned buildings or researched technologies
+        if (tDef.prerequisites != null)
         {
-            var eco = PlayerEconomy.Instance.GetEconomy(playerId);
-            bool alreadyDone = false;
-            if ((techId.StartsWith("Age_II") || techId.StartsWith("tech_age_2") || techId == "Age2") && eco.currentAge >= 2) alreadyDone = true;
-            else if ((techId.StartsWith("Age_III") || techId.StartsWith("tech_age_3") || techId == "Age3") && eco.currentAge >= 3) alreadyDone = true;
-            else if (techId.Contains("forging", System.StringComparison.OrdinalIgnoreCase) && eco.hasForging) alreadyDone = true;
-            else if (techId.Contains("armor", System.StringComparison.OrdinalIgnoreCase) && eco.hasScaleArmor) alreadyDone = true;
-            else if (techId.Contains("ballistics", System.StringComparison.OrdinalIgnoreCase) && eco.hasBallistics) alreadyDone = true;
-            else if (techId.Contains("wheelbarrow", System.StringComparison.OrdinalIgnoreCase) && eco.hasWheelbarrow) alreadyDone = true;
-
-            if (alreadyDone)
-                return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Technology '{techId}' is already researched");
+            foreach (string p in tDef.prerequisites)
+            {
+                bool met = TryParseExact(p, out BuildingType req) ? PlayerEconomy.TeamHasBuilding(playerId, req) : state.researchedTechnologies.Contains(p);
+                if (!met)
+                    return ValidationResult.Fail(RejectionReason.RequiredBuildingMissing, $"'{tDef.key}' requires {p}");
+            }
         }
 
-        // 3. Age prerequisite check
-        if (state.currentAge < tDef.requiredAge)
-            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Technology '{techId}' requires Age {tDef.requiredAge} (player is Age {state.currentAge})");
-
-        // 4. Resource check
-        if (state.food < tDef.food || state.wood < tDef.wood || state.gold < tDef.gold)
+        // 5. Resource check
+        if (!CanAfford(state, tDef.cost))
             return ValidationResult.Fail(RejectionReason.InsufficientResources,
-                $"Insufficient resources to research '{techId}'. Needed: ({tDef.food}F, {tDef.wood}W, {tDef.gold}G), Have: ({state.food}F, {state.wood}W, {state.gold}G)");
+                $"Insufficient resources to research '{tDef.key}'. Needed: {GameData.FormatCost(tDef.cost)}, Have: ({state.food}F, {state.wood}W, {state.gold}G)");
 
-        state.food -= tDef.food;
-        state.wood -= tDef.wood;
-        state.gold -= tDef.gold;
-        state.researchedTechnologies ??= new List<string>();
-        state.researchedTechnologies.Add(techId);
+        Spend(state, tDef.cost);
+        state.researchedTechnologies.Add(tDef.key);
+        if (tDef.IsAge)
+        {
+            state.currentAge = tDef.age;
+            state.populationCap = Mathf.Max(state.populationCap, tDef.populationCap);
+        }
 
         return ValidationResult.Ok();
     }
@@ -634,68 +525,57 @@ public class GameActionValidator : MonoBehaviour
             return ValidationResult.Fail(RejectionReason.UnknownAction, "Missing operation_type");
 
         string opType = opTypeObj.ToString();
-        if (!AllowedOperationTypes.Contains(opType))
+        var opDef = GameData.GetOperation(opType);
+        if (opDef == null || opDef.name != opType)
             return ValidationResult.Fail(RejectionReason.UnknownAction, $"Unknown operation_type: '{opType}'");
 
-        // 2. Cooldown check
+        // 2. Age & cooldown check
+        if (state.currentAge < opDef.age)
+            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Operation '{opType}' requires Age {opDef.age} (player is Age {state.currentAge})");
+
         if (action.TryGetValue("on_cooldown", out object cdObj) && cdObj is bool isCd && isCd)
             return ValidationResult.Fail(RejectionReason.CooldownActive, $"Operation '{opType}' is currently on cooldown");
 
-        // 3. Target unit & fog of war visibility check
-        if (action.TryGetValue("target_unit_id", out object targetObj) && targetObj != null && !string.IsNullOrEmpty(targetObj.ToString()))
+        // 3. Target unit: exists, alive, correct side (operations.json "target"), visible if enemy
+        if (!action.TryGetValue("target_unit_id", out object targetObj) || targetObj == null || string.IsNullOrEmpty(targetObj.ToString()))
+            return ValidationResult.Fail(RejectionReason.TargetNotFound, $"Operation '{opType}' needs a target_unit_id");
+
+        string targetId = targetObj.ToString();
+        Unit targetUnit = null;
+        foreach (var u in Object.FindObjectsByType<Unit>())
         {
-            string targetId = targetObj.ToString();
-            Unit[] allUnits = Object.FindObjectsByType<Unit>();
-            Unit targetUnit = null;
-            if (allUnits != null)
+            if (u != null && (u.unitId == targetId || u.name == targetId))
             {
-                foreach (var u in allUnits)
-                {
-                    if (u != null && (u.unitId == targetId || u.name == targetId))
-                    {
-                        targetUnit = u;
-                        break;
-                    }
-                }
-            }
-
-            if (targetUnit == null)
-                return ValidationResult.Fail(RejectionReason.TargetNotFound, $"Target unit '{targetId}' not found");
-
-            if (targetUnit.IsDead)
-                return ValidationResult.Fail(RejectionReason.StalePlan, $"Target unit '{targetId}' is already dead (stale target)");
-
-            // If target is an enemy, it MUST be visible to playerId in fog of war
-            if (targetUnit.teamId != playerId)
-            {
-                bool isVisible = VisibilityService.IsEnemyVisible(playerId, targetUnit.transform.position);
-                if (!isVisible)
-                    return ValidationResult.Fail(RejectionReason.TargetNotVisible, $"Enemy target unit '{targetId}' is hidden in fog of war");
+                targetUnit = u;
+                break;
             }
         }
 
-        // 4. Parameter range check
-        if (action.TryGetValue("operation_value", out object valObj) && valObj != null && int.TryParse(valObj.ToString(), out int opVal))
-        {
-            if (opType == "ADD" || opType == "SUBTRACT")
-            {
-                if (opVal < 1 || opVal > 3)
-                    return ValidationResult.Fail(RejectionReason.InvalidOperationParam, $"Operation {opType} parameter {opVal} out of range [1, 3]");
-            }
-            else if (opType == "MULTIPLY" || opType == "DIVIDE")
-            {
-                if (opVal < 2 || opVal > 3)
-                    return ValidationResult.Fail(RejectionReason.InvalidOperationParam, $"Operation {opType} parameter {opVal} must be 2 or 3");
-            }
-            else if (opType == "POWER")
-            {
-                if (opVal != 2)
-                    return ValidationResult.Fail(RejectionReason.InvalidOperationParam, $"Operation POWER parameter {opVal} must be 2");
-            }
-        }
+        if (targetUnit == null)
+            return ValidationResult.Fail(RejectionReason.TargetNotFound, $"Target unit '{targetId}' not found");
+
+        if (targetUnit.IsDead)
+            return ValidationResult.Fail(RejectionReason.StalePlan, $"Target unit '{targetId}' is already dead (stale target)");
+
+        bool isEnemy = targetUnit.teamId != playerId;
+        if (isEnemy != (opDef.target == "enemy"))
+            return ValidationResult.Fail(RejectionReason.TargetNotOwned, $"Operation '{opType}' must target a {opDef.target} unit");
+
+        if (isEnemy && !VisibilityService.IsEnemyVisible(playerId, targetUnit.transform.position))
+            return ValidationResult.Fail(RejectionReason.TargetNotVisible, $"Enemy target unit '{targetId}' is hidden in fog of war");
+
+        // 4. Parameter range check (operations.json paramMin..paramMax; 0..0 = no parameter)
+        int opVal = 0;
+        if (action.TryGetValue("operation_value", out object valObj) && valObj != null && !int.TryParse(valObj.ToString(), out opVal))
+            return ValidationResult.Fail(RejectionReason.InvalidOperationParam, $"Operation {opType} parameter '{valObj}' is not an integer");
+
+        bool paramOk = opDef.paramMax == 0 ? opVal == 0 : (opVal >= opDef.paramMin && opVal <= opDef.paramMax);
+        if (!paramOk)
+            return ValidationResult.Fail(RejectionReason.InvalidOperationParam,
+                opDef.paramMax == 0 ? $"Operation {opType} takes no parameter" : $"Operation {opType} parameter {opVal} out of range [{opDef.paramMin}, {opDef.paramMax}]");
 
         // 5. Essence cost check
-        int essenceCost = OperationEssenceCosts.TryGetValue(opType, out int cost) ? cost : 20;
+        int essenceCost = opDef.essenceCost;
         if (state.numberEssence < essenceCost)
             return ValidationResult.Fail(RejectionReason.InsufficientResources, $"Insufficient essence ({state.numberEssence} < {essenceCost}) for {opType}");
 
@@ -785,9 +665,9 @@ public class AuthoritativePlayerState
     public int wood;
     public int food;
     public int gold;
-    public int numberEssence = 100;
+    public int numberEssence;
     public int currentPopulation;
-    public int populationCap = 20;
+    public int populationCap;
     public int currentAge = 1;
     public List<string> researchedTechnologies = new List<string>();
 

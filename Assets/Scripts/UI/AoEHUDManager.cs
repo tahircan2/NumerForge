@@ -49,224 +49,66 @@ public class AoEHUDManager : MonoBehaviour
     public Transform commandGridContainer;
     private readonly List<GameObject> commandButtons = new List<GameObject>();
 
-    [Header("References")]
-    public TownCenter activeTownCenter;
-    public Barracks activeBarracks;
-    private ArcheryRange activeArcheryRange;
-    private Stable activeStable;
-    private SiegeWorkshop activeSiegeWorkshop;
-    private Observatory activeObservatory;
-    private Academy activeAcademy;
+    private string LocalTeam => (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
+    private static bool IsNetworkClient => RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority;
 
-    private void RebuildCommandsForAcademy()
+    /// <summary>
+    /// Command panel for any own building, generated from GameData: a train button for the produced unit
+    /// (buildings.json "produces") and, at the Academy, the next age plus unresearched technologies (technologies.json).
+    /// </summary>
+    private void RebuildCommandsForBuilding(Building b)
     {
         ClearCommandGrid();
         if (commandGridContainer == null) return;
-        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
 
-        CreateGridButton("Forging (+2 ATK)\n(100F, 50G)", "⚔️", () =>
+        UnitType? produced = b.ProducedUnit;
+        if (produced.HasValue)
         {
-            if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.GetEconomy(localTeam).hasForging)
+            UnitType type = produced.Value;
+            var d = GameData.GetUnit(type);
+            CreateGridButton($"Train {type}\n({GameData.FormatCost(d.cost)}, {d.populationCost}P)", "⚔️", () =>
             {
-                if (unitStatusText != null) unitStatusText.text = "ℹ️ Forging is already researched!";
-                return;
-            }
-
-            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                NetworkedActionRequest.Instance?.RequestResearchAuthoritative(localTeam, "Forging");
-                if (unitStatusText != null) unitStatusText.text = "⚔️ Requested Forging research (Host validating)...";
-                return;
-            }
-
-            if (activeAcademy == null) activeAcademy = FindAnyObjectByType<Academy>();
-            if (activeAcademy != null)
-            {
-                bool ok = activeAcademy.ResearchForging();
-                if (unitStatusText != null)
+                if (IsNetworkClient)
                 {
-                    unitStatusText.text = ok ? "⚔️ Researched Forging! All military units +2 ATK!" : "❌ Cannot afford Forging (100F, 50G)!";
+                    NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(LocalTeam, b.buildingType);
+                    ShowStatusMessage($"Training {type} (request sent to host)...");
+                    return;
                 }
-                UpdateResourceRibbon();
-            }
-        });
+                bool ok = b.CanTrain(type, out string reason) && b.TrainUnit(type);
+                ShowStatusMessage(ok ? $"Training {type} ({d.trainTime / GameData.DevProductionSpeed:F0}s)..." : $"❌ Cannot train {type}: {reason}");
+            });
+        }
 
-        CreateGridButton("Scale Armor (+2 Arm)\n(100F, 75G)", "🛡️", () =>
+        if (b.buildingType == BuildingType.Academy)
         {
-            if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.GetEconomy(localTeam).hasScaleArmor)
+            var eco = PlayerEconomy.Instance.GetEconomy(LocalTeam);
+            foreach (var tech in GameData.Technologies)
             {
-                if (unitStatusText != null) unitStatusText.text = "ℹ️ Scale Armor is already researched!";
-                return;
+                // Next age only, plus technologies not researched yet.
+                if (tech.IsAge ? tech.age != eco.currentAge + 1 : eco.HasResearched(tech.key)) continue;
+                var t = tech;
+                string lockTag = (!t.IsAge && eco.currentAge < t.age) ? $" [Age {t.age}]" : "";
+                CreateGridButton($"{t.key}{lockTag}\n({GameData.FormatCost(t.cost)})", t.IsAge ? "🏛️" : "🔬", () => ResearchFromHud(t));
             }
+        }
 
-            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                NetworkedActionRequest.Instance?.RequestResearchAuthoritative(localTeam, "ScaleArmor");
-                if (unitStatusText != null) unitStatusText.text = "🛡️ Requested Scale Armor research (Host validating)...";
-                return;
-            }
-
-            if (activeAcademy == null) activeAcademy = FindAnyObjectByType<Academy>();
-            if (activeAcademy != null)
-            {
-                bool ok = activeAcademy.ResearchScaleArmor();
-                if (unitStatusText != null)
-                {
-                    unitStatusText.text = ok ? "🛡️ Researched Scale Armor! All military units +2 Armor!" : "❌ Cannot afford Scale Armor (100F, 75G)!";
-                }
-                UpdateResourceRibbon();
-            }
-        });
-
-        CreateGridButton("Ballistics (+1.5m Rng)\n(150W, 100G)", "🎯", () =>
+        if (b is Observatory obs)
         {
-            if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.GetEconomy(localTeam).hasBallistics)
-            {
-                if (unitStatusText != null) unitStatusText.text = "ℹ️ Ballistics is already researched!";
-                return;
-            }
-
-            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                NetworkedActionRequest.Instance?.RequestResearchAuthoritative(localTeam, "Ballistics");
-                if (unitStatusText != null) unitStatusText.text = "🎯 Requested Ballistics research (Host validating)...";
-                return;
-            }
-
-            if (activeAcademy == null) activeAcademy = FindAnyObjectByType<Academy>();
-            if (activeAcademy != null)
-            {
-                bool ok = activeAcademy.ResearchBallistics();
-                if (unitStatusText != null)
-                {
-                    unitStatusText.text = ok ? "🎯 Researched Ballistics! Ranged units +1.5m Range!" : "❌ Cannot afford Ballistics (150W, 100G)!";
-                }
-                UpdateResourceRibbon();
-            }
-        });
-
-        CreateGridButton("Wheelbarrow (+20% Spd)\n(75F, 50W)", "🛒", () =>
-        {
-            if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.GetEconomy(localTeam).hasWheelbarrow)
-            {
-                if (unitStatusText != null) unitStatusText.text = "ℹ️ Wheelbarrow is already researched!";
-                return;
-            }
-
-            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                NetworkedActionRequest.Instance?.RequestResearchAuthoritative(localTeam, "Wheelbarrow");
-                if (unitStatusText != null) unitStatusText.text = "🛒 Requested Wheelbarrow research (Host validating)...";
-                return;
-            }
-
-            if (activeAcademy == null) activeAcademy = FindAnyObjectByType<Academy>();
-            if (activeAcademy != null)
-            {
-                bool ok = activeAcademy.ResearchWheelbarrow();
-                if (unitStatusText != null)
-                {
-                    unitStatusText.text = ok ? "🛒 Researched Wheelbarrow! Workers +20% Speed & 15 Capacity!" : "❌ Cannot afford Wheelbarrow (75F, 50W)!";
-                }
-                UpdateResourceRibbon();
-            }
-        });
+            CreateGridButton("Forecast\nTelemetry", "🔭", () => ShowStatusMessage($"🔭 {obs.GetWeatherForecastText()}"));
+        }
     }
 
-    private void RebuildCommandsForStable()
+    private void ResearchFromHud(GameData.TechDef tech)
     {
-        ClearCommandGrid();
-        if (commandGridContainer == null) return;
-        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
-
-        CreateGridButton("Train Cavalry\n(70F, 50G, 2P)", "🐎", () =>
+        if (IsNetworkClient)
         {
-            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(localTeam, BuildingType.Stable);
-                if (unitStatusText != null) unitStatusText.text = "🐎 Training Cavalry (Authoritative request sent)...";
-                return;
-            }
-
-            if (activeStable == null) activeStable = FindAnyObjectByType<Stable>();
-            if (activeStable != null)
-            {
-                bool trained = activeStable.TrainCavalry();
-                if (unitStatusText != null)
-                {
-                    unitStatusText.text = trained ? "🐎 Training Feudal Knight Cavalry (2 Pop)..." : "❌ Cannot train Cavalry (Needs 70F, 50G & 2 Pop)!";
-                }
-                Debug.Log($"[AoE HUD] Train Cavalry: {(trained ? "Success" : "Failed")}");
-                UpdateResourceRibbon();
-            }
-        });
-    }
-
-    private void RebuildCommandsForSiegeWorkshop()
-    {
-        ClearCommandGrid();
-        if (commandGridContainer == null) return;
-        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
-
-        CreateGridButton("Train Siege Ram\n(60F, 100W, 80G, 3P)", "🏰", () =>
-        {
-            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(localTeam, BuildingType.SiegeWorkshop);
-                if (unitStatusText != null) unitStatusText.text = "🏰 Training Siege Ram (Authoritative request sent)...";
-                return;
-            }
-
-            if (activeSiegeWorkshop == null) activeSiegeWorkshop = FindAnyObjectByType<SiegeWorkshop>();
-            if (activeSiegeWorkshop != null)
-            {
-                bool trained = activeSiegeWorkshop.TrainSiegeEngine();
-                if (unitStatusText != null)
-                {
-                    unitStatusText.text = trained ? "🏰 Training Battering Ram (3 Pop, 3x vs Buildings)..." : "❌ Cannot train Siege Engine (Needs 60F, 100W, 80G & 3 Pop)!";
-                }
-                Debug.Log($"[AoE HUD] Train Siege Engine: {(trained ? "Success" : "Failed")}");
-                UpdateResourceRibbon();
-            }
-        });
-    }
-
-    private void RebuildCommandsForObservatory()
-    {
-        ClearCommandGrid();
-        if (commandGridContainer == null) return;
-        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
-
-        CreateGridButton("Train Adept\n(50F, 60G, 2P)", "✨", () =>
-        {
-            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(localTeam, BuildingType.Observatory);
-                if (unitStatusText != null) unitStatusText.text = "✨ Training Numeric Adept (Authoritative request sent)...";
-                return;
-            }
-
-            if (activeObservatory == null) activeObservatory = FindAnyObjectByType<Observatory>();
-            if (activeObservatory != null)
-            {
-                bool trained = activeObservatory.TrainNumericAdept();
-                if (unitStatusText != null)
-                {
-                    unitStatusText.text = trained ? "✨ Training Numeric Adept (2 Pop, Arithmetic caster)..." : "❌ Cannot train Numeric Adept (Needs 50F, 60G & 2 Pop)!";
-                }
-                Debug.Log($"[AoE HUD] Train Numeric Adept: {(trained ? "Success" : "Failed")}");
-                UpdateResourceRibbon();
-            }
-        });
-
-        CreateGridButton("Forecast\nTelemetry", "🔭", () =>
-        {
-            if (activeObservatory == null) activeObservatory = FindAnyObjectByType<Observatory>();
-            if (activeObservatory != null && unitStatusText != null)
-            {
-                unitStatusText.text = $"🔭 {activeObservatory.GetWeatherForecastText()}";
-            }
-        });
+            NetworkedActionRequest.Instance?.RequestResearchAuthoritative(LocalTeam, tech.key);
+            ShowStatusMessage($"Researching {tech.name} (request sent to host)...");
+            return;
+        }
+        bool ok = PlayerEconomy.Instance.CanResearch(tech.key, LocalTeam, out string reason) && PlayerEconomy.Instance.Research(tech.key, LocalTeam);
+        ShowStatusMessage(ok ? $"✅ Researched {tech.name}!" : $"❌ {reason}");
+        lastSelectedTarget = null; // rebuild the panel next frame so finished research disappears
     }
 
     private void Awake()
@@ -413,22 +255,18 @@ public class AoEHUDManager : MonoBehaviour
 
     public void UpdateResourceRibbon()
     {
-        if (PlayerEconomy.Instance == null) return;
+        var eco = PlayerEconomy.Instance.GetEconomy(LocalTeam);
 
-        if (foodText != null) foodText.text = $"Food: {PlayerEconomy.Instance.food}";
-        if (woodText != null) woodText.text = $"Wood: {PlayerEconomy.Instance.wood}";
-        if (goldText != null) goldText.text = $"Gold: {PlayerEconomy.Instance.gold}";
-        if (essenceText != null) essenceText.text = $"Essence: {PlayerEconomy.Instance.numberEssence}";
-        if (popText != null) popText.text = $"Pop: {PlayerEconomy.Instance.currentPopulation}/{PlayerEconomy.Instance.maxPopulation}";
+        if (foodText != null) foodText.text = $"Food: {eco.food}";
+        if (woodText != null) woodText.text = $"Wood: {eco.wood}";
+        if (goldText != null) goldText.text = $"Gold: {eco.gold}";
+        if (essenceText != null) essenceText.text = $"Essence: {eco.numberEssence}/{GameData.Constants.essenceStorageCap}";
+        if (popText != null) popText.text = $"Pop: {eco.currentPopulation}/{eco.maxPopulation}";
         if (ageText != null)
         {
-            ageText.text = PlayerEconomy.Instance.currentAge switch
-            {
-                1 => "Age I (Ancient)",
-                2 => "Age II (Feudal)",
-                3 => "Age III (Imperial)",
-                _ => $"Age {PlayerEconomy.Instance.currentAge}"
-            };
+            ageText.text = $"Age {eco.currentAge}";
+            foreach (var t in GameData.Technologies)
+                if (t.IsAge && t.age == eco.currentAge) ageText.text = t.name;
         }
         if (weatherText != null)
         {
@@ -523,7 +361,7 @@ public class AoEHUDManager : MonoBehaviour
         UpdateHealthBar(1000, 1000);
 
         if (combatStatsText != null) combatStatsText.text = "Contested Relic Structure";
-        if (arithmeticValueText != null) arithmeticValueText.text = "Essence Rate: +10 / Harvest";
+        if (arithmeticValueText != null) arithmeticValueText.text = $"Essence: +{GameData.Constants.obeliskEssenceAmount} per worker every {GameData.Constants.obeliskEssenceIntervalSeconds:0.#}s";
 
         if (unitStatusText != null) unitStatusText.text = "Select workers and right-click the Obelisk to harvest";
         if (selectionChanged) ClearCommandGrid();
@@ -548,12 +386,12 @@ public class AoEHUDManager : MonoBehaviour
             if (u is WorkerUnit worker)
             {
                 arithmeticValueText.text = (worker.carriedAmount > 0) 
-                    ? $"🎒 Backpack: {worker.carriedAmount}/{worker.carryCapacity} {worker.carriedResourceType} (Harvester)" 
-                    : $"🎒 Backpack: Empty (0/{worker.carryCapacity})";
+                    ? $"🎒 Backpack: {worker.carriedAmount}/{worker.CarryCapacity} {worker.carriedResourceType} (Harvester)" 
+                    : "🎒 Backpack: Empty";
             }
             else
             {
-                float valMult = CombatSystem.GetValueMultiplier(u.unitValue);
+                float valMult = GameData.ValueMultiplier(u.unitValue);
                 arithmeticValueText.text = $"📐 VALUE: [V: {u.unitValue}]   |   Multiplier: {valMult:F2}x Combat Power";
             }
         }
@@ -646,48 +484,9 @@ public class AoEHUDManager : MonoBehaviour
 
         if (selectionChanged)
         {
-            string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
-            if (b.teamId == localTeam)
+            if (b.teamId == LocalTeam)
             {
-                if (b is TownCenter tc)
-                {
-                    activeTownCenter = tc;
-                    RebuildCommandsForTownCenter();
-                }
-                else if (b is Barracks bk)
-                {
-                    activeBarracks = bk;
-                    RebuildCommandsForBarracks();
-                }
-                else if (b is ArcheryRange ar)
-                {
-                    activeArcheryRange = ar;
-                    RebuildCommandsForArcheryRange();
-                }
-                else if (b is Stable st)
-                {
-                    activeStable = st;
-                    RebuildCommandsForStable();
-                }
-                else if (b is SiegeWorkshop sw)
-                {
-                    activeSiegeWorkshop = sw;
-                    RebuildCommandsForSiegeWorkshop();
-                }
-                else if (b is Observatory obs)
-                {
-                    activeObservatory = obs;
-                    RebuildCommandsForObservatory();
-                }
-                else if (b is Academy ac)
-                {
-                    activeAcademy = ac;
-                    RebuildCommandsForAcademy();
-                }
-                else
-                {
-                    ClearCommandGrid();
-                }
+                RebuildCommandsForBuilding(b);
             }
             else
             {
@@ -731,7 +530,7 @@ public class AoEHUDManager : MonoBehaviour
         bool isRevealed = e.isValueRevealed;
         if (isRevealed)
         {
-            float eValMult = CombatSystem.GetValueMultiplier(e.unitValue);
+            float eValMult = GameData.ValueMultiplier(e.unitValue);
             if (arithmeticValueText != null) arithmeticValueText.text = $"📐 ENEMY VALUE: [V: {e.unitValue}]   |   Multiplier: {eValMult:F2}x";
         }
         else
@@ -804,167 +603,6 @@ public class AoEHUDManager : MonoBehaviour
             if (btn != null) Destroy(btn);
         }
         commandButtons.Clear();
-    }
-
-    private void RebuildCommandsForTownCenter()
-    {
-        ClearCommandGrid();
-        if (commandGridContainer == null) return;
-        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
-
-        CreateGridButton("Train Worker\n(50 Food)", "⚒️", () =>
-        {
-            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(localTeam, BuildingType.TownCenter);
-                if (unitStatusText != null) unitStatusText.text = "⚒️ Training Worker (Authoritative request sent)...";
-                return;
-            }
-
-            TownCenter tcToUse = activeTownCenter;
-            if (tcToUse == null || tcToUse.teamId != localTeam)
-            {
-                TownCenter[] tcs = FindObjectsByType<TownCenter>();
-                foreach (var t in tcs)
-                {
-                    if (t != null && t.teamId == localTeam)
-                    {
-                        tcToUse = t;
-                        break;
-                    }
-                }
-            }
-
-            if (tcToUse != null)
-            {
-                bool trained = tcToUse.TrainWorker();
-                if (unitStatusText != null)
-                {
-                    unitStatusText.text = trained ? "⚒️ Training Worker in Town Center..." : "❌ Insufficient Food (Needs 50 Food)";
-                }
-                Debug.Log($"[AoE HUD] Train Worker on {tcToUse.teamId} TC: {(trained ? "Success" : "Insufficient Resources")}");
-                UpdateResourceRibbon();
-            }
-        });
-
-        int curAge = (PlayerEconomy.Instance != null) ? PlayerEconomy.Instance.GetEconomy(localTeam).currentAge : 1;
-
-        if (curAge < 2)
-        {
-            CreateGridButton("Age II Feudal\n(200F, 100G)", "🏛️", () =>
-            {
-                if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-                {
-                    NetworkedActionRequest.Instance?.RequestResearchAuthoritative(localTeam, "Age_II");
-                    if (unitStatusText != null) unitStatusText.text = "🏛️ Advancing to Age II (Host validating)...";
-                    return;
-                }
-
-                if (PlayerEconomy.Instance != null)
-                {
-                    if (!PlayerEconomy.Instance.CanAfford(new ResourceCost(200, 0, 100), 0, localTeam))
-                    {
-                        if (unitStatusText != null) unitStatusText.text = $"❌ Insufficient Resources for Age II (Needs 200 Food, 100 Gold!)";
-                        return;
-                    }
-
-                    bool upgraded = PlayerEconomy.Instance.UpgradeToAge2(localTeam);
-                    if (unitStatusText != null)
-                    {
-                        unitStatusText.text = upgraded ? "🏛️ Advanced to AGE II: FEUDAL! Pop Cap: 30, New tech unlocked!" : "❌ Insufficient Resources for Age II";
-                    }
-                    UpdateResourceRibbon();
-                    RebuildCommandsForTownCenter();
-                }
-            });
-        }
-        else if (curAge == 2)
-        {
-            CreateGridButton("Age III Imperial\n(500F, 300G)", "👑", () =>
-            {
-                if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-                {
-                    NetworkedActionRequest.Instance?.RequestResearchAuthoritative(localTeam, "Age_III");
-                    if (unitStatusText != null) unitStatusText.text = "👑 Advancing to Age III (Host validating)...";
-                    return;
-                }
-
-                if (PlayerEconomy.Instance != null)
-                {
-                    if (!PlayerEconomy.Instance.CanAfford(new ResourceCost(500, 0, 300), 0, localTeam))
-                    {
-                        if (unitStatusText != null) unitStatusText.text = $"❌ Insufficient Resources for Age III (Needs 500 Food, 300 Gold!)";
-                        return;
-                    }
-
-                    bool upgraded = PlayerEconomy.Instance.UpgradeToAge3(localTeam);
-                    if (unitStatusText != null)
-                    {
-                        unitStatusText.text = upgraded ? "👑 Advanced to AGE III: IMPERIAL! Pop Cap: 40, Imperial mastery unlocked!" : "❌ Insufficient Resources for Age III";
-                    }
-                    UpdateResourceRibbon();
-                    RebuildCommandsForTownCenter();
-                }
-            });
-        }
-    }
-
-    private void RebuildCommandsForBarracks()
-    {
-        ClearCommandGrid();
-        if (commandGridContainer == null) return;
-        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
-
-        CreateGridButton("Train Spearman\n(60F, 20G, 1P)", "🗡️", () =>
-        {
-            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(localTeam, BuildingType.Barracks);
-                if (unitStatusText != null) unitStatusText.text = "🗡️ Training Spearman (Authoritative request sent)...";
-                return;
-            }
-
-            if (activeBarracks == null) activeBarracks = FindAnyObjectByType<Barracks>();
-            if (activeBarracks != null)
-            {
-                bool trained = activeBarracks.TrainSpearman();
-                if (unitStatusText != null)
-                {
-                    unitStatusText.text = trained ? "Training Phalanx Spearman (1 Pop)..." : "Cannot train Spearman (Needs 60F, 20G & 1 Pop)!";
-                }
-                Debug.Log($"[AoE HUD] Train Spearman: {(trained ? "Success" : "Failed")}");
-                UpdateResourceRibbon();
-            }
-        });
-    }
-
-    private void RebuildCommandsForArcheryRange()
-    {
-        ClearCommandGrid();
-        if (commandGridContainer == null) return;
-        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
-
-        CreateGridButton("Train Archer\n(40F, 40G, 1P)", "🏹", () =>
-        {
-            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(localTeam, BuildingType.ArcheryRange);
-                if (unitStatusText != null) unitStatusText.text = "🏹 Training Archer (Authoritative request sent)...";
-                return;
-            }
-
-            if (activeArcheryRange == null) activeArcheryRange = FindAnyObjectByType<ArcheryRange>();
-            if (activeArcheryRange != null)
-            {
-                bool trained = activeArcheryRange.TrainArcher();
-                if (unitStatusText != null)
-                {
-                    unitStatusText.text = trained ? "Training Composite Archer (1 Pop)..." : "Cannot train Archer (Needs 40F, 40G & 1 Pop)!";
-                }
-                Debug.Log($"[AoE HUD] Train Archer: {(trained ? "Success" : "Failed")}");
-                UpdateResourceRibbon();
-            }
-        });
     }
 
     private void RebuildCommandsForUnit(Unit u)
@@ -1054,61 +692,21 @@ public class AoEHUDManager : MonoBehaviour
                 }
                 else
                 {
-                    if (unitStatusText != null) unitStatusText.text = "ℹ️ Backpack is empty (0/10).";
+                    if (unitStatusText != null) unitStatusText.text = "ℹ️ Backpack is empty.";
                 }
             });
 
-            CreateGridButton("Build Barracks\n(150 Wood)", "🏗️", () =>
+            foreach (BuildingType bt in System.Enum.GetValues(typeof(BuildingType)))
             {
-                if (BuildingPlacementManager.Instance != null)
+                var d = GameData.GetBuilding(bt);
+                if (d.isStartingBuilding) continue;
+                var type = bt;
+                string lockTag = PlayerEconomy.Instance.GetEconomy(worker.teamId).currentAge < d.minAge ? $" [Age {d.minAge}]" : "";
+                CreateGridButton($"Build {type}{lockTag}\n({GameData.FormatCost(d.cost)})", "🏗️", () =>
                 {
-                    BuildingPlacementManager.Instance.StartPlacement(BuildingType.Barracks, worker);
-                }
-            });
-
-            CreateGridButton("Build Archery\n(150 Wood)", "🏹", () =>
-            {
-                if (BuildingPlacementManager.Instance != null)
-                {
-                    BuildingPlacementManager.Instance.StartPlacement(BuildingType.ArcheryRange, worker);
-                }
-            });
-
-            int curAge = (PlayerEconomy.Instance != null) ? PlayerEconomy.Instance.GetEconomy(worker.teamId).currentAge : 1;
-
-            string stableLabel = (curAge >= 2) ? "Build Stable\n(180W, 60G)" : "Stable [🔒Age II]\n(180W, 60G)";
-            CreateGridButton(stableLabel, "🐎", () =>
-            {
-                if (BuildingPlacementManager.Instance != null)
-                {
-                    BuildingPlacementManager.Instance.StartPlacement(BuildingType.Stable, worker);
-                }
-            });
-
-            string siegeLabel = (curAge >= 2) ? "Build Siege\n(220W, 100G)" : "Siege [🔒Age II]\n(220W, 100G)";
-            CreateGridButton(siegeLabel, "⚙️", () =>
-            {
-                if (BuildingPlacementManager.Instance != null)
-                {
-                    BuildingPlacementManager.Instance.StartPlacement(BuildingType.SiegeWorkshop, worker);
-                }
-            });
-
-            CreateGridButton("Build Obs\n(120W, 60G)", "🔭", () =>
-            {
-                if (BuildingPlacementManager.Instance != null)
-                {
-                    BuildingPlacementManager.Instance.StartPlacement(BuildingType.Observatory, worker);
-                }
-            });
-
-            CreateGridButton("Build Academy\n(150W, 50G)", "🎓", () =>
-            {
-                if (BuildingPlacementManager.Instance != null)
-                {
-                    BuildingPlacementManager.Instance.StartPlacement(BuildingType.Academy, worker);
-                }
-            });
+                    if (BuildingPlacementManager.Instance != null) BuildingPlacementManager.Instance.StartPlacement(type, worker);
+                });
+            }
         }
         else
         {

@@ -478,17 +478,19 @@ public class AiCommanderPanel : MonoBehaviour
         switch (action.actionType)
         {
             case "TRAIN_UNIT":
-                if (!string.IsNullOrEmpty(action.unitType) && GameActionValidator.UnitDefinitions.TryGetValue(action.unitType, out var uDef))
+                if (Enum.TryParse(action.unitType, out UnitType ut))
                 {
+                    var uDef = GameData.GetUnit(ut);
                     int cnt = Math.Max(1, action.count);
-                    return $"Authoritative Cost: {uDef.food * cnt}F {uDef.wood * cnt}W {uDef.gold * cnt}G | Pop: {uDef.pop * cnt} | Building: {uDef.building}";
+                    return $"Authoritative Cost: {uDef.cost.food * cnt}F {uDef.cost.wood * cnt}W {uDef.cost.gold * cnt}G | Pop: {uDef.populationCost * cnt} | Building: {uDef.trainedAt}";
                 }
                 return "Cost: Unknown unit definition";
 
             case "BUILD":
-                if (!string.IsNullOrEmpty(action.buildingType) && GameActionValidator.BuildingDefinitions.TryGetValue(action.buildingType, out var bDef))
+                if (Enum.TryParse(action.buildingType, out BuildingType bt))
                 {
-                    return $"Authoritative Cost: {bDef.wood}W {bDef.gold}G | Req Age: {bDef.requiredAge}";
+                    var bDef = GameData.GetBuilding(bt);
+                    return $"Authoritative Cost: {GameData.FormatCost(bDef.cost)} | Req Age: {bDef.minAge}";
                 }
                 return "Cost: Unknown building definition";
 
@@ -498,17 +500,18 @@ public class AiCommanderPanel : MonoBehaviour
 
             case "RESEARCH":
                 string tId = action.technologyId ?? "Tech";
-                if (GameActionValidator.TechnologyDefinitions.TryGetValue(tId, out var tDef))
+                var tDef = GameData.FindTechnology(tId);
+                if (tDef != null)
                 {
-                    return $"Authoritative Cost: {tDef.food}F {tDef.wood}W {tDef.gold}G | Req Age: {tDef.requiredAge} | Tech: {tId}";
+                    return $"Authoritative Cost: {GameData.FormatCost(tDef.cost)} | Age: {tDef.age} | Tech: {tDef.name}";
                 }
                 return $"Authoritative Cost: Unknown | Tech: {tId}";
 
             case "CAST_OPERATION":
-                int eCost = 20;
-                if (!string.IsNullOrEmpty(action.operationType) && GameActionValidator.OperationEssenceCosts.TryGetValue(action.operationType, out int ec))
-                    eCost = ec;
-                return $"Authoritative Cost: {eCost} Essence | Op: {action.operationType}({action.operationValue})";
+                var opDef = GameData.GetOperation(action.operationType);
+                return opDef != null
+                    ? $"Authoritative Cost: {opDef.essenceCost} Essence | Op: {action.operationType}({action.operationValue})"
+                    : $"Cost: Unknown operation '{action.operationType}'";
 
             default:
                 return "(Cost: Free or Non-authoritative)";
@@ -779,9 +782,13 @@ public class AiCommanderPanel : MonoBehaviour
 
                 case "CAST_OPERATION":
                     string op = action.operationType ?? "";
-                    int essenceCost = 10;
-                    if (GameActionValidator.OperationEssenceCosts.TryGetValue(op, out int ec))
-                        essenceCost = ec;
+                    var opDef = GameData.GetOperation(op);
+                    if (opDef == null)
+                    {
+                        Debug.LogWarning($"[AiCommander Execute FAIL] Unknown operation '{op}'.");
+                        break;
+                    }
+                    int essenceCost = opDef.essenceCost;
 
                     Unit targetUnit = null;
                     allUnits = FindObjectsByType<Unit>();
@@ -827,7 +834,7 @@ public class AiCommanderPanel : MonoBehaviour
                         else if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.DeductEssence(essenceCost, _currentPlayerId))
                         {
                             int prevVal = targetUnit.unitValue;
-                            float prevMult = CombatSystem.GetValueMultiplier(prevVal);
+                            float prevMult = GameData.ValueMultiplier(prevVal);
                             int opVal = action.operationValue;
 
                             switch (op)
@@ -858,7 +865,7 @@ public class AiCommanderPanel : MonoBehaviour
                                     break;
                             }
 
-                            float newMult = CombatSystem.GetValueMultiplier(targetUnit.unitValue);
+                            float newMult = GameData.ValueMultiplier(targetUnit.unitValue);
 
                             // Visual & Tactile Feedback
                             SpawnSpellEffect(targetUnit.transform.position, op);
@@ -893,30 +900,10 @@ public class AiCommanderPanel : MonoBehaviour
                     }
                     else
                     {
-                        bool techSuccess = false;
-                        if (PlayerEconomy.Instance != null)
+                        bool techSuccess = PlayerEconomy.Instance.Research(tech, _currentPlayerId);
+                        if (techSuccess && WorldClickFeedback.Instance != null)
                         {
-                            if (tech == "Age_II" || tech == "tech_age_2" || tech == "Age2")
-                                techSuccess = PlayerEconomy.Instance.UpgradeToAge2(_currentPlayerId);
-                            else if (tech == "Age_III" || tech == "tech_age_3" || tech == "Age3")
-                                techSuccess = PlayerEconomy.Instance.UpgradeToAge3(_currentPlayerId);
-                            else if (tech == "tech_forging" || tech == "Forging")
-                                techSuccess = PlayerEconomy.Instance.ResearchForging(_currentPlayerId);
-                            else if (tech == "tech_scale_armor" || tech == "ScaleArmor")
-                                techSuccess = PlayerEconomy.Instance.ResearchScaleArmor(_currentPlayerId);
-                            else if (tech == "tech_ballistics" || tech == "Ballistics")
-                                techSuccess = PlayerEconomy.Instance.ResearchBallistics(_currentPlayerId);
-                            else if (tech == "tech_wheelbarrow" || tech == "Wheelbarrow")
-                                techSuccess = PlayerEconomy.Instance.ResearchWheelbarrow(_currentPlayerId);
-
-                            if (techSuccess)
-                            {
-                                if (WorldClickFeedback.Instance != null)
-                                {
-                                    WorldClickFeedback.Instance.PlayObeliskPing(Vector3.zero);
-                                }
-                                PlayerEconomy.Instance.NotifyResourcesChanged();
-                            }
+                            WorldClickFeedback.Instance.PlayObeliskPing(Vector3.zero);
                         }
                         Debug.Log($"[AiCommander Execute] 🔬 RESEARCH: Tech '{tech}' result: {(techSuccess ? "SUCCESS" : "FAILED")}");
                     }

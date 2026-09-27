@@ -131,8 +131,8 @@ public class MapAiSecurityTestRunner : MonoBehaviour
         var enemyResult = GameActionValidator.Validate(enemyTerritoryAction, playerState.Clone(), "Player1");
         Assert(!enemyResult.IsValid && enemyResult.RejectionCode == GameActionValidator.RejectionReason.InvalidBuildLocation, "AI build in enemy territory rejected (OUTSIDE_OWNED_REGION)");
 
-        // Test 6: Valid AI Build inside Owned Territory
-        Vector2Int validTile = new Vector2Int(50, 25);
+        // Test 6: Valid AI Build inside Owned Territory (first owned tile whose full buildings.json footprint is clear)
+        Vector2Int validTile = FindClearBuildTile(GameData.GetBuilding(BuildingType.Barracks).footprintTiles, 0);
         var validAction = new Dictionary<string, object>
         {
             { "action_type", "BUILD" },
@@ -166,6 +166,33 @@ public class MapAiSecurityTestRunner : MonoBehaviour
 
         Debug.Log($"<b><color=#00FFAA>[MapAiSecurityTestRunner]</color> Gate G7 Completed: {passed} PASSED, {failed} FAILED.</b>");
         return failed == 0;
+    }
+
+    private static Vector2Int FindClearBuildTile(int footprint, int playerIndex)
+    {
+        var grid = GridManager.Instance;
+        var top = grid.Context.Topology;
+        int half = footprint / 2;
+        for (int y = half; y < grid.gridSizeY - footprint; y++)
+        {
+            for (int x = half; x < grid.gridSizeX - footprint; x++)
+            {
+                var tile = new Vector2Int(x, y);
+                if (!top.IsInsideOwnedBuildRegion(tile, playerIndex)) continue;
+
+                bool clear = true;
+                for (int fx = x - half; clear && fx <= x + footprint - 1 - half; fx++)
+                {
+                    for (int fy = y - half; clear && fy <= y + footprint - 1 - half; fy++)
+                    {
+                        Node n = grid.GetNode(fx, fy);
+                        clear = n != null && n.isWalkable && n.terrainType != TerrainType.Water && n.terrainType != TerrainType.Bridge;
+                    }
+                }
+                if (clear) return tile;
+            }
+        }
+        return new Vector2Int(-1, -1);
     }
 }
 #endif

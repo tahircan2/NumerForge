@@ -62,30 +62,10 @@ public class BuildingPlacementManager : MonoBehaviour
             return;
         }
 
-        if (type == BuildingType.TownCenter)
+        if (!CanStartBuilding(type, worker.teamId, out string reason))
         {
             if (AoEHUDManager.Instance != null)
-                AoEHUDManager.Instance.ShowStatusMessage("ℹ️ Town Center is a unique initial fortress and cannot be constructed.");
-            return;
-        }
-
-        // Section 13.8: Building Age Gating Check (Stable, Siege, Observatory, Academy require Age II)
-        int reqAge = GetRequiredAgeForBuilding(type);
-        int curAge = (PlayerEconomy.Instance != null) ? PlayerEconomy.Instance.GetEconomy(worker.teamId).currentAge : 1;
-        if (curAge < reqAge)
-        {
-            string ageName = reqAge switch { 2 => "Feudal Age (Age II)", 3 => "Imperial Age (Age III)", _ => $"Age {reqAge}" };
-            if (AoEHUDManager.Instance != null)
-                AoEHUDManager.Instance.ShowStatusMessage($"❌ {type} requires {ageName}! (Current: Age {curAge})");
-            Debug.LogWarning($"[BuildingPlacement] ❌ Cannot place {type}! Requires Age {reqAge}, but {worker.teamId} is Age {curAge}");
-            return;
-        }
-
-        ResourceCost cost = WorkerUnit.GetBuildingCost(type);
-        if (!PlayerEconomy.Instance.CanAfford(cost, 0, worker.teamId))
-        {
-            if (AoEHUDManager.Instance != null)
-                AoEHUDManager.Instance.ShowStatusMessage($"❌ Insufficient resources for {type}! Requires: {FormatCost(cost)}");
+                AoEHUDManager.Instance.ShowStatusMessage($"❌ {reason}");
             return;
         }
 
@@ -239,7 +219,7 @@ public class BuildingPlacementManager : MonoBehaviour
         }
 
         // 3. Economy check
-        if (activeWorker != null && !PlayerEconomy.Instance.CanAfford(WorkerUnit.GetBuildingCost(activeBuildingType), 0, activeWorker.teamId))
+        if (activeWorker != null && !PlayerEconomy.Instance.CanAfford(GameData.GetBuilding(activeBuildingType).cost, 0, activeWorker.teamId))
         {
             return false;
         }
@@ -277,27 +257,27 @@ public class BuildingPlacementManager : MonoBehaviour
         }
     }
 
-    private string FormatCost(ResourceCost cost)
+    /// <summary>Data-driven gate (buildings.json): constructible, age, prerequisite buildings, cost.</summary>
+    public static bool CanStartBuilding(BuildingType type, string teamId, out string reason)
     {
-        string s = "";
-        if (cost.wood > 0) s += $"{cost.wood} Wood ";
-        if (cost.food > 0) s += $"{cost.food} Food ";
-        if (cost.gold > 0) s += $"{cost.gold} Gold ";
-        return s.Trim();
-    }
+        var d = GameData.GetBuilding(type);
+        var eco = PlayerEconomy.Instance.GetEconomy(teamId);
+        reason = null;
 
-    public static int GetRequiredAgeForBuilding(BuildingType type)
-    {
-        switch (type)
+        if (d.isStartingBuilding) reason = $"{type} cannot be constructed.";
+        else if (eco.currentAge < d.minAge) reason = $"{type} requires Age {d.minAge} (current: Age {eco.currentAge}).";
+        else if (!PlayerEconomy.Instance.CanAfford(d.cost, 0, teamId)) reason = $"{type} needs {GameData.FormatCost(d.cost)}.";
+        else if (d.prerequisites != null)
         {
-            case BuildingType.TownCenter:    return 1;
-            case BuildingType.Barracks:      return 1;
-            case BuildingType.ArcheryRange:  return 1;
-            case BuildingType.Stable:        return 2;
-            case BuildingType.SiegeWorkshop: return 2;
-            case BuildingType.Observatory:   return 1;
-            case BuildingType.Academy:       return 1;
-            default: return 1;
+            foreach (string p in d.prerequisites)
+            {
+                if (System.Enum.TryParse(p, out BuildingType req) && !PlayerEconomy.TeamHasBuilding(teamId, req))
+                {
+                    reason = $"{type} requires a {p}.";
+                    break;
+                }
+            }
         }
+        return reason == null;
     }
 }

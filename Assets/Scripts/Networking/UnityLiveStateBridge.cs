@@ -698,32 +698,15 @@ public class UnityLiveStateBridge : MonoBehaviour
 
     private List<string> GetResearchedTechNames(string playerId)
     {
-        List<string> list = new List<string>();
-        if (PlayerEconomy.Instance != null)
-        {
-            var eco = PlayerEconomy.Instance.GetEconomy(playerId);
-            if (eco.hasForging) list.Add("Forging");
-            if (eco.hasScaleArmor) list.Add("ScaleArmor");
-            if (eco.hasBallistics) list.Add("Ballistics");
-            if (eco.hasWheelbarrow) list.Add("Wheelbarrow");
-            if (eco.currentAge >= 2) list.Add("Age_II");
-            if (eco.currentAge >= 3) list.Add("Age_III");
-        }
-        return list;
+        return new List<string>(PlayerEconomy.Instance.GetEconomy(playerId).researched);
     }
 
     private List<string> GetUnlockedOperations(int age)
     {
-        var ops = new List<string> { "ADD", "SUBTRACT", "MEASURE" };
-        if (age >= 2)
+        var ops = new List<string>();
+        foreach (var op in GameData.Operations)
         {
-            ops.Add("MULTIPLY");
-            ops.Add("DIVIDE");
-            ops.Add("DERIVATIVE");
-        }
-        if (age >= 3)
-        {
-            ops.Add("POWER");
+            if (op.age <= age) ops.Add(op.name);
         }
         return ops;
     }

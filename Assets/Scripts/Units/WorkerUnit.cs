@@ -3,9 +3,10 @@ using UnityEngine;
 public class WorkerUnit : Unit
 {
     [Header("Worker Capacity")]
-    public int carryCapacity = 10;
-    public float gatherRateSeconds = 1.0f;
-    public int gatherAmountPerTick = 2;
+    public int carryBonus; // from technologies (e.g. Wheelbarrow), added to the per-resource base capacity
+
+    /// <summary>Capacity for the resource currently carried (game_constants.json carryCapacity + tech bonus).</summary>
+    public int CarryCapacity => GameData.CarryCapacityFor(carriedResourceType) + carryBonus;
 
     [Header("Carrying State")]
     public ResourceType carriedResourceType;
@@ -16,15 +17,16 @@ public class WorkerUnit : Unit
     private float nextGatherTime;
     private GameObject carryVisualObj;
 
-    protected override void Start()
+    protected override void Awake()
     {
         unitType = UnitType.Worker;
-        maxHealth = 30;
-        attackDamage = 2;
-        armor = 0;
-        moveSpeed = 3.0f;
-        unitValue = 0;
-        base.Start();
+        base.Awake();
+    }
+
+    public override void ApplyTechEffect(GameData.TechEffect e)
+    {
+        base.ApplyTechEffect(e);
+        if (e.target == "Worker" && e.stat == "carryCapacity") carryBonus += Mathf.RoundToInt(e.add);
     }
 
     protected override void Update()
@@ -142,23 +144,16 @@ public class WorkerUnit : Unit
     /// </summary>
     public bool CommandBuildBuilding(BuildingType buildingType, Vector3 worldPosition)
     {
-        if (buildingType == BuildingType.TownCenter)
+        // Every BUILD path (HUD, AI plan, network request) ends here, so the data-driven gate lives here too.
+        if (!BuildingPlacementManager.CanStartBuilding(buildingType, teamId, out string reason))
         {
-            Debug.LogWarning($"[WorkerUnit] Cannot build TownCenter: Town Center is a unique initial fortress.");
+            Debug.LogWarning($"[WorkerUnit] {teamId} cannot build {buildingType}: {reason}");
             return false;
         }
 
-        // Resolve cost from spec
-        ResourceCost cost = GetBuildingCost(buildingType);
-        float duration = GetBuildingDuration(buildingType);
-
-        if (!PlayerEconomy.Instance.CanAfford(cost, 0, teamId))
-        {
-            Debug.LogWarning($"[WorkerUnit] Cannot afford to build {buildingType} for {teamId}.");
-            return false;
-        }
-
-        PlayerEconomy.Instance.DeductResources(cost, 0, teamId);
+        var def = GameData.GetBuilding(buildingType);
+        float duration = def.buildTime / GameData.DevProductionSpeed;
+        PlayerEconomy.Instance.DeductResources(def.cost, 0, teamId);
 
         // Place a "under construction" ghost immediately
         GameObject ghost = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -179,9 +174,11 @@ public class WorkerUnit : Unit
         pendingBuildPosition = worldPosition;
         constructionDuration = duration;
         constructionTimer = 0f;
-        constructionTarget = ghost.AddComponent<Building>(); // placeholder component
+        ghost.SetActive(false); // so Building.Awake sees the right buildingType
+        constructionTarget = ghost.AddComponent<Building>(); // placeholder component (proper construction site: F3)
         constructionTarget.buildingType = buildingType;
         constructionTarget.teamId = teamId;
+        ghost.SetActive(true);
         constructionTarget.currentHealth = 1; // not yet real
 
         targetResource = null;
@@ -203,15 +200,9 @@ public class WorkerUnit : Unit
             {
                 Destroy(constructionTarget.gameObject);
             }
-            // Refund building cost to player economy
-            ResourceCost cost = GetBuildingCost(pendingBuildingType);
-            if (PlayerEconomy.Instance != null)
-            {
-                if (cost.food > 0) PlayerEconomy.Instance.AddResource(ResourceType.Food, cost.food, teamId);
-                if (cost.wood > 0) PlayerEconomy.Instance.AddResource(ResourceType.Wood, cost.wood, teamId);
-                if (cost.gold > 0) PlayerEconomy.Instance.AddResource(ResourceType.Gold, cost.gold, teamId);
-                Debug.Log($"[WorkerUnit] ↩️ Cancelled construction of {pendingBuildingType} for {teamId}. Refunded: {cost.food}F, {cost.wood}W, {cost.gold}G.");
-            }
+            ResourceCost cost = GameData.GetBuilding(pendingBuildingType).cost;
+            PlayerEconomy.Instance.Refund(cost, 0, teamId);
+            Debug.Log($"[WorkerUnit] ↩️ Cancelled construction of {pendingBuildingType} for {teamId}. Refunded {GameData.FormatCost(cost)}.");
         }
         isConstructing = false;
         constructionTarget = null;
@@ -270,7 +261,7 @@ public class WorkerUnit : Unit
         GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
         obj.name = $"{teamId}_{type}";
         obj.transform.position = pos;
-        
+
         Vector3 bScale = (type == BuildingType.TownCenter) ? new Vector3(3f, 2f, 3f) : new Vector3(2.5f, 2f, 2.5f);
         obj.transform.localScale = bScale;
 
@@ -378,36 +369,6 @@ public class WorkerUnit : Unit
         return closest;
     }
 
-    public static ResourceCost GetBuildingCost(BuildingType type)
-    {
-        // Master Spec Section 8.2 (Town Center is pre-placed, not constructible)
-        switch (type)
-        {
-            case BuildingType.Barracks:      return new ResourceCost(0, 150, 0);
-            case BuildingType.ArcheryRange:  return new ResourceCost(0, 150, 0);
-            case BuildingType.Stable:        return new ResourceCost(0, 180, 60);
-            case BuildingType.SiegeWorkshop: return new ResourceCost(0, 220, 100);
-            case BuildingType.Observatory:   return new ResourceCost(0, 120, 60);
-            case BuildingType.Academy:       return new ResourceCost(0, 150, 50);
-            default: return new ResourceCost(0, 150, 0);
-        }
-    }
-
-    public static float GetBuildingDuration(BuildingType type)
-    {
-        // Responsive construction duration for demo & testing (6-10s)
-        switch (type)
-        {
-            case BuildingType.Barracks:      return 6.5f;
-            case BuildingType.ArcheryRange:  return 6.5f;
-            case BuildingType.Stable:        return 7.5f;
-            case BuildingType.SiegeWorkshop: return 8.0f;
-            case BuildingType.Observatory:   return 7.0f;
-            case BuildingType.Academy:       return 7.0f;
-            default: return 6.5f;
-        }
-    }
-
     public void CommandDropOff()
     {
         targetResource = null;
@@ -467,7 +428,7 @@ public class WorkerUnit : Unit
         targetResource = node;
         carriedResourceType = node.resourceType;
 
-        if (carriedAmount >= carryCapacity)
+        if (carriedAmount >= CarryCapacity)
         {
             StartDropOffSequence();
         }
@@ -533,12 +494,9 @@ public class WorkerUnit : Unit
 
                 if (Time.time >= nextGatherTime)
                 {
-                    nextGatherTime = Time.time + gatherRateSeconds;
-                    if (PlayerEconomy.Instance != null)
-                    {
-                        PlayerEconomy.Instance.numberEssence += 10;
-                        Debug.Log($"[WorkerUnit] Harvested 10 Number Essence from Obelisk! Total Essence: {PlayerEconomy.Instance.numberEssence}");
-                    }
+                    var c = GameData.Constants;
+                    nextGatherTime = Time.time + c.obeliskEssenceIntervalSeconds;
+                    PlayerEconomy.Instance.AddResource(ResourceType.NumberEssence, c.obeliskEssenceAmount, teamId);
                 }
             }
             return;
@@ -578,12 +536,12 @@ public class WorkerUnit : Unit
 
             if (Time.time >= nextGatherTime)
             {
-                nextGatherTime = Time.time + gatherRateSeconds;
+                var c = GameData.Constants;
+                nextGatherTime = Time.time + c.gatherIntervalSeconds;
                 carriedResourceType = targetResource.resourceType; // Explicitly sync carried resource type
-                int gathered = targetResource.Gather(gatherAmountPerTick);
-                carriedAmount += gathered;
+                carriedAmount += targetResource.Gather(Mathf.Min(c.gatherAmountPerTick, CarryCapacity - carriedAmount));
 
-                if (carriedAmount >= carryCapacity)
+                if (carriedAmount >= CarryCapacity)
                 {
                     StartDropOffSequence();
                 }

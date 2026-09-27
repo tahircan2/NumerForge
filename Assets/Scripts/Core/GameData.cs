@@ -1,0 +1,286 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+/// <summary>
+/// Runtime access to the single source of truth: ai/rag/knowledge/*.json (AGENTS.md §1).
+/// The editor reads the files in place, so a JSON edit is live on the next Play.
+/// Player builds read the copies GameDataBuildStep places in Resources/GameData at build time.
+/// Every gameplay number (costs, stats, times, tech effects, operation rules, combat coefficients)
+/// comes from here; C# code must not keep its own copy.
+/// </summary>
+public static class GameData
+{
+    public const string KnowledgeFolder = "ai/rag/knowledge";
+    public const string ResourcesFolder = "GameData";
+    public static readonly string[] FileNames = { "units", "buildings", "technologies", "operations", "game_constants" };
+
+    [Serializable]
+    public class UnitDef
+    {
+        public string name;
+        public ResourceCost cost;
+        public int populationCost;
+        public int hp;
+        public int baseDamage;
+        public int armor;
+        public float speed;
+        public float attackRange;
+        public float attackCooldown;
+        public int visionRadius;
+        public float trainTime;
+        public int baseValue;
+        public string trainedAt;
+        public int minAge;
+        public string[] counters;
+    }
+
+    [Serializable]
+    public class BuildingDef
+    {
+        public string name;
+        public ResourceCost cost;
+        public int hp;
+        public int armor;
+        public float buildTime;
+        public int visionRadius;
+        public int footprintTiles;
+        public int minAge;
+        public string[] prerequisites;
+        public string[] produces;
+        public bool isStartingBuilding;
+    }
+
+    [Serializable]
+    public class TechEffect
+    {
+        public string target;   // unit type name, "Military" (every non-Worker unit) or "Economy"
+        public string stat;
+        public float add;
+        public float multiply;
+    }
+
+    [Serializable]
+    public class TechDef
+    {
+        public string id;
+        public string type;     // "age" or "technology"
+        public string key;
+        public string name;
+        public string[] aliases;
+        public int age;
+        public string[] prerequisites;  // BuildingType names (must own one) or technology keys (must be researched)
+        public ResourceCost cost;
+        public float researchTime;
+        public int populationCap;
+        public TechEffect[] effects;
+
+        public bool IsAge => type == "age";
+    }
+
+    [Serializable]
+    public class OperationDef
+    {
+        public string name;
+        public int age;
+        public int essenceCost;
+        public float cooldown;
+        public float range;
+        public string target;   // "friendly" or "enemy"
+        public int paramMin;
+        public int paramMax;
+        public float durationSeconds;
+        public float revealSeconds;
+    }
+
+    [Serializable]
+    public class CarryCapacity
+    {
+        public int food;
+        public int wood;
+        public int gold;
+    }
+
+    [Serializable]
+    public class CombatConstants
+    {
+        public float counterBonus;
+        public float counterPenalty;
+        public float valueBase;
+        public float valueStep;
+        public int minDamage;
+        public float siegeVsBuildingMultiplier;
+        public float siegeVsUnitMultiplier;
+    }
+
+    [Serializable]
+    public class GameConstants
+    {
+        public ResourceCost startingResources;
+        public int startingEssence;
+        public CarryCapacity carryCapacity;
+        public float gatherIntervalSeconds;
+        public int gatherAmountPerTick;
+        public int observatoryEssenceAmount;
+        public float observatoryEssenceIntervalSeconds;
+        public int essenceStorageCap;
+        public int obeliskEssenceAmount;
+        public float obeliskEssenceIntervalSeconds;
+        public int productionQueueLimit;
+        public CombatConstants combat;
+    }
+
+    [Serializable]
+    private class ArrayWrapper<T>
+    {
+        public T[] items;
+    }
+
+    /// <summary>Dev/editor-only demo multiplier for training, construction and research timers (K2). Always 1 in release builds.</summary>
+    public static float DevProductionSpeed = 1f;
+
+    private static bool loaded;
+    private static Dictionary<UnitType, UnitDef> units;
+    private static Dictionary<BuildingType, BuildingDef> buildings;
+    private static TechDef[] technologies;
+    private static OperationDef[] operations;
+    private static GameConstants constants;
+
+    public static GameConstants Constants { get { EnsureLoaded(); return constants; } }
+    public static IReadOnlyList<TechDef> Technologies { get { EnsureLoaded(); return technologies; } }
+    public static IReadOnlyList<OperationDef> Operations { get { EnsureLoaded(); return operations; } }
+
+    public static UnitDef GetUnit(UnitType type) { EnsureLoaded(); return units[type]; }
+    public static BuildingDef GetBuilding(BuildingType type) { EnsureLoaded(); return buildings[type]; }
+
+    /// <summary>Matches a technology by key, id, display name or alias (case/separator-insensitive). Null if unknown.</summary>
+    public static TechDef FindTechnology(string idOrAlias)
+    {
+        EnsureLoaded();
+        string wanted = Normalize(idOrAlias);
+        if (wanted.Length == 0) return null;
+        foreach (var t in technologies)
+        {
+            if (Normalize(t.key) == wanted || Normalize(t.id) == wanted || Normalize(t.name) == wanted) return t;
+            if (t.aliases != null)
+                foreach (var a in t.aliases)
+                    if (Normalize(a) == wanted) return t;
+        }
+        return null;
+    }
+
+    public static OperationDef GetOperation(string name)
+    {
+        EnsureLoaded();
+        foreach (var op in operations)
+            if (string.Equals(op.name, name, StringComparison.OrdinalIgnoreCase)) return op;
+        return null;
+    }
+
+    /// <summary>Value multiplier = valueBase + valueStep × clamp(Value, 0, 10).</summary>
+    public static float ValueMultiplier(int value)
+    {
+        var c = Constants.combat;
+        return c.valueBase + c.valueStep * Mathf.Clamp(value, 0, 10);
+    }
+
+    /// <summary>counterBonus if the attacker counters the defender, counterPenalty if the defender counters the attacker, else 1.</summary>
+    public static float CounterMultiplier(UnitType attacker, UnitType defender)
+    {
+        if (Counters(attacker, defender.ToString())) return Constants.combat.counterBonus;
+        if (Counters(defender, attacker.ToString())) return Constants.combat.counterPenalty;
+        return 1f;
+    }
+
+    public static bool Counters(UnitType attacker, string targetName)
+    {
+        var list = GetUnit(attacker).counters;
+        return list != null && Array.IndexOf(list, targetName) >= 0;
+    }
+
+    public static int CarryCapacityFor(ResourceType type)
+    {
+        var c = Constants.carryCapacity;
+        return type switch
+        {
+            ResourceType.Food => c.food,
+            ResourceType.Wood => c.wood,
+            ResourceType.Gold => c.gold,
+            _ => 0
+        };
+    }
+
+    public static string FormatCost(ResourceCost cost)
+    {
+        var parts = new List<string>(3);
+        if (cost.food > 0) parts.Add($"{cost.food}F");
+        if (cost.wood > 0) parts.Add($"{cost.wood}W");
+        if (cost.gold > 0) parts.Add($"{cost.gold}G");
+        return parts.Count > 0 ? string.Join(" ", parts) : "Free";
+    }
+
+    public static string ReadRawJson(string fileName)
+    {
+#if UNITY_EDITOR
+        string path = Path.GetFullPath(Path.Combine(Application.dataPath, "..", KnowledgeFolder, fileName + ".json"));
+        if (!File.Exists(path)) throw new InvalidOperationException($"[GameData] Missing knowledge file: {path}");
+        return File.ReadAllText(path);
+#else
+        var asset = Resources.Load<TextAsset>($"{ResourcesFolder}/{fileName}");
+        if (asset == null) throw new InvalidOperationException($"[GameData] Missing Resources/{ResourcesFolder}/{fileName}.json in build");
+        return asset.text;
+#endif
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetOnPlay()
+    {
+        loaded = false;
+        DevProductionSpeed = 1f;
+    }
+
+    private static void EnsureLoaded()
+    {
+        if (loaded) return;
+
+        units = new Dictionary<UnitType, UnitDef>();
+        foreach (var u in ParseArray<UnitDef>("units"))
+            units[ParseEnum<UnitType>(u.name, "units")] = u;
+
+        buildings = new Dictionary<BuildingType, BuildingDef>();
+        foreach (var b in ParseArray<BuildingDef>("buildings"))
+            buildings[ParseEnum<BuildingType>(b.name, "buildings")] = b;
+
+        technologies = ParseArray<TechDef>("technologies");
+        operations = ParseArray<OperationDef>("operations");
+        constants = JsonUtility.FromJson<GameConstants>(ReadRawJson("game_constants"));
+
+        foreach (UnitType t in Enum.GetValues(typeof(UnitType)))
+            if (!units.ContainsKey(t)) throw new InvalidOperationException($"[GameData] units.json has no entry for {t}");
+        foreach (BuildingType t in Enum.GetValues(typeof(BuildingType)))
+            if (!buildings.ContainsKey(t)) throw new InvalidOperationException($"[GameData] buildings.json has no entry for {t}");
+
+        loaded = true;
+    }
+
+    private static T[] ParseArray<T>(string fileName)
+    {
+        return JsonUtility.FromJson<ArrayWrapper<T>>("{\"items\":" + ReadRawJson(fileName) + "}").items;
+    }
+
+    private static T ParseEnum<T>(string name, string fileName) where T : struct
+    {
+        if (Enum.TryParse(name, out T value)) return value;
+        throw new InvalidOperationException($"[GameData] {fileName}.json: unknown name '{name}'");
+    }
+
+    private static string Normalize(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        var chars = new List<char>(s.Length);
+        foreach (char ch in s)
+            if (char.IsLetterOrDigit(ch)) chars.Add(char.ToLowerInvariant(ch));
+        return new string(chars.ToArray());
+    }
+}

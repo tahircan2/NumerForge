@@ -384,16 +384,8 @@ public class NetworkedActionRequest : MonoBehaviour
     public bool ExecuteHostTrainValidation(string requestingPlayerId, BuildingType buildingType)
     {
         Building best = FindBestProductionBuilding(requestingPlayerId, buildingType);
-        if (best != null)
-        {
-            if (best is TownCenter tc) return tc.TrainWorker();
-            if (best is Barracks bk) return bk.TrainSpearman();
-            if (best is ArcheryRange ar) return ar.TrainArcher();
-            if (best is Stable st) return st.TrainCavalry();
-            if (best is SiegeWorkshop sw) return sw.TrainSiege();
-            if (best is Observatory ob) return ob.TrainNumericAdept();
-        }
-        return false;
+        UnitType? unit = best != null ? best.ProducedUnit : null;
+        return unit.HasValue && best.TrainUnit(unit.Value);
     }
 
     public bool ExecuteHostDropOffValidation(string requestingPlayerId, string workerUnitId)
@@ -496,21 +488,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostResearchValidation(string requestingPlayerId, string techName)
     {
-        if (PlayerEconomy.Instance == null) return false;
-        string t = techName.ToLowerInvariant();
-        if (t.Contains("age_ii") || t.Contains("age2") || t.Contains("feudal"))
-            return PlayerEconomy.Instance.UpgradeToAge2(requestingPlayerId);
-        if (t.Contains("age_iii") || t.Contains("age3") || t.Contains("imperial"))
-            return PlayerEconomy.Instance.UpgradeToAge3(requestingPlayerId);
-        if (t.Contains("forging"))
-            return PlayerEconomy.Instance.ResearchForging(requestingPlayerId);
-        if (t.Contains("scalearmor") || t.Contains("scale_armor"))
-            return PlayerEconomy.Instance.ResearchScaleArmor(requestingPlayerId);
-        if (t.Contains("ballistics"))
-            return PlayerEconomy.Instance.ResearchBallistics(requestingPlayerId);
-        if (t.Contains("wheelbarrow"))
-            return PlayerEconomy.Instance.ResearchWheelbarrow(requestingPlayerId);
-        return false;
+        return PlayerEconomy.Instance.Research(techName, requestingPlayerId);
     }
 
     public bool ExecuteHostOperationValidation(string requestingPlayerId, string operation, string targetUnitId, int opParam)
@@ -518,11 +496,10 @@ public class NetworkedActionRequest : MonoBehaviour
         Unit target = FindUnitByIdOrName(targetUnitId);
         if (target == null || target.IsDead) return false;
 
-        int essenceCost = 30;
-        if (operation == "MULTIPLY" || operation == "DIVIDE") essenceCost = 50;
-        if (operation == "POWER" || operation == "DERIVATIVE") essenceCost = 80;
+        var opDef = GameData.GetOperation(operation);
+        if (opDef == null) return false;
 
-        if (PlayerEconomy.Instance != null && !PlayerEconomy.Instance.DeductEssence(essenceCost, requestingPlayerId))
+        if (!PlayerEconomy.Instance.DeductEssence(opDef.essenceCost, requestingPlayerId))
         {
             return false;
         }

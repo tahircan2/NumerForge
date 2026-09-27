@@ -14,7 +14,6 @@ public class FogOfWarManager : MonoBehaviour
         private set => instance = value;
     }
 
-    public int visionRadiusTiles = 4;
     public string localPlayerTeam = "Player1";
     public bool revealAllMap = false;
 
@@ -410,7 +409,7 @@ public class FogOfWarManager : MonoBehaviour
             Node centerNode = GridManager.Instance.NodeFromWorldPoint(u.transform.position);
             if (centerNode == null) continue;
 
-            int uRadius = (u.visionRange > 0) ? (int)u.visionRange : visionRadiusTiles;
+            int uRadius = u.visionRange; // units.json visionRadius (tiles)
             RevealVisionRadius(centerNode.gridX, centerNode.gridY, uRadius, fogGrid);
         }
 
@@ -423,7 +422,7 @@ public class FogOfWarManager : MonoBehaviour
             Node centerNode = GridManager.Instance.NodeFromWorldPoint(b.transform.position);
             if (centerNode == null) continue;
 
-            int bRadius = (b is TownCenter) ? 7 : 5;
+            int bRadius = GameData.GetBuilding(b.buildingType).visionRadius; // buildings.json (tiles)
             RevealVisionRadius(centerNode.gridX, centerNode.gridY, bRadius, fogGrid);
         }
     }

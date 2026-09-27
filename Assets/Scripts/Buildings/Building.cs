@@ -9,11 +9,11 @@ public class Building : MonoBehaviour
     public string teamId = "Player1";
     public BuildingType buildingType = BuildingType.TownCenter;
 
-    [Header("Stats (Section 8.2 Data Contract)")]
-    public int maxHealth = 500;
-    public int currentHealth = 500;
-    public int armor = 5;
-    public ResourceCost cost = new ResourceCost(0, 150, 0);
+    [Header("Stats (runtime, initialised from buildings.json in Start)")]
+    public int maxHealth;
+    public int currentHealth;
+    public int armor;
+    public ResourceCost cost;
 
     [Header("Spawn Settings")]
     public Transform spawnPoint;
@@ -27,11 +27,22 @@ public class Building : MonoBehaviour
     public int QueueCount => buildQueue != null ? buildQueue.Count : 0;
     public event Action<Building> OnBuildingDestroyed;
 
+    // Stats are applied in Awake so a building is never "destroyed" (HP 0) between AddComponent and Start.
+    // Subclasses set buildingType in their own Awake before calling base.Awake.
+    protected virtual void Awake()
+    {
+        var d = GameData.GetBuilding(buildingType);
+        maxHealth = d.hp;
+        currentHealth = d.hp;
+        armor = d.armor;
+        cost = d.cost;
+    }
+
     protected virtual void Start()
     {
         if (string.IsNullOrEmpty(buildingId))
             buildingId = System.Guid.NewGuid().ToString();
-        currentHealth = maxHealth;
+
         // Register in FogOfWar Entity Registry (replaces FindObjectsByType every frame)
         FogOfWarManager.RegisterBuilding(this);
         // Stamp this building's footprint locally — much faster than full RefreshGrid
@@ -65,51 +76,76 @@ public class Building : MonoBehaviour
         }
     }
 
-    public virtual bool QueueUnit(UnitType type, ResourceCost unitCost, float trainTime, int popCost = 1)
+    /// <summary>The unit this building trains (buildings.json "produces"), or null for non-production buildings.</summary>
+    public UnitType? ProducedUnit
     {
-        if (PlayerEconomy.Instance == null)
+        get
         {
-            Debug.LogError("[Building.QueueUnit] PlayerEconomy.Instance is NULL!");
-            return false;
+            var produces = GameData.GetBuilding(buildingType).produces;
+            return (produces != null && produces.Length > 0 && Enum.TryParse(produces[0], out UnitType t)) ? t : (UnitType?)null;
         }
-
-        bool canAfford = PlayerEconomy.Instance.CanAfford(unitCost, popCost, teamId);
-        if (!canAfford)
-        {
-            var eco = PlayerEconomy.Instance.GetEconomy(teamId);
-            Debug.LogWarning($"[Building.QueueUnit] CanAfford failed for {teamId}! Food: {eco.food}/{unitCost.food}, Wood: {eco.wood}/{unitCost.wood}, Gold: {eco.gold}/{unitCost.gold}, Pop: {eco.currentPopulation}+{popCost}/{eco.maxPopulation}");
-            return false;
-        }
-
-        if (PlayerEconomy.Instance.DeductResources(unitCost, popCost, teamId))
-        {
-            buildQueue.Enqueue(type);
-            if (!isTraining)
-            {
-                isTraining = true;
-                buildTimer = trainTime;
-            }
-            return true;
-        }
-
-        return false;
     }
 
-    protected virtual float GetUnitTrainTime(UnitType type) => 5.0f;
-
-    protected virtual void SpawnUnit(UnitType type)
+    /// <summary>Checks production, age, queue limit, cost and population for training one unit here.</summary>
+    public bool CanTrain(UnitType type, out string reason)
     {
-        // P1-4: Spiral spawn clearing — find nearest free grid cell to avoid unit stacking at same position
-        Vector3 baseSpawn = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.forward * 2.5f;
-        Vector3 spawnPos = FindSpiralSpawnPosition(baseSpawn);
-        Debug.Log($"[Building] Spawned {type} at {spawnPos}");
+        var ud = GameData.GetUnit(type);
+        var eco = PlayerEconomy.Instance.GetEconomy(teamId);
+
+        if (ProducedUnit != type) reason = $"{buildingType} cannot train {type}";
+        else if (eco.currentAge < ud.minAge) reason = $"{type} requires Age {ud.minAge}";
+        else if (buildQueue.Count >= GameData.Constants.productionQueueLimit) reason = $"Queue full ({GameData.Constants.productionQueueLimit})";
+        else if (eco.currentPopulation + ud.populationCost > eco.maxPopulation) reason = $"Population cap reached ({eco.currentPopulation}/{eco.maxPopulation})";
+        else if (!PlayerEconomy.Instance.CanAfford(ud.cost, 0, teamId)) reason = $"{type} needs {GameData.FormatCost(ud.cost)}";
+        else reason = null;
+
+        return reason == null;
+    }
+
+    /// <summary>
+    /// Queues one unit (cost and population are paid now). A network client forwards the request
+    /// to the host, which runs the same checks authoritatively.
+    /// </summary>
+    public bool TrainUnit(UnitType type)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority && NetworkedActionRequest.Instance != null)
+        {
+            return NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(teamId, buildingType);
+        }
+
+        if (!CanTrain(type, out string reason))
+        {
+            Debug.LogWarning($"[Building] {teamId} {buildingType}: cannot train {type} — {reason}");
+            return false;
+        }
+
+        var ud = GameData.GetUnit(type);
+        PlayerEconomy.Instance.DeductResources(ud.cost, ud.populationCost, teamId);
+        buildQueue.Enqueue(type);
+        if (!isTraining)
+        {
+            isTraining = true;
+            buildTimer = GetUnitTrainTime(type);
+        }
+        return true;
+    }
+
+    private static float GetUnitTrainTime(UnitType type) => GameData.GetUnit(type).trainTime / GameData.DevProductionSpeed;
+
+    private void SpawnUnit(UnitType type)
+    {
+        // Spawn just outside the footprint (1 tile = 1 m) and spiral out to the nearest free cell so units never stack.
+        float offset = GameData.GetBuilding(buildingType).footprintTiles * 0.5f + 1f;
+        Vector3 baseSpawn = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.back * offset;
+        Unit unit = Unit.Create(type, teamId, FindSpiralSpawnPosition(baseSpawn));
+        Debug.Log($"[Building] {teamId} {buildingType} trained {type} at {unit.transform.position:F1}");
     }
 
     /// <summary>
     /// P1-4: Searches for the nearest walkable, physics-clear spawn position in a spiral
     /// pattern around the base spawn point, preventing unit stacking.
     /// </summary>
-    protected Vector3 FindSpiralSpawnPosition(Vector3 basePos)
+    private Vector3 FindSpiralSpawnPosition(Vector3 basePos)
     {
         // Try the base position first
         if (IsSpawnPositionFree(basePos)) return basePos;

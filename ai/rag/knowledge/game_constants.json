@@ -1,0 +1,26 @@
+{
+  "id": "game_constants_v1",
+  "type": "constants",
+  "version": 1,
+  "startingResources": { "food": 200, "wood": 200, "gold": 100 },
+  "startingEssence": 0,
+  "carryCapacity": { "food": 10, "wood": 10, "gold": 8 },
+  "gatherIntervalSeconds": 1.0,
+  "gatherAmountPerTick": 2,
+  "observatoryEssenceAmount": 2,
+  "observatoryEssenceIntervalSeconds": 5,
+  "essenceStorageCap": 200,
+  "obeliskEssenceAmount": 1,
+  "obeliskEssenceIntervalSeconds": 2,
+  "productionQueueLimit": 5,
+  "combat": {
+    "counterBonus": 1.5,
+    "counterPenalty": 0.75,
+    "valueBase": 0.5,
+    "valueStep": 0.25,
+    "minDamage": 1,
+    "siegeVsBuildingMultiplier": 3.0,
+    "siegeVsUnitMultiplier": 0.5
+  },
+  "description": "Global gameplay constants: starting economy, gathering rates, Number Essence production (Observatory passive, Obelisk harvest) and cap, production queue limit, and combat formula coefficients. Damage = max(minDamage, round(baseDamage x counter x value x siege) - armor), value multiplier = valueBase + valueStep x Value."
+}

@@ -3,6 +3,7 @@
     "id": "tech_age_i_v1",
     "type": "age",
     "version": 1,
+    "key": "AgeI",
     "name": "Age I — Toplama Çağı",
     "age": 1,
     "prerequisites": [],
@@ -12,12 +13,15 @@
     "unlocksUnits": ["Worker", "Spearman", "Archer", "NumericAdept"],
     "unlocksBuildings": ["TownCenter", "Barracks", "ArcheryRange", "Observatory", "Academy"],
     "unlocksOperations": ["ADD", "SUBTRACT", "MEASURE"],
+    "effects": [],
     "description": "Starting age. Basic gathering and military. Population cap: 20."
   },
   {
     "id": "tech_age_ii_v1",
     "type": "age",
     "version": 1,
+    "key": "AgeII",
+    "aliases": ["Age_II", "Age2", "tech_age_2"],
     "name": "Age II — Çarpım Çağı",
     "age": 2,
     "prerequisites": ["Academy"],
@@ -27,12 +31,15 @@
     "unlocksUnits": ["Cavalry", "Siege"],
     "unlocksBuildings": ["Stable", "SiegeWorkshop"],
     "unlocksOperations": ["MULTIPLY", "DIVIDE"],
-    "description": "Mid-game age. Unlocks Cavalry and Siege. Enables Stable and Siege Workshop construction. Population cap increases to 30. Requires Academy."
+    "effects": [],
+    "description": "Mid-game age, researched at the Academy. Unlocks Cavalry and Siege. Enables Stable and Siege Workshop construction. Population cap increases to 30."
   },
   {
     "id": "tech_age_iii_v1",
     "type": "age",
     "version": 1,
+    "key": "AgeIII",
+    "aliases": ["Age_III", "Age3", "tech_age_3"],
     "name": "Age III — Türev Çağı",
     "age": 3,
     "prerequisites": ["Academy", "AgeII"],
@@ -42,42 +49,104 @@
     "unlocksUnits": [],
     "unlocksBuildings": [],
     "unlocksOperations": ["POWER", "DERIVATIVE"],
-    "description": "Late-game age. Unlocks POWER and DERIVATIVE operations (most powerful). Population cap increases to 40. DERIVATIVE resets enemy Value to 0 (derivative-inspired reset). Requires prior Age II."
+    "effects": [],
+    "description": "Late-game age, researched at the Academy after Age II. Unlocks POWER and DERIVATIVE operations (most powerful) and Scale Armor. Population cap increases to 40. DERIVATIVE resets enemy Value to 0 (derivative-inspired reset)."
+  },
+  {
+    "id": "tech_wheelbarrow_v1",
+    "type": "technology",
+    "version": 1,
+    "key": "Wheelbarrow",
+    "name": "Wheelbarrow",
+    "age": 1,
+    "prerequisites": ["Academy"],
+    "cost": { "food": 75, "wood": 50, "gold": 0 },
+    "researchTime": 25,
+    "effects": [
+      { "target": "Worker", "stat": "carryCapacity", "add": 5, "multiply": 1.0 },
+      { "target": "Worker", "stat": "moveSpeed", "add": 0, "multiply": 1.1 }
+    ],
+    "effect": "Worker carry capacity +5, Worker move speed +10%",
+    "description": "Economy upgrade. Workers carry more per trip and move faster. Available from Age I at Academy."
   },
   {
     "id": "tech_iron_spears_v1",
     "type": "technology",
     "version": 1,
+    "key": "IronSpears",
     "name": "Iron Spears",
     "age": 1,
-    "prerequisites": ["Barracks"],
+    "prerequisites": ["Academy", "Barracks"],
     "cost": { "food": 100, "wood": 0, "gold": 50 },
     "researchTime": 30,
+    "effects": [
+      { "target": "Spearman", "stat": "attackDamage", "add": 2, "multiply": 1.0 }
+    ],
     "effect": "Spearman baseDamage +2",
-    "description": "Upgrades Spearman attack. Available from Age I at Academy."
+    "description": "Upgrades Spearman attack. Available from Age I at Academy, requires a Barracks."
   },
   {
     "id": "tech_composite_bow_v1",
     "type": "technology",
     "version": 1,
+    "key": "CompositeBow",
     "name": "Composite Bow",
     "age": 1,
-    "prerequisites": ["ArcheryRange"],
+    "prerequisites": ["Academy", "ArcheryRange"],
     "cost": { "food": 100, "wood": 0, "gold": 75 },
     "researchTime": 30,
+    "effects": [
+      { "target": "Archer", "stat": "attackRange", "add": 1.5, "multiply": 1.0 }
+    ],
     "effect": "Archer attackRange +1.5",
-    "description": "Increases Archer range. Available from Age I at Academy."
+    "description": "Increases Archer range. Available from Age I at Academy, requires an Archery Range."
   },
   {
     "id": "tech_essence_focus_v1",
     "type": "technology",
     "version": 1,
+    "key": "EssenceFocus",
     "name": "Essence Focus",
     "age": 2,
-    "prerequisites": ["Observatory", "AgeII"],
+    "prerequisites": ["Academy", "Observatory"],
     "cost": { "food": 0, "wood": 0, "gold": 150 },
     "researchTime": 40,
+    "effects": [
+      { "target": "Economy", "stat": "essenceRate", "add": 0, "multiply": 1.5 }
+    ],
     "effect": "NumberEssence passive generation rate +50%",
-    "description": "Accelerates Number Essence production from Observatory. Useful for heavy operation users. Requires Age II."
+    "description": "Accelerates Number Essence production from Observatories. Useful for heavy operation users. Requires Age II and an Observatory."
+  },
+  {
+    "id": "tech_forging_v1",
+    "type": "technology",
+    "version": 1,
+    "key": "Forging",
+    "name": "Forging",
+    "age": 2,
+    "prerequisites": ["Academy"],
+    "cost": { "food": 150, "wood": 0, "gold": 100 },
+    "researchTime": 40,
+    "effects": [
+      { "target": "Military", "stat": "attackDamage", "add": 1, "multiply": 1.0 }
+    ],
+    "effect": "All military units baseDamage +1",
+    "description": "Improves weapons of every military unit (all units except Workers). Requires Age II."
+  },
+  {
+    "id": "tech_scale_armor_v1",
+    "type": "technology",
+    "version": 1,
+    "key": "ScaleArmor",
+    "name": "Scale Armor",
+    "age": 3,
+    "prerequisites": ["Academy"],
+    "cost": { "food": 200, "wood": 0, "gold": 150 },
+    "researchTime": 50,
+    "effects": [
+      { "target": "Military", "stat": "armor", "add": 1, "multiply": 1.0 }
+    ],
+    "effect": "All military units armor +1",
+    "description": "Advanced Age III armor for every military unit (all units except Workers)."
   }
 ]

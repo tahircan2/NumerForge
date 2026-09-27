@@ -9,20 +9,19 @@ public class Unit : MonoBehaviour
     public string teamId = "Player1";
     public UnitType unitType = UnitType.Worker;
 
-    [Header("Stats (Section 8.1 Data Contract)")]
-    public int maxHealth = 100;
-    public int currentHealth = 100;
-    public int attackDamage = 10;
-    public int armor = 2;
-    public float attackRange = 1.5f;
-    public float attackSpeed = 1.2f;
-    public float moveSpeed = 3.5f;
-    public int visionRange = 5;
-    public int populationCost = 1;
+    [Header("Stats (runtime, initialised from units.json in Start)")]
+    public int maxHealth;
+    public int currentHealth;
+    public int attackDamage;
+    public int armor;
+    public float attackRange;
+    public float attackCooldown;
+    public float moveSpeed;
+    public int visionRange;
+    public int populationCost;
 
     [Header("Combat & Value System")]
-    public CounterType counterType = CounterType.None;
-    [Range(0, 10)] public int unitValue = 5; // Section 27: integer [0-10]
+    [Range(0, 10)] public int unitValue; // Section 27: integer [0-10]
     public bool isValueRevealed = false; // Section 26: hidden by default for enemies until MEASURE or combat
     public void ModifyValue(int delta)
     {
@@ -57,22 +56,78 @@ public class Unit : MonoBehaviour
 
     public bool IsDead => currentHealth <= 0;
 
+    // Base stats are applied in Awake so a unit is never "dead" (HP 0) between AddComponent and Start.
+    // Unit.Create sets unitType before Awake runs; subclasses fix their type in their own Awake.
+    protected virtual void Awake()
+    {
+        ApplyBaseStats();
+    }
+
     protected virtual void Start()
     {
         if (string.IsNullOrEmpty(unitId))
             unitId = System.Guid.NewGuid().ToString();
-        currentHealth = maxHealth;
 
         unitAnimator = GetComponentInChildren<Animator>();
 
         // Register in FogOfWar Entity Registry (avoids FindObjectsByType per-frame)
         FogOfWarManager.RegisterUnit(this);
 
-        // Apply researched team technologies to newly spawned unit
-        if (PlayerEconomy.Instance != null)
+        // Researched team technologies on top of the base stats
+        PlayerEconomy.Instance.ApplyResearchedTechnologies(this);
+    }
+
+    private void ApplyBaseStats()
+    {
+        var d = GameData.GetUnit(unitType);
+        maxHealth = d.hp;
+        currentHealth = d.hp;
+        attackDamage = d.baseDamage;
+        armor = d.armor;
+        attackRange = d.attackRange;
+        attackCooldown = d.attackCooldown;
+        moveSpeed = d.speed;
+        visionRange = d.visionRadius;
+        populationCost = d.populationCost;
+        unitValue = d.baseValue;
+    }
+
+    /// <summary>Applies one technologies.json effect if it targets this unit ("Military" = every non-Worker unit).</summary>
+    public virtual void ApplyTechEffect(GameData.TechEffect e)
+    {
+        bool targeted = e.target == unitType.ToString() || (e.target == "Military" && unitType != UnitType.Worker);
+        if (!targeted) return;
+
+        switch (e.stat)
         {
-            PlayerEconomy.Instance.ApplyTechnologiesToUnit(this);
+            case "attackDamage": attackDamage = Mathf.RoundToInt(attackDamage * e.multiply + e.add); break;
+            case "armor":        armor = Mathf.RoundToInt(armor * e.multiply + e.add); break;
+            case "attackRange":  attackRange = attackRange * e.multiply + e.add; break;
+            case "moveSpeed":    moveSpeed = moveSpeed * e.multiply + e.add; break;
         }
+    }
+
+    /// <summary>
+    /// The one way to put a new unit into the world (training, cheats, network replicas).
+    /// Stats are applied from units.json in Start.
+    /// </summary>
+    public static Unit Create(UnitType type, string teamId, Vector3 position)
+    {
+        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        obj.name = $"{teamId}_{type}";
+        position.y = MapVisualBuilder.GetTerrainHeightAtWorld(position);
+        obj.transform.position = position;
+        obj.GetComponent<Renderer>().material.color = (teamId == "Player1") ? new Color(0.15f, 0.5f, 0.95f) : new Color(0.9f, 0.2f, 0.2f);
+
+        // Inactive while adding the component so Awake runs after unitType is set.
+        obj.SetActive(false);
+        Unit unit = (type == UnitType.Worker) ? obj.AddComponent<WorkerUnit>() : obj.AddComponent<Unit>();
+        unit.unitType = type;
+        unit.teamId = teamId;
+        obj.SetActive(true);
+
+        if (WorldDecorator.Instance != null) WorldDecorator.Instance.DecorateUnit(unit);
+        return unit;
     }
 
     protected virtual void Update()
@@ -457,7 +512,7 @@ public class Unit : MonoBehaviour
             float effectiveRange = Mathf.Max(1.5f, attackRange + (WeatherManager.Instance != null ? WeatherManager.Instance.GetRangeModifier(transform.position) : 0f));
             Collider bc = attackTargetBuilding.GetComponentInChildren<Collider>();
             Vector3 closest = (bc != null) ? bc.ClosestPoint(transform.position) : attackTargetBuilding.transform.position;
-            
+
             // Measure horizontal distance to building surface
             float distToEdge = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(closest.x, closest.z));
 
@@ -483,7 +538,7 @@ public class Unit : MonoBehaviour
 
                 if (Time.time >= nextAttackTime)
                 {
-                    nextAttackTime = Time.time + attackSpeed;
+                    nextAttackTime = Time.time + attackCooldown;
                     PerformAttackOnBuilding();
                 }
             }
@@ -527,7 +582,7 @@ public class Unit : MonoBehaviour
 
             if (Time.time >= nextAttackTime)
             {
-                nextAttackTime = Time.time + attackSpeed;
+                nextAttackTime = Time.time + attackCooldown;
                 PerformAttackOnTarget();
             }
         }
@@ -547,24 +602,13 @@ public class Unit : MonoBehaviour
     protected virtual void PerformAttackOnBuilding()
     {
         if (attackTargetBuilding == null || attackTargetBuilding.IsDestroyed) return;
-        int rawDmg = Mathf.Max(2, attackDamage - attackTargetBuilding.armor);
-        // Siege units deal bonus damage to buildings (3x)
-        if (unitType == UnitType.Siege) rawDmg = attackDamage * 3;
-        attackTargetBuilding.TakeDamage(rawDmg);
-
-        // Forward damage to Host if we are a network Client
-        if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-        {
-            NetworkedActionRequest.Instance.RequestDamageBuildingAuthoritative(teamId, attackTargetBuilding.name, rawDmg);
-        }
+        CombatSystem.ExecuteAttackOnBuilding(this, attackTargetBuilding);
 
         // Visual attack strike lunge
         if (gameObject.activeInHierarchy)
         {
             StartCoroutine(AnimateAttackLunge(attackTargetBuilding.transform.position));
         }
-
-        Debug.Log($"[Combat] ⚔️ {unitType} ({teamId}) hit building {attackTargetBuilding.buildingType} ({attackTargetBuilding.teamId}) for {rawDmg} dmg. HP: {attackTargetBuilding.currentHealth}/{attackTargetBuilding.maxHealth}");
     }
 
     private System.Collections.IEnumerator AnimateAttackLunge(Vector3 targetPos)

@@ -372,10 +372,12 @@ public class ClientNetworkSync : MonoBehaviour
 
                     if (snap.technologies != null && snap.technologies.researched != null)
                     {
-                        eco.hasForging = snap.technologies.researched.Contains("Forging");
-                        eco.hasScaleArmor = snap.technologies.researched.Contains("ScaleArmor");
-                        eco.hasBallistics = snap.technologies.researched.Contains("Ballistics");
-                        eco.hasWheelbarrow = snap.technologies.researched.Contains("Wheelbarrow");
+                        // Apply newly researched host technologies locally so our own units' stats match.
+                        foreach (string key in snap.technologies.researched)
+                        {
+                            var tech = GameData.FindTechnology(key);
+                            if (tech != null) PlayerEconomy.Instance.CompleteResearch(tech, "Player2");
+                        }
                     }
 
                     PlayerEconomy.Instance.NotifyResourcesChanged();
@@ -578,39 +580,23 @@ public class ClientNetworkSync : MonoBehaviour
         else if (hp > 0 && hostPos != Vector3.zero)
         {
             // Spawn unit on client if it was trained on host
-            SpawnClientReplicatedUnit(unitId, unitTypeStr, hostPos, rotY, stateStr, teamId, hp, maxHp);
+            SpawnClientReplicatedUnit(unitId, unitTypeStr, hostPos, rotY, stateStr, teamId); // HP arrives with the next snapshot
         }
     }
 
-    private void SpawnClientReplicatedUnit(string unitId, string unitTypeStr, Vector3 pos, float rotY, string stateStr, string teamId, int hp, int maxHp)
+    private void SpawnClientReplicatedUnit(string unitId, string unitTypeStr, Vector3 pos, float rotY, string stateStr, string teamId)
     {
-        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        obj.name = unitId;
-        obj.transform.position = pos;
-        obj.transform.rotation = Quaternion.Euler(0, rotY, 0);
-
-        Color teamCol = (teamId == "Player1") ? new Color(0.15f, 0.5f, 0.95f) : new Color(0.9f, 0.2f, 0.2f);
-        Renderer r = obj.GetComponent<Renderer>();
-        if (r != null) r.material.color = teamCol;
-
         Enum.TryParse<UnitType>(unitTypeStr, out var uType);
 
-        Unit unit = (uType == UnitType.Worker) ? obj.AddComponent<WorkerUnit>() : obj.AddComponent<Unit>();
+        Unit unit = Unit.Create(uType, teamId, pos);
+        unit.name = unitId;
         unit.unitId = unitId;
-        unit.teamId = teamId;
-        unit.unitType = uType;
-        unit.maxHealth = maxHp;
-        unit.currentHealth = hp;
+        unit.transform.rotation = Quaternion.Euler(0, rotY, 0);
 
         targetPositions[unitId] = pos;
         targetRotations[unitId] = rotY;
         targetStates[unitId] = stateStr;
         clientSpawnedTimes[unitId] = Time.time;
-
-        if (WorldDecorator.Instance != null)
-        {
-            WorldDecorator.Instance.DecorateUnit(unit);
-        }
 
         Debug.Log($"[ClientNetworkSync] Spawned replicated unit '{unitId}' ({teamId}) at {pos}");
     }
