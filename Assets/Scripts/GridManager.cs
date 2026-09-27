@@ -97,6 +97,19 @@ public class GridManager : MonoBehaviour
             }
         }
 
+        // A completing construction site is destroyed after its replacement building has already
+        // stamped the same tiles, and the physics check above can miss that just-spawned collider.
+        // Re-stamp overlapping live buildings from data so clearing never un-stamps a real building.
+        foreach (var other in FogOfWarManager.RegisteredBuildings)
+        {
+            if (other == null || other == building || other.IsDestroyed) continue;
+            float otherHalf = GameData.GetBuilding(other.buildingType).footprintTiles * nodeDiameter * 0.5f;
+            Vector3 d = other.transform.position - center;
+            float reach = halfExtent + otherHalf + 2f * clearance;
+            if (Mathf.Abs(d.x) < reach && Mathf.Abs(d.z) < reach)
+                MarkBoxWithClearanceUnwalkable(other.transform.position, new Vector3(otherHalf, 0f, otherHalf), clearance);
+        }
+
         RecomputeRegions();
         Context?.IncrementNavigationRevision();
         Debug.Log($"[GridManager] 🧹 Cleared obstacle footprint for {building.buildingType} at {center:F1}");

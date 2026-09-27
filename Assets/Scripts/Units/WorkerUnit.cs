@@ -240,10 +240,15 @@ public class WorkerUnit : Unit
             isConstructing = false; constructionTarget = null; state = UnitState.Idle; return;
         }
 
-        float distToFootprint = Vector3.Distance(transform.position, pendingFootprintBounds.ClosestPoint(transform.position));
+        Vector3 surface = pendingFootprintBounds.ClosestPoint(transform.position);
+        float distToFootprint = Vector3.Distance(transform.position, surface);
         if (distToFootprint > 1.3f)
         {
-            UpdateMovement();
+            if (currentPath != null && currentPathIndex < currentPath.Count) { UpdateMovement(); return; }
+            // A finished path can still end >1.3 m out (grid-node snapping, 0.35 m arrival tolerance,
+            // stopping short of a comrade). Close the last short gap directly instead of idling forever.
+            if (distToFootprint <= 3f)
+                transform.position = Vector3.MoveTowards(transform.position, new Vector3(surface.x, transform.position.y, surface.z), moveSpeed * Time.deltaTime);
             return;
         }
 
