@@ -309,16 +309,7 @@ public class AoEHUDManager : MonoBehaviour
             List<Unit> idleWorkers = new List<Unit>();
             foreach (var u in allUnits)
             {
-                if (u == null || u.IsDead) continue;
-                if (!string.IsNullOrEmpty(u.teamId) && !string.Equals(u.teamId, localTeam, System.StringComparison.OrdinalIgnoreCase)) continue;
-
-                if (u.unitType == UnitType.Worker || u.GetComponent<WorkerUnit>() != null)
-                {
-                    if (u.state == UnitState.Idle)
-                    {
-                        idleWorkers.Add(u);
-                    }
-                }
+                if (IsIdleWorker(u, localTeam)) idleWorkers.Add(u);
             }
 
             if (idleWorkers.Count == 0)
@@ -364,6 +355,10 @@ public class AoEHUDManager : MonoBehaviour
             if (btn != null) btn.interactable = blocked() == null;
     }
 
+    private static bool IsIdleWorker(Unit u, string team) =>
+        u != null && !u.IsDead && (u is WorkerUnit || u.unitType == UnitType.Worker) && u.state == UnitState.Idle
+        && (string.IsNullOrEmpty(u.teamId) || string.Equals(u.teamId, team, System.StringComparison.OrdinalIgnoreCase));
+
     public void UpdateResourceRibbon()
     {
         var eco = PlayerEconomy.Instance.GetEconomy(LocalTeam);
@@ -372,7 +367,14 @@ public class AoEHUDManager : MonoBehaviour
         if (woodText != null) woodText.text = $"Wood: {eco.wood}";
         if (goldText != null) goldText.text = $"Gold: {eco.gold}";
         if (essenceText != null) essenceText.text = $"Essence: {eco.numberEssence}/{GameData.Constants.essenceStorageCap}";
-        if (popText != null) popText.text = $"Pop: {eco.currentPopulation}/{eco.maxPopulation}";
+        if (popText != null)
+        {
+            int idle = 0;
+            foreach (var u in FogOfWarManager.RegisteredUnits) if (IsIdleWorker(u, LocalTeam)) idle++;
+            popText.text = idle > 0
+                ? $"Pop: {eco.currentPopulation}/{eco.maxPopulation}  Idle: {idle} [F3]"
+                : $"Pop: {eco.currentPopulation}/{eco.maxPopulation}";
+        }
         if (ageText != null)
         {
             ageText.text = $"Age {eco.currentAge}";

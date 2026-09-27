@@ -62,7 +62,9 @@ public class SelectionManager : MonoBehaviour
 
     private void Update()
     {
+        if (selectedUnits.RemoveAll(u => u == null || u.IsDead) > 0) SelectionVersion++;
         if (EscMenuUI.IsOpen) return;
+        HandleControlGroups();
         HandleFormationHotkeys();
         HandleSelectionInput();
         HandleCommandInput();
@@ -202,16 +204,93 @@ public class SelectionManager : MonoBehaviour
         {
             if (isDragging && !RTSCameraController.IsDraggingMap)
             {
-                if (Vector2.Distance(dragStartPos, mousePos) > 20f)
-                {
-                    SelectInDragBox();
-                }
-                else
-                {
-                    SelectUnderCursor();
-                }
+                bool additive = Keyboard.current != null && Keyboard.current.shiftKey.isPressed && selectedUnits.Count > 0;
+                var previous = additive ? new List<Unit>(selectedUnits) : null;
+                bool isClick = Vector2.Distance(dragStartPos, mousePos) <= 20f;
+                if (isClick) SelectUnderCursor();
+                else SelectInDragBox();
+
+                if (additive) MergeAdditive(previous, isClick);
+                else if (isClick) HandleDoubleClick();
             }
             isDragging = false;
+        }
+    }
+
+    private const float DoubleTapSeconds = 0.4f;
+    private Unit lastClickedUnit;
+    private float lastClickTime;
+
+    /// <summary>Shift: keep the previous units; a click on one already in the selection removes it. Shift on a building/enemy replaces.</summary>
+    private void MergeAdditive(List<Unit> previous, bool toggle)
+    {
+        if (SelectedBuilding != null || SelectedResourceNode != null || SelectedEnemyUnit != null || SelectedObelisk != null) return;
+        var added = new List<Unit>(selectedUnits);
+        selectedUnits.Clear();
+        selectedUnits.AddRange(previous);
+        foreach (var u in added)
+        {
+            if (toggle && selectedUnits.Remove(u)) continue;
+            if (!selectedUnits.Contains(u)) selectedUnits.Add(u);
+        }
+    }
+
+    private void HandleDoubleClick()
+    {
+        Unit clicked = selectedUnits.Count == 1 ? selectedUnits[0] : null;
+        bool isDouble = clicked != null && clicked == lastClickedUnit && Time.unscaledTime - lastClickTime < DoubleTapSeconds;
+        lastClickedUnit = isDouble ? null : clicked;
+        lastClickTime = Time.unscaledTime;
+        if (!isDouble) return;
+
+        var screen = new Rect(0, 0, Screen.width, Screen.height);
+        foreach (var u in FindObjectsByType<Unit>())
+        {
+            if (u == null || u == clicked || u.IsDead || u.teamId != playerTeam || u.unitType != clicked.unitType) continue;
+            Vector3 sp = Camera.main.WorldToScreenPoint(u.transform.position);
+            if (sp.z > 0 && screen.Contains(sp)) selectedUnits.Add(u);
+        }
+        SelectionVersion++;
+    }
+
+    private readonly List<Unit>[] controlGroups = new List<Unit>[10];
+    private int lastGroupKey = -1;
+    private float lastGroupTime;
+
+    /// <summary>Ctrl+1..9 stores the selected units; 1..9 recalls the group's alive units; a second press focuses the camera.</summary>
+    private void HandleControlGroups()
+    {
+        var kb = Keyboard.current;
+        if (kb == null) return;
+        for (int i = 1; i <= 9; i++)
+        {
+            if (!kb[Key.Digit1 + (i - 1)].wasPressedThisFrame) continue;
+
+            if (kb.ctrlKey.isPressed)
+            {
+                controlGroups[i] = new List<Unit>(selectedUnits);
+                if (AoEHUDManager.Instance != null) AoEHUDManager.Instance.ShowStatusMessage($"Group {i}: {selectedUnits.Count} units");
+                return;
+            }
+
+            var group = controlGroups[i];
+            if (group == null) return;
+            group.RemoveAll(u => u == null || u.IsDead);
+            if (group.Count == 0) return;
+
+            DeselectAll();
+            selectedUnits.AddRange(group);
+
+            bool doubleTap = lastGroupKey == i && Time.unscaledTime - lastGroupTime < DoubleTapSeconds;
+            lastGroupKey = i;
+            lastGroupTime = Time.unscaledTime;
+            if (doubleTap && RTSCameraController.Instance != null)
+            {
+                Vector3 center = Vector3.zero;
+                foreach (var u in group) center += u.transform.position;
+                RTSCameraController.Instance.FocusOnPosition(center / group.Count);
+            }
+            return;
         }
     }
 
