@@ -115,6 +115,19 @@ public static class GameData
     }
 
     [Serializable]
+    public class WeatherEffect
+    {
+        public string weather;
+        public float moveMultiplier;
+        public float rangedHitChance;
+        public float rangedRangeMultiplier;
+        public float visionMultiplier;
+        public float foodGatherMultiplier;
+        public float woodGatherMultiplier;
+        public float goldGatherMultiplier;
+    }
+
+    [Serializable]
     public class GameConstants
     {
         public ResourceCost startingResources;
@@ -130,6 +143,7 @@ public static class GameData
         public int productionQueueLimit;
         public float weatherDurationSeconds;
         public float weatherTransitionSeconds;
+        public WeatherEffect[] weatherEffects;
         public CombatConstants combat;
     }
 

@@ -185,6 +185,11 @@ Both players experience identical weather simultaneously (fair).
 | Storm | all -20% | -25% | ranged range -30% |
 | Heatwave | Gold +15%, Food -20% | normal | normal |
 
+Effects apply only to units standing in the Contested Center and are neutral during the 5 s transition.
+"Ranged" = units with attack range above 2 (Archer, Siege, Numeric Adept); melee range never changes.
+Ranged accuracy −10% means each ranged attack has a 10% chance to miss (no damage), rolled by a
+PRNG seeded from the match weather seed. Gathering modifiers scale the gathering rate.
+
 Duration: 30 seconds each. Forecast available 20 seconds ahead (via Observatory).
 
 Weather changes every 30 seconds (with 5s transition). AI should consult

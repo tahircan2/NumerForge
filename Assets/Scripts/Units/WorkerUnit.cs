@@ -575,7 +575,9 @@ public class WorkerUnit : Unit
             if (Time.time >= nextGatherTime)
             {
                 var c = GameData.Constants;
-                nextGatherTime = Time.time + c.gatherIntervalSeconds;
+                float weather = WeatherManager.Instance != null
+                    ? WeatherManager.Instance.GetGatherMultiplier(transform.position, targetResource.resourceType) : 1f;
+                nextGatherTime = Time.time + c.gatherIntervalSeconds / weather;
                 carriedResourceType = targetResource.resourceType; // Explicitly sync carried resource type
                 carriedAmount += targetResource.Gather(Mathf.Min(c.gatherAmountPerTick, CarryCapacity - carriedAmount));
 

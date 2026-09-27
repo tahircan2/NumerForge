@@ -630,7 +630,7 @@ public class Unit : MonoBehaviour
                 return;
             }
 
-            float effectiveRange = Mathf.Max(1.5f, attackRange + (WeatherManager.Instance != null ? WeatherManager.Instance.GetRangeModifier(transform.position) : 0f));
+            float effectiveRange = Mathf.Max(1.5f, WeatherAttackRange);
             Collider bc = attackTargetBuilding.GetComponentInChildren<Collider>();
             Vector3 closest = (bc != null) ? bc.ClosestPoint(transform.position) : attackTargetBuilding.transform.position;
 
@@ -684,7 +684,7 @@ public class Unit : MonoBehaviour
             return;
         }
 
-        float uEffectiveRange = Mathf.Max(MinUnitReach, attackRange + (WeatherManager.Instance != null ? WeatherManager.Instance.GetRangeModifier(transform.position) : 0f));
+        float uEffectiveRange = Mathf.Max(MinUnitReach, WeatherAttackRange);
         float uDist = Vector3.Distance(transform.position, attackTarget.transform.position);
         if (uDist > uEffectiveRange && !chaseTarget)
         {
@@ -737,7 +737,10 @@ public class Unit : MonoBehaviour
     }
 
     // ponytail: melee reach in units.json is <= 1; anything beyond it shoots a tracer.
-    private bool IsRanged => attackRange > 2f;
+    public bool IsRanged => attackRange > 2f;
+
+    private float WeatherAttackRange =>
+        attackRange * (WeatherManager.Instance != null ? WeatherManager.Instance.GetRangeMultiplier(this) : 1f);
 
     private void PlayAttackVisual(Vector3 targetPos)
     {

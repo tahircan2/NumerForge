@@ -423,7 +423,8 @@ public class FogOfWarManager : MonoBehaviour
             Node centerNode = GridManager.Instance.NodeFromWorldPoint(u.transform.position);
             if (centerNode == null) continue;
 
-            int uRadius = u.visionRange; // units.json visionRadius (tiles)
+            float weather = WeatherManager.Instance != null ? WeatherManager.Instance.GetVisionMultiplier(u.transform.position) : 1f;
+            int uRadius = Mathf.RoundToInt(u.visionRange * weather); // units.json visionRadius (tiles)
             RevealVisionRadius(centerNode.gridX, centerNode.gridY, uRadius, fogGrid);
         }
 

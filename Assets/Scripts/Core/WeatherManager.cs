@@ -33,6 +33,7 @@ public class WeatherManager : MonoBehaviour
 
     private float elapsed;
     private int cycleIndex = -1;
+    private System.Random accuracyRng;
 
     public event Action<WeatherType> OnWeatherChanged;
 
@@ -76,6 +77,7 @@ public class WeatherManager : MonoBehaviour
         if (index == cycleIndex) return;
 
         cycleIndex = index;
+        accuracyRng ??= new System.Random((int)context.WeatherSeed);
         currentWeather = WeatherForCycle(context.WeatherSeed, index);
         nextWeather = WeatherForCycle(context.WeatherSeed, index + 1);
         ApplyWeatherAmbiance();
@@ -132,29 +134,40 @@ public class WeatherManager : MonoBehaviour
         return context.ContestedCenterBounds.Contains(tile);
     }
 
-    public float GetSpeedMultiplier(Vector3 position)
+    /// <summary>rules.md effect at position; null (neutral) for Clear, the transition, or outside the zone.</summary>
+    public GameData.WeatherEffect EffectAt(Vector3 position)
     {
-        if (IsTransitioning || !IsInWeatherZone(position)) return 1.0f;
+        if (IsTransitioning || !IsInWeatherZone(position)) return null;
+        string name = currentWeather.ToString();
+        return Array.Find(GameData.Constants.weatherEffects, e => e.weather == name);
+    }
 
-        switch (currentWeather)
+    public float GetSpeedMultiplier(Vector3 position) => EffectAt(position)?.moveMultiplier ?? 1f;
+
+    public float GetRangeMultiplier(Unit unit) =>
+        unit.IsRanged ? EffectAt(unit.transform.position)?.rangedRangeMultiplier ?? 1f : 1f;
+
+    public float GetVisionMultiplier(Vector3 position) => EffectAt(position)?.visionMultiplier ?? 1f;
+
+    public float GetGatherMultiplier(Vector3 position, ResourceType type)
+    {
+        var e = EffectAt(position);
+        if (e == null) return 1f;
+        switch (type)
         {
-            case WeatherType.Rain: return 0.85f;      // -15% Speed in mud/rain
-            case WeatherType.Storm: return 0.70f;     // -30% Speed in violent tempest
-            case WeatherType.Heatwave: return 1.10f;  // +10% Speed in dry heat
-            default: return 1.0f;
+            case ResourceType.Food: return e.foodGatherMultiplier;
+            case ResourceType.Wood: return e.woodGatherMultiplier;
+            case ResourceType.Gold: return e.goldGatherMultiplier;
+            default: return 1f;
         }
     }
 
-    public float GetRangeModifier(Vector3 position)
+    /// <summary>False = this ranged attack misses. Host-only (combat authority), seeded per match.</summary>
+    public bool RollRangedHit(Unit attacker)
     {
-        if (IsTransitioning || !IsInWeatherZone(position)) return 0f;
-
-        switch (currentWeather)
-        {
-            case WeatherType.Rain: return -0.5f;   // Reduced visibility/range
-            case WeatherType.Storm: return -1.5f;  // Heavy wind and gale
-            default: return 0f;
-        }
+        var e = attacker.IsRanged ? EffectAt(attacker.transform.position) : null;
+        if (e == null || accuracyRng == null) return true;
+        return accuracyRng.NextDouble() < e.rangedHitChance;
     }
 
     public string GetWeatherDisplayBadge()
@@ -162,16 +175,10 @@ public class WeatherManager : MonoBehaviour
         int remaining = Mathf.CeilToInt(timerRemaining);
         switch (currentWeather)
         {
-            case WeatherType.Clear:
-                return $"☀️ Clear (1.0x) [{remaining}s]";
-            case WeatherType.Rain:
-                return $"🌧️ Rain (0.85x) [{remaining}s]";
-            case WeatherType.Storm:
-                return $"⛈️ Storm (0.70x) [{remaining}s]";
-            case WeatherType.Heatwave:
-                return $"🔥 Heat (1.10x) [{remaining}s]";
-            default:
-                return "☀️ Clear (1.0x)";
+            case WeatherType.Rain: return $"🌧️ Rain [{remaining}s]";
+            case WeatherType.Storm: return $"⛈️ Storm [{remaining}s]";
+            case WeatherType.Heatwave: return $"🔥 Heat [{remaining}s]";
+            default: return $"☀️ Clear [{remaining}s]";
         }
     }
 

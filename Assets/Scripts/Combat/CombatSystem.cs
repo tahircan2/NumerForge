@@ -23,6 +23,7 @@ public static class CombatSystem
     public static void ExecuteAttack(Unit attacker, Unit defender)
     {
         if (!IsAuthority || attacker == null || defender == null || defender.IsDead) return;
+        if (!RollsHit(attacker)) return;
 
         int netDamage = ComputeDamage(attacker, defender);
 
@@ -38,6 +39,7 @@ public static class CombatSystem
     public static void ExecuteAttackOnBuilding(Unit attacker, Building target)
     {
         if (!IsAuthority || attacker == null || target == null || target.IsDestroyed) return;
+        if (!RollsHit(attacker)) return;
 
         int netDamage = ComputeDamage(attacker, target);
         target.TakeDamage(netDamage);
@@ -47,6 +49,10 @@ public static class CombatSystem
 
     // Plan 4.1: only the host (or an offline session) simulates combat; clients read HP from snapshots.
     public static bool IsAuthority => RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority;
+
+    // rules.md: Rain gives ranged attacks in the Contested Center a miss chance.
+    private static bool RollsHit(Unit attacker) =>
+        WeatherManager.Instance == null || WeatherManager.Instance.RollRangedHit(attacker);
 
     // Section 27: Workers carry no Value; every military unit scales with it.
     private static float AttackerValueMultiplier(Unit attacker) =>
