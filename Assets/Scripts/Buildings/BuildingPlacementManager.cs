@@ -27,7 +27,8 @@ public class BuildingPlacementManager : MonoBehaviour
     private GameObject ghostObj;
     private Material validMaterial;
     private Material invalidMaterial;
-    private Renderer ghostRenderer;
+    private Renderer[] ghostRenderers;
+    private bool ghostTintValid;
 
     private void Awake()
     {
@@ -75,24 +76,23 @@ public class BuildingPlacementManager : MonoBehaviour
         activeWorker = worker;
         IsPlacing = true;
 
-        // F3 3.4: ghost matches the real buildings.json footprint (in tiles -> meters) instead of a
-        // fixed 2.5m cube, so the preview actually shows how much space the building will occupy.
+        // F3 3.4: footprint pad on the terrain + the real building model, both tinted valid/invalid.
         float cellSize = GridManager.Instance != null ? GridManager.Instance.nodeRadius * 2f : 1f;
-        int footprint = GameData.GetBuilding(type).footprintTiles;
-        Vector3 scale = new Vector3(footprint * cellSize, 2f, footprint * cellSize);
-        ghostObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        ghostObj.name = "Building_Placement_Ghost";
-        ghostObj.transform.localScale = scale;
+        float size = GameData.GetBuilding(type).footprintTiles * cellSize;
+        ghostObj = new GameObject("Building_Placement_Ghost");
 
-        // Remove collider so raycasts pass through ghost
-        Collider c = ghostObj.GetComponent<Collider>();
-        if (c != null) Destroy(c);
+        GameObject pad = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        pad.transform.SetParent(ghostObj.transform, false);
+        pad.transform.localScale = new Vector3(size, 0.1f, size);
+        pad.transform.localPosition = new Vector3(0f, 0.05f, 0f);
 
-        ghostRenderer = ghostObj.GetComponent<Renderer>();
-        if (ghostRenderer != null)
-        {
-            ghostRenderer.material = validMaterial;
-        }
+        GameObject prefab = WorldDecorator.Instance != null ? WorldDecorator.Instance.ResolveBuildingPrefab(type, worker.teamId) : null;
+        if (prefab != null) Instantiate(prefab, ghostObj.transform, false);
+
+        // Raycasts must pass through the ghost.
+        foreach (var col in ghostObj.GetComponentsInChildren<Collider>()) Destroy(col);
+        ghostRenderers = ghostObj.GetComponentsInChildren<Renderer>();
+        SetGhostTint(true);
 
         if (AoEHUDManager.Instance != null)
         {
@@ -144,11 +144,8 @@ public class BuildingPlacementManager : MonoBehaviour
             Vector3 snappedPos = new Vector3(Mathf.Round(hitPoint.x), gy, Mathf.Round(hitPoint.z));
             ghostObj.transform.position = snappedPos;
 
-            bool isValid = CheckPlacementValidity(snappedPos, ghostObj.transform.localScale);
-            if (ghostRenderer != null)
-            {
-                ghostRenderer.material = isValid ? validMaterial : invalidMaterial;
-            }
+            bool isValid = CheckPlacementValidity(snappedPos);
+            if (isValid != ghostTintValid) SetGhostTint(isValid);
 
             // Place on left click
             if (Mouse.current.leftButton.wasPressedThisFrame)
@@ -171,7 +168,19 @@ public class BuildingPlacementManager : MonoBehaviour
         }
     }
 
-    private bool CheckPlacementValidity(Vector3 center, Vector3 size)
+    private void SetGhostTint(bool valid)
+    {
+        ghostTintValid = valid;
+        Material m = valid ? validMaterial : invalidMaterial;
+        foreach (var r in ghostRenderers)
+        {
+            var mats = new Material[r.sharedMaterials.Length];
+            for (int k = 0; k < mats.Length; k++) mats[k] = m;
+            r.sharedMaterials = mats;
+        }
+    }
+
+    private bool CheckPlacementValidity(Vector3 center)
     {
         // F3 3.3: the same grid-driven check used by the host's authoritative BUILD execution and
         // the AI validator — no more separate Physics.OverlapBox + collider-name guessing here.
