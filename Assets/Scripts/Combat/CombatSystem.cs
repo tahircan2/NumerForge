@@ -6,20 +6,18 @@ using UnityEngine;
 /// </summary>
 public static class CombatSystem
 {
-    public static int ComputeDamage(Unit attacker, Unit defender)
-    {
-        float raw = attacker.attackDamage
-                    * GameData.CounterMultiplier(attacker.unitType, defender.unitType)
-                    * AttackerValueMultiplier(attacker);
-        if (IsSiege(attacker)) raw *= GameData.Constants.combat.siegeVsUnitMultiplier;
-        return Mitigate(raw, defender.armor);
-    }
+    public static int ComputeDamage(Unit attacker, Unit defender) =>
+        ComputeDamage(attacker, GameData.CounterMultiplier(attacker.unitType, defender.unitType), defender.armor, isBuilding: false);
 
-    public static int ComputeBuildingDamage(Unit attacker, Building target)
+    public static int ComputeDamage(Unit attacker, Building target) =>
+        ComputeDamage(attacker, 1f, target.armor, isBuilding: true);
+
+    private static int ComputeDamage(Unit attacker, float counter, int armor, bool isBuilding)
     {
-        float raw = attacker.attackDamage * AttackerValueMultiplier(attacker);
-        if (IsSiege(attacker)) raw *= GameData.Constants.combat.siegeVsBuildingMultiplier;
-        return Mitigate(raw, target.armor);
+        float raw = attacker.attackDamage * counter * AttackerValueMultiplier(attacker);
+        if (IsSiege(attacker))
+            raw *= isBuilding ? GameData.Constants.combat.siegeVsBuildingMultiplier : GameData.Constants.combat.siegeVsUnitMultiplier;
+        return Mathf.Max(GameData.Constants.combat.minDamage, Mathf.RoundToInt(raw - armor));
     }
 
     public static void ExecuteAttack(Unit attacker, Unit defender)
@@ -41,7 +39,7 @@ public static class CombatSystem
     {
         if (!IsAuthority || attacker == null || target == null || target.IsDestroyed) return;
 
-        int netDamage = ComputeBuildingDamage(attacker, target);
+        int netDamage = ComputeDamage(attacker, target);
         target.TakeDamage(netDamage);
 
         Debug.Log($"[Combat] ⚔️ {attacker.unitType} ({attacker.teamId}) hit {target.buildingType} ({target.teamId}) for {netDamage}. HP: {target.currentHealth}/{target.maxHealth}");
@@ -55,7 +53,4 @@ public static class CombatSystem
         attacker.unitType == UnitType.Worker ? 1f : GameData.ValueMultiplier(attacker.unitValue);
 
     private static bool IsSiege(Unit attacker) => GameData.Counters(attacker.unitType, "Buildings");
-
-    private static int Mitigate(float raw, int armor) =>
-        Mathf.Max(GameData.Constants.combat.minDamage, Mathf.RoundToInt(raw - armor));
 }
