@@ -516,7 +516,21 @@ public class SelectionManager : MonoBehaviour
                         // Friendly building
                         foreach (var u in selectedUnits)
                         {
-                            if (targetBuilding is TownCenter && u is WorkerUnit worker && worker.carriedAmount > 0)
+                            if (targetBuilding.IsUnderConstruction && u is WorkerUnit helper)
+                            {
+                                // ponytail: no HELP_BUILD network request yet (F7), so a client only moves its worker;
+                                // running construction locally on a replica site would spawn a client-only building.
+                                if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                                {
+                                    string myId = !string.IsNullOrEmpty(helper.unitId) ? helper.unitId : helper.name;
+                                    NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, myId, hit.point);
+                                }
+                                else
+                                {
+                                    helper.CommandHelpBuild(targetBuilding);
+                                }
+                            }
+                            else if (targetBuilding is TownCenter && u is WorkerUnit worker && worker.carriedAmount > 0)
                             {
                                 if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
                                 {

@@ -124,10 +124,6 @@ public class WorkerUnit : Unit
     // ── Construction State ───────────────────────────────────────────────
     [Header("Construction")]
     public bool isConstructing = false;
-    private BuildingType pendingBuildingType;
-    private Vector3 pendingBuildPosition;
-    private float constructionTimer = 0f;
-    private float constructionDuration = 0f;
     private Building constructionTarget = null;
     private Bounds pendingFootprintBounds;
 
@@ -165,16 +161,13 @@ public class WorkerUnit : Unit
         }
 
         var def = GameData.GetBuilding(buildingType);
-        float duration = def.buildTime / GameData.DevProductionSpeed;
         PlayerEconomy.Instance.DeductResources(def.cost, 0, teamId);
-
-        pendingFootprintBounds = Building.FootprintBounds(buildingType, worldPosition);
 
         // Place a "under construction" ghost immediately, sized to the real footprint
         GameObject ghost = GameObject.CreatePrimitive(PrimitiveType.Cube);
         ghost.name = $"{teamId}_{buildingType}_UnderConstruction";
         ghost.transform.position = worldPosition;
-        ghost.transform.localScale = pendingFootprintBounds.size;
+        ghost.transform.localScale = Building.FootprintBounds(buildingType, worldPosition).size;
         Renderer rend = ghost.GetComponent<Renderer>();
         if (rend != null)
         {
@@ -185,17 +178,34 @@ public class WorkerUnit : Unit
             rend.material = mat;
         }
 
-        pendingBuildingType = buildingType;
-        pendingBuildPosition = worldPosition;
-        constructionDuration = duration;
-        constructionTimer = 0f;
         ghost.SetActive(false); // so Building.Awake sees the right buildingType
-        constructionTarget = ghost.AddComponent<Building>(); // placeholder component (proper construction site: F3)
-        constructionTarget.buildingType = buildingType;
-        constructionTarget.teamId = teamId;
-        constructionTarget.IsUnderConstruction = true;
+        var site = ghost.AddComponent<Building>(); // placeholder component (proper construction site: F3)
+        site.buildingType = buildingType;
+        site.teamId = teamId;
+        site.IsUnderConstruction = true;
         ghost.SetActive(true);
-        constructionTarget.currentHealth = 1; // grows with progress in UpdateConstruction
+        site.currentHealth = 1; // grows with progress in UpdateConstruction
+
+        JoinConstruction(site);
+        Debug.Log($"[WorkerUnit] {teamId} Worker heading to build {buildingType} at {worldPosition}");
+        return true;
+    }
+
+    /// <summary>Right-click on an own construction site: join it so progress stacks with the other builders.</summary>
+    public bool CommandHelpBuild(Building site)
+    {
+        if (site == null || !site.IsUnderConstruction || site.teamId != teamId) return false;
+        if (constructionTarget == site) return true;
+        CancelConstruction();
+        JoinConstruction(site);
+        return true;
+    }
+
+    private void JoinConstruction(Building site)
+    {
+        constructionTarget = site;
+        site.ConstructionWorkers++;
+        pendingFootprintBounds = Building.FootprintBounds(site.buildingType, site.transform.position);
 
         targetResource = null;
         targetObelisk = null;
@@ -203,23 +213,20 @@ public class WorkerUnit : Unit
         state = UnitState.Moving;
         // Move to perimeter of construction site (not center) to avoid ghost collider jamming
         Vector3 footprintHalfExtents = new Vector3(pendingFootprintBounds.extents.x, 0, pendingFootprintBounds.extents.z);
-        MoveTo(GetPerimeterApproachPoint(worldPosition, footprintHalfExtents), changeState: true);
-
-        Debug.Log($"[WorkerUnit] {teamId} Worker heading to build {buildingType} at {worldPosition}");
-        return true;
+        MoveTo(GetPerimeterApproachPoint(site.transform.position, footprintHalfExtents), changeState: true);
     }
 
     public void CancelConstruction()
     {
-        if (isConstructing)
+        var site = constructionTarget;
+        if (isConstructing && site != null && site.IsUnderConstruction && --site.ConstructionWorkers <= 0)
         {
-            if (constructionTarget != null)
-            {
-                Destroy(constructionTarget.gameObject);
-            }
-            ResourceCost cost = GameData.GetBuilding(pendingBuildingType).cost;
+            // Last worker left: the site dies and its cost comes back exactly once.
+            site.IsUnderConstruction = false;
+            Destroy(site.gameObject);
+            ResourceCost cost = GameData.GetBuilding(site.buildingType).cost;
             PlayerEconomy.Instance.Refund(cost, 0, teamId);
-            Debug.Log($"[WorkerUnit] ↩️ Cancelled construction of {pendingBuildingType} for {teamId}. Refunded {GameData.FormatCost(cost)}.");
+            Debug.Log($"[WorkerUnit] ↩️ Cancelled construction of {site.buildingType} for {teamId}. Refunded {GameData.FormatCost(cost)}.");
         }
         isConstructing = false;
         constructionTarget = null;
@@ -227,7 +234,11 @@ public class WorkerUnit : Unit
 
     private void UpdateConstruction()
     {
-        if (constructionTarget == null) { isConstructing = false; state = UnitState.Idle; return; }
+        // A cleared flag means another worker already completed (or cancelled) this site this frame.
+        if (constructionTarget == null || !constructionTarget.IsUnderConstruction)
+        {
+            isConstructing = false; constructionTarget = null; state = UnitState.Idle; return;
+        }
 
         float distToFootprint = Vector3.Distance(transform.position, pendingFootprintBounds.ClosestPoint(transform.position));
         if (distToFootprint > 1.3f)
@@ -240,24 +251,23 @@ public class WorkerUnit : Unit
         currentPath = null;
         state = UnitState.Idle; // stand still while building
 
-        Vector3 dir = (pendingBuildPosition - transform.position).normalized;
+        var site = constructionTarget;
+        Vector3 dir = (site.transform.position - transform.position).normalized;
         dir.y = 0;
         if (dir != Vector3.zero)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
 
-        constructionTimer += Time.deltaTime;
-        float progress = Mathf.Clamp01(constructionTimer / constructionDuration);
+        float duration = GameData.GetBuilding(site.buildingType).buildTime / GameData.DevProductionSpeed;
+        site.ConstructionWork += Time.deltaTime;
+        float progress = Mathf.Clamp01(site.ConstructionWork / duration);
 
         // Scale ghost to show progress (grows to full size) and grow HP with it so a snapshot's
         // currentHealth/maxHealth reads as "under construction" rather than a near-dead building
-        if (constructionTarget != null)
-        {
-            float s = Mathf.Lerp(0.3f, 1f, progress);
-            constructionTarget.transform.localScale = new Vector3(pendingFootprintBounds.size.x * s, pendingFootprintBounds.size.y * s, pendingFootprintBounds.size.z * s);
-            constructionTarget.currentHealth = Mathf.Max(1, Mathf.RoundToInt(constructionTarget.maxHealth * progress));
-        }
+        float s = Mathf.Lerp(0.3f, 1f, progress);
+        site.transform.localScale = pendingFootprintBounds.size * s;
+        site.currentHealth = Mathf.Max(1, Mathf.RoundToInt(site.maxHealth * progress));
 
-        if (constructionTimer >= constructionDuration)
+        if (site.ConstructionWork >= duration)
         {
             CompleteBuilding();
         }
@@ -265,14 +275,15 @@ public class WorkerUnit : Unit
 
     private void CompleteBuilding()
     {
-        if (constructionTarget != null) Destroy(constructionTarget.gameObject);
+        var site = constructionTarget;
+        site.IsUnderConstruction = false; // other builders see this and stand down instead of spawning a second building
+        Destroy(site.gameObject);
         constructionTarget = null;
 
-        // Spawn the real building
-        SpawnCompletedBuilding(pendingBuildingType, pendingBuildPosition);
+        SpawnCompletedBuilding(site.buildingType, site.transform.position);
         isConstructing = false;
         state = UnitState.Idle;
-        Debug.Log($"[WorkerUnit] 🏗️ {teamId} Worker completed building: {pendingBuildingType}!");
+        Debug.Log($"[WorkerUnit] 🏗️ {teamId} Worker completed building: {site.buildingType}!");
     }
 
     private void SpawnCompletedBuilding(BuildingType type, Vector3 pos)
