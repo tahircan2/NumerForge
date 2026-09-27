@@ -118,8 +118,7 @@ public class AoEHUDManager : MonoBehaviour
             return;
         }
         bool ok = PlayerEconomy.Instance.CanResearch(tech.key, LocalTeam, out string reason) && PlayerEconomy.Instance.Research(tech.key, LocalTeam);
-        ShowStatusMessage(ok ? $"✅ Researched {tech.name}!" : $"❌ {reason}");
-        lastSelectedTarget = null; // rebuild the panel next frame so finished research disappears
+        ShowStatusMessage(ok ? $"🔬 Researching {tech.name} ({tech.researchTime:F0}s)" : $"❌ {reason}");
     }
 
     private void Awake()
@@ -309,6 +308,7 @@ public class AoEHUDManager : MonoBehaviour
     }
 
     private object lastSelectedTarget = null;
+    private GameData.TechDef shownResearch;
 
     private void UpdateSelectionCard()
     {
@@ -482,7 +482,17 @@ public class AoEHUDManager : MonoBehaviour
         if (arithmeticValueText != null) arithmeticValueText.text = $"Integrity: {(b.currentHealth * 100f / Mathf.Max(1, b.maxHealth)):F0}%   |   Queue: {b.QueueCount} in production";
         if (unitStatusText != null)
         {
-            if (b.IsTraining)
+            if (b is Academy ac && ac.CurrentResearch != shownResearch)
+            {
+                shownResearch = ac.CurrentResearch;
+                lastSelectedTarget = null; // rebuild the buttons next frame when research starts or finishes
+            }
+
+            if (b is Academy acad && acad.CurrentResearch != null)
+            {
+                unitStatusText.text = $"🔬 Researching {acad.CurrentResearch.name} {acad.ResearchProgress * 100f:F0}% ({acad.ResearchQueueCount} in queue)";
+            }
+            else if (b.IsTraining)
             {
                 unitStatusText.text = $"⚙️ Training Unit ({b.QueueCount} in queue)...";
             }

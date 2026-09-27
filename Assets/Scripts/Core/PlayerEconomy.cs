@@ -171,6 +171,11 @@ public class PlayerEconomy : MonoBehaviour
             reason = $"{tech.name} is already researched";
             return false;
         }
+        if (IsResearchQueued(teamId, tech.key))
+        {
+            reason = $"{tech.name} is already being researched";
+            return false;
+        }
 
         if (tech.IsAge ? eco.currentAge != tech.age - 1 : eco.currentAge < tech.age)
         {
@@ -187,6 +192,12 @@ public class PlayerEconomy : MonoBehaviour
             }
         }
 
+        if (FindResearchAcademy(teamId) == null)
+        {
+            reason = $"Research queue full ({GameData.Constants.productionQueueLimit})";
+            return false;
+        }
+
         if (!CanAfford(tech.cost, 0, teamId))
         {
             reason = $"{tech.name} needs {GameData.FormatCost(tech.cost)}";
@@ -197,7 +208,8 @@ public class PlayerEconomy : MonoBehaviour
         return true;
     }
 
-    /// <summary>Validates, pays for and applies an age or technology. Returns false (no change) if any rule fails.</summary>
+    /// <summary>Validates, pays for and queues an age or technology at the team's least-busy Academy;
+    /// it applies when the Academy finishes it. Returns false (no change) if any rule fails.</summary>
     public bool Research(string techIdOrAlias, string teamId)
     {
         teamId = GetTeamOrLocal(teamId);
@@ -209,8 +221,27 @@ public class PlayerEconomy : MonoBehaviour
 
         var tech = GameData.FindTechnology(techIdOrAlias);
         DeductResources(tech.cost, 0, teamId);
-        CompleteResearch(tech, teamId);
+        FindResearchAcademy(teamId).EnqueueResearch(tech);
         return true;
+    }
+
+    private static bool IsResearchQueued(string teamId, string techKey)
+    {
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b is Academy a && !a.IsDestroyed && a.teamId == teamId && a.IsResearchQueued(techKey)) return true;
+        return false;
+    }
+
+    private static Academy FindResearchAcademy(string teamId)
+    {
+        Academy best = null;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b is Academy a && !a.IsDestroyed && !a.IsUnderConstruction && a.teamId == teamId
+                && a.ResearchQueueCount < GameData.Constants.productionQueueLimit
+                && (best == null || a.ResearchQueueCount < best.ResearchQueueCount)) best = a;
+        }
+        return best;
     }
 
     /// <summary>Marks a technology researched and applies its effects without cost checks (research completion, cheats).</summary>
