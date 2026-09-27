@@ -14,6 +14,11 @@ public class Building : MonoBehaviour
     /// (production selection, prerequisite checks, live snapshots) can exclude a site that isn't real yet.</summary>
     public bool IsUnderConstruction;
 
+    /// <summary>Construction-site progress lives on the site, not a worker, so helpers stack and the
+    /// site outlives any single builder. Cancel/refund happens only when the last worker leaves.</summary>
+    public float ConstructionWork;
+    public int ConstructionWorkers;
+
     [Header("Stats (runtime, initialised from buildings.json in Start)")]
     public int maxHealth;
     public int currentHealth;
