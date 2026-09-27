@@ -461,29 +461,19 @@ public class NetworkedActionRequest : MonoBehaviour
     public bool ExecuteHostOperationValidation(string requestingPlayerId, string operation, string targetUnitId, int opParam)
     {
         Unit target = FindUnitByIdOrName(targetUnitId);
-        if (target == null || target.IsDead) return false;
+        if (target == null) return false;
 
-        var opDef = GameData.GetOperation(operation);
-        if (opDef == null) return false;
-
-        if (!PlayerEconomy.Instance.DeductEssence(opDef.essenceCost, requestingPlayerId))
+        // ponytail: payload has no caster id, so the host picks the requester's nearest Adept; add caster_id with the 5.5 panel / F7.
+        Unit caster = null;
+        float best = float.MaxValue;
+        foreach (var u in FindObjectsByType<Unit>())
         {
-            return false;
+            if (u.teamId != requestingPlayerId || u.unitType != UnitType.NumericAdept || u.IsDead) continue;
+            float d = Vector3.Distance(u.transform.position, target.transform.position);
+            if (d < best) { best = d; caster = u; }
         }
 
-        switch (operation.ToUpperInvariant())
-        {
-            case "ADD": target.ModifyValue(opParam != 0 ? opParam : 2); break;
-            case "SUBTRACT": target.ModifyValue(-(opParam != 0 ? opParam : 2)); break;
-            case "MULTIPLY": target.SetValue(target.unitValue * (opParam != 0 ? opParam : 2)); break;
-            case "DIVIDE": target.SetValue(target.unitValue / Mathf.Max(1, opParam != 0 ? opParam : 2)); target.isValueRevealed = true; break;
-            case "POWER": target.SetValue(target.unitValue * target.unitValue); break;
-            case "DERIVATIVE": target.SetValue(0); target.isValueRevealed = true; break;
-            case "MEASURE": target.isValueRevealed = true; break;
-        }
-
-        Debug.Log($"[ActionRequest PASS] Host executed {operation} on {target.unitId} for {requestingPlayerId}.");
-        return true;
+        return OperationService.TryCast(caster, operation, target, opParam, out _);
     }
 
     // ── Helper Finders ───────────────────────────────────────────────────

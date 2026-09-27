@@ -1,0 +1,68 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// Single authority for casting mathematical operations. All rules come from operations.json.
+/// Host/offline only; callers must not mutate Value or essence for operations themselves.
+/// </summary>
+public static class OperationService
+{
+    private static readonly Dictionary<(Unit, string), float> readyAt = new Dictionary<(Unit, string), float>();
+
+    public static float CooldownRemaining(Unit caster, string op)
+    {
+        return readyAt.TryGetValue((caster, op.ToUpperInvariant()), out float t) ? Mathf.Max(0f, t - Time.time) : 0f;
+    }
+
+    public static bool TryCast(Unit caster, string op, Unit target, int n, out string reason)
+    {
+        reason = Check(caster, op, target, n, out var def);
+        if (reason != null)
+        {
+            Debug.LogWarning($"[Operation REJECT] {op} by {caster?.unitId} on {target?.unitId}: {reason}");
+            return false;
+        }
+
+        PlayerEconomy.Instance.DeductEssence(def.essenceCost, caster.teamId);
+        readyAt[(caster, def.name)] = Time.time + def.cooldown;
+
+        switch (def.name)
+        {
+            case "ADD":        target.ModifyValue(n); break;
+            case "SUBTRACT":   target.ModifyValue(-n); break;
+            case "MULTIPLY":   target.SetValue(target.unitValue * n); break;
+            case "DIVIDE":     target.SetValue(target.unitValue / n); break;
+            case "POWER":      target.SetValue(target.unitValue * target.unitValue); break;
+            case "DERIVATIVE": target.SetValue(0); break;
+            case "MEASURE":    target.isValueRevealed = true; break;
+        }
+
+        Debug.Log($"[Operation PASS] {def.name}({n}) by {caster.unitId} on {target.unitId} → Value {target.unitValue}.");
+        return true;
+    }
+
+    private static string Check(Unit caster, string op, Unit target, int n, out GameData.OperationDef def)
+    {
+        def = string.IsNullOrEmpty(op) ? null : GameData.GetOperation(op);
+        if (def == null) return $"unknown operation '{op}'";
+        if (caster == null || caster.IsDead || caster.unitType != UnitType.NumericAdept) return "caster must be a living Numeric Adept";
+        if (target == null || target.IsDead) return "target not found";
+        if (target.unitType == UnitType.Worker) return "target has no Value";
+
+        var eco = PlayerEconomy.Instance.GetEconomy(caster.teamId);
+        if (eco.currentAge < def.age) return $"requires Age {def.age}";
+
+        bool enemy = target.teamId != caster.teamId;
+        if (enemy != (def.target == "enemy")) return $"must target a {def.target} unit";
+        if (enemy && !caster.CanSee(target)) return "target not visible";
+        if (Vector3.Distance(caster.transform.position, target.transform.position) > def.range) return $"out of range ({def.range})";
+
+        if (CooldownRemaining(caster, def.name) > 0f) return "on cooldown";
+
+        bool paramOk = def.paramMax == 0 ? n == 0 : n >= def.paramMin && n <= def.paramMax;
+        if (!paramOk) return def.paramMax == 0 ? "takes no parameter" : $"parameter must be {def.paramMin}..{def.paramMax}";
+
+        if (eco.numberEssence < def.essenceCost) return $"needs {def.essenceCost} essence";
+        return null;
+    }
+}
