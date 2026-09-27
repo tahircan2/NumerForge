@@ -401,7 +401,7 @@ public class SelectionManager : MonoBehaviour
 
         Vector2 mousePos = Mouse.current.position.ReadValue();
         Ray ray = Camera.main.ScreenPointToRay(mousePos);
-        if (Physics.Raycast(ray, out RaycastHit hit, 100f, clickableLayers) && !IsHiddenEnemy(hit.collider))
+        if (Physics.Raycast(ray, out RaycastHit hit, Camera.main.farClipPlane, clickableLayers) && !IsHiddenEnemy(hit.collider))
         {
             // 1. Check Unit
             Unit unit = hit.collider.GetComponentInParent<Unit>();
@@ -453,7 +453,7 @@ public class SelectionManager : MonoBehaviour
         }
 
         // 5. Forgiving spherecast fallback (0.65m radius) for effortless clicking on resources, units, or buildings (Issue 5)
-        if (Physics.SphereCast(ray, 0.65f, out RaycastHit sphereHit, 100f, clickableLayers) && !IsHiddenEnemy(sphereHit.collider))
+        if (Physics.SphereCast(ray, 0.65f, out RaycastHit sphereHit, Camera.main.farClipPlane, clickableLayers) && !IsHiddenEnemy(sphereHit.collider))
         {
             ResourceNode sRes = sphereHit.collider.GetComponentInParent<ResourceNode>();
             if (sRes != null)

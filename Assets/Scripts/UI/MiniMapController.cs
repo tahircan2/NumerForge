@@ -211,18 +211,35 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         }
     }
 
+    private static readonly Plane GroundPlane = new Plane(Vector3.up, Vector3.zero);
+
+    private static Vector3 GroundPoint(Camera cam, float vx, float vy)
+    {
+        Ray ray = cam.ViewportPointToRay(new Vector3(vx, vy, 0f));
+        return GroundPlane.Raycast(ray, out float enter) ? ray.GetPoint(enter) : ray.GetPoint(cam.farClipPlane);
+    }
+
     private void UpdateCameraViewportBox()
     {
-        if (cameraViewportBox == null || Camera.main == null || miniMapRect == null) return;
+        if (cameraViewportBox == null || Camera.main == null || miniMapRect == null || worldSize <= 0f) return;
 
-        Vector3 camPos = Camera.main.transform.position;
-        float u = Mathf.Clamp01((camPos.x + worldSize * 0.5f) / worldSize);
-        float v = Mathf.Clamp01((camPos.z + worldSize * 0.5f) / worldSize);
+        Camera cam = Camera.main;
+        float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 p = GroundPoint(cam, i & 1, i >> 1);
+            minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
+            minZ = Mathf.Min(minZ, p.z); maxZ = Mathf.Max(maxZ, p.z);
+        }
 
         float mmW = miniMapRect.rect.width;
         float mmH = miniMapRect.rect.height;
+        float half = worldSize * 0.5f;
+        minX = Mathf.Clamp(minX, -half, half); maxX = Mathf.Clamp(maxX, -half, half);
+        minZ = Mathf.Clamp(minZ, -half, half); maxZ = Mathf.Clamp(maxZ, -half, half);
 
-        cameraViewportBox.anchoredPosition = new Vector2((u - 0.5f) * mmW, (v - 0.5f) * mmH);
+        cameraViewportBox.sizeDelta = new Vector2((maxX - minX) / worldSize * mmW, (maxZ - minZ) / worldSize * mmH);
+        cameraViewportBox.anchoredPosition = new Vector2((minX + maxX) * 0.5f / worldSize * mmW, (minZ + maxZ) * 0.5f / worldSize * mmH);
     }
 
     public void OnPointerDown(PointerEventData eventData)
@@ -248,7 +265,7 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
             float worldZ = (normY - 0.5f) * worldSize;
 
             Vector3 currentCam = Camera.main.transform.position;
-            float zOffset = currentCam.y * 0.78f; // ~52-degree isometric pitch offset
+            float zOffset = currentCam.z - GroundPoint(Camera.main, 0.5f, 0.5f).z;
             var rtsCam = FindAnyObjectByType<RTSCameraController>();
             float minX = rtsCam != null ? rtsCam.minBounds.x : -worldSize * 0.5f;
             float maxX = rtsCam != null ? rtsCam.maxBounds.x : worldSize * 0.5f;
