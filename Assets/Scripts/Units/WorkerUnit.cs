@@ -659,6 +659,8 @@ public class WorkerUnit : Unit
         return nearest;
     }
 
+    protected override bool CanRetaliate => !isConstructing && base.CanRetaliate;
+
     protected override void Die()
     {
         CancelConstruction();
