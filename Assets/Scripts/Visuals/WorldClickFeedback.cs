@@ -89,6 +89,11 @@ public class WorldClickFeedback : MonoBehaviour
         return clip;
     }
 
+    private static Vector3 OnGround(Vector3 p, float lift)
+    {
+        return new Vector3(p.x, MapVisualBuilder.GetTerrainHeightAtWorld(p) + lift, p.z);
+    }
+
     public void PlaySelectSound()
     {
         EnsureInitialized();
@@ -115,8 +120,7 @@ public class WorldClickFeedback : MonoBehaviour
     private IEnumerator AnimateMovePing(Vector3 worldPos)
     {
         GameObject pingObj = new GameObject("MovePing_FX");
-        Vector3 groundPos = new Vector3(worldPos.x, 0.08f, worldPos.z);
-        pingObj.transform.position = groundPos;
+        pingObj.transform.position = OnGround(worldPos, 0.08f);
 
         // Outer expanding ring
         LineRenderer ring = pingObj.AddComponent<LineRenderer>();
@@ -211,7 +215,7 @@ public class WorldClickFeedback : MonoBehaviour
     {
         GameObject reticleObj = new GameObject("AttackReticle_FX");
         Vector3 basePos = target != null ? target.position : worldPos;
-        reticleObj.transform.position = new Vector3(basePos.x, 0.12f, basePos.z);
+        reticleObj.transform.position = OnGround(basePos, 0.12f);
 
         LineRenderer ring = reticleObj.AddComponent<LineRenderer>();
         ring.useWorldSpace = false;
@@ -240,7 +244,7 @@ public class WorldClickFeedback : MonoBehaviour
 
             if (target != null)
             {
-                reticleObj.transform.position = new Vector3(target.position.x, 0.12f, target.position.z);
+                reticleObj.transform.position = OnGround(target.position, 0.12f);
             }
 
             // Quick dual pulse radius: 1.1 -> 0.75 -> 0.9 -> 0.6
@@ -279,7 +283,7 @@ public class WorldClickFeedback : MonoBehaviour
     private IEnumerator AnimateGatherPing(Vector3 worldPos)
     {
         GameObject gatherObj = new GameObject("GatherPing_FX");
-        gatherObj.transform.position = new Vector3(worldPos.x, 0.09f, worldPos.z);
+        gatherObj.transform.position = OnGround(worldPos, 0.09f);
 
         LineRenderer ring = gatherObj.AddComponent<LineRenderer>();
         ring.useWorldSpace = false;
@@ -340,7 +344,7 @@ public class WorldClickFeedback : MonoBehaviour
     private IEnumerator AnimateObeliskPing(Vector3 worldPos)
     {
         GameObject obeliskObj = new GameObject("ObeliskPing_FX");
-        obeliskObj.transform.position = new Vector3(worldPos.x, 0.10f, worldPos.z);
+        obeliskObj.transform.position = OnGround(worldPos, 0.10f);
 
         LineRenderer ring = obeliskObj.AddComponent<LineRenderer>();
         ring.useWorldSpace = false;
