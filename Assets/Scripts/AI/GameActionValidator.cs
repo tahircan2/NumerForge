@@ -303,48 +303,12 @@ public class GameActionValidator : MonoBehaviour
         if (!TryParseTile(tileObj, out Vector2Int tile))
             return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Invalid target_tile format: '{tileObj}'");
 
-        // 3. Map bounds check (Section 39, Section 118)
-        int mapW = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX : 112;
-        int mapH = (GridManager.Instance != null) ? GridManager.Instance.gridSizeY : 112;
-
-        if (!CoordinateUtility.IsInBounds(tile, mapW, mapH))
-            return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Target tile ({tile.x}, {tile.y}) out of map bounds [0..{mapW}, 0..{mapH}]");
-
-        // Section 8 & 66: Owned Territory / Region Check
-        if (GridManager.Instance != null && GridManager.Instance.Context != null && GridManager.Instance.Context.Topology != null)
-        {
-            int pIndex = (playerId == "Player2") ? 1 : 0;
-            if (!GridManager.Instance.Context.Topology.IsInsideOwnedBuildRegion(tile, pIndex))
-            {
-                return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Target tile ({tile.x}, {tile.y}) is outside {playerId}'s owned build region");
-            }
-        }
-
-        // 4. Building Footprint & Obstruction check (Section 118, footprint from buildings.json)
-        int footprintSize = bDef.footprintTiles;
-        int halfFp = footprintSize / 2;
-
-        for (int fx = tile.x - halfFp; fx <= tile.x + (footprintSize - 1 - halfFp); fx++)
-        {
-            for (int fy = tile.y - halfFp; fy <= tile.y + (footprintSize - 1 - halfFp); fy++)
-            {
-                if (!CoordinateUtility.IsInBounds(fx, fy, mapW, mapH))
-                    return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Building footprint cell ({fx}, {fy}) extends out of map bounds");
-
-                if (GridManager.Instance != null)
-                {
-                    Node fpNode = GridManager.Instance.GetNode(fx, fy);
-                    if (fpNode == null || !fpNode.isWalkable)
-                        return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Building footprint cell ({fx}, {fy}) is obstructed or unwalkable");
-
-                    if (fpNode.terrainType == TerrainType.Water)
-                        return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Building footprint cell ({fx}, {fy}) cannot be placed on water");
-
-                    if (fpNode.terrainType == TerrainType.Bridge)
-                        return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Building footprint cell ({fx}, {fy}) cannot block bridge crossing");
-                }
-            }
-        }
+        // 3/4. Map bounds, owned region, and footprint/obstruction/water/bridge checks
+        // (Section 8, 39, 66, 118) — shared with the HUD ghost and the host's authoritative
+        // BUILD execution via BuildingPlacementManager.IsPlacementLocationValid, so the AI
+        // planner can never approve a tile the host would then reject.
+        if (!BuildingPlacementManager.IsPlacementLocationValid(bt, tile, playerId, out string locationReason))
+            return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, locationReason);
 
         // 5. Age gating & prerequisite buildings
         if (state.currentAge < bDef.minAge)
