@@ -329,6 +329,20 @@ public class FogOfWarManager : MonoBehaviour
         });
     }
 
+    /// <summary>Destroys registered decor whose XZ position lies inside <paramref name="footprint"/> (height ignored:
+    /// decor sits on terrain, which may be above/below the building's pivot).</summary>
+    public static void RemoveEnvironmentDecorationsInBounds(Bounds footprint)
+    {
+        Vector3 min = footprint.min, max = footprint.max;
+        for (int i = registeredDecorations.Count - 1; i >= 0; i--)
+        {
+            var d = registeredDecorations[i];
+            if (d.position.x < min.x || d.position.x > max.x || d.position.z < min.z || d.position.z > max.z) continue;
+            if (d.gameObject != null) Destroy(d.gameObject);
+            registeredDecorations.RemoveAt(i);
+        }
+    }
+
     // ── P1-3: 10 Hz Ticker & Dirty Flag ────────────────────────────────────
     private const float FogUpdateInterval = 0.1f; // 10 Hz
     private float fogUpdateTimer = 0f;

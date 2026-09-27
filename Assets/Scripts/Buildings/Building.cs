@@ -52,6 +52,7 @@ public class Building : MonoBehaviour
         FogOfWarManager.RegisterBuilding(this);
         // Stamp this building's footprint locally — much faster than full RefreshGrid
         GridManager.Instance?.StampBuildingObstacle(this);
+        FogOfWarManager.RemoveEnvironmentDecorationsInBounds(FootprintBounds(buildingType, transform.position));
     }
 
     protected virtual void Update()
