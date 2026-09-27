@@ -541,7 +541,8 @@ public class WorkerUnit : Unit
 
         if (targetResource == null || targetResource.IsDepleted)
         {
-            if (carriedAmount > 0) StartDropOffSequence();
+            if (RetargetSameTypeNode()) StartGatheringSequence();
+            else if (carriedAmount > 0) StartDropOffSequence();
             else state = UnitState.Idle;
             return;
         }
@@ -628,7 +629,7 @@ public class WorkerUnit : Unit
             {
                 StartObeliskHarvestSequence();
             }
-            else if (targetResource != null && !targetResource.IsDepleted)
+            else if (targetResource != null && (!targetResource.IsDepleted || RetargetSameTypeNode()))
             {
                 StartGatheringSequence();
             }
@@ -637,6 +638,29 @@ public class WorkerUnit : Unit
                 state = UnitState.Idle;
             }
         }
+    }
+
+    // Only nodes the team has explored, so auto-switch never reveals fogged resources.
+    private bool RetargetSameTypeNode()
+    {
+        if (targetResource == null) return false;
+        Vector3 from = targetResource.transform.position;
+        ResourceType type = targetResource.resourceType;
+        ResourceNode nearest = null;
+        float minDist = float.MaxValue;
+
+        foreach (var node in FindObjectsByType<ResourceNode>())
+        {
+            if (node == targetResource || node.IsDepleted || node.resourceType != type) continue;
+            if (FogOfWarManager.Instance != null &&
+                FogOfWarManager.Instance.GetTileStateAtWorldPos(teamId, node.transform.position) == FogState.Unexplored) continue;
+            float d = Vector3.Distance(from, node.transform.position);
+            if (d < minDist) { minDist = d; nearest = node; }
+        }
+
+        if (nearest == null) return false;
+        targetResource = nearest;
+        return true;
     }
 
     private TownCenter FindNearestTownCenter()
