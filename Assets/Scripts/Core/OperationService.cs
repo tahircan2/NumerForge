@@ -14,7 +14,7 @@ public static class OperationService
         return readyAt.TryGetValue((caster, op.ToUpperInvariant()), out float t) ? Mathf.Max(0f, t - Time.time) : 0f;
     }
 
-    // ponytail: callers have no caster id, so the team's nearest Adept casts; add caster_id with the 5.5 panel / F7.
+    // ponytail: callers have no caster id, so the team's nearest Adept casts; the 5.5 panel passes its selected Adept; network caster_id is F7.
     public static Unit NearestAdept(string teamId, Vector3 pos)
     {
         Unit caster = null;
@@ -63,19 +63,23 @@ public static class OperationService
         if (target == null || target.IsDead) return "target not found";
         if (target.unitType == UnitType.Worker) return "target has no Value";
 
-        var eco = PlayerEconomy.Instance.GetEconomy(caster.teamId);
-        if (eco.currentAge < def.age) return $"requires Age {def.age}";
-
         bool enemy = target.teamId != caster.teamId;
         if (enemy != (def.target == "enemy")) return $"must target a {def.target} unit";
         if (enemy && !caster.CanSee(target)) return "target not visible";
         if (Vector3.Distance(caster.transform.position, target.transform.position) > def.range) return $"out of range ({def.range})";
 
-        if (CooldownRemaining(caster, def.name) > 0f) return "on cooldown";
-
         bool paramOk = def.paramMax == 0 ? n == 0 : n >= def.paramMin && n <= def.paramMax;
         if (!paramOk) return def.paramMax == 0 ? "takes no parameter" : $"parameter must be {def.paramMin}..{def.paramMax}";
 
+        return CasterBlock(caster, def);
+    }
+
+    /// <summary>Target-independent gate (age, cooldown, essence); null when the caster may cast now.</summary>
+    public static string CasterBlock(Unit caster, GameData.OperationDef def)
+    {
+        var eco = PlayerEconomy.Instance.GetEconomy(caster.teamId);
+        if (eco.currentAge < def.age) return $"requires Age {def.age}";
+        if (CooldownRemaining(caster, def.name) > 0f) return "on cooldown";
         if (eco.numberEssence < def.essenceCost) return $"needs {def.essenceCost} essence";
         return null;
     }
