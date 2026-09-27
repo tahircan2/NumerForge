@@ -9,6 +9,11 @@ public class Building : MonoBehaviour
     public string teamId = "Player1";
     public BuildingType buildingType = BuildingType.TownCenter;
 
+    /// <summary>True only for the in-progress construction-site ghost (WorkerUnit); a completed
+    /// building never sets this. Single shared flag so every reader of FindObjectsByType&lt;Building&gt;()
+    /// (production selection, prerequisite checks, live snapshots) can exclude a site that isn't real yet.</summary>
+    public bool IsUnderConstruction;
+
     [Header("Stats (runtime, initialised from buildings.json in Start)")]
     public int maxHealth;
     public int currentHealth;
@@ -74,6 +79,16 @@ public class Building : MonoBehaviour
                 isTraining = false;
             }
         }
+    }
+
+    /// <summary>World-space AABB of a building type's real buildings.json footprint, centered at
+    /// the given point. Used to judge worker arrival/approach against the footprint surface instead
+    /// of a fixed radius from the center.</summary>
+    public static Bounds FootprintBounds(BuildingType type, Vector3 center)
+    {
+        float cellSize = GridManager.Instance != null ? GridManager.Instance.nodeRadius * 2f : 1f;
+        float size = GameData.GetBuilding(type).footprintTiles * cellSize;
+        return new Bounds(center, new Vector3(size, 2f, size));
     }
 
     /// <summary>The unit this building trains (buildings.json "produces"), or null for non-production buildings.</summary>
