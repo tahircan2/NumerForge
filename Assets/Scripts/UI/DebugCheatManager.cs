@@ -283,7 +283,7 @@ public class DebugCheatManager : MonoBehaviour
             eco.food += f;
             eco.wood += w;
             eco.gold += g;
-            eco.numberEssence += ess;
+            eco.numberEssence = Mathf.Min(GameData.Constants.essenceStorageCap, eco.numberEssence + ess);
             PlayerEconomy.Instance.NotifyResourcesChanged();
             SetStatus($"Added +{f}F, +{w}W, +{g}G, +{ess}Ess to {team}");
         }
