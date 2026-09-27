@@ -20,6 +20,7 @@ from tools.live_state_tools import (
     get_weather_forecast,
     estimate_plan_cost,
     get_recent_events,
+    unlocked_operations,
 )
 from tools.rag_tool import search_game_knowledge
 
@@ -77,6 +78,13 @@ def test_get_technology_status_valid():
     assert result["current_age"] in [1, 2, 3]
     assert "unlocked_operations" in result
     assert "error" not in result
+
+
+def test_unlocked_operations_follow_age():
+    assert "DERIVATIVE" not in unlocked_operations(2)
+    assert "POWER" not in unlocked_operations(2)
+    assert "MULTIPLY" in unlocked_operations(2)
+    assert {"POWER", "DERIVATIVE"} <= set(unlocked_operations(3))
 
 
 # ── Tool 5: get_weather_forecast ──────────────────────────────────────────
