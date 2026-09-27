@@ -401,6 +401,28 @@ public class SelectionManager : MonoBehaviour
             rightClickStartPos = Mouse.current.position.ReadValue();
         }
 
+        // ponytail: host/offline only — no SET_RALLY network request yet (F7); a client's rally would never reach the host's SpawnUnit.
+        var rallyBuilding = SelectedBuilding;
+        if (Mouse.current.rightButton.wasReleasedThisFrame && selectedUnits.Count == 0 && rallyBuilding != null
+            && rallyBuilding.teamId == playerTeam && !rallyBuilding.IsUnderConstruction && rallyBuilding.ProducedUnit != null
+            && (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority))
+        {
+            if (RTSCameraController.IsDraggingMap) return;
+            Vector2 mousePos = Mouse.current.position.ReadValue();
+            if (Vector2.Distance(rightClickStartPos, mousePos) > 16f) return;
+
+            Ray ray = Camera.main.ScreenPointToRay(mousePos);
+            Vector3 point;
+            if (Physics.Raycast(ray, out RaycastHit rallyHit, 1000f)) point = rallyHit.point;
+            else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float rallyEnter)) point = ray.GetPoint(rallyEnter);
+            else return;
+
+            rallyBuilding.RallyPoint = point;
+            rallyBuilding.HasRallyPoint = true;
+            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayMovePing(point);
+            return;
+        }
+
         if (Mouse.current.rightButton.wasReleasedThisFrame && selectedUnits.Count > 0)
         {
             if (RTSCameraController.IsDraggingMap) return;
