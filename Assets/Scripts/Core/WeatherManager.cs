@@ -29,8 +29,10 @@ public class WeatherManager : MonoBehaviour
     [Header("Current State")]
     public WeatherType currentWeather = WeatherType.Clear;
     public WeatherType nextWeather = WeatherType.Rain;
-    public float durationPerCycle = 35f;
-    public float timerRemaining = 35f;
+    public float timerRemaining;
+
+    private float elapsed;
+    private int cycleIndex = -1;
 
     public event Action<WeatherType> OnWeatherChanged;
 
@@ -56,23 +58,45 @@ public class WeatherManager : MonoBehaviour
             defaultSunColor = sunLight.color;
             defaultSunIntensity = sunLight.intensity;
         }
-        timerRemaining = durationPerCycle;
         ApplyWeatherAmbiance();
     }
 
     private void Update()
     {
-        // On client instances, weather is authoritative from Host snapshot
-        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-        {
-            return;
-        }
+        // Clients take weather from the host snapshot; nobody advances it before the match starts.
+        var net = RTSNetworkManager.Instance;
+        if (net != null && (!net.IsHostAuthority || net.lobbyState != NetworkLobbyState.InGame)) return;
+        var context = GridManager.Instance != null ? GridManager.Instance.Context : null;
+        if (context == null) return;
 
-        timerRemaining -= Time.deltaTime;
-        if (timerRemaining <= 0)
-        {
-            CycleToNextWeather();
-        }
+        elapsed += Time.deltaTime;
+        float cycle = CycleSeconds;
+        int index = Mathf.FloorToInt(elapsed / cycle);
+        timerRemaining = cycle * (index + 1) - elapsed;
+        if (index == cycleIndex) return;
+
+        cycleIndex = index;
+        currentWeather = WeatherForCycle(context.WeatherSeed, index);
+        nextWeather = WeatherForCycle(context.WeatherSeed, index + 1);
+        ApplyWeatherAmbiance();
+        OnWeatherChanged?.Invoke(currentWeather);
+        Debug.Log($"[WeatherManager] Cycle {index}: {currentWeather}, next {nextWeather}");
+    }
+
+    private static float CycleSeconds =>
+        GameData.Constants.weatherDurationSeconds + GameData.Constants.weatherTransitionSeconds;
+
+    /// <summary>Last weatherTransitionSeconds of a cycle (and before the first): the zone behaves as Clear.</summary>
+    public bool IsTransitioning => timerRemaining <= GameData.Constants.weatherTransitionSeconds;
+
+    // murmur3 finalizer: FNV over "Cycle"+index barely mixes a trailing digit and yields a fixed rotation.
+    public static WeatherType WeatherForCycle(uint weatherSeed, int index)
+    {
+        uint h = weatherSeed ^ ((uint)index * 0x9E3779B9u);
+        h ^= h >> 16; h *= 0x85EBCA6Bu;
+        h ^= h >> 13; h *= 0xC2B2AE35u;
+        h ^= h >> 16;
+        return (WeatherType)(h % 4);
     }
 
     public void SyncFromHost(string hostWeather, float remaining, string hostNextWeather)
@@ -93,36 +117,11 @@ public class WeatherManager : MonoBehaviour
         timerRemaining = remaining;
     }
 
-    public void CycleToNextWeather()
-    {
-        currentWeather = nextWeather;
-        nextWeather = GetRandomNextWeather(currentWeather);
-        timerRemaining = durationPerCycle;
-
-        ApplyWeatherAmbiance();
-        OnWeatherChanged?.Invoke(currentWeather);
-
-        Debug.Log($"[WeatherManager] Weather changed to {currentWeather}! Next forecast: {nextWeather} in {durationPerCycle:F0}s");
-    }
-
     public void SetWeather(WeatherType type)
     {
         currentWeather = type;
-        timerRemaining = durationPerCycle;
         ApplyWeatherAmbiance();
         OnWeatherChanged?.Invoke(currentWeather);
-    }
-
-    private WeatherType GetRandomNextWeather(WeatherType current)
-    {
-        switch (current)
-        {
-            case WeatherType.Clear: return WeatherType.Rain;
-            case WeatherType.Rain: return WeatherType.Storm;
-            case WeatherType.Storm: return WeatherType.Heatwave;
-            case WeatherType.Heatwave: return WeatherType.Clear;
-            default: return WeatherType.Clear;
-        }
     }
 
     public bool IsInWeatherZone(Vector3 position)
@@ -135,7 +134,7 @@ public class WeatherManager : MonoBehaviour
 
     public float GetSpeedMultiplier(Vector3 position)
     {
-        if (!IsInWeatherZone(position)) return 1.0f;
+        if (IsTransitioning || !IsInWeatherZone(position)) return 1.0f;
 
         switch (currentWeather)
         {
@@ -148,7 +147,7 @@ public class WeatherManager : MonoBehaviour
 
     public float GetRangeModifier(Vector3 position)
     {
-        if (!IsInWeatherZone(position)) return 0f;
+        if (IsTransitioning || !IsInWeatherZone(position)) return 0f;
 
         switch (currentWeather)
         {

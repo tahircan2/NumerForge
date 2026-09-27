@@ -13,6 +13,8 @@
   "obeliskEssenceAmount": 1,
   "obeliskEssenceIntervalSeconds": 2,
   "productionQueueLimit": 5,
+  "weatherDurationSeconds": 30,
+  "weatherTransitionSeconds": 5,
   "combat": {
     "counterBonus": 1.5,
     "counterPenalty": 0.75,
@@ -22,5 +24,5 @@
     "siegeVsBuildingMultiplier": 3.0,
     "siegeVsUnitMultiplier": 0.5
   },
-  "description": "Global gameplay constants: starting economy, gathering rates, Number Essence production (Observatory passive, Obelisk harvest) and cap, production queue limit, and combat formula coefficients. Damage = max(minDamage, round(baseDamage x counter x value x siege) - armor), value multiplier = valueBase + valueStep x Value."
+  "description": "Global gameplay constants: starting economy, gathering rates, Number Essence production (Observatory passive, Obelisk harvest) and cap, production queue limit, weather cycle (30 s weather + 5 s transition), and combat formula coefficients. Damage = max(minDamage, round(baseDamage x counter x value x siege) - armor), value multiplier = valueBase + valueStep x Value."
 }

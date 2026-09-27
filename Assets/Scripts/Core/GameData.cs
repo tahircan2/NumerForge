@@ -128,6 +128,8 @@ public static class GameData
         public int obeliskEssenceAmount;
         public float obeliskEssenceIntervalSeconds;
         public int productionQueueLimit;
+        public float weatherDurationSeconds;
+        public float weatherTransitionSeconds;
         public CombatConstants combat;
     }
 
