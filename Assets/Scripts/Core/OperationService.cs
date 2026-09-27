@@ -14,6 +14,20 @@ public static class OperationService
         return readyAt.TryGetValue((caster, op.ToUpperInvariant()), out float t) ? Mathf.Max(0f, t - Time.time) : 0f;
     }
 
+    // ponytail: callers have no caster id, so the team's nearest Adept casts; add caster_id with the 5.5 panel / F7.
+    public static Unit NearestAdept(string teamId, Vector3 pos)
+    {
+        Unit caster = null;
+        float best = float.MaxValue;
+        foreach (var u in Object.FindObjectsByType<Unit>())
+        {
+            if (u.teamId != teamId || u.unitType != UnitType.NumericAdept || u.IsDead) continue;
+            float d = Vector3.Distance(u.transform.position, pos);
+            if (d < best) { best = d; caster = u; }
+        }
+        return caster;
+    }
+
     public static bool TryCast(Unit caster, string op, Unit target, int n, out string reason)
     {
         reason = Check(caster, op, target, n, out var def);

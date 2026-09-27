@@ -351,12 +351,13 @@ public class DebugCheatManager : MonoBehaviour
             GUILayout.Space(6);
             GUILayout.Label("<b>Test Cast Operations (Section 29):</b>");
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("ADD (+2)")) { foreach (var sel in units) if (sel != null) sel.ModifyValue(2); SetStatus("Cast ADD (+2)"); }
-            if (GUILayout.Button("SUBTRACT (-2)")) { foreach (var sel in units) if (sel != null) sel.ModifyValue(-2); SetStatus("Cast SUBTRACT (-2)"); }
-            if (GUILayout.Button("MULTIPLY (x2)")) { foreach (var sel in units) if (sel != null) sel.SetValue(sel.unitValue * 2); SetStatus("Cast MULTIPLY (x2)"); }
-            if (GUILayout.Button("DIVIDE (/2)")) { foreach (var sel in units) if (sel != null) sel.SetValue(sel.unitValue / 2); SetStatus("Cast DIVIDE (/2)"); }
-            if (GUILayout.Button("POWER (^2)")) { foreach (var sel in units) if (sel != null) sel.SetValue(sel.unitValue * sel.unitValue); SetStatus("Cast POWER (^2)"); }
-            if (GUILayout.Button("DERIVATIVE (=0)")) { foreach (var sel in units) if (sel != null) sel.SetValue(0); SetStatus("Cast DERIVATIVE (=0)"); }
+            if (GUILayout.Button("ADD (+2)")) CheatCast(units, "ADD", 2);
+            if (GUILayout.Button("SUBTRACT (-2)")) CheatCast(units, "SUBTRACT", 2);
+            if (GUILayout.Button("MULTIPLY (x2)")) CheatCast(units, "MULTIPLY", 2);
+            if (GUILayout.Button("DIVIDE (/2)")) CheatCast(units, "DIVIDE", 2);
+            if (GUILayout.Button("POWER (^2)")) CheatCast(units, "POWER", 2);
+            if (GUILayout.Button("DERIVATIVE (=0)")) CheatCast(units, "DERIVATIVE", 0);
+            if (GUILayout.Button("MEASURE")) CheatCast(units, "MEASURE", 0);
             GUILayout.EndHorizontal();
         }
         else if (building != null)
@@ -501,6 +502,19 @@ public class DebugCheatManager : MonoBehaviour
             GUI.color = Color.white;
         }
         GUILayout.EndHorizontal();
+    }
+
+    // Caster = nearest Adept of the economy team selected in this menu; all operation rules still apply.
+    private void CheatCast(IEnumerable<Unit> targets, string op, int n)
+    {
+        string last = "no target";
+        foreach (var t in targets)
+        {
+            if (t == null) continue;
+            var caster = OperationService.NearestAdept(selectedEconomyTeam, t.transform.position);
+            last = OperationService.TryCast(caster, op, t, n, out string reason) ? $"Value {t.unitValue}" : reason;
+        }
+        SetStatus($"Cast {op}: {last}");
     }
 
     private string FindCheatTargetId(bool enemy)
