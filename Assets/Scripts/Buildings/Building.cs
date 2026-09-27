@@ -300,18 +300,13 @@ public class Building : MonoBehaviour
         WorldHealthBar hb = GetComponentInChildren<WorldHealthBar>();
         if (hb != null) Destroy(hb.gameObject);
 
-        // Spawn visual debris particles effect (without colliders)
-        for (int i = 0; i < 6; i++)
+        GameObject rubblePrefab = Resources.Load<GameObject>("Art/Buildings/PF_BLD_Rubble");
+        if (rubblePrefab != null)
         {
-            GameObject debris = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            debris.name = "Debris";
-            Collider dc = debris.GetComponent<Collider>();
-            if (dc != null) Destroy(dc);
-            debris.transform.position = transform.position + UnityEngine.Random.insideUnitSphere * 1.5f;
-            debris.transform.localScale = Vector3.one * UnityEngine.Random.Range(0.15f, 0.4f);
-            Renderer dr = debris.GetComponent<Renderer>();
-            if (dr != null) dr.material.color = new Color(0.3f, 0.2f, 0.1f);
-            Destroy(debris, 1.5f);
+            GameObject rubble = Instantiate(rubblePrefab, transform.position, transform.rotation);
+            rubble.transform.localScale *= FootprintBounds(buildingType, transform.position).size.x;
+            foreach (var c in rubble.GetComponentsInChildren<Collider>()) Destroy(c);
+            Destroy(rubble, 60f);
         }
 
         // P0-4 ClearBuildingObstacle: locally restore walkability for this footprint
