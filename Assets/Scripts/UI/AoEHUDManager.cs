@@ -728,7 +728,7 @@ public class AoEHUDManager : MonoBehaviour
                 float minEnemyDist = float.MaxValue;
                 foreach (var candidate in allUnits)
                 {
-                    if (candidate != null && candidate.teamId != u.teamId && !candidate.IsDead)
+                    if (candidate != null && candidate.teamId != u.teamId && !candidate.IsDead && u.CanSee(candidate))
                     {
                         float d = Vector3.Distance(u.transform.position, candidate.transform.position);
                         if (d < minEnemyDist)
@@ -896,7 +896,7 @@ public class AoEHUDManager : MonoBehaviour
 
                 foreach (var candidate in allUnits)
                 {
-                    if (candidate != null && candidate.teamId != myTeam && !candidate.IsDead)
+                    if (candidate != null && candidate.teamId != myTeam && !candidate.IsDead && VisibilityService.IsEnemyVisible(myTeam, candidate.transform.position))
                     {
                         float d = Vector3.Distance(myAvgPos, candidate.transform.position);
                         if (d < minEnemyDist)

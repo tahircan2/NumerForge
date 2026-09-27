@@ -254,7 +254,7 @@ public class Unit : MonoBehaviour
             Collider c = SharedOverlapBuffer[i];
             if (c == null) continue;
             Unit u = c.GetComponentInParent<Unit>();
-            if (u == null || u == this || u.IsDead || u.teamId == teamId) continue;
+            if (u == null || u == this || u.IsDead || u.teamId == teamId || !CanSee(u)) continue;
             float d = Vector3.Distance(transform.position, u.transform.position);
             if (d < closestDist) { closestDist = d; closestEnemy = u; }
         }
@@ -558,7 +558,7 @@ public class Unit : MonoBehaviour
 
     public virtual void Attack(Unit target)
     {
-        if (target == null || target.IsDead || target.teamId == teamId) return;
+        if (target == null || target.IsDead || target.teamId == teamId || !CanSee(target)) return;
 
         attackTargetBuilding = null;
         attackTarget = target;
@@ -566,6 +566,9 @@ public class Unit : MonoBehaviour
         chaseTarget = true;
         MoveTo(target.transform.position, changeState: false);
     }
+
+    // Plan 4.5: combat targets only enemies visible in this unit's team fog.
+    public bool CanSee(Unit other) => VisibilityService.IsEnemyVisible(teamId, other.transform.position);
 
     // Aggro, retaliation and re-acquisition: under Hold Ground the unit fights only what is in range.
     private void AutoEngage(Unit target)
@@ -646,7 +649,7 @@ public class Unit : MonoBehaviour
         }
 
         // ── Unit attack branch ──────────────────────────────────
-        if (attackTarget == null || attackTarget.IsDead)
+        if (attackTarget == null || attackTarget.IsDead || !CanSee(attackTarget))
         {
             // P2-2: Target Re-acquisition — find nearest enemy instead of going Idle immediately
             Unit nextTarget = FindNearestEnemy(AggroRadius * 1.5f);
@@ -771,7 +774,7 @@ public class Unit : MonoBehaviour
             Collider c = SharedOverlapBuffer[i];
             if (c == null) continue;
             Unit u = c.GetComponentInParent<Unit>();
-            if (u == null || u == this || u.IsDead || u.teamId == teamId) continue;
+            if (u == null || u == this || u.IsDead || u.teamId == teamId || !CanSee(u)) continue;
             float d = Vector3.Distance(transform.position, u.transform.position);
             if (d < closestDist) { closestDist = d; closest = u; }
         }
