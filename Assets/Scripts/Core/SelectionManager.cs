@@ -66,8 +66,42 @@ public class SelectionManager : MonoBehaviour
         if (EscMenuUI.IsOpen) return;
         HandleControlGroups();
         HandleFormationHotkeys();
+        if (HandleAttackMove()) return;
         HandleSelectionInput();
         HandleCommandInput();
+    }
+
+    private bool attackMoveArmed;
+    public static bool AttackMoveArmed => instance != null && instance.attackMoveArmed;
+
+    /// <summary>Plan 8.6: A arms attack-move for own units, the next left click issues it; right click or Esc cancels.</summary>
+    private bool HandleAttackMove()
+    {
+        var kb = Keyboard.current;
+        if (!attackMoveArmed)
+        {
+            if (kb == null || !kb.aKey.wasPressedThisFrame || kb.ctrlKey.isPressed || selectedUnits.Count == 0) return false;
+            if (BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing) return false;
+            if (AoEHUDManager.OperationTargeting) return false;
+            attackMoveArmed = true;
+            isDragging = false;
+            return true;
+        }
+
+        if (selectedUnits.Count == 0 || Mouse.current == null || (kb != null && kb.escapeKey.wasPressedThisFrame)
+            || Mouse.current.rightButton.wasReleasedThisFrame)
+        {
+            attackMoveArmed = false;
+            return true;
+        }
+        if (!Mouse.current.leftButton.wasReleasedThisFrame) return true;
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return true;
+
+        attackMoveArmed = false;
+        Ray ray = Camera.main.ScreenPointToRay(Mouse.current.position.ReadValue());
+        if (Physics.Raycast(ray, out RaycastHit hit, 1000f)) IssueFormationMove(hit.point, true);
+        else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float enter)) IssueFormationMove(ray.GetPoint(enter), true);
+        return true;
     }
 
     private void HandleFormationHotkeys()
@@ -699,65 +733,74 @@ public class SelectionManager : MonoBehaviour
             }
 
             // Otherwise move to ground position in formation (Section 22)
-            Vector3 targetPos = hasHit ? hit.point : groundHitPos;
+            IssueFormationMove(hasHit ? hit.point : groundHitPos, false);
+        }
+    }
 
-            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayMovePing(targetPos);
-            Vector3 groupCenter = Vector3.zero;
-            int activeCount = 0;
-            float groupSpeed = float.MaxValue;
-            foreach (var u in selectedUnits)
+    /// <summary>Formation move (Section 22); attackMove engages enemies met on the way (plan 8.6, workers just move).</summary>
+    private void IssueFormationMove(Vector3 targetPos, bool attackMove)
+    {
+        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayMovePing(targetPos);
+        Vector3 groupCenter = Vector3.zero;
+        int activeCount = 0;
+        float groupSpeed = float.MaxValue;
+        foreach (var u in selectedUnits)
+        {
+            if (u != null && !u.IsDead)
             {
-                if (u != null && !u.IsDead)
-                {
-                    groupCenter += u.transform.position;
-                    activeCount++;
-                    if (u.moveSpeed < groupSpeed) groupSpeed = u.moveSpeed;
-                }
+                groupCenter += u.transform.position;
+                activeCount++;
+                if (u.moveSpeed < groupSpeed) groupSpeed = u.moveSpeed;
             }
-            if (activeCount > 0) groupCenter /= activeCount;
-            Vector3 moveDir = (targetPos - groupCenter);
-            moveDir.y = 0;
-            if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
-            else moveDir = Vector3.forward;
+        }
+        if (activeCount > 0) groupCenter /= activeCount;
+        Vector3 moveDir = (targetPos - groupCenter);
+        moveDir.y = 0;
+        if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
+        else moveDir = Vector3.forward;
 
-            // M4: one claimed-tile set per command (see RealignSelectedUnitsInFormation for why).
-            var claimedTiles = new HashSet<Vector2Int>();
-            for (int i = 0; i < selectedUnits.Count; i++)
+        // M4: one claimed-tile set per command (see RealignSelectedUnitsInFormation for why).
+        var claimedTiles = new HashSet<Vector2Int>();
+        for (int i = 0; i < selectedUnits.Count; i++)
+        {
+            var u = selectedUnits[i];
+            if (u == null || u.IsDead) continue;
+
+            FormationType activeFormation = (selectedUnits.Count > 1 && currentFormation == FormationType.None)
+                ? FormationType.Box // Default to Box if None, ensuring multiple units never share the exact same coordinate
+                : currentFormation;
+
+            if (selectedUnits.Count > 1 && activeFormation != FormationType.None)
             {
-                var u = selectedUnits[i];
-                if (u == null || u.IsDead) continue;
+                u.formationMoveSpeed = groupSpeed;
+            }
+            else
+            {
+                u.formationMoveSpeed = null;
+            }
 
-                FormationType activeFormation = (selectedUnits.Count > 1 && currentFormation == FormationType.None)
-                    ? FormationType.Box // Default to Box if None, ensuring multiple units never share the exact same coordinate
-                    : currentFormation;
+            Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, activeFormation, moveDir);
+            Vector3 unitTargetPos = ClaimUniqueWalkableTile(targetPos + formationOffset, claimedTiles);
 
-                if (selectedUnits.Count > 1 && activeFormation != FormationType.None)
-                {
-                    u.formationMoveSpeed = groupSpeed;
-                }
-                else
-                {
-                    u.formationMoveSpeed = null;
-                }
-
-                Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, activeFormation, moveDir);
-                Vector3 unitTargetPos = ClaimUniqueWalkableTile(targetPos + formationOffset, claimedTiles);
-
-                if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-                {
-                    string idToSend = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
-                    NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, unitTargetPos);
-                    if (u is WorkerUnit worker) worker.PlayerMoveCommand(unitTargetPos);
-                    else u.MoveTo(unitTargetPos);
-                }
-                else if (u is WorkerUnit worker)
-                {
-                    worker.PlayerMoveCommand(unitTargetPos);
-                }
-                else
-                {
-                    u.MoveTo(unitTargetPos);
-                }
+            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                string idToSend = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
+                // ponytail: no ATTACK_MOVE request yet (F7), so a client's attack-move reaches the host as a plain move.
+                NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, unitTargetPos);
+                if (u is WorkerUnit worker) worker.PlayerMoveCommand(unitTargetPos);
+                else u.MoveTo(unitTargetPos);
+            }
+            else if (u is WorkerUnit worker)
+            {
+                worker.PlayerMoveCommand(unitTargetPos);
+            }
+            else if (attackMove)
+            {
+                u.AttackMove(unitTargetPos);
+            }
+            else
+            {
+                u.MoveTo(unitTargetPos);
             }
         }
     }

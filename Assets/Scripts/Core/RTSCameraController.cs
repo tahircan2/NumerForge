@@ -190,7 +190,7 @@ public class RTSCameraController : MonoBehaviour
             if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) move.z += 1f;
             if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) move.z -= 1f;
             if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) move.x += 1f;
-            if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) move.x -= 1f;
+            if ((Keyboard.current.aKey.isPressed && !SelectionManager.AttackMoveArmed) || Keyboard.current.leftArrowKey.isPressed) move.x -= 1f;
         }
 
         // Optional mouse edge scroll (if explicitly re-enabled)
