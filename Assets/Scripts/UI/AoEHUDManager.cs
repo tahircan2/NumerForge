@@ -262,11 +262,11 @@ public class AoEHUDManager : MonoBehaviour
             {
                 if (SelectionManager.Instance != null) SelectionManager.Instance.SelectEntity(myTC.gameObject);
                 if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(myTC.transform.position);
-                if (unitStatusText != null) unitStatusText.text = "🏛️ Focused Town Center (F1)";
+                ShowStatusMessage("🏛️ Focused Town Center (F1)");
             }
             else
             {
-                if (unitStatusText != null) unitStatusText.text = "❌ No Town Center found!";
+                ShowStatusMessage("❌ No Town Center found!");
             }
         }
         // F2: Cycle Military Buildings
@@ -287,7 +287,7 @@ public class AoEHUDManager : MonoBehaviour
 
             if (militaryList.Count == 0)
             {
-                if (unitStatusText != null) unitStatusText.text = "⚠️ No military buildings constructed!";
+                ShowStatusMessage("⚠️ No military buildings constructed!");
             }
             else
             {
@@ -298,7 +298,7 @@ public class AoEHUDManager : MonoBehaviour
                 if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(targetBuilding.transform.position);
 
                 string bName = targetBuilding.GetType().Name;
-                if (unitStatusText != null) unitStatusText.text = $"⚔️ Focused {bName} ({lastMilitaryBuildingIndex + 1}/{militaryList.Count}) (F2)";
+                ShowStatusMessage($"⚔️ Focused {bName} ({lastMilitaryBuildingIndex + 1}/{militaryList.Count}) (F2)");
             }
         }
         // F3: Cycle Idle Workers
@@ -322,7 +322,7 @@ public class AoEHUDManager : MonoBehaviour
 
             if (idleWorkers.Count == 0)
             {
-                if (unitStatusText != null) unitStatusText.text = "✅ No idle workers!";
+                ShowStatusMessage("✅ No idle workers!");
             }
             else
             {
@@ -332,7 +332,7 @@ public class AoEHUDManager : MonoBehaviour
                 if (SelectionManager.Instance != null) SelectionManager.Instance.SelectEntity(targetWorker.gameObject);
                 if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(targetWorker.transform.position);
 
-                if (unitStatusText != null) unitStatusText.text = $"👷 Focused Idle Worker ({lastIdleWorkerIndex + 1}/{idleWorkers.Count}) (F3)";
+                ShowStatusMessage($"👷 Focused Idle Worker ({lastIdleWorkerIndex + 1}/{idleWorkers.Count}) (F3)");
             }
         }
         // F4: Cycle Camera Overview / Map Center
@@ -341,7 +341,7 @@ public class AoEHUDManager : MonoBehaviour
             if (RTSCameraController.Instance != null)
             {
                 RTSCameraController.Instance.FocusOnPosition(Vector3.zero);
-                if (unitStatusText != null) unitStatusText.text = "🗺️ Reset Camera to Map Center (F4)";
+                ShowStatusMessage("🗺️ Reset Camera to Map Center (F4)");
             }
         }
         // F5: Toggle AI Commander Panel
@@ -350,7 +350,7 @@ public class AoEHUDManager : MonoBehaviour
             if (AiCommanderPanel.Instance != null)
             {
                 AiCommanderPanel.Instance.TogglePanel();
-                if (unitStatusText != null) unitStatusText.text = "🤖 Toggled AI Commander Panel (F5)";
+                ShowStatusMessage("🤖 Toggled AI Commander Panel (F5)");
             }
         }
     }
@@ -472,7 +472,7 @@ public class AoEHUDManager : MonoBehaviour
         if (combatStatsText != null) combatStatsText.text = "Contested Relic Structure";
         if (arithmeticValueText != null) arithmeticValueText.text = $"Essence: +{GameData.Constants.obeliskEssenceAmount} per worker every {GameData.Constants.obeliskEssenceIntervalSeconds:0.#}s";
 
-        if (unitStatusText != null) unitStatusText.text = "Select workers and right-click the Obelisk to harvest";
+        SetStatus("Select workers and right-click the Obelisk to harvest");
         if (selectionChanged) ClearCommandGrid();
     }
 
@@ -505,10 +505,7 @@ public class AoEHUDManager : MonoBehaviour
             }
         }
 
-        if (unitStatusText != null && Time.time >= statusHoldUntil)
-        {
-            unitStatusText.text = $"🟢 Order: {u.unitState}";
-        }
+        SetStatus($"🟢 Order: {u.unitState}");
 
         if (selectionChanged)
         {
@@ -561,7 +558,7 @@ public class AoEHUDManager : MonoBehaviour
         string formStr = (SelectionManager.Instance != null) ? SelectionManager.Instance.currentFormation.ToString() : "Line";
         if (combatStatsText != null) combatStatsText.text = $"Battalion Size: {units.Count} Units | Formation: {formStr}";
         if (arithmeticValueText != null) arithmeticValueText.text = "Multiple arithmetic entities";
-        if (unitStatusText != null) unitStatusText.text = $"Ready for Orders ({formStr} Formation)";
+        SetStatus($"Ready for Orders ({formStr} Formation)");
 
         if (selectionChanged)
         {
@@ -580,27 +577,20 @@ public class AoEHUDManager : MonoBehaviour
 
         if (combatStatsText != null) combatStatsText.text = $"Cost: {b.cost.wood} Wood, {b.cost.gold} Gold";
         if (arithmeticValueText != null) arithmeticValueText.text = $"Integrity: {(b.currentHealth * 100f / Mathf.Max(1, b.maxHealth)):F0}%   |   Queue: {b.QueueCount} in production";
-        if (unitStatusText != null)
+        if (b is Academy ac && ac.CurrentResearch != shownResearch)
         {
-            if (b is Academy ac && ac.CurrentResearch != shownResearch)
-            {
-                shownResearch = ac.CurrentResearch;
-                lastSelectedTarget = null; // rebuild the buttons next frame when research starts or finishes
-            }
-
-            if (b is Academy acad && acad.CurrentResearch != null)
-            {
-                unitStatusText.text = $"🔬 Researching {acad.CurrentResearch.name} {acad.ResearchProgress * 100f:F0}% ({acad.ResearchQueueCount} in queue)";
-            }
-            else if (b.IsTraining)
-            {
-                unitStatusText.text = $"⚙️ Training Unit ({b.QueueCount} in queue)...";
-            }
-            else
-            {
-                unitStatusText.text = "🟢 Operational • Awaiting Orders";
-            }
+            shownResearch = ac.CurrentResearch;
+            lastSelectedTarget = null; // rebuild the buttons next frame when research starts or finishes
         }
+
+        if (b.teamId != LocalTeam)
+            SetStatus("Hostile stronghold (View Only)");
+        else if (b is Academy acad && acad.CurrentResearch != null)
+            SetStatus($"🔬 Researching {acad.CurrentResearch.name} {acad.ResearchProgress * 100f:F0}% ({acad.ResearchQueueCount} in queue)");
+        else if (b.IsTraining)
+            SetStatus($"⚙️ Training Unit ({b.QueueCount} in queue)...");
+        else
+            SetStatus("🟢 Operational • Awaiting Orders");
 
         if (selectionChanged)
         {
@@ -611,7 +601,6 @@ public class AoEHUDManager : MonoBehaviour
             else
             {
                 if (selectionSubtitleText != null) selectionSubtitleText.text = $"Hostile Structure • {b.teamId}";
-                if (unitStatusText != null) unitStatusText.text = "Hostile stronghold (View Only)";
                 ClearCommandGrid();
             }
         }
@@ -628,7 +617,7 @@ public class AoEHUDManager : MonoBehaviour
 
         if (combatStatsText != null) combatStatsText.text = $"Yield: {r.amountRemaining} units remaining";
         if (arithmeticValueText != null) arithmeticValueText.text = "Gathering multiplier: 1.0x";
-        if (unitStatusText != null) unitStatusText.text = "Harvesters may gather";
+        SetStatus("Harvesters may gather");
 
         if (selectionChanged)
         {
@@ -658,7 +647,7 @@ public class AoEHUDManager : MonoBehaviour
             if (arithmeticValueText != null) arithmeticValueText.text = "📐 ENEMY VALUE: [V: ?]   (Fog Masked / Unmeasured)";
         }
 
-        if (unitStatusText != null) unitStatusText.text = "🔴 Threat: Hostile combatant sighted";
+        SetStatus("🔴 Threat: Hostile combatant sighted");
 
         if (selectionChanged)
         {
@@ -673,7 +662,7 @@ public class AoEHUDManager : MonoBehaviour
         UpdateHealthBar(0, 0);
         if (combatStatsText != null) combatStatsText.text = "—";
         if (arithmeticValueText != null) arithmeticValueText.text = "—";
-        if (unitStatusText != null) unitStatusText.text = "Awaiting command";
+        SetStatus("Awaiting command");
 
         if (selectionChanged)
         {
@@ -769,11 +758,11 @@ public class AoEHUDManager : MonoBehaviour
                     {
                         worker.CommandGather(nearest);
                     }
-                    if (unitStatusText != null) unitStatusText.text = $"🌾 Gathering from {nearest.resourceType}...";
+                    ShowStatusMessage($"🌾 Gathering from {nearest.resourceType}...");
                 }
                 else
                 {
-                    if (unitStatusText != null) unitStatusText.text = "❌ No discovered resource nodes nearby. Scout the fog first!";
+                    ShowStatusMessage("❌ No discovered resource nodes nearby. Scout the fog first!");
                 }
             });
 
@@ -790,11 +779,11 @@ public class AoEHUDManager : MonoBehaviour
                     {
                         worker.CommandHarvestObelisk(obelisk);
                     }
-                    if (unitStatusText != null) unitStatusText.text = "🏛️ Moving to harvest Number Obelisk...";
+                    ShowStatusMessage("🏛️ Moving to harvest Number Obelisk...");
                 }
                 else
                 {
-                    if (unitStatusText != null) unitStatusText.text = "❌ No Number Obelisk found in area!";
+                    ShowStatusMessage("❌ No Number Obelisk found in area!");
                 }
             });
 
@@ -810,11 +799,11 @@ public class AoEHUDManager : MonoBehaviour
                     {
                         worker.CommandDropOff();
                     }
-                    if (unitStatusText != null) unitStatusText.text = $"📦 Returning to Town Center to drop off {worker.carriedAmount} {worker.carriedResourceType}...";
+                    ShowStatusMessage($"📦 Returning to Town Center to drop off {worker.carriedAmount} {worker.carriedResourceType}...");
                 }
                 else
                 {
-                    if (unitStatusText != null) unitStatusText.text = "ℹ️ Backpack is empty.";
+                    ShowStatusMessage("ℹ️ Backpack is empty.");
                 }
             });
 
@@ -860,11 +849,11 @@ public class AoEHUDManager : MonoBehaviour
                     {
                         u.Attack(nearestEnemy);
                     }
-                    if (unitStatusText != null) unitStatusText.text = $"⚔️ Engaging hostile {nearestEnemy.unitType}!";
+                    ShowStatusMessage($"⚔️ Engaging hostile {nearestEnemy.unitType}!");
                 }
                 else
                 {
-                    if (unitStatusText != null) unitStatusText.text = "🛡️ No hostiles found in the area.";
+                    ShowStatusMessage("🛡️ No hostiles found in the area.");
                 }
             });
 
@@ -872,7 +861,7 @@ public class AoEHUDManager : MonoBehaviour
             {
                 bool hold = !u.holdGround;
                 IssueStop(u, hold);
-                if (unitStatusText != null) unitStatusText.text = hold ? "🛡️ Unit holding defensive ground." : "⚔️ Unit free to pursue.";
+                ShowStatusMessage(hold ? "🛡️ Unit holding defensive ground." : "⚔️ Unit free to pursue.");
             });
 
             if (u.unitType == UnitType.NumericAdept && u.teamId == LocalTeam) AddOperationButtons(u);
@@ -881,7 +870,7 @@ public class AoEHUDManager : MonoBehaviour
         CreateGridButton("Stop Order", "⏹️", () =>
         {
             IssueStop(u);
-            if (unitStatusText != null) unitStatusText.text = "⏹️ Unit halted. Awaiting orders.";
+            ShowStatusMessage("⏹️ Unit halted. Awaiting orders.");
         });
     }
 
@@ -939,7 +928,7 @@ public class AoEHUDManager : MonoBehaviour
                         }
                     }
                 }
-                if (unitStatusText != null) unitStatusText.text = $"🌾 Dispatched {assigned} workers to gather resources!";
+                ShowStatusMessage($"🌾 Dispatched {assigned} workers to gather resources!");
             });
 
             CreateGridButton("Harvest Obelisk\n(Workers)", "🏛️", () =>
@@ -963,7 +952,7 @@ public class AoEHUDManager : MonoBehaviour
                             count++;
                         }
                     }
-                    if (unitStatusText != null) unitStatusText.text = $"🏛️ Dispatched {count} workers to harvest Number Obelisk!";
+                    ShowStatusMessage($"🏛️ Dispatched {count} workers to harvest Number Obelisk!");
                 }
             });
 
@@ -985,7 +974,7 @@ public class AoEHUDManager : MonoBehaviour
                         count++;
                     }
                 }
-                if (unitStatusText != null) unitStatusText.text = $"📦 Returning {count} workers with load to Town Center!";
+                ShowStatusMessage($"📦 Returning {count} workers with load to Town Center!");
             });
         }
 
@@ -1038,11 +1027,11 @@ public class AoEHUDManager : MonoBehaviour
                             ordered++;
                         }
                     }
-                    if (unitStatusText != null) unitStatusText.text = $"⚔️ {ordered} military units charging hostile {nearestEnemy.unitType}!";
+                    ShowStatusMessage($"⚔️ {ordered} military units charging hostile {nearestEnemy.unitType}!");
                 }
                 else
                 {
-                    if (unitStatusText != null) unitStatusText.text = "🛡️ No hostiles found in area.";
+                    ShowStatusMessage("🛡️ No hostiles found in area.");
                 }
             });
 
@@ -1053,7 +1042,7 @@ public class AoEHUDManager : MonoBehaviour
                     if (u != null && !(u is WorkerUnit))
                         IssueStop(u, true);
                 }
-                if (unitStatusText != null) unitStatusText.text = "🛡️ Military formation holding defensive ground.";
+                ShowStatusMessage("🛡️ Military formation holding defensive ground.");
             });
         }
 
@@ -1065,7 +1054,6 @@ public class AoEHUDManager : MonoBehaviour
                 SelectionManager.Instance.currentFormation = FormationType.Line;
                 ShowStatusMessage("🎖️ Formation: Line (1.6m Spacing)");
                 if (combatStatsText != null) combatStatsText.text = $"Battalion Size: {units.Count} Units | Formation: Line";
-                if (unitStatusText != null) unitStatusText.text = "🎖️ Formation: Line (1.6m Spacing)";
                 SelectionManager.Instance.RealignSelectedUnitsInFormation();
             }
         });
@@ -1077,7 +1065,6 @@ public class AoEHUDManager : MonoBehaviour
                 SelectionManager.Instance.currentFormation = FormationType.Box;
                 ShowStatusMessage("🎖️ Formation: Box (Square Grid)");
                 if (combatStatsText != null) combatStatsText.text = $"Battalion Size: {units.Count} Units | Formation: Box";
-                if (unitStatusText != null) unitStatusText.text = "🎖️ Formation: Box (Square Grid)";
                 SelectionManager.Instance.RealignSelectedUnitsInFormation();
             }
         });
@@ -1098,7 +1085,7 @@ public class AoEHUDManager : MonoBehaviour
                     }
                 }
             }
-            if (unitStatusText != null) unitStatusText.text = "⏹️ Entire selected group halted.";
+            ShowStatusMessage("⏹️ Entire selected group halted.");
         });
     }
 
@@ -1163,9 +1150,15 @@ public class AoEHUDManager : MonoBehaviour
 
     private float statusHoldUntil;
 
+    /// <summary>Event message; the per-frame selection status cannot overwrite it for 3 s.</summary>
     public void ShowStatusMessage(string msg)
     {
-        statusHoldUntil = Time.time + 3f;
+        statusHoldUntil = Time.unscaledTime + 3f;
         if (unitStatusText != null) unitStatusText.text = msg;
+    }
+
+    private void SetStatus(string msg)
+    {
+        if (unitStatusText != null && Time.unscaledTime >= statusHoldUntil) unitStatusText.text = msg;
     }
 }
