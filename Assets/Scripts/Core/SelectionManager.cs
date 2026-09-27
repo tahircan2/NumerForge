@@ -504,7 +504,7 @@ public class SelectionManager : MonoBehaviour
                                 if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
                                 {
                                     string myId = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
-                                    NetworkedActionRequest.Instance.RequestAttackBuildingAuthoritative(playerTeam, myId, targetBuilding.name);
+                                    NetworkedActionRequest.Instance.RequestAttackBuildingAuthoritative(playerTeam, myId, targetBuilding.buildingId);
                                 }
                                 u.AttackBuilding(targetBuilding);
                             }

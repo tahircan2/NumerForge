@@ -532,18 +532,15 @@ public class NetworkedActionRequest : MonoBehaviour
         return null;
     }
 
-    private Building FindBuildingByName(string name)
+    // F3.8: exact buildingId match only — two buildings of the same type/team share the same
+    // "{team}_{type}" GameObject name, so name-based or fuzzy Contains matching could target
+    // the wrong one. Callers now always pass Building.buildingId, not target.name.
+    private Building FindBuildingByName(string buildingId)
     {
         Building[] allBuildings = FindObjectsByType<Building>();
-        // 1. Exact match by name or buildingId
         foreach (var b in allBuildings)
         {
-            if (b != null && !b.IsDestroyed && (b.name == name || b.buildingId == name)) return b;
-        }
-        // 2. Type or partial match
-        foreach (var b in allBuildings)
-        {
-            if (b != null && !b.IsDestroyed && (b.buildingType.ToString() == name || b.name.Contains(name) || name.Contains(b.name))) return b;
+            if (b != null && !b.IsDestroyed && b.buildingId == buildingId) return b;
         }
         return null;
     }
