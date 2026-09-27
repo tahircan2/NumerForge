@@ -232,6 +232,9 @@ public class Unit : MonoBehaviour
     }
 
     private const float AggroRadius = 4.0f;
+    private const float UnitSeparation = 1.15f; // 1.0m capsule diameter + 0.15m comfort radius
+    // Separation holds units >= UnitSeparation apart, so a shorter melee reach could never land a hit.
+    private const float MinUnitReach = UnitSeparation + 0.25f;
     private float nextAggroCheckTime = 0f;
 
     // M6 (partial): shared NonAlloc buffer for all per-unit overlap checks — removes the per-call
@@ -245,7 +248,7 @@ public class Unit : MonoBehaviour
         if (Time.time < nextAggroCheckTime) return;
         nextAggroCheckTime = Time.time + 0.4f;
 
-        float radius = holdGround ? Mathf.Max(1.0f, attackRange) : AggroRadius;
+        float radius = holdGround ? Mathf.Max(MinUnitReach, attackRange) : AggroRadius;
         int count = Physics.OverlapSphereNonAlloc(transform.position, radius, SharedOverlapBuffer);
         Unit closestEnemy = null;
         float closestDist = float.MaxValue;
@@ -313,7 +316,7 @@ public class Unit : MonoBehaviour
                 if (otherUnit == null || otherUnit == this || otherUnit.IsDead) continue;
 
                 float d = Vector3.Distance(transform.position, otherUnit.transform.position);
-                float minSafeDist = 1.15f; // 1.0m capsule diameter + 0.15m comfort radius
+                float minSafeDist = UnitSeparation;
                 if (d < minSafeDist)
                 {
                     Vector3 pushDir = (transform.position - otherUnit.transform.position);
@@ -330,7 +333,7 @@ public class Unit : MonoBehaviour
         }
         else
         {
-            int unitCount = Physics.OverlapSphereNonAlloc(transform.position, 1.15f, SharedOverlapBuffer);
+            int unitCount = Physics.OverlapSphereNonAlloc(transform.position, UnitSeparation, SharedOverlapBuffer);
             for (int i = 0; i < unitCount; i++)
             {
                 Collider c = SharedOverlapBuffer[i];
@@ -340,7 +343,7 @@ public class Unit : MonoBehaviour
                 if (otherUnit != null && !otherUnit.IsDead)
                 {
                     float d = Vector3.Distance(transform.position, otherUnit.transform.position);
-                    float minSafeDist = 1.15f;
+                    float minSafeDist = UnitSeparation;
                     if (d < minSafeDist)
                     {
                         Vector3 pushDir = (transform.position - otherUnit.transform.position);
@@ -664,7 +667,7 @@ public class Unit : MonoBehaviour
             return;
         }
 
-        float uEffectiveRange = Mathf.Max(1.0f, attackRange + (WeatherManager.Instance != null ? WeatherManager.Instance.GetRangeModifier(transform.position) : 0f));
+        float uEffectiveRange = Mathf.Max(MinUnitReach, attackRange + (WeatherManager.Instance != null ? WeatherManager.Instance.GetRangeModifier(transform.position) : 0f));
         float uDist = Vector3.Distance(transform.position, attackTarget.transform.position);
         if (uDist > uEffectiveRange && !chaseTarget)
         {
