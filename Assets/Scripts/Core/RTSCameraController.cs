@@ -4,6 +4,17 @@ using UnityEngine.EventSystems;
 
 public class RTSCameraController : MonoBehaviour
 {
+    private static RTSCameraController instance;
+    public static RTSCameraController Instance
+    {
+        get
+        {
+            if (instance == null) instance = FindAnyObjectByType<RTSCameraController>();
+            return instance;
+        }
+        private set => instance = value;
+    }
+
     public static bool IsDraggingMap { get; private set; }
 
     [Header("Movement")]
@@ -27,6 +38,16 @@ public class RTSCameraController : MonoBehaviour
     private Vector2 dragStartScreenPos;
     private Vector3 dragStartGroundPos;
 
+    private void Awake()
+    {
+        if (instance != null && instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        instance = this;
+    }
+
     private void Start()
     {
         cam = GetComponent<Camera>();
@@ -36,6 +57,45 @@ public class RTSCameraController : MonoBehaviour
             cam.farClipPlane = 1000f;
             cam.nearClipPlane = 0.3f;
         }
+
+        if (GridManager.Instance != null && GridManager.Instance.Context != null)
+        {
+            UpdateBoundsFromContext(GridManager.Instance.Context);
+        }
+    }
+
+    public void UpdateBoundsFromContext(MapRuntimeContext context)
+    {
+        if (context == null) return;
+        float halfW = context.Width * context.CellSize * 0.5f;
+        float halfH = context.Height * context.CellSize * 0.5f;
+        // Allow panning across the full playable map with offset for isometric tilt
+        minBounds = new Vector2(-halfW - 5f, -halfH - 15f);
+        maxBounds = new Vector2(halfW + 5f, halfH + 5f);
+
+        // P2-4: Dynamically scale zoom ceiling and pan speed to map size
+        // Small (112): maxHeight=26, speed=20 | Large (256+): maxHeight=45, speed=35
+        float mapDiagonal = Mathf.Sqrt(context.Width * context.Width + context.Height * context.Height);
+        float t = Mathf.InverseLerp(112f, 288f, mapDiagonal);
+        maxHeight = Mathf.Lerp(26f, 45f, t);
+        moveSpeed = Mathf.Lerp(20f, 35f, t);
+        Debug.Log($"[RTSCameraController] Map {context.Width}x{context.Height}: maxHeight={maxHeight:F1}f, moveSpeed={moveSpeed:F1}f");
+    }
+
+    public void FocusOnPosition(Vector3 targetWorldPos)
+    {
+        if (cam == null) cam = GetComponent<Camera>();
+        if (cam == null) cam = Camera.main;
+
+        float gy = MapVisualBuilder.GetTerrainHeightAtWorld(targetWorldPos);
+        Vector3 targetPos = new Vector3(targetWorldPos.x, gy + 20f, targetWorldPos.z - 17f);
+
+        targetPos.x = Mathf.Clamp(targetPos.x, minBounds.x, maxBounds.x);
+        targetPos.z = Mathf.Clamp(targetPos.z, minBounds.y, maxBounds.y);
+        targetPos.y = Mathf.Clamp(targetPos.y, minHeight, maxHeight);
+
+        transform.position = targetPos;
+        transform.rotation = Quaternion.Euler(50f, 0f, 0f);
     }
 
     private void Update()
@@ -52,8 +112,11 @@ public class RTSCameraController : MonoBehaviour
         bool rightPressedThisFrame = Mouse.current.rightButton.wasPressedThisFrame;
         bool middlePressedThisFrame = Mouse.current.middleButton.wasPressedThisFrame;
 
+        // Right-drag panning is allowed anytime (click moves units, drag pans the map)
+        bool canRightDrag = true;
+
         // 1. Mouse down: initiate potential drag if not over UI
-        if (rightPressedThisFrame || middlePressedThisFrame)
+        if ((rightPressedThisFrame && canRightDrag) || middlePressedThisFrame)
         {
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
             {
@@ -73,13 +136,13 @@ public class RTSCameraController : MonoBehaviour
         }
 
         // 2. Mouse held: drag camera across ground
-        bool isHeld = Mouse.current.rightButton.isPressed || Mouse.current.middleButton.isPressed;
+        bool isHeld = (Mouse.current.rightButton.isPressed && canRightDrag) || Mouse.current.middleButton.isPressed;
         if (isTrackingDrag && isHeld)
         {
             Vector2 currentScreenPos = Mouse.current.position.ReadValue();
             float dist = Vector2.Distance(dragStartScreenPos, currentScreenPos);
 
-            if (dist > 5f)
+            if (dist > 8f)
             {
                 IsDraggingMap = true;
                 Ray ray = cam.ScreenPointToRay(currentScreenPos);
@@ -110,6 +173,7 @@ public class RTSCameraController : MonoBehaviour
         if (rightReleased || middleReleased)
         {
             isTrackingDrag = false;
+            // Delay clearing IsDraggingMap slightly or clear after update
             IsDraggingMap = false;
         }
     }

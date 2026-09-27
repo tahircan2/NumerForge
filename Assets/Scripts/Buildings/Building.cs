@@ -9,11 +9,11 @@ public class Building : MonoBehaviour
     public string teamId = "Player1";
     public BuildingType buildingType = BuildingType.TownCenter;
 
-    [Header("Stats (Section 8.2 Data Contract)")]
-    public int maxHealth = 500;
-    public int currentHealth = 500;
-    public int armor = 5;
-    public ResourceCost cost = new ResourceCost(0, 150, 0);
+    [Header("Stats (runtime, initialised from buildings.json in Start)")]
+    public int maxHealth;
+    public int currentHealth;
+    public int armor;
+    public ResourceCost cost;
 
     [Header("Spawn Settings")]
     public Transform spawnPoint;
@@ -27,11 +27,26 @@ public class Building : MonoBehaviour
     public int QueueCount => buildQueue != null ? buildQueue.Count : 0;
     public event Action<Building> OnBuildingDestroyed;
 
+    // Stats are applied in Awake so a building is never "destroyed" (HP 0) between AddComponent and Start.
+    // Subclasses set buildingType in their own Awake before calling base.Awake.
+    protected virtual void Awake()
+    {
+        var d = GameData.GetBuilding(buildingType);
+        maxHealth = d.hp;
+        currentHealth = d.hp;
+        armor = d.armor;
+        cost = d.cost;
+    }
+
     protected virtual void Start()
     {
         if (string.IsNullOrEmpty(buildingId))
             buildingId = System.Guid.NewGuid().ToString();
-        currentHealth = maxHealth;
+
+        // Register in FogOfWar Entity Registry (replaces FindObjectsByType every frame)
+        FogOfWarManager.RegisterBuilding(this);
+        // Stamp this building's footprint locally — much faster than full RefreshGrid
+        GridManager.Instance?.StampBuildingObstacle(this);
     }
 
     protected virtual void Update()
@@ -61,78 +76,119 @@ public class Building : MonoBehaviour
         }
     }
 
-    public virtual bool QueueUnit(UnitType type, ResourceCost unitCost, float trainTime, int popCost = 1)
+    /// <summary>The unit this building trains (buildings.json "produces"), or null for non-production buildings.</summary>
+    public UnitType? ProducedUnit
     {
-        if (PlayerEconomy.Instance == null)
+        get
         {
-            Debug.LogError("[Building.QueueUnit] PlayerEconomy.Instance is NULL!");
+            var produces = GameData.GetBuilding(buildingType).produces;
+            return (produces != null && produces.Length > 0 && Enum.TryParse(produces[0], out UnitType t)) ? t : (UnitType?)null;
+        }
+    }
+
+    /// <summary>Checks production, age, queue limit, cost and population for training one unit here.</summary>
+    public bool CanTrain(UnitType type, out string reason)
+    {
+        var ud = GameData.GetUnit(type);
+        var eco = PlayerEconomy.Instance.GetEconomy(teamId);
+
+        if (ProducedUnit != type) reason = $"{buildingType} cannot train {type}";
+        else if (eco.currentAge < ud.minAge) reason = $"{type} requires Age {ud.minAge}";
+        else if (buildQueue.Count >= GameData.Constants.productionQueueLimit) reason = $"Queue full ({GameData.Constants.productionQueueLimit})";
+        else if (eco.currentPopulation + ud.populationCost > eco.maxPopulation) reason = $"Population cap reached ({eco.currentPopulation}/{eco.maxPopulation})";
+        else if (!PlayerEconomy.Instance.CanAfford(ud.cost, 0, teamId)) reason = $"{type} needs {GameData.FormatCost(ud.cost)}";
+        else reason = null;
+
+        return reason == null;
+    }
+
+    /// <summary>
+    /// Queues one unit (cost and population are paid now). A network client forwards the request
+    /// to the host, which runs the same checks authoritatively.
+    /// </summary>
+    public bool TrainUnit(UnitType type)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority && NetworkedActionRequest.Instance != null)
+        {
+            return NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(teamId, buildingType);
+        }
+
+        if (!CanTrain(type, out string reason))
+        {
+            Debug.LogWarning($"[Building] {teamId} {buildingType}: cannot train {type} — {reason}");
             return false;
         }
 
-        bool canAfford = PlayerEconomy.Instance.CanAfford(unitCost, popCost, teamId);
-        if (!canAfford)
+        var ud = GameData.GetUnit(type);
+        PlayerEconomy.Instance.DeductResources(ud.cost, ud.populationCost, teamId);
+        buildQueue.Enqueue(type);
+        if (!isTraining)
         {
-            var eco = PlayerEconomy.Instance.GetEconomy(teamId);
-            Debug.LogWarning($"[Building.QueueUnit] CanAfford failed for {teamId}! Food: {eco.food}/{unitCost.food}, Wood: {eco.wood}/{unitCost.wood}, Gold: {eco.gold}/{unitCost.gold}, Pop: {eco.currentPopulation}+{popCost}/{eco.maxPopulation}");
-            return false;
+            isTraining = true;
+            buildTimer = GetUnitTrainTime(type);
         }
+        return true;
+    }
 
-        if (PlayerEconomy.Instance.DeductResources(unitCost, popCost, teamId))
+    private static float GetUnitTrainTime(UnitType type) => GameData.GetUnit(type).trainTime / GameData.DevProductionSpeed;
+
+    private void SpawnUnit(UnitType type)
+    {
+        // Spawn just outside the footprint (1 tile = 1 m) and spiral out to the nearest free cell so units never stack.
+        float offset = GameData.GetBuilding(buildingType).footprintTiles * 0.5f + 1f;
+        Vector3 baseSpawn = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.back * offset;
+        Unit unit = Unit.Create(type, teamId, FindSpiralSpawnPosition(baseSpawn));
+        Debug.Log($"[Building] {teamId} {buildingType} trained {type} at {unit.transform.position:F1}");
+    }
+
+    /// <summary>
+    /// P1-4: Searches for the nearest walkable, physics-clear spawn position in a spiral
+    /// pattern around the base spawn point, preventing unit stacking.
+    /// </summary>
+    private Vector3 FindSpiralSpawnPosition(Vector3 basePos)
+    {
+        // Try the base position first
+        if (IsSpawnPositionFree(basePos)) return basePos;
+
+        // Spiral outward: radius 1, 2, 3 tiles in 8 compass directions
+        for (int r = 1; r <= 5; r++)
         {
-            buildQueue.Enqueue(type);
-            if (!isTraining)
+            float step = r * 1.0f;
+            Vector3[] candidates = new Vector3[]
             {
-                isTraining = true;
-                buildTimer = trainTime;
+                basePos + new Vector3( step, 0,  0),
+                basePos + new Vector3(-step, 0,  0),
+                basePos + new Vector3( 0,    0,  step),
+                basePos + new Vector3( 0,    0, -step),
+                basePos + new Vector3( step, 0,  step),
+                basePos + new Vector3(-step, 0,  step),
+                basePos + new Vector3( step, 0, -step),
+                basePos + new Vector3(-step, 0, -step),
+            };
+            foreach (var pt in candidates)
+            {
+                if (IsSpawnPositionFree(pt)) return pt;
             }
-            return true;
         }
-
-        return false;
+        return basePos; // Final fallback
     }
 
-    protected virtual float GetUnitTrainTime(UnitType type) => 5.0f;
-
-    protected virtual void SpawnUnit(UnitType type)
+    private bool IsSpawnPositionFree(Vector3 pos)
     {
-        Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.forward * 2f;
-        Debug.Log($"[Building] Spawned {type} at {spawnPos}");
-    }
-
-    // ── Health Bar ───────────────────────────────────────────────────────
-    private GameObject hpBarBG;
-    private GameObject hpBarFill;
-    private bool hpBarBuilt = false;
-
-    private void EnsureHPBar()
-    {
-        if (hpBarBuilt) return;
-        hpBarBuilt = true;
-
-        hpBarBG = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        hpBarBG.name = "Building_HPBar_BG";
-        hpBarBG.transform.SetParent(transform, false);
-        hpBarBG.transform.localPosition = new Vector3(0f, 1.7f, 0f);
-        hpBarBG.transform.localScale = new Vector3(1.2f, 0.12f, 0.05f);
-        hpBarBG.GetComponent<Renderer>().material.color = new Color(0.2f, 0.2f, 0.2f);
-        Destroy(hpBarBG.GetComponent<Collider>());
-
-        hpBarFill = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        hpBarFill.name = "Building_HPBar_Fill";
-        hpBarFill.transform.SetParent(hpBarBG.transform, false);
-        hpBarFill.transform.localPosition = new Vector3(-0.5f, 0f, -0.05f);
-        hpBarFill.transform.localScale = new Vector3(1f, 1f, 0.8f);
-        hpBarFill.GetComponent<Renderer>().material.color = Color.green;
-        Destroy(hpBarFill.GetComponent<Collider>());
-    }
-
-    private void UpdateHPBar()
-    {
-        if (!hpBarBuilt || hpBarFill == null) return;
-        float pct = (float)currentHealth / Mathf.Max(1, maxHealth);
-        hpBarFill.transform.localScale = new Vector3(pct, 1f, 0.8f);
-        hpBarFill.transform.localPosition = new Vector3(-0.5f + pct * 0.5f - 0.5f, 0f, -0.05f);
-        hpBarFill.GetComponent<Renderer>().material.color = pct > 0.5f ? Color.green : (pct > 0.25f ? Color.yellow : Color.red);
+        // Check grid walkability
+        if (GridManager.Instance != null)
+        {
+            Node n = GridManager.Instance.NodeFromWorldPoint(pos);
+            if (n == null || !n.isWalkable) return false;
+        }
+        // Check physics: no overlapping unit or building collider
+        Collider[] cols = Physics.OverlapSphere(pos, 0.6f);
+        foreach (var c in cols)
+        {
+            if (c == null) continue;
+            if (c.GetComponentInParent<Unit>() != null || c.GetComponentInParent<Building>() != null) return false;
+        }
+        return true;
     }
 
     private Coroutine flashRoutine;
@@ -141,7 +197,6 @@ public class Building : MonoBehaviour
     {
         if (IsDestroyed) return;
 
-        EnsureHPBar();
         currentHealth -= damage;
 
         if (gameObject.activeInHierarchy)
@@ -153,12 +208,7 @@ public class Building : MonoBehaviour
         if (currentHealth <= 0)
         {
             currentHealth = 0;
-            UpdateHPBar();
             DestroyBuilding();
-        }
-        else
-        {
-            UpdateHPBar();
         }
     }
 
@@ -178,16 +228,31 @@ public class Building : MonoBehaviour
     {
         Debug.Log($"[Building] 💥 {buildingType} ({teamId}) has been DESTROYED!");
         OnBuildingDestroyed?.Invoke(this);
+        FogOfWarManager.UnregisterBuilding(this);
 
-        // Visual: flash red
-        Renderer rend = GetComponent<Renderer>();
-        if (rend != null) rend.material.color = Color.red;
+        // Disable colliders immediately so pathing, raycasts, and movement pass through destroyed building
+        Collider[] colliders = GetComponentsInChildren<Collider>();
+        foreach (var col in colliders)
+        {
+            if (col != null) col.enabled = false;
+        }
 
-        // Spawn simple debris particles effect
+        // Hide renderers and destroy overhead health bar immediately
+        Renderer[] rends = GetComponentsInChildren<Renderer>();
+        foreach (var r in rends)
+        {
+            if (r != null) r.enabled = false;
+        }
+        WorldHealthBar hb = GetComponentInChildren<WorldHealthBar>();
+        if (hb != null) Destroy(hb.gameObject);
+
+        // Spawn visual debris particles effect (without colliders)
         for (int i = 0; i < 6; i++)
         {
             GameObject debris = GameObject.CreatePrimitive(PrimitiveType.Cube);
             debris.name = "Debris";
+            Collider dc = debris.GetComponent<Collider>();
+            if (dc != null) Destroy(dc);
             debris.transform.position = transform.position + UnityEngine.Random.insideUnitSphere * 1.5f;
             debris.transform.localScale = Vector3.one * UnityEngine.Random.Range(0.15f, 0.4f);
             Renderer dr = debris.GetComponent<Renderer>();
@@ -195,7 +260,17 @@ public class Building : MonoBehaviour
             Destroy(debris, 1.5f);
         }
 
-        Destroy(gameObject, 0.3f);
+        // P0-4 ClearBuildingObstacle: locally restore walkability for this footprint
+        GridManager.Instance?.ClearBuildingObstacle(this);
+        Destroy(gameObject, 0.05f);
+    }
+
+    protected virtual void OnDestroy()
+    {
+        FogOfWarManager.UnregisterBuilding(this);
+        // Note: ClearBuildingObstacle is called in DestroyBuilding for buildings killed in combat.
+        // OnDestroy covers editor-time or force-destroyed scenarios.
+        GridManager.Instance?.ClearBuildingObstacle(this);
     }
 }
 

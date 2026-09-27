@@ -15,7 +15,8 @@ public enum TerrainType
     GoldMine,
     Farmland,
     Water,
-    RoughTerrain
+    RoughTerrain,
+    Bridge
 }
 
 public enum UnitType
@@ -46,14 +47,6 @@ public enum UnitState
     Gathering,
     Carrying,
     Attacking
-}
-
-public enum CounterType
-{
-    None,
-    Spear,
-    Ranged,
-    Cavalry
 }
 
 public enum FogState

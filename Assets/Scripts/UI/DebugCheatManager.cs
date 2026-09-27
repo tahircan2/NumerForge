@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 /// - Technology research cheats (Forging, Scale Armor, Ballistics, Wheelbarrow)
 /// - Mathematical Value and Operation cheats (ADD, SUB, MUL, DIV, POW, DERIV, MEASURE)
 /// - Environmental Weather & Fog-of-War controls
-/// Accessible via F1 key or top-right button.
+/// Editor / development builds only, host only. Toggle with F1.
 /// </summary>
 public class DebugCheatManager : MonoBehaviour
 {
@@ -25,8 +25,7 @@ public class DebugCheatManager : MonoBehaviour
     private int selectedTab = 0;
     private readonly string[] tabNames = new string[] { "💰 Eco/Tech", "⚔️ Selection/Math", "👥 Units", "🏗️ Buildings", "🗺️ Vision/Weather", "🏆 Victory" };
 
-    private string statusMessage = "Press F1 or click top-right button to toggle. Ready.";
-    private float statusTimer = 6f;
+    private string statusMessage = "Press F1 to toggle. Ready.";
 
     // Team Selectors
     private string selectedEconomyTeam = "Player1";
@@ -44,14 +43,17 @@ public class DebugCheatManager : MonoBehaviour
 
     private void Update()
     {
+        // Cheats mutate local state only, so a network client must never use them (instant desync).
+        bool isAuthority = RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority;
+        if (!isAuthority)
+        {
+            isOpen = false;
+            return;
+        }
+
         if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame)
         {
             isOpen = !isOpen;
-        }
-
-        if (statusTimer > 0)
-        {
-            statusTimer -= Time.deltaTime;
         }
     }
 
@@ -107,7 +109,6 @@ public class DebugCheatManager : MonoBehaviour
     private void SetStatus(string msg)
     {
         statusMessage = msg;
-        statusTimer = 5f;
         Debug.Log($"[CheatConsole] {msg}");
     }
 
@@ -196,8 +197,21 @@ public class DebugCheatManager : MonoBehaviour
         {
             var eco = PlayerEconomy.Instance.GetEconomy(selectedEconomyTeam);
             GUILayout.Label($"Current: 🥩{eco.food} | 🪵{eco.wood} | 🪙{eco.gold} | ⚛️{eco.numberEssence} | 👥{eco.currentPopulation}/{eco.maxPopulation} | Age: {eco.currentAge}");
-            GUILayout.Label($"Techs: Forging:{(eco.hasForging ? "✅" : "❌")} | Armor:{(eco.hasScaleArmor ? "✅" : "❌")} | Ballistics:{(eco.hasBallistics ? "✅" : "❌")} | Wheelbarrow:{(eco.hasWheelbarrow ? "✅" : "❌")}");
+            GUILayout.Label($"Researched: {(eco.researched.Count > 0 ? string.Join(", ", eco.researched) : "—")}");
         }
+
+        GUILayout.Space(6);
+        GUILayout.Label($"<b>Demo production speed (training / construction / research): x{GameData.DevProductionSpeed:0}</b>");
+        GUILayout.BeginHorizontal();
+        foreach (float speed in new[] { 1f, 5f, 10f })
+        {
+            if (GUILayout.Button($"x{speed:0}"))
+            {
+                GameData.DevProductionSpeed = speed;
+                SetStatus($"Demo production speed set to x{speed:0} (applies to newly started timers)");
+            }
+        }
+        GUILayout.EndHorizontal();
 
         GUILayout.Space(6);
         GUILayout.Label("<b>Quick Add Resources:</b>");
@@ -234,32 +248,31 @@ public class DebugCheatManager : MonoBehaviour
         GUILayout.EndHorizontal();
 
         GUILayout.Space(6);
-        GUILayout.Label("<b>Age Advancement:</b>");
+        GUILayout.Label("<b>Ages & Technologies (free, instant — technologies.json):</b>");
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Set Age I (Pop: 20)")) SetAge(selectedEconomyTeam, 1, 20);
-        if (GUILayout.Button("Set Age II (Pop: 30)")) SetAge(selectedEconomyTeam, 2, 30);
-        if (GUILayout.Button("Set Age III (Pop: 40)")) SetAge(selectedEconomyTeam, 3, 40);
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(6);
-        GUILayout.Label("<b>Military & Economy Technologies (Academy):</b>");
-        GUILayout.BeginHorizontal();
-        if (AutoScrollButton("Unlock All Techs"))
+        foreach (var tech in GameData.Technologies)
         {
-            if (PlayerEconomy.Instance != null)
-            {
-                PlayerEconomy.Instance.ResearchForging(selectedEconomyTeam);
-                PlayerEconomy.Instance.ResearchScaleArmor(selectedEconomyTeam);
-                PlayerEconomy.Instance.ResearchBallistics(selectedEconomyTeam);
-                PlayerEconomy.Instance.ResearchWheelbarrow(selectedEconomyTeam);
-                SetStatus($"Unlocked all technologies for {selectedEconomyTeam}");
-            }
+            if (tech.IsAge && tech.age <= 1) continue; // Age I is the starting age
+            if (AutoScrollButton(tech.IsAge ? $"{tech.key} (Pop {tech.populationCap})" : tech.key)) CheatResearch(tech);
         }
-        if (AutoScrollButton("+Forging (+2 ATK)")) PlayerEconomy.Instance?.ResearchForging(selectedEconomyTeam);
-        if (AutoScrollButton("+Armor (+2 Arm)")) PlayerEconomy.Instance?.ResearchScaleArmor(selectedEconomyTeam);
-        if (AutoScrollButton("+Ballistics (+1.5m)")) PlayerEconomy.Instance?.ResearchBallistics(selectedEconomyTeam);
-        if (AutoScrollButton("+Wheelbarrow")) PlayerEconomy.Instance?.ResearchWheelbarrow(selectedEconomyTeam);
         GUILayout.EndHorizontal();
+        if (AutoScrollButton("Unlock All"))
+        {
+            foreach (var tech in GameData.Technologies)
+                if (!tech.IsAge || tech.age > 1) CheatResearch(tech);
+        }
+    }
+
+    private void CheatResearch(GameData.TechDef tech)
+    {
+        // An age implies every earlier age, so the researched list stays consistent with currentAge.
+        if (tech.IsAge)
+        {
+            foreach (var t in GameData.Technologies)
+                if (t.IsAge && t.age > 1 && t.age < tech.age) PlayerEconomy.Instance.CompleteResearch(t, selectedEconomyTeam);
+        }
+        PlayerEconomy.Instance.CompleteResearch(tech, selectedEconomyTeam);
+        SetStatus($"Researched {tech.name} for {selectedEconomyTeam}");
     }
 
     private void AddResources(string team, int f, int w, int g, int ess)
@@ -273,18 +286,6 @@ public class DebugCheatManager : MonoBehaviour
             eco.numberEssence += ess;
             PlayerEconomy.Instance.NotifyResourcesChanged();
             SetStatus($"Added +{f}F, +{w}W, +{g}G, +{ess}Ess to {team}");
-        }
-    }
-
-    private void SetAge(string team, int age, int maxPop)
-    {
-        if (PlayerEconomy.Instance != null)
-        {
-            var eco = PlayerEconomy.Instance.GetEconomy(team);
-            eco.currentAge = age;
-            eco.maxPopulation = maxPop;
-            PlayerEconomy.Instance.NotifyResourcesChanged();
-            SetStatus($"Set {team} to Age {age} (Pop Cap: {maxPop})");
         }
     }
 
@@ -307,7 +308,7 @@ public class DebugCheatManager : MonoBehaviour
             var u = units[0];
             GUILayout.Label($"<b>Selected Unit:</b> {u.name} (Team: {u.teamId}, Type: {u.unitType})");
             GUILayout.Label($"HP: {u.currentHealth}/{u.maxHealth} | ATK: {u.attackDamage} | ARM: {u.armor} | SPD: {u.moveSpeed:F1} | RNG: {u.attackRange:F1}");
-            GUILayout.Label($"<b>Arithmetic Value:</b> {u.unitValue} | Multiplier: {CombatSystem.GetValueMultiplier(u.unitValue):F2}x | Revealed: {u.isValueRevealed}");
+            GUILayout.Label($"<b>Arithmetic Value:</b> {u.unitValue} | Multiplier: {GameData.ValueMultiplier(u.unitValue):F2}x | Revealed: {u.isValueRevealed}");
 
             GUILayout.Space(6);
             GUILayout.Label("<b>Health Cheats:</b>");
@@ -391,27 +392,27 @@ public class DebugCheatManager : MonoBehaviour
         GUILayout.Space(10);
         GUILayout.Label("<b>AI Commander Plan Propose & HITL Approval (Phase 3 Step 3.2):</b>");
         GUILayout.BeginHorizontal();
-        if (AutoScrollButton("⚡ Plan: DERIVATIVE (Cav -> 0)"))
+        if (AutoScrollButton("⚡ Plan: DERIVATIVE (enemy -> 0)"))
         {
-            ProposeAiPlan("DERIVATIVE", 0, "Player2_Cavalry", "Cast DERIVATIVE on hostile Cavalry (Resets Value 8 -> 0, reducing damage to 0.5x)");
+            ProposeAiPlan("DERIVATIVE", 0, FindCheatTargetId(enemy: true), "Cast DERIVATIVE on a hostile military unit (Value -> 0, damage 0.5x)");
         }
         if (AutoScrollButton("⚡ Plan: SUBTRACT (-3)"))
         {
-            ProposeAiPlan("SUBTRACT", 3, "Player2_Cavalry", "Cast SUBTRACT (-3) on hostile Cavalry");
+            ProposeAiPlan("SUBTRACT", 3, FindCheatTargetId(enemy: true), "Cast SUBTRACT (-3) on a hostile military unit");
         }
         if (AutoScrollButton("⚡ Plan: ADD (+2)"))
         {
-            ProposeAiPlan("ADD", 2, "Player1_Spearman", "Cast ADD (+2) on friendly Spearman to buff damage to 1.5x");
+            ProposeAiPlan("ADD", 2, FindCheatTargetId(enemy: false), "Cast ADD (+2) on a friendly military unit");
         }
         GUILayout.EndHorizontal();
 
         GUILayout.Space(4);
         GUILayout.BeginHorizontal();
-        if (AutoScrollButton("⚡ Plan: TRAIN Worker (50F)"))
+        if (AutoScrollButton("⚡ Plan: TRAIN Worker"))
         {
             ProposeAiTrainPlan("Worker", 1, "Train 1 Worker unit at TownCenter & expand economy");
         }
-        if (AutoScrollButton("⚡ Plan: TRAIN Spearman (50F, 20W)"))
+        if (AutoScrollButton("⚡ Plan: TRAIN Spearman"))
         {
             ProposeAiTrainPlan("Spearman", 1, "Train 1 Spearman at Barracks for defense");
         }
@@ -444,21 +445,13 @@ public class DebugCheatManager : MonoBehaviour
 
         GUILayout.Space(4);
         GUILayout.BeginHorizontal();
-        if (AutoScrollButton("⚡ Plan: RESEARCH Forging (+2 ATK)"))
+        foreach (string key in new[] { "AgeII", "Wheelbarrow", "IronSpears", "Forging" })
         {
-            ProposeAiResearchPlan("Forging", "Research Forging (+2 ATK for military units)");
-        }
-        if (AutoScrollButton("⚡ Plan: RESEARCH ScaleArmor (+2 Arm)"))
-        {
-            ProposeAiResearchPlan("ScaleArmor", "Research Scale Armor (+2 Armor for military units)");
-        }
-        if (AutoScrollButton("⚡ Plan: RESEARCH Age II (Pop 30)"))
-        {
-            ProposeAiResearchPlan("Age_II", "Advance civilization to Age II (Feudal Age), raising Pop Cap to 30");
-        }
-        if (AutoScrollButton("⚡ Plan: RESEARCH Wheelbarrow"))
-        {
-            ProposeAiResearchPlan("Wheelbarrow", "Research Wheelbarrow (+20% worker speed, 15 carry capacity)");
+            var tech = GameData.FindTechnology(key);
+            if (AutoScrollButton($"⚡ Plan: RESEARCH {tech.key}"))
+            {
+                ProposeAiResearchPlan(tech.key, $"Research {tech.name}");
+            }
         }
         GUILayout.EndHorizontal();
 
@@ -510,8 +503,23 @@ public class DebugCheatManager : MonoBehaviour
         GUILayout.EndHorizontal();
     }
 
+    private string FindCheatTargetId(bool enemy)
+    {
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+        {
+            if (u == null || u.IsDead || u.unitType == UnitType.Worker) continue;
+            if ((u.teamId != selectedEconomyTeam) == enemy) return u.unitId;
+        }
+        return null;
+    }
+
     private void ProposeAiPlan(string opType, int opVal, string targetId, string desc)
     {
+        if (string.IsNullOrEmpty(targetId))
+        {
+            SetStatus($"No {(opType == "ADD" ? "friendly" : "enemy")} military unit on the map to target.");
+            return;
+        }
         var panel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
         if (panel == null)
         {
@@ -740,18 +748,15 @@ public class DebugCheatManager : MonoBehaviour
         GUILayout.EndHorizontal();
 
         GUILayout.Space(6);
-        GUILayout.Label("<b>Instant Unit Creation (Master Spec Section 8.1):</b>");
+        GUILayout.Label("<b>Instant Unit Creation (stats from units.json):</b>");
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Worker\n(30HP, 2Atk)")) SpawnUnit(spawnTeam, UnitType.Worker);
-        if (GUILayout.Button("Spearman\n(50HP, 6Atk, V:2)")) SpawnUnit(spawnTeam, UnitType.Spearman);
-        if (GUILayout.Button("Archer\n(30HP, 5Atk, V:3)")) SpawnUnit(spawnTeam, UnitType.Archer);
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(4);
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Cavalry\n(70HP, 7Atk, V:4)")) SpawnUnit(spawnTeam, UnitType.Cavalry);
-        if (GUILayout.Button("Siege Engine\n(90HP, 20Atk, V:5)")) SpawnUnit(spawnTeam, UnitType.Siege);
-        if (GUILayout.Button("Numeric Adept\n(25HP, 3Atk, V:1)")) SpawnUnit(spawnTeam, UnitType.NumericAdept);
+        int column = 0;
+        foreach (UnitType type in Enum.GetValues(typeof(UnitType)))
+        {
+            var d = GameData.GetUnit(type);
+            if (GUILayout.Button($"{type}\n({d.hp}HP, {d.baseDamage}Atk, V:{d.baseValue})")) SpawnUnit(spawnTeam, type);
+            if (++column % 3 == 0) { GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }
+        }
         GUILayout.EndHorizontal();
 
         GUILayout.Space(8);
@@ -760,83 +765,8 @@ public class DebugCheatManager : MonoBehaviour
 
     private void SpawnUnit(string team, UnitType type)
     {
-        Vector3 spawnPos = FindSpawnLocation(team);
-        spawnPos.y = 1f;
-
-        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        obj.name = $"{team}_{type}_CheatSpawned";
-        obj.transform.position = spawnPos;
-
-        Unit unit = null;
-        if (type == UnitType.Worker)
-        {
-            unit = obj.AddComponent<WorkerUnit>();
-            unit.maxHealth = 30;
-            unit.currentHealth = 30;
-            unit.attackDamage = 2;
-            unit.armor = 0;
-            unit.moveSpeed = 3.0f;
-            unit.unitValue = 0;
-        }
-        else
-        {
-            unit = obj.AddComponent<Unit>();
-            unit.unitType = type;
-            switch (type)
-            {
-                case UnitType.Spearman:
-                    unit.counterType = CounterType.Spear;
-                    unit.maxHealth = 50; unit.currentHealth = 50;
-                    unit.attackDamage = 6; unit.armor = 2;
-                    unit.attackRange = 1.0f; unit.moveSpeed = 3.0f;
-                    unit.unitValue = 2;
-                    break;
-                case UnitType.Archer:
-                    unit.counterType = CounterType.Ranged;
-                    unit.maxHealth = 30; unit.currentHealth = 30;
-                    unit.attackDamage = 5; unit.armor = 0;
-                    unit.attackRange = 5.0f; unit.moveSpeed = 3.0f;
-                    unit.unitValue = 3;
-                    break;
-                case UnitType.Cavalry:
-                    unit.counterType = CounterType.Cavalry;
-                    unit.maxHealth = 70; unit.currentHealth = 70;
-                    unit.attackDamage = 7; unit.armor = 1;
-                    unit.attackRange = 1.0f; unit.moveSpeed = 5.5f;
-                    unit.unitValue = 4;
-                    break;
-                case UnitType.Siege:
-                    unit.counterType = CounterType.None;
-                    unit.maxHealth = 90; unit.currentHealth = 90;
-                    unit.attackDamage = 20; unit.armor = 0;
-                    unit.attackRange = 6.0f; unit.moveSpeed = 2.0f;
-                    unit.unitValue = 5;
-                    break;
-                case UnitType.NumericAdept:
-                    unit.counterType = CounterType.None;
-                    unit.maxHealth = 25; unit.currentHealth = 25;
-                    unit.attackDamage = 3; unit.armor = 0;
-                    unit.attackRange = 4.0f; unit.moveSpeed = 3.0f;
-                    unit.unitValue = 1;
-                    break;
-            }
-        }
-
-        unit.teamId = team;
-        Renderer r = obj.GetComponent<Renderer>();
-        if (r != null)
-        {
-            Color teamCol = (team == "Player1") ? new Color(0.15f, 0.5f, 0.95f) : new Color(0.9f, 0.2f, 0.2f);
-            r.material.color = teamCol;
-        }
-
-        obj.AddComponent<NetworkedUnit>();
-        if (WorldDecorator.Instance != null)
-        {
-            WorldDecorator.Instance.DecorateUnit(unit);
-        }
-
-        SetStatus($"Spawned {type} for {team} at {spawnPos}");
+        Unit unit = Unit.Create(type, team, FindSpawnLocation(team));
+        SetStatus($"Spawned {type} for {team} at {unit.transform.position:F1}");
     }
 
     // ==========================================
@@ -889,10 +819,13 @@ public class DebugCheatManager : MonoBehaviour
         }
 
         b.teamId = team;
-        bObj.AddComponent<NetworkedBuilding>();
         if (WorldDecorator.Instance != null)
         {
             WorldDecorator.Instance.DecorateBuilding(b);
+        }
+        if (GridManager.Instance != null)
+        {
+            GridManager.Instance.StampBuildingObstacle(b);
         }
         SetStatus($"Spawned {type} for {team} at {spawnPos}");
     }

@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using UnityEngine;
 
 public class Phase1TestRunner : MonoBehaviour
@@ -76,26 +77,28 @@ public class Phase1TestRunner : MonoBehaviour
             return false;
         }
 
-        int initialFood = PlayerEconomy.Instance.food;
-        bool canAfford = PlayerEconomy.Instance.CanAfford(new ResourceCost(50, 0, 0), 1);
+        var eco = PlayerEconomy.Instance.GetEconomy();
+        ResourceCost workerCost = GameData.GetUnit(UnitType.Worker).cost;
+        bool canAfford = PlayerEconomy.Instance.CanAfford(workerCost, 1);
         if (!canAfford)
         {
             Debug.LogError("❌ [Test 2 Fail] Başlangıç kaynağı ile harcama kontrolü başarısız.");
             return false;
         }
 
-        // Test pop cap (Age I = 20)
-        PlayerEconomy.Instance.currentPopulation = 20;
-        bool popBlocked = !PlayerEconomy.Instance.CanAfford(new ResourceCost(50, 0, 0), 1);
-        PlayerEconomy.Instance.currentPopulation = 0; // reset
+        // Test pop cap (Age I cap from technologies.json)
+        int initialPop = eco.currentPopulation;
+        eco.currentPopulation = eco.maxPopulation;
+        bool popBlocked = !PlayerEconomy.Instance.CanAfford(workerCost, 1);
+        eco.currentPopulation = initialPop;
 
         if (!popBlocked)
         {
-            Debug.LogError("❌ [Test 2 Fail] Nüfus limiti (Age I = 20) engellemesi çalışmadı.");
+            Debug.LogError($"❌ [Test 2 Fail] Nüfus limiti ({eco.maxPopulation}) engellemesi çalışmadı.");
             return false;
         }
 
-        Debug.Log("✅ [Test 2 Pass] Ekonomi kaynak düşüşü ve Nüfus Limiti (20) kuralı doğrulandı.");
+        Debug.Log($"✅ [Test 2 Pass] Ekonomi kaynak düşüşü ve Nüfus Limiti ({eco.maxPopulation}) kuralı doğrulandı.");
         return true;
     }
 
@@ -127,12 +130,13 @@ public class Phase1TestRunner : MonoBehaviour
 
     private bool TestCombatCounterMatrix()
     {
-        float mult1 = CombatSystem.GetCounterMultiplier(CounterType.Spear, CounterType.Cavalry); // Expected 1.5f
-        float mult2 = CombatSystem.GetCounterMultiplier(CounterType.Cavalry, CounterType.Spear); // Expected 0.75f
+        var c = GameData.Constants.combat;
+        float mult1 = GameData.CounterMultiplier(UnitType.Spearman, UnitType.Cavalry); // counterBonus
+        float mult2 = GameData.CounterMultiplier(UnitType.Cavalry, UnitType.Spearman); // counterPenalty
 
-        if (Mathf.Approximately(mult1, 1.5f) && Mathf.Approximately(mult2, 0.75f))
+        if (Mathf.Approximately(mult1, c.counterBonus) && Mathf.Approximately(mult2, c.counterPenalty))
         {
-            Debug.Log("✅ [Test 4 Pass] Combat Counter matrisi doğrulandı (Spearman > Cavalry = 1.5x, Cavalry vs Spear = 0.75x).");
+            Debug.Log($"✅ [Test 4 Pass] Combat Counter matrisi doğrulandı (Spearman > Cavalry = {mult1}x, Cavalry vs Spear = {mult2}x).");
             return true;
         }
 
@@ -145,15 +149,12 @@ public class Phase1TestRunner : MonoBehaviour
         GameObject tcObj = new GameObject("TestTownCenter");
         TownCenter tc = tcObj.AddComponent<TownCenter>();
 
-        int initialFood = PlayerEconomy.Instance != null ? PlayerEconomy.Instance.food : 200;
-        int initialPop = PlayerEconomy.Instance != null ? PlayerEconomy.Instance.currentPopulation : 0;
-        bool queued = tc.TrainWorker();
-
-        if (PlayerEconomy.Instance != null)
-        {
-            PlayerEconomy.Instance.food = initialFood;
-            PlayerEconomy.Instance.currentPopulation = initialPop;
-        }
+        var eco = PlayerEconomy.Instance.GetEconomy(tc.teamId);
+        int initialFood = eco.food;
+        int initialPop = eco.currentPopulation;
+        bool queued = tc.TrainUnit(UnitType.Worker);
+        eco.food = initialFood;
+        eco.currentPopulation = initialPop;
 
         Destroy(tcObj);
 
@@ -167,3 +168,4 @@ public class Phase1TestRunner : MonoBehaviour
         return true;
     }
 }
+#endif

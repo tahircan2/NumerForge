@@ -73,3 +73,7 @@ evaluation/logs/
 Thumbs.db
 scratch/
 
+
+# Build-time copy of ai/rag/knowledge (GameDataBuildStep); never commit
+/Assets/Resources/GameData/
+/Assets/Resources/GameData.meta

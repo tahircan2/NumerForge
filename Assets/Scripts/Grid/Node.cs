@@ -6,26 +6,23 @@ public class Node
     public int gridY;
     public Vector3 worldPosition;
     public bool isWalkable;
-    public GameObject occupant;
 
-    // Terrain classification (Section 19)
+    // Terrain classification (Section 19). Movement cost is derived from this via
+    // PathCostPolicy.GetTerrainCostMultiplier — never cached here, so there is exactly
+    // one place that defines "how much does this terrain slow you down" (AGENTS.md Bolum 90).
     public TerrainType terrainType = TerrainType.Plain;
-    public float movementCostMultiplier = 1.0f;
 
-    // A* Pathfinding variables
-    public int gCost;
-    public int hCost;
-    public Node parent;
+    // Connected-component id, recomputed by GridManager whenever the grid changes.
+    // Two nodes with the same non-negative region can always reach each other; this lets
+    // Pathfinding short-circuit an unreachable-target search instead of exhausting it (P3/P4).
+    public int region = -1;
 
-    public int FCost => gCost + hCost;
-
-    public Node(bool walkable, Vector3 worldPos, int x, int y, TerrainType terrain = TerrainType.Plain, float costMult = 1.0f)
+    public Node(bool walkable, Vector3 worldPos, int x, int y, TerrainType terrain = TerrainType.Plain)
     {
         isWalkable = walkable;
         worldPosition = worldPos;
         gridX = x;
         gridY = y;
         terrainType = terrain;
-        movementCostMultiplier = costMult;
     }
 }

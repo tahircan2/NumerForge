@@ -15,8 +15,6 @@ public class VictoryScreenUI : MonoBehaviour
     private Text titleText;
     private Text subtitleText;
     private Text statsText;
-    private Button restartButton;
-    private Button quitButton;
     private Image bgImage;
     private Image glowImage;
 
@@ -30,21 +28,6 @@ public class VictoryScreenUI : MonoBehaviour
         BuildUI();
         panel.SetActive(false);
         DontDestroyOnLoad(gameObject);
-    }
-
-    private string currentWinner;
-    private string currentLocalPlayer;
-
-    private void Update()
-    {
-        if (panel != null && panel.activeSelf)
-        {
-            if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.f2Key.wasPressedThisFrame)
-            {
-                string activeTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
-                ApplyTheme(currentWinner, activeTeam);
-            }
-        }
     }
 
     // ── Static entry point ───────────────────────────────────────────
@@ -61,8 +44,6 @@ public class VictoryScreenUI : MonoBehaviour
     // ── Coroutine: fade in then show ─────────────────────────────────
     private IEnumerator ShowCoroutine(string winner, string localPlayer)
     {
-        currentWinner = winner;
-        currentLocalPlayer = localPlayer;
 
         yield return new WaitForSeconds(0.6f); // tiny drama delay
 
@@ -83,8 +64,6 @@ public class VictoryScreenUI : MonoBehaviour
 
     private void ApplyTheme(string winner, string localPlayer)
     {
-        currentWinner = winner;
-        currentLocalPlayer = localPlayer;
 
         bool iAmWinner = (winner == localPlayer) || (winner == "Draw");
         float matchDuration = Time.time - matchStartTime;
@@ -107,14 +86,14 @@ public class VictoryScreenUI : MonoBehaviour
             panelColor = new Color(0.05f, 0.14f, 0.06f, 0.97f);
             glowColor  = new Color(0.25f, 1f, 0.35f, 0.35f);
             titleStr   = "🏆  VICTORY";
-            subtitleStr = $"{winner} has conquered the battlefield! [F2 toggles view]";
+            subtitleStr = $"{winner} has conquered the battlefield!";
         }
         else
         {
             panelColor = new Color(0.16f, 0.03f, 0.03f, 0.97f);
             glowColor  = new Color(1f, 0.15f, 0.15f, 0.3f);
             titleStr   = "💀  DEFEAT";
-            subtitleStr = $"{winner} has destroyed your Town Center! [F2 toggles view]";
+            subtitleStr = $"{winner} has destroyed your Town Center!";
         }
 
         if (bgImage != null) bgImage.color = panelColor;
@@ -212,7 +191,7 @@ public class VictoryScreenUI : MonoBehaviour
             20, new Color(0.75f, 0.85f, 0.75f), "Calculating stats...", TextAnchor.MiddleCenter, FontStyle.Normal);
 
         // Restart button
-        restartButton = CreateButton(panel, "RestartBtn",
+        CreateButton(panel, "RestartBtn",
             new Vector2(0.1f, 0.08f), new Vector2(0.48f, 0.25f),
             "🔄  Rematch", new Color(0.15f, 0.45f, 0.15f), () =>
             {
@@ -229,7 +208,7 @@ public class VictoryScreenUI : MonoBehaviour
             });
 
         // Quit button
-        quitButton = CreateButton(panel, "QuitBtn",
+        CreateButton(panel, "QuitBtn",
             new Vector2(0.52f, 0.08f), new Vector2(0.9f, 0.25f),
             "🚪  Quit", new Color(0.45f, 0.1f, 0.1f), () =>
             {

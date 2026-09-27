@@ -12,7 +12,16 @@ public enum FormationType
 
 public class SelectionManager : MonoBehaviour
 {
-    public static SelectionManager Instance { get; private set; }
+    private static SelectionManager instance;
+    public static SelectionManager Instance
+    {
+        get
+        {
+            if (instance == null) instance = FindAnyObjectByType<SelectionManager>();
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     public LayerMask clickableLayers = ~0;
     public string playerTeam = "Player1";
@@ -33,12 +42,12 @@ public class SelectionManager : MonoBehaviour
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
     }
 
     private void Start()
@@ -51,50 +60,13 @@ public class SelectionManager : MonoBehaviour
 
     private void Update()
     {
-        HandleDebugHotkeys();
+        HandleFormationHotkeys();
         HandleSelectionInput();
         HandleCommandInput();
     }
 
-    private void HandleDebugHotkeys()
+    private void HandleFormationHotkeys()
     {
-        if (Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame)
-        {
-            if (RTSNetworkManager.Instance != null)
-            {
-                RTSNetworkManager.Instance.SwitchPerspective();
-                playerTeam = RTSNetworkManager.Instance.localPlayerId;
-            }
-            else
-            {
-                playerTeam = (playerTeam == "Player1") ? "Player2" : "Player1";
-                DeselectAll();
-                if (FogOfWarManager.Instance != null)
-                {
-                    FogOfWarManager.Instance.localPlayerTeam = playerTeam;
-                }
-                if (PlayerEconomy.Instance != null)
-                {
-                    PlayerEconomy.Instance.NotifyResourcesChanged();
-                }
-            }
-            Debug.Log($"[Network Perspective] 🔄 Switched active perspective to: {playerTeam}");
-        }
-
-        if (Keyboard.current != null && Keyboard.current.f3Key.wasPressedThisFrame)
-        {
-            if (FogOfWarManager.Instance != null)
-            {
-                FogOfWarManager.Instance.revealAllMap = !FogOfWarManager.Instance.revealAllMap;
-                string msg = FogOfWarManager.Instance.revealAllMap ? "👁️ Savaş Sisi: TÜMÜ AÇIK (Test Modu)" : "🌫️ Savaş Sisi: NORMAL (Fog of War)";
-                if (AoEHUDManager.Instance != null)
-                {
-                    AoEHUDManager.Instance.ShowStatusMessage(msg);
-                }
-                Debug.Log($"[FogOfWar] {msg}");
-            }
-        }
-
         // Formation Quick Switch Hotkeys (L: Line, B: Box)
         if (Keyboard.current != null && selectedUnits.Count > 1)
         {
@@ -165,6 +137,9 @@ public class SelectionManager : MonoBehaviour
             else facingDir = Vector3.forward;
         }
 
+        // M4: one claimed-tile set per command so two units in the same formation never get
+        // assigned the exact same destination tile (which caused shoving and an early "occupied" stop).
+        var claimedTiles = new HashSet<Vector2Int>();
         for (int i = 0; i < selectedUnits.Count; i++)
         {
             var u = selectedUnits[i];
@@ -172,7 +147,7 @@ public class SelectionManager : MonoBehaviour
 
             u.formationMoveSpeed = groupSpeed;
             Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, currentFormation, facingDir);
-            Vector3 unitTargetPos = AdjustTargetForObstacles(groupCenter + formationOffset);
+            Vector3 unitTargetPos = ClaimUniqueWalkableTile(groupCenter + formationOffset, claimedTiles);
 
             if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
             {
@@ -241,6 +216,50 @@ public class SelectionManager : MonoBehaviour
         }
     }
 
+    public void SelectEntity(GameObject go)
+    {
+        DeselectAll();
+        if (go == null) return;
+        Unit u = go.GetComponentInParent<Unit>();
+        if (u != null)
+        {
+            if (u.teamId == playerTeam)
+            {
+                selectedUnits.Add(u);
+            }
+            else
+            {
+                SelectedEnemyUnit = u;
+            }
+            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+            return;
+        }
+
+        Building b = go.GetComponentInParent<Building>();
+        if (b != null)
+        {
+            SelectedBuilding = b;
+            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+            return;
+        }
+
+        ResourceNode r = go.GetComponentInParent<ResourceNode>();
+        if (r != null)
+        {
+            SelectedResourceNode = r;
+            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+            return;
+        }
+
+        ArithmeticObelisk o = go.GetComponentInParent<ArithmeticObelisk>();
+        if (o != null)
+        {
+            SelectedObelisk = o;
+            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+            return;
+        }
+    }
+
     private void SelectUnderCursor()
     {
         DeselectAll();
@@ -298,6 +317,44 @@ public class SelectionManager : MonoBehaviour
                 return;
             }
         }
+
+        // 5. Forgiving spherecast fallback (0.65m radius) for effortless clicking on resources, units, or buildings (Issue 5)
+        if (Physics.SphereCast(ray, 0.65f, out RaycastHit sphereHit, 100f, clickableLayers))
+        {
+            ResourceNode sRes = sphereHit.collider.GetComponentInParent<ResourceNode>();
+            if (sRes != null)
+            {
+                SelectedResourceNode = sRes;
+                Debug.Log($"[SelectionManager] Selected resource node: {sRes.resourceType}");
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+                return;
+            }
+
+            Unit sUnit = sphereHit.collider.GetComponentInParent<Unit>();
+            if (sUnit != null)
+            {
+                if (sUnit.teamId == playerTeam) selectedUnits.Add(sUnit);
+                else SelectedEnemyUnit = sUnit;
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+                return;
+            }
+
+            Building sBld = sphereHit.collider.GetComponentInParent<Building>();
+            if (sBld != null)
+            {
+                SelectedBuilding = sBld;
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+                return;
+            }
+
+            ArithmeticObelisk sOb = sphereHit.collider.GetComponentInParent<ArithmeticObelisk>();
+            if (sOb != null)
+            {
+                SelectedObelisk = sOb;
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+                return;
+            }
+        }
     }
 
     private void SelectInDragBox()
@@ -349,10 +406,16 @@ public class SelectionManager : MonoBehaviour
             if (RTSCameraController.IsDraggingMap) return;
 
             Vector2 mousePos = Mouse.current.position.ReadValue();
-            if (Vector2.Distance(rightClickStartPos, mousePos) > 8f) return;
+            if (Vector2.Distance(rightClickStartPos, mousePos) > 16f) return;
 
             Ray ray = Camera.main.ScreenPointToRay(mousePos);
-            if (Physics.Raycast(ray, out RaycastHit hit, 100f))
+            bool hasHit = Physics.Raycast(ray, out RaycastHit hit, 1000f);
+
+            Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
+            bool hitPlane = groundPlane.Raycast(ray, out float enter);
+            Vector3 groundHitPos = hitPlane ? ray.GetPoint(enter) : (hasHit ? hit.point : Vector3.zero);
+
+            if (hasHit)
             {
                 // Check if clicked enemy unit
                 Unit enemyUnit = hit.collider.GetComponentInParent<Unit>();
@@ -404,12 +467,22 @@ public class SelectionManager : MonoBehaviour
                     {
                         if (u is WorkerUnit worker)
                         {
+                            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                            {
+                                string myId = !string.IsNullOrEmpty(worker.unitId) ? worker.unitId : worker.name;
+                                NetworkedActionRequest.Instance.RequestHarvestObeliskAuthoritative(playerTeam, myId, obelisk.name);
+                            }
                             worker.CommandHarvestObelisk(obelisk);
                         }
                         else if (u != null)
                         {
                             Vector3 boundaryPoint = hit.collider.ClosestPoint(u.transform.position);
                             Vector3 stopPos = Vector3.MoveTowards(boundaryPoint, u.transform.position, 0.8f);
+                            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                            {
+                                string myId = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
+                                NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, myId, stopPos);
+                            }
                             u.MoveTo(stopPos);
                         }
                     }
@@ -445,6 +518,11 @@ public class SelectionManager : MonoBehaviour
                         {
                             if (targetBuilding is TownCenter && u is WorkerUnit worker && worker.carriedAmount > 0)
                             {
+                                if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                                {
+                                    string myId = !string.IsNullOrEmpty(worker.unitId) ? worker.unitId : worker.name;
+                                    NetworkedActionRequest.Instance.RequestDropOffAuthoritative(playerTeam, myId);
+                                }
                                 worker.CommandDropOff();
                             }
                             else
@@ -468,93 +546,102 @@ public class SelectionManager : MonoBehaviour
                     }
                     return;
                 }
+            }
 
-                // Proximity snap check: If user clicked ground very close to a ResourceNode or Obelisk (within 1.8m)
-                Collider[] nearbyObjs = Physics.OverlapSphere(hit.point, 1.8f);
-                foreach (var c in nearbyObjs)
+            Vector3 clickCenter = hasHit ? hit.point : groundHitPos;
+
+            // Proximity snap check: If user clicked ground very close to a ResourceNode or Obelisk (within 1.8m)
+            Collider[] nearbyObjs = Physics.OverlapSphere(clickCenter, 1.8f);
+            foreach (var c in nearbyObjs)
+            {
+                ResourceNode nearbyRes = c.GetComponentInParent<ResourceNode>();
+                if (nearbyRes != null && !nearbyRes.IsDepleted)
                 {
-                    ResourceNode nearbyRes = c.GetComponentInParent<ResourceNode>();
-                    if (nearbyRes != null && !nearbyRes.IsDepleted)
+                    if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayGatherPing(nearbyRes.transform.position);
+                    foreach (var u in selectedUnits)
                     {
-                        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayGatherPing(nearbyRes.transform.position);
-                        foreach (var u in selectedUnits)
+                        if (u is WorkerUnit worker)
                         {
-                            if (u is WorkerUnit worker)
-                            {
-                                worker.CommandGather(nearbyRes);
-                            }
+                            worker.CommandGather(nearbyRes);
                         }
-                        return;
                     }
-
-                    ArithmeticObelisk nearbyObelisk = c.GetComponentInParent<ArithmeticObelisk>();
-                    if (nearbyObelisk != null)
-                    {
-                        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayObeliskPing(nearbyObelisk.transform.position);
-                        foreach (var u in selectedUnits)
-                        {
-                            if (u is WorkerUnit worker)
-                            {
-                                worker.CommandHarvestObelisk(nearbyObelisk);
-                            }
-                        }
-                        return;
-                    }
+                    return;
                 }
 
-                // Otherwise move to ground position in formation (Section 22)
-                Vector3 targetPos = hit.point;
-                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayMovePing(targetPos);
-                Vector3 groupCenter = Vector3.zero;
-                int activeCount = 0;
-                float groupSpeed = float.MaxValue;
-                foreach (var u in selectedUnits)
+                ArithmeticObelisk nearbyObelisk = c.GetComponentInParent<ArithmeticObelisk>();
+                if (nearbyObelisk != null)
                 {
-                    if (u != null && !u.IsDead)
+                    if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayObeliskPing(nearbyObelisk.transform.position);
+                    foreach (var u in selectedUnits)
                     {
-                        groupCenter += u.transform.position;
-                        activeCount++;
-                        if (u.moveSpeed < groupSpeed) groupSpeed = u.moveSpeed;
+                        if (u is WorkerUnit worker)
+                        {
+                            worker.CommandHarvestObelisk(nearbyObelisk);
+                        }
                     }
+                    return;
                 }
-                if (activeCount > 0) groupCenter /= activeCount;
-                Vector3 moveDir = (targetPos - groupCenter);
-                moveDir.y = 0;
-                if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
-                else moveDir = Vector3.forward;
+            }
 
-                for (int i = 0; i < selectedUnits.Count; i++)
+            // Otherwise move to ground position in formation (Section 22)
+            Vector3 targetPos = hasHit ? hit.point : groundHitPos;
+
+            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayMovePing(targetPos);
+            Vector3 groupCenter = Vector3.zero;
+            int activeCount = 0;
+            float groupSpeed = float.MaxValue;
+            foreach (var u in selectedUnits)
+            {
+                if (u != null && !u.IsDead)
                 {
-                    var u = selectedUnits[i];
-                    if (u == null || u.IsDead) continue;
+                    groupCenter += u.transform.position;
+                    activeCount++;
+                    if (u.moveSpeed < groupSpeed) groupSpeed = u.moveSpeed;
+                }
+            }
+            if (activeCount > 0) groupCenter /= activeCount;
+            Vector3 moveDir = (targetPos - groupCenter);
+            moveDir.y = 0;
+            if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
+            else moveDir = Vector3.forward;
 
-                    if (selectedUnits.Count > 1 && currentFormation != FormationType.None)
-                    {
-                        u.formationMoveSpeed = groupSpeed;
-                    }
-                    else
-                    {
-                        u.formationMoveSpeed = null;
-                    }
+            // M4: one claimed-tile set per command (see RealignSelectedUnitsInFormation for why).
+            var claimedTiles = new HashSet<Vector2Int>();
+            for (int i = 0; i < selectedUnits.Count; i++)
+            {
+                var u = selectedUnits[i];
+                if (u == null || u.IsDead) continue;
 
-                    Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, currentFormation, moveDir);
-                    Vector3 unitTargetPos = AdjustTargetForObstacles(targetPos + formationOffset);
+                FormationType activeFormation = (selectedUnits.Count > 1 && currentFormation == FormationType.None)
+                    ? FormationType.Box // Default to Box if None, ensuring multiple units never share the exact same coordinate
+                    : currentFormation;
 
-                    if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-                    {
-                        string idToSend = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
-                        NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, unitTargetPos);
-                        if (u is WorkerUnit worker) worker.PlayerMoveCommand(unitTargetPos);
-                        else u.MoveTo(unitTargetPos);
-                    }
-                    else if (u is WorkerUnit worker)
-                    {
-                        worker.PlayerMoveCommand(unitTargetPos);
-                    }
-                    else
-                    {
-                        u.MoveTo(unitTargetPos);
-                    }
+                if (selectedUnits.Count > 1 && activeFormation != FormationType.None)
+                {
+                    u.formationMoveSpeed = groupSpeed;
+                }
+                else
+                {
+                    u.formationMoveSpeed = null;
+                }
+
+                Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, activeFormation, moveDir);
+                Vector3 unitTargetPos = ClaimUniqueWalkableTile(targetPos + formationOffset, claimedTiles);
+
+                if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                {
+                    string idToSend = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
+                    NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, unitTargetPos);
+                    if (u is WorkerUnit worker) worker.PlayerMoveCommand(unitTargetPos);
+                    else u.MoveTo(unitTargetPos);
+                }
+                else if (u is WorkerUnit worker)
+                {
+                    worker.PlayerMoveCommand(unitTargetPos);
+                }
+                else
+                {
+                    u.MoveTo(unitTargetPos);
                 }
             }
         }
@@ -577,6 +664,45 @@ public class SelectionManager : MonoBehaviour
             }
         }
         return desiredPos;
+    }
+
+    /// <summary>
+    /// M4: adjusts desiredPos onto a walkable tile (as AdjustTargetForObstacles does), then, if that
+    /// tile is already claimed by an earlier unit in this same command, spirals outward for the
+    /// nearest free walkable tile instead. Without this, two units whose formation slots rounded to
+    /// the same grid cell would fight over it and one would stop early as "occupied".
+    /// </summary>
+    private static Vector3 ClaimUniqueWalkableTile(Vector3 desiredPos, HashSet<Vector2Int> claimedTiles)
+    {
+        Vector3 adjusted = AdjustTargetForObstacles(desiredPos);
+        if (GridManager.Instance == null) return adjusted;
+
+        int gx = GridManager.Instance.gridSizeX, gy = GridManager.Instance.gridSizeY;
+        float cellSize = GridManager.Instance.nodeRadius * 2f;
+        Vector2Int tile = CoordinateUtility.WorldToGrid(adjusted, gx, gy, cellSize);
+
+        Node direct = GridManager.Instance.GetNode(tile.x, tile.y);
+        if (direct != null && direct.isWalkable && claimedTiles.Add(tile))
+        {
+            return direct.worldPosition;
+        }
+
+        for (int r = 1; r <= 6; r++)
+        {
+            for (int dx = -r; dx <= r; dx++)
+            {
+                for (int dy = -r; dy <= r; dy++)
+                {
+                    if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != r) continue; // ring perimeter only
+                    Vector2Int candidate = new Vector2Int(tile.x + dx, tile.y + dy);
+                    Node n = GridManager.Instance.GetNode(candidate.x, candidate.y);
+                    if (n == null || !n.isWalkable) continue;
+                    if (claimedTiles.Add(candidate)) return n.worldPosition;
+                }
+            }
+        }
+
+        return adjusted; // extremely crowded — fall back to the shared spot rather than block the command
     }
 
     /// <summary>

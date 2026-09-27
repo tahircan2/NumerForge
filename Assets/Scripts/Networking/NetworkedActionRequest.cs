@@ -5,16 +5,28 @@ using UnityEngine.Networking;
 
 public class NetworkedActionRequest : MonoBehaviour
 {
-    public static NetworkedActionRequest Instance { get; private set; }
+    private static NetworkedActionRequest instance;
+    public static NetworkedActionRequest Instance
+    {
+        get
+        {
+            if (instance == null)
+            {
+                instance = FindAnyObjectByType<NetworkedActionRequest>();
+            }
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
         DontDestroyOnLoad(gameObject);
     }
 
@@ -76,6 +88,42 @@ public class NetworkedActionRequest : MonoBehaviour
         return ExecuteHostAttackBuildingValidation(requestingPlayerId, unitNetworkId, targetBuildingName);
     }
 
+    public bool RequestDamageBuildingAuthoritative(string requestingPlayerId, string targetBuildingName, int damage)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            ActionRequestPayload payload = new ActionRequestPayload
+            {
+                action_type = "DAMAGE_BUILDING",
+                player_id = requestingPlayerId,
+                target_id = targetBuildingName,
+                op_param = damage
+            };
+            SendActionRequest(payload);
+            return true;
+        }
+
+        return ExecuteHostDamageBuildingValidation(requestingPlayerId, targetBuildingName, damage);
+    }
+
+    public bool RequestDamageUnitAuthoritative(string requestingPlayerId, string targetUnitId, int damage)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            ActionRequestPayload payload = new ActionRequestPayload
+            {
+                action_type = "DAMAGE_UNIT",
+                player_id = requestingPlayerId,
+                target_id = targetUnitId,
+                op_param = damage
+            };
+            SendActionRequest(payload);
+            return true;
+        }
+
+        return ExecuteHostDamageUnitValidation(requestingPlayerId, targetUnitId, damage);
+    }
+
     public bool RequestGatherAuthoritative(string requestingPlayerId, string unitNetworkId, string resourceNodeName)
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
@@ -92,6 +140,41 @@ public class NetworkedActionRequest : MonoBehaviour
         }
 
         return ExecuteHostGatherValidation(requestingPlayerId, unitNetworkId, resourceNodeName);
+    }
+
+    public bool RequestDropOffAuthoritative(string requestingPlayerId, string workerUnitId)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            ActionRequestPayload payload = new ActionRequestPayload
+            {
+                action_type = "DROP_OFF",
+                player_id = requestingPlayerId,
+                unit_id = workerUnitId
+            };
+            SendActionRequest(payload);
+            return true;
+        }
+
+        return ExecuteHostDropOffValidation(requestingPlayerId, workerUnitId);
+    }
+
+    public bool RequestHarvestObeliskAuthoritative(string requestingPlayerId, string workerUnitId, string obeliskName)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            ActionRequestPayload payload = new ActionRequestPayload
+            {
+                action_type = "HARVEST_OBELISK",
+                player_id = requestingPlayerId,
+                unit_id = workerUnitId,
+                target_id = obeliskName
+            };
+            SendActionRequest(payload);
+            return true;
+        }
+
+        return ExecuteHostHarvestObeliskValidation(requestingPlayerId, workerUnitId, obeliskName);
     }
 
     public bool RequestTrainUnitAuthoritative(string requestingPlayerId, BuildingType buildingType)
@@ -223,6 +306,35 @@ public class NetworkedActionRequest : MonoBehaviour
         return false;
     }
 
+    public bool ExecuteHostDamageBuildingValidation(string requestingPlayerId, string targetBuildingName, int damage)
+    {
+        Building targetBuilding = FindBuildingByName(targetBuildingName);
+        if (targetBuilding != null && !targetBuilding.IsDestroyed)
+        {
+            if (targetBuilding.teamId != requestingPlayerId)
+            {
+                targetBuilding.TakeDamage(damage);
+                Debug.Log($"[ActionRequest PASS] Host registered {damage} damage to building '{targetBuildingName}' from {requestingPlayerId}. Remaining HP: {targetBuilding.currentHealth}/{targetBuilding.maxHealth}");
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public bool ExecuteHostDamageUnitValidation(string requestingPlayerId, string targetUnitId, int damage)
+    {
+        Unit targetUnit = FindUnitByIdOrName(targetUnitId);
+        if (targetUnit != null && !targetUnit.IsDead)
+        {
+            if (targetUnit.teamId != requestingPlayerId)
+            {
+                targetUnit.TakeDamage(damage);
+                return true;
+            }
+        }
+        return false;
+    }
+
     public bool ExecuteHostGatherValidation(string requestingPlayerId, string unitNetworkId, string resourceNodeName)
     {
         Unit u = FindUnitByIdOrName(unitNetworkId);
@@ -272,45 +384,111 @@ public class NetworkedActionRequest : MonoBehaviour
     public bool ExecuteHostTrainValidation(string requestingPlayerId, BuildingType buildingType)
     {
         Building best = FindBestProductionBuilding(requestingPlayerId, buildingType);
-        if (best != null)
+        UnitType? unit = best != null ? best.ProducedUnit : null;
+        return unit.HasValue && best.TrainUnit(unit.Value);
+    }
+
+    public bool ExecuteHostDropOffValidation(string requestingPlayerId, string workerUnitId)
+    {
+        Unit u = FindUnitByIdOrName(workerUnitId);
+        WorkerUnit worker = u as WorkerUnit;
+        if (worker == null || worker.teamId != requestingPlayerId)
         {
-            if (best is TownCenter tc) return tc.TrainWorker();
-            if (best is Barracks bk) return bk.TrainSpearman();
-            if (best is ArcheryRange ar) return ar.TrainArcher();
-            if (best is Stable st) return st.TrainCavalry();
-            if (best is SiegeWorkshop sw) return sw.TrainSiege();
-            if (best is Observatory ob) return ob.TrainNumericAdept();
+            WorkerUnit[] allWorkers = FindObjectsByType<WorkerUnit>();
+            foreach (var w in allWorkers)
+            {
+                if (w != null && !w.IsDead && w.teamId == requestingPlayerId && w.carriedAmount > 0)
+                {
+                    worker = w;
+                    break;
+                }
+            }
         }
+
+        if (worker != null && worker.teamId == requestingPlayerId)
+        {
+            worker.CommandDropOff();
+            Debug.Log($"[ActionRequest PASS] Host ordered worker '{worker.unitId}' ({requestingPlayerId}) to drop off resources.");
+            return true;
+        }
+
+        return false;
+    }
+
+    public bool ExecuteHostHarvestObeliskValidation(string requestingPlayerId, string workerUnitId, string obeliskName)
+    {
+        Unit u = FindUnitByIdOrName(workerUnitId);
+        WorkerUnit worker = u as WorkerUnit;
+        if (worker == null || worker.teamId != requestingPlayerId)
+        {
+            WorkerUnit[] allWorkers = FindObjectsByType<WorkerUnit>();
+            foreach (var w in allWorkers)
+            {
+                if (w != null && !w.IsDead && w.teamId == requestingPlayerId)
+                {
+                    worker = w;
+                    break;
+                }
+            }
+        }
+
+        ArithmeticObelisk obelisk = null;
+        ArithmeticObelisk[] allObelisks = FindObjectsByType<ArithmeticObelisk>();
+        foreach (var o in allObelisks)
+        {
+            if (o != null && (o.name == obeliskName || string.IsNullOrEmpty(obeliskName)))
+            {
+                obelisk = o;
+                break;
+            }
+        }
+
+        if (worker != null && worker.teamId == requestingPlayerId && obelisk != null)
+        {
+            worker.CommandHarvestObelisk(obelisk);
+            Debug.Log($"[ActionRequest PASS] Host ordered worker '{worker.unitId}' ({requestingPlayerId}) to harvest obelisk '{obelisk.name}'.");
+            return true;
+        }
+
         return false;
     }
 
     public bool ExecuteHostBuildValidation(string requestingPlayerId, string workerUnitId, BuildingType buildingType, Vector3 buildPos)
     {
         Unit u = FindUnitByIdOrName(workerUnitId);
-        if (u is WorkerUnit worker && worker.teamId == requestingPlayerId)
+        WorkerUnit worker = u as WorkerUnit;
+
+        // Resilient fallback: If specified worker not found, find nearest worker of requestingPlayerId
+        if (worker == null || worker.teamId != requestingPlayerId)
         {
-            return worker.CommandBuildBuilding(buildingType, buildPos);
+            WorkerUnit[] allWorkers = FindObjectsByType<WorkerUnit>();
+            float minDist = float.MaxValue;
+            foreach (var w in allWorkers)
+            {
+                if (w != null && !w.IsDead && w.teamId == requestingPlayerId)
+                {
+                    float d = Vector3.Distance(w.transform.position, buildPos);
+                    if (d < minDist)
+                    {
+                        minDist = d;
+                        worker = w;
+                    }
+                }
+            }
+        }
+
+        if (worker != null && worker.teamId == requestingPlayerId)
+        {
+            bool ok = worker.CommandBuildBuilding(buildingType, buildPos);
+            Debug.Log($"[ActionRequest PASS] Host ordered worker '{worker.unitId}' ({requestingPlayerId}) to build {buildingType} at {buildPos}. Result: {ok}");
+            return ok;
         }
         return false;
     }
 
     public bool ExecuteHostResearchValidation(string requestingPlayerId, string techName)
     {
-        if (PlayerEconomy.Instance == null) return false;
-        string t = techName.ToLowerInvariant();
-        if (t.Contains("age_ii") || t.Contains("age2") || t.Contains("feudal"))
-            return PlayerEconomy.Instance.UpgradeToAge2(requestingPlayerId);
-        if (t.Contains("age_iii") || t.Contains("age3") || t.Contains("imperial"))
-            return PlayerEconomy.Instance.UpgradeToAge3(requestingPlayerId);
-        if (t.Contains("forging"))
-            return PlayerEconomy.Instance.ResearchForging(requestingPlayerId);
-        if (t.Contains("scalearmor") || t.Contains("scale_armor"))
-            return PlayerEconomy.Instance.ResearchScaleArmor(requestingPlayerId);
-        if (t.Contains("ballistics"))
-            return PlayerEconomy.Instance.ResearchBallistics(requestingPlayerId);
-        if (t.Contains("wheelbarrow"))
-            return PlayerEconomy.Instance.ResearchWheelbarrow(requestingPlayerId);
-        return false;
+        return PlayerEconomy.Instance.Research(techName, requestingPlayerId);
     }
 
     public bool ExecuteHostOperationValidation(string requestingPlayerId, string operation, string targetUnitId, int opParam)
@@ -318,11 +496,10 @@ public class NetworkedActionRequest : MonoBehaviour
         Unit target = FindUnitByIdOrName(targetUnitId);
         if (target == null || target.IsDead) return false;
 
-        int essenceCost = 30;
-        if (operation == "MULTIPLY" || operation == "DIVIDE") essenceCost = 50;
-        if (operation == "POWER" || operation == "DERIVATIVE") essenceCost = 80;
+        var opDef = GameData.GetOperation(operation);
+        if (opDef == null) return false;
 
-        if (PlayerEconomy.Instance != null && !PlayerEconomy.Instance.DeductEssence(essenceCost, requestingPlayerId))
+        if (!PlayerEconomy.Instance.DeductEssence(opDef.essenceCost, requestingPlayerId))
         {
             return false;
         }
@@ -349,7 +526,8 @@ public class NetworkedActionRequest : MonoBehaviour
         Unit[] allUnits = FindObjectsByType<Unit>();
         foreach (var u in allUnits)
         {
-            if (u != null && (u.unitId == id || u.name == id)) return u;
+            if (u == null) continue;
+            if (u.unitId == id || u.name == id) return u;
         }
         return null;
     }
@@ -357,9 +535,15 @@ public class NetworkedActionRequest : MonoBehaviour
     private Building FindBuildingByName(string name)
     {
         Building[] allBuildings = FindObjectsByType<Building>();
+        // 1. Exact match by name or buildingId
         foreach (var b in allBuildings)
         {
-            if (b != null && (b.name == name || b.buildingType.ToString() == name)) return b;
+            if (b != null && !b.IsDestroyed && (b.name == name || b.buildingId == name)) return b;
+        }
+        // 2. Type or partial match
+        foreach (var b in allBuildings)
+        {
+            if (b != null && !b.IsDestroyed && (b.buildingType.ToString() == name || b.name.Contains(name) || name.Contains(b.name))) return b;
         }
         return null;
     }

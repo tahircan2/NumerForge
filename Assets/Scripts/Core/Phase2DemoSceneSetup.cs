@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -9,19 +8,12 @@ using TMPro;
 /// </summary>
 public class Phase2DemoSceneSetup : MonoBehaviour
 {
-    public bool isStandaloneClient = false;
-
     private void Awake()
     {
         SetupCameraAndLighting();
         SetupArenaAndGrid();
         SetupGameManagers();
         SetupUI();
-        SpawnDemoEntities();
-        if (GridManager.Instance != null)
-        {
-            GridManager.Instance.RefreshGrid();
-        }
     }
 
     private void SetupCameraAndLighting()
@@ -57,23 +49,13 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             sun.type = LightType.Directional;
         }
         sun.transform.rotation = Quaternion.Euler(50, -30, 0);
-        sun.intensity = 1.2f;
+        sun.intensity = 1.25f;
+        sun.shadows = LightShadows.Soft;
+        sun.shadowStrength = 0.75f;
     }
 
     private void SetupArenaAndGrid()
     {
-        // Ground Plane (40x40m grid visualization perfectly matching the 40x40 battlefield)
-        GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        ground.name = "GroundArena";
-        ground.transform.position = Vector3.zero;
-        ground.transform.localScale = new Vector3(4.0f, 1f, 4.0f);
-
-        Renderer r = ground.GetComponent<Renderer>();
-        if (r != null)
-        {
-            r.material = GetColoredMaterial(new Color(0.25f, 0.35f, 0.2f)); // Forest green ground
-        }
-
         // Grid Manager
         if (GridManager.Instance == null)
         {
@@ -175,8 +157,8 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             bpmObj.AddComponent<BuildingPlacementManager>();
         }
 
-        // Debug / Cheat Manager (Adım 0 / Master Spec Section 99)
-        if (FindAnyObjectByType<DebugCheatManager>() == null && DebugCheatManager.Instance == null)
+        // Debug / Cheat Manager — editor and development builds only, never in release builds
+        if (Debug.isDebugBuild && FindAnyObjectByType<DebugCheatManager>() == null && DebugCheatManager.Instance == null)
         {
             GameObject dcmObj = new GameObject("DebugCheatManager");
             dcmObj.AddComponent<DebugCheatManager>();
@@ -194,6 +176,19 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         {
             GameObject lobbyObj = new GameObject("LobbyNetworkUI");
             lobbyObj.AddComponent<LobbyNetworkUI>();
+        }
+
+        // Dynamic Map Lifecycle & Visual Builder (Section 106, 141)
+        if (FindAnyObjectByType<MapLifecycleManager>() == null && MapLifecycleManager.Instance == null)
+        {
+            GameObject mlmObj = new GameObject("MapLifecycleManager");
+            mlmObj.AddComponent<MapLifecycleManager>();
+        }
+
+        if (FindAnyObjectByType<MapVisualBuilder>() == null && MapVisualBuilder.Instance == null)
+        {
+            GameObject mvbObj = new GameObject("MapVisualBuilder");
+            mvbObj.AddComponent<MapVisualBuilder>();
         }
     }
 
@@ -261,8 +256,6 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             esObj.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
         }
 
-        RTSUIManager existingUI = FindAnyObjectByType<RTSUIManager>();
-        if (existingUI != null) Destroy(existingUI.gameObject);
         AoEHUDManager existingAoE = FindAnyObjectByType<AoEHUDManager>();
         if (existingAoE != null) Destroy(existingAoE.gameObject);
         GameObject existingCanvas = GameObject.Find("RTS_Canvas");
@@ -692,154 +685,84 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         // Attach and wire AiCommanderPanel component
         AiCommanderPanel panel = aiPanelObj.AddComponent<AiCommanderPanel>();
         panel.Initialize(aiPanelObj, summaryText, confText, threatText, actionsArea.transform, approveBtn, rejectBtn, null, inputField, askBtn, null);
-
-        // Ensure Player 1 starts with ample resources so BUILD, RESEARCH, and CAST_OPERATION are immediately testable
-        if (PlayerEconomy.Instance != null)
-        {
-            PlayerEconomy.Instance.player1Economy.food = 400;
-            PlayerEconomy.Instance.player1Economy.wood = 400;
-            PlayerEconomy.Instance.player1Economy.gold = 250;
-            PlayerEconomy.Instance.player1Economy.numberEssence = 60;
-            PlayerEconomy.Instance.NotifyResourcesChanged();
-        }
-
-        // Show initial demonstration plan for HITL approval (Faz 3 Adım 3.2: CAST_OPERATION DERIVATIVE)
-        var demoPlan = new ActionPlanData
-        {
-            summary = "Cast DERIVATIVE on hostile Cavalry to neutralize high combat damage.",
-            confidence = 0.95f,
-            snapshotVersion = 1,
-            actions = new List<ActionData>
-            {
-                new ActionData
-                {
-                    actionType = "CAST_OPERATION",
-                    operationType = "DERIVATIVE",
-                    operationValue = 0,
-                    targetUnitId = "Player2_Cavalry",
-                    description = "Cast DERIVATIVE on enemy Cavalry (Resets Value 8 -> 0, reducing damage to 0.5x)"
-                }
-            }
-        };
-        panel.ShowPlan(demoPlan, "Player1");
     }
 
-    private void SpawnDemoEntities()
+    /// <summary>
+    /// Creates each player's starting Town Center, Worker and Barracks directly at the map's real, dynamically-generated
+    /// spawn position. Called once by MapLifecycleManager after the dynamic map (terrain, river,
+    /// bridges, economy) has been built for the match — never at scene load — so no placeholder
+    /// layout is ever visible behind the lobby, and no separate reposition pass is needed.
+    /// </summary>
+    public void SpawnStartingPlayerEntities(Vector3 p1TcPos, Vector3 p2TcPos)
     {
+        float p1Y = MapVisualBuilder.GetTerrainHeightAtWorld(p1TcPos);
+        float p2Y = MapVisualBuilder.GetTerrainHeightAtWorld(p2TcPos);
+        p1TcPos.y = p1Y;
+        p2TcPos.y = p2Y;
+
         // Player 1 TownCenter (Blue)
         GameObject tc1Obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
         tc1Obj.name = "Player1_TownCenter";
-        tc1Obj.transform.position = new Vector3(-8, 1, -8);
+        tc1Obj.transform.position = p1TcPos + new Vector3(0, 1f, 0);
         tc1Obj.transform.localScale = new Vector3(3, 2, 3);
         tc1Obj.GetComponent<Renderer>().material = GetColoredMaterial(Color.blue);
 
         TownCenter tc1 = tc1Obj.AddComponent<TownCenter>();
         tc1.teamId = "Player1";
-        tc1Obj.AddComponent<NetworkedBuilding>();
 
         // Player 1 Worker
         GameObject w1Obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         w1Obj.name = "Player1_Worker";
-        w1Obj.transform.position = new Vector3(-6, 1, -6);
+        Vector3 w1Pos = p1TcPos + new Vector3(2f, 0, 2f);
+        w1Obj.transform.position = new Vector3(w1Pos.x, MapVisualBuilder.GetTerrainHeightAtWorld(w1Pos) + 1f, w1Pos.z);
         w1Obj.GetComponent<Renderer>().material = GetColoredMaterial(Color.cyan);
 
         WorkerUnit w1 = w1Obj.AddComponent<WorkerUnit>();
         w1.unitId = "Player1_Worker";
         w1.teamId = "Player1";
-        w1Obj.AddComponent<NetworkedUnit>();
-
-        // Player 1 Spearman (Contesting the Center Obelisk and providing line-of-sight)
-        GameObject sp1Obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        sp1Obj.name = "Player1_Spearman";
-        sp1Obj.transform.position = new Vector3(-1.8f, 1, -1.8f);
-        sp1Obj.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.2f, 0.6f, 0.95f));
-
-        Unit sp1 = sp1Obj.AddComponent<Unit>();
-        sp1.unitId = "Player1_Spearman";
-        sp1.teamId = "Player1";
-        sp1.unitType = UnitType.Spearman;
-        sp1.counterType = CounterType.Spear;
-        sp1.maxHealth = 120;
-        sp1.currentHealth = 120;
-        sp1.attackDamage = 12;
-        sp1.armor = 2;
-        sp1.unitValue = 5;
-        sp1Obj.AddComponent<NetworkedUnit>();
 
         // Player 1 Barracks (Blue)
         GameObject bk1Obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
         bk1Obj.name = "Player1_Barracks";
-        bk1Obj.transform.position = new Vector3(-3.5f, 1, -8f);
+        Vector3 bk1Pos = p1TcPos + new Vector3(-4f, 0, 3f);
+        bk1Obj.transform.position = new Vector3(bk1Pos.x, MapVisualBuilder.GetTerrainHeightAtWorld(bk1Pos) + 1f, bk1Pos.z);
         bk1Obj.transform.localScale = new Vector3(2.5f, 2f, 2.5f);
         bk1Obj.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.2f, 0.4f, 0.8f));
 
         Barracks bk1 = bk1Obj.AddComponent<Barracks>();
         bk1.teamId = "Player1";
-        bk1Obj.AddComponent<NetworkedBuilding>();
 
         // Player 2 TownCenter (Red)
         GameObject tc2Obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
         tc2Obj.name = "Player2_TownCenter";
-        tc2Obj.transform.position = new Vector3(8, 1, 8);
+        tc2Obj.transform.position = p2TcPos + new Vector3(0, 1f, 0);
         tc2Obj.transform.localScale = new Vector3(3, 2, 3);
         tc2Obj.GetComponent<Renderer>().material = GetColoredMaterial(Color.red);
 
         TownCenter tc2 = tc2Obj.AddComponent<TownCenter>();
         tc2.teamId = "Player2";
-        tc2Obj.AddComponent<NetworkedBuilding>();
 
         // Player 2 Worker (Red)
         GameObject w2Obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         w2Obj.name = "Player2_Worker";
-        w2Obj.transform.position = new Vector3(6, 1, 6);
+        Vector3 w2Pos = p2TcPos + new Vector3(-2f, 0, -2f);
+        w2Obj.transform.position = new Vector3(w2Pos.x, MapVisualBuilder.GetTerrainHeightAtWorld(w2Pos) + 1f, w2Pos.z);
         w2Obj.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.95f, 0.4f, 0.3f));
 
         WorkerUnit w2 = w2Obj.AddComponent<WorkerUnit>();
         w2.unitId = "Player2_Worker";
         w2.teamId = "Player2";
-        w2Obj.AddComponent<NetworkedUnit>();
 
         // Player 2 Barracks (Red)
         GameObject bk2Obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
         bk2Obj.name = "Player2_Barracks";
-        bk2Obj.transform.position = new Vector3(8f, 1, 4f);
+        Vector3 bk2Pos = p2TcPos + new Vector3(4f, 0, -3f);
+        bk2Obj.transform.position = new Vector3(bk2Pos.x, MapVisualBuilder.GetTerrainHeightAtWorld(bk2Pos) + 1f, bk2Pos.z);
         bk2Obj.transform.localScale = new Vector3(2.5f, 2f, 2.5f);
         bk2Obj.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.85f, 0.3f, 0.3f));
 
         Barracks bk2 = bk2Obj.AddComponent<Barracks>();
         bk2.teamId = "Player2";
-        bk2Obj.AddComponent<NetworkedBuilding>();
-
-        // Player 2 Enemy Hostile Unit (Cavalry for combat & counter-multiplier testing)
-        GameObject enemyCavObj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        enemyCavObj.name = "Player2_Cavalry";
-        enemyCavObj.transform.position = new Vector3(2.2f, 1, 2.2f);
-        enemyCavObj.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.85f, 0.2f, 0.2f));
-
-        Unit enemyCav = enemyCavObj.AddComponent<Unit>();
-        enemyCav.unitId = "Player2_Cavalry";
-        enemyCav.teamId = "Player2";
-        enemyCav.unitType = UnitType.Cavalry;
-        enemyCav.counterType = CounterType.Cavalry;
-        enemyCav.maxHealth = 180;
-        enemyCav.currentHealth = 180;
-        enemyCav.attackDamage = 18;
-        enemyCav.armor = 3;
-        enemyCav.unitValue = 8;
-        enemyCavObj.AddComponent<NetworkedUnit>();
-
-        // Resource Nodes
-        CreateResourceNode("FoodNode_Farmland", new Vector3(-2, 0.5f, -2), ResourceType.Food, Color.yellow);
-        CreateResourceNode("WoodNode_Forest", new Vector3(0, 0.5f, 3), ResourceType.Wood, new Color(0.4f, 0.25f, 0.1f));
-        CreateResourceNode("GoldNode_Mine", new Vector3(3, 0.5f, -3), ResourceType.Gold, new Color(1f, 0.8f, 0.2f));
-
-        // Arithmetic Obelisk (Contested Center)
-        GameObject centerObelisk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        centerObelisk.name = "Center_Obelisk";
-        centerObelisk.transform.position = new Vector3(0, 1.5f, 0);
-        centerObelisk.transform.localScale = new Vector3(0.8f, 1.5f, 0.8f);
-        centerObelisk.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.55f, 0.25f, 0.85f));
-        centerObelisk.AddComponent<ArithmeticObelisk>();
 
         // Register TownCenters with victory manager
         if (GameVictoryManager.Instance != null)
@@ -867,18 +790,5 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         mat.color = col;
         mat.renderQueue = 2000; // Standard Opaque Geometry Queue (Ground at Y=0, Units/Buildings at Y=1.0 with ZWrite On)
         return mat;
-    }
-
-    private void CreateResourceNode(string name, Vector3 pos, ResourceType type, Color col)
-    {
-        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        obj.name = name;
-        obj.transform.position = pos;
-        obj.transform.localScale = new Vector3(1.5f, 1.5f, 1.5f);
-        obj.GetComponent<Renderer>().material = GetColoredMaterial(col);
-
-        ResourceNode res = obj.AddComponent<ResourceNode>();
-        res.resourceType = type;
-        res.amountRemaining = 500;
     }
 }

@@ -28,6 +28,14 @@ public class ResourceNode : MonoBehaviour
     private void OnDepleted()
     {
         Debug.Log($"[ResourceNode] {resourceType} node depleted.");
+        // G8-4: Unregister from FogRegistry when resource is exhausted
+        FogOfWarManager.UnregisterResource(this);
         gameObject.SetActive(false);
+    }
+
+    private void OnDestroy()
+    {
+        // G8-4: Unregister on any destroy path (scene reload, reroll, etc.)
+        FogOfWarManager.UnregisterResource(this);
     }
 }

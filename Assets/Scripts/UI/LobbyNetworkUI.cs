@@ -43,9 +43,25 @@ public class LobbyNetworkUI : MonoBehaviour
     // Ready action & Countdown & Fog
     private Button readyBtn;
     private Text readyBtnText;
+    private Button soloStartBtn;
+    private Text soloStartBtnText;
     private Button fogToggleBtn;
     private Text fogToggleBtnText;
     private Text countdownText;
+
+    // ── Dynamic Map Size & Preset Selection (Section 1, 108) ───────────────
+    public static MapPresetId SelectedPresetId = MapPresetId.Small_1v1;
+    public static uint SelectedSeed = 42;
+
+    private GameObject mapPresetGroup;
+    private Button mapSmallBtn;
+    private Button mapMediumBtn;
+    private Button mapLargeBtn;
+    private Text mapSmallBtnText;
+    private Text mapMediumBtnText;
+    private Text mapLargeBtnText;
+    private Text mapSizeInfoText;
+    private InputField seedInputField;
 
     private Font mainFont;
 
@@ -101,7 +117,16 @@ public class LobbyNetworkUI : MonoBehaviour
 
     private void Update()
     {
-        if (lobbyPanel == null || !lobbyPanel.activeSelf) return;
+        if (lobbyPanel == null || !lobbyPanel.activeInHierarchy) return;
+
+        // Space / Return: Quick start game in singleplayer or when host is ready
+        if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return))
+        {
+            if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                OnToggleReady();
+            }
+        }
 
         // Continuously refresh countdown timer during countdown state
         if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.StartingCountdown)
@@ -134,13 +159,13 @@ public class LobbyNetworkUI : MonoBehaviour
         Image bImg = backdrop.AddComponent<Image>();
         bImg.color = new Color(0.04f, 0.05f, 0.07f, 0.88f);
 
-        // 2. Center Modal Card (640x540)
+        // 2. Center Modal Card (680x680)
         lobbyPanel = new GameObject("Lobby_CenterPanel");
         lobbyPanel.transform.SetParent(backdrop.transform, false);
         RectTransform pRt = lobbyPanel.AddComponent<RectTransform>();
         pRt.anchorMin = new Vector2(0.5f, 0.5f);
         pRt.anchorMax = new Vector2(0.5f, 0.5f);
-        pRt.sizeDelta = new Vector2(640, 540);
+        pRt.sizeDelta = new Vector2(680, 680);
         Image pImg = lobbyPanel.AddComponent<Image>();
         pImg.color = new Color(0.10f, 0.12f, 0.15f, 0.98f); // Dark slate
         Outline pOut = lobbyPanel.AddComponent<Outline>();
@@ -148,15 +173,15 @@ public class LobbyNetworkUI : MonoBehaviour
         pOut.effectDistance = new Vector2(2f, -2f);
 
         // 3. Header Title
-        titleText = CreateText(lobbyPanel, "Title", new Vector2(0, 222), new Vector2(600, 38), 21, FontStyle.Bold, new Color(1f, 0.85f, 0.35f), "⚔️ İKİ MASA — RTS ÇOK OYUNCULU LOBİ ⚔️", TextAnchor.MiddleCenter);
-        subtitleText = CreateText(lobbyPanel, "Subtitle", new Vector2(0, 192), new Vector2(600, 22), 12, FontStyle.Normal, new Color(0.75f, 0.78f, 0.82f), "Uzak Bilgisayar (LAN/WAN/VPN) Bağlantısı ve Eş Zamanlı Başlama", TextAnchor.MiddleCenter);
+        titleText = CreateText(lobbyPanel, "Title", new Vector2(0, 295), new Vector2(640, 36), 21, FontStyle.Bold, new Color(1f, 0.85f, 0.35f), "⚔️ İKİ MASA — RTS ÇOK OYUNCULU LOBİ ⚔️", TextAnchor.MiddleCenter);
+        subtitleText = CreateText(lobbyPanel, "Subtitle", new Vector2(0, 266), new Vector2(640, 20), 12, FontStyle.Normal, new Color(0.75f, 0.78f, 0.82f), "Uzak Bilgisayar (LAN/WAN/VPN) Bağlantısı ve Eş Zamanlı Başlama", TextAnchor.MiddleCenter);
 
         // 4. Role Selection Buttons Row
-        hostModeBtn = CreateButton(lobbyPanel, "HostModeBtn", new Vector2(-155, 142), new Vector2(280, 40), new Color(0.18f, 0.35f, 0.65f), () => OnSelectHostMode());
+        hostModeBtn = CreateButton(lobbyPanel, "HostModeBtn", new Vector2(-155, 222), new Vector2(280, 38), new Color(0.18f, 0.35f, 0.65f), () => OnSelectHostMode());
         hostBtnText = hostModeBtn.GetComponentInChildren<Text>();
         hostBtnText.text = "👑 HOST OL (Player 1 - Mavi)";
 
-        clientModeBtn = CreateButton(lobbyPanel, "ClientModeBtn", new Vector2(155, 142), new Vector2(280, 40), new Color(0.55f, 0.22f, 0.22f), () => OnSelectClientMode());
+        clientModeBtn = CreateButton(lobbyPanel, "ClientModeBtn", new Vector2(155, 222), new Vector2(280, 38), new Color(0.55f, 0.22f, 0.22f), () => OnSelectClientMode());
         clientBtnText = clientModeBtn.GetComponentInChildren<Text>();
         clientBtnText.text = "⚔️ KATIL (Player 2 - Kırmızı)";
 
@@ -166,11 +191,11 @@ public class LobbyNetworkUI : MonoBehaviour
         RectTransform hcRt = hostConfigGroup.AddComponent<RectTransform>();
         hcRt.anchorMin = new Vector2(0.5f, 0.5f);
         hcRt.anchorMax = new Vector2(0.5f, 0.5f);
-        hcRt.anchoredPosition = new Vector2(0, 78);
-        hcRt.sizeDelta = new Vector2(590, 56);
+        hcRt.anchoredPosition = new Vector2(0, 160);
+        hcRt.sizeDelta = new Vector2(620, 52);
 
-        hostIpDisplayText = CreateText(hostConfigGroup, "HostIpDisplay", new Vector2(0, 10), new Vector2(580, 26), 14, FontStyle.Bold, new Color(0.35f, 0.9f, 0.5f), "Yerel IP: 127.0.0.1:8765 | Arkadaşınızla bu IP'yi paylaşın", TextAnchor.MiddleCenter);
-        CreateText(hostConfigGroup, "HostStatus", new Vector2(0, -14), new Vector2(580, 20), 12, FontStyle.Italic, new Color(0.8f, 0.85f, 0.9f), "İstemci (Player 2) bağlantısı bekleniyor...", TextAnchor.MiddleCenter);
+        hostIpDisplayText = CreateText(hostConfigGroup, "HostIpDisplay", new Vector2(0, 10), new Vector2(600, 26), 14, FontStyle.Bold, new Color(0.35f, 0.9f, 0.5f), "Yerel IP: 127.0.0.1:8765 | Arkadaşınızla bu IP'yi paylaşın", TextAnchor.MiddleCenter);
+        CreateText(hostConfigGroup, "HostStatus", new Vector2(0, -14), new Vector2(600, 20), 12, FontStyle.Italic, new Color(0.8f, 0.85f, 0.9f), "İstemci (Player 2) bağlantısı bekleniyor...", TextAnchor.MiddleCenter);
 
         // 6. Client Config Group
         clientConfigGroup = new GameObject("ClientConfigGroup");
@@ -178,8 +203,8 @@ public class LobbyNetworkUI : MonoBehaviour
         RectTransform ccRt = clientConfigGroup.AddComponent<RectTransform>();
         ccRt.anchorMin = new Vector2(0.5f, 0.5f);
         ccRt.anchorMax = new Vector2(0.5f, 0.5f);
-        ccRt.anchoredPosition = new Vector2(0, 78);
-        ccRt.sizeDelta = new Vector2(590, 56);
+        ccRt.anchoredPosition = new Vector2(0, 160);
+        ccRt.sizeDelta = new Vector2(620, 52);
 
         CreateText(clientConfigGroup, "IpLabel", new Vector2(-210, 8), new Vector2(80, 26), 13, FontStyle.Bold, Color.white, "Host IP:", TextAnchor.MiddleRight);
         ipInputField = CreateInputField(clientConfigGroup, "IpInput", new Vector2(-70, 8), new Vector2(170, 30), "127.0.0.1");
@@ -187,51 +212,98 @@ public class LobbyNetworkUI : MonoBehaviour
         CreateText(clientConfigGroup, "PortLabel", new Vector2(40, 8), new Vector2(50, 26), 13, FontStyle.Bold, Color.white, "Port:", TextAnchor.MiddleRight);
         portInputField = CreateInputField(clientConfigGroup, "PortInput", new Vector2(105, 8), new Vector2(65, 30), "8765");
 
-        connectBtn = CreateButton(clientConfigGroup, "ConnectBtn", new Vector2(210, 8), new Vector2(110, 32), new Color(0.2f, 0.55f, 0.35f), () => OnConnectClicked());
+        connectBtn = CreateButton(clientConfigGroup, "ConnectBtn", new Vector2(210, 8), new Vector2(110, 32), new Color(0.2f, 0.55f, 0.35f), () => OnSelectClientMode());
         Text cbt = connectBtn.GetComponentInChildren<Text>();
         cbt.text = "🔌 Bağlan";
 
-        clientStatusText = CreateText(clientConfigGroup, "ClientStatus", new Vector2(0, -18), new Vector2(580, 20), 12, FontStyle.Italic, new Color(0.9f, 0.8f, 0.3f), "Host IP ve Port girip 'Bağlan' butonuna basın.", TextAnchor.MiddleCenter);
+        clientStatusText = CreateText(clientConfigGroup, "ClientStatus", new Vector2(0, -18), new Vector2(600, 20), 12, FontStyle.Italic, new Color(0.9f, 0.8f, 0.3f), "Host IP ve Port girip 'Bağlan' butonuna basın.", TextAnchor.MiddleCenter);
 
-        // 7. Player Slots Card
+        // 7. Dynamic Map Preset Selection Card (1v1 Support)
+        mapPresetGroup = new GameObject("MapPresetCard");
+        mapPresetGroup.transform.SetParent(lobbyPanel.transform, false);
+        RectTransform mpgRt = mapPresetGroup.AddComponent<RectTransform>();
+        mpgRt.anchorMin = new Vector2(0.5f, 0.5f);
+        mpgRt.anchorMax = new Vector2(0.5f, 0.5f);
+        mpgRt.anchoredPosition = new Vector2(0, 62);
+        mpgRt.sizeDelta = new Vector2(620, 120);
+        Image mpgImg = mapPresetGroup.AddComponent<Image>();
+        mpgImg.color = new Color(0.06f, 0.08f, 0.12f, 0.95f);
+        Outline mpgOut = mapPresetGroup.AddComponent<Outline>();
+        mpgOut.effectColor = new Color(0.25f, 0.65f, 0.85f, 0.7f);
+        mpgOut.effectDistance = new Vector2(1.2f, -1.2f);
+
+        CreateText(mapPresetGroup, "MapCardTitle", new Vector2(0, 42), new Vector2(600, 22), 13, FontStyle.Bold, new Color(0.35f, 0.85f, 1f), "🗺️ HARİTA BOYUTU VE ÖLÇEĞİ (1v1 DİNAMİK SEÇİM)", TextAnchor.MiddleCenter);
+
+        mapSmallBtn = CreateButton(mapPresetGroup, "PresetSmallBtn", new Vector2(-205, 12), new Vector2(195, 34), new Color(0.15f, 0.35f, 0.22f), () => OnSelectPreset(MapPresetId.Small_1v1));
+        mapSmallBtnText = mapSmallBtn.GetComponentInChildren<Text>();
+        mapSmallBtnText.text = "🟢 KÜÇÜK (112×112)";
+        mapSmallBtnText.fontSize = 12;
+
+        mapMediumBtn = CreateButton(mapPresetGroup, "PresetMedBtn", new Vector2(0, 12), new Vector2(195, 34), new Color(0.25f, 0.25f, 0.15f), () => OnSelectPreset(MapPresetId.Medium_2v2));
+        mapMediumBtnText = mapMediumBtn.GetComponentInChildren<Text>();
+        mapMediumBtnText.text = "🟡 ORTA (176×176)";
+        mapMediumBtnText.fontSize = 12;
+
+        mapLargeBtn = CreateButton(mapPresetGroup, "PresetLargeBtn", new Vector2(205, 12), new Vector2(195, 34), new Color(0.22f, 0.15f, 0.30f), () => OnSelectPreset(MapPresetId.Large_4v4));
+        mapLargeBtnText = mapLargeBtn.GetComponentInChildren<Text>();
+        mapLargeBtnText.text = "🟣 BÜYÜK (256×256)";
+        mapLargeBtnText.fontSize = 12;
+
+        mapSizeInfoText = CreateText(mapPresetGroup, "MapInfoText", new Vector2(0, -20), new Vector2(600, 22), 11, FontStyle.Normal, new Color(0.4f, 0.9f, 0.6f), "📐 112×112 (12.544 Kare) | 🏰 Üs Mesafesi: ~77m | ⚔️ Erken Temas & Hızlı Akıncı Modu", TextAnchor.MiddleCenter);
+
+        CreateText(mapPresetGroup, "SeedLabel", new Vector2(-120, -42), new Vector2(80, 22), 12, FontStyle.Bold, Color.white, "🎲 Seed:", TextAnchor.MiddleRight);
+        seedInputField = CreateInputField(mapPresetGroup, "SeedInput", new Vector2(-30, -42), new Vector2(90, 24), SelectedSeed.ToString());
+        seedInputField.onValueChanged.AddListener(OnSeedChanged);
+        CreateText(mapPresetGroup, "SeedHint", new Vector2(110, -42), new Vector2(180, 22), 11, FontStyle.Italic, new Color(0.7f, 0.75f, 0.8f), "(0 = Rastgele Harita)", TextAnchor.MiddleLeft);
+
+        // 8. Player Slots Card
         GameObject slotsCard = new GameObject("SlotsCard");
         slotsCard.transform.SetParent(lobbyPanel.transform, false);
         RectTransform scRt = slotsCard.AddComponent<RectTransform>();
         scRt.anchorMin = new Vector2(0.5f, 0.5f);
         scRt.anchorMax = new Vector2(0.5f, 0.5f);
-        scRt.anchoredPosition = new Vector2(0, -12);
-        scRt.sizeDelta = new Vector2(580, 96);
+        scRt.anchoredPosition = new Vector2(0, -42);
+        scRt.sizeDelta = new Vector2(620, 72);
         Image scImg = slotsCard.AddComponent<Image>();
         scImg.color = new Color(0.06f, 0.08f, 0.10f, 0.95f);
         Outline scOut = slotsCard.AddComponent<Outline>();
         scOut.effectColor = new Color(0.25f, 0.3f, 0.38f, 0.6f);
 
         // Slot 1 (Player 1 - Blue)
-        p1SlotText = CreateText(slotsCard, "P1Slot", new Vector2(-80, 20), new Vector2(360, 26), 14, FontStyle.Bold, new Color(0.4f, 0.7f, 1f), "👑 Player 1 (Mavi - Host): BAĞLI", TextAnchor.MiddleLeft);
-        p1ReadyBadge = CreateText(slotsCard, "P1Badge", new Vector2(200, 20), new Vector2(120, 24), 13, FontStyle.Bold, Color.yellow, "[ BEKLİYOR ]", TextAnchor.MiddleCenter);
+        p1SlotText = CreateText(slotsCard, "P1Slot", new Vector2(-90, 14), new Vector2(370, 24), 13, FontStyle.Bold, new Color(0.4f, 0.7f, 1f), "👑 Player 1 (Mavi - Host): BAĞLI", TextAnchor.MiddleLeft);
+        p1ReadyBadge = CreateText(slotsCard, "P1Badge", new Vector2(210, 14), new Vector2(120, 24), 13, FontStyle.Bold, Color.yellow, "[ BEKLİYOR ]", TextAnchor.MiddleCenter);
 
         // Slot 2 (Player 2 - Red)
-        p2SlotText = CreateText(slotsCard, "P2Slot", new Vector2(-80, -20), new Vector2(360, 26), 14, FontStyle.Bold, new Color(1f, 0.45f, 0.45f), "⚔️ Player 2 (Kırmızı - Client): BEKLENİYOR...", TextAnchor.MiddleLeft);
-        p2ReadyBadge = CreateText(slotsCard, "P2Badge", new Vector2(200, -20), new Vector2(120, 24), 13, FontStyle.Bold, Color.gray, "[ BAĞLANMADI ]", TextAnchor.MiddleCenter);
+        p2SlotText = CreateText(slotsCard, "P2Slot", new Vector2(-90, -14), new Vector2(370, 24), 13, FontStyle.Bold, new Color(1f, 0.45f, 0.45f), "⚔️ Player 2 (Kırmızı - Client): BEKLENİYOR...", TextAnchor.MiddleLeft);
+        p2ReadyBadge = CreateText(slotsCard, "P2Badge", new Vector2(210, -14), new Vector2(120, 24), 13, FontStyle.Bold, Color.gray, "[ BAĞLANMADI ]", TextAnchor.MiddleCenter);
 
-        // 8. Ready Toggle Button
-        readyBtn = CreateButton(lobbyPanel, "ReadyBtn", new Vector2(0, -96), new Vector2(320, 46), new Color(0.75f, 0.45f, 0.15f), () => OnToggleReady());
+        // 9. Ready Toggle Button (Always dedicated to multiplayer ready toggle)
+        readyBtn = CreateButton(lobbyPanel, "ReadyBtn", new Vector2(0, -98), new Vector2(340, 42), new Color(0.85f, 0.45f, 0.15f), () => OnToggleReady());
         readyBtnText = readyBtn.GetComponentInChildren<Text>();
         readyBtnText.text = "⚔️ HAZIR OL";
         readyBtnText.fontSize = 16;
 
-        // 9. Fog of War Toggle Button (For Testing / Multiplayer Verification)
-        fogToggleBtn = CreateButton(lobbyPanel, "FogToggleBtn", new Vector2(0, -150), new Vector2(320, 32), new Color(0.22f, 0.26f, 0.35f), () => OnToggleFog());
-        fogToggleBtnText = fogToggleBtn.GetComponentInChildren<Text>();
-        fogToggleBtnText.text = "🌫️ Savaş Sisi: NORMAL";
-        fogToggleBtnText.fontSize = 12;
+        // 10. Solo Start Button (Dedicated separate button for Host solo testing)
+        soloStartBtn = CreateButton(lobbyPanel, "SoloStartBtn", new Vector2(0, -144), new Vector2(300, 30), new Color(0.18f, 0.40f, 0.28f), () => OnSoloStartClicked());
+        soloStartBtnText = soloStartBtn.GetComponentInChildren<Text>();
+        soloStartBtnText.text = "⚡ Tek Başına Başlat (Solo Test Modu)";
+        soloStartBtnText.fontSize = 12;
 
-        // 10. Countdown Display Banner
-        countdownText = CreateText(lobbyPanel, "CountdownText", new Vector2(0, -195), new Vector2(580, 36), 19, FontStyle.Bold, new Color(1f, 0.3f, 0.2f), "🔥 OYUN BAŞLIYOR: 3...", TextAnchor.MiddleCenter);
+        // 11. Fog of War Toggle Button (For Testing / Multiplayer Verification)
+        if (Debug.isDebugBuild)
+        {
+            fogToggleBtn = CreateButton(lobbyPanel, "FogToggleBtn", new Vector2(0, -180), new Vector2(300, 26), new Color(0.22f, 0.26f, 0.35f), () => OnToggleFog());
+            fogToggleBtnText = fogToggleBtn.GetComponentInChildren<Text>();
+            fogToggleBtnText.text = "🌫️ Savaş Sisi: NORMAL";
+            fogToggleBtnText.fontSize = 11;
+        }
+
+        // 12. Countdown Display Banner
+        countdownText = CreateText(lobbyPanel, "CountdownText", new Vector2(0, -218), new Vector2(600, 32), 19, FontStyle.Bold, new Color(1f, 0.3f, 0.2f), "🔥 OYUN BAŞLIYOR: 3...", TextAnchor.MiddleCenter);
         countdownText.gameObject.SetActive(false);
 
         // Footer hint
-        CreateText(lobbyPanel, "FooterHint", new Vector2(0, -238), new Vector2(580, 20), 11, FontStyle.Normal, new Color(0.5f, 0.55f, 0.6f), "İki oyuncu da hazır verdiğinde oyun aynı anda 0. saniyeden başlar. (F3: Sis Aç/Kapat)", TextAnchor.MiddleCenter);
+        CreateText(lobbyPanel, "FooterHint", new Vector2(0, -260), new Vector2(640, 20), 11, FontStyle.Normal, new Color(0.5f, 0.55f, 0.6f), "İki oyuncu da hazır verdiğinde oyun başlar.", TextAnchor.MiddleCenter);
     }
 
     public void RefreshUI()
@@ -242,17 +314,6 @@ public class LobbyNetworkUI : MonoBehaviour
         bool isClientConn = RTSNetworkManager.Instance.isClientConnected;
         bool hReady = RTSNetworkManager.Instance.isHostReady;
         bool cReady = RTSNetworkManager.Instance.isClientReady;
-
-        // Smart Port & Role Detection: Is port 8765 occupied by another process?
-        bool portInUseByOther = RTSNetworkManager.Instance.IsPortInUse(8765) &&
-                                (UnityLiveStateBridge.Instance == null || !UnityLiveStateBridge.Instance.isServerRunning);
-
-        if (portInUseByOther && isHost)
-        {
-            // Auto-correct to client mode if port is held by another process
-            RTSNetworkManager.Instance.ConfigureClient("127.0.0.1", 8765);
-            isHost = false;
-        }
 
         // Header Title reflects process identity
         if (titleText != null)
@@ -272,24 +333,78 @@ public class LobbyNetworkUI : MonoBehaviour
             hostIpDisplayText.text = $"🌐 Yerel/LAN IP: {localIp}:{port}  (Aynı PC: 127.0.0.1:{port})";
         }
 
-        // Update Role Buttons Highlight & Lock status
+        // Update Role Buttons Highlight
         if (hostModeBtn != null && clientModeBtn != null)
         {
-            if (portInUseByOther)
+            hostModeBtn.interactable = true;
+            if (hostBtnText != null) hostBtnText.text = isHost ? "👑 HOST AKTİF (Player 1)" : "👑 HOST OL (Player 1 - Mavi)";
+            hostModeBtn.image.color = isHost ? new Color(0.15f, 0.45f, 0.95f) : new Color(0.15f, 0.22f, 0.32f);
+
+            clientModeBtn.interactable = true;
+            if (clientBtnText != null) clientBtnText.text = !isHost ? "⚔️ İSTEMCİ AKTİF (Player 2)" : "⚔️ KATIL (Player 2 - Kırmızı)";
+            clientModeBtn.image.color = !isHost ? new Color(0.85f, 0.25f, 0.25f) : new Color(0.32f, 0.15f, 0.15f);
+        }
+
+        // Dynamic Map Preset Buttons & Telemetry
+        bool canHostChangeMap = isHost;
+        if (mapSmallBtn != null && mapMediumBtn != null && mapLargeBtn != null)
+        {
+            mapSmallBtn.interactable = canHostChangeMap;
+            mapMediumBtn.interactable = canHostChangeMap;
+            mapLargeBtn.interactable = canHostChangeMap;
+            if (seedInputField != null) seedInputField.interactable = canHostChangeMap;
+
+            // Small Preset
+            bool isSmall = SelectedPresetId == MapPresetId.Small_1v1;
+            mapSmallBtn.image.color = isSmall ? new Color(0.18f, 0.55f, 0.32f, 1f) : new Color(0.12f, 0.15f, 0.20f, 0.95f);
+            if (mapSmallBtnText != null)
             {
-                hostModeBtn.interactable = false;
-                if (hostBtnText != null) hostBtnText.text = "🔒 HOST MEŞGUL (Port 8765)";
-                hostModeBtn.image.color = new Color(0.2f, 0.2f, 0.25f);
-            }
-            else
-            {
-                hostModeBtn.interactable = true;
-                if (hostBtnText != null) hostBtnText.text = isHost ? "👑 HOST AKTİF (Player 1)" : "👑 HOST OL (Player 1 - Mavi)";
-                hostModeBtn.image.color = isHost ? new Color(0.15f, 0.45f, 0.95f) : new Color(0.15f, 0.22f, 0.32f);
+                mapSmallBtnText.text = isSmall ? "✔ KÜÇÜK (112×112)" : "🟢 KÜÇÜK (112×112)";
+                mapSmallBtnText.color = isSmall ? Color.white : new Color(0.7f, 0.75f, 0.8f);
             }
 
-            if (clientBtnText != null) clientBtnText.text = !isHost ? "⚔️ İSTEMCİ AKTİF (Player 2)" : "⚔️ KATIL (Player 2 - Kırmızı)";
-            clientModeBtn.image.color = !isHost ? new Color(0.95f, 0.25f, 0.25f) : new Color(0.32f, 0.15f, 0.15f);
+            // Medium Preset
+            bool isMed = SelectedPresetId == MapPresetId.Medium_2v2;
+            mapMediumBtn.image.color = isMed ? new Color(0.65f, 0.50f, 0.15f, 1f) : new Color(0.12f, 0.15f, 0.20f, 0.95f);
+            if (mapMediumBtnText != null)
+            {
+                mapMediumBtnText.text = isMed ? "✔ ORTA (176×176)" : "🟡 ORTA (176×176)";
+                mapMediumBtnText.color = isMed ? Color.white : new Color(0.7f, 0.75f, 0.8f);
+            }
+
+            // Large Preset
+            bool isLarge = SelectedPresetId == MapPresetId.Large_4v4;
+            mapLargeBtn.image.color = isLarge ? new Color(0.45f, 0.20f, 0.65f, 1f) : new Color(0.12f, 0.15f, 0.20f, 0.95f);
+            if (mapLargeBtnText != null)
+            {
+                mapLargeBtnText.text = isLarge ? "✔ BÜYÜK (256×256)" : "🟣 BÜYÜK (256×256)";
+                mapLargeBtnText.color = isLarge ? Color.white : new Color(0.7f, 0.75f, 0.8f);
+            }
+
+            // Telemetry Text
+            if (mapSizeInfoText != null)
+            {
+                if (isSmall)
+                {
+                    mapSizeInfoText.text = "📐 112×112 (12.544 Kare) | 🏰 Üs Mesafesi: ~77m | ⚔️ Erken Temas & Hızlı Akıncı Modu";
+                    mapSizeInfoText.color = new Color(0.4f, 0.9f, 0.6f);
+                }
+                else if (isMed)
+                {
+                    mapSizeInfoText.text = "📐 176×176 (30.976 Kare) | 🏰 Üs Mesafesi: ~120m | ⚖️ Makro Genişleme, Çoklu Köprü & Nehir Kontrolü";
+                    mapSizeInfoText.color = new Color(1f, 0.85f, 0.35f);
+                }
+                else
+                {
+                    mapSizeInfoText.text = "📐 256×256 (65.536 Kare) | 🏰 Üs Mesafesi: ~180m | 🛡️ Devasa Kuşatma, Geniş Ekonomi & Derin Strateji";
+                    mapSizeInfoText.color = new Color(0.85f, 0.65f, 1f);
+                }
+
+                if (!canHostChangeMap)
+                {
+                    mapSizeInfoText.text += "  [🔒 Host Belirler]";
+                }
+            }
         }
 
         // Update Player 1 Slot
@@ -318,12 +433,18 @@ public class LobbyNetworkUI : MonoBehaviour
             }
         }
 
-        // Update Ready Button
+        // Update Ready Button (Always dedicated to multiplayer ready toggle)
         if (readyBtn != null && readyBtnText != null)
         {
             bool myReady = isHost ? hReady : cReady;
             readyBtnText.text = myReady ? "✔ HAZIR (İptal Et)" : "⚔️ HAZIR OL";
             readyBtn.image.color = myReady ? new Color(0.2f, 0.65f, 0.3f) : new Color(0.85f, 0.45f, 0.15f);
+        }
+
+        // Update Solo Start Button (Only visible to Host when no second player has connected yet)
+        if (soloStartBtn != null)
+        {
+            soloStartBtn.gameObject.SetActive(isHost && !isClientConn);
         }
 
         // Update Fog Toggle Button
@@ -350,18 +471,49 @@ public class LobbyNetworkUI : MonoBehaviour
         }
     }
 
+    private void OnSelectPreset(MapPresetId preset)
+    {
+        SelectedPresetId = preset;
+        Debug.Log($"[LobbyNetworkUI] 🗺️ Map Preset selected: {preset}");
+        RefreshUI();
+    }
+
+    private void OnSeedChanged(string val)
+    {
+        if (string.IsNullOrWhiteSpace(val))
+        {
+            SelectedSeed = 0; // 0 = random seed
+            return;
+        }
+
+        string trimmed = val.Trim();
+        if (trimmed.StartsWith("-"))
+        {
+            // Negative input handled gracefully
+            SelectedSeed = 0;
+            return;
+        }
+
+        if (uint.TryParse(trimmed, out uint s))
+        {
+            SelectedSeed = s;
+        }
+        else if (ulong.TryParse(trimmed, out ulong bigVal))
+        {
+            // Overflow handling: clamp to uint.MaxValue
+            SelectedSeed = uint.MaxValue;
+        }
+        else
+        {
+            // Non-numeric text: fallback to default 42
+            SelectedSeed = 42;
+        }
+    }
+
     private void OnSelectHostMode()
     {
         if (RTSNetworkManager.Instance != null)
         {
-            bool portInUseByOther = RTSNetworkManager.Instance.IsPortInUse(8765) &&
-                                    (UnityLiveStateBridge.Instance == null || !UnityLiveStateBridge.Instance.isServerRunning);
-            if (portInUseByOther)
-            {
-                Debug.LogWarning("[LobbyNetworkUI] ⚠️ Port 8765 başka bir uygulama (Host) tarafından kullanılıyor. Bu instance istemci olmalıdır.");
-                return;
-            }
-
             RTSNetworkManager.Instance.ConfigureHost(8765);
             RefreshUI();
         }
@@ -371,27 +523,17 @@ public class LobbyNetworkUI : MonoBehaviour
     {
         if (RTSNetworkManager.Instance != null)
         {
-            string ip = (ipInputField != null && !string.IsNullOrWhiteSpace(ipInputField.text)) ? ipInputField.text : "127.0.0.1";
-            int port = (portInputField != null && int.TryParse(portInputField.text, out int p)) ? p : 8765;
+            string ip = (ipInputField != null && !string.IsNullOrWhiteSpace(ipInputField.text)) ? ipInputField.text.Trim() : "127.0.0.1";
+            int port = (portInputField != null && int.TryParse(portInputField.text.Trim(), out int p)) ? p : 8765;
             RTSNetworkManager.Instance.ConfigureClient(ip, port);
             if (ClientNetworkSync.Instance != null)
             {
                 ClientNetworkSync.Instance.SendJoinRequest();
             }
-            RefreshUI();
-        }
-    }
-
-    private void OnConnectClicked()
-    {
-        if (RTSNetworkManager.Instance != null)
-        {
-            string ip = (ipInputField != null && !string.IsNullOrWhiteSpace(ipInputField.text)) ? ipInputField.text : "127.0.0.1";
-            int port = (portInputField != null && int.TryParse(portInputField.text, out int p)) ? p : 8765;
-            RTSNetworkManager.Instance.ConfigureClient(ip, port);
-            if (ClientNetworkSync.Instance != null)
+            if (clientStatusText != null)
             {
-                ClientNetworkSync.Instance.SendJoinRequest();
+                clientStatusText.text = $"🔄 {ip}:{port} adresine bağlanılıyor...";
+                clientStatusText.color = new Color(1f, 0.85f, 0.3f);
             }
             RefreshUI();
         }
@@ -405,6 +547,14 @@ public class LobbyNetworkUI : MonoBehaviour
         bool curReady = isHost ? RTSNetworkManager.Instance.isHostReady : RTSNetworkManager.Instance.isClientReady;
         RTSNetworkManager.Instance.SetLocalReady(!curReady);
         RefreshUI();
+    }
+
+    private void OnSoloStartClicked()
+    {
+        if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            RTSNetworkManager.Instance.StartSoloMatch();
+        }
     }
 
     private void OnToggleFog()
@@ -422,7 +572,27 @@ public class LobbyNetworkUI : MonoBehaviour
         {
             backdrop.SetActive(false);
         }
-        Debug.Log("[LobbyNetworkUI] 🎮 Lobby dismissed. Match is running!");
+        Debug.Log($"[LobbyNetworkUI] 🎮 Lobby dismissed. Starting match with Preset: {SelectedPresetId}, Seed: {SelectedSeed}");
+
+        uint activeSeed = SelectedSeed;
+        if (activeSeed == 0)
+        {
+            activeSeed = (uint)UnityEngine.Random.Range(1, 999999);
+            SelectedSeed = activeSeed;
+        }
+
+        MatchMapConfig matchConfig = new MatchMapConfig
+        {
+            mapPresetId = SelectedPresetId,
+            seed = activeSeed,
+            playerCount = 2,
+            gameModeId = GameModeId.Mode_1v1
+        };
+
+        if (MapLifecycleManager.Instance != null)
+        {
+            MapLifecycleManager.Instance.InitializeMap(matchConfig);
+        }
     }
 
     // ── UI Factory Helpers ────────────────────────────────────────────────

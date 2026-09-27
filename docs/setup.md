@@ -57,7 +57,8 @@ pytest tests/ -v
 1. Open Unity Hub → Add → select `UnityRTS/` folder
 2. Package Manager → Install:
    - `com.unity.ide.antigravity` (External Script Editor)
-   - Photon Fusion 2.x (from Photon Dashboard or Asset Store)
+   - Photon Fusion 2.x only after the F7 architecture decision in
+     `docs/KAPSAMLI_EKSIK_GIDERME_PLANI_v1.md`
 3. ProjectSettings → AI → Unity MCP Server → Integrations → Gemini → Configure
 4. Add Photon App ID to `.env` and to PhotonAppSettings asset
 

@@ -1,54 +1,71 @@
 using UnityEngine;
 
+/// <summary>
+/// Single damage formula (rules.md → Combat; coefficients in game_constants.json):
+/// Damage = max(minDamage, round(baseDamage × counter × value × siege) − armor)
+/// </summary>
 public static class CombatSystem
 {
-    public static float GetCounterMultiplier(CounterType attacker, CounterType defender)
+    public static int ComputeDamage(Unit attacker, Unit defender)
     {
-        if (attacker == CounterType.Spear && defender == CounterType.Cavalry) return 1.5f;
-        if (attacker == CounterType.Cavalry && defender == CounterType.Ranged) return 1.5f;
-        if (attacker == CounterType.Ranged && defender == CounterType.Spear) return 1.5f;
-
-        if (defender == CounterType.Spear && attacker == CounterType.Cavalry) return 0.75f;
-        if (defender == CounterType.Cavalry && attacker == CounterType.Ranged) return 0.75f;
-        if (defender == CounterType.Ranged && attacker == CounterType.Spear) return 0.75f;
-
-        return 1.0f;
+        float raw = attacker.attackDamage
+                    * GameData.CounterMultiplier(attacker.unitType, defender.unitType)
+                    * AttackerValueMultiplier(attacker);
+        if (IsSiege(attacker)) raw *= GameData.Constants.combat.siegeVsUnitMultiplier;
+        return Mitigate(raw, defender.armor);
     }
 
-    /// <summary>
-    /// Master Spec Section 27.2: Arithmetic Value Multiplier Formula
-    /// ValueMultiplier(V) = 0.5 + 0.25 * V
-    /// V in [0, 10]: V=0 -> 0.50x, V=2 -> 1.00x, V=3 -> 1.25x, V=4 -> 1.50x, V=10 -> 3.00x
-    /// </summary>
-    public static float GetValueMultiplier(int attackerValue)
+    public static int ComputeBuildingDamage(Unit attacker, Building target)
     {
-        int clampedVal = Mathf.Clamp(attackerValue, 0, 10);
-        return 0.5f + (0.25f * clampedVal);
-    }
-
-    // Overload for compatibility
-    public static float GetValueMultiplier(int attackerValue, int defenderValue)
-    {
-        return GetValueMultiplier(attackerValue);
+        float raw = attacker.attackDamage * AttackerValueMultiplier(attacker);
+        if (IsSiege(attacker)) raw *= GameData.Constants.combat.siegeVsBuildingMultiplier;
+        return Mitigate(raw, target.armor);
     }
 
     public static void ExecuteAttack(Unit attacker, Unit defender)
     {
         if (attacker == null || defender == null || defender.IsDead) return;
 
-        float counterMult = GetCounterMultiplier(attacker.counterType, defender.counterType);
-        // Section 27: Workers have no Value; military units scale with Value
-        float valueMult = (attacker.unitType == UnitType.Worker) ? 1.0f : GetValueMultiplier(attacker.unitValue);
-
-        // Section 27.2 & 28: EffectiveDamage = Max(1, RoundToInt((BaseDamage * CounterMult * ValueMult) - Armor))
-        float rawDamage = attacker.attackDamage * counterMult * valueMult;
-        int netDamage = Mathf.Max(1, Mathf.RoundToInt(rawDamage - defender.armor));
+        int netDamage = ComputeDamage(attacker, defender);
 
         // Section 26: Direct combat reveals enemy unit value
         attacker.isValueRevealed = true;
         defender.isValueRevealed = true;
 
         defender.TakeDamage(netDamage);
-        Debug.Log($"[Combat] ⚔️ {attacker.unitType} ({attacker.teamId}, V:{attacker.unitValue}) attacked {defender.unitType} ({defender.teamId}, V:{defender.unitValue}) for {netDamage} dmg (Counter: {counterMult:F2}x, ValueMult: {valueMult:F2}x, Target HP: {defender.currentHealth}/{defender.maxHealth})");
+
+        // Forward damage to Host if we are a network Client
+        if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            string defId = !string.IsNullOrEmpty(defender.unitId) ? defender.unitId : defender.name;
+            NetworkedActionRequest.Instance.RequestDamageUnitAuthoritative(attacker.teamId, defId, netDamage);
+        }
+
+        Debug.Log($"[Combat] ⚔️ {attacker.unitType} ({attacker.teamId}, V:{attacker.unitValue}) hit {defender.unitType} ({defender.teamId}) for {netDamage}. Target HP: {defender.currentHealth}/{defender.maxHealth}");
     }
+
+    public static void ExecuteAttackOnBuilding(Unit attacker, Building target)
+    {
+        if (attacker == null || target == null || target.IsDestroyed) return;
+
+        int netDamage = ComputeBuildingDamage(attacker, target);
+        target.TakeDamage(netDamage);
+
+        // Forward damage to Host if we are a network Client
+        if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            NetworkedActionRequest.Instance.RequestDamageBuildingAuthoritative(attacker.teamId, target.name, netDamage);
+        }
+
+        Debug.Log($"[Combat] ⚔️ {attacker.unitType} ({attacker.teamId}) hit {target.buildingType} ({target.teamId}) for {netDamage}. HP: {target.currentHealth}/{target.maxHealth}");
+    }
+
+    // Section 27: Workers carry no Value; every military unit scales with it.
+    private static float AttackerValueMultiplier(Unit attacker) =>
+        attacker.unitType == UnitType.Worker ? 1f : GameData.ValueMultiplier(attacker.unitValue);
+
+    private static bool IsSiege(Unit attacker) => GameData.Counters(attacker.unitType, "Buildings");
+
+    private static int Mitigate(float raw, int armor) =>
+        Mathf.Max(GameData.Constants.combat.minDamage, Mathf.RoundToInt(raw - armor));
 }

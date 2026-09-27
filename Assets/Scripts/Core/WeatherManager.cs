@@ -15,7 +15,16 @@ public enum WeatherType
 /// </summary>
 public class WeatherManager : MonoBehaviour
 {
-    public static WeatherManager Instance { get; private set; }
+    private static WeatherManager instance;
+    public static WeatherManager Instance
+    {
+        get
+        {
+            if (instance == null) instance = FindAnyObjectByType<WeatherManager>();
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     [Header("Weather Zone Settings")]
     public string zoneName = "Contested Center";
@@ -36,12 +45,12 @@ public class WeatherManager : MonoBehaviour
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
     }
 
     private void Start()

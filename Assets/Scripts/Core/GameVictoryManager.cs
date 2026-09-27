@@ -7,7 +7,16 @@ using UnityEngine;
 /// </summary>
 public class GameVictoryManager : MonoBehaviour
 {
-    public static GameVictoryManager Instance { get; private set; }
+    private static GameVictoryManager instance;
+    public static GameVictoryManager Instance
+    {
+        get
+        {
+            if (instance == null) instance = FindAnyObjectByType<GameVictoryManager>();
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     public event Action<string> OnGameOver; // "Player1" or "Player2" = winner
 
@@ -17,8 +26,8 @@ public class GameVictoryManager : MonoBehaviour
 
     private void Awake()
     {
-        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
-        Instance = this;
+        if (instance != null && instance != this) { Destroy(gameObject); return; }
+        instance = this;
     }
 
     public void RegisterTownCenters(TownCenter p1, TownCenter p2)

@@ -14,7 +14,19 @@ public enum NetworkLobbyState
 
 public class RTSNetworkManager : MonoBehaviour
 {
-    public static RTSNetworkManager Instance { get; private set; }
+    private static RTSNetworkManager instance;
+    public static RTSNetworkManager Instance
+    {
+        get
+        {
+            if (instance == null)
+            {
+                instance = FindAnyObjectByType<RTSNetworkManager>();
+            }
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     [Header("Network Session Settings")]
     public string roomName = "IkiMasa_Room_1";
@@ -43,16 +55,18 @@ public class RTSNetworkManager : MonoBehaviour
     public event Action OnLobbyStateChanged;
     public event Action OnMatchStarted;
 
+    public void NotifyLobbyStateChanged() => OnLobbyStateChanged?.Invoke();
+
     private HashSet<string> connectedPlayers = new HashSet<string>();
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
 
         bool explicitRoleSet = false;
         // Check command-line arguments for client/host flags
@@ -122,6 +136,8 @@ public class RTSNetworkManager : MonoBehaviour
         isHostReady = false;
         isClientReady = false;
         lobbyState = NetworkLobbyState.LobbyWaiting;
+        connectedPlayers.Clear();
+        connectedPlayers.Add(hostPlayerId);
         StartSession(true);
 
         if (UnityLiveStateBridge.Instance != null)
@@ -142,6 +158,8 @@ public class RTSNetworkManager : MonoBehaviour
         isHostReady = false;
         isClientReady = false;
         lobbyState = NetworkLobbyState.LobbyWaiting;
+        connectedPlayers.Clear();
+        connectedPlayers.Add(clientPlayerId);
         StartSession(false);
 
         if (UnityLiveStateBridge.Instance != null)
@@ -168,6 +186,15 @@ public class RTSNetworkManager : MonoBehaviour
             }
         }
         OnLobbyStateChanged?.Invoke();
+    }
+
+    public void StartSoloMatch()
+    {
+        if (isHost)
+        {
+            Debug.Log("[RTSNetworkManager] 🎮 Host manually started in solo test mode.");
+            StartMatch();
+        }
     }
 
     public void CheckBothReady()
@@ -248,17 +275,27 @@ public class RTSNetworkManager : MonoBehaviour
         }
 
         // Position camera to focus on local player's home base
-        Camera mainCam = Camera.main;
-        if (mainCam != null)
+        var rtsCam = FindAnyObjectByType<RTSCameraController>();
+        string localTeam = (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam))
+            ? SelectionManager.Instance.playerTeam : (asHost ? "Player1" : "Player2");
+
+        TownCenter localTc = null;
+        var allTcs = FindObjectsByType<TownCenter>();
+        foreach (var tc in allTcs)
         {
-            if (asHost)
-            {
-                mainCam.transform.position = new Vector3(0f, 22f, -16f);
-            }
-            else
-            {
-                mainCam.transform.position = new Vector3(8f, 22f, 2f);
-            }
+            if (tc.teamId == localTeam) { localTc = tc; break; }
+        }
+
+        Vector3 spawnTarget = localTc != null ? localTc.transform.position : (asHost ? new Vector3(0f, 0f, -39f) : new Vector3(0f, 0f, 39f));
+        if (rtsCam != null)
+        {
+            rtsCam.FocusOnPosition(spawnTarget);
+        }
+        else if (Camera.main != null)
+        {
+            float gy = MapVisualBuilder.GetTerrainHeightAtWorld(spawnTarget);
+            Camera.main.transform.position = new Vector3(spawnTarget.x, gy + 20f, spawnTarget.z - 17f);
+            Camera.main.transform.rotation = Quaternion.Euler(50f, 0f, 0f);
         }
 
         Debug.Log($"[RTSNetworkManager] 🎮 Started Session '{roomName}' as {(isHost ? "HOST (Player1)" : "CLIENT (Player2)")}");
@@ -306,28 +343,19 @@ public class RTSNetworkManager : MonoBehaviour
         }
     }
 
-    public void SwitchPerspective()
-    {
-        StartSession(!isHost);
-        if (SelectionManager.Instance != null)
-        {
-            SelectionManager.Instance.DeselectAll();
-        }
-    }
-
     public void RegisterPlayerJoin(string playerId)
     {
         if (!connectedPlayers.Contains(playerId))
         {
             connectedPlayers.Add(playerId);
             Debug.Log($"[RTSNetworkManager] Player joined session: {playerId}");
-            if (playerId == clientPlayerId)
-            {
-                isClientConnected = true;
-                OnLobbyStateChanged?.Invoke();
-            }
-            OnPlayerJoined?.Invoke(playerId);
         }
+        if (playerId == clientPlayerId)
+        {
+            isClientConnected = true;
+            OnLobbyStateChanged?.Invoke();
+        }
+        OnPlayerJoined?.Invoke(playerId);
     }
 
     public void RegisterPlayerLeave(string playerId)

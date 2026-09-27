@@ -237,16 +237,19 @@ public class MatchScoreboardUI : MonoBehaviour
         string p2Age = p2Eco != null ? (p2Eco.currentAge == 1 ? "Age I" : (p2Eco.currentAge == 2 ? "Age II" : "Age III")) : "Age I";
         int p2Score = (p2Food + p2Wood + p2Gold + p2Ess * 2) / 2 + (p2Military * 150);
 
+        int p1MaxPop = p1Eco != null ? p1Eco.maxPopulation : 20;
+        int p2MaxPop = p2Eco != null ? p2Eco.maxPopulation : 20;
+
         if (p1RowText != null)
         {
-            p1RowText.text = string.Format("👑 Player 1 (Blue)     {0,-8} {1,2}/20     {2,4}     {3,4}     {4,4}     {5,4}        {6,2}      {7,5}",
-                p1Age, p1Pop, p1Food, p1Wood, p1Gold, p1Ess, p1Military, p1Score);
+            p1RowText.text = string.Format("👑 Player 1 (Blue)     {0,-8} {1,2}/{2,-2}   {3,4}     {4,4}     {5,4}     {6,4}        {7,2}      {8,5}",
+                p1Age, p1Pop, p1MaxPop, p1Food, p1Wood, p1Gold, p1Ess, p1Military, p1Score);
         }
 
         if (p2RowText != null)
         {
-            p2RowText.text = string.Format("⚔️ Player 2 (Red)      {0,-8} {1,2}/20     {2,4}     {3,4}     {4,4}     {5,4}        {6,2}      {7,5}",
-                p2Age, p2Pop, p2Food, p2Wood, p2Gold, p2Ess, p2Military, p2Score);
+            p2RowText.text = string.Format("⚔️ Player 2 (Red)      {0,-8} {1,2}/{2,-2}   {3,4}     {4,4}     {5,4}     {6,4}        {7,2}      {8,5}",
+                p2Age, p2Pop, p2MaxPop, p2Food, p2Wood, p2Gold, p2Ess, p2Military, p2Score);
         }
 
         // 4. Weather & Arithmetic Status

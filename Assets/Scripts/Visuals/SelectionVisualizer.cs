@@ -7,19 +7,38 @@ using UnityEngine;
 /// </summary>
 public class SelectionVisualizer : MonoBehaviour
 {
-    public static SelectionVisualizer Instance { get; private set; }
+    private static SelectionVisualizer instance;
+    public static SelectionVisualizer Instance
+    {
+        get
+        {
+            if (instance == null) instance = FindAnyObjectByType<SelectionVisualizer>();
+            return instance;
+        }
+        private set => instance = value;
+    }
 
-    private readonly Dictionary<GameObject, GameObject> activeRings = new Dictionary<GameObject, GameObject>();
+    private class RingInfo
+    {
+        public GameObject ringObject;
+        public LineRenderer lineRenderer;
+        public float radius;
+        public float currentScale = 1.35f; // Initial selection pop scale
+    }
+
+    private const int RingSegments = 32;
+    private readonly Dictionary<GameObject, RingInfo> activeRings = new Dictionary<GameObject, RingInfo>();
+    private readonly Vector3[] ringPointsScratch = new Vector3[RingSegments];
     private Material ringMaterial;
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
         CreateRingMaterial();
     }
 
@@ -60,11 +79,17 @@ public class SelectionVisualizer : MonoBehaviour
         if (SelectionManager.Instance.SelectedBuilding != null && !SelectionManager.Instance.SelectedBuilding.IsDestroyed)
         {
             var b = SelectionManager.Instance.SelectedBuilding;
-            currentlySelected.Add(b.gameObject);
-            Color bColor = (b.teamId == SelectionManager.Instance.playerTeam) 
-                ? new Color(0.1f, 0.65f, 1f, 0.85f) 
-                : new Color(1f, 0.2f, 0.2f, 0.85f);
-            EnsureRing(b.gameObject, 3.8f, bColor);
+            bool isFriendly = (b.teamId == SelectionManager.Instance.playerTeam);
+            bool inFog = !isFriendly && FogOfWarManager.Instance != null && !FogOfWarManager.Instance.IsTileVisible(SelectionManager.Instance.playerTeam, b.transform.position);
+
+            if (!inFog)
+            {
+                currentlySelected.Add(b.gameObject);
+                Color bColor = isFriendly
+                    ? new Color(0.1f, 0.65f, 1f, 0.85f)
+                    : new Color(1f, 0.2f, 0.2f, 0.85f);
+                EnsureRing(b.gameObject, 3.8f, bColor);
+            }
         }
 
         // 3. Selected Resource Node
@@ -79,8 +104,13 @@ public class SelectionVisualizer : MonoBehaviour
         if (SelectionManager.Instance.SelectedEnemyUnit != null && !SelectionManager.Instance.SelectedEnemyUnit.IsDead)
         {
             var e = SelectionManager.Instance.SelectedEnemyUnit;
-            currentlySelected.Add(e.gameObject);
-            EnsureRing(e.gameObject, 1.3f, new Color(1f, 0.2f, 0.2f, 0.85f)); // Crimson
+            bool inFog = FogOfWarManager.Instance != null && !FogOfWarManager.Instance.IsTileVisible(SelectionManager.Instance.playerTeam, e.transform.position);
+
+            if (!inFog)
+            {
+                currentlySelected.Add(e.gameObject);
+                EnsureRing(e.gameObject, 1.3f, new Color(1f, 0.2f, 0.2f, 0.85f)); // Crimson
+            }
         }
 
         // Remove rings for entities no longer selected
@@ -95,9 +125,9 @@ public class SelectionVisualizer : MonoBehaviour
 
         foreach (var key in toRemove)
         {
-            if (activeRings.TryGetValue(key, out GameObject ringObj))
+            if (activeRings.TryGetValue(key, out RingInfo info))
             {
-                if (ringObj != null) Destroy(ringObj);
+                if (info.ringObject != null) Destroy(info.ringObject);
                 activeRings.Remove(key);
             }
         }
@@ -105,23 +135,18 @@ public class SelectionVisualizer : MonoBehaviour
 
     private void EnsureRing(GameObject target, float radius, Color color)
     {
-        if (activeRings.ContainsKey(target))
-        {
-            // Position follow
-            if (activeRings[target] != null)
-            {
-                activeRings[target].transform.position = new Vector3(target.transform.position.x, 0.08f, target.transform.position.z);
-            }
-            return;
-        }
+        // AnimateRings() rebuilds every active ring's geometry unconditionally each LateUpdate
+        // (right after this call), so an already-tracked ring needs no work here.
+        if (activeRings.ContainsKey(target)) return;
 
-        // Create ring decal GameObject
+        // Create ring decal GameObject. World-space positions (rebuilt every frame, see
+        // RebuildRingGeometry) so each vertex around the circle samples its OWN terrain height —
+        // a single flat world-space Y (the old approach) made the ring visibly clip below the
+        // surface on any slope/hill wide enough to intersect the ring's own footprint.
         GameObject ring = new GameObject($"SelectionRing_{target.name}");
-        ring.transform.position = new Vector3(target.transform.position.x, 0.08f, target.transform.position.z);
-        ring.transform.localScale = Vector3.one * 1.35f; // Initial selection pop scale
 
         LineRenderer lr = ring.AddComponent<LineRenderer>();
-        lr.useWorldSpace = false;
+        lr.useWorldSpace = true;
         lr.loop = true;
         lr.startWidth = 0.12f;
         lr.endWidth = 0.12f;
@@ -130,19 +155,38 @@ public class SelectionVisualizer : MonoBehaviour
         lr.endColor = color;
         lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         lr.receiveShadows = false;
+        lr.positionCount = RingSegments;
 
-        int segments = 32;
-        Vector3[] points = new Vector3[segments];
-        float angleStep = 360f / segments;
-        for (int i = 0; i < segments; i++)
+        var info = new RingInfo { ringObject = ring, lineRenderer = lr, radius = radius, currentScale = 1.35f };
+        activeRings[target] = info;
+        RebuildRingGeometry(target, info);
+    }
+
+    /// <summary>
+    /// Recomputes every vertex of the ring in world space, each sampling the real terrain height
+    /// directly beneath it, so the ring hugs slopes/hills instead of clipping into them.
+    /// </summary>
+    private void RebuildRingGeometry(GameObject target, RingInfo info)
+    {
+        if (target == null || info.lineRenderer == null) return;
+
+        Vector3 center = target.transform.position;
+        float scaledRadius = info.radius * info.currentScale;
+        float angleStep = 360f / RingSegments;
+
+        for (int i = 0; i < RingSegments; i++)
         {
             float rad = Mathf.Deg2Rad * (i * angleStep);
-            points[i] = new Vector3(Mathf.Cos(rad) * radius, 0f, Mathf.Sin(rad) * radius);
+            float x = center.x + Mathf.Cos(rad) * scaledRadius;
+            float z = center.z + Mathf.Sin(rad) * scaledRadius;
+            Vector3 sample = new Vector3(x, 0f, z);
+            float groundY = BridgeCrossing.TryGetBridgeSurfaceY(sample, out float bridgeY)
+                ? bridgeY
+                : MapVisualBuilder.GetTerrainHeightAtWorld(sample);
+            ringPointsScratch[i] = new Vector3(x, groundY + 0.08f, z);
         }
-        lr.positionCount = segments;
-        lr.SetPositions(points);
 
-        activeRings[target] = ring;
+        info.lineRenderer.SetPositions(ringPointsScratch);
     }
 
     private void AnimateRings()
@@ -150,14 +194,13 @@ public class SelectionVisualizer : MonoBehaviour
         float pulse = 1f + Mathf.Sin(Time.time * 4f) * 0.04f;
         foreach (var kvp in activeRings)
         {
-            if (kvp.Value != null)
-            {
-                // Smoothly decay any initial scale pop down to the rhythmic pulse
-                Vector3 curScale = kvp.Value.transform.localScale;
-                float targetScale = pulse;
-                float newScale = Mathf.Lerp(curScale.x, targetScale, Time.deltaTime * 12f);
-                kvp.Value.transform.localScale = new Vector3(newScale, 1f, newScale);
-            }
+            RingInfo info = kvp.Value;
+            if (info.ringObject == null) continue;
+
+            // Smoothly decay any initial scale pop down to the rhythmic pulse, then rebuild
+            // geometry every frame anyway (the target may be moving across uneven terrain).
+            info.currentScale = Mathf.Lerp(info.currentScale, pulse, Time.deltaTime * 12f);
+            RebuildRingGeometry(kvp.Key, info);
         }
     }
 }

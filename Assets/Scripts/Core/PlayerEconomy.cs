@@ -1,27 +1,42 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 [System.Serializable]
 public class TeamEconomyData
 {
-    public int food = 200;
-    public int wood = 200;
-    public int gold = 100;
-    public int numberEssence = 0;
-    public int currentPopulation = 1;
-    public int maxPopulation = 20;
+    public int food;
+    public int wood;
+    public int gold;
+    public int numberEssence;
+    public int currentPopulation;
+    public int maxPopulation;
     public int currentAge = 1;
-    public bool hasWheelbarrow = false;
-    public bool hasForging = false;
-    public bool hasScaleArmor = false;
-    public bool hasBallistics = false;
+    public List<string> researched = new List<string>();   // technology keys from technologies.json
+
+    public bool HasResearched(string techKey) => researched.Contains(techKey);
+
+    public static TeamEconomyData CreateStarting()
+    {
+        var c = GameData.Constants;
+        return new TeamEconomyData
+        {
+            food = c.startingResources.food,
+            wood = c.startingResources.wood,
+            gold = c.startingResources.gold,
+            numberEssence = c.startingEssence,
+            currentPopulation = GameData.GetUnit(UnitType.Worker).populationCost, // the starting worker
+            maxPopulation = GameData.FindTechnology("AgeI").populationCap,
+            currentAge = 1
+        };
+    }
 }
 
 public class PlayerEconomy : MonoBehaviour
 {
     [Header("Team Economies")]
-    public TeamEconomyData player1Economy = new TeamEconomyData();
-    public TeamEconomyData player2Economy = new TeamEconomyData();
+    public TeamEconomyData player1Economy;
+    public TeamEconomyData player2Economy;
 
     private static PlayerEconomy _instance;
     public static PlayerEconomy Instance
@@ -39,10 +54,6 @@ public class PlayerEconomy : MonoBehaviour
             }
             return _instance;
         }
-        private set
-        {
-            _instance = value;
-        }
     }
 
     public event Action OnResourcesChanged;
@@ -55,31 +66,14 @@ public class PlayerEconomy : MonoBehaviour
             return;
         }
         _instance = this;
+        player1Economy = TeamEconomyData.CreateStarting();
+        player2Economy = TeamEconomyData.CreateStarting();
     }
 
     public TeamEconomyData GetEconomy(string teamId = null)
     {
-        if (string.IsNullOrEmpty(teamId))
-        {
-            teamId = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
-        }
-        return (teamId == "Player2") ? player2Economy : player1Economy;
+        return (GetTeamOrLocal(teamId) == "Player2") ? player2Economy : player1Economy;
     }
-
-    public TeamEconomyData ActiveEconomy => GetEconomy();
-
-    // Direct proxy properties to ensure 100% compatibility with single-player UI & calls
-    public int food { get => ActiveEconomy.food; set => ActiveEconomy.food = value; }
-    public int wood { get => ActiveEconomy.wood; set => ActiveEconomy.wood = value; }
-    public int gold { get => ActiveEconomy.gold; set => ActiveEconomy.gold = value; }
-    public int numberEssence { get => ActiveEconomy.numberEssence; set => ActiveEconomy.numberEssence = value; }
-    public int currentPopulation { get => ActiveEconomy.currentPopulation; set => ActiveEconomy.currentPopulation = value; }
-    public int maxPopulation { get => ActiveEconomy.maxPopulation; set => ActiveEconomy.maxPopulation = value; }
-    public int currentAge { get => ActiveEconomy.currentAge; set => ActiveEconomy.currentAge = value; }
-    public bool hasWheelbarrow { get => ActiveEconomy.hasWheelbarrow; set => ActiveEconomy.hasWheelbarrow = value; }
-    public bool hasForging { get => ActiveEconomy.hasForging; set => ActiveEconomy.hasForging = value; }
-    public bool hasScaleArmor { get => ActiveEconomy.hasScaleArmor; set => ActiveEconomy.hasScaleArmor = value; }
-    public bool hasBallistics { get => ActiveEconomy.hasBallistics; set => ActiveEconomy.hasBallistics = value; }
 
     public void NotifyResourcesChanged()
     {
@@ -108,6 +102,17 @@ public class PlayerEconomy : MonoBehaviour
         return true;
     }
 
+    /// <summary>Returns spent resources (and population) — used when a queued unit or construction is cancelled.</summary>
+    public void Refund(ResourceCost cost, int popCost = 0, string teamId = null)
+    {
+        TeamEconomyData eco = GetEconomy(teamId);
+        eco.food += cost.food;
+        eco.wood += cost.wood;
+        eco.gold += cost.gold;
+        eco.currentPopulation = Mathf.Max(0, eco.currentPopulation - popCost);
+        OnResourcesChanged?.Invoke();
+    }
+
     public void AddResource(ResourceType type, int amount, string teamId = null)
     {
         TeamEconomyData eco = GetEconomy(teamId);
@@ -116,160 +121,24 @@ public class PlayerEconomy : MonoBehaviour
             case ResourceType.Food: eco.food += amount; break;
             case ResourceType.Wood: eco.wood += amount; break;
             case ResourceType.Gold: eco.gold += amount; break;
-            case ResourceType.NumberEssence: eco.numberEssence += amount; break;
+            case ResourceType.NumberEssence:
+                eco.numberEssence = Mathf.Min(GameData.Constants.essenceStorageCap, eco.numberEssence + amount);
+                break;
         }
         OnResourcesChanged?.Invoke();
     }
 
     public bool CanAffordEssence(int amount, string teamId = null)
     {
-        TeamEconomyData eco = GetEconomy(teamId);
-        return eco.numberEssence >= amount;
+        return GetEconomy(teamId).numberEssence >= amount;
     }
 
     public bool DeductEssence(int amount, string teamId = null)
     {
         if (!CanAffordEssence(amount, teamId)) return false;
-        TeamEconomyData eco = GetEconomy(teamId);
-        eco.numberEssence -= amount;
+        GetEconomy(teamId).numberEssence -= amount;
         OnResourcesChanged?.Invoke();
         return true;
-    }
-
-    public bool UpgradeToAge2(string teamId = null)
-    {
-        TeamEconomyData eco = GetEconomy(teamId);
-        ResourceCost cost = new ResourceCost(200, 0, 100);
-        if (eco.currentAge >= 2 || !DeductResources(cost, 0, teamId)) return false;
-
-        eco.currentAge = 2;
-        eco.maxPopulation = 30; // Section 10 & 20: Age II Pop Cap is 30
-        OnResourcesChanged?.Invoke();
-        Debug.Log($"[PlayerEconomy] 🏛️ Researched Age II (Feudal Age) for {teamId ?? "ActivePlayer"}! Pop cap expanded to 30.");
-        return true;
-    }
-
-    public bool UpgradeToAge3(string teamId = null)
-    {
-        TeamEconomyData eco = GetEconomy(teamId);
-        ResourceCost cost = new ResourceCost(500, 0, 300); // Section 8.3: 500 Food, 300 Gold
-        if (eco.currentAge != 2 || !DeductResources(cost, 0, teamId)) return false;
-
-        eco.currentAge = 3;
-        eco.maxPopulation = 40; // Section 10 & 20: Age III Pop Cap is 40
-        OnResourcesChanged?.Invoke();
-        Debug.Log($"[PlayerEconomy] 🏛️ Researched Age III (Imperial Age) for {teamId ?? "ActivePlayer"}! Pop cap expanded to 40.");
-        return true;
-    }
-
-    public bool ResearchWheelbarrow(string teamId = null)
-    {
-        TeamEconomyData eco = GetEconomy(teamId);
-        ResourceCost cost = new ResourceCost(75, 50, 0);
-        if (eco.hasWheelbarrow || !DeductResources(cost, 0, teamId)) return false;
-
-        eco.hasWheelbarrow = true;
-        string targetTeam = teamId ?? (SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1");
-        WorkerUnit[] workers = FindObjectsByType<WorkerUnit>();
-        foreach (var w in workers)
-        {
-            if (w != null && w.teamId == targetTeam)
-            {
-                w.moveSpeed *= 1.2f;
-                w.carryCapacity = 15;
-            }
-        }
-        OnResourcesChanged?.Invoke();
-        Debug.Log($"[PlayerEconomy] 🛒 Researched Wheelbarrow for {targetTeam}! Workers +20% Speed, Capacity 15.");
-        return true;
-    }
-
-    public bool ResearchForging(string teamId = null)
-    {
-        TeamEconomyData eco = GetEconomy(teamId);
-        ResourceCost cost = new ResourceCost(100, 0, 50);
-        if (eco.hasForging || !DeductResources(cost, 0, teamId)) return false;
-
-        eco.hasForging = true;
-        string targetTeam = teamId ?? (SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1");
-        Unit[] units = FindObjectsByType<Unit>();
-        foreach (var u in units)
-        {
-            if (u != null && u.teamId == targetTeam && !(u is WorkerUnit))
-            {
-                u.attackDamage += 2;
-            }
-        }
-        OnResourcesChanged?.Invoke();
-        Debug.Log($"[PlayerEconomy] ⚔️ Researched Forging for {targetTeam}! Military +2 ATK.");
-        return true;
-    }
-
-    public bool ResearchScaleArmor(string teamId = null)
-    {
-        TeamEconomyData eco = GetEconomy(teamId);
-        ResourceCost cost = new ResourceCost(100, 0, 75);
-        if (eco.hasScaleArmor || !DeductResources(cost, 0, teamId)) return false;
-
-        eco.hasScaleArmor = true;
-        string targetTeam = teamId ?? (SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1");
-        Unit[] units = FindObjectsByType<Unit>();
-        foreach (var u in units)
-        {
-            if (u != null && u.teamId == targetTeam && !(u is WorkerUnit))
-            {
-                u.armor += 2;
-            }
-        }
-        OnResourcesChanged?.Invoke();
-        Debug.Log($"[PlayerEconomy] 🛡️ Researched Scale Armor for {targetTeam}! Military +2 Armor.");
-        return true;
-    }
-
-    public bool ResearchBallistics(string teamId = null)
-    {
-        TeamEconomyData eco = GetEconomy(teamId);
-        ResourceCost cost = new ResourceCost(0, 150, 100);
-        if (eco.hasBallistics || !DeductResources(cost, 0, teamId)) return false;
-
-        eco.hasBallistics = true;
-        string targetTeam = teamId ?? (SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1");
-        Unit[] units = FindObjectsByType<Unit>();
-        foreach (var u in units)
-        {
-            if (u != null && u.teamId == targetTeam && (u.unitType == UnitType.Archer || u.unitType == UnitType.NumericAdept))
-            {
-                u.attackRange += 1.5f;
-            }
-        }
-        OnResourcesChanged?.Invoke();
-        Debug.Log($"[PlayerEconomy] 🎯 Researched Ballistics for {targetTeam}! Ranged units +1.5m Range.");
-        return true;
-    }
-
-    public void ApplyTechnologiesToUnit(Unit u)
-    {
-        if (u == null) return;
-        TeamEconomyData eco = GetEconomy(u.teamId);
-        if (eco == null) return;
-
-        if (u is WorkerUnit w)
-        {
-            if (eco.hasWheelbarrow)
-            {
-                w.moveSpeed *= 1.2f;
-                w.carryCapacity = 15;
-            }
-        }
-        else
-        {
-            if (eco.hasForging) u.attackDamage += 2;
-            if (eco.hasScaleArmor) u.armor += 2;
-            if (eco.hasBallistics && (u.unitType == UnitType.Archer || u.unitType == UnitType.NumericAdept))
-            {
-                u.attackRange += 1.5f;
-            }
-        }
     }
 
     public void ReleasePopulation(int popCost, string teamId = null)
@@ -277,5 +146,132 @@ public class PlayerEconomy : MonoBehaviour
         TeamEconomyData eco = GetEconomy(teamId);
         eco.currentPopulation = Mathf.Max(0, eco.currentPopulation - popCost);
         OnResourcesChanged?.Invoke();
+    }
+
+    // ── Ages & technologies (technologies.json) ───────────────────────────
+
+    /// <summary>
+    /// Checks every rule for researching an age or technology: known id, not yet researched,
+    /// age gate, owned prerequisite buildings / researched prerequisite techs, and cost.
+    /// </summary>
+    public bool CanResearch(string techIdOrAlias, string teamId, out string reason)
+    {
+        var tech = GameData.FindTechnology(techIdOrAlias);
+        if (tech == null) { reason = $"Unknown technology '{techIdOrAlias}'"; return false; }
+
+        TeamEconomyData eco = GetEconomy(teamId);
+        if (eco.HasResearched(tech.key) || (tech.IsAge && eco.currentAge >= tech.age))
+        {
+            reason = $"{tech.name} is already researched";
+            return false;
+        }
+
+        if (tech.IsAge ? eco.currentAge != tech.age - 1 : eco.currentAge < tech.age)
+        {
+            reason = tech.IsAge ? $"{tech.name} requires Age {tech.age - 1}" : $"{tech.name} requires Age {tech.age}";
+            return false;
+        }
+
+        if (tech.prerequisites != null)
+        {
+            foreach (string p in tech.prerequisites)
+            {
+                bool met = Enum.TryParse(p, out BuildingType bt) ? TeamHasBuilding(teamId, bt) : eco.HasResearched(p);
+                if (!met) { reason = $"{tech.name} requires {p}"; return false; }
+            }
+        }
+
+        if (!CanAfford(tech.cost, 0, teamId))
+        {
+            reason = $"{tech.name} needs {GameData.FormatCost(tech.cost)}";
+            return false;
+        }
+
+        reason = null;
+        return true;
+    }
+
+    /// <summary>Validates, pays for and applies an age or technology. Returns false (no change) if any rule fails.</summary>
+    public bool Research(string techIdOrAlias, string teamId)
+    {
+        teamId = GetTeamOrLocal(teamId);
+        if (!CanResearch(techIdOrAlias, teamId, out string reason))
+        {
+            Debug.LogWarning($"[PlayerEconomy] Research '{techIdOrAlias}' rejected for {teamId}: {reason}");
+            return false;
+        }
+
+        var tech = GameData.FindTechnology(techIdOrAlias);
+        DeductResources(tech.cost, 0, teamId);
+        CompleteResearch(tech, teamId);
+        return true;
+    }
+
+    /// <summary>Marks a technology researched and applies its effects without cost checks (research completion, cheats).</summary>
+    public void CompleteResearch(GameData.TechDef tech, string teamId)
+    {
+        TeamEconomyData eco = GetEconomy(teamId);
+        if (eco.HasResearched(tech.key)) return;
+        eco.researched.Add(tech.key);
+
+        if (tech.IsAge)
+        {
+            eco.currentAge = Mathf.Max(eco.currentAge, tech.age);
+            eco.maxPopulation = Mathf.Max(eco.maxPopulation, tech.populationCap);
+        }
+
+        // Units that already ran Start() get the effect now; units spawned later get it from ApplyResearchedTechnologies.
+        if (tech.effects != null)
+        {
+            foreach (var u in FogOfWarManager.RegisteredUnits)
+            {
+                if (u == null || u.IsDead || u.teamId != teamId) continue;
+                foreach (var e in tech.effects) u.ApplyTechEffect(e);
+            }
+        }
+
+        OnResourcesChanged?.Invoke();
+        Debug.Log($"[PlayerEconomy] Researched {tech.name} for {teamId}. Age {eco.currentAge}, pop cap {eco.maxPopulation}.");
+    }
+
+    /// <summary>Applies every researched technology effect to a freshly initialised unit.</summary>
+    public void ApplyResearchedTechnologies(Unit u)
+    {
+        if (u == null) return;
+        foreach (string key in GetEconomy(u.teamId).researched)
+        {
+            var tech = GameData.FindTechnology(key);
+            if (tech?.effects == null) continue;
+            foreach (var e in tech.effects) u.ApplyTechEffect(e);
+        }
+    }
+
+    /// <summary>Product of every researched "Economy" multiplier for a stat (e.g. essenceRate).</summary>
+    public float GetEconomyMultiplier(string teamId, string stat)
+    {
+        float m = 1f;
+        foreach (string key in GetEconomy(teamId).researched)
+        {
+            var tech = GameData.FindTechnology(key);
+            if (tech?.effects == null) continue;
+            foreach (var e in tech.effects)
+                if (e.target == "Economy" && e.stat == stat) m *= e.multiply;
+        }
+        return m;
+    }
+
+    public static bool TeamHasBuilding(string teamId, BuildingType type)
+    {
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b != null && !b.IsDestroyed && b.teamId == teamId && b.buildingType == type) return true;
+        }
+        return false;
+    }
+
+    private static string GetTeamOrLocal(string teamId)
+    {
+        if (!string.IsNullOrEmpty(teamId)) return teamId;
+        return (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
     }
 }

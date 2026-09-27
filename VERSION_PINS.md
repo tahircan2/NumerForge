@@ -9,8 +9,8 @@
 | Tool | Target | Verified (fill in) |
 |------|--------|--------------------|
 | Unity | 6000.6.0f1 (Unity 6) | ✅ 6000.6.0f1 confirmed |
-| Photon Fusion / Netcode | 2.x (Host Mode architecture) | ✅ RTSNetworkManager Socket & HTTP Bridge |
-| Photon SDK install method | Package Manager / Custom Transport | ✅ Socket / Bridge integrated |
+| Photon Fusion / Netcode | 2.x (Host Mode architecture) | ⏸ Not installed; F7 decision pending |
+| Photon SDK install method | Package Manager | ⏸ Not verified |
 
 ## Python Backend
 
@@ -45,4 +45,5 @@
 - The design doc mentions specific version numbers in Sections 95, 114, 120.
   Those are aspirational targets. **Always run `pip show <pkg>` and `unity --version`
   after installation to confirm and update this table.**
-- Photon App ID is stored in `.env` (never in Git).
+- Photon App ID is required only if the deferred F7 decision adopts Fusion; it
+  must never be committed.

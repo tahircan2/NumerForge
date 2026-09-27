@@ -12,7 +12,16 @@ using UnityEngine.Networking;
 /// </summary>
 public class ClientNetworkSync : MonoBehaviour
 {
-    public static ClientNetworkSync Instance { get; private set; }
+    private static ClientNetworkSync instance;
+    public static ClientNetworkSync Instance
+    {
+        get
+        {
+            if (instance == null) instance = FindAnyObjectByType<ClientNetworkSync>();
+            return instance;
+        }
+        private set => instance = value;
+    }
 
     [Header("Sync Configuration")]
     public float pollInterval = 0.1f; // 10Hz snapshot polling
@@ -22,8 +31,10 @@ public class ClientNetworkSync : MonoBehaviour
 
     private float lastPollTime = 0f;
     private float lastLobbyPollTime = 0f;
+    private float lastJoinAttemptTime = 0f;
     private bool isPolling = false;
     private bool isLobbyPolling = false;
+    private bool isJoining = false;
 
     // Cache of target positions, rotations and states for per-frame 60fps smooth movement interpolation
     private readonly Dictionary<string, Vector3> targetPositions = new Dictionary<string, Vector3>();
@@ -50,12 +61,12 @@ public class ClientNetworkSync : MonoBehaviour
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
         DontDestroyOnLoad(gameObject);
     }
 
@@ -77,6 +88,13 @@ public class ClientNetworkSync : MonoBehaviour
 
         if (!isInGame)
         {
+            // Auto-retry Join every 1.5 seconds until successfully connected to Host
+            if (!isConnectedToHost && Time.time - lastJoinAttemptTime >= 1.5f && !isJoining)
+            {
+                lastJoinAttemptTime = Time.time;
+                SendJoinRequest();
+            }
+
             // Poll lobby status from host at 3Hz
             if (Time.time - lastLobbyPollTime >= 0.33f && !isLobbyPolling)
             {
@@ -104,6 +122,9 @@ public class ClientNetworkSync : MonoBehaviour
 
     private IEnumerator SendJoinRequestCoroutine()
     {
+        if (isJoining) yield break;
+        isJoining = true;
+
         string pId = (RTSNetworkManager.Instance != null && !string.IsNullOrEmpty(RTSNetworkManager.Instance.localPlayerId))
             ? RTSNetworkManager.Instance.localPlayerId
             : "Player2";
@@ -111,7 +132,7 @@ public class ClientNetworkSync : MonoBehaviour
 
         using (UnityWebRequest www = UnityWebRequest.Get(url))
         {
-            www.timeout = 3;
+            www.timeout = 2;
             yield return www.SendWebRequest();
 
             if (www.result == UnityWebRequest.Result.Success)
@@ -122,14 +143,15 @@ public class ClientNetworkSync : MonoBehaviour
                 if (RTSNetworkManager.Instance != null)
                 {
                     RTSNetworkManager.Instance.isClientConnected = true;
+                    RTSNetworkManager.Instance.NotifyLobbyStateChanged();
                 }
             }
             else
             {
                 isConnectedToHost = false;
-                Debug.LogWarning($"[ClientNetworkSync] ⚠️ Join request to {url} failed: {www.error}");
             }
         }
+        isJoining = false;
     }
 
     public void SendReadyStatus(bool isReady)
@@ -152,6 +174,11 @@ public class ClientNetworkSync : MonoBehaviour
             if (www.result == UnityWebRequest.Result.Success)
             {
                 Debug.Log($"[ClientNetworkSync] Sent Ready={isReady} to Host.");
+                if (RTSNetworkManager.Instance != null)
+                {
+                    RTSNetworkManager.Instance.isClientReady = isReady;
+                    RTSNetworkManager.Instance.NotifyLobbyStateChanged();
+                }
             }
         }
     }
@@ -179,7 +206,23 @@ public class ClientNetworkSync : MonoBehaviour
                     var status = JsonUtility.FromJson<LobbyStatusDto>(json);
                     if (status != null && RTSNetworkManager.Instance != null)
                     {
+                        // If host is listening but does not have client recorded as joined, re-register join automatically
+                        if (!status.client_connected && Time.time - lastJoinAttemptTime >= 1.5f && !isJoining)
+                        {
+                            lastJoinAttemptTime = Time.time;
+                            SendJoinRequest();
+                        }
+
                         RTSNetworkManager.Instance.UpdateLobbyStatusFromHost(status.host_ready, status.client_ready, status.client_connected, status.countdown, status.match_started);
+
+                        if (!string.IsNullOrEmpty(status.map_preset) && Enum.TryParse(status.map_preset, out MapPresetId pId))
+                        {
+                            LobbyNetworkUI.SelectedPresetId = pId;
+                        }
+                        if (status.seed > 0)
+                        {
+                            LobbyNetworkUI.SelectedSeed = status.seed;
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -205,6 +248,8 @@ public class ClientNetworkSync : MonoBehaviour
         public bool client_ready;
         public bool match_started;
         public float countdown;
+        public string map_preset;
+        public uint seed;
     }
 #pragma warning restore 0649
 
@@ -261,7 +306,8 @@ public class ClientNetworkSync : MonoBehaviour
                 }
             }
 
-            if (targetStates.TryGetValue(key, out string stateStr))
+            bool isRemoteUnit = (u.teamId != localId);
+            if (isRemoteUnit && targetStates.TryGetValue(key, out string stateStr))
             {
                 if (Enum.TryParse<UnitState>(stateStr, true, out var parsedState))
                 {
@@ -326,10 +372,12 @@ public class ClientNetworkSync : MonoBehaviour
 
                     if (snap.technologies != null && snap.technologies.researched != null)
                     {
-                        eco.hasForging = snap.technologies.researched.Contains("Forging");
-                        eco.hasScaleArmor = snap.technologies.researched.Contains("ScaleArmor");
-                        eco.hasBallistics = snap.technologies.researched.Contains("Ballistics");
-                        eco.hasWheelbarrow = snap.technologies.researched.Contains("Wheelbarrow");
+                        // Apply newly researched host technologies locally so our own units' stats match.
+                        foreach (string key in snap.technologies.researched)
+                        {
+                            var tech = GameData.FindTechnology(key);
+                            if (tech != null) PlayerEconomy.Instance.CompleteResearch(tech, "Player2");
+                        }
                     }
 
                     PlayerEconomy.Instance.NotifyResourcesChanged();
@@ -420,12 +468,21 @@ public class ClientNetworkSync : MonoBehaviour
             if (snap.buildings != null)
             {
                 Building[] allBuildings = FindObjectsByType<Building>();
+                HashSet<string> activeHostBuildingNames = new HashSet<string>();
+
                 foreach (var bDto in snap.buildings)
                 {
+                    if (!bDto.is_destroyed && bDto.hp > 0)
+                    {
+                        activeHostBuildingNames.Add(bDto.building_name);
+                    }
+
                     Building found = null;
+                    Vector3 dtoPos = new Vector3(bDto.pos_x, bDto.pos_y, bDto.pos_z);
+
                     foreach (var b in allBuildings)
                     {
-                        if (b != null && (b.name == bDto.building_name || b.buildingType.ToString() == bDto.building_name))
+                        if (b != null && (b.buildingId == bDto.building_name || b.name == bDto.building_name || (bDto.pos_x != 0 && Vector3.Distance(b.transform.position, dtoPos) < 0.8f)))
                         {
                             found = b;
                             break;
@@ -443,7 +500,32 @@ public class ClientNetworkSync : MonoBehaviour
                     }
                     else if (!bDto.is_destroyed && bDto.hp > 0 && bDto.pos_x != 0)
                     {
-                        SpawnClientReplicatedBuilding(bDto.building_name, bDto.building_type, bDto.team_id, new Vector3(bDto.pos_x, bDto.pos_y, bDto.pos_z), bDto.hp, bDto.max_hp);
+                        SpawnClientReplicatedBuilding(bDto.building_name, bDto.building_type, bDto.team_id, dtoPos, bDto.hp, bDto.max_hp);
+                    }
+                }
+
+                // Destroy any client ghost building missing from active host buildings
+                foreach (var cb in allBuildings)
+                {
+                    if (cb == null || cb.IsDestroyed) continue;
+                    string bKey = !string.IsNullOrEmpty(cb.buildingId) ? cb.buildingId : cb.name;
+                    if (!activeHostBuildingNames.Contains(bKey) && !activeHostBuildingNames.Contains(cb.name))
+                    {
+                        bool matchesPos = false;
+                        foreach (var bDto in snap.buildings)
+                        {
+                            if (!bDto.is_destroyed && Vector3.Distance(cb.transform.position, new Vector3(bDto.pos_x, bDto.pos_y, bDto.pos_z)) < 0.8f)
+                            {
+                                matchesPos = true;
+                                break;
+                            }
+                        }
+
+                        if (!matchesPos)
+                        {
+                            Debug.Log($"[ClientNetworkSync] 💥 Destroying client ghost building '{cb.name}' missing from host snapshot.");
+                            cb.TakeDamage(99999);
+                        }
                     }
                 }
             }
@@ -498,40 +580,23 @@ public class ClientNetworkSync : MonoBehaviour
         else if (hp > 0 && hostPos != Vector3.zero)
         {
             // Spawn unit on client if it was trained on host
-            SpawnClientReplicatedUnit(unitId, unitTypeStr, hostPos, rotY, stateStr, teamId, hp, maxHp);
+            SpawnClientReplicatedUnit(unitId, unitTypeStr, hostPos, rotY, stateStr, teamId); // HP arrives with the next snapshot
         }
     }
 
-    private void SpawnClientReplicatedUnit(string unitId, string unitTypeStr, Vector3 pos, float rotY, string stateStr, string teamId, int hp, int maxHp)
+    private void SpawnClientReplicatedUnit(string unitId, string unitTypeStr, Vector3 pos, float rotY, string stateStr, string teamId)
     {
-        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        obj.name = unitId;
-        obj.transform.position = pos;
-        obj.transform.rotation = Quaternion.Euler(0, rotY, 0);
-
-        Color teamCol = (teamId == "Player1") ? new Color(0.15f, 0.5f, 0.95f) : new Color(0.9f, 0.2f, 0.2f);
-        Renderer r = obj.GetComponent<Renderer>();
-        if (r != null) r.material.color = teamCol;
-
         Enum.TryParse<UnitType>(unitTypeStr, out var uType);
 
-        Unit unit = (uType == UnitType.Worker) ? obj.AddComponent<WorkerUnit>() : obj.AddComponent<Unit>();
+        Unit unit = Unit.Create(uType, teamId, pos);
+        unit.name = unitId;
         unit.unitId = unitId;
-        unit.teamId = teamId;
-        unit.unitType = uType;
-        unit.maxHealth = maxHp;
-        unit.currentHealth = hp;
+        unit.transform.rotation = Quaternion.Euler(0, rotY, 0);
 
-        obj.AddComponent<NetworkedUnit>();
         targetPositions[unitId] = pos;
         targetRotations[unitId] = rotY;
         targetStates[unitId] = stateStr;
         clientSpawnedTimes[unitId] = Time.time;
-
-        if (WorldDecorator.Instance != null)
-        {
-            WorldDecorator.Instance.DecorateUnit(unit);
-        }
 
         Debug.Log($"[ClientNetworkSync] Spawned replicated unit '{unitId}' ({teamId}) at {pos}");
     }
@@ -571,6 +636,9 @@ public class ClientNetworkSync : MonoBehaviour
         {
             WorldDecorator.Instance.DecorateBuilding(building);
         }
+
+        // P0-3 & Kök Neden #3: Stamp obstacle footprint on client A* grid
+        GridManager.Instance?.StampBuildingObstacle(building);
 
         Debug.Log($"[ClientNetworkSync] Spawned replicated building '{buildingName}' ({bType}, {teamId}) at {pos}");
     }

@@ -273,50 +273,27 @@ def get_weather_forecast(session_id: str) -> dict:
 
 # ── Tool 6: estimate_plan_cost ────────────────────────────────────────────
 
-# Balance data from Section 8.1-8.2 — single source of truth
-_UNIT_COSTS = {
-    "Worker":       {"food": 50,  "wood": 0,   "gold": 0,   "pop": 1},
-    "Spearman":     {"food": 60,  "wood": 0,   "gold": 20,  "pop": 1},
-    "Archer":       {"food": 40,  "wood": 0,   "gold": 40,  "pop": 1},
-    "Cavalry":      {"food": 70,  "wood": 0,   "gold": 50,  "pop": 2},
-    "Siege":        {"food": 60,  "wood": 100, "gold": 80,  "pop": 3},
-    "NumericAdept": {"food": 50,  "wood": 0,   "gold": 60,  "pop": 2},
-}
-_BUILDING_COSTS = {
-    "Barracks":      {"food": 0, "wood": 150, "gold": 0},
-    "ArcheryRange":  {"food": 0, "wood": 150, "gold": 0},
-    "Observatory":   {"food": 0, "wood": 120, "gold": 60},
-    "Academy":       {"food": 0, "wood": 150, "gold": 50},
-    "Stable":        {"food": 0, "wood": 180, "gold": 60},
-    "SiegeWorkshop": {"food": 0, "wood": 220, "gold": 100},
-}
+# Balance data loaded from ai/rag/knowledge/*.json — the same files Unity's GameData reads (AGENTS.md §1).
+_KNOWLEDGE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "rag", "knowledge")
 
-_TECH_COSTS = {
-    "Age_II":           {"food": 200, "wood": 0,   "gold": 100},
-    "Age2":             {"food": 200, "wood": 0,   "gold": 100},
-    "tech_age_2":       {"food": 200, "wood": 0,   "gold": 100},
-    "Age_III":          {"food": 500, "wood": 0,   "gold": 300},
-    "Age3":             {"food": 500, "wood": 0,   "gold": 300},
-    "tech_age_3":       {"food": 500, "wood": 0,   "gold": 300},
-    "Forging":          {"food": 100, "wood": 0,   "gold": 50},
-    "tech_forging":     {"food": 100, "wood": 0,   "gold": 50},
-    "ScaleArmor":       {"food": 100, "wood": 0,   "gold": 75},
-    "tech_scale_armor": {"food": 100, "wood": 0,   "gold": 75},
-    "Ballistics":       {"food": 0,   "wood": 150, "gold": 100},
-    "tech_ballistics":  {"food": 0,   "wood": 150, "gold": 100},
-    "Wheelbarrow":      {"food": 75,  "wood": 50,  "gold": 0},
-    "tech_wheelbarrow": {"food": 75,  "wood": 50,  "gold": 0},
-}
 
-_OPERATION_ESSENCE_COSTS = {
-    "ADD": 10,
-    "SUBTRACT": 15,
-    "MULTIPLY": 25,
-    "DIVIDE": 20,
-    "POWER": 30,
-    "DERIVATIVE": 40,
-    "MEASURE": 5,
-}
+def _load_knowledge(name: str):
+    with open(os.path.join(_KNOWLEDGE_DIR, name + ".json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _normalize(s: str) -> str:
+    return "".join(ch.lower() for ch in (s or "") if ch.isalnum())
+
+
+_UNIT_COSTS = {u["name"]: dict(u["cost"], pop=u["populationCost"]) for u in _load_knowledge("units")}
+_BUILDING_COSTS = {b["name"]: b["cost"] for b in _load_knowledge("buildings") if not b.get("isStartingBuilding")}
+# Technologies are matched by key, id, display name or alias (case/separator-insensitive), like GameData.FindTechnology.
+_TECH_COSTS = {}
+for _t in _load_knowledge("technologies"):
+    for _name in [_t["key"], _t["id"], _t["name"]] + _t.get("aliases", []):
+        _TECH_COSTS[_normalize(_name)] = _t["cost"]
+_OPERATION_ESSENCE_COSTS = {o["name"]: o["essenceCost"] for o in _load_knowledge("operations")}
 
 
 def estimate_plan_cost(session_id: str, actions: list) -> dict:
@@ -359,10 +336,10 @@ def estimate_plan_cost(session_id: str, actions: list) -> dict:
                 total["gold"] += costs["gold"]
             elif atype == "RESEARCH":
                 tid = action.get("technology_id") or action.get("tech_id") or ""
-                if tid not in _TECH_COSTS:
+                if _normalize(tid) not in _TECH_COSTS:
                     errors.append(f"Unknown technology_id: {tid}")
                     continue
-                costs = _TECH_COSTS[tid]
+                costs = _TECH_COSTS[_normalize(tid)]
                 total["food"] += costs["food"]
                 total["wood"] += costs["wood"]
                 total["gold"] += costs["gold"]

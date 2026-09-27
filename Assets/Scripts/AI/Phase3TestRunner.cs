@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -13,12 +14,17 @@ using UnityEngine;
 /// </summary>
 public class Phase3TestRunner : MonoBehaviour
 {
+    public bool runOnStart = false;
+
     private void Start()
     {
-        RunAllPhase3Tests();
+        if (runOnStart)
+        {
+            RunAllPhase3Tests();
+        }
     }
 
-    private void RunAllPhase3Tests()
+    public void RunAllPhase3Tests()
     {
         Debug.Log("===============================================");
         Debug.Log("🔒 FAZ 3 GÜVENLİK DOĞRULAMA TESTLERİ BAŞLIYOR");
@@ -211,3 +217,4 @@ public class Phase3TestRunner : MonoBehaviour
         return pass;
     }
 }
+#endif
