@@ -720,6 +720,11 @@ public class SelectionManager : MonoBehaviour
                     {
                         if (u is WorkerUnit worker)
                         {
+                            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                            {
+                                string myId = !string.IsNullOrEmpty(worker.unitId) ? worker.unitId : worker.name;
+                                NetworkedActionRequest.Instance.RequestGatherAuthoritative(playerTeam, myId, nearbyRes.name);
+                            }
                             worker.CommandGather(nearbyRes);
                         }
                     }
@@ -734,6 +739,11 @@ public class SelectionManager : MonoBehaviour
                     {
                         if (u is WorkerUnit worker)
                         {
+                            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                            {
+                                string myId = !string.IsNullOrEmpty(worker.unitId) ? worker.unitId : worker.name;
+                                NetworkedActionRequest.Instance.RequestHarvestObeliskAuthoritative(playerTeam, myId, nearbyObelisk.name);
+                            }
                             worker.CommandHarvestObelisk(nearbyObelisk);
                         }
                     }
