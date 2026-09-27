@@ -211,10 +211,10 @@ def get_technology_status(session_id: str) -> dict:
         live_data = _fetch_from_bridge(f"tech?player={player}")
         if live_data and isinstance(live_data, dict):
             result = {
-                "current_age": live_data.get("currentAge", 1),
-                "researched": live_data.get("completedTechnologies", []),
-                "unlocked_operations": live_data.get("unlockedOperations", ["ADD", "SUBTRACT", "MEASURE"]),
-                "population_cap": live_data.get("populationCap", 20),
+                "current_age": live_data.get("current_age", 1),
+                "researched": live_data.get("researched", []),
+                "unlocked_operations": live_data.get("unlocked_operations", unlocked_operations(live_data.get("current_age", 1))),
+                "population_cap": live_data.get("population_cap", 20),
                 "source": "live_unity_bridge"
             }
             _log(session_id, "get_technology_status", time.time() - start, "OK", 1)
@@ -223,7 +223,7 @@ def get_technology_status(session_id: str) -> dict:
         result = {
             "current_age": 1,
             "researched": [],
-            "unlocked_operations": ["ADD", "SUBTRACT", "MEASURE"],
+            "unlocked_operations": unlocked_operations(1),
             "population_cap": 20,
             "source": "fallback_offline"
         }
@@ -294,6 +294,11 @@ for _t in _load_knowledge("technologies"):
     for _name in [_t["key"], _t["id"], _t["name"]] + _t.get("aliases", []):
         _TECH_COSTS[_normalize(_name)] = _t["cost"]
 _OPERATION_ESSENCE_COSTS = {o["name"]: o["essenceCost"] for o in _load_knowledge("operations")}
+_OPERATION_AGES = {o["name"]: o["age"] for o in _load_knowledge("operations")}
+
+
+def unlocked_operations(age: int) -> list:
+    return [name for name, op_age in _OPERATION_AGES.items() if op_age <= age]
 
 
 def estimate_plan_cost(session_id: str, actions: list) -> dict:
