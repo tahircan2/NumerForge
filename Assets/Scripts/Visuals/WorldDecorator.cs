@@ -648,7 +648,18 @@ public class WorldDecorator : MonoBehaviour
         }
 
         GameObject prefab = ResolveBuildingPrefab(building);
-        SpawnVisual(building.transform, prefab, buildingScale);
+        GameObject visual = SpawnVisual(building.transform, prefab, buildingScale);
+
+        // Under VisualRoot so a redecorate replaces the flag instead of stacking a second one.
+        GameObject flagPrefab = Resources.Load<GameObject>(building.teamId == "Player2" ? "Art/Props/PF_PROP_Flag_Red" : "Art/Props/PF_PROP_Flag_Blue");
+        if (visual != null && flagPrefab != null)
+        {
+            float corner = Building.FootprintBounds(building.buildingType, Vector3.zero).extents.x * 0.8f;
+            GameObject flag = Instantiate(flagPrefab, visual.transform);
+            flag.transform.position = building.transform.position + building.transform.rotation * new Vector3(corner, 0f, -corner);
+            flag.transform.localScale = flagPrefab.transform.localScale;
+            foreach (var col in flag.GetComponentsInChildren<Collider>()) SafeDestroy(col);
+        }
     }
 
     public void RefreshAgeDressing(string teamId)

@@ -210,6 +210,8 @@ public static class AssetPipelineSetup
         BuildWrapperPrefabAutoFit("PF_BLD_Academy_Age2", "Assets/Art/Source/QuaterniusRTS/Temple_SecondAge_Level1.fbx", "M_Quaternius_Temple_Age2", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
         // Unit-sized; Building.DestroyBuilding scales it to the destroyed footprint.
         BuildWrapperPrefabAutoFit("PF_BLD_Rubble", "Assets/Art/Source/KayKit/Buildings/building_destroyed.fbx", "M_KayKit_Hexagons", BLD_PREFAB_DIR, RES_BLD_DIR, 1f);
+        BuildWrapperPrefabAutoFit("PF_PROP_Flag_Blue", "Assets/Art/Source/KayKit/Buildings/flag_blue.fbx", "M_KayKit_Hexagons", PROP_PREFAB_DIR, RES_PROP_DIR, 1.9f);
+        BuildWrapperPrefabAutoFit("PF_PROP_Flag_Red", "Assets/Art/Source/KayKit/Buildings/flag_red.fbx", "M_KayKit_Hexagons", PROP_PREFAB_DIR, RES_PROP_DIR, 1.9f);
 
         // F3 3.10: Stable has no dedicated horse/stable model in either pack (DECISIONS.md) — a
         // Highlands Hut (groom's quarters) ringed with a wood-fence paddock reads as a stable
