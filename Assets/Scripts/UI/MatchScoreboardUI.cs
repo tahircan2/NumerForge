@@ -44,7 +44,7 @@ public class MatchScoreboardUI : MonoBehaviour
     private void Update()
     {
         // Toggle scoreboard table with TAB key
-        if (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
+        if (Keyboard.current != null && !SelectionManager.IsTypingInField && Keyboard.current.tabKey.wasPressedThisFrame)
         {
             ToggleScoreboard();
         }

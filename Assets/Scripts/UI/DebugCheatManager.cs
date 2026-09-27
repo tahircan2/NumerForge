@@ -51,7 +51,7 @@ public class DebugCheatManager : MonoBehaviour
             return;
         }
 
-        if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame)
+        if (Keyboard.current != null && !SelectionManager.IsTypingInField && Keyboard.current.f1Key.wasPressedThisFrame)
         {
             isOpen = !isOpen;
         }
