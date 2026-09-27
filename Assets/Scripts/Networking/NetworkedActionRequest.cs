@@ -274,6 +274,11 @@ public class NetworkedActionRequest : MonoBehaviour
         {
             if (attacker.teamId != requestingPlayerId) return false;
             attacker.Attack(target);
+            if (attacker.attackTarget != target)
+            {
+                Debug.LogWarning($"[ActionRequest FAIL] Unit '{unitNetworkId}' cannot attack '{targetUnitNetworkId}' (hidden or invalid).");
+                return false;
+            }
             Debug.Log($"[ActionRequest PASS] Host ordered unit '{unitNetworkId}' to attack unit '{targetUnitNetworkId}'.");
             return true;
         }
