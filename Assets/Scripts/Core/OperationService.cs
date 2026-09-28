@@ -16,15 +16,19 @@ public static class OperationService
     }
 
     // ponytail: callers have no caster id, so the team's nearest Adept casts; the 5.5 panel passes its selected Adept; network caster_id is F7.
-    public static Unit NearestAdept(string teamId, Vector3 pos)
+    // With op: the nearest Adept that is in range and off cooldown, so one busy Adept never blocks a ready one.
+    public static Unit NearestAdept(string teamId, Vector3 pos, string op = null)
     {
+        var def = string.IsNullOrEmpty(op) ? null : GameData.GetOperation(op);
         Unit caster = null;
         float best = float.MaxValue;
+        bool bestReady = false;
         foreach (var u in Object.FindObjectsByType<Unit>())
         {
             if (u.teamId != teamId || u.unitType != UnitType.NumericAdept || u.IsDead) continue;
             float d = Vector3.Distance(u.transform.position, pos);
-            if (d < best) { best = d; caster = u; }
+            bool ready = def != null && d <= def.range && CooldownRemaining(u, def.name) <= 0f;
+            if ((ready && !bestReady) || (ready == bestReady && d < best)) { best = d; caster = u; bestReady = ready; }
         }
         return caster;
     }
@@ -39,6 +43,7 @@ public static class OperationService
         }
 
         PlayerEconomy.Instance.DeductEssence(def.essenceCost, caster.teamId);
+        PruneReadyAt();
         readyAt[(caster, def.name)] = Time.time + def.cooldown;
 
         int before = target.unitValue;
@@ -64,6 +69,17 @@ public static class OperationService
     {
         yield return new WaitForSeconds(seconds);
         if (target != null && !target.IsDead) target.ModifyValue(-gain);
+    }
+
+    private static readonly List<(Unit, string)> expiredKeys = new List<(Unit, string)>();
+
+    // Static across scene reloads (Return to Lobby): drop destroyed casters and elapsed cooldowns.
+    private static void PruneReadyAt()
+    {
+        expiredKeys.Clear();
+        foreach (var kv in readyAt)
+            if (kv.Key.Item1 == null || kv.Value <= Time.time) expiredKeys.Add(kv.Key);
+        foreach (var k in expiredKeys) readyAt.Remove(k);
     }
 
     private static string Check(Unit caster, string op, Unit target, int n, out GameData.OperationDef def)

@@ -211,12 +211,10 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         }
     }
 
-    private static readonly Plane GroundPlane = new Plane(Vector3.up, Vector3.zero);
-
-    private static Vector3 GroundPoint(Camera cam, float vx, float vy)
+    private static Vector3 GroundPoint(Camera cam, Plane ground, float vx, float vy)
     {
         Ray ray = cam.ViewportPointToRay(new Vector3(vx, vy, 0f));
-        return GroundPlane.Raycast(ray, out float enter) ? ray.GetPoint(enter) : ray.GetPoint(cam.farClipPlane);
+        return ground.Raycast(ray, out float enter) ? ray.GetPoint(enter) : ray.GetPoint(cam.farClipPlane);
     }
 
     private void UpdateCameraViewportBox()
@@ -224,10 +222,13 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         if (cameraViewportBox == null || Camera.main == null || miniMapRect == null || worldSize <= 0f) return;
 
         Camera cam = Camera.main;
+        // Intersect at the terrain height under the view centre, not y = 0, so the box does not drift on hills.
+        Vector3 look = GroundPoint(cam, new Plane(Vector3.up, Vector3.zero), 0.5f, 0.5f);
+        var ground = new Plane(Vector3.up, new Vector3(0f, MapVisualBuilder.GetTerrainHeightAtWorld(look), 0f));
         float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
         for (int i = 0; i < 4; i++)
         {
-            Vector3 p = GroundPoint(cam, i & 1, i >> 1);
+            Vector3 p = GroundPoint(cam, ground, i & 1, i >> 1);
             minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
             minZ = Mathf.Min(minZ, p.z); maxZ = Mathf.Max(maxZ, p.z);
         }
@@ -265,7 +266,7 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
             float worldZ = (normY - 0.5f) * worldSize;
 
             Vector3 currentCam = Camera.main.transform.position;
-            float zOffset = currentCam.z - GroundPoint(Camera.main, 0.5f, 0.5f).z;
+            float zOffset = currentCam.z - GroundPoint(Camera.main, new Plane(Vector3.up, Vector3.zero), 0.5f, 0.5f).z;
             var rtsCam = FindAnyObjectByType<RTSCameraController>();
             float minX = rtsCam != null ? rtsCam.minBounds.x : -worldSize * 0.5f;
             float maxX = rtsCam != null ? rtsCam.maxBounds.x : worldSize * 0.5f;

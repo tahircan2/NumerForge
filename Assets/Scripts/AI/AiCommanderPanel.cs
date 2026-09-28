@@ -804,7 +804,7 @@ public class AiCommanderPanel : MonoBehaviour
                     }
                     else
                     {
-                        Unit caster = OperationService.NearestAdept(_currentPlayerId, targetUnit.transform.position);
+                        Unit caster = OperationService.NearestAdept(_currentPlayerId, targetUnit.transform.position, op);
                         if (!OperationService.TryCast(caster, op, targetUnit, action.operationValue, out string castReason))
                         {
                             Debug.LogWarning($"[AiCommander Execute FAIL] {op}: {castReason}");

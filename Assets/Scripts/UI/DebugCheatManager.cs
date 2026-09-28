@@ -511,7 +511,7 @@ public class DebugCheatManager : MonoBehaviour
         foreach (var t in targets)
         {
             if (t == null) continue;
-            var caster = OperationService.NearestAdept(selectedEconomyTeam, t.transform.position);
+            var caster = OperationService.NearestAdept(selectedEconomyTeam, t.transform.position, op);
             last = OperationService.TryCast(caster, op, t, n, out string reason) ? $"Value {t.unitValue}" : reason;
         }
         SetStatus($"Cast {op}: {last}");

@@ -7,6 +7,7 @@
   "carryCapacity": { "food": 10, "wood": 10, "gold": 8 },
   "gatherIntervalSeconds": 1.0,
   "gatherAmountPerTick": 2,
+  "resourceRetargetRadius": 15,
   "observatoryEssenceAmount": 2,
   "observatoryEssenceIntervalSeconds": 5,
   "essenceStorageCap": 200,
@@ -29,5 +30,5 @@
     "siegeVsBuildingMultiplier": 3.0,
     "siegeVsUnitMultiplier": 0.5
   },
-  "description": "Global gameplay constants: starting economy, gathering rates, Number Essence production (Observatory passive, Obelisk harvest) and cap, production queue limit, weather cycle (30 s weather + 5 s transition), Contested Center weather effects (Clear = all 1.0; gather multipliers scale gathering rate; rangedHitChance is per ranged attack), and combat formula coefficients. Damage = max(minDamage, round(baseDamage x counter x value x siege) - armor), value multiplier = valueBase + valueStep x Value."
+  "description": "Global gameplay constants: starting economy, gathering rates, auto-switch radius to the next same-type node when one is depleted (resourceRetargetRadius, metres), Number Essence production (Observatory passive, Obelisk harvest) and cap, production queue limit, weather cycle (30 s weather + 5 s transition), Contested Center weather effects (Clear = all 1.0; gather multipliers scale gathering rate; rangedHitChance is per ranged attack), and combat formula coefficients. Damage = max(minDamage, round(baseDamage x counter x value x siege) - armor), value multiplier = valueBase + valueStep x Value."
 }

@@ -135,6 +135,7 @@ public static class GameData
         public CarryCapacity carryCapacity;
         public float gatherIntervalSeconds;
         public int gatherAmountPerTick;
+        public float resourceRetargetRadius;
         public int observatoryEssenceAmount;
         public float observatoryEssenceIntervalSeconds;
         public int essenceStorageCap;

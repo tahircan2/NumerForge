@@ -461,7 +461,7 @@ public class NetworkedActionRequest : MonoBehaviour
         Unit target = FindUnitByIdOrName(targetUnitId);
         if (target == null) return false;
 
-        Unit caster = OperationService.NearestAdept(requestingPlayerId, target.transform.position);
+        Unit caster = OperationService.NearestAdept(requestingPlayerId, target.transform.position, operation);
         return OperationService.TryCast(caster, operation, target, opParam, out _);
     }
 
