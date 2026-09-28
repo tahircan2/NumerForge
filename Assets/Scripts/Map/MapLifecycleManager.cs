@@ -178,10 +178,16 @@ public class MapLifecycleManager : MonoBehaviour
             tc.transform.position = new Vector3(spawnPos.x, gy, spawnPos.z);
         }
 
+        // Beside the TC with a one-tile gap (footprints from buildings.json; the grid isn't baked yet, so no
+        // placement search). Sum and difference of the footprints share parity, so the Barracks lands on its
+        // own tile alignment. The old fixed (-4, 3) offset overlapped the 5-tile TC.
+        int tcFoot = GameData.GetBuilding(BuildingType.TownCenter).footprintTiles;
+        int bkFoot = GameData.GetBuilding(BuildingType.Barracks).footprintTiles;
+        Vector3 bkOffset = new Vector3((tcFoot + bkFoot) * 0.5f + 1f, 0f, (tcFoot - bkFoot) * 0.5f) * context.CellSize;
         var barracks = FindObjectsByType<Barracks>();
         foreach (var b in barracks)
         {
-            Vector3 spawnPos = (b.teamId == "Player1") ? p1Spawn.worldPosition + new Vector3(-4f, 0f, 3f) : p2Spawn.worldPosition + new Vector3(4f, 0f, -3f);
+            Vector3 spawnPos = (b.teamId == "Player1") ? p1Spawn.worldPosition - bkOffset : p2Spawn.worldPosition + bkOffset;
             float gy = MapVisualBuilder.GetTerrainHeightAtWorld(spawnPos);
             b.transform.position = new Vector3(spawnPos.x, gy, spawnPos.z);
         }

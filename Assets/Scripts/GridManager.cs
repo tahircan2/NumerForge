@@ -308,9 +308,9 @@ public class GridManager : MonoBehaviour
                 Vector3 nodePos = grid[x, y].worldPosition;
                 float dx = Mathf.Max(0, Mathf.Abs(nodePos.x - center.x) - halfExtents.x);
                 float dz = Mathf.Max(0, Mathf.Abs(nodePos.z - center.z) - halfExtents.z);
-                float distToBox = Mathf.Sqrt(dx * dx + dz * dz);
-
-                if (distToBox <= clearance)
+                // Square, not Euclidean: the diagonal corner tile (0.71 away) must be blocked too, or two
+                // validated buildings can touch corner to corner and their models visibly merge.
+                if (Mathf.Max(dx, dz) <= clearance)
                 {
                     grid[x, y].isWalkable = false;
                 }

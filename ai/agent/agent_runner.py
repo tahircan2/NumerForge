@@ -88,7 +88,7 @@ When a tactical defense, defense strategy, or unit execution is requested (e.g.,
 
 ### Strict Schema Requirements:
 - Root required fields: `summary` (string), `confidence` (float 0.0-1.0), `snapshot_version` (integer), `actions` (array).
-- In each action object: `action_type` (required), `reason` (required).
+- EVERY action object, of every action_type (MOVE_GROUP, BUILD, RESEARCH, CAST_OPERATION too), needs `action_type` and a non-empty `reason` string; a plan with any action missing `reason` is discarded.
 - Allowed action_type: "TRAIN_UNIT" | "BUILD" | "MOVE_GROUP" | "RESEARCH" | "CAST_OPERATION".
 - For TRAIN_UNIT: `unit_type` (must be exact casing: "Worker" | "Spearman" | "Archer" | "Cavalry" | "Siege" | "NumericAdept"), and `count` (integer 1-20).
 - For BUILD: `building_type` ("TownCenter" | "Barracks" | "ArcheryRange" | "Stable" | "SiegeWorkshop" | "Observatory" | "Academy"), and `target_tile` ({"x": int, "y": int}) — a map grid tile (0-based column/row from the south-west map corner, e.g. 0..111 on a 112×112 map), never world coordinates; it must lie inside your own build region. Call `get_build_sites` and use one of the tiles it returns for that building_type; never invent a tile.

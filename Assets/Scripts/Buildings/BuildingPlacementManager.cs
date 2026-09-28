@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.EventSystems;
@@ -273,6 +274,19 @@ public class BuildingPlacementManager : MonoBehaviour
         }
         // Same world centre the executor builds at (AiCommanderPanel → CommandBuildBuilding snaps it too).
         return IsPlacementLocationValid(type, CoordinateUtility.GridToWorld(tile, mapW, mapH, cellSize), teamId, out reason);
+    }
+
+    /// <summary>Valid placement tiles in square rings around <paramref name="origin"/>, nearest ring first.</summary>
+    public static IEnumerable<Vector2Int> ValidTilesAround(BuildingType type, string teamId, Vector2Int origin, int maxRadius)
+    {
+        for (int r = 1; r <= maxRadius; r++)
+            for (int dx = -r; dx <= r; dx++)
+                for (int dy = -r; dy <= r; dy++)
+                {
+                    if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != r) continue; // ring perimeter only
+                    var tile = new Vector2Int(origin.x + dx, origin.y + dy);
+                    if (IsPlacementLocationValid(type, tile, teamId, out _)) yield return tile;
+                }
     }
 
     /// <summary>

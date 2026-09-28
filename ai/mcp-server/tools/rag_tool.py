@@ -11,6 +11,13 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
+# Import before the MCP stdio loop starts: on Windows an import inside a tool call waited ~40 s behind the
+# server's pending stdin read, so the agent timed out on every RAG question.
+try:
+    import chromadb
+except ImportError:
+    chromadb = None
+
 INDEX_DIR = Path(__file__).resolve().parent.parent.parent / "rag" / "index"
 
 
@@ -45,7 +52,8 @@ def search_game_knowledge(query: str, top_k: int = 3) -> list:
     top_k = max(1, min(top_k, 10))  # Clamp to [1, 10]
 
     try:
-        import chromadb
+        if chromadb is None:
+            raise ImportError("chromadb not installed")
         client = chromadb.PersistentClient(path=str(INDEX_DIR))
         collection = client.get_collection("iki_masa_knowledge")
 
