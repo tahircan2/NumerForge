@@ -379,10 +379,9 @@ public class GameActionValidator : MonoBehaviour
 
         if (action.TryGetValue("target_tile", out object tileObj) && tileObj != null)
         {
-            if (TryParseTile(tileObj, out targetTile))
-            {
-                hasTarget = true;
-            }
+            if (!TryParseTile(tileObj, out targetTile))
+                return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Invalid target_tile format: '{tileObj}'");
+            hasTarget = true;
         }
         else if (action.TryGetValue("target_zone", out object zoneObj) && zoneObj != null)
         {
@@ -392,20 +391,20 @@ public class GameActionValidator : MonoBehaviour
             hasTarget = true;
         }
 
-        if (hasTarget)
+        if (!hasTarget)
+            return ValidationResult.Fail(RejectionReason.TargetNotFound, "MOVE_GROUP needs target_zone or target_tile");
+
+        int mapW = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX : 112;
+        int mapH = (GridManager.Instance != null) ? GridManager.Instance.gridSizeY : 112;
+
+        if (!CoordinateUtility.IsInBounds(targetTile, mapW, mapH))
+            return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Destination ({targetTile.x}, {targetTile.y}) is out of map bounds");
+
+        if (GridManager.Instance != null)
         {
-            int mapW = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX : 112;
-            int mapH = (GridManager.Instance != null) ? GridManager.Instance.gridSizeY : 112;
-
-            if (!CoordinateUtility.IsInBounds(targetTile, mapW, mapH))
-                return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Destination ({targetTile.x}, {targetTile.y}) is out of map bounds");
-
-            if (GridManager.Instance != null)
-            {
-                Node destNode = GridManager.Instance.GetNode(targetTile.x, targetTile.y);
-                if (destNode != null && !destNode.isWalkable && destNode.terrainType == TerrainType.Water)
-                    return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Destination ({targetTile.x}, {targetTile.y}) is impassable water");
-            }
+            Node destNode = GridManager.Instance.GetNode(targetTile.x, targetTile.y);
+            if (destNode != null && !destNode.isWalkable && destNode.terrainType == TerrainType.Water)
+                return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Destination ({targetTile.x}, {targetTile.y}) is impassable water");
         }
 
         return ValidationResult.Ok();

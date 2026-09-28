@@ -94,7 +94,7 @@ When a tactical defense, defense strategy, or unit execution is requested (e.g.,
 - Allowed action_type: "TRAIN_UNIT" | "BUILD" | "MOVE_GROUP" | "RESEARCH" | "CAST_OPERATION".
 - For TRAIN_UNIT: `unit_type` (must be exact casing: "Worker" | "Spearman" | "Archer" | "Cavalry" | "Siege" | "NumericAdept"), and `count` (integer 1-20).
 - For BUILD: `building_type` ("TownCenter" | "Barracks" | "ArcheryRange" | "Stable" | "SiegeWorkshop" | "Observatory" | "Academy"), and `target_tile` ({"x": int, "y": int}) — a map grid tile (0-based column/row from the south-west map corner, e.g. 0..111 on a 112×112 map), never world coordinates; it must lie inside your own build region. Call `get_build_sites` and use one of the tiles it returns for that building_type; never invent a tile.
-- For MOVE_GROUP: `unit_ids` (array of string IDs), and `target_zone` ("NorthGate" | "CentralForest" | "SouthMine" | "ContestCenter" | "PlayerABase" | "PlayerBBase").
+- For MOVE_GROUP: `unit_ids` (array of string IDs), and either `target_zone` ("SouthGate" | "NorthGate" | "CentralCenter" | "CentralWest" | "CentralEast" | "SouthForest" | "NorthForest" | "SouthMine" | "NorthMine") or a `target_tile` grid tile.
 - For RESEARCH: `technology_id` (string).
 - For CAST_OPERATION: `operation_type` ("ADD" | "SUBTRACT" | "MULTIPLY" | "DIVIDE" | "DERIVATIVE" | "POWER" | "MEASURE"), `target_unit_id` (string), and `operation_value` (integer for ADD, SUBTRACT, MULTIPLY, DIVIDE, POWER).
 
