@@ -125,15 +125,22 @@ def get_player_resources(session_id: str) -> dict:
 # ── Tool 2: get_army_status ───────────────────────────────────────────────
 
 def get_army_status(session_id: str) -> dict:
-    """Returns own unit counts by type. Full data (own army)."""
+    """Returns own unit counts by type and own units (stable `unit_id` for CAST_OPERATION targets)."""
     start = time.time()
     try:
         player = resolve_player(session_id)
         live_data = _fetch_from_bridge(f"army?player_id={player}")
-        # Bridge /army serves LiveArmyCountsDto: {worker, spearman, archer, cavalry, siege, numeric_adept}.
+        # Bridge /army serves LiveArmyDto: counts {worker, spearman, ...} + units [LiveUnitDto] (own, alive).
         if live_data and isinstance(live_data, dict) and "spearman" in live_data:
             keys = ("spearman", "archer", "cavalry", "siege", "numeric_adept", "worker")
             counts = {k: int(live_data.get(k, 0)) for k in keys}
+            counts["units"] = [{
+                "unit_id": u.get("unit_id", ""),
+                "unit_type": u.get("unit_type", ""),
+                "health": u.get("hp", 0),
+                "max_health": u.get("max_hp", 0),
+                "tile": {"x": u.get("grid_x", 0), "y": u.get("grid_y", 0)},
+            } for u in live_data.get("units") or []]
             counts["source"] = "live_unity_bridge"
             _log(session_id, "get_army_status", time.time() - start, "OK", sum(counts[k] for k in keys))
             return counts
@@ -146,6 +153,7 @@ def get_army_status(session_id: str) -> dict:
             "siege": 0,
             "numeric_adept": 0,
             "worker": 1,
+            "units": [],
             "source": "fallback_offline"
         }
         _log(session_id, "get_army_status", time.time() - start, "FALLBACK", 1)

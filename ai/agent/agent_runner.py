@@ -96,7 +96,7 @@ When a tactical defense, defense strategy, or unit execution is requested (e.g.,
 - For BUILD: `building_type` ("TownCenter" | "Barracks" | "ArcheryRange" | "Stable" | "SiegeWorkshop" | "Observatory" | "Academy"), and `target_tile` ({"x": int, "y": int}) — a map grid tile (0-based column/row from the south-west map corner, e.g. 0..111 on a 112×112 map), never world coordinates; it must lie inside your own build region. Call `get_build_sites` and use one of the tiles it returns for that building_type; never invent a tile.
 - For MOVE_GROUP: `unit_ids` (array of string IDs), and either `target_zone` ("SouthGate" | "NorthGate" | "CentralCenter" | "CentralWest" | "CentralEast" | "SouthForest" | "NorthForest" | "SouthMine" | "NorthMine") or a `target_tile` grid tile.
 - For RESEARCH: `technology_id` (string).
-- For CAST_OPERATION: `operation_type` ("ADD" | "SUBTRACT" | "MULTIPLY" | "DIVIDE" | "DERIVATIVE" | "POWER" | "MEASURE"), `target_unit_id` (string), and `operation_value` (integer for ADD, SUBTRACT, MULTIPLY, DIVIDE, POWER).
+- For CAST_OPERATION: `operation_type` ("ADD" | "SUBTRACT" | "MULTIPLY" | "DIVIDE" | "DERIVATIVE" | "POWER" | "MEASURE"), `target_unit_id` (string: a `unit_id` from `get_army_status` units for ADD/MULTIPLY/POWER, or from `get_visible_enemies` for SUBTRACT/DIVIDE/DERIVATIVE/MEASURE; never invent or use a unit name), and `operation_value` (integer for ADD, SUBTRACT, MULTIPLY, DIVIDE, POWER).
 
 For purely informational or cost evaluation questions (e.g., 'Can I afford 3 Archers?', 'What counters the visible cavalry?'), explain the analysis clearly without generating an ActionPlan JSON.
 """

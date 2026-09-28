@@ -124,6 +124,8 @@ def test_mock_unity_server_integration():
 
         army = get_army_status("Player1")
         assert army == {"spearman": 2, "archer": 1, "cavalry": 0, "siege": 0, "numeric_adept": 0, "worker": 3,
+                        "units": [{"unit_id": "5f0c1e2a-archer", "unit_type": "Archer", "health": 40, "max_health": 45,
+                                   "tile": {"x": 31, "y": 42}}],
                         "source": "live_unity_bridge"}
 
         enemies = get_visible_enemies("Player1")

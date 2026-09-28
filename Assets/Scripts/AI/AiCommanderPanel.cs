@@ -791,7 +791,7 @@ public class AiCommanderPanel : MonoBehaviour
                     Unit targetUnit = null;
                     foreach (var u in FindObjectsByType<Unit>())
                     {
-                        if (u != null && (u.unitId == action.targetUnitId || u.name == action.targetUnitId))
+                        if (u != null && u.unitId == action.targetUnitId)
                         {
                             targetUnit = u;
                             break;
