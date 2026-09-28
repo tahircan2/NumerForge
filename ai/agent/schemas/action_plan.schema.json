@@ -18,6 +18,11 @@
       "maximum": 1,
       "description": "Model self-assessment [0,1]. NOT gameplay legality. See Section 64.3 and Section 102."
     },
+    "plan_id": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Stamped by the gateway (never the LLM). Unity executes a plan_id at most once per match and player."
+    },
     "snapshot_version": {
       "type": "integer",
       "minimum": 0,

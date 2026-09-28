@@ -345,6 +345,8 @@ public class AiCommanderPanel : MonoBehaviour
     /// </summary>
     public void ShowPlan(ActionPlanData plan, string playerId)
     {
+        // Gateway plans arrive stamped; locally built ones (fallback advisor, cheat menu) get their id here.
+        if (string.IsNullOrEmpty(plan.plan_id)) plan.plan_id = Guid.NewGuid().ToString("N");
         _pendingPlan = plan;   // Overwrites previous (Section 64.1)
         _currentPlayerId = playerId;
         PopulateUI(plan);
@@ -549,6 +551,15 @@ public class AiCommanderPanel : MonoBehaviour
             }
             Debug.LogError($"[AiCommander FAIL] Plan rejected atomically! Details: {failures}");
             LogDecision("REJECT_VALIDATION_FAILED", planToExecute, executed: false);
+            HidePanel();
+            return;
+        }
+
+        string matchId = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.roomName : "IkiMasa_Room_1";
+        if (!GameActionValidator.TryRegisterPlanExecution(planToExecute.plan_id, matchId, _currentPlayerId))
+        {
+            Debug.LogWarning($"[AiCommander] Plan '{planToExecute.plan_id}' rejected: missing or already executed plan_id.");
+            LogDecision("REJECT_REPLAY", planToExecute, executed: false);
             HidePanel();
             return;
         }
@@ -902,6 +913,7 @@ public class ActionPlanData
     public float confidence;
     public int snapshotVersion;
     public int snapshot_version;
+    public string plan_id;
     public List<ActionData> actions = new List<ActionData>();
 
     public void Normalize()
