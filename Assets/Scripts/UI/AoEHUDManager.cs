@@ -424,6 +424,7 @@ public class AoEHUDManager : MonoBehaviour
     private int lastSelectionVersion;
     private int lastAge;
     private GameData.TechDef shownResearch;
+    private int shownQueueCount;
 
     private void UpdateSelectionCard()
     {
@@ -603,6 +604,11 @@ public class AoEHUDManager : MonoBehaviour
         {
             shownResearch = ac.CurrentResearch;
             lastSelectedTarget = null; // rebuild the buttons next frame when research starts or finishes
+        }
+        if (b.teamId == LocalTeam && b.QueueCount != shownQueueCount)
+        {
+            shownQueueCount = b.QueueCount;
+            lastSelectedTarget = null; // "Cancel Last" appears/disappears and its count stays current
         }
 
         if (b.teamId != LocalTeam)
@@ -880,12 +886,14 @@ public class AoEHUDManager : MonoBehaviour
                 }
             });
 
-            CreateGridButton(u.holdGround ? "Release Ground" : "Hold Ground", "🛡️", () =>
+            Text holdText = null;
+            holdText = CreateGridButton(u.holdGround ? "Release Ground" : "Hold Ground", "🛡️", () =>
             {
                 bool hold = !u.holdGround;
                 IssueStop(u, hold);
+                holdText.text = hold ? "Release Ground" : "Hold Ground";
                 ShowStatusMessage(hold ? "🛡️ Unit holding defensive ground." : "⚔️ Unit free to pursue.");
-            });
+            }).GetComponentInChildren<Text>();
 
             if (u.unitType == UnitType.NumericAdept && u.teamId == LocalTeam) AddOperationButtons(u);
         }
