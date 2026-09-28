@@ -24,22 +24,28 @@ from tools.live_state_tools import (
     estimate_plan_cost,
     get_recent_events,
     get_build_sites,
-    _resolve_player,
+    resolve_player,
 )
 
 
 def test_session_resolution():
-    """Verify player identity derivation from session_id."""
-    assert _resolve_player("session_p1_host") == 1
-    assert _resolve_player("session_player1") == 1
-    assert _resolve_player("session_p2_client") == 2
-    assert _resolve_player("session_player2") == 2
-    assert _resolve_player("random_session") == 1
+    """Only Player1/Player2 resolve; any other session is rejected, never defaulted to Player1."""
+    assert resolve_player("Player1") == "Player1" and resolve_player("player1") == "Player1"
+    assert resolve_player("Player2") == "Player2" and resolve_player("PLAYER2") == "Player2"
+    for bad in ("session_p2_client", "random_session", "", None, "Player3", "player1; x"):
+        try:
+            resolve_player(bad)
+            assert False, f"accepted {bad!r}"
+        except ValueError:
+            pass
+    # A rejected session gets no data at all, not Player1's view.
+    assert "error" in get_player_resources("client") and get_visible_enemies("client") == []
+    assert "error" in estimate_plan_cost("client", [])
 
 
 def test_offline_fallback():
     """When Unity bridge is offline, all 7 tools must return safe fallback data and never crash."""
-    session_id = "test_offline_session"
+    session_id = "player1"
 
     # Tool 1: Resources
     res = get_player_resources(session_id)
@@ -112,31 +118,31 @@ def test_mock_unity_server_integration():
     lst.BRIDGE_BASE_URL = "http://127.0.0.1:8799"
 
     try:
-        res = get_player_resources("session_p1")
+        res = get_player_resources("Player1")
         assert res == {"wood": 550, "food": 480, "gold": 320, "number_essence": 75, "current_population": 5,
                        "max_population": 30, "current_age": 2, "source": "live_unity_bridge"}
 
-        army = get_army_status("session_p1")
+        army = get_army_status("Player1")
         assert army == {"spearman": 2, "archer": 1, "cavalry": 0, "siege": 0, "numeric_adept": 0, "worker": 3,
                         "source": "live_unity_bridge"}
 
-        enemies = get_visible_enemies("session_p1")
+        enemies = get_visible_enemies("Player1")
         assert [e["unit_id"] for e in enemies] == ["P2_Archer_4", "P2_Worker_2"]
         assert enemies[0]["position"] == [4.3, -3.7] and enemies[0]["health"] == 30 and enemies[0]["value"] == 7
         assert enemies[1]["value"] is None and enemies[1]["value_revealed"] is False
 
-        tech = get_technology_status("session_p1")
+        tech = get_technology_status("Player1")
         assert tech["source"] == "live_unity_bridge" and tech["current_age"] == 2
         assert tech["researched"] == ["Forging"] and "MULTIPLY" in tech["unlocked_operations"]
 
-        weather = get_weather_forecast("session_p1")
+        weather = get_weather_forecast("Player1")
         assert weather["source"] == "live_unity_bridge" and weather["current_weather"] == "Rain"
         assert weather["remaining_seconds"] == 25.0
         assert weather["forecast_available"] is True and weather["next_weather"] == "Storm"
-        weather_p2 = get_weather_forecast("session_p2")
+        weather_p2 = get_weather_forecast("Player2")
         assert weather_p2["forecast_available"] is False and weather_p2["next_weather"] == "Unknown"
 
-        sites = get_build_sites("session_p1")
+        sites = get_build_sites("Player1")
         assert sites["source"] == "live_unity_bridge"
         assert [(s["building_type"], s["can_start"]) for s in sites["build_sites"]] == [("Barracks", True), ("Observatory", False)]
         assert sites["build_sites"][0]["tiles"] == [{"x": 30, "y": 40}]
@@ -146,7 +152,7 @@ def test_mock_unity_server_integration():
             {"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 2},
             {"action_type": "BUILD", "building_type": "Barracks"},
         ]
-        cost = estimate_plan_cost("session_p1", actions)
+        cost = estimate_plan_cost("Player1", actions)
         assert cost["affordable"] is True and cost["shortages"] == []
 
         assert ("weather", "Player2") in requested

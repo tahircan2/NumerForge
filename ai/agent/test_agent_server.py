@@ -56,12 +56,77 @@ def test_agent_server():
             assert plan["actions"][0]["action_type"] in ("MOVE_GROUP", "TRAIN_UNIT")
             print("Query 'How should I defend North Gate?' passed! ✅")
 
+        # 4. Session whitelist + browser guard
+        for body, headers, code in [
+            ({"query": "hi"}, {}, 400),
+            ({"query": "hi", "session_id": "client"}, {}, 400),
+            ({"query": "hi", "session_id": "Player1"}, {"Origin": "http://evil"}, 403),
+        ]:
+            req = urllib.request.Request(query_url, data=json.dumps(body).encode("utf-8"),
+                                         headers={"Content-Type": "application/json", **headers})
+            try:
+                urllib.request.urlopen(req, timeout=5)
+                assert False, f"expected {code}"
+            except urllib.error.HTTPError as e:
+                assert e.code == code, (body, e.code)
+        from agent_server import generate_fallback_response
+        plan = generate_fallback_response("How should I defend North Gate?", "Player2")["action_plan"]
+        assert all(u.startswith("Player2_") for u in plan["actions"][0]["unit_ids"])
+        print("Session whitelist / Origin guard passed! ✅")
+
     finally:
         server.shutdown()
         server.server_close()
         print("Server shutdown cleanly. ✅")
 
 
+def _post(url, query, session_id):
+    payload = json.dumps({"query": query, "session_id": session_id}).encode("utf-8")
+    req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def test_two_players_one_gateway_isolated():
+    """Each HUD's session reaches the LangGraph tools as its own player_id on the bridge."""
+    import agent_server
+    import agent_runner
+    import tools.live_state_tools as lst
+    from langchain_core.messages import AIMessage, ToolMessage
+
+    class ScriptedLLM:
+        def __init__(self, *a, **k): pass
+        def bind_tools(self, tools): return self
+        def invoke(self, messages):
+            if any(isinstance(m, ToolMessage) for m in messages):
+                return AIMessage(content="ok")
+            return AIMessage(content="", tool_calls=[{"name": "get_player_resources", "args": {}, "id": "c1"}])
+
+    seen = []
+    def fake_bridge(endpoint, timeout=0.5):
+        seen.append(endpoint)
+        return {"wood": 1}
+
+    saved = (agent_runner.ChatOpenAI, lst._fetch_from_bridge, agent_server.HAVE_AGENT_RUNNER, os.environ.get("OPENAI_API_KEY"))
+    agent_runner.ChatOpenAI, lst._fetch_from_bridge = ScriptedLLM, fake_bridge
+    agent_server.HAVE_AGENT_RUNNER, os.environ["OPENAI_API_KEY"] = True, "test"
+    server = http.server.HTTPServer(("127.0.0.1", TEST_PORT), AgentGatewayHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{TEST_PORT}/query"
+        assert _post(url, "status?", "Player1")["engine"] == "langgraph"
+        assert _post(url, "status?", "Player2")["engine"] == "langgraph"
+        assert seen == ["resources?player_id=Player1", "resources?player_id=Player2"], seen
+        print("Two players on one gateway isolated! ✅")
+    finally:
+        server.shutdown()
+        server.server_close()
+        agent_runner.ChatOpenAI, lst._fetch_from_bridge, agent_server.HAVE_AGENT_RUNNER, key = saved
+        if key is None: os.environ.pop("OPENAI_API_KEY", None)
+        else: os.environ["OPENAI_API_KEY"] = key
+
+
 if __name__ == "__main__":
     test_agent_server()
+    test_two_players_one_gateway_isolated()
     print("ALL AGENT SERVER TESTS PASSED! 🎉")
