@@ -6,17 +6,21 @@ Section 47: Each tool has typed input, typed output, description, validation, er
 Section 49: Structured logging — NO secrets, NO hidden state in logs
 
 Usage:
-    python server.py
+    python server.py            (stdio transport; the agent spawns it per run)
 
-Environment:
-    Copy .env.example to .env and fill in values.
+Session: the agent passes the gateway session in the request `_meta.session_id`. A stdio server is reachable only
+by the process that spawned it, so that value is trusted; without `_meta` the process session
+(`IKI_MASA_SESSION_ID`) is used, e.g. for MCP Inspector.
 """
 
-import os
-import logging
 import json
+import logging
+from typing import Annotated, Any, Literal, Optional
+
 from dotenv import load_dotenv
-from mcp.server import FastMCP
+from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
+from pydantic import BaseModel, Field
 
 from tools.live_state_tools import (
     get_player_resources,
@@ -33,139 +37,207 @@ from tools.rag_tool import search_game_knowledge
 
 load_dotenv()
 
-# ── Logging setup ─────────────────────────────────────────────────────────
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(message)s",  # Structured JSON lines — see Section 49
-)
+logging.basicConfig(level=logging.INFO, format="%(message)s")  # stderr; stdout is the MCP stream
 logger = logging.getLogger(__name__)
 
-# ── MCP Server ────────────────────────────────────────────────────────────
 mcp = FastMCP(
     name="iki-masa-game-server",
-    version="0.1.0",
-    description=(
-        "Custom MCP server for İki Masa Agentic Multiplayer RTS. "
-        "Provides 9 read-only inspection and retrieval tools. "
-        "NO gameplay execution — all actions go through ActionPlan → Unity Validator → Photon."
+    instructions=(
+        "Read-only inspection and retrieval tools for İki Masa. "
+        "NO gameplay execution — all actions go through ActionPlan → Unity Validator → host."
     ),
 )
 
-# ── Tool 1: get_player_resources ──────────────────────────────────────────
-@mcp.tool()
-def tool_get_player_resources() -> dict:
-    """
-    Returns the requesting player's current resource counts.
-    Output: {wood, food, gold, number_essence}
-    Does NOT return opponent's resources (security: fog filter applied).
-    """
-    # session_id will be injected via MCP context in full implementation
-    return get_player_resources(session_id=local_session_id())
+
+# ── Typed I/O (Section 47) ────────────────────────────────────────────────
+
+class Tile(BaseModel):
+    x: int
+    y: int
 
 
-# ── Tool 2: get_army_status ───────────────────────────────────────────────
-@mcp.tool()
-def tool_get_army_status() -> dict:
-    """
-    Returns the requesting player's own unit counts by type and own units.
-    Output: {spearman, archer, cavalry, siege, numeric_adept, worker: int,
-             units: [{unit_id, unit_type, health, max_health, tile: {x, y}}]}
-    """
-    return get_army_status(session_id=local_session_id())
+class PlayerResources(BaseModel):
+    wood: int
+    food: int
+    gold: int
+    number_essence: int
+    current_population: int
+    max_population: int
+    current_age: int
+    source: str
 
 
-# ── Tool 3: get_visible_enemies ───────────────────────────────────────────
-@mcp.tool()
-def tool_get_visible_enemies() -> list:
-    """
-    Returns currently visible enemy units filtered by VisibilityService.
-    Hidden enemies are NEVER returned. Each entry: {unit_type, count, zone}.
-    Value is included only if previously revealed via MEASURE or combat.
-    """
-    return get_visible_enemies(session_id=local_session_id())
+class OwnUnit(BaseModel):
+    unit_id: str
+    unit_type: str
+    health: float
+    max_health: float
+    tile: Tile
 
 
-# ── Tool 4: get_technology_status ─────────────────────────────────────────
-@mcp.tool()
-def tool_get_technology_status() -> dict:
-    """
-    Returns the player's current age, researched technologies, and
-    unlocked mathematical operations.
-    Output: {current_age: int, researched: [...], unlocked_operations: [...]}
-    """
-    return get_technology_status(session_id=local_session_id())
+class ArmyStatus(BaseModel):
+    spearman: int
+    archer: int
+    cavalry: int
+    siege: int
+    numeric_adept: int
+    worker: int
+    units: list[OwnUnit]
+    source: str
 
 
-# ── Tool 5: get_weather_forecast ──────────────────────────────────────────
-@mcp.tool()
-def tool_get_weather_forecast() -> dict:
-    """
-    Returns current weather in the Contested Center zone and upcoming forecast.
-    Output: {zone, current_weather, remaining_seconds, next_weather, forecast_available}
-    MVP: only one weather zone (Contested Center). Player base areas are always Clear.
-    """
-    return get_weather_forecast(session_id=local_session_id())
+class VisibleEnemy(BaseModel):
+    unit_id: str
+    unit_type: str
+    zone: str
+    position: list[float]
+    health: float
+    max_health: float
+    value: Optional[float]
+    value_revealed: bool
 
 
-# ── Tool 6: estimate_plan_cost ────────────────────────────────────────────
-@mcp.tool()
-def tool_estimate_plan_cost(actions: list) -> dict:
-    """
-    Estimates total resource cost and population impact of a proposed action list.
-    Does NOT execute any actions. Output: {total_cost, affordable, shortages, pop_impact}
-    Costs are derived from Section 8.1-8.2 balance tables (authoritative source).
-    actions: list of {action_type, unit_type?, count?, building_type?}
-    """
-    return estimate_plan_cost(session_id=local_session_id(), actions=actions)
+class TechnologyStatus(BaseModel):
+    current_age: int
+    researched: list[str]
+    unlocked_operations: list[str]
+    population_cap: int
+    source: str
 
 
-# ── Tool 7: get_recent_events ─────────────────────────────────────────────
-@mcp.tool()
-def tool_get_recent_events() -> list:
-    """
-    Returns recent visible gameplay events for the requesting player.
-    Only player-visible events are returned (fog filter applied).
-    Each entry: {type, zone, seconds_ago, visibility}
-    Hidden events (e.g., enemy worker killed in fog) are NOT returned.
-    """
-    return get_recent_events(session_id=local_session_id())
+class WeatherForecast(BaseModel):
+    zone: str
+    current_weather: str
+    remaining_seconds: float
+    next_weather: str
+    forecast_available: bool
+    source: str
 
 
-# ── Tool 8: search_game_knowledge ─────────────────────────────────────────
-@mcp.tool()
-def tool_search_game_knowledge(query: str, top_k: int = 3) -> list:
-    """
-    Retrieves relevant game knowledge from the RAG index (static knowledge only).
-    Use for: unit stats, counters, building requirements, tech effects, rules, weather.
-    Do NOT use for live game state (use live-state tools instead).
-    Output: [{source_id, score, text}, ...]
-    query: natural language query (max 200 chars)
-    top_k: number of results (1-10)
-    """
-    return search_game_knowledge(query=query, top_k=top_k)
+class PlanAction(BaseModel):
+    action_type: Literal["TRAIN_UNIT", "BUILD", "MOVE_GROUP", "RESEARCH", "CAST_OPERATION"]
+    unit_type: Optional[str] = None
+    count: Optional[int] = Field(default=None, ge=1, le=20)
+    building_type: Optional[str] = None
+    technology_id: Optional[str] = None
+    operation_type: Optional[str] = None
 
 
-# ── Tool 9: get_build_sites ───────────────────────────────────────────────
-@mcp.tool()
-def tool_get_build_sites(building_type: str | None = None) -> dict:
-    """
-    Returns valid BUILD target tiles near the player's own Town Center, per constructible building type,
-    checked by Unity with the same placement rules the ActionPlan validator uses (fog-filtered).
-    Output: {build_sites: [{building_type, can_start, reason, tiles: [{x, y}]}]}
-    Use one returned tile as the BUILD action's target_tile. Does NOT execute anything.
-    building_type: optional filter (constructible type from buildings.json)
-    """
-    return get_build_sites(session_id=local_session_id(), building_type=building_type)
+class Shortage(BaseModel):
+    resource: str
+    have: int
+    need: int
+    shortage: int
 
 
-# ── Entry point ───────────────────────────────────────────────────────────
+class PlanCost(BaseModel):
+    total_cost: dict[str, int]
+    essence_cost: int
+    pop_impact: int
+    affordable: bool
+    shortages: list[Shortage]
+    errors: list[str]
+
+
+class BuildSite(BaseModel):
+    building_type: str
+    can_start: bool
+    reason: str
+    tiles: list[Tile]
+
+
+class BuildSites(BaseModel):
+    build_sites: list[BuildSite]
+    source: str
+
+
+class KnowledgeHit(BaseModel):
+    source_id: str
+    score: float
+    text: str
+
+
+def _session(ctx: Context) -> str:
+    meta = ctx.request_context.meta
+    sid = getattr(meta, "session_id", None) if meta is not None else None
+    return local_session_id() if sid is None else str(sid)
+
+
+def _checked(result: Any) -> Any:
+    """Tool-level failures become an MCP isError response instead of a malformed typed output."""
+    if isinstance(result, dict) and "error" in result:
+        raise ToolError(str(result["error"]))
+    if isinstance(result, list) and result and isinstance(result[0], dict) and "error" in result[0]:
+        raise ToolError(str(result[0]["error"]))
+    return result
+
+
+# ── Tools ─────────────────────────────────────────────────────────────────
+
+@mcp.tool(name="get_player_resources")
+def tool_get_player_resources(ctx: Context) -> PlayerResources:
+    """Get own economy: wood, food, gold, number_essence, population, age. Does NOT reveal opponent resources."""
+    return PlayerResources(**_checked(get_player_resources(session_id=_session(ctx))))
+
+
+@mcp.tool(name="get_army_status")
+def tool_get_army_status(ctx: Context) -> ArmyStatus:
+    """Get own unit counts by type and own units ({unit_id, unit_type, health, max_health, tile}).
+    Use a unit_id from here as target_unit_id for friendly operations (ADD/MULTIPLY/POWER)."""
+    return ArmyStatus(**_checked(get_army_status(session_id=_session(ctx))))
+
+
+@mcp.tool(name="get_visible_enemies")
+def tool_get_visible_enemies(ctx: Context) -> list[VisibleEnemy]:
+    """Get currently visible enemy units (fog-filtered by VisibilityService). Hidden enemies are never returned.
+    value is set only if revealed via MEASURE or combat."""
+    return [VisibleEnemy(**e) for e in _checked(get_visible_enemies(session_id=_session(ctx)))]
+
+
+@mcp.tool(name="get_technology_status")
+def tool_get_technology_status(ctx: Context) -> TechnologyStatus:
+    """Get current age, researched technologies, and unlocked operations."""
+    return TechnologyStatus(**_checked(get_technology_status(session_id=_session(ctx))))
+
+
+@mcp.tool(name="get_weather_forecast")
+def tool_get_weather_forecast(ctx: Context) -> WeatherForecast:
+    """Get current weather in the Contested Center; next_weather only for an Observatory owner (else Unknown)."""
+    return WeatherForecast(**_checked(get_weather_forecast(session_id=_session(ctx))))
+
+
+@mcp.tool(name="estimate_plan_cost")
+def tool_estimate_plan_cost(actions: Annotated[list[PlanAction], Field(min_length=1, max_length=20)],
+                            ctx: Context) -> PlanCost:
+    """Estimate total resource cost and population impact of a proposed action list from the balance data.
+    Does NOT execute anything."""
+    plain = [a.model_dump(exclude_none=True) for a in actions]
+    return PlanCost(**_checked(estimate_plan_cost(session_id=_session(ctx), actions=plain)))
+
+
+@mcp.tool(name="get_recent_events")
+def tool_get_recent_events(ctx: Context) -> list[dict[str, Any]]:
+    """Get recent visible gameplay events (fog-filtered)."""
+    return _checked(get_recent_events(session_id=_session(ctx)))
+
+
+@mcp.tool(name="get_build_sites")
+def tool_get_build_sites(ctx: Context,
+                         building_type: Annotated[Optional[str], Field(max_length=40)] = None) -> BuildSites:
+    """Get valid BUILD target tiles near your own Town Center per building type (fog-filtered, checked with the
+    validator's placement rules), plus whether age/prerequisites/cost allow building now. Pass building_type to
+    filter. Use one returned tile as the BUILD action's target_tile."""
+    return BuildSites(**_checked(get_build_sites(session_id=_session(ctx), building_type=building_type)))
+
+
+@mcp.tool(name="search_game_knowledge")
+def tool_search_game_knowledge(query: Annotated[str, Field(min_length=1, max_length=200)],
+                               top_k: Annotated[int, Field(ge=1, le=10)] = 3) -> list[KnowledgeHit]:
+    """Search static game knowledge: unit stats, counters, building requirements, rules, weather.
+    Use for knowledge-only questions, not live state."""
+    return [KnowledgeHit(**h) for h in _checked(search_game_knowledge(query=query, top_k=top_k))]
+
+
 if __name__ == "__main__":
-    host = os.getenv("MCP_SERVER_HOST", "127.0.0.1")
-    port = int(os.getenv("MCP_SERVER_PORT", "8765"))
-    logger.info(json.dumps({
-        "event": "mcp_server_start",
-        "host": host,
-        "port": port,
-        "tools": 9,
-    }))
+    logger.info(json.dumps({"event": "mcp_server_start", "transport": "stdio", "tools": 9}))
     mcp.run()

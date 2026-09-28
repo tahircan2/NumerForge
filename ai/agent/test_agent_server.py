@@ -131,10 +131,9 @@ def _post(url, query, session_id):
 
 
 def test_two_players_one_gateway_isolated():
-    """Each HUD's session reaches the LangGraph tools as its own player_id on the bridge."""
+    """Each HUD's session reaches the bridge as its own player_id through the MCP server (stdio)."""
     import agent_server
     import agent_runner
-    import tools.live_state_tools as lst
     from langchain_core.messages import AIMessage, ToolMessage
 
     class ScriptedLLM:
@@ -146,13 +145,23 @@ def test_two_players_one_gateway_isolated():
             return AIMessage(content="", tool_calls=[{"name": "get_player_resources", "args": {}, "id": "c1"}])
 
     seen = []
-    def fake_bridge(endpoint, timeout=0.5):
-        seen.append(endpoint)
-        return {"wood": 1}
+    class FakeBridge(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append(self.path.lstrip("/"))
+            body = json.dumps({"wood": 1}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+        def log_message(self, *a): pass
 
-    saved = (agent_runner.ChatOpenAI, lst._fetch_from_bridge, agent_server.HAVE_AGENT_RUNNER, os.environ.get("OPENAI_API_KEY"))
-    agent_runner.ChatOpenAI, lst._fetch_from_bridge = ScriptedLLM, fake_bridge
-    agent_server.HAVE_AGENT_RUNNER, os.environ["OPENAI_API_KEY"] = True, "test"
+    bridge = http.server.HTTPServer(("127.0.0.1", 0), FakeBridge)
+    threading.Thread(target=bridge.serve_forever, daemon=True).start()
+    saved = (agent_runner.ChatOpenAI, agent_server.HAVE_AGENT_RUNNER,
+             os.environ.get("OPENAI_API_KEY"), os.environ.get("UNITY_BRIDGE_URL"))
+    agent_runner.ChatOpenAI, agent_server.HAVE_AGENT_RUNNER = ScriptedLLM, True
+    os.environ["OPENAI_API_KEY"] = "test"
+    os.environ["UNITY_BRIDGE_URL"] = f"http://127.0.0.1:{bridge.server_port}"
     server = http.server.HTTPServer(("127.0.0.1", TEST_PORT), AgentGatewayHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
@@ -164,9 +173,12 @@ def test_two_players_one_gateway_isolated():
     finally:
         server.shutdown()
         server.server_close()
-        agent_runner.ChatOpenAI, lst._fetch_from_bridge, agent_server.HAVE_AGENT_RUNNER, key = saved
-        if key is None: os.environ.pop("OPENAI_API_KEY", None)
-        else: os.environ["OPENAI_API_KEY"] = key
+        bridge.shutdown()
+        bridge.server_close()
+        agent_runner.ChatOpenAI, agent_server.HAVE_AGENT_RUNNER = saved[0], saved[1]
+        for name, value in (("OPENAI_API_KEY", saved[2]), ("UNITY_BRIDGE_URL", saved[3])):
+            if value is None: os.environ.pop(name, None)
+            else: os.environ[name] = value
 
 
 if __name__ == "__main__":
