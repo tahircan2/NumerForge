@@ -154,6 +154,7 @@ public class WorkerUnit : Unit
             return false;
         }
 
+        worldPosition = BuildingPlacementManager.SnapToFootprint(buildingType, worldPosition);
         if (!BuildingPlacementManager.IsPlacementLocationValid(buildingType, worldPosition, teamId, out string locationReason))
         {
             Debug.LogWarning($"[WorkerUnit] {teamId} cannot build {buildingType} at {worldPosition}: {locationReason}");
@@ -185,6 +186,8 @@ public class WorkerUnit : Unit
         site.IsUnderConstruction = true;
         ghost.SetActive(true);
         site.currentHealth = 1; // grows with progress in UpdateConstruction
+        // Stamp now, not in next frame's Start: a second BUILD in the same frame (AI plan) must see these tiles taken.
+        GridManager.Instance?.StampBuildingObstacle(site);
 
         JoinConstruction(site);
         Debug.Log($"[WorkerUnit] {teamId} Worker heading to build {buildingType} at {worldPosition}");
@@ -362,12 +365,6 @@ public class WorkerUnit : Unit
         if (WorldDecorator.Instance != null)
         {
             WorldDecorator.Instance.DecorateBuilding(building);
-        }
-
-        // ── P0-3 Fix: Immediately stamp this building's footprint into the navigation grid ──
-        if (GridManager.Instance != null)
-        {
-            GridManager.Instance.StampBuildingObstacle(building);
         }
 
         Debug.Log($"[WorkerUnit] 🏗️ Building {type} ({teamId}) constructed and ready for operations at {pos}");

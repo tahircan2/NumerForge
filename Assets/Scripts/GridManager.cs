@@ -67,6 +67,7 @@ public class GridManager : MonoBehaviour
     public void StampBuildingObstacle(Building building)
     {
         if (grid == null || building == null) return;
+        building.ObstacleStamped = true;
         int footprint = GameData.GetBuilding(building.buildingType).footprintTiles;
         float halfExtent = footprint * nodeDiameter * 0.5f;
         MarkBoxWithClearanceUnwalkable(building.transform.position, new Vector3(halfExtent, 0f, halfExtent), 0.6f);
@@ -81,7 +82,8 @@ public class GridManager : MonoBehaviour
     /// </summary>
     public void ClearBuildingObstacle(Building building)
     {
-        if (grid == null || building == null) return;
+        if (grid == null || building == null || building.ObstacleCleared) return;
+        building.ObstacleCleared = true;
         int footprint = GameData.GetBuilding(building.buildingType).footprintTiles;
         float halfExtent = footprint * nodeDiameter * 0.5f;
         float clearance = 0.6f;

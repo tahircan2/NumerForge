@@ -19,6 +19,11 @@ public class Building : MonoBehaviour
     public float ConstructionWork;
     public int ConstructionWorkers;
 
+    // Each grid stamp/clear bumps NavigationRevision and makes moving units re-check their paths, so a
+    // footprint is stamped once and cleared once even when several call sites reach it.
+    [NonSerialized] public bool ObstacleStamped;
+    [NonSerialized] public bool ObstacleCleared;
+
     [Header("Stats (runtime, initialised from buildings.json in Start)")]
     public int maxHealth;
     public int currentHealth;
@@ -58,7 +63,7 @@ public class Building : MonoBehaviour
         // Register in FogOfWar Entity Registry (replaces FindObjectsByType every frame)
         FogOfWarManager.RegisterBuilding(this);
         // Stamp this building's footprint locally — much faster than full RefreshGrid
-        GridManager.Instance?.StampBuildingObstacle(this);
+        if (!ObstacleStamped) GridManager.Instance?.StampBuildingObstacle(this);
         FogOfWarManager.RemoveEnvironmentDecorationsInBounds(FootprintBounds(buildingType, transform.position));
     }
 

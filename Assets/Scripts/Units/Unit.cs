@@ -343,6 +343,8 @@ public class Unit : MonoBehaviour
             }
         }
 
+        Vector3 positionAfterObstaclePush = transform.position;
+
         // 2. Unit-to-Unit Separation Steering (Pushes units apart so they never overlap or ghost through each other)
         var regUnits = FogOfWarManager.RegisteredUnits;
         if (regUnits != null && regUnits.Count > 0)
@@ -394,14 +396,21 @@ public class Unit : MonoBehaviour
         }
 
         // M3: if the combined pushes above shoved the unit onto an unwalkable tile (e.g. squeezed
-        // between two obstacles into a water/building cell), undo the whole displacement rather than
-        // let the unit stand somewhere the grid doesn't consider walkable.
-        if (GridManager.Instance != null)
+        // between two obstacles into a water/building cell), undo the displacement rather than let the
+        // unit stand somewhere the grid doesn't consider walkable. Exception: a unit that already stood
+        // on an unwalkable tile (a building was placed on top of it) keeps the obstacle push out of the
+        // footprint — otherwise it could never leave. Unit separation and water stay strict.
+        var grid = GridManager.Instance;
+        if (grid != null)
         {
-            Node afterPush = GridManager.Instance.NodeFromWorldPoint(transform.position);
+            Node afterPush = grid.NodeFromWorldPoint(transform.position);
             if (afterPush != null && !afterPush.isWalkable)
             {
-                transform.position = positionBeforePush;
+                Node before = grid.NodeFromWorldPoint(positionBeforePush);
+                Node afterObstacle = grid.NodeFromWorldPoint(positionAfterObstaclePush);
+                bool keepObstaclePush = afterObstacle != null && (afterObstacle.isWalkable ||
+                    (before != null && !before.isWalkable && afterObstacle.terrainType != TerrainType.Water));
+                transform.position = keepObstaclePush ? positionAfterObstaclePush : positionBeforePush;
             }
         }
     }
@@ -464,11 +473,20 @@ public class Unit : MonoBehaviour
 
         // M1: the grid changed since this path was planned (a building finished or was destroyed
         // somewhere on the map) — repath to the same destination instead of walking a stale route.
+        // Every building stamp/clear on the map bumps the revision, so only units whose remaining route
+        // now crosses a blocked tile, or whose destination had been substituted (it may be reachable
+        // now), re-plan; the rest keep their still-valid path.
         int navRev = CurrentNavigationRevision();
         if (navRev != pathNavigationRevision)
         {
-            MoveTo(lastPathTargetPos, changeState: false);
-            if (currentPath == null || currentPathIndex >= currentPath.Count) return;
+            pathNavigationRevision = navRev;
+            Vector3 end = currentPath[currentPath.Count - 1];
+            bool endSubstituted = new Vector2(end.x - lastPathTargetPos.x, end.z - lastPathTargetPos.z).sqrMagnitude > 1f;
+            if (endSubstituted || RemainingPathBlocked())
+            {
+                MoveTo(lastPathTargetPos, changeState: false);
+                if (currentPath == null || currentPathIndex >= currentPath.Count) return;
+            }
         }
 
         // M2: stuck detection — if barely moving for a full second while trying to, repath a couple
@@ -600,6 +618,25 @@ public class Unit : MonoBehaviour
         faceDir.y = 0;
         if (faceDir.sqrMagnitude > 0.001f)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(faceDir.normalized), Time.deltaTime * 10f);
+    }
+
+    private bool RemainingPathBlocked()
+    {
+        var gm = GridManager.Instance;
+        if (gm == null) return false;
+        Vector3 from = transform.position;
+        for (int i = currentPathIndex; i < currentPath.Count; i++)
+        {
+            Vector3 to = currentPath[i];
+            int steps = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(from, to) / 0.5f));
+            for (int s = 1; s <= steps; s++)
+            {
+                Node n = gm.NodeFromWorldPoint(Vector3.Lerp(from, to, (float)s / steps));
+                if (n != null && !n.isWalkable) return true;
+            }
+            from = to;
+        }
+        return false;
     }
 
     public virtual void Attack(Unit target)
