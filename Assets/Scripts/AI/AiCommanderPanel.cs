@@ -56,6 +56,7 @@ public class AiCommanderPanel : MonoBehaviour
     [SerializeField] private Button askButton;
     [SerializeField] private Text queryStatusText;
     public string gatewayUrl = "http://127.0.0.1:8766/query";
+    public const int MaxQueryChars = 500; // gateway MAX_QUERY_CHARS rejects longer queries
 
     // ── Runtime state ─────────────────────────────────────────────────────
     private ActionPlanData _pendingPlan;  // Section 64.1: single pending plan
@@ -135,6 +136,7 @@ public class AiCommanderPanel : MonoBehaviour
         }
         if (queryInputField != null)
         {
+            queryInputField.characterLimit = MaxQueryChars;
             queryInputField.onEndEdit.RemoveAllListeners();
             queryInputField.onEndEdit.AddListener(val => {
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))

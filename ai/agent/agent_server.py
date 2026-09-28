@@ -25,6 +25,31 @@ logger = logging.getLogger("agent_server")
 from tools.live_state_tools import resolve_player
 
 PORT = int(os.getenv("AGENT_SERVER_PORT", "8766"))
+MAX_QUERY_CHARS = 500  # keep in sync with AiCommanderPanel.MaxQueryChars
+
+try:
+    import jsonschema
+    _schema = json.loads((Path(__file__).parent / "schemas" / "action_plan.schema.json").read_text(encoding="utf-8"))
+    PLAN_VALIDATOR = jsonschema.validators.validator_for(_schema)(_schema)
+except Exception as e:
+    PLAN_VALIDATOR = None
+    logger.error(f"ActionPlan schema unavailable ({e}); every plan will be withheld from the HUD.")
+
+
+def gate_action_plan(response_data: dict) -> dict:
+    """Layer 1: a plan reaches the HUD only if it matches action_plan.schema.json (fail closed)."""
+    plan = response_data.get("action_plan")
+    if plan is None:
+        return response_data
+    if PLAN_VALIDATOR is None:
+        errors = ["ActionPlan schema unavailable"]
+    else:
+        errors = [e.message for e in PLAN_VALIDATOR.iter_errors(plan)]
+    if errors:
+        logger.warning(f"Withheld schema-invalid ActionPlan: {errors}")
+        response_data["action_plan"] = None
+        response_data["schema_errors"] = errors
+    return response_data
 
 # Attempt to import agent runner
 HAVE_AGENT_RUNNER = False
@@ -216,6 +241,13 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                     self.wfile.write(json.dumps({"error": "Empty query"}).encode("utf-8"))
                     return
 
+                if len(query) > MAX_QUERY_CHARS:
+                    self.send_response(400)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"error": f"Query exceeds {MAX_QUERY_CHARS} characters"}).encode("utf-8"))
+                    return
+
                 logger.info(f"Received query from session '{session_id}': '{query}'")
 
                 # Try full LangGraph runner if available and API key present
@@ -238,6 +270,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
 
                 if not response_data:
                     response_data = generate_fallback_response(query, session_id)
+                response_data = gate_action_plan(response_data)
 
                 try:
                     self.send_response(200)
