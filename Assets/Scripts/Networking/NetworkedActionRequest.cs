@@ -246,7 +246,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostMoveValidation(string requestingPlayerId, string unitNetworkId, Vector3 targetPos)
     {
-        Unit u = FindUnitByIdOrName(unitNetworkId);
+        Unit u = FindUnitById(unitNetworkId);
         if (u != null)
         {
             if (u.teamId != requestingPlayerId)
@@ -267,7 +267,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostStopValidation(string requestingPlayerId, string unitNetworkId, bool? holdGround)
     {
-        Unit u = FindUnitByIdOrName(unitNetworkId);
+        Unit u = FindUnitById(unitNetworkId);
         if (u == null || u.teamId != requestingPlayerId) return false;
 
         if (holdGround.HasValue) u.holdGround = holdGround.Value;
@@ -277,8 +277,8 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostAttackUnitValidation(string requestingPlayerId, string unitNetworkId, string targetUnitNetworkId)
     {
-        Unit attacker = FindUnitByIdOrName(unitNetworkId);
-        Unit target = FindUnitByIdOrName(targetUnitNetworkId);
+        Unit attacker = FindUnitById(unitNetworkId);
+        Unit target = FindUnitById(targetUnitNetworkId);
 
         if (attacker != null && target != null)
         {
@@ -298,7 +298,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostAttackBuildingValidation(string requestingPlayerId, string unitNetworkId, string targetBuildingName)
     {
-        Unit attacker = FindUnitByIdOrName(unitNetworkId);
+        Unit attacker = FindUnitById(unitNetworkId);
         Building targetBuilding = FindBuildingByName(targetBuildingName);
 
         if (attacker != null && targetBuilding != null)
@@ -314,7 +314,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostGatherValidation(string requestingPlayerId, string unitNetworkId, string resourceNodeName)
     {
-        Unit u = FindUnitByIdOrName(unitNetworkId);
+        Unit u = FindUnitById(unitNetworkId);
         ResourceNode node = FindResourceNodeByName(resourceNodeName);
 
         if (u is WorkerUnit worker && node != null)
@@ -367,7 +367,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostDropOffValidation(string requestingPlayerId, string workerUnitId)
     {
-        Unit u = FindUnitByIdOrName(workerUnitId);
+        Unit u = FindUnitById(workerUnitId);
         WorkerUnit worker = u as WorkerUnit;
         if (worker == null || worker.teamId != requestingPlayerId)
         {
@@ -394,7 +394,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostHarvestObeliskValidation(string requestingPlayerId, string workerUnitId, string obeliskName)
     {
-        WorkerUnit worker = FindUnitByIdOrName(workerUnitId) as WorkerUnit;
+        WorkerUnit worker = FindUnitById(workerUnitId) as WorkerUnit;
         if (worker == null || worker.IsDead || worker.teamId != requestingPlayerId) return false;
 
         ArithmeticObelisk obelisk = null;
@@ -420,7 +420,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostBuildValidation(string requestingPlayerId, string workerUnitId, BuildingType buildingType, Vector3 buildPos)
     {
-        Unit u = FindUnitByIdOrName(workerUnitId);
+        Unit u = FindUnitById(workerUnitId);
         WorkerUnit worker = u as WorkerUnit;
 
         // Resilient fallback: If specified worker not found, find nearest worker of requestingPlayerId
@@ -458,7 +458,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostOperationValidation(string requestingPlayerId, string operation, string targetUnitId, int opParam)
     {
-        Unit target = FindUnitByIdOrName(targetUnitId);
+        Unit target = FindUnitById(targetUnitId);
         if (target == null) return false;
 
         Unit caster = OperationService.NearestAdept(requestingPlayerId, target.transform.position, operation);
@@ -467,13 +467,14 @@ public class NetworkedActionRequest : MonoBehaviour
 
     // ── Helper Finders ───────────────────────────────────────────────────
 
-    private Unit FindUnitByIdOrName(string id)
+    // Exact unitId only: every worker's GameObject is named "{team}_Worker", which is also the
+    // starting worker's unitId, so a name match sent orders to the wrong worker.
+    private Unit FindUnitById(string id)
     {
         Unit[] allUnits = FindObjectsByType<Unit>();
         foreach (var u in allUnits)
         {
-            if (u == null) continue;
-            if (u.unitId == id || u.name == id) return u;
+            if (u != null && u.unitId == id) return u;
         }
         return null;
     }

@@ -29,6 +29,8 @@ public class SelectionVisualizer : MonoBehaviour
     private const int RingSegments = 32;
     private readonly Dictionary<GameObject, RingInfo> activeRings = new Dictionary<GameObject, RingInfo>();
     private readonly Vector3[] ringPointsScratch = new Vector3[RingSegments];
+    private readonly HashSet<GameObject> currentlySelected = new HashSet<GameObject>();
+    private readonly List<GameObject> toRemove = new List<GameObject>();
     private Material ringMaterial;
 
     private void Awake()
@@ -63,7 +65,7 @@ public class SelectionVisualizer : MonoBehaviour
     {
         if (SelectionManager.Instance == null) return;
 
-        HashSet<GameObject> currentlySelected = new HashSet<GameObject>();
+        currentlySelected.Clear();
 
         // 1. Friendly Selected Units
         foreach (var unit in SelectionManager.Instance.SelectedUnits)
@@ -114,7 +116,7 @@ public class SelectionVisualizer : MonoBehaviour
         }
 
         // Remove rings for entities no longer selected
-        List<GameObject> toRemove = new List<GameObject>();
+        toRemove.Clear();
         foreach (var kvp in activeRings)
         {
             if (kvp.Key == null || !currentlySelected.Contains(kvp.Key))

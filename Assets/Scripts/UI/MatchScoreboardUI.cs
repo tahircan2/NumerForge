@@ -22,7 +22,7 @@ public class MatchScoreboardUI : MonoBehaviour
     private Text p2RowText;
     private Text weatherDetailsText;
     private Text matchTimeText;
-    private float matchStartTime;
+    private float nextRefresh;
 
     private void Awake()
     {
@@ -32,7 +32,6 @@ public class MatchScoreboardUI : MonoBehaviour
             return;
         }
         Instance = this;
-        matchStartTime = Time.time;
     }
 
     public void Initialize(GameObject canvasObj)
@@ -49,8 +48,9 @@ public class MatchScoreboardUI : MonoBehaviour
             ToggleScoreboard();
         }
 
-        if (tablePanel != null && tablePanel.activeSelf)
+        if (tablePanel != null && tablePanel.activeSelf && Time.unscaledTime >= nextRefresh)
         {
+            nextRefresh = Time.unscaledTime + 0.25f;
             RefreshTableData();
         }
     }
@@ -194,30 +194,17 @@ public class MatchScoreboardUI : MonoBehaviour
     private void RefreshTableData()
     {
         // 1. Elapsed Time
-        float elapsed = Time.time - matchStartTime;
+        float elapsed = RTSNetworkManager.MatchElapsed;
         int mins = Mathf.FloorToInt(elapsed / 60f);
         int secs = Mathf.FloorToInt(elapsed % 60f);
         if (matchTimeText != null) matchTimeText.text = $"Time: {mins:00}:{secs:00}";
 
-        // 2. Count alive units dynamically (Rule 21)
-        Unit[] allUnits = FindObjectsByType<Unit>();
         int p1Military = 0, p2Military = 0;
-        int p1Pop = 0, p2Pop = 0;
-
-        foreach (var u in allUnits)
+        foreach (var u in FogOfWarManager.RegisteredUnits)
         {
-            if (u == null || u.IsDead) continue;
-            int popCost = (u.unitType == UnitType.Cavalry || u.unitType == UnitType.NumericAdept) ? 2 : (u.unitType == UnitType.Siege ? 3 : 1);
-            if (u.teamId == "Player1")
-            {
-                p1Pop += popCost;
-                if (!(u is WorkerUnit)) p1Military++;
-            }
-            else if (u.teamId == "Player2")
-            {
-                p2Pop += popCost;
-                if (!(u is WorkerUnit)) p2Military++;
-            }
+            if (u == null || u.IsDead || u is WorkerUnit) continue;
+            if (u.teamId == "Player1") p1Military++;
+            else if (u.teamId == "Player2") p2Military++;
         }
 
         // 3. Player 1 & Player 2 Economy metrics
@@ -237,6 +224,8 @@ public class MatchScoreboardUI : MonoBehaviour
         string p2Age = p2Eco != null ? (p2Eco.currentAge == 1 ? "Age I" : (p2Eco.currentAge == 2 ? "Age II" : "Age III")) : "Age I";
         int p2Score = (p2Food + p2Wood + p2Gold + p2Ess * 2) / 2 + (p2Military * 150);
 
+        int p1Pop = p1Eco != null ? p1Eco.currentPopulation : 0;
+        int p2Pop = p2Eco != null ? p2Eco.currentPopulation : 0;
         int p1MaxPop = p1Eco != null ? p1Eco.maxPopulation : 20;
         int p2MaxPop = p2Eco != null ? p2Eco.maxPopulation : 20;
 
