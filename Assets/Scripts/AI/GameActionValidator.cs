@@ -55,7 +55,7 @@ public class GameActionValidator : MonoBehaviour
 
     public static bool TryRegisterPlanExecution(string planId, string matchId = "DEFAULT_MATCH", string playerId = "Player1")
     {
-        if (string.IsNullOrEmpty(planId)) return true;
+        if (string.IsNullOrEmpty(planId)) return false; // no id = no replay guard, so never executable
         string scopedKey = $"{matchId}:{playerId}:{planId}";
         lock (ExecutedPlanIds)
         {

@@ -100,6 +100,29 @@ def test_schema_gate():
     print("Schema gate passed! ✅")
 
 
+def test_stamp_plan_metadata():
+    import agent_server
+    seen = []
+    def fake_bridge(endpoint, timeout=0.5):
+        seen.append(endpoint)
+        return {"snapshot_version": 42}
+    saved = agent_server._fetch_from_bridge
+    agent_server._fetch_from_bridge = fake_bridge
+    try:
+        a = agent_server.stamp_action_plan(agent_server.generate_fallback_response("economy", "Player2"), "Player2")
+        b = agent_server.stamp_action_plan(agent_server.generate_fallback_response("economy", "Player2"), "Player2")
+        assert seen == ["snapshot?player_id=Player2"] * 2, seen
+        assert a["action_plan"]["snapshot_version"] == 42
+        assert a["action_plan"]["plan_id"] and a["action_plan"]["plan_id"] != b["action_plan"]["plan_id"]
+        assert agent_server.gate_action_plan(a)["action_plan"] is not None
+        agent_server._fetch_from_bridge = lambda e, timeout=0.5: None
+        assert agent_server.stamp_action_plan(agent_server.generate_fallback_response("economy", "Player1"),
+                                              "Player1")["action_plan"]["snapshot_version"] == 0
+    finally:
+        agent_server._fetch_from_bridge = saved
+    print("Plan metadata stamping passed! ✅")
+
+
 def _post(url, query, session_id):
     payload = json.dumps({"query": query, "session_id": session_id}).encode("utf-8")
     req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
@@ -150,4 +173,5 @@ if __name__ == "__main__":
     test_agent_server()
     test_two_players_one_gateway_isolated()
     test_schema_gate()
+    test_stamp_plan_metadata()
     print("ALL AGENT SERVER TESTS PASSED! 🎉")

@@ -13,6 +13,7 @@ import time
 import logging
 import http.server
 import threading
+import uuid
 from pathlib import Path
 
 # Setup paths
@@ -22,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "mcp-server"))
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("agent_server")
 
-from tools.live_state_tools import resolve_player
+from tools.live_state_tools import resolve_player, _fetch_from_bridge
 
 PORT = int(os.getenv("AGENT_SERVER_PORT", "8766"))
 MAX_QUERY_CHARS = 500  # keep in sync with AiCommanderPanel.MaxQueryChars
@@ -49,6 +50,16 @@ def gate_action_plan(response_data: dict) -> dict:
         logger.warning(f"Withheld schema-invalid ActionPlan: {errors}")
         response_data["action_plan"] = None
         response_data["schema_errors"] = errors
+    return response_data
+
+def stamp_action_plan(response_data: dict, player: str) -> dict:
+    """The gateway, not the model, sets plan metadata: live snapshot version and a fresh plan_id."""
+    plan = response_data.get("action_plan")
+    if isinstance(plan, dict):
+        snap = _fetch_from_bridge(f"snapshot?player_id={player}")
+        version = snap.get("snapshot_version") if isinstance(snap, dict) else None
+        plan["snapshot_version"] = version if isinstance(version, int) and version >= 0 else 0
+        plan["plan_id"] = uuid.uuid4().hex
     return response_data
 
 # Attempt to import agent runner
@@ -270,7 +281,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
 
                 if not response_data:
                     response_data = generate_fallback_response(query, session_id)
-                response_data = gate_action_plan(response_data)
+                response_data = gate_action_plan(stamp_action_plan(response_data, session_id))
 
                 try:
                     self.send_response(200)
