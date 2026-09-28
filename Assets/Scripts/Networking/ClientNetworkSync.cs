@@ -510,13 +510,17 @@ public class ClientNetworkSync : MonoBehaviour
 
                     if (found != null)
                     {
-                        found.currentHealth = bDto.hp;
-                        found.maxHealth = bDto.max_hp;
-                        found.IsUnderConstruction = bDto.is_under_construction;
                         if (string.IsNullOrEmpty(found.buildingId)) found.buildingId = bDto.building_id;
-                        if (bDto.is_destroyed && !found.IsDestroyed)
+                        // IsDestroyed reads currentHealth: destroy before copying a 0 hp in.
+                        if ((bDto.is_destroyed || bDto.hp <= 0) && !found.IsDestroyed)
                         {
                             found.TakeDamage(99999);
+                        }
+                        else if (!found.IsDestroyed)
+                        {
+                            found.currentHealth = bDto.hp;
+                            found.maxHealth = bDto.max_hp;
+                            found.IsUnderConstruction = bDto.is_under_construction;
                         }
                     }
                     else if (!bDto.is_destroyed && bDto.hp > 0 && bDto.pos_x != 0)
@@ -571,17 +575,17 @@ public class ClientNetworkSync : MonoBehaviour
 
         if (targetUnit != null)
         {
-            targetUnit.currentHealth = hp;
-            targetUnit.maxHealth = maxHp;
-
-            if (hp <= 0 && !targetUnit.IsDead)
+            // IsDead reads currentHealth, so the death check must run before hp is copied in.
+            if (hp <= 0 || targetUnit.IsDead)
             {
-                targetUnit.TakeDamage(9999);
+                if (!targetUnit.IsDead) targetUnit.TakeDamage(9999);
                 targetPositions.Remove(unitId);
                 targetRotations.Remove(unitId);
                 targetStates.Remove(unitId);
                 return;
             }
+            targetUnit.currentHealth = hp;
+            targetUnit.maxHealth = maxHp;
 
             string key = !string.IsNullOrEmpty(targetUnit.unitId) ? targetUnit.unitId : targetUnit.name;
             float dist = Vector3.Distance(targetUnit.transform.position, hostPos);

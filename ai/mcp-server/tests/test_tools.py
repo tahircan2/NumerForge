@@ -47,6 +47,26 @@ def test_get_player_resources_no_opponent_data():
         assert key not in result, f"Hidden data leaked: {key}"
 
 
+def test_get_player_resources_reads_bridge_keys_for_session_player():
+    import tools.live_state_tools as lst
+    seen = []
+    def fake(endpoint, timeout=0.5):
+        seen.append(endpoint)
+        return {"wood": 1, "food": 2, "gold": 3, "number_essence": 7,
+                "current_population": 4, "population_cap": 25, "current_age": 2}
+    original, old_env = lst._fetch_from_bridge, os.environ.get("IKI_MASA_SESSION_ID")
+    lst._fetch_from_bridge = fake
+    os.environ["IKI_MASA_SESSION_ID"] = "player2"
+    try:
+        result = get_player_resources(session_id=lst.local_session_id())
+    finally:
+        lst._fetch_from_bridge = original
+        if old_env is None: os.environ.pop("IKI_MASA_SESSION_ID")
+        else: os.environ["IKI_MASA_SESSION_ID"] = old_env
+    assert seen == ["resources?player=2"]
+    assert (result["number_essence"], result["max_population"], result["current_age"]) == (7, 25, 2)
+
+
 # ── Tool 2: get_army_status ───────────────────────────────────────────────
 
 def test_get_army_status_valid():
@@ -223,6 +243,7 @@ if __name__ == "__main__":
     tests = [
         test_get_player_resources_valid,
         test_get_player_resources_no_opponent_data,
+        test_get_player_resources_reads_bridge_keys_for_session_player,
         test_get_army_status_valid,
         test_get_visible_enemies_valid,
         test_get_visible_enemies_no_hidden,
@@ -242,5 +263,5 @@ if __name__ == "__main__":
     for t in tests:
         print(f"Running {t.__name__}...")
         t()
-    print("ALL 17 TESTS PASSED! ✅")
+    print("ALL TESTS PASSED! ✅")
 

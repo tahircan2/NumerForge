@@ -88,14 +88,22 @@ public class SelectionManager : MonoBehaviour
 
     private bool attackMoveArmed;
     public static bool AttackMoveArmed => instance != null && instance.attackMoveArmed;
+    private float aKeyDownTime = -1f;
+    // A is also WASD camera-left: only a short tap arms attack-move, holding A just pans.
+    private const float AttackMoveTapSeconds = 0.25f;
 
-    /// <summary>Plan 8.6: A arms attack-move for own units, the next left click issues it; right click or Esc cancels.</summary>
+    /// <summary>Plan 8.6: tapping A arms attack-move for own units, the next left click issues it; right click or Esc cancels.</summary>
     private bool HandleAttackMove()
     {
         var kb = Keyboard.current;
         if (!attackMoveArmed)
         {
-            if (kb == null || !kb.aKey.wasPressedThisFrame || kb.ctrlKey.isPressed || selectedUnits.Count == 0) return false;
+            if (kb == null) return false;
+            if (kb.aKey.wasPressedThisFrame) aKeyDownTime = Time.unscaledTime;
+            if (!kb.aKey.wasReleasedThisFrame) return false;
+            bool tap = aKeyDownTime >= 0f && Time.unscaledTime - aKeyDownTime <= AttackMoveTapSeconds;
+            aKeyDownTime = -1f;
+            if (!tap || kb.ctrlKey.isPressed || selectedUnits.Count == 0) return false;
             if (BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing) return false;
             if (AoEHUDManager.OperationTargeting) return false;
             attackMoveArmed = true;

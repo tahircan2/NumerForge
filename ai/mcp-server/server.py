@@ -27,6 +27,7 @@ from tools.live_state_tools import (
     estimate_plan_cost,
     get_recent_events,
     get_build_sites,
+    local_session_id,
 )
 from tools.rag_tool import search_game_knowledge
 
@@ -59,7 +60,7 @@ def tool_get_player_resources() -> dict:
     Does NOT return opponent's resources (security: fog filter applied).
     """
     # session_id will be injected via MCP context in full implementation
-    return get_player_resources(session_id="__ctx__")
+    return get_player_resources(session_id=local_session_id())
 
 
 # ── Tool 2: get_army_status ───────────────────────────────────────────────
@@ -69,7 +70,7 @@ def tool_get_army_status() -> dict:
     Returns the requesting player's own military unit counts by type.
     Output: {spearman: int, archer: int, cavalry: int, siege: int, numeric_adept: int}
     """
-    return get_army_status(session_id="__ctx__")
+    return get_army_status(session_id=local_session_id())
 
 
 # ── Tool 3: get_visible_enemies ───────────────────────────────────────────
@@ -80,7 +81,7 @@ def tool_get_visible_enemies() -> list:
     Hidden enemies are NEVER returned. Each entry: {unit_type, count, zone}.
     Value is included only if previously revealed via MEASURE or combat.
     """
-    return get_visible_enemies(session_id="__ctx__")
+    return get_visible_enemies(session_id=local_session_id())
 
 
 # ── Tool 4: get_technology_status ─────────────────────────────────────────
@@ -91,7 +92,7 @@ def tool_get_technology_status() -> dict:
     unlocked mathematical operations.
     Output: {current_age: int, researched: [...], unlocked_operations: [...]}
     """
-    return get_technology_status(session_id="__ctx__")
+    return get_technology_status(session_id=local_session_id())
 
 
 # ── Tool 5: get_weather_forecast ──────────────────────────────────────────
@@ -102,7 +103,7 @@ def tool_get_weather_forecast() -> dict:
     Output: {zone, current_weather, remaining_seconds, next_weather, forecast_available}
     MVP: only one weather zone (Contested Center). Player base areas are always Clear.
     """
-    return get_weather_forecast(session_id="__ctx__")
+    return get_weather_forecast(session_id=local_session_id())
 
 
 # ── Tool 6: estimate_plan_cost ────────────────────────────────────────────
@@ -114,7 +115,7 @@ def tool_estimate_plan_cost(actions: list) -> dict:
     Costs are derived from Section 8.1-8.2 balance tables (authoritative source).
     actions: list of {action_type, unit_type?, count?, building_type?}
     """
-    return estimate_plan_cost(session_id="__ctx__", actions=actions)
+    return estimate_plan_cost(session_id=local_session_id(), actions=actions)
 
 
 # ── Tool 7: get_recent_events ─────────────────────────────────────────────
@@ -126,7 +127,7 @@ def tool_get_recent_events() -> list:
     Each entry: {type, zone, seconds_ago, visibility}
     Hidden events (e.g., enemy worker killed in fog) are NOT returned.
     """
-    return get_recent_events(session_id="__ctx__")
+    return get_recent_events(session_id=local_session_id())
 
 
 # ── Tool 8: search_game_knowledge ─────────────────────────────────────────
@@ -153,7 +154,7 @@ def tool_get_build_sites(building_type: str | None = None) -> dict:
     Use one returned tile as the BUILD action's target_tile. Does NOT execute anything.
     building_type: optional filter (constructible type from buildings.json)
     """
-    return get_build_sites(session_id="__ctx__", building_type=building_type)
+    return get_build_sites(session_id=local_session_id(), building_type=building_type)
 
 
 # ── Entry point ───────────────────────────────────────────────────────────

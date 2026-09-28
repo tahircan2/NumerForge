@@ -117,48 +117,49 @@ from tools.live_state_tools import (
     estimate_plan_cost as _estimate_plan_cost,
     get_recent_events as _get_recent_events,
     get_build_sites as _get_build_sites,
+    local_session_id as _local_session_id,
 )
 from tools.rag_tool import search_game_knowledge as _search_game_knowledge
 
 @tool
 def get_player_resources() -> dict:
     """Get own economy: wood, food, gold, number_essence, population. Does NOT reveal opponent resources."""
-    return _get_player_resources(session_id="agent_runner")
+    return _get_player_resources(session_id=_local_session_id())
 
 @tool
 def get_army_status() -> dict:
     """Get own military unit counts and worker counts by type."""
-    return _get_army_status(session_id="agent_runner")
+    return _get_army_status(session_id=_local_session_id())
 
 @tool
 def get_visible_enemies() -> list:
     """Get currently visible enemy units (fog-filtered). Hidden enemies are never returned."""
-    return _get_visible_enemies(session_id="agent_runner")
+    return _get_visible_enemies(session_id=_local_session_id())
 
 @tool
 def get_technology_status() -> dict:
     """Get current age, researched technologies, and unlocked operations."""
-    return _get_technology_status(session_id="agent_runner")
+    return _get_technology_status(session_id=_local_session_id())
 
 @tool
 def get_weather_forecast() -> dict:
     """Get current weather in Contested Center and 20-second forecast."""
-    return _get_weather_forecast(session_id="agent_runner")
+    return _get_weather_forecast(session_id=_local_session_id())
 
 @tool
 def estimate_plan_cost(actions: list) -> dict:
     """Estimate total resource cost and population impact of a proposed action list. Costs from Section 8.1 balance table."""
-    return _estimate_plan_cost(session_id="agent_runner", actions=actions)
+    return _estimate_plan_cost(session_id=_local_session_id(), actions=actions)
 
 @tool
 def get_recent_events() -> list:
     """Get recent visible gameplay events (fog-filtered)."""
-    return _get_recent_events(session_id="agent_runner")
+    return _get_recent_events(session_id=_local_session_id())
 
 @tool
 def get_build_sites(building_type: str = "") -> dict:
     """Get valid BUILD target tiles near your own Town Center per building type (fog-filtered, checked with the validator's placement rules), plus whether age/prerequisites/cost allow building now. Pass building_type to filter."""
-    return _get_build_sites(session_id="agent_runner", building_type=building_type or None)
+    return _get_build_sites(session_id=_local_session_id(), building_type=building_type or None)
 
 @tool
 def search_game_knowledge(query: str, top_k: int = 3) -> list:

@@ -22,6 +22,12 @@ BRIDGE_BASE_URL = os.getenv("UNITY_BRIDGE_URL", "http://127.0.0.1:8765")
 BRIDGE_TIMEOUT = float(os.getenv("UNITY_BRIDGE_TIMEOUT", "0.5"))
 
 
+def local_session_id() -> str:
+    """Session of this MCP/agent process, set by whoever launches it (never by the model).
+    IKI_MASA_SESSION_ID=player2 makes every tool read Player2's own, fog-filtered view."""
+    return os.getenv("IKI_MASA_SESSION_ID", "player1")
+
+
 # ── Log helper (Section 49) ───────────────────────────────────────────────
 
 def _log(session_id: str, tool: str, duration_s: float, status: str, result_count: int):
@@ -89,10 +95,10 @@ def get_player_resources(session_id: str) -> dict:
                 "wood": live_data.get("wood", 0),
                 "food": live_data.get("food", 0),
                 "gold": live_data.get("gold", 0),
-                "number_essence": live_data.get("stone", 0),
-                "current_population": live_data.get("currentPopulation", 0),
-                "max_population": live_data.get("maxPopulation", 20),
-                "current_age": live_data.get("currentAge", 1),
+                "number_essence": live_data.get("number_essence", 0),
+                "current_population": live_data.get("current_population", 0),
+                "max_population": live_data.get("population_cap", 20),
+                "current_age": live_data.get("current_age", 1),
                 "source": "live_unity_bridge"
             }
             _log(session_id, "get_player_resources", time.time() - start, "OK", 1)
@@ -124,31 +130,12 @@ def get_army_status(session_id: str) -> dict:
     try:
         player = _resolve_player(session_id)
         live_data = _fetch_from_bridge(f"army?player={player}")
-        if live_data and isinstance(live_data, dict) and "units" in live_data:
-            counts = {
-                "spearman": 0,
-                "archer": 0,
-                "cavalry": 0,
-                "siege": 0,
-                "numeric_adept": 0,
-                "worker": 0,
-            }
-            for u in live_data.get("units", []):
-                utype = str(u.get("unitType", "")).lower()
-                if "spear" in utype:
-                    counts["spearman"] += 1
-                elif "arch" in utype:
-                    counts["archer"] += 1
-                elif "caval" in utype or "horse" in utype:
-                    counts["cavalry"] += 1
-                elif "siege" in utype or "catapult" in utype:
-                    counts["siege"] += 1
-                elif "numeric" in utype or "adept" in utype or "mage" in utype:
-                    counts["numeric_adept"] += 1
-                elif "work" in utype:
-                    counts["worker"] += 1
+        # Bridge /army serves LiveArmyCountsDto: {worker, spearman, archer, cavalry, siege, numeric_adept}.
+        if live_data and isinstance(live_data, dict) and "spearman" in live_data:
+            keys = ("spearman", "archer", "cavalry", "siege", "numeric_adept", "worker")
+            counts = {k: int(live_data.get(k, 0)) for k in keys}
             counts["source"] = "live_unity_bridge"
-            _log(session_id, "get_army_status", time.time() - start, "OK", live_data.get("totalUnits", 0))
+            _log(session_id, "get_army_status", time.time() - start, "OK", sum(counts[k] for k in keys))
             return counts
 
         # Fallback
@@ -179,16 +166,20 @@ def get_visible_enemies(session_id: str) -> list:
     try:
         player = _resolve_player(session_id)
         live_data = _fetch_from_bridge(f"enemies?player={player}")
-        if live_data is not None and isinstance(live_data, list):
+        # Bridge /enemies serves {"visible_enemies": [LiveVisibleEnemyDto]}, already fog-filtered by VisibilityService.
+        if isinstance(live_data, dict) and isinstance(live_data.get("visible_enemies"), list):
             visible = []
-            for enemy in live_data:
+            for enemy in live_data["visible_enemies"]:
+                revealed = bool(enemy.get("value_revealed", False))
                 visible.append({
-                    "unit_id": enemy.get("unitId", "unknown"),
-                    "unit_type": enemy.get("unitType", "unknown"),
-                    "position": [round(float(enemy.get("posX", 0)), 1), round(float(enemy.get("posZ", 0)), 1)],
-                    "health": enemy.get("currentHealth", 0),
-                    "max_health": enemy.get("maxHealth", 0),
-                    "value": enemy.get("unitValue", 0)
+                    "unit_id": enemy.get("unit_id", "unknown"),
+                    "unit_type": enemy.get("unit_type", "unknown"),
+                    "zone": enemy.get("zone", ""),
+                    "position": [round(float(enemy.get("pos_x", 0)), 1), round(float(enemy.get("pos_z", 0)), 1)],
+                    "health": enemy.get("hp", 0),
+                    "max_health": enemy.get("max_hp", 0),
+                    "value": enemy.get("value", 0) if revealed else None,
+                    "value_revealed": revealed,
                 })
             _log(session_id, "get_visible_enemies", time.time() - start, "OK", len(visible))
             return visible

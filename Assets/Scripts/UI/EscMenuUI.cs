@@ -50,7 +50,7 @@ public class EscMenuUI : MonoBehaviour
         }
         if (leaving || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
         bool placing = BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing;
-        if (!IsOpen && (placing || AoEHUDManager.OperationTargeting)) return;
+        if (!IsOpen && (placing || AoEHUDManager.OperationTargeting || SelectionManager.AttackMoveArmed)) return;
         SetOpen(!IsOpen);
     }
 

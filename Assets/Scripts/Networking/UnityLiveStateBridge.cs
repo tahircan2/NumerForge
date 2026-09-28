@@ -145,7 +145,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             else if (req.action_type == "SURRENDER")
             {
                 // The only remote peer is the client; the body's player_id is not trusted to pick the loser.
-                if (RTSNetworkManager.Instance != null)
+                if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame)
                     GameVictoryManager.Instance?.Surrender(RTSNetworkManager.Instance.clientPlayerId);
             }
             else if (req.action_type == "ATTACK_UNIT")
@@ -332,22 +332,24 @@ public class UnityLiveStateBridge : MonoBehaviour
             var request = context.Request;
             var response = context.Response;
 
-            // Enable Cross-Origin Resource Sharing (CORS) for external tools
-            response.Headers.Add("Access-Control-Allow-Origin", "*");
-            response.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-            response.Headers.Add("Access-Control-Allow-Headers", "Content-Type");
             response.ContentType = "application/json; charset=utf-8";
 
-            if (request.HttpMethod == "OPTIONS")
+            // Security boundary: Unity and the MCP server never send Origin; a browser page always does.
+            // No CORS headers, so a web page can neither read state nor drive the host.
+            if (!string.IsNullOrEmpty(request.Headers["Origin"]))
             {
-                response.StatusCode = (int)HttpStatusCode.OK;
+                response.StatusCode = (int)HttpStatusCode.Forbidden;
                 response.Close();
                 return;
             }
 
             string path = request.Url.AbsolutePath.ToLowerInvariant();
+            // Security boundary: the only remote peer is the client (Player2). A LAN caller can never
+            // claim Player1 (host view/actions); loopback callers are the host machine (MCP, same-PC test).
+            bool remote = request.RemoteEndPoint == null || !IPAddress.IsLoopback(request.RemoteEndPoint.Address);
             // MCP tools send player=1|2; action/lobby callers send player_id=PlayerN.
-            string playerId = request.QueryString["player_id"] ?? (request.QueryString["player"] == "2" ? "Player2" : "Player1");
+            string playerId = remote ? "Player2"
+                : request.QueryString["player_id"] ?? (request.QueryString["player"] == "2" ? "Player2" : "Player1");
             bool isP2 = playerId.Equals("Player2", StringComparison.OrdinalIgnoreCase);
 
             string responseJson;
@@ -397,6 +399,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                             var payload = JsonUtility.FromJson<ActionRequestPayload>(jsonPayload);
                             if (payload != null)
                             {
+                                if (remote) payload.player_id = playerId;
                                 pendingActionRequests.Enqueue(payload);
                                 responseJson = "{\"status\":\"queued\"}";
                                 Debug.Log($"[UnityLiveStateBridge] 📨 Queued HTTP Action: {payload.action_type} for {payload.player_id} / unit: {payload.unit_id}");

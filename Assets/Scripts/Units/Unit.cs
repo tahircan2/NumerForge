@@ -833,7 +833,7 @@ public class Unit : MonoBehaviour
         float uDist = Vector3.Distance(transform.position, attackTarget.transform.position);
         if (uDist > uEffectiveRange && !chaseTarget)
         {
-            Stop();
+            ResumeAttackMoveOrIdle();
             return;
         }
         if (uDist > uEffectiveRange)
