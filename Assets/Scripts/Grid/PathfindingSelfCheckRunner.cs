@@ -93,6 +93,37 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
             Assert(!cornerCutFound, $"Grid {g}: path never cuts a diagonal corner");
         }
 
+        // Terrain cost multipliers (PathCostPolicy values): the closed-set skip in AStarCore is only
+        // optimal while the heuristic stays consistent, so check it against Dijkstra on weighted grids too.
+        float[] terrainMults = { 1f, 1f, 1.1f, 1.2f, 1.25f, 1.4f };
+        for (int g = 0; g < 20; g++)
+        {
+            bool[,] walkable = new bool[size, size];
+            float[,] mult = new float[size, size];
+            for (int x = 0; x < size; x++)
+                for (int y = 0; y < size; y++)
+                {
+                    walkable[x, y] = rng.NextDouble() > 0.2;
+                    mult[x, y] = terrainMults[rng.Next(terrainMults.Length)];
+                }
+
+            bool IsWalkable(int x, int y) => x >= 0 && x < size && y >= 0 && y < size && walkable[x, y];
+            float CostMult(int x, int y) => mult[x, y];
+
+            Vector2Int start = RandomWalkableTile(rng, size, walkable);
+            Vector2Int target = RandomWalkableTile(rng, size, walkable);
+            if (start == target) continue;
+
+            var result = AStarCore.FindPath(new AStarCore.Buffers(size, size), size, size, start.x, start.y, target.x, target.y,
+                IsWalkable, CostMult, size * size, null);
+            float reference = DijkstraReference(walkable, size, start, target, mult);
+            if (reference < 0f)
+                Assert(!result.exactTarget, $"Weighted grid {g}: unreachable target is not reported as reached");
+            else
+                Assert(result.exactTarget && Mathf.Abs(result.cost - reference) < 0.01f,
+                    $"Weighted grid {g}: A* cost {result.cost:F3} matches Dijkstra reference {reference:F3}");
+        }
+
         Debug.Log($"<b><color=#00FFAA>[PathfindingSelfCheckRunner]</color> Completed: {passed} PASSED, {failed} FAILED.</b>");
         return failed == 0;
     }
@@ -173,9 +204,9 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
         return false;
     }
 
-    /// <summary>Brute-force reference shortest path cost (uniform octile edge costs, corner-cutting
-    /// forbidden — same movement rules as AStarCore) via Dijkstra. -1 if unreachable.</summary>
-    private static float DijkstraReference(bool[,] walkable, int size, Vector2Int start, Vector2Int target)
+    /// <summary>Brute-force reference shortest path cost (octile edge costs, optional per-tile terrain
+    /// multiplier rounded exactly like AStarCore, corner-cutting forbidden) via Dijkstra. -1 if unreachable.</summary>
+    private static float DijkstraReference(bool[,] walkable, int size, Vector2Int start, Vector2Int target, float[,] mult = null)
     {
         if (!walkable[start.x, start.y] || !walkable[target.x, target.y]) return -1f;
 
@@ -214,7 +245,9 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
                 if (nx < 0 || nx >= size || ny < 0 || ny >= size || !walkable[nx, ny]) continue;
                 if (i >= 4 && (!walkable[current.x + dx[i], current.y] || !walkable[current.x, current.y + dy[i]])) continue;
 
-                float cost = (i >= 4) ? PathCostPolicy.DiagonalCost : PathCostPolicy.OrthogonalCost;
+                int baseCost = (i >= 4) ? PathCostPolicy.DiagonalCostInt : PathCostPolicy.OrthogonalCostInt;
+                float m = mult != null ? mult[nx, ny] : 1f;
+                float cost = Mathf.RoundToInt(baseCost * m) / (float)PathCostPolicy.OrthogonalCostInt;
                 float nd = dist[current.x, current.y] + cost;
                 if (nd < dist[nx, ny]) dist[nx, ny] = nd;
             }

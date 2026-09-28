@@ -244,6 +244,8 @@ public class GridManager : MonoBehaviour
     /// unreachable target instead of exhausting a search budget to discover it (P3/P4). Runs only
     /// when the grid actually changes (map build, building stamp/clear) — never per query.
     /// </summary>
+    private readonly Stack<Node> _regionStack = new Stack<Node>(256);
+
     private void RecomputeRegions()
     {
         if (grid == null) return;
@@ -252,7 +254,8 @@ public class GridManager : MonoBehaviour
             for (int y = 0; y < gridSizeY; y++)
                 grid[x, y].region = -1;
 
-        var stack = new Stack<Node>(256);
+        var stack = _regionStack;
+        stack.Clear();
         int regionId = 0;
         for (int x = 0; x < gridSizeX; x++)
         {
@@ -458,7 +461,9 @@ public class GridManager : MonoBehaviour
                 int ny = centerNode.gridY + y;
                 if (nx >= 0 && nx < gridSizeX && ny >= 0 && ny < gridSizeY)
                 {
-                    float dist = Vector3.Distance(grid[nx, ny].worldPosition, center);
+                    // XZ only: node positions sit at y=0 while resources sit on the terrain surface.
+                    Vector3 np = grid[nx, ny].worldPosition;
+                    float dist = new Vector2(np.x - center.x, np.z - center.z).magnitude;
                     // Water/Bridge must survive: ClearBuildingObstacle keeps water unwalkable by its terrain type.
                     TerrainType current = grid[nx, ny].terrainType;
                     if (dist <= radius && current != TerrainType.Water && current != TerrainType.Bridge)

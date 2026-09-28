@@ -278,7 +278,8 @@ public class Unit : MonoBehaviour
     // M6 (partial): shared NonAlloc buffer for all per-unit overlap checks — removes the per-call
     // Collider[] heap allocation Physics.OverlapSphere makes internally. Safe to share because all
     // calls happen sequentially on the main thread with no reentrancy between them.
-    private static readonly Collider[] SharedOverlapBuffer = new Collider[24];
+    // 64, not 24: in a crowd, unit capsules alone filled 24 slots and the building collider was never seen.
+    private static readonly Collider[] SharedOverlapBuffer = new Collider[64];
 
     protected virtual void CheckAggroRadius()
     {
@@ -667,6 +668,10 @@ public class Unit : MonoBehaviour
 
         Vector3 desiredVelocity = (moveDir + separation * 1.2f).normalized * actualSpeed;
         Vector3 nextPos = transform.position + desiredVelocity * Time.deltaTime;
+        // The path itself never enters water; only the blended separation push can. Drop the push then.
+        Node nextNode = GridManager.Instance != null ? GridManager.Instance.NodeFromWorldPoint(nextPos) : null;
+        if (nextNode != null && nextNode.terrainType == TerrainType.Water)
+            nextPos = transform.position + moveDir * actualSpeed * Time.deltaTime;
         nextPos.y = BridgeCrossing.TryGetBridgeSurfaceY(nextPos, out float bridgeY)
             ? bridgeY
             : MapVisualBuilder.GetTerrainHeightAtWorld(nextPos);

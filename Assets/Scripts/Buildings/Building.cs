@@ -161,7 +161,7 @@ public class Building : MonoBehaviour
     private static float GetUnitTrainTime(UnitType type) => GameData.GetUnit(type).trainTime / GameData.DevProductionSpeed;
 
     /// <summary>Cancels the most recently queued (last) unit, refunding its resource and
-    /// population cost. Does not touch the unit currently training at the front of the queue.</summary>
+    /// population cost. With a single queued unit that is the one currently training.</summary>
     public bool CancelLastQueuedUnit()
     {
         if (buildQueue.Count == 0) return false;
@@ -198,28 +198,24 @@ public class Building : MonoBehaviour
         // Try the base position first
         if (IsSpawnPositionFree(basePos)) return basePos;
 
-        // Spiral outward: radius 1, 2, 3 tiles in 8 compass directions
+        // Spiral outward: radius 1..5 tiles in 8 compass directions
         for (int r = 1; r <= 5; r++)
         {
-            float step = r * 1.0f;
-            Vector3[] candidates = new Vector3[]
+            for (int i = 0; i < 8; i++)
             {
-                basePos + new Vector3( step, 0,  0),
-                basePos + new Vector3(-step, 0,  0),
-                basePos + new Vector3( 0,    0,  step),
-                basePos + new Vector3( 0,    0, -step),
-                basePos + new Vector3( step, 0,  step),
-                basePos + new Vector3(-step, 0,  step),
-                basePos + new Vector3( step, 0, -step),
-                basePos + new Vector3(-step, 0, -step),
-            };
-            foreach (var pt in candidates)
-            {
+                Vector3 pt = basePos + SpawnDirections[i] * r;
                 if (IsSpawnPositionFree(pt)) return pt;
             }
         }
         return basePos; // Final fallback
     }
+
+    private static readonly Vector3[] SpawnDirections =
+    {
+        new Vector3(1, 0, 0), new Vector3(-1, 0, 0), new Vector3(0, 0, 1), new Vector3(0, 0, -1),
+        new Vector3(1, 0, 1), new Vector3(-1, 0, 1), new Vector3(1, 0, -1), new Vector3(-1, 0, -1),
+    };
+    private static readonly Collider[] SpawnOverlapBuffer = new Collider[32];
 
     private bool IsSpawnPositionFree(Vector3 pos)
     {
@@ -230,9 +226,10 @@ public class Building : MonoBehaviour
             if (n == null || !n.isWalkable) return false;
         }
         // Check physics: no overlapping unit or building collider
-        Collider[] cols = Physics.OverlapSphere(pos, 0.6f);
-        foreach (var c in cols)
+        int count = Physics.OverlapSphereNonAlloc(pos, 0.6f, SpawnOverlapBuffer);
+        for (int i = 0; i < count; i++)
         {
+            Collider c = SpawnOverlapBuffer[i];
             if (c == null) continue;
             if (c.GetComponentInParent<Unit>() != null || c.GetComponentInParent<Building>() != null) return false;
         }

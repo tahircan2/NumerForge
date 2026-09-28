@@ -77,6 +77,12 @@ public static class AStarCore
         int maxIterations, List<Vector2Int> outTilePath)
     {
         buf.EnsureSize(width, height);
+        if (buf.currentGeneration == int.MaxValue)
+        {
+            // Wrapping would eventually reuse a stamp still stored in generation[] and read stale scores.
+            Array.Clear(buf.generation, 0, buf.generation.Length);
+            buf.currentGeneration = 0;
+        }
         buf.currentGeneration++;
         int gen = buf.currentGeneration;
         buf.heapCount = 0;
