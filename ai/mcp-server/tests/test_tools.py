@@ -63,7 +63,7 @@ def test_get_player_resources_reads_bridge_keys_for_session_player():
         lst._fetch_from_bridge = original
         if old_env is None: os.environ.pop("IKI_MASA_SESSION_ID")
         else: os.environ["IKI_MASA_SESSION_ID"] = old_env
-    assert seen == ["resources?player=2"]
+    assert seen == ["resources?player_id=Player2"]
     assert (result["number_essence"], result["max_population"], result["current_age"]) == (7, 25, 2)
 
 
