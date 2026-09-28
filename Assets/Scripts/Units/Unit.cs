@@ -303,6 +303,47 @@ public class Unit : MonoBehaviour
         }
     }
 
+    // Per-frame spatial hash over RegisteredUnits. Separation and occupancy only look <= 1.3 m away, so a
+    // 3x3 cell query replaces a full scan per unit (O(N^2) per frame). 2 m cells leave margin for units that
+    // moved after this frame's bucketing. The returned list is shared: never nest two queries.
+    private const float NeighbourCellSize = 2f;
+    private static readonly Dictionary<long, List<Unit>> NeighbourCells = new Dictionary<long, List<Unit>>();
+    private static readonly Stack<List<Unit>> NeighbourListPool = new Stack<List<Unit>>();
+    private static readonly List<Unit> NearbyUnits = new List<Unit>(32);
+    private static int neighbourCellsFrame = -1;
+
+    private static long NeighbourCellKey(int cx, int cz) => ((long)cx << 32) | (uint)cz;
+
+    protected static List<Unit> GatherNearbyUnits(Vector3 pos)
+    {
+        if (neighbourCellsFrame != Time.frameCount)
+        {
+            neighbourCellsFrame = Time.frameCount;
+            foreach (var list in NeighbourCells.Values) { list.Clear(); NeighbourListPool.Push(list); }
+            NeighbourCells.Clear();
+            foreach (var u in FogOfWarManager.RegisteredUnits)
+            {
+                if (u == null || u.IsDead) continue;
+                Vector3 p = u.transform.position;
+                long key = NeighbourCellKey(Mathf.FloorToInt(p.x / NeighbourCellSize), Mathf.FloorToInt(p.z / NeighbourCellSize));
+                if (!NeighbourCells.TryGetValue(key, out var cell))
+                {
+                    cell = NeighbourListPool.Count > 0 ? NeighbourListPool.Pop() : new List<Unit>(8);
+                    NeighbourCells[key] = cell;
+                }
+                cell.Add(u);
+            }
+        }
+
+        NearbyUnits.Clear();
+        int ccx = Mathf.FloorToInt(pos.x / NeighbourCellSize), ccz = Mathf.FloorToInt(pos.z / NeighbourCellSize);
+        for (int ox = -1; ox <= 1; ox++)
+            for (int oz = -1; oz <= 1; oz++)
+                if (NeighbourCells.TryGetValue(NeighbourCellKey(ccx + ox, ccz + oz), out var cell))
+                    NearbyUnits.AddRange(cell);
+        return NearbyUnits;
+    }
+
     protected void ApplyCollisionAvoidance()
     {
         // On Client, do not apply local avoidance to remote replicated units (Host is authoritative for their positions)
@@ -349,7 +390,7 @@ public class Unit : MonoBehaviour
         var regUnits = FogOfWarManager.RegisteredUnits;
         if (regUnits != null && regUnits.Count > 0)
         {
-            foreach (var otherUnit in regUnits)
+            foreach (var otherUnit in GatherNearbyUnits(transform.position))
             {
                 if (otherUnit == null || otherUnit == this || otherUnit.IsDead) continue;
 
@@ -437,7 +478,12 @@ public class Unit : MonoBehaviour
             if (path != null && path.Count > 0)
             {
                 currentPath = path;
-                currentPathIndex = 0;
+                // path[0] is the centre of the tile the unit already stands in; walking back to it first
+                // makes a unit near a tile edge step backwards. A far path[0] is a substituted start
+                // (unit stood on an unwalkable tile) and must be reached first.
+                Vector3 first = path[0];
+                currentPathIndex = (path.Count > 1 &&
+                    new Vector2(first.x - transform.position.x, first.z - transform.position.z).sqrMagnitude < 0.75f * 0.75f) ? 1 : 0;
                 lastPathTargetPos = targetPos;
                 pathNavigationRevision = CurrentNavigationRevision();
                 stuckCheckPos = transform.position;
@@ -533,10 +579,9 @@ public class Unit : MonoBehaviour
         if (isFinalWaypoint && state == UnitState.Moving && distToWaypoint <= 1.2f)
         {
             bool occupied = false;
-            var reg = FogOfWarManager.RegisteredUnits;
-            if (reg != null)
+            if (FogOfWarManager.RegisteredUnits != null)
             {
-                foreach (var other in reg)
+                foreach (var other in GatherNearbyUnits(targetNodePos))
                 {
                     if (other == null || other == this || other.IsDead) continue;
                     if (Vector3.Distance(other.transform.position, targetNodePos) < 0.85f)
@@ -580,10 +625,9 @@ public class Unit : MonoBehaviour
         if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
 
         Vector3 separation = Vector3.zero;
-        var rUnits = FogOfWarManager.RegisteredUnits;
-        if (rUnits != null)
+        if (FogOfWarManager.RegisteredUnits != null)
         {
-            foreach (var other in rUnits)
+            foreach (var other in GatherNearbyUnits(transform.position))
             {
                 if (other == null || other == this || other.IsDead) continue;
                 float d = Vector3.Distance(transform.position, other.transform.position);

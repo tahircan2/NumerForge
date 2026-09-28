@@ -112,6 +112,24 @@ public class GridManager : MonoBehaviour
                 MarkBoxWithClearanceUnwalkable(other.transform.position, new Vector3(otherHalf, 0f, otherHalf), clearance);
         }
 
+        // The physics check only sees colliders, not the agent-clearance ring CreateGrid gives resources
+        // and obelisks, so re-mark those rings from the same radius CreateGrid uses.
+        float boxReach = halfExtent + clearance + 3f;
+        foreach (var r in FogOfWarManager.RegisteredResources)
+        {
+            if (r == null || r.IsDepleted) continue;
+            Vector3 d = r.transform.position - center;
+            if (Mathf.Abs(d.x) < boxReach && Mathf.Abs(d.z) < boxReach)
+                MarkCircleUnwalkable(r.transform.position, r.transform.lossyScale.x * 0.5f + 0.65f);
+        }
+        foreach (var o in FogOfWarManager.RegisteredObelisks)
+        {
+            if (o == null) continue;
+            Vector3 d = o.transform.position - center;
+            if (Mathf.Abs(d.x) < boxReach && Mathf.Abs(d.z) < boxReach)
+                MarkCircleUnwalkable(o.transform.position, o.transform.lossyScale.x * 0.5f + 0.65f);
+        }
+
         RecomputeRegions();
         Context?.IncrementNavigationRevision();
         Debug.Log($"[GridManager] 🧹 Cleared obstacle footprint for {building.buildingType} at {center:F1}");
@@ -441,7 +459,9 @@ public class GridManager : MonoBehaviour
                 if (nx >= 0 && nx < gridSizeX && ny >= 0 && ny < gridSizeY)
                 {
                     float dist = Vector3.Distance(grid[nx, ny].worldPosition, center);
-                    if (dist <= radius)
+                    // Water/Bridge must survive: ClearBuildingObstacle keeps water unwalkable by its terrain type.
+                    TerrainType current = grid[nx, ny].terrainType;
+                    if (dist <= radius && current != TerrainType.Water && current != TerrainType.Bridge)
                     {
                         grid[nx, ny].terrainType = type;
                     }

@@ -691,6 +691,7 @@ public class AiCommanderPanel : MonoBehaviour
                         if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
                         else moveDir = Vector3.forward;
 
+                        int region = SelectionManager.WalkableRegionAt(targetPos);
                         for (int i = 0; i < count; i++)
                         {
                             string uid = action.unitIds[i];
@@ -705,7 +706,7 @@ public class AiCommanderPanel : MonoBehaviour
                             }
 
                             Vector3 offset = SelectionManager.GetFormationOffset(i, count, formation, moveDir);
-                            Vector3 unitTarget = SelectionManager.AdjustTargetForObstacles(targetPos + offset);
+                            Vector3 unitTarget = SelectionManager.AdjustTargetForObstacles(targetPos + offset, region);
                             NetworkedActionRequest.Instance.RequestMoveAuthoritative(_currentPlayerId, uid, unitTarget);
                         }
 

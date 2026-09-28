@@ -310,11 +310,17 @@ public class Pathfinding : MonoBehaviour
                 return current;
             }
 
-            foreach (Node neighbor in gm.GetAllNeighborsRaw(current))
+            // Inline neighbour walk: GetAllNeighborsRaw allocates a List per visited node.
+            for (int dx = -1; dx <= 1; dx++)
             {
-                if (neighbor != null && _bfsVisited.Add(neighbor))
+                for (int dy = -1; dy <= 1; dy++)
                 {
-                    _bfsQueue.Enqueue(neighbor);
+                    if (dx == 0 && dy == 0) continue;
+                    Node neighbor = gm.GetNode(current.gridX + dx, current.gridY + dy);
+                    if (neighbor != null && _bfsVisited.Add(neighbor))
+                    {
+                        _bfsQueue.Enqueue(neighbor);
+                    }
                 }
             }
         }

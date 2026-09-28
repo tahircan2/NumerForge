@@ -190,6 +190,7 @@ public class SelectionManager : MonoBehaviour
         // M4: one claimed-tile set per command so two units in the same formation never get
         // assigned the exact same destination tile (which caused shoving and an early "occupied" stop).
         var claimedTiles = new HashSet<Vector2Int>();
+        int region = WalkableRegionAt(groupCenter);
         for (int i = 0; i < selectedUnits.Count; i++)
         {
             var u = selectedUnits[i];
@@ -197,7 +198,7 @@ public class SelectionManager : MonoBehaviour
 
             u.formationMoveSpeed = groupSpeed;
             Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, currentFormation, facingDir);
-            Vector3 unitTargetPos = ClaimUniqueWalkableTile(groupCenter + formationOffset, claimedTiles);
+            Vector3 unitTargetPos = ClaimUniqueWalkableTile(groupCenter + formationOffset, claimedTiles, region);
 
             if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
             {
@@ -793,6 +794,7 @@ public class SelectionManager : MonoBehaviour
 
         // M4: one claimed-tile set per command (see RealignSelectedUnitsInFormation for why).
         var claimedTiles = new HashSet<Vector2Int>();
+        int region = WalkableRegionAt(targetPos);
         for (int i = 0; i < selectedUnits.Count; i++)
         {
             var u = selectedUnits[i];
@@ -812,7 +814,7 @@ public class SelectionManager : MonoBehaviour
             }
 
             Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, activeFormation, moveDir);
-            Vector3 unitTargetPos = ClaimUniqueWalkableTile(targetPos + formationOffset, claimedTiles);
+            Vector3 unitTargetPos = ClaimUniqueWalkableTile(targetPos + formationOffset, claimedTiles, region);
 
             if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
             {
@@ -841,13 +843,13 @@ public class SelectionManager : MonoBehaviour
     /// If the calculated formation target position falls on an unwalkable building or obstacle,
     /// adjust it to the nearest walkable tile so units do not get blocked by or walk into buildings.
     /// </summary>
-    public static Vector3 AdjustTargetForObstacles(Vector3 desiredPos)
+    public static Vector3 AdjustTargetForObstacles(Vector3 desiredPos, int requiredRegion = -1)
     {
         if (GridManager.Instance == null || Pathfinding.Instance == null) return desiredPos;
         Node node = GridManager.Instance.NodeFromWorldPoint(desiredPos);
-        if (node != null && !node.isWalkable)
+        if (node != null && (!node.isWalkable || (requiredRegion >= 0 && node.region != requiredRegion)))
         {
-            Node walkable = Pathfinding.Instance.FindClosestWalkableNode(node);
+            Node walkable = Pathfinding.Instance.FindClosestWalkableNode(node, requiredRegion);
             if (walkable != null)
             {
                 return new Vector3(walkable.worldPosition.x, desiredPos.y, walkable.worldPosition.z);
@@ -862,9 +864,19 @@ public class SelectionManager : MonoBehaviour
     /// nearest free walkable tile instead. Without this, two units whose formation slots rounded to
     /// the same grid cell would fight over it and one would stop early as "occupied".
     /// </summary>
-    private static Vector3 ClaimUniqueWalkableTile(Vector3 desiredPos, HashSet<Vector2Int> claimedTiles)
+    /// <summary>Connected-component region of the walkable tile at (or nearest to) a clicked point, so a
+    /// formation near the river keeps every slot on the clicked bank instead of splitting across it.</summary>
+    public static int WalkableRegionAt(Vector3 worldPos)
     {
-        Vector3 adjusted = AdjustTargetForObstacles(desiredPos);
+        if (GridManager.Instance == null || Pathfinding.Instance == null) return -1;
+        Node node = GridManager.Instance.NodeFromWorldPoint(worldPos);
+        if (node != null && !node.isWalkable) node = Pathfinding.Instance.FindClosestWalkableNode(node);
+        return node != null ? node.region : -1;
+    }
+
+    private static Vector3 ClaimUniqueWalkableTile(Vector3 desiredPos, HashSet<Vector2Int> claimedTiles, int requiredRegion = -1)
+    {
+        Vector3 adjusted = AdjustTargetForObstacles(desiredPos, requiredRegion);
         if (GridManager.Instance == null) return adjusted;
 
         int gx = GridManager.Instance.gridSizeX, gy = GridManager.Instance.gridSizeY;
@@ -872,7 +884,7 @@ public class SelectionManager : MonoBehaviour
         Vector2Int tile = CoordinateUtility.WorldToGrid(adjusted, gx, gy, cellSize);
 
         Node direct = GridManager.Instance.GetNode(tile.x, tile.y);
-        if (direct != null && direct.isWalkable && claimedTiles.Add(tile))
+        if (direct != null && direct.isWalkable && (requiredRegion < 0 || direct.region == requiredRegion) && claimedTiles.Add(tile))
         {
             return direct.worldPosition;
         }
@@ -886,7 +898,7 @@ public class SelectionManager : MonoBehaviour
                     if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != r) continue; // ring perimeter only
                     Vector2Int candidate = new Vector2Int(tile.x + dx, tile.y + dy);
                     Node n = GridManager.Instance.GetNode(candidate.x, candidate.y);
-                    if (n == null || !n.isWalkable) continue;
+                    if (n == null || !n.isWalkable || (requiredRegion >= 0 && n.region != requiredRegion)) continue;
                     if (claimedTiles.Add(candidate)) return n.worldPosition;
                 }
             }
