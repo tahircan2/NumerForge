@@ -220,7 +220,8 @@ public class GameActionValidator : MonoBehaviour
         if (!string.IsNullOrEmpty(a.unitType)) d["unit_type"] = a.unitType;
         if (a.count > 0) d["count"] = a.count;
         if (!string.IsNullOrEmpty(a.buildingType)) d["building_type"] = a.buildingType;
-        d["target_tile"] = a.targetTile;
+        if (a.targetTile != ActionData.NoTile) d["target_tile"] = a.targetTile;
+        if (!string.IsNullOrEmpty(a.targetZone)) d["target_zone"] = a.targetZone;
         if (a.unitIds != null && a.unitIds.Count > 0) d["unit_ids"] = a.unitIds;
         if (!string.IsNullOrEmpty(a.technologyId)) d["technology_id"] = a.technologyId;
         if (!string.IsNullOrEmpty(a.operationType)) d["operation_type"] = a.operationType;
@@ -386,26 +387,9 @@ public class GameActionValidator : MonoBehaviour
         else if (action.TryGetValue("target_zone", out object zoneObj) && zoneObj != null)
         {
             string zoneId = zoneObj.ToString();
-            if (GridManager.Instance != null && GridManager.Instance.Context != null && GridManager.Instance.Context.Economy != null)
-            {
-                if (SemanticZoneResolver.TryResolveAnchor(zoneId, GridManager.Instance.Context.Economy.semanticZones, out Vector2Int anchor))
-                {
-                    targetTile = anchor;
-                    hasTarget = true;
-                }
-                else
-                {
-                    return ValidationResult.Fail(RejectionReason.TargetNotFound, $"Semantic zone '{zoneId}' not found on dynamic map");
-                }
-            }
-            else
-            {
-                // Fallback default semantic zones: dynamic map center (Section 37, 128 & G14)
-                hasTarget = true;
-                int defaultW = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX : 112;
-                int defaultH = (GridManager.Instance != null) ? GridManager.Instance.gridSizeY : 112;
-                targetTile = new Vector2Int(defaultW / 2, defaultH / 2);
-            }
+            if (!TryResolveZoneTile(zoneId, out targetTile))
+                return ValidationResult.Fail(RejectionReason.TargetNotFound, $"Semantic zone '{zoneId}' not found on dynamic map");
+            hasTarget = true;
         }
 
         if (hasTarget)
@@ -425,6 +409,20 @@ public class GameActionValidator : MonoBehaviour
         }
 
         return ValidationResult.Ok();
+    }
+
+    // Shared with MOVE_GROUP execution so the executed tile is the validated one.
+    public static bool TryResolveZoneTile(string zoneId, out Vector2Int tile)
+    {
+        tile = Vector2Int.zero;
+        if (string.IsNullOrEmpty(zoneId)) return false;
+        var gm = GridManager.Instance;
+        if (gm != null && gm.Context != null && gm.Context.Economy != null)
+            return SemanticZoneResolver.TryResolveAnchor(zoneId, gm.Context.Economy.semanticZones, out tile);
+
+        // Fallback default semantic zones: dynamic map center (Section 37, 128 & G14)
+        tile = new Vector2Int((gm != null ? gm.gridSizeX : 112) / 2, (gm != null ? gm.gridSizeY : 112) / 2);
+        return true;
     }
 
     // ── RESEARCH ──────────────────────────────────────────────────────────
