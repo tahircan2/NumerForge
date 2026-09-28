@@ -11,7 +11,7 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-INDEX_DIR = Path(__file__).parent.parent.parent / "rag" / "index"
+INDEX_DIR = Path(__file__).resolve().parent.parent.parent / "rag" / "index"
 
 
 def _log(tool: str, duration_s: float, status: str, result_count: int):

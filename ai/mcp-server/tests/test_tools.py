@@ -157,6 +157,26 @@ def test_estimate_plan_cost_siege_cost():
     assert result["total_cost"]["gold"] == 80
 
 
+def test_rag_tech_ids_resolve_in_estimator():
+    """Plan 10.9: RAG tech records = technologies.json, and every name they carry is a validator-accepted id."""
+    import json
+    import chromadb
+    from tools.rag_tool import INDEX_DIR
+    from tools.live_state_tools import _load_knowledge
+
+    techs = {t["id"]: t for t in _load_knowledge("technologies")}
+    col = chromadb.PersistentClient(path=str(INDEX_DIR)).get_collection("iki_masa_knowledge")
+    rag = col.get(where={"source_file": "technologies.json"}, include=["documents"])
+    assert sorted(rag["ids"]) == sorted(techs), "RAG index stale: run ai/rag/build_index.py"
+    for rid, doc in zip(rag["ids"], rag["documents"]):
+        t = json.loads(doc)
+        assert t == techs[rid], f"RAG index stale for {rid}: run ai/rag/build_index.py"
+        for name in [t["id"], t["key"], t["name"]] + t.get("aliases", []):
+            result = estimate_plan_cost(TEST_SESSION, [{"action_type": "RESEARCH", "technology_id": name}])
+            assert result["errors"] == [], name
+            assert result["total_cost"] == t["cost"], name
+
+
 # ── Tool 7: get_recent_events ─────────────────────────────────────────────
 
 def test_get_recent_events_valid():
