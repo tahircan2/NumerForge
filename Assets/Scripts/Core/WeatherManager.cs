@@ -29,6 +29,8 @@ public class WeatherManager : MonoBehaviour
     [Header("Current State")]
     public WeatherType currentWeather = WeatherType.Clear;
     public WeatherType nextWeather = WeatherType.Rain;
+    // False on a client whose host snapshot withholds the forecast ("Unknown": no Observatory).
+    public bool NextWeatherKnown { get; private set; } = true;
     public float timerRemaining;
 
     private float elapsed;
@@ -112,10 +114,8 @@ public class WeatherManager : MonoBehaviour
                 OnWeatherChanged?.Invoke(currentWeather);
             }
         }
-        if (Enum.TryParse<WeatherType>(hostNextWeather, true, out var nextW))
-        {
-            nextWeather = nextW;
-        }
+        NextWeatherKnown = Enum.TryParse<WeatherType>(hostNextWeather, true, out var nextW);
+        if (NextWeatherKnown) nextWeather = nextW;
         timerRemaining = remaining;
     }
 
@@ -173,6 +173,8 @@ public class WeatherManager : MonoBehaviour
     public string GetWeatherDisplayBadge()
     {
         int remaining = Mathf.CeilToInt(timerRemaining);
+        // Effects are neutral during the transition; the badge must not keep showing Storm/Rain/Heat.
+        if (IsTransitioning && currentWeather != WeatherType.Clear) return $"🌤️ Changing [{remaining}s]";
         switch (currentWeather)
         {
             case WeatherType.Rain: return $"🌧️ Rain [{remaining}s]";

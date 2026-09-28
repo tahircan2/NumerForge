@@ -100,6 +100,8 @@ public class Unit : MonoBehaviour
     private const float StuckCheckInterval = 1.0f;
     private const float StuckMinProgress = 0.3f;
     private const int MaxStuckRepathAttempts = 2;
+    private int queueWaitChecks;
+    private const int MaxQueueWaitChecks = 10;
 
     protected static int CurrentNavigationRevision()
     {
@@ -276,7 +278,8 @@ public class Unit : MonoBehaviour
     // M6 (partial): shared NonAlloc buffer for all per-unit overlap checks — removes the per-call
     // Collider[] heap allocation Physics.OverlapSphere makes internally. Safe to share because all
     // calls happen sequentially on the main thread with no reentrancy between them.
-    private static readonly Collider[] SharedOverlapBuffer = new Collider[24];
+    // 64, not 24: in a crowd, unit capsules alone filled 24 slots and the building collider was never seen.
+    private static readonly Collider[] SharedOverlapBuffer = new Collider[64];
 
     protected virtual void CheckAggroRadius()
     {
@@ -301,6 +304,47 @@ public class Unit : MonoBehaviour
         {
             AutoEngage(closestEnemy);
         }
+    }
+
+    // Per-frame spatial hash over RegisteredUnits. Separation and occupancy only look <= 1.3 m away, so a
+    // 3x3 cell query replaces a full scan per unit (O(N^2) per frame). 2 m cells leave margin for units that
+    // moved after this frame's bucketing. The returned list is shared: never nest two queries.
+    private const float NeighbourCellSize = 2f;
+    private static readonly Dictionary<long, List<Unit>> NeighbourCells = new Dictionary<long, List<Unit>>();
+    private static readonly Stack<List<Unit>> NeighbourListPool = new Stack<List<Unit>>();
+    private static readonly List<Unit> NearbyUnits = new List<Unit>(32);
+    private static int neighbourCellsFrame = -1;
+
+    private static long NeighbourCellKey(int cx, int cz) => ((long)cx << 32) | (uint)cz;
+
+    protected static List<Unit> GatherNearbyUnits(Vector3 pos)
+    {
+        if (neighbourCellsFrame != Time.frameCount)
+        {
+            neighbourCellsFrame = Time.frameCount;
+            foreach (var list in NeighbourCells.Values) { list.Clear(); NeighbourListPool.Push(list); }
+            NeighbourCells.Clear();
+            foreach (var u in FogOfWarManager.RegisteredUnits)
+            {
+                if (u == null || u.IsDead) continue;
+                Vector3 p = u.transform.position;
+                long key = NeighbourCellKey(Mathf.FloorToInt(p.x / NeighbourCellSize), Mathf.FloorToInt(p.z / NeighbourCellSize));
+                if (!NeighbourCells.TryGetValue(key, out var cell))
+                {
+                    cell = NeighbourListPool.Count > 0 ? NeighbourListPool.Pop() : new List<Unit>(8);
+                    NeighbourCells[key] = cell;
+                }
+                cell.Add(u);
+            }
+        }
+
+        NearbyUnits.Clear();
+        int ccx = Mathf.FloorToInt(pos.x / NeighbourCellSize), ccz = Mathf.FloorToInt(pos.z / NeighbourCellSize);
+        for (int ox = -1; ox <= 1; ox++)
+            for (int oz = -1; oz <= 1; oz++)
+                if (NeighbourCells.TryGetValue(NeighbourCellKey(ccx + ox, ccz + oz), out var cell))
+                    NearbyUnits.AddRange(cell);
+        return NearbyUnits;
     }
 
     protected void ApplyCollisionAvoidance()
@@ -343,11 +387,13 @@ public class Unit : MonoBehaviour
             }
         }
 
+        Vector3 positionAfterObstaclePush = transform.position;
+
         // 2. Unit-to-Unit Separation Steering (Pushes units apart so they never overlap or ghost through each other)
         var regUnits = FogOfWarManager.RegisteredUnits;
         if (regUnits != null && regUnits.Count > 0)
         {
-            foreach (var otherUnit in regUnits)
+            foreach (var otherUnit in GatherNearbyUnits(transform.position))
             {
                 if (otherUnit == null || otherUnit == this || otherUnit.IsDead) continue;
 
@@ -394,14 +440,21 @@ public class Unit : MonoBehaviour
         }
 
         // M3: if the combined pushes above shoved the unit onto an unwalkable tile (e.g. squeezed
-        // between two obstacles into a water/building cell), undo the whole displacement rather than
-        // let the unit stand somewhere the grid doesn't consider walkable.
-        if (GridManager.Instance != null)
+        // between two obstacles into a water/building cell), undo the displacement rather than let the
+        // unit stand somewhere the grid doesn't consider walkable. Exception: a unit that already stood
+        // on an unwalkable tile (a building was placed on top of it) keeps the obstacle push out of the
+        // footprint — otherwise it could never leave. Unit separation and water stay strict.
+        var grid = GridManager.Instance;
+        if (grid != null)
         {
-            Node afterPush = GridManager.Instance.NodeFromWorldPoint(transform.position);
+            Node afterPush = grid.NodeFromWorldPoint(transform.position);
             if (afterPush != null && !afterPush.isWalkable)
             {
-                transform.position = positionBeforePush;
+                Node before = grid.NodeFromWorldPoint(positionBeforePush);
+                Node afterObstacle = grid.NodeFromWorldPoint(positionAfterObstaclePush);
+                bool keepObstaclePush = afterObstacle != null && (afterObstacle.isWalkable ||
+                    (before != null && !before.isWalkable && afterObstacle.terrainType != TerrainType.Water));
+                transform.position = keepObstaclePush ? positionAfterObstaclePush : positionBeforePush;
             }
         }
     }
@@ -428,12 +481,18 @@ public class Unit : MonoBehaviour
             if (path != null && path.Count > 0)
             {
                 currentPath = path;
-                currentPathIndex = 0;
+                // path[0] is the centre of the tile the unit already stands in; walking back to it first
+                // makes a unit near a tile edge step backwards. A far path[0] is a substituted start
+                // (unit stood on an unwalkable tile) and must be reached first.
+                Vector3 first = path[0];
+                currentPathIndex = (path.Count > 1 &&
+                    new Vector2(first.x - transform.position.x, first.z - transform.position.z).sqrMagnitude < 0.75f * 0.75f) ? 1 : 0;
                 lastPathTargetPos = targetPos;
                 pathNavigationRevision = CurrentNavigationRevision();
                 stuckCheckPos = transform.position;
                 stuckCheckTime = Time.time + StuckCheckInterval;
                 stuckRepathAttempts = 0;
+                queueWaitChecks = 0;
                 if (changeState) state = UnitState.Moving;
                 return;
             }
@@ -464,11 +523,20 @@ public class Unit : MonoBehaviour
 
         // M1: the grid changed since this path was planned (a building finished or was destroyed
         // somewhere on the map) — repath to the same destination instead of walking a stale route.
+        // Every building stamp/clear on the map bumps the revision, so only units whose remaining route
+        // now crosses a blocked tile, or whose destination had been substituted (it may be reachable
+        // now), re-plan; the rest keep their still-valid path.
         int navRev = CurrentNavigationRevision();
         if (navRev != pathNavigationRevision)
         {
-            MoveTo(lastPathTargetPos, changeState: false);
-            if (currentPath == null || currentPathIndex >= currentPath.Count) return;
+            pathNavigationRevision = navRev;
+            Vector3 end = currentPath[currentPath.Count - 1];
+            bool endSubstituted = new Vector2(end.x - lastPathTargetPos.x, end.z - lastPathTargetPos.z).sqrMagnitude > 1f;
+            if (endSubstituted || RemainingPathBlocked())
+            {
+                MoveTo(lastPathTargetPos, changeState: false);
+                if (currentPath == null || currentPathIndex >= currentPath.Count) return;
+            }
         }
 
         // M2: stuck detection — if barely moving for a full second while trying to, repath a couple
@@ -479,22 +547,38 @@ public class Unit : MonoBehaviour
             stuckCheckPos = transform.position;
             stuckCheckTime = Time.time + StuckCheckInterval;
 
-            if (progressed < StuckMinProgress)
+            // A unit waiting behind a comrade (single-file bridge queue, crowded gate) is not stuck: it
+            // neither repaths nor counts toward giving up, for up to MaxQueueWaitChecks seconds.
+            if (progressed < StuckMinProgress && queueWaitChecks < MaxQueueWaitChecks && IsQueuedBehindUnit())
+            {
+                queueWaitChecks++;
+            }
+            else if (progressed < StuckMinProgress)
             {
                 if (stuckRepathAttempts >= MaxStuckRepathAttempts)
                 {
-                    state = UnitState.Idle;
+                    // Only a plain move ends here; a gather/carry/attack/build order keeps its state and
+                    // re-plans its own approach instead of silently dropping the job.
                     currentPath = null;
-                    formationMoveSpeed = null;
+                    if (state == UnitState.Moving)
+                    {
+                        state = UnitState.Idle;
+                        formationMoveSpeed = null;
+                    }
                     return;
                 }
-                stuckRepathAttempts++;
+                int attempts = stuckRepathAttempts + 1;
+                int queueWaits = queueWaitChecks;
                 MoveTo(lastPathTargetPos, changeState: false);
+                // MoveTo resets both for a fresh order; a stuck repath must keep counting toward the give-up.
+                stuckRepathAttempts = attempts;
+                queueWaitChecks = queueWaits;
                 if (currentPath == null || currentPathIndex >= currentPath.Count) return;
             }
             else
             {
                 stuckRepathAttempts = 0;
+                queueWaitChecks = 0;
             }
         }
 
@@ -505,14 +589,14 @@ public class Unit : MonoBehaviour
         bool isFinalWaypoint = (currentPathIndex == currentPath.Count - 1);
         float threshold = isFinalWaypoint ? 0.35f : 0.6f;
 
-        // If approaching final waypoint, stop cleanly if target spot is already occupied by a comrade
-        if (isFinalWaypoint && distToWaypoint <= 1.2f)
+        // A plain move stops cleanly if its target spot is already occupied by a comrade. Gather, carry,
+        // attack and build approaches share this path but end by their own range checks, so they walk on.
+        if (isFinalWaypoint && state == UnitState.Moving && distToWaypoint <= 1.2f)
         {
             bool occupied = false;
-            var reg = FogOfWarManager.RegisteredUnits;
-            if (reg != null)
+            if (FogOfWarManager.RegisteredUnits != null)
             {
-                foreach (var other in reg)
+                foreach (var other in GatherNearbyUnits(targetNodePos))
                 {
                     if (other == null || other == this || other.IsDead) continue;
                     if (Vector3.Distance(other.transform.position, targetNodePos) < 0.85f)
@@ -556,10 +640,9 @@ public class Unit : MonoBehaviour
         if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
 
         Vector3 separation = Vector3.zero;
-        var rUnits = FogOfWarManager.RegisteredUnits;
-        if (rUnits != null)
+        if (FogOfWarManager.RegisteredUnits != null)
         {
-            foreach (var other in rUnits)
+            foreach (var other in GatherNearbyUnits(transform.position))
             {
                 if (other == null || other == this || other.IsDead) continue;
                 float d = Vector3.Distance(transform.position, other.transform.position);
@@ -585,6 +668,10 @@ public class Unit : MonoBehaviour
 
         Vector3 desiredVelocity = (moveDir + separation * 1.2f).normalized * actualSpeed;
         Vector3 nextPos = transform.position + desiredVelocity * Time.deltaTime;
+        // The path itself never enters water; only the blended separation push can. Drop the push then.
+        Node nextNode = GridManager.Instance != null ? GridManager.Instance.NodeFromWorldPoint(nextPos) : null;
+        if (nextNode != null && nextNode.terrainType == TerrainType.Water)
+            nextPos = transform.position + moveDir * actualSpeed * Time.deltaTime;
         nextPos.y = BridgeCrossing.TryGetBridgeSurfaceY(nextPos, out float bridgeY)
             ? bridgeY
             : MapVisualBuilder.GetTerrainHeightAtWorld(nextPos);
@@ -594,6 +681,42 @@ public class Unit : MonoBehaviour
         faceDir.y = 0;
         if (faceDir.sqrMagnitude > 0.001f)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(faceDir.normalized), Time.deltaTime * 10f);
+    }
+
+    private bool IsQueuedBehindUnit()
+    {
+        Vector3 toWaypoint = currentPath[currentPathIndex] - transform.position;
+        toWaypoint.y = 0f;
+        if (toWaypoint.sqrMagnitude < 0.0001f) return false;
+        toWaypoint.Normalize();
+        foreach (var other in GatherNearbyUnits(transform.position))
+        {
+            if (other == null || other == this || other.IsDead || other.teamId != teamId) continue;
+            Vector3 toOther = other.transform.position - transform.position;
+            toOther.y = 0f;
+            float d = toOther.magnitude;
+            if (d > 0.001f && d < 1.6f && Vector3.Dot(toWaypoint, toOther / d) > 0.5f) return true;
+        }
+        return false;
+    }
+
+    private bool RemainingPathBlocked()
+    {
+        var gm = GridManager.Instance;
+        if (gm == null) return false;
+        Vector3 from = transform.position;
+        for (int i = currentPathIndex; i < currentPath.Count; i++)
+        {
+            Vector3 to = currentPath[i];
+            int steps = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(from, to) / 0.5f));
+            for (int s = 1; s <= steps; s++)
+            {
+                Node n = gm.NodeFromWorldPoint(Vector3.Lerp(from, to, (float)s / steps));
+                if (n != null && !n.isWalkable) return true;
+            }
+            from = to;
+        }
+        return false;
     }
 
     public virtual void Attack(Unit target)
@@ -710,7 +833,7 @@ public class Unit : MonoBehaviour
         float uDist = Vector3.Distance(transform.position, attackTarget.transform.position);
         if (uDist > uEffectiveRange && !chaseTarget)
         {
-            Stop();
+            ResumeAttackMoveOrIdle();
             return;
         }
         if (uDist > uEffectiveRange)

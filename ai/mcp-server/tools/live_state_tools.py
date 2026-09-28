@@ -22,6 +22,12 @@ BRIDGE_BASE_URL = os.getenv("UNITY_BRIDGE_URL", "http://127.0.0.1:8765")
 BRIDGE_TIMEOUT = float(os.getenv("UNITY_BRIDGE_TIMEOUT", "0.5"))
 
 
+def local_session_id() -> str:
+    """Session of this MCP/agent process, set by whoever launches it (never by the model).
+    IKI_MASA_SESSION_ID=player2 makes every tool read Player2's own, fog-filtered view."""
+    return os.getenv("IKI_MASA_SESSION_ID", "player1")
+
+
 # ── Log helper (Section 49) ───────────────────────────────────────────────
 
 def _log(session_id: str, tool: str, duration_s: float, status: str, result_count: int):
@@ -89,10 +95,10 @@ def get_player_resources(session_id: str) -> dict:
                 "wood": live_data.get("wood", 0),
                 "food": live_data.get("food", 0),
                 "gold": live_data.get("gold", 0),
-                "number_essence": live_data.get("stone", 0),
-                "current_population": live_data.get("currentPopulation", 0),
-                "max_population": live_data.get("maxPopulation", 20),
-                "current_age": live_data.get("currentAge", 1),
+                "number_essence": live_data.get("number_essence", 0),
+                "current_population": live_data.get("current_population", 0),
+                "max_population": live_data.get("population_cap", 20),
+                "current_age": live_data.get("current_age", 1),
                 "source": "live_unity_bridge"
             }
             _log(session_id, "get_player_resources", time.time() - start, "OK", 1)
@@ -124,31 +130,12 @@ def get_army_status(session_id: str) -> dict:
     try:
         player = _resolve_player(session_id)
         live_data = _fetch_from_bridge(f"army?player={player}")
-        if live_data and isinstance(live_data, dict) and "units" in live_data:
-            counts = {
-                "spearman": 0,
-                "archer": 0,
-                "cavalry": 0,
-                "siege": 0,
-                "numeric_adept": 0,
-                "worker": 0,
-            }
-            for u in live_data.get("units", []):
-                utype = str(u.get("unitType", "")).lower()
-                if "spear" in utype:
-                    counts["spearman"] += 1
-                elif "arch" in utype:
-                    counts["archer"] += 1
-                elif "caval" in utype or "horse" in utype:
-                    counts["cavalry"] += 1
-                elif "siege" in utype or "catapult" in utype:
-                    counts["siege"] += 1
-                elif "numeric" in utype or "adept" in utype or "mage" in utype:
-                    counts["numeric_adept"] += 1
-                elif "work" in utype:
-                    counts["worker"] += 1
+        # Bridge /army serves LiveArmyCountsDto: {worker, spearman, archer, cavalry, siege, numeric_adept}.
+        if live_data and isinstance(live_data, dict) and "spearman" in live_data:
+            keys = ("spearman", "archer", "cavalry", "siege", "numeric_adept", "worker")
+            counts = {k: int(live_data.get(k, 0)) for k in keys}
             counts["source"] = "live_unity_bridge"
-            _log(session_id, "get_army_status", time.time() - start, "OK", live_data.get("totalUnits", 0))
+            _log(session_id, "get_army_status", time.time() - start, "OK", sum(counts[k] for k in keys))
             return counts
 
         # Fallback
@@ -179,16 +166,20 @@ def get_visible_enemies(session_id: str) -> list:
     try:
         player = _resolve_player(session_id)
         live_data = _fetch_from_bridge(f"enemies?player={player}")
-        if live_data is not None and isinstance(live_data, list):
+        # Bridge /enemies serves {"visible_enemies": [LiveVisibleEnemyDto]}, already fog-filtered by VisibilityService.
+        if isinstance(live_data, dict) and isinstance(live_data.get("visible_enemies"), list):
             visible = []
-            for enemy in live_data:
+            for enemy in live_data["visible_enemies"]:
+                revealed = bool(enemy.get("value_revealed", False))
                 visible.append({
-                    "unit_id": enemy.get("unitId", "unknown"),
-                    "unit_type": enemy.get("unitType", "unknown"),
-                    "position": [round(float(enemy.get("posX", 0)), 1), round(float(enemy.get("posZ", 0)), 1)],
-                    "health": enemy.get("currentHealth", 0),
-                    "max_health": enemy.get("maxHealth", 0),
-                    "value": enemy.get("unitValue", 0)
+                    "unit_id": enemy.get("unit_id", "unknown"),
+                    "unit_type": enemy.get("unit_type", "unknown"),
+                    "zone": enemy.get("zone", ""),
+                    "position": [round(float(enemy.get("pos_x", 0)), 1), round(float(enemy.get("pos_z", 0)), 1)],
+                    "health": enemy.get("hp", 0),
+                    "max_health": enemy.get("max_hp", 0),
+                    "value": enemy.get("value", 0) if revealed else None,
+                    "value_revealed": revealed,
                 })
             _log(session_id, "get_visible_enemies", time.time() - start, "OK", len(visible))
             return visible
@@ -406,6 +397,53 @@ def estimate_plan_cost(session_id: str, actions: list) -> dict:
         return result
     except Exception as e:
         _log(session_id, "estimate_plan_cost", time.time() - start, "ERROR", 0)
+        return {"error": str(e)}
+
+
+# ── Tool 9: get_build_sites ───────────────────────────────────────────────
+
+MAX_TILES_PER_TYPE = 5
+
+
+def get_build_sites(session_id: str, building_type: Optional[str] = None) -> dict:
+    """
+    Returns valid BUILD target tiles near the requesting player's Town Center, per constructible
+    building type, computed by Unity with the same placement check the ActionPlan validator runs.
+    Tiles are 0-based grid column/row — use one directly as a BUILD action's target_tile.
+    Unexplored tiles are never returned (fog filter applied in Unity).
+    building_type: optional filter, must be a constructible type from buildings.json.
+    """
+    start = time.time()
+    try:
+        if building_type is not None and building_type not in _BUILDING_COSTS:
+            _log(session_id, "get_build_sites", time.time() - start, "INVALID_INPUT", 0)
+            return {"error": f"Unknown or non-constructible building_type: {str(building_type)[:40]}",
+                    "allowed": sorted(_BUILDING_COSTS)}
+
+        player = _resolve_player(session_id)
+        live_data = _fetch_from_bridge(f"build_sites?player={player}")
+        if live_data and isinstance(live_data, dict) and isinstance(live_data.get("build_sites"), list):
+            sites = []
+            for s in live_data["build_sites"]:
+                btype = s.get("building_type")
+                if btype not in _BUILDING_COSTS or (building_type and btype != building_type):
+                    continue
+                tiles = [{"x": int(t.get("x", 0)), "y": int(t.get("y", 0))}
+                         for t in (s.get("tiles") or [])[:MAX_TILES_PER_TYPE]]
+                sites.append({
+                    "building_type": btype,
+                    "can_start": bool(s.get("can_start", False)),
+                    "reason": str(s.get("reason", ""))[:120],
+                    "tiles": tiles,
+                })
+            _log(session_id, "get_build_sites", time.time() - start, "OK", len(sites))
+            return {"build_sites": sites, "source": "live_unity_bridge"}
+
+        # Unity offline: no tile can be known, so none is suggested.
+        _log(session_id, "get_build_sites", time.time() - start, "FALLBACK", 0)
+        return {"build_sites": [], "source": "fallback_offline"}
+    except Exception as e:
+        _log(session_id, "get_build_sites", time.time() - start, "ERROR", 0)
         return {"error": str(e)}
 
 

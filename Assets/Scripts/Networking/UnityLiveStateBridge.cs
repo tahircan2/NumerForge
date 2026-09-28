@@ -40,6 +40,12 @@ public class UnityLiveStateBridge : MonoBehaviour
     private string cachedTechP2 = "{}";
     private string cachedWeatherP1 = "{}";
     private string cachedWeatherP2 = "{}";
+    private string cachedBuildSitesP1 = "{\"build_sites\":[]}";
+    private string cachedBuildSitesP2 = "{\"build_sites\":[]}";
+    private float lastBuildSitesUpdateTime = -999f;
+    private const float BuildSitesUpdateInterval = 2f;
+    private const int MaxBuildSitesPerType = 5;
+    private const int MaxBuildSiteRadius = 24;
 
     private void Awake()
     {
@@ -139,7 +145,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             else if (req.action_type == "SURRENDER")
             {
                 // The only remote peer is the client; the body's player_id is not trusted to pick the loser.
-                if (RTSNetworkManager.Instance != null)
+                if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame)
                     GameVictoryManager.Instance?.Surrender(RTSNetworkManager.Instance.clientPlayerId);
             }
             else if (req.action_type == "ATTACK_UNIT")
@@ -326,22 +332,24 @@ public class UnityLiveStateBridge : MonoBehaviour
             var request = context.Request;
             var response = context.Response;
 
-            // Enable Cross-Origin Resource Sharing (CORS) for external tools
-            response.Headers.Add("Access-Control-Allow-Origin", "*");
-            response.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-            response.Headers.Add("Access-Control-Allow-Headers", "Content-Type");
             response.ContentType = "application/json; charset=utf-8";
 
-            if (request.HttpMethod == "OPTIONS")
+            // Security boundary: Unity and the MCP server never send Origin; a browser page always does.
+            // No CORS headers, so a web page can neither read state nor drive the host.
+            if (!string.IsNullOrEmpty(request.Headers["Origin"]))
             {
-                response.StatusCode = (int)HttpStatusCode.OK;
+                response.StatusCode = (int)HttpStatusCode.Forbidden;
                 response.Close();
                 return;
             }
 
             string path = request.Url.AbsolutePath.ToLowerInvariant();
+            // Security boundary: the only remote peer is the client (Player2). A LAN caller can never
+            // claim Player1 (host view/actions); loopback callers are the host machine (MCP, same-PC test).
+            bool remote = request.RemoteEndPoint == null || !IPAddress.IsLoopback(request.RemoteEndPoint.Address);
             // MCP tools send player=1|2; action/lobby callers send player_id=PlayerN.
-            string playerId = request.QueryString["player_id"] ?? (request.QueryString["player"] == "2" ? "Player2" : "Player1");
+            string playerId = remote ? "Player2"
+                : request.QueryString["player_id"] ?? (request.QueryString["player"] == "2" ? "Player2" : "Player1");
             bool isP2 = playerId.Equals("Player2", StringComparison.OrdinalIgnoreCase);
 
             string responseJson;
@@ -391,6 +399,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                             var payload = JsonUtility.FromJson<ActionRequestPayload>(jsonPayload);
                             if (payload != null)
                             {
+                                if (remote) payload.player_id = playerId;
                                 pendingActionRequests.Enqueue(payload);
                                 responseJson = "{\"status\":\"queued\"}";
                                 Debug.Log($"[UnityLiveStateBridge] 📨 Queued HTTP Action: {payload.action_type} for {payload.player_id} / unit: {payload.unit_id}");
@@ -430,6 +439,10 @@ public class UnityLiveStateBridge : MonoBehaviour
 
                 case "/weather":
                     responseJson = isP2 ? cachedWeatherP2 : cachedWeatherP1;
+                    break;
+
+                case "/build_sites":
+                    responseJson = isP2 ? cachedBuildSitesP2 : cachedBuildSitesP1;
                     break;
 
                 default:
@@ -477,6 +490,75 @@ public class UnityLiveStateBridge : MonoBehaviour
 
         cachedWeatherP1 = JsonUtility.ToJson(respP1.weather);
         cachedWeatherP2 = JsonUtility.ToJson(respP2.weather);
+
+        // Placement scans are far heavier than the 10 Hz snapshot and change only with buildings/fog.
+        if (Time.time - lastBuildSitesUpdateTime >= BuildSitesUpdateInterval)
+        {
+            lastBuildSitesUpdateTime = Time.time;
+            cachedBuildSitesP1 = JsonUtility.ToJson(BuildSitesFor("Player1"));
+            cachedBuildSitesP2 = JsonUtility.ToJson(BuildSitesFor("Player2"));
+        }
+    }
+
+    /// <summary>
+    /// Valid BUILD target tiles per constructible building type, nearest to the player's Town Center first.
+    /// Uses the same BuildingPlacementManager.IsPlacementLocationValid(tile) the ActionPlan validator runs,
+    /// so any returned tile passes validation at scan time. Tiles the team has never explored are left out
+    /// (no fog leak). Grid-tile convention: 0-based column/row, same as ActionPlan target_tile.
+    /// </summary>
+    private BuildSitesDto BuildSitesFor(string teamId)
+    {
+        var dto = new BuildSitesDto { player_id = teamId, build_sites = new List<BuildSiteDto>() };
+        var gm = GridManager.Instance;
+        if (gm == null || PlayerEconomy.Instance == null) return dto;
+
+        Building townCenter = null;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b != null && !b.IsDestroyed && b.teamId == teamId && b.buildingType == BuildingType.TownCenter) { townCenter = b; break; }
+        }
+        if (townCenter == null) return dto;
+
+        int w = gm.gridSizeX, h = gm.gridSizeY;
+        float cell = gm.nodeRadius * 2f;
+        Vector2Int origin = CoordinateUtility.WorldToGrid(townCenter.transform.position, w, h, cell);
+        var fog = FogOfWarManager.Instance;
+
+        foreach (BuildingType type in Enum.GetValues(typeof(BuildingType)))
+        {
+            var def = GameData.GetBuilding(type);
+            if (def.isStartingBuilding) continue;
+
+            var site = new BuildSiteDto { building_type = type.ToString(), tiles = new List<BuildTileDto>() };
+            site.can_start = BuildingPlacementManager.CanStartBuilding(type, teamId, out string reason);
+            site.reason = reason ?? "";
+
+            for (int r = 1; r <= MaxBuildSiteRadius && site.tiles.Count < MaxBuildSitesPerType; r++)
+            {
+                for (int dx = -r; dx <= r && site.tiles.Count < MaxBuildSitesPerType; dx++)
+                {
+                    for (int dy = -r; dy <= r && site.tiles.Count < MaxBuildSitesPerType; dy++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != r) continue; // ring perimeter only
+                        var tile = new Vector2Int(origin.x + dx, origin.y + dy);
+                        if (!BuildingPlacementManager.IsPlacementLocationValid(type, tile, teamId, out _)) continue;
+                        if (fog != null && fog.GetTileStateAtWorldPos(teamId, CoordinateUtility.GridToWorld(tile, w, h, cell)) == FogState.Unexplored) continue;
+                        if (OverlapsListedSite(site.tiles, tile, def.footprintTiles)) continue;
+                        site.tiles.Add(new BuildTileDto { x = tile.x, y = tile.y });
+                    }
+                }
+            }
+            dto.build_sites.Add(site);
+        }
+        return dto;
+    }
+
+    // Spread the suggestions out: two listed tiles for one type never describe overlapping footprints.
+    private static bool OverlapsListedSite(List<BuildTileDto> listed, Vector2Int tile, int footprint)
+    {
+        foreach (var t in listed)
+            if (Mathf.Abs(t.x - tile.x) < footprint && Mathf.Abs(t.y - tile.y) < footprint) return true;
+        return false;
     }
 
     private LiveStateResponse BuildResponseDto(string playerId, AiSafeSnapshot snap)
@@ -850,5 +932,28 @@ public class UnityLiveStateBridge : MonoBehaviour
     private class VisibleEnemyListWrapper
     {
         public List<LiveVisibleEnemyDto> visible_enemies;
+    }
+
+    [Serializable]
+    public class BuildTileDto
+    {
+        public int x;
+        public int y;
+    }
+
+    [Serializable]
+    public class BuildSiteDto
+    {
+        public string building_type;
+        public bool can_start;      // age, prerequisites and cost (BuildingPlacementManager.CanStartBuilding)
+        public string reason;       // why can_start is false, else empty
+        public List<BuildTileDto> tiles;
+    }
+
+    [Serializable]
+    public class BuildSitesDto
+    {
+        public string player_id;
+        public List<BuildSiteDto> build_sites;
     }
 }

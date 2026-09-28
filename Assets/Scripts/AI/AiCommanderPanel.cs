@@ -588,6 +588,17 @@ public class AiCommanderPanel : MonoBehaviour
         Debug.Log($"[AiCommander] ASK WHY — Plan reasoning: {_pendingPlan.summary} (Confidence: {_pendingPlan.confidence:F2})");
     }
 
+    // GameActionValidator checks target_tile as a grid tile, so execution must use that same tile's world centre.
+    private static Vector3 TileToWorld(Vector2Int tile)
+    {
+        var gm = GridManager.Instance;
+        Vector3 pos = gm != null
+            ? CoordinateUtility.GridToWorld(tile, gm.gridSizeX, gm.gridSizeY, gm.nodeRadius * 2f)
+            : CoordinateUtility.GridToWorld(tile, 112, 112);
+        pos.y = MapVisualBuilder.GetTerrainHeightAtWorld(pos);
+        return pos;
+    }
+
     private void ExecutePlanActionsAuthoritative(ActionPlanData plan)
     {
         if (plan?.actions == null) return;
@@ -639,7 +650,7 @@ public class AiCommanderPanel : MonoBehaviour
                             break;
                         }
 
-                        Vector3 targetPos = new Vector3(action.targetTile.x, 0, action.targetTile.y);
+                        Vector3 targetPos = TileToWorld(action.targetTile);
                         // Resolve zone to world coordinates if targetTile is not set or (0,0)
                         if (action.targetTile == Vector2Int.zero && !string.IsNullOrEmpty(action.targetZone))
                         {
@@ -680,6 +691,7 @@ public class AiCommanderPanel : MonoBehaviour
                         if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
                         else moveDir = Vector3.forward;
 
+                        int region = SelectionManager.WalkableRegionAt(targetPos);
                         for (int i = 0; i < count; i++)
                         {
                             string uid = action.unitIds[i];
@@ -694,7 +706,7 @@ public class AiCommanderPanel : MonoBehaviour
                             }
 
                             Vector3 offset = SelectionManager.GetFormationOffset(i, count, formation, moveDir);
-                            Vector3 unitTarget = SelectionManager.AdjustTargetForObstacles(targetPos + offset);
+                            Vector3 unitTarget = SelectionManager.AdjustTargetForObstacles(targetPos + offset, region);
                             NetworkedActionRequest.Instance.RequestMoveAuthoritative(_currentPlayerId, uid, unitTarget);
                         }
 
@@ -710,20 +722,7 @@ public class AiCommanderPanel : MonoBehaviour
                 case "BUILD":
                     if (!string.IsNullOrEmpty(action.buildingType) && Enum.TryParse<BuildingType>(action.buildingType, out var buildType))
                     {
-                        Vector3 buildPos;
-                        if (action.targetTile == Vector2Int.zero)
-                        {
-                            TownCenter tc = null;
-                            foreach (var t in FindObjectsByType<TownCenter>())
-                            {
-                                if (t != null && t.teamId == _currentPlayerId) { tc = t; break; }
-                            }
-                            buildPos = tc != null ? tc.transform.position + new Vector3(4f, 0, 2f) : new Vector3(-4f, 0, -5f);
-                        }
-                        else
-                        {
-                            buildPos = new Vector3(action.targetTile.x, 0, action.targetTile.y);
-                        }
+                        Vector3 buildPos = TileToWorld(action.targetTile);
 
                         WorkerUnit[] workers = FindObjectsByType<WorkerUnit>();
                         WorkerUnit assignedWorker = null;
@@ -805,7 +804,7 @@ public class AiCommanderPanel : MonoBehaviour
                     }
                     else
                     {
-                        Unit caster = OperationService.NearestAdept(_currentPlayerId, targetUnit.transform.position);
+                        Unit caster = OperationService.NearestAdept(_currentPlayerId, targetUnit.transform.position, op);
                         if (!OperationService.TryCast(caster, op, targetUnit, action.operationValue, out string castReason))
                         {
                             Debug.LogWarning($"[AiCommander Execute FAIL] {op}: {castReason}");

@@ -67,6 +67,7 @@ public class GridManager : MonoBehaviour
     public void StampBuildingObstacle(Building building)
     {
         if (grid == null || building == null) return;
+        building.ObstacleStamped = true;
         int footprint = GameData.GetBuilding(building.buildingType).footprintTiles;
         float halfExtent = footprint * nodeDiameter * 0.5f;
         MarkBoxWithClearanceUnwalkable(building.transform.position, new Vector3(halfExtent, 0f, halfExtent), 0.6f);
@@ -81,7 +82,8 @@ public class GridManager : MonoBehaviour
     /// </summary>
     public void ClearBuildingObstacle(Building building)
     {
-        if (grid == null || building == null) return;
+        if (grid == null || building == null || building.ObstacleCleared) return;
+        building.ObstacleCleared = true;
         int footprint = GameData.GetBuilding(building.buildingType).footprintTiles;
         float halfExtent = footprint * nodeDiameter * 0.5f;
         float clearance = 0.6f;
@@ -108,6 +110,24 @@ public class GridManager : MonoBehaviour
             float reach = halfExtent + otherHalf + 2f * clearance;
             if (Mathf.Abs(d.x) < reach && Mathf.Abs(d.z) < reach)
                 MarkBoxWithClearanceUnwalkable(other.transform.position, new Vector3(otherHalf, 0f, otherHalf), clearance);
+        }
+
+        // The physics check only sees colliders, not the agent-clearance ring CreateGrid gives resources
+        // and obelisks, so re-mark those rings from the same radius CreateGrid uses.
+        float boxReach = halfExtent + clearance + 3f;
+        foreach (var r in FogOfWarManager.RegisteredResources)
+        {
+            if (r == null || r.IsDepleted) continue;
+            Vector3 d = r.transform.position - center;
+            if (Mathf.Abs(d.x) < boxReach && Mathf.Abs(d.z) < boxReach)
+                MarkCircleUnwalkable(r.transform.position, r.transform.lossyScale.x * 0.5f + 0.65f);
+        }
+        foreach (var o in FogOfWarManager.RegisteredObelisks)
+        {
+            if (o == null) continue;
+            Vector3 d = o.transform.position - center;
+            if (Mathf.Abs(d.x) < boxReach && Mathf.Abs(d.z) < boxReach)
+                MarkCircleUnwalkable(o.transform.position, o.transform.lossyScale.x * 0.5f + 0.65f);
         }
 
         RecomputeRegions();
@@ -224,6 +244,8 @@ public class GridManager : MonoBehaviour
     /// unreachable target instead of exhausting a search budget to discover it (P3/P4). Runs only
     /// when the grid actually changes (map build, building stamp/clear) — never per query.
     /// </summary>
+    private readonly Stack<Node> _regionStack = new Stack<Node>(256);
+
     private void RecomputeRegions()
     {
         if (grid == null) return;
@@ -232,7 +254,8 @@ public class GridManager : MonoBehaviour
             for (int y = 0; y < gridSizeY; y++)
                 grid[x, y].region = -1;
 
-        var stack = new Stack<Node>(256);
+        var stack = _regionStack;
+        stack.Clear();
         int regionId = 0;
         for (int x = 0; x < gridSizeX; x++)
         {
@@ -438,8 +461,12 @@ public class GridManager : MonoBehaviour
                 int ny = centerNode.gridY + y;
                 if (nx >= 0 && nx < gridSizeX && ny >= 0 && ny < gridSizeY)
                 {
-                    float dist = Vector3.Distance(grid[nx, ny].worldPosition, center);
-                    if (dist <= radius)
+                    // XZ only: node positions sit at y=0 while resources sit on the terrain surface.
+                    Vector3 np = grid[nx, ny].worldPosition;
+                    float dist = new Vector2(np.x - center.x, np.z - center.z).magnitude;
+                    // Water/Bridge must survive: ClearBuildingObstacle keeps water unwalkable by its terrain type.
+                    TerrainType current = grid[nx, ny].terrainType;
+                    if (dist <= radius && current != TerrainType.Water && current != TerrainType.Bridge)
                     {
                         grid[nx, ny].terrainType = type;
                     }

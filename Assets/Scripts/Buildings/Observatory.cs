@@ -33,6 +33,7 @@ public class Observatory : Building
     public string GetWeatherForecastText()
     {
         if (WeatherManager.Instance == null) return "Weather telemetry offline";
+        if (!WeatherManager.Instance.NextWeatherKnown) return "Forecast unavailable";
         return $"Forecast: {WeatherManager.Instance.nextWeather} approaching in {WeatherManager.Instance.timerRemaining:F0}s (Current: {WeatherManager.Instance.currentWeather})";
     }
 }

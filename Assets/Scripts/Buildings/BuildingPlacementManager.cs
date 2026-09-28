@@ -140,8 +140,8 @@ public class BuildingPlacementManager : MonoBehaviour
         if (groundPlane.Raycast(ray, out float enter))
         {
             Vector3 hitPoint = ray.GetPoint(enter);
-            float gy = MapVisualBuilder.GetTerrainHeightAtWorld(hitPoint);
-            Vector3 snappedPos = new Vector3(Mathf.Round(hitPoint.x), gy, Mathf.Round(hitPoint.z));
+            Vector3 snappedPos = SnapToFootprint(activeBuildingType, hitPoint);
+            snappedPos.y = MapVisualBuilder.GetTerrainHeightAtWorld(snappedPos);
             ghostObj.transform.position = snappedPos;
 
             bool isValid = CheckPlacementValidity(snappedPos);
@@ -265,10 +265,50 @@ public class BuildingPlacementManager : MonoBehaviour
     /// </summary>
     public static bool IsPlacementLocationValid(BuildingType type, Vector2Int tile, string teamId, out string reason)
     {
+        GetGridFrame(out int mapW, out int mapH, out float cellSize);
+        if (!CoordinateUtility.IsInBounds(tile, mapW, mapH))
+        {
+            reason = $"({tile.x}, {tile.y}) is out of map bounds.";
+            return false;
+        }
+        // Same world centre the executor builds at (AiCommanderPanel → CommandBuildBuilding snaps it too).
+        return IsPlacementLocationValid(type, CoordinateUtility.GridToWorld(tile, mapW, mapH, cellSize), teamId, out reason);
+    }
+
+    /// <summary>
+    /// Aligns a building centre to the tile grid so its footprint covers whole tiles: an even footprint
+    /// centres on a tile corner, an odd one on a tile centre. Placement checks, the grid stamp and the
+    /// site all use this centre, so the validated tiles are exactly the tiles the building covers.
+    /// </summary>
+    public static Vector3 SnapToFootprint(BuildingType type, Vector3 worldPos)
+    {
+        GetGridFrame(out int mapW, out int mapH, out float cellSize);
+        Vector3 origin = CoordinateUtility.GetWorldOrigin(mapW, mapH, cellSize);
+        bool even = GameData.GetBuilding(type).footprintTiles % 2 == 0;
+        float gx = (worldPos.x - origin.x) / cellSize;
+        float gz = (worldPos.z - origin.z) / cellSize;
+        // Floor(x + 0.5), not Mathf.Round: banker's rounding would send a tile centre to either corner by parity.
+        gx = even ? Mathf.Floor(gx + 0.5f) : Mathf.Floor(gx) + 0.5f;
+        gz = even ? Mathf.Floor(gz + 0.5f) : Mathf.Floor(gz) + 0.5f;
+        return new Vector3(origin.x + gx * cellSize, worldPos.y, origin.z + gz * cellSize);
+    }
+
+    private static void GetGridFrame(out int mapW, out int mapH, out float cellSize)
+    {
+        var gm = GridManager.Instance;
+        mapW = gm != null ? gm.gridSizeX : 112;
+        mapH = gm != null ? gm.gridSizeY : 112;
+        cellSize = gm != null ? gm.nodeRadius * 2f : 1f;
+    }
+
+    /// <summary>World-space placement check. The position is snapped with SnapToFootprint first.</summary>
+    public static bool IsPlacementLocationValid(BuildingType type, Vector3 worldPos, string teamId, out string reason)
+    {
         reason = null;
         var gm = GridManager.Instance;
-        int mapW = gm != null ? gm.gridSizeX : 112;
-        int mapH = gm != null ? gm.gridSizeY : 112;
+        GetGridFrame(out int mapW, out int mapH, out float cellSize);
+        Vector3 center = SnapToFootprint(type, worldPos);
+        Vector2Int tile = CoordinateUtility.WorldToGrid(center, mapW, mapH, cellSize);
 
         if (!CoordinateUtility.IsInBounds(tile, mapW, mapH))
         {
@@ -287,10 +327,12 @@ public class BuildingPlacementManager : MonoBehaviour
         }
 
         int footprint = GameData.GetBuilding(type).footprintTiles;
-        int half = footprint / 2;
-        for (int fx = tile.x - half; fx <= tile.x + (footprint - 1 - half); fx++)
+        Vector3 origin = CoordinateUtility.GetWorldOrigin(mapW, mapH, cellSize);
+        int minX = Mathf.RoundToInt((center.x - origin.x) / cellSize - footprint * 0.5f);
+        int minY = Mathf.RoundToInt((center.z - origin.z) / cellSize - footprint * 0.5f);
+        for (int fx = minX; fx < minX + footprint; fx++)
         {
-            for (int fy = tile.y - half; fy <= tile.y + (footprint - 1 - half); fy++)
+            for (int fy = minY; fy < minY + footprint; fy++)
             {
                 if (!CoordinateUtility.IsInBounds(fx, fy, mapW, mapH))
                 {
@@ -317,16 +359,5 @@ public class BuildingPlacementManager : MonoBehaviour
         }
 
         return true;
-    }
-
-    /// <summary>World-space convenience overload of IsPlacementLocationValid.</summary>
-    public static bool IsPlacementLocationValid(BuildingType type, Vector3 worldPos, string teamId, out string reason)
-    {
-        var gm = GridManager.Instance;
-        float cellSize = gm != null ? gm.nodeRadius * 2f : 1f;
-        int mapW = gm != null ? gm.gridSizeX : 112;
-        int mapH = gm != null ? gm.gridSizeY : 112;
-        Vector2Int tile = CoordinateUtility.WorldToGrid(worldPos, mapW, mapH, cellSize);
-        return IsPlacementLocationValid(type, tile, teamId, out reason);
     }
 }

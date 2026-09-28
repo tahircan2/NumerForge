@@ -511,7 +511,7 @@ public class DebugCheatManager : MonoBehaviour
         foreach (var t in targets)
         {
             if (t == null) continue;
-            var caster = OperationService.NearestAdept(selectedEconomyTeam, t.transform.position);
+            var caster = OperationService.NearestAdept(selectedEconomyTeam, t.transform.position, op);
             last = OperationService.TryCast(caster, op, t, n, out string reason) ? $"Value {t.unitValue}" : reason;
         }
         SetStatus($"Cast {op}: {last}");
@@ -593,8 +593,19 @@ public class DebugCheatManager : MonoBehaviour
         SetStatus($"Proposed AI Plan: TRAIN {count}x {unitType}");
     }
 
-    private void ProposeAiBuildPlan(string buildingType, Vector2Int targetTile, string desc)
+    // Cheat buttons name world X/Z; an ActionPlan target_tile is a grid tile.
+    private static Vector2Int WorldXZToTile(Vector2Int worldXZ)
     {
+        var gm = GridManager.Instance;
+        var world = new Vector3(worldXZ.x, 0f, worldXZ.y);
+        return gm != null
+            ? CoordinateUtility.WorldToGrid(world, gm.gridSizeX, gm.gridSizeY, gm.nodeRadius * 2f)
+            : CoordinateUtility.WorldToGrid(world, 112, 112);
+    }
+
+    private void ProposeAiBuildPlan(string buildingType, Vector2Int worldXZ, string desc)
+    {
+        Vector2Int targetTile = WorldXZToTile(worldXZ);
         var panel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
         if (panel == null)
         {
@@ -652,8 +663,9 @@ public class DebugCheatManager : MonoBehaviour
         SetStatus($"Proposed AI Plan: RESEARCH {techId}");
     }
 
-    private void ProposeAiMoveGroupPlan(Vector2Int targetTile, string desc)
+    private void ProposeAiMoveGroupPlan(Vector2Int worldXZ, string desc)
     {
+        Vector2Int targetTile = WorldXZToTile(worldXZ);
         var panel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
         if (panel == null)
         {

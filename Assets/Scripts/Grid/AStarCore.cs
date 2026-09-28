@@ -24,7 +24,7 @@ public static class AStarCore
         public int[] parent;
         public int[] generation;
         public int[] heapPos;   // position in heapArr for this grid idx, -1 if not currently open
-        public long[] heapKey;  // f * TieBreakScale + h, smaller = higher priority
+        public long[] heapKey;  // (f << 32) | h, smaller = higher priority
         public int[] heapArr;   // heap position -> grid idx
         public int heapCount;
         public int currentGeneration;
@@ -60,8 +60,6 @@ public static class AStarCore
         public float cost;        // path cost, in the same units as PathCostPolicy.OrthogonalCost (1.0)
     }
 
-    private const long TieBreakScale = 100000L;
-
     private static readonly int[] Dx = { 1, -1, 0, 0, 1, 1, -1, -1 };
     private static readonly int[] Dy = { 0, 0, 1, -1, 1, -1, 1, -1 };
 
@@ -79,6 +77,12 @@ public static class AStarCore
         int maxIterations, List<Vector2Int> outTilePath)
     {
         buf.EnsureSize(width, height);
+        if (buf.currentGeneration == int.MaxValue)
+        {
+            // Wrapping would eventually reuse a stamp still stored in generation[] and read stale scores.
+            Array.Clear(buf.generation, 0, buf.generation.Length);
+            buf.currentGeneration = 0;
+        }
         buf.currentGeneration++;
         int gen = buf.currentGeneration;
         buf.heapCount = 0;
@@ -180,7 +184,9 @@ public static class AStarCore
         return new Result { found = false, exactTarget = false, cost = -1f };
     }
 
-    private static long ComposeKey(int fCost, int hCost) => (long)fCost * TieBreakScale + hCost;
+    // h in the low 32 bits: a decimal scale (1e5) was smaller than h on maps over 100 tiles, letting h
+    // leak into the f ordering.
+    private static long ComposeKey(int fCost, int hCost) => ((long)fCost << 32) | (uint)hCost;
 
     private static void ReconstructPath(Buffers buf, int width, int startIdx, int endIdx, List<Vector2Int> outTilePath)
     {

@@ -165,6 +165,7 @@ public class PlayerEconomy : MonoBehaviour
         var tech = GameData.FindTechnology(techIdOrAlias);
         if (tech == null) { reason = $"Unknown technology '{techIdOrAlias}'"; return false; }
 
+        teamId = GetTeamOrLocal(teamId);
         TeamEconomyData eco = GetEconomy(teamId);
         if (eco.HasResearched(tech.key) || (tech.IsAge && eco.currentAge >= tech.age))
         {
@@ -194,7 +195,9 @@ public class PlayerEconomy : MonoBehaviour
 
         if (FindResearchAcademy(teamId) == null)
         {
-            reason = $"Research queue full ({GameData.Constants.productionQueueLimit})";
+            reason = TeamHasBuilding(teamId, BuildingType.Academy)
+                ? $"Research queue full ({GameData.Constants.productionQueueLimit})"
+                : "Requires a completed Academy";
             return false;
         }
 

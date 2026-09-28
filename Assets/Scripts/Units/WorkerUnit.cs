@@ -154,6 +154,7 @@ public class WorkerUnit : Unit
             return false;
         }
 
+        worldPosition = BuildingPlacementManager.SnapToFootprint(buildingType, worldPosition);
         if (!BuildingPlacementManager.IsPlacementLocationValid(buildingType, worldPosition, teamId, out string locationReason))
         {
             Debug.LogWarning($"[WorkerUnit] {teamId} cannot build {buildingType} at {worldPosition}: {locationReason}");
@@ -185,6 +186,8 @@ public class WorkerUnit : Unit
         site.IsUnderConstruction = true;
         ghost.SetActive(true);
         site.currentHealth = 1; // grows with progress in UpdateConstruction
+        // Stamp now, not in next frame's Start: a second BUILD in the same frame (AI plan) must see these tiles taken.
+        GridManager.Instance?.StampBuildingObstacle(site);
 
         JoinConstruction(site);
         Debug.Log($"[WorkerUnit] {teamId} Worker heading to build {buildingType} at {worldPosition}");
@@ -219,7 +222,7 @@ public class WorkerUnit : Unit
     public void CancelConstruction()
     {
         var site = constructionTarget;
-        if (isConstructing && site != null && site.IsUnderConstruction && --site.ConstructionWorkers <= 0)
+        if (isConstructing && site != null && site.IsUnderConstruction && !site.IsDestroyed && --site.ConstructionWorkers <= 0)
         {
             // Last worker left: the site dies and its cost comes back exactly once.
             site.IsUnderConstruction = false;
@@ -232,10 +235,26 @@ public class WorkerUnit : Unit
         constructionTarget = null;
     }
 
+    private float nextSiteRepathTime;
+
+    // The direct last-gap slide must not cross water or cut through a different building.
+    private bool FinalStepBlocked(Vector3 step, Vector3 surface)
+    {
+        Node node = GridManager.Instance != null ? GridManager.Instance.NodeFromWorldPoint(step) : null;
+        if (node != null && node.terrainType == TerrainType.Water) return true;
+        Vector3 up = Vector3.up * 0.5f;
+        if (Physics.Linecast(transform.position + up, surface + up, out RaycastHit hit))
+        {
+            Building b = hit.collider.GetComponentInParent<Building>();
+            return b != null && b != constructionTarget;
+        }
+        return false;
+    }
+
     private void UpdateConstruction()
     {
         // A cleared flag means another worker already completed (or cancelled) this site this frame.
-        if (constructionTarget == null || !constructionTarget.IsUnderConstruction)
+        if (constructionTarget == null || !constructionTarget.IsUnderConstruction || constructionTarget.IsDestroyed)
         {
             isConstructing = false; constructionTarget = null; state = UnitState.Idle; return;
         }
@@ -247,8 +266,14 @@ public class WorkerUnit : Unit
             if (currentPath != null && currentPathIndex < currentPath.Count) { UpdateMovement(); return; }
             // A finished path can still end >1.3 m out (grid-node snapping, 0.35 m arrival tolerance,
             // stopping short of a comrade). Close the last short gap directly instead of idling forever.
-            if (distToFootprint <= 3f)
-                transform.position = Vector3.MoveTowards(transform.position, new Vector3(surface.x, transform.position.y, surface.z), moveSpeed * Time.deltaTime);
+            Vector3 step = Vector3.MoveTowards(transform.position, new Vector3(surface.x, transform.position.y, surface.z), moveSpeed * Time.deltaTime);
+            if (distToFootprint <= 3f && !FinalStepBlocked(step, surface))
+                transform.position = step;
+            else if (Time.time >= nextSiteRepathTime) // far from the site, or water/another building in the way
+            {
+                nextSiteRepathTime = Time.time + 1f;
+                MoveTo(GetPerimeterApproachPoint(constructionTarget.transform.position, pendingFootprintBounds.extents), changeState: false);
+            }
             return;
         }
 
@@ -263,14 +288,16 @@ public class WorkerUnit : Unit
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
 
         float duration = GameData.GetBuilding(site.buildingType).buildTime / GameData.DevProductionSpeed;
+        int hpBefore = Mathf.RoundToInt(site.maxHealth * Mathf.Clamp01(site.ConstructionWork / duration));
         site.ConstructionWork += Time.deltaTime;
         float progress = Mathf.Clamp01(site.ConstructionWork / duration);
 
-        // Scale ghost to show progress (grows to full size) and grow HP with it so a snapshot's
-        // currentHealth/maxHealth reads as "under construction" rather than a near-dead building
+        // Scale ghost to show progress (grows to full size). HP grows by this tick's share only, so
+        // damage the site has taken stays taken instead of being overwritten by progress.
         float s = Mathf.Lerp(0.3f, 1f, progress);
         site.transform.localScale = pendingFootprintBounds.size * s;
-        site.currentHealth = Mathf.Max(1, Mathf.RoundToInt(site.maxHealth * progress));
+        int hpAfter = Mathf.RoundToInt(site.maxHealth * progress);
+        site.currentHealth = Mathf.Min(site.maxHealth, site.currentHealth + hpAfter - hpBefore);
 
         if (site.ConstructionWork >= duration)
         {
@@ -285,13 +312,16 @@ public class WorkerUnit : Unit
         Destroy(site.gameObject);
         constructionTarget = null;
 
-        SpawnCompletedBuilding(site.buildingType, site.transform.position);
+        // Damage taken while under construction stays on the finished building.
+        Building built = SpawnCompletedBuilding(site.buildingType, site.transform.position);
+        int siteDamage = site.maxHealth - site.currentHealth;
+        if (siteDamage > 0) built.currentHealth = Mathf.Max(1, built.maxHealth - siteDamage);
         isConstructing = false;
         state = UnitState.Idle;
         Debug.Log($"[WorkerUnit] 🏗️ {teamId} Worker completed building: {site.buildingType}!");
     }
 
-    private void SpawnCompletedBuilding(BuildingType type, Vector3 pos)
+    private Building SpawnCompletedBuilding(BuildingType type, Vector3 pos)
     {
         GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
         obj.name = $"{teamId}_{type}";
@@ -360,13 +390,8 @@ public class WorkerUnit : Unit
             WorldDecorator.Instance.DecorateBuilding(building);
         }
 
-        // ── P0-3 Fix: Immediately stamp this building's footprint into the navigation grid ──
-        if (GridManager.Instance != null)
-        {
-            GridManager.Instance.StampBuildingObstacle(building);
-        }
-
         Debug.Log($"[WorkerUnit] 🏗️ Building {type} ({teamId}) constructed and ready for operations at {pos}");
+        return building;
     }
 
     /// <summary>
@@ -577,7 +602,8 @@ public class WorkerUnit : Unit
                 var c = GameData.Constants;
                 float weather = WeatherManager.Instance != null
                     ? WeatherManager.Instance.GetGatherMultiplier(transform.position, targetResource.resourceType) : 1f;
-                nextGatherTime = Time.time + c.gatherIntervalSeconds / weather;
+                // A missing JSON multiplier reads as 0; never divide by it (the timer would never fire again).
+                nextGatherTime = Time.time + c.gatherIntervalSeconds / Mathf.Max(weather, 0.01f);
                 carriedResourceType = targetResource.resourceType; // Explicitly sync carried resource type
                 carriedAmount += targetResource.Gather(Mathf.Min(c.gatherAmountPerTick, CarryCapacity - carriedAmount));
 
@@ -642,14 +668,15 @@ public class WorkerUnit : Unit
         }
     }
 
-    // Only nodes the team has explored, so auto-switch never reveals fogged resources.
+    // Only explored, reachable nodes within resourceRetargetRadius, so auto-switch never reveals fog or crosses the map.
     private bool RetargetSameTypeNode()
     {
         if (targetResource == null) return false;
         Vector3 from = targetResource.transform.position;
         ResourceType type = targetResource.resourceType;
         ResourceNode nearest = null;
-        float minDist = float.MaxValue;
+        float minDist = GameData.Constants.resourceRetargetRadius;
+        int region = SelectionManager.WalkableRegionAt(transform.position);
 
         foreach (var node in FindObjectsByType<ResourceNode>())
         {
@@ -657,7 +684,9 @@ public class WorkerUnit : Unit
             if (FogOfWarManager.Instance != null &&
                 FogOfWarManager.Instance.GetTileStateAtWorldPos(teamId, node.transform.position) == FogState.Unexplored) continue;
             float d = Vector3.Distance(from, node.transform.position);
-            if (d < minDist) { minDist = d; nearest = node; }
+            if (d >= minDist) continue;
+            if (region >= 0 && SelectionManager.WalkableRegionAt(node.transform.position) != region) continue;
+            minDist = d; nearest = node;
         }
 
         if (nearest == null) return false;

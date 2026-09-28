@@ -530,7 +530,7 @@ public class GameActionValidator : MonoBehaviour
             return ValidationResult.Fail(RejectionReason.TargetNotOwned, $"Target unit '{targetId}' has no Value");
 
         // Same caster the executor will use; cooldown comes from host state, never from the plan.
-        Unit caster = OperationService.NearestAdept(playerId, targetUnit.transform.position);
+        Unit caster = OperationService.NearestAdept(playerId, targetUnit.transform.position, opType);
         if (caster == null)
             return ValidationResult.Fail(RejectionReason.TargetNotFound, $"No Numeric Adept to cast {opType}");
 

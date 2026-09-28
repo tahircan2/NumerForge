@@ -352,40 +352,39 @@ public static class MapFairnessValidator
         if (start == target) return 0f;
         if (!CoordinateUtility.IsInBounds(start, w, h) || !topology.IsWalkable(start.x, start.y)) return -1f;
 
-        // If target tile itself is occupied by a resource node or obelisk, route to closest reachable perimeter tile
-        Vector2Int actualTarget = target;
-        if (!topology.IsWalkable(target.x, target.y))
+        _walkableTopologyCache = topology;
+        try
         {
-            Vector2Int[] adjs = new Vector2Int[]
+            if (topology.IsWalkable(target.x, target.y))
+                return PathCostOrFail(start, target, w, h);
+
+            // Target tile is occupied (resource node / obelisk): the shortest route to ANY of its 8 walkable
+            // neighbours. Picking only the neighbour nearest to start (4-neighbourhood) failed whenever that
+            // one sat in a pocket, and hard-failed maps whose only open side was diagonal.
+            float best = -1f;
+            for (int dx = -1; dx <= 1; dx++)
             {
-                new Vector2Int(target.x + 1, target.y),
-                new Vector2Int(target.x - 1, target.y),
-                new Vector2Int(target.x, target.y + 1),
-                new Vector2Int(target.x, target.y - 1)
-            };
-            bool found = false;
-            float bestDist = float.MaxValue;
-            foreach (var adj in adjs)
-            {
-                if (CoordinateUtility.IsInBounds(adj, w, h) && topology.IsWalkable(adj.x, adj.y))
+                for (int dy = -1; dy <= 1; dy++)
                 {
-                    float d = CoordinateUtility.EuclideanDistance(start, adj);
-                    if (d < bestDist)
-                    {
-                        bestDist = d;
-                        actualTarget = adj;
-                        found = true;
-                    }
+                    if (dx == 0 && dy == 0) continue;
+                    var adj = new Vector2Int(target.x + dx, target.y + dy);
+                    if (!CoordinateUtility.IsInBounds(adj, w, h) || !topology.IsWalkable(adj.x, adj.y)) continue;
+                    float cost = adj == start ? 0f : PathCostOrFail(start, adj, w, h);
+                    if (cost >= 0f && (best < 0f || cost < best)) best = cost;
                 }
             }
-            if (!found) return -1f;
+            return best;
         }
+        finally
+        {
+            _walkableTopologyCache = null;
+        }
+    }
 
-        _walkableTopologyCache = topology;
-        var result = AStarCore.FindPath(_buffers, w, h, start.x, start.y, actualTarget.x, actualTarget.y,
+    private static float PathCostOrFail(Vector2Int start, Vector2Int target, int w, int h)
+    {
+        var result = AStarCore.FindPath(_buffers, w, h, start.x, start.y, target.x, target.y,
             _isWalkableFn, _flatCostFn, w * h, null);
-        _walkableTopologyCache = null;
-
         return (result.found && result.exactTarget) ? result.cost : -1f;
     }
 }
