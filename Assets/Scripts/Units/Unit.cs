@@ -375,7 +375,7 @@ public class Unit : MonoBehaviour
                 pushOut.y = 0;
 
                 float pushDist = pushOut.magnitude;
-                float minSafeDist = 0.85f;
+                float minSafeDist = GridManager.ObstacleClearance; // = the grid's gap, so path and push agree
                 if (pushDist < minSafeDist)
                 {
                     Vector3 pushNorm = (pushDist > 0.001f) ? pushOut.normalized : (transform.position - c.transform.position).normalized;

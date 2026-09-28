@@ -398,6 +398,18 @@ public class WorkerUnit : Unit
     /// Returns the closest walkable perimeter point around a rectangular construction site.
     /// Prevents the worker from walking into the ghost building's collider.
     /// </summary>
+    private static Vector3 HalfExtents(Component c) => GridManager.ObstacleFootprint(c).extents;
+
+    // Arrival = standing on the walkable ring the grid leaves around the target. Collider distances missed it
+    // wherever the collider and the grid stamp differ (a Town Center's 5-tile footprint vs its 3 m collider).
+    private bool InReach(Component target)
+    {
+        var gm = GridManager.Instance;
+        if (gm != null) return gm.IsWithinObstacleReach(target, transform.position);
+        var col = target.GetComponent<Collider>();
+        return col != null && Vector3.Distance(col.ClosestPoint(transform.position), transform.position) <= 1.3f;
+    }
+
     private Vector3 GetPerimeterApproachPoint(Vector3 center, Vector3 halfExtents)
     {
         // Test 8 compass points around the footprint perimeter
@@ -467,7 +479,7 @@ public class WorkerUnit : Unit
         }
 
         state = UnitState.Gathering;
-        Vector3 approach = GetPerimeterApproachPoint(targetObelisk.transform.position, targetObelisk.transform.lossyScale * 0.5f);
+        Vector3 approach = GetPerimeterApproachPoint(targetObelisk.transform.position, HalfExtents(targetObelisk));
         MoveTo(approach, changeState: false);
     }
 
@@ -509,7 +521,7 @@ public class WorkerUnit : Unit
         }
 
         state = UnitState.Gathering;
-        Vector3 approach = GetPerimeterApproachPoint(targetResource.transform.position, targetResource.transform.lossyScale * 0.5f);
+        Vector3 approach = GetPerimeterApproachPoint(targetResource.transform.position, HalfExtents(targetResource));
         MoveTo(approach, changeState: false);
     }
 
@@ -520,7 +532,7 @@ public class WorkerUnit : Unit
         {
             targetDropOff = tc;
             state = UnitState.Carrying;
-            Vector3 approach = GetPerimeterApproachPoint(tc.transform.position, tc.transform.lossyScale * 0.5f);
+            Vector3 approach = GetPerimeterApproachPoint(tc.transform.position, HalfExtents(tc));
             MoveTo(approach, changeState: false);
         }
         else
@@ -533,15 +545,12 @@ public class WorkerUnit : Unit
     {
         if (targetObelisk != null)
         {
-            Vector3 closestObPoint = (targetObelisk.GetComponent<Collider>() != null) ? targetObelisk.GetComponent<Collider>().ClosestPoint(transform.position) : targetObelisk.transform.position;
-            float distToObCollider = Vector3.Distance(transform.position, closestObPoint);
-            float distObelisk = Vector3.Distance(transform.position, targetObelisk.transform.position);
 
-            if (distToObCollider > 1.3f && distObelisk > 2.8f)
+            if (!InReach(targetObelisk))
             {
                 if (currentPath == null || currentPathIndex >= currentPath.Count)
                 {
-                    Vector3 approach = GetPerimeterApproachPoint(targetObelisk.transform.position, targetObelisk.transform.lossyScale * 0.5f);
+                    Vector3 approach = GetPerimeterApproachPoint(targetObelisk.transform.position, HalfExtents(targetObelisk));
                     MoveTo(approach, changeState: false);
                 }
                 else
@@ -572,16 +581,13 @@ public class WorkerUnit : Unit
             return;
         }
 
-        Vector3 closestResPoint = (targetResource.GetComponent<Collider>() != null) ? targetResource.GetComponent<Collider>().ClosestPoint(transform.position) : targetResource.transform.position;
-        float distToResCollider = Vector3.Distance(transform.position, closestResPoint);
-        float dist = Vector3.Distance(transform.position, targetResource.transform.position);
 
-        if (distToResCollider > 1.3f && dist > 2.5f)
+        if (!InReach(targetResource))
         {
             // Walk towards resource node perimeter
             if (currentPath == null || currentPathIndex >= currentPath.Count)
             {
-                Vector3 approach = GetPerimeterApproachPoint(targetResource.transform.position, targetResource.transform.lossyScale * 0.5f);
+                Vector3 approach = GetPerimeterApproachPoint(targetResource.transform.position, HalfExtents(targetResource));
                 MoveTo(approach, changeState: false);
             }
             else
@@ -624,16 +630,13 @@ public class WorkerUnit : Unit
             else { state = UnitState.Idle; return; }
         }
 
-        Vector3 closestTcPoint = (targetDropOff.GetComponent<Collider>() != null) ? targetDropOff.GetComponent<Collider>().ClosestPoint(transform.position) : targetDropOff.transform.position;
-        float distToTcCollider = Vector3.Distance(transform.position, closestTcPoint);
-        float dist = Vector3.Distance(transform.position, targetDropOff.transform.position);
 
-        if (distToTcCollider > 1.35f && dist > 3.8f)
+        if (!InReach(targetDropOff))
         {
             // Walk towards TownCenter perimeter
             if (currentPath == null || currentPathIndex >= currentPath.Count)
             {
-                Vector3 approach = GetPerimeterApproachPoint(targetDropOff.transform.position, targetDropOff.transform.lossyScale * 0.5f);
+                Vector3 approach = GetPerimeterApproachPoint(targetDropOff.transform.position, HalfExtents(targetDropOff));
                 MoveTo(approach, changeState: false);
             }
             else

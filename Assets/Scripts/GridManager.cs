@@ -68,86 +68,140 @@ public class GridManager : MonoBehaviour
     {
         if (grid == null || building == null) return;
         building.ObstacleStamped = true;
+        FogOfWarManager.RegisterBuilding(building); // RefreshArea re-stamps only registered buildings; Start registers a frame late
         int footprint = GameData.GetBuilding(building.buildingType).footprintTiles;
         float halfExtent = footprint * nodeDiameter * 0.5f;
-        MarkBoxWithClearanceUnwalkable(building.transform.position, new Vector3(halfExtent, 0f, halfExtent), 0.6f);
+        MarkBoxWithClearanceUnwalkable(building.transform.position, new Vector3(halfExtent, 0f, halfExtent), ObstacleClearance);
         RecomputeRegions();
         Context?.IncrementNavigationRevision();
         Debug.Log($"[GridManager] 🏗️ Stamped obstacle footprint for {building.buildingType} ({building.teamId}) at {building.transform.position:F1}");
     }
 
     /// <summary>
-    /// Clears a destroyed/removed building's footprint and restores walkability for any tile in its
-    /// bounding box that no other obstacle (building/resource/obelisk) still legitimately occupies.
+    /// Clears a destroyed/removed building's footprint: its tile box is rebuilt from terrain plus every
+    /// obstacle still standing there, so a neighbour's stamp is never lost.
     /// </summary>
     public void ClearBuildingObstacle(Building building)
     {
         if (grid == null || building == null || building.ObstacleCleared) return;
         building.ObstacleCleared = true;
-        int footprint = GameData.GetBuilding(building.buildingType).footprintTiles;
-        float halfExtent = footprint * nodeDiameter * 0.5f;
-        float clearance = 0.6f;
-        Vector3 center = building.transform.position;
+        float halfExtent = GameData.GetBuilding(building.buildingType).footprintTiles * nodeDiameter * 0.5f;
+        RefreshArea(new Bounds(building.transform.position, new Vector3(halfExtent, 0f, halfExtent) * 2f));
+        Debug.Log($"[GridManager] 🧹 Cleared obstacle footprint for {building.buildingType} at {building.transform.position:F1}");
+    }
 
-        GetBoundingTileRange(center, halfExtent + clearance, halfExtent + clearance, out int minX, out int maxX, out int minY, out int maxY);
+    /// <summary>
+    /// Rebuilds walkability of every tile an obstacle inside <paramref name="area"/> could touch: terrain
+    /// first, then each live building (buildings.json footprint) and resource/obelisk (current collider
+    /// bounds). Any obstacle change (removal, resize, move) goes through here, so the grid never keeps a
+    /// stale stamp.
+    /// </summary>
+    public void RefreshArea(Bounds area)
+    {
+        if (grid == null) return;
+        GetBoundingTileRange(area.center, area.extents.x + ObstacleClearance, area.extents.z + ObstacleClearance,
+            out int minX, out int maxX, out int minY, out int maxY);
         for (int x = minX; x <= maxX; x++)
-        {
             for (int y = minY; y <= maxY; y++)
-            {
-                if (grid[x, y].terrainType == TerrainType.Water) continue; // river stays unwalkable
-                grid[x, y].isWalkable = !IsPositionObstructed(grid[x, y].worldPosition);
-            }
-        }
+                grid[x, y].isWalkable = grid[x, y].terrainType != TerrainType.Water;
 
-        // A completing construction site is destroyed after its replacement building has already
-        // stamped the same tiles, and the physics check above can miss that just-spawned collider.
-        // Re-stamp overlapping live buildings from data so clearing never un-stamps a real building.
-        foreach (var other in FogOfWarManager.RegisteredBuildings)
+        // Any obstacle whose clearance ring reaches the rebuilt box is stamped again.
+        Vector3 boxMin = grid[minX, minY].worldPosition, boxMax = grid[maxX, maxY].worldPosition;
+        var box = new Bounds((boxMin + boxMax) * 0.5f, boxMax - boxMin);
+        box.Expand(new Vector3(2f * ObstacleClearance + nodeDiameter, 1000f, 2f * ObstacleClearance + nodeDiameter));
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
-            if (other == null || other == building || other.IsDestroyed) continue;
-            float otherHalf = GameData.GetBuilding(other.buildingType).footprintTiles * nodeDiameter * 0.5f;
-            Vector3 d = other.transform.position - center;
-            float reach = halfExtent + otherHalf + 2f * clearance;
-            if (Mathf.Abs(d.x) < reach && Mathf.Abs(d.z) < reach)
-                MarkBoxWithClearanceUnwalkable(other.transform.position, new Vector3(otherHalf, 0f, otherHalf), clearance);
+            if (b == null || b.IsDestroyed || b.ObstacleCleared) continue;
+            float half = GameData.GetBuilding(b.buildingType).footprintTiles * nodeDiameter * 0.5f;
+            var fb = new Bounds(b.transform.position, new Vector3(half * 2f, 1000f, half * 2f));
+            if (box.Intersects(fb)) MarkBoxWithClearanceUnwalkable(fb.center, new Vector3(half, 0f, half), ObstacleClearance);
         }
-
-        // The physics check only sees colliders, not the agent-clearance ring CreateGrid gives resources
-        // and obelisks, so re-mark those rings from the same radius CreateGrid uses.
-        float boxReach = halfExtent + clearance + 3f;
-        foreach (var r in FogOfWarManager.RegisteredResources)
+        foreach (var kv in _stampedObstacles)
         {
-            if (r == null || r.IsDepleted) continue;
-            Vector3 d = r.transform.position - center;
-            if (Mathf.Abs(d.x) < boxReach && Mathf.Abs(d.z) < boxReach)
-                MarkCircleUnwalkable(r.transform.position, r.transform.lossyScale.x * 0.5f + 0.65f);
-        }
-        foreach (var o in FogOfWarManager.RegisteredObelisks)
-        {
-            if (o == null) continue;
-            Vector3 d = o.transform.position - center;
-            if (Mathf.Abs(d.x) < boxReach && Mathf.Abs(d.z) < boxReach)
-                MarkCircleUnwalkable(o.transform.position, o.transform.lossyScale.x * 0.5f + 0.65f);
+            Bounds ob = kv.Value;
+            if (box.Intersects(new Bounds(ob.center, new Vector3(ob.size.x, 1000f, ob.size.z))))
+                MarkRoundedBoxUnwalkable(ob, ObstacleClearance);
         }
 
         RecomputeRegions();
         Context?.IncrementNavigationRevision();
-        Debug.Log($"[GridManager] 🧹 Cleared obstacle footprint for {building.buildingType} at {center:F1}");
     }
 
-    private bool IsPositionObstructed(Vector3 worldPos)
+    /// <summary>Gap kept between an obstacle's surface and any walkable tile centre. Unit pushes units out
+    /// to the same distance, so a unit walking a path is never shoved sideways by an obstacle.</summary>
+    public const float ObstacleClearance = 0.6f;
+
+    /// <summary>
+    /// The area the grid blocks for an obstacle: buildings.json footprint for a building, live collider
+    /// bounds for a resource/obelisk. Approach and arrival checks use this same shape, so a unit can
+    /// always reach the ring of walkable tiles around it, whatever the obstacle's size.
+    /// </summary>
+    public static Bounds ObstacleFootprint(Component c)
     {
-        Collider[] cols = Physics.OverlapSphere(worldPos, nodeRadius * 0.9f);
-        foreach (var c in cols)
+        if (c is Building b) return Building.FootprintBounds(b.buildingType, b.transform.position);
+        var col = c.GetComponent<Collider>();
+        return col != null && col.enabled ? col.bounds : new Bounds(c.transform.position, c.transform.lossyScale);
+    }
+
+    /// <summary>True on any walkable tile 8-adjacent to the obstacle's blocked tiles: each such tile centre is
+    /// within clearance + one cell of the footprint on both axes (plus slack for separation nudges).</summary>
+    public bool IsWithinObstacleReach(Component c, Vector3 pos)
+    {
+        Bounds f = ObstacleFootprint(c);
+        float dx = Mathf.Max(0f, Mathf.Abs(pos.x - f.center.x) - f.extents.x);
+        float dz = Mathf.Max(0f, Mathf.Abs(pos.z - f.center.z) - f.extents.z);
+        return Mathf.Max(dx, dz) <= ObstacleClearance + nodeDiameter * 1.25f;
+    }
+
+    // Resource/obelisk bounds as last stamped. Update() compares them with the live collider, so a node that
+    // depletes, is destroyed, moves or changes size re-stamps its old and new area.
+    private readonly Dictionary<Component, Bounds> _stampedObstacles = new Dictionary<Component, Bounds>();
+    private readonly List<Component> _obstacleScratch = new List<Component>(64);
+    private float _nextObstacleScan;
+    private const float ObstacleScanInterval = 0.5f;
+
+    private static bool TryGetObstacleBounds(Component c, out Bounds bounds)
+    {
+        bounds = default;
+        if (c == null || !c.gameObject.activeInHierarchy) return false;
+        if (c is ResourceNode r && r.IsDepleted) return false;
+        bounds = ObstacleFootprint(c);
+        return true;
+    }
+
+    private void Update()
+    {
+        if (grid == null || Time.time < _nextObstacleScan) return;
+        _nextObstacleScan = Time.time + ObstacleScanInterval;
+
+        _obstacleScratch.Clear();
+        _obstacleScratch.AddRange(_stampedObstacles.Keys);
+        foreach (var r in FogOfWarManager.RegisteredResources) if (r != null && !_stampedObstacles.ContainsKey(r)) _obstacleScratch.Add(r);
+        foreach (var o in FogOfWarManager.RegisteredObelisks) if (o != null && !_stampedObstacles.ContainsKey(o)) _obstacleScratch.Add(o);
+
+        bool dirty = false;
+        Bounds dirtyArea = default;
+        foreach (var c in _obstacleScratch)
         {
-            if (c == null) continue;
-            Building pb = c.GetComponentInParent<Building>();
-            if (pb != null && !pb.IsDestroyed) return true;
-            ResourceNode rn = c.GetComponentInParent<ResourceNode>();
-            if (rn != null && !rn.IsDepleted) return true;
-            if (c.GetComponentInParent<ArithmeticObelisk>() != null) return true;
+            bool had = _stampedObstacles.TryGetValue(c, out Bounds old);
+            bool live = TryGetObstacleBounds(c, out Bounds now);
+            if (had == live && (!had || SameFootprint(old, now))) continue;
+
+            if (had) Grow(ref dirtyArea, ref dirty, old);
+            if (live) { Grow(ref dirtyArea, ref dirty, now); _stampedObstacles[c] = now; }
+            else _stampedObstacles.Remove(c);
         }
-        return false;
+        if (dirty) RefreshArea(dirtyArea);
+    }
+
+    private static bool SameFootprint(Bounds a, Bounds b) =>
+        Mathf.Abs(a.center.x - b.center.x) < 0.05f && Mathf.Abs(a.center.z - b.center.z) < 0.05f &&
+        Mathf.Abs(a.extents.x - b.extents.x) < 0.05f && Mathf.Abs(a.extents.z - b.extents.z) < 0.05f;
+
+    private static void Grow(ref Bounds area, ref bool any, Bounds b)
+    {
+        if (any) area.Encapsulate(b); else area = b;
+        any = true;
     }
 
     private void CreateGrid()
@@ -213,30 +267,25 @@ public class GridManager : MonoBehaviour
         {
             if (b == null || b.IsDestroyed) continue;
             float halfExtent = GameData.GetBuilding(b.buildingType).footprintTiles * nodeDiameter * 0.5f;
-            MarkBoxWithClearanceUnwalkable(b.transform.position, new Vector3(halfExtent, 0f, halfExtent), 0.6f);
+            MarkBoxWithClearanceUnwalkable(b.transform.position, new Vector3(halfExtent, 0f, halfExtent), ObstacleClearance);
         }
 
-        // 4. Mark Resource Nodes as unwalkable with agent clearance buffer (0.65m)
-        foreach (var r in resources)
-        {
-            if (r == null || r.IsDepleted) continue;
-            float radius = (r.transform.lossyScale.x * 0.5f) + 0.65f;
-            MarkCircleUnwalkable(r.transform.position, radius);
-        }
-
-        // 5. Mark Arithmetic Obelisks as unwalkable with agent clearance buffer
-        ArithmeticObelisk[] obelisks = FindObjectsByType<ArithmeticObelisk>();
-        foreach (var o in obelisks)
-        {
-            if (o == null) continue;
-            float radius = (o.transform.lossyScale.x * 0.5f) + 0.65f;
-            MarkCircleUnwalkable(o.transform.position, radius);
-        }
+        // 4. Resource nodes and obelisks: live collider bounds + clearance, tracked for later changes.
+        _stampedObstacles.Clear();
+        foreach (var r in resources) StampTrackedObstacle(r);
+        foreach (var o in FindObjectsByType<ArithmeticObelisk>()) StampTrackedObstacle(o);
 
         // G3: no name-string physics re-scan here anymore — decorations never carry colliders
         // (verified), so Buildings/Resources/Obelisks marked above are the complete obstacle set.
 
         RecomputeRegions();
+    }
+
+    private void StampTrackedObstacle(Component c)
+    {
+        if (!TryGetObstacleBounds(c, out Bounds b)) return;
+        _stampedObstacles[c] = b;
+        MarkRoundedBoxUnwalkable(b, ObstacleClearance);
     }
 
     /// <summary>
@@ -318,21 +367,19 @@ public class GridManager : MonoBehaviour
         }
     }
 
-    private void MarkCircleUnwalkable(Vector3 center, float radius)
+    // Euclidean clearance around the box: the same shape Unit's ClosestPoint push keeps units out of.
+    private void MarkRoundedBoxUnwalkable(Bounds b, float clearance)
     {
-        GetBoundingTileRange(center, radius, radius, out int minX, out int maxX, out int minY, out int maxY);
-        float rSq = radius * radius;
+        GetBoundingTileRange(b.center, b.extents.x + clearance, b.extents.z + clearance, out int minX, out int maxX, out int minY, out int maxY);
+        float cSq = clearance * clearance;
         for (int x = minX; x <= maxX; x++)
         {
             for (int y = minY; y <= maxY; y++)
             {
-                Vector3 nodePos = grid[x, y].worldPosition;
-                float dx = nodePos.x - center.x;
-                float dz = nodePos.z - center.z;
-                if ((dx * dx + dz * dz) <= rSq)
-                {
-                    grid[x, y].isWalkable = false;
-                }
+                Vector3 p = grid[x, y].worldPosition;
+                float dx = Mathf.Max(0f, Mathf.Abs(p.x - b.center.x) - b.extents.x);
+                float dz = Mathf.Max(0f, Mathf.Abs(p.z - b.center.z) - b.extents.z);
+                if (dx * dx + dz * dz <= cSq) grid[x, y].isWalkable = false;
             }
         }
     }

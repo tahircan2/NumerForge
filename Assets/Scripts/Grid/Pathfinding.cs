@@ -28,6 +28,7 @@ public class Pathfinding : MonoBehaviour
     private readonly List<Vector2Int> _tilePath = new List<Vector2Int>(256);
     private readonly List<Vector3> _resultPath = new List<Vector3>(256);
     private readonly List<Vector3> _smoothPath = new List<Vector3>(256);
+    private readonly List<float> _cumCost = new List<float>(256); // A* path cost up to each waypoint
 
     // Reused BFS scratch for FindClosestWalkableNode — avoids a fresh Queue/HashSet per call.
     private readonly Queue<Node> _bfsQueue = new Queue<Node>(64);
@@ -172,7 +173,7 @@ public class Pathfinding : MonoBehaviour
         // If target node is unwalkable (e.g. clicking on a building/resource), find closest walkable perimeter node
         if (!targetNode.isWalkable)
         {
-            Node closestWalkable = FindClosestWalkableNode(targetNode);
+            Node closestWalkable = FindClosestWalkableNode(targetNode, -1, startPos);
             if (closestWalkable == null) return null;
             targetNode = closestWalkable;
             targetSubstituted = true;
@@ -188,7 +189,7 @@ public class Pathfinding : MonoBehaviour
         // iteration budget discovering that the exact target can never be reached.
         if (startNode.region >= 0 && targetNode.region >= 0 && startNode.region != targetNode.region)
         {
-            Node reachable = FindClosestWalkableNode(targetNode, startNode.region);
+            Node reachable = FindClosestWalkableNode(targetNode, startNode.region, startPos);
             if (reachable == null) return null;
             targetNode = reachable;
             targetSubstituted = true;
@@ -214,7 +215,7 @@ public class Pathfinding : MonoBehaviour
             _resultPath.Add(n != null ? n.worldPosition : CoordinateUtility.GridToWorld(tile.x, tile.y, width, height, gm.nodeRadius * 2f));
         }
 
-        var smoothed = StringPull(_resultPath);
+        var smoothed = StringPull(_resultPath, _tilePath);
         var pathOut = new List<Vector3>(smoothed);
 
         // Only override the final waypoint with the exact sub-tile targetPos when the caller's own
@@ -229,28 +230,40 @@ public class Pathfinding : MonoBehaviour
     }
 
     /// <summary>
-    /// Grid-based supercover line-of-sight smoothing (P6): no Physics calls, so host and client
-    /// always agree. A candidate shortcut is rejected if any sampled point (center + agent-radius
-    /// offsets either side) is unwalkable OR sits on higher-cost terrain (forest/rough/farmland/
-    /// gold) — the point of a shortcut is to skip unnecessary waypoints on open ground, not to cut
-    /// through terrain the full search deliberately routed around.
+    /// Grid-based line-of-sight smoothing (P6): no Physics calls, so host and client always agree. A
+    /// shortcut is taken when its centre line and a ±0.45 m clearance strip stay on walkable tiles and
+    /// its terrain cost is no higher than the A* waypoints it replaces, so it never cuts through terrain
+    /// the search deliberately avoided, yet crosses forest/farmland in a straight line when that is the
+    /// cheaper route anyway (rejecting every cost > 1 tile left zig-zags wherever a resource was nearby).
     /// </summary>
-    private List<Vector3> StringPull(List<Vector3> path)
+    private List<Vector3> StringPull(List<Vector3> path, List<Vector2Int> tiles)
     {
         if (path == null || path.Count <= 2) return path;
 
+        var gm = GridManager.Instance;
+        _cumCost.Clear();
+        _cumCost.Add(0f);
+        for (int i = 1; i < path.Count; i++)
+            _cumCost.Add(_cumCost[i - 1] + FlatDistance(path[i - 1], path[i]) * gm.GetCostMultiplier(tiles[i].x, tiles[i].y));
+
         _smoothPath.Clear();
         _smoothPath.Add(path[0]);
-        int current = 0;
+        int current = 0, last = path.Count - 1;
 
-        while (current < path.Count - 1)
+        while (current < last)
         {
             int furthest = current + 1;
-            for (int i = current + 2; i < path.Count; i++)
+            if (last > current + 1 && ShortcutOk(path, current, last))
             {
-                if (!IsLineWalkableWithClearance(path[current], path[i]))
-                    break;
-                furthest = i;
+                furthest = last; // open ground: one check instead of a scan
+            }
+            else
+            {
+                for (int i = current + 2; i < last; i++)
+                {
+                    if (!ShortcutOk(path, current, i)) break;
+                    furthest = i;
+                }
             }
             current = furthest;
             _smoothPath.Add(path[current]);
@@ -259,39 +272,48 @@ public class Pathfinding : MonoBehaviour
         return _smoothPath;
     }
 
-    private bool IsLineWalkableWithClearance(Vector3 from, Vector3 to)
+    private bool ShortcutOk(List<Vector3> path, int from, int to)
     {
-        var gm = GridManager.Instance;
-        if (gm == null) return false;
-
-        float dist = Vector3.Distance(from, to);
-        if (dist < 0.05f) return true;
-
-        Vector3 dir = (to - from).normalized;
-        Vector3 perp = new Vector3(-dir.z, 0, dir.x) * 0.45f; // 0.45m clearance width
-
-        int steps = Mathf.CeilToInt(dist / 0.4f);
-        for (int s = 1; s <= steps; s++)
-        {
-            Vector3 pt = Vector3.Lerp(from, to, (float)s / steps);
-            if (!IsPointClearForShortcut(pt) || !IsPointClearForShortcut(pt + perp) || !IsPointClearForShortcut(pt - perp))
-                return false;
-        }
-
-        return true;
+        float cost = LineCost(path[from], path[to]);
+        return cost >= 0f && cost <= _cumCost[to] - _cumCost[from] + 0.001f;
     }
 
-    private bool IsPointClearForShortcut(Vector3 worldPos)
+    private static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(b.x - a.x, b.z - a.z).magnitude;
+
+    // Terrain cost of the straight segment, or -1 if it or its clearance strip touches an unwalkable tile.
+    private float LineCost(Vector3 from, Vector3 to)
+    {
+        var gm = GridManager.Instance;
+        float dist = FlatDistance(from, to);
+        if (dist < 0.05f) return 0f;
+
+        Vector3 dir = new Vector3(to.x - from.x, 0f, to.z - from.z) / dist;
+        Vector3 perp = new Vector3(-dir.z, 0, dir.x) * 0.45f;
+
+        int steps = Mathf.CeilToInt(dist / 0.4f);
+        float stepLen = dist / steps, cost = 0f;
+        for (int s = 1; s <= steps; s++)
+        {
+            Vector3 pt = Vector3.Lerp(from, to, (s - 0.5f) / steps);
+            Node n = gm.NodeFromWorldPoint(pt);
+            if (n == null || !n.isWalkable || !IsWalkableAt(pt + perp) || !IsWalkableAt(pt - perp)) return -1f;
+            cost += stepLen * PathCostPolicy.GetTerrainCostMultiplier(n.terrainType);
+        }
+        return cost;
+    }
+
+    private static bool IsWalkableAt(Vector3 worldPos)
     {
         Node n = GridManager.Instance.NodeFromWorldPoint(worldPos);
-        if (n == null || !n.isWalkable) return false;
-        return PathCostPolicy.GetTerrainCostMultiplier(n.terrainType) <= 1.0f;
+        return n != null && n.isWalkable;
     }
 
     /// <summary>Finds the closest walkable node to targetNode via BFS (P5), optionally restricted to
     /// a required connected-component region so the result is guaranteed reachable from a given
-    /// start. Reuses pooled Queue/HashSet — no per-call allocation.</summary>
-    public Node FindClosestWalkableNode(Node targetNode, int requiredRegion = -1)
+    /// start. Among equally close nodes, the one nearest <paramref name="preferNear"/> wins, so a click
+    /// on a building sends the unit to the side facing it instead of whichever side BFS met first.
+    /// Reuses pooled Queue/HashSet — no per-call allocation.</summary>
+    public Node FindClosestWalkableNode(Node targetNode, int requiredRegion = -1, Vector3? preferNear = null)
     {
         var gm = GridManager.Instance;
         if (gm == null || targetNode == null) return null;
@@ -302,12 +324,23 @@ public class Pathfinding : MonoBehaviour
         _bfsQueue.Enqueue(targetNode);
         _bfsVisited.Add(targetNode);
 
+        // 8-connected BFS from one node dequeues in rings of equal Chebyshev distance.
+        Node best = null;
+        int bestRing = -1;
+        float bestSq = float.MaxValue;
+
         while (_bfsQueue.Count > 0)
         {
             Node current = _bfsQueue.Dequeue();
+            int ring = Mathf.Max(Mathf.Abs(current.gridX - targetNode.gridX), Mathf.Abs(current.gridY - targetNode.gridY));
+            if (best != null && ring > bestRing) return best;
+
             if (current.isWalkable && (requiredRegion < 0 || current.region == requiredRegion))
             {
-                return current;
+                if (!preferNear.HasValue) return current;
+                float sq = FlatDistance(current.worldPosition, preferNear.Value);
+                sq *= sq;
+                if (sq < bestSq) { best = current; bestRing = ring; bestSq = sq; }
             }
 
             // Inline neighbour walk: GetAllNeighborsRaw allocates a List per visited node.
@@ -325,6 +358,6 @@ public class Pathfinding : MonoBehaviour
             }
         }
 
-        return null;
+        return best;
     }
 }
