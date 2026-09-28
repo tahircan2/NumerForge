@@ -824,8 +824,20 @@ public class DebugCheatManager : MonoBehaviour
 
     private void SpawnBuilding(string team, BuildingType type)
     {
-        Vector3 spawnPos = FindSpawnLocation(team);
-        spawnPos.y = 1f;
+        var gm = GridManager.Instance;
+        if (gm == null) return;
+        int w = gm.gridSizeX, h = gm.gridSizeY;
+        float cell = gm.nodeRadius * 2f;
+        Vector2Int near = CoordinateUtility.WorldToGrid(FindSpawnLocation(team), w, h, cell);
+        Vector2Int? found = null;
+        foreach (var t in BuildingPlacementManager.ValidTilesAround(type, team, near, 30)) { found = t; break; }
+        if (found == null)
+        {
+            SetStatus($"No free {type} site near {team}'s base.");
+            return;
+        }
+        Vector3 spawnPos = BuildingPlacementManager.SnapToFootprint(type, CoordinateUtility.GridToWorld(found.Value, w, h, cell));
+        spawnPos.y = MapVisualBuilder.GetTerrainHeightAtWorld(spawnPos);
 
         GameObject bObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
         bObj.name = $"{team}_{type}_CheatSpawned";

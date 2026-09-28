@@ -185,7 +185,7 @@ public class AiCommanderPanel : MonoBehaviour
             req.uploadHandler = new UnityEngine.Networking.UploadHandlerRaw(bodyRaw);
             req.downloadHandler = new UnityEngine.Networking.DownloadHandlerBuffer();
             req.SetRequestHeader("Content-Type", "application/json");
-            req.timeout = 10; // 10 seconds max for LLM response
+            req.timeout = 60; // agent spawns the MCP stdio server + up to 8 LLM steps; 10 s cut real plans off
 
             yield return req.SendWebRequest();
 

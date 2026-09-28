@@ -533,20 +533,12 @@ public class UnityLiveStateBridge : MonoBehaviour
             site.can_start = BuildingPlacementManager.CanStartBuilding(type, teamId, out string reason);
             site.reason = reason ?? "";
 
-            for (int r = 1; r <= MaxBuildSiteRadius && site.tiles.Count < MaxBuildSitesPerType; r++)
+            foreach (var tile in BuildingPlacementManager.ValidTilesAround(type, teamId, origin, MaxBuildSiteRadius))
             {
-                for (int dx = -r; dx <= r && site.tiles.Count < MaxBuildSitesPerType; dx++)
-                {
-                    for (int dy = -r; dy <= r && site.tiles.Count < MaxBuildSitesPerType; dy++)
-                    {
-                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != r) continue; // ring perimeter only
-                        var tile = new Vector2Int(origin.x + dx, origin.y + dy);
-                        if (!BuildingPlacementManager.IsPlacementLocationValid(type, tile, teamId, out _)) continue;
-                        if (fog != null && fog.GetTileStateAtWorldPos(teamId, CoordinateUtility.GridToWorld(tile, w, h, cell)) == FogState.Unexplored) continue;
-                        if (OverlapsListedSite(site.tiles, tile, def.footprintTiles)) continue;
-                        site.tiles.Add(new BuildTileDto { x = tile.x, y = tile.y });
-                    }
-                }
+                if (fog != null && fog.GetTileStateAtWorldPos(teamId, CoordinateUtility.GridToWorld(tile, w, h, cell)) == FogState.Unexplored) continue;
+                if (OverlapsListedSite(site.tiles, tile, def.footprintTiles)) continue;
+                site.tiles.Add(new BuildTileDto { x = tile.x, y = tile.y });
+                if (site.tiles.Count >= MaxBuildSitesPerType) break;
             }
             dto.build_sites.Add(site);
         }
