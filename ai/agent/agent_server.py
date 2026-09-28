@@ -22,6 +22,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "mcp-server"))
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("agent_server")
 
+from tools.live_state_tools import resolve_player
+
 PORT = int(os.getenv("AGENT_SERVER_PORT", "8766"))
 
 # Attempt to import agent runner
@@ -74,7 +76,7 @@ def generate_fallback_response(query: str, session_id: str) -> dict:
             "actions": [
                 {
                     "action_type": "MOVE_GROUP",
-                    "unit_ids": ["Player1_Spearman_1", "Player1_Archer_1"],
+                    "unit_ids": [f"{session_id}_Spearman_1", f"{session_id}_Archer_1"],
                     "target_zone": "NorthGate",
                     "reason": "Establish defensive line at North Gate choke point"
                 }
@@ -167,20 +169,11 @@ def generate_fallback_response(query: str, session_id: str) -> dict:
 
 
 class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
-    def do_OPTIONS(self):
-        """Handle CORS preflight requests."""
-        self.send_response(200)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.end_headers()
-
     def do_GET(self):
         """Health check endpoint."""
         if self.path in ("/health", "/"):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
             payload = {
                 "status": "ok",
@@ -195,6 +188,11 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         """Process natural language queries from Unity HUD."""
+        # Security boundary: the Unity HUD never sends Origin; a browser page always does.
+        if self.headers.get("Origin"):
+            self.send_response(403)
+            self.end_headers()
+            return
         if self.path == "/query":
             content_length = int(self.headers.get("Content-Length", 0))
             body = self.rfile.read(content_length).decode("utf-8")
@@ -202,7 +200,14 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
             try:
                 data = json.loads(body) if body else {}
                 query = data.get("query", "").strip()
-                session_id = data.get("session_id", "player1")
+                try:
+                    session_id = resolve_player(data.get("session_id"))
+                except ValueError:
+                    self.send_response(400)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(json.dumps({"error": "Unauthorized session"}).encode("utf-8"))
+                    return
 
                 if not query:
                     self.send_response(400)
@@ -218,7 +223,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 if HAVE_AGENT_RUNNER and os.getenv("OPENAI_API_KEY"):
                     try:
                         logger.info("Invoking LangGraph agent runner...")
-                        traced = run_agent_traced(query)
+                        traced = run_agent_traced(query, session_id)
                         response_data = {
                             "query": query,
                             "response": traced["response"],
@@ -237,7 +242,6 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 try:
                     self.send_response(200)
                     self.send_header("Content-Type", "application/json")
-                    self.send_header("Access-Control-Allow-Origin", "*")
                     self.end_headers()
                     self.wfile.write(json.dumps(response_data).encode("utf-8"))
                 except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
@@ -248,7 +252,6 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 try:
                     self.send_response(500)
                     self.send_header("Content-Type", "application/json")
-                    self.send_header("Access-Control-Allow-Origin", "*")
                     self.end_headers()
                     self.wfile.write(json.dumps({"error": str(e)}).encode("utf-8"))
                 except Exception:

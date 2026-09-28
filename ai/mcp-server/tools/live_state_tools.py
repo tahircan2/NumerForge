@@ -53,15 +53,15 @@ ALLOWED_UNIT_TYPES = {"Worker", "Spearman", "Archer", "Cavalry", "Siege", "Numer
 
 # ── Player & Bridge Helper (Section 67-70) ────────────────────────────────
 
-def _resolve_player(session_id: str) -> int:
+def resolve_player(session_id) -> str:
     """
-    Derives authoritative player number (1 or 2) from session_id.
-    Security: The LLM cannot set player identity; it is derived from session (Rule 10).
+    Session → "Player1" | "Player2". Anything else raises: identity is never guessed or defaulted (Rule 10).
+    The LLM cannot set it; the gateway/launcher supplies the session.
     """
-    sid = str(session_id).lower()
-    if "p2" in sid or "player2" in sid or "client" in sid:
-        return 2
-    return 1
+    sid = str(session_id or "").strip().lower()
+    if sid not in ("player1", "player2"):
+        raise ValueError("unauthorized session")
+    return "Player" + sid[-1]
 
 
 def _fetch_from_bridge(endpoint: str, timeout: float = BRIDGE_TIMEOUT) -> Optional[Any]:
@@ -88,8 +88,8 @@ def get_player_resources(session_id: str) -> dict:
     """Returns own economy. Hidden enemy economy is NEVER returned."""
     start = time.time()
     try:
-        player = _resolve_player(session_id)
-        live_data = _fetch_from_bridge(f"resources?player_id=Player{player}")
+        player = resolve_player(session_id)
+        live_data = _fetch_from_bridge(f"resources?player_id={player}")
         if live_data and isinstance(live_data, dict) and "wood" in live_data:
             result = {
                 "wood": live_data.get("wood", 0),
@@ -128,8 +128,8 @@ def get_army_status(session_id: str) -> dict:
     """Returns own unit counts by type. Full data (own army)."""
     start = time.time()
     try:
-        player = _resolve_player(session_id)
-        live_data = _fetch_from_bridge(f"army?player_id=Player{player}")
+        player = resolve_player(session_id)
+        live_data = _fetch_from_bridge(f"army?player_id={player}")
         # Bridge /army serves LiveArmyCountsDto: {worker, spearman, archer, cavalry, siege, numeric_adept}.
         if live_data and isinstance(live_data, dict) and "spearman" in live_data:
             keys = ("spearman", "archer", "cavalry", "siege", "numeric_adept", "worker")
@@ -164,8 +164,8 @@ def get_visible_enemies(session_id: str) -> list:
     """
     start = time.time()
     try:
-        player = _resolve_player(session_id)
-        live_data = _fetch_from_bridge(f"enemies?player_id=Player{player}")
+        player = resolve_player(session_id)
+        live_data = _fetch_from_bridge(f"enemies?player_id={player}")
         # Bridge /enemies serves {"visible_enemies": [LiveVisibleEnemyDto]}, already fog-filtered by VisibilityService.
         if isinstance(live_data, dict) and isinstance(live_data.get("visible_enemies"), list):
             visible = []
@@ -198,8 +198,8 @@ def get_technology_status(session_id: str) -> dict:
     """Returns age, researched technologies, and unlocked operations."""
     start = time.time()
     try:
-        player = _resolve_player(session_id)
-        live_data = _fetch_from_bridge(f"tech?player_id=Player{player}")
+        player = resolve_player(session_id)
+        live_data = _fetch_from_bridge(f"tech?player_id={player}")
         if live_data and isinstance(live_data, dict):
             result = {
                 "current_age": live_data.get("current_age", 1),
@@ -234,8 +234,8 @@ def get_weather_forecast(session_id: str) -> dict:
     """
     start = time.time()
     try:
-        player = _resolve_player(session_id)
-        live_data = _fetch_from_bridge(f"weather?player_id=Player{player}")
+        player = resolve_player(session_id)
+        live_data = _fetch_from_bridge(f"weather?player_id={player}")
         if live_data and isinstance(live_data, dict):
             forecast = bool(live_data.get("forecast_available", False))
             result = {
@@ -302,6 +302,7 @@ def estimate_plan_cost(session_id: str, actions: list) -> dict:
     """
     start = time.time()
     try:
+        resolve_player(session_id)
         total = {"food": 0, "wood": 0, "gold": 0}
         total_essence = 0
         total_pop = 0
@@ -420,8 +421,8 @@ def get_build_sites(session_id: str, building_type: Optional[str] = None) -> dic
             return {"error": f"Unknown or non-constructible building_type: {str(building_type)[:40]}",
                     "allowed": sorted(_BUILDING_COSTS)}
 
-        player = _resolve_player(session_id)
-        live_data = _fetch_from_bridge(f"build_sites?player_id=Player{player}")
+        player = resolve_player(session_id)
+        live_data = _fetch_from_bridge(f"build_sites?player_id={player}")
         if live_data and isinstance(live_data, dict) and isinstance(live_data.get("build_sites"), list):
             sites = []
             for s in live_data["build_sites"]:
@@ -456,8 +457,8 @@ def get_recent_events(session_id: str) -> list:
     """
     start = time.time()
     try:
-        player = _resolve_player(session_id)
-        snapshot = _fetch_from_bridge(f"snapshot?player_id=Player{player}")
+        player = resolve_player(session_id)
+        snapshot = _fetch_from_bridge(f"snapshot?player_id={player}")
         if snapshot and isinstance(snapshot, dict) and "recentEvents" in snapshot:
             events = snapshot.get("recentEvents", [])
             _log(session_id, "get_recent_events", time.time() - start, "OK", len(events))

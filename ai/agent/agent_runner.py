@@ -31,6 +31,7 @@ try:
     from langchain_openai import ChatOpenAI
     from langchain_core.messages import HumanMessage, SystemMessage, AIMessage, BaseMessage
     from langchain_core.tools import tool
+    from langchain_core.runnables import RunnableConfig
     from langgraph.graph.message import add_messages
 except ImportError as e:
     print(f"[ERROR] Missing dependency: {e}")
@@ -121,45 +122,49 @@ from tools.live_state_tools import (
 )
 from tools.rag_tool import search_game_knowledge as _search_game_knowledge
 
+def _sid(config: RunnableConfig) -> str:
+    # Session of the gateway request (never from the model); missing → tools reject it.
+    return (config or {}).get("configurable", {}).get("session_id", "")
+
 @tool
-def get_player_resources() -> dict:
+def get_player_resources(config: RunnableConfig) -> dict:
     """Get own economy: wood, food, gold, number_essence, population. Does NOT reveal opponent resources."""
-    return _get_player_resources(session_id=_local_session_id())
+    return _get_player_resources(session_id=_sid(config))
 
 @tool
-def get_army_status() -> dict:
+def get_army_status(config: RunnableConfig) -> dict:
     """Get own military unit counts and worker counts by type."""
-    return _get_army_status(session_id=_local_session_id())
+    return _get_army_status(session_id=_sid(config))
 
 @tool
-def get_visible_enemies() -> list:
+def get_visible_enemies(config: RunnableConfig) -> list:
     """Get currently visible enemy units (fog-filtered). Hidden enemies are never returned."""
-    return _get_visible_enemies(session_id=_local_session_id())
+    return _get_visible_enemies(session_id=_sid(config))
 
 @tool
-def get_technology_status() -> dict:
+def get_technology_status(config: RunnableConfig) -> dict:
     """Get current age, researched technologies, and unlocked operations."""
-    return _get_technology_status(session_id=_local_session_id())
+    return _get_technology_status(session_id=_sid(config))
 
 @tool
-def get_weather_forecast() -> dict:
+def get_weather_forecast(config: RunnableConfig) -> dict:
     """Get current weather in Contested Center and 20-second forecast."""
-    return _get_weather_forecast(session_id=_local_session_id())
+    return _get_weather_forecast(session_id=_sid(config))
 
 @tool
-def estimate_plan_cost(actions: list) -> dict:
+def estimate_plan_cost(actions: list, config: RunnableConfig) -> dict:
     """Estimate total resource cost and population impact of a proposed action list. Costs from Section 8.1 balance table."""
-    return _estimate_plan_cost(session_id=_local_session_id(), actions=actions)
+    return _estimate_plan_cost(session_id=_sid(config), actions=actions)
 
 @tool
-def get_recent_events() -> list:
+def get_recent_events(config: RunnableConfig) -> list:
     """Get recent visible gameplay events (fog-filtered)."""
-    return _get_recent_events(session_id=_local_session_id())
+    return _get_recent_events(session_id=_sid(config))
 
 @tool
-def get_build_sites(building_type: str = "") -> dict:
+def get_build_sites(config: RunnableConfig, building_type: str = "") -> dict:
     """Get valid BUILD target tiles near your own Town Center per building type (fog-filtered, checked with the validator's placement rules), plus whether age/prerequisites/cost allow building now. Pass building_type to filter."""
-    return _get_build_sites(session_id=_local_session_id(), building_type=building_type or None)
+    return _get_build_sites(session_id=_sid(config), building_type=building_type or None)
 
 @tool
 def search_game_knowledge(query: str, top_k: int = 3) -> list:
@@ -284,7 +289,7 @@ def extract_action_plan(text: str) -> dict | None:
     return None
 
 
-def run_agent_traced(query: str) -> dict:
+def run_agent_traced(query: str, session_id: str | None = None) -> dict:
     """
     Run the agent with timing and tool-call tracing for evaluation.
     Returns:
@@ -310,7 +315,7 @@ def run_agent_traced(query: str) -> dict:
     }
 
     start_time = time.perf_counter()
-    result = agent.invoke(initial_state)
+    result = agent.invoke(initial_state, config={"configurable": {"session_id": session_id or _local_session_id()}})
     end_time = time.perf_counter()
     latency_ms = (end_time - start_time) * 1000.0
 

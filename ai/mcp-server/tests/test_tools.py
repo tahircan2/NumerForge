@@ -25,7 +25,7 @@ from tools.live_state_tools import (
 )
 from tools.rag_tool import search_game_knowledge
 
-TEST_SESSION = "test-session-001"
+TEST_SESSION = "player1"
 
 
 # ── Tool 1: get_player_resources ──────────────────────────────────────────
