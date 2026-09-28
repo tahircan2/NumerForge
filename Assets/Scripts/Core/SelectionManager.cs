@@ -891,9 +891,11 @@ public class SelectionManager : MonoBehaviour
         Vector2Int tile = CoordinateUtility.WorldToGrid(adjusted, gx, gy, cellSize);
 
         Node direct = GridManager.Instance.GetNode(tile.x, tile.y);
+        // The exact slot, not its tile centre: snapping 1.6 m slots to a 1 m grid bent Line and Box
+        // formations into uneven, stair-stepped rows whenever the move was not axis-aligned.
         if (direct != null && direct.isWalkable && (requiredRegion < 0 || direct.region == requiredRegion) && claimedTiles.Add(tile))
         {
-            return direct.worldPosition;
+            return adjusted;
         }
 
         for (int r = 1; r <= 6; r++)

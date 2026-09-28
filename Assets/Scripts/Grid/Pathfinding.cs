@@ -22,13 +22,14 @@ public class Pathfinding : MonoBehaviour
     // zero heap allocation per FindPath() query after the first call for a given grid size.
     private AStarCore.Buffers _buffers;
     private Func<int, int, bool> _isWalkableFn;
-    private Func<int, int, float> _costFn;
 
-    // Tile-space result of the last AStarCore search; converted to world-space waypoints below.
-    private readonly List<Vector2Int> _tilePath = new List<Vector2Int>(256);
-    private readonly List<Vector3> _resultPath = new List<Vector3>(256);
-    private readonly List<Vector3> _smoothPath = new List<Vector3>(256);
-    private readonly List<float> _cumCost = new List<float>(256); // A* path cost up to each waypoint
+    // Tile-space turn points of the last AStarCore search; converted to world-space waypoints below.
+    private readonly List<Vector2Int> _tilePath = new List<Vector2Int>(64);
+    private readonly List<Vector3> _resultPath = new List<Vector3>(64);
+
+    /// <summary>Half-width (m) of the strip a straight path segment keeps on walkable tiles. With the
+    /// grid's ObstacleClearance this keeps a walking unit clear of the obstacle push radius.</summary>
+    public const float PathClearance = 0.45f;
 
     // Reused BFS scratch for FindClosestWalkableNode — avoids a fresh Queue/HashSet per call.
     private readonly Queue<Node> _bfsQueue = new Queue<Node>(64);
@@ -43,14 +44,12 @@ public class Pathfinding : MonoBehaviour
         }
         instance = this;
 
-        // Cached method-group delegates — created once, so passing them into AStarCore every
+        // Cached method-group delegate — created once, so passing it into AStarCore every
         // FindPath call never allocates a new closure.
         _isWalkableFn = GridIsWalkable;
-        _costFn = GridCostMultiplier;
     }
 
     private bool GridIsWalkable(int x, int y) => GridManager.Instance != null && GridManager.Instance.IsWalkable(x, y);
-    private float GridCostMultiplier(int x, int y) => GridManager.Instance != null ? GridManager.Instance.GetCostMultiplier(x, y) : 1f;
 
     // ── Section 139: A* Request Queue & Stale Command Protection ───────────
     public class PathRequest
@@ -151,7 +150,6 @@ public class Pathfinding : MonoBehaviour
         // used within the same synchronous call (Editor tooling, test harnesses) can run before
         // Unity's own Awake scheduling reaches it — never leave these null on first real use.
         _isWalkableFn ??= GridIsWalkable;
-        _costFn ??= GridCostMultiplier;
 
         Node startNode = gm.NodeFromWorldPoint(startPos);
         Node targetNode = gm.NodeFromWorldPoint(targetPos);
@@ -200,11 +198,13 @@ public class Pathfinding : MonoBehaviour
         _buffers ??= new AStarCore.Buffers(width, height);
         _tilePath.Clear();
 
-        int maxIterations = width * height; // safety net only — the heap naturally stops once the
-                                             // reachable component is exhausted (P3), this just bounds worst case.
-        var result = AStarCore.FindPath(_buffers, width, height,
+        // Any-angle search over distance only: terrain does not change a unit's actual speed, so a
+        // terrain-weighted route was a visible detour (around every resource ring) that saved no time.
+        int maxIterations = width * height; // safety net only — the heap stops once the reachable
+                                             // component is exhausted (P3), this just bounds worst case.
+        var result = AStarCore.FindPathAnyAngle(_buffers, width, height,
             startNode.gridX, startNode.gridY, targetNode.gridX, targetNode.gridY,
-            _isWalkableFn, _costFn, maxIterations, _tilePath);
+            _isWalkableFn, TileClearance(gm), maxIterations, _tilePath);
 
         if (!result.found) return null;
 
@@ -215,97 +215,57 @@ public class Pathfinding : MonoBehaviour
             _resultPath.Add(n != null ? n.worldPosition : CoordinateUtility.GridToWorld(tile.x, tile.y, width, height, gm.nodeRadius * 2f));
         }
 
-        var smoothed = StringPull(_resultPath, _tilePath);
-        var pathOut = new List<Vector3>(smoothed);
+        // Leave from where the unit actually stands when it can see the first turn, instead of stepping
+        // back to its tile centre first.
+        if (_resultPath.Count > 1 && startNode == gm.NodeFromWorldPoint(startPos) && HasClearLine(startPos, _resultPath[1]))
+            _resultPath[0] = startPos;
 
-        // Only override the final waypoint with the exact sub-tile targetPos when the caller's own
-        // requested tile was walkable AND actually reached — never for a substituted or
-        // fallen-back-to destination (that would send the unit's last step into a building or the
-        // unreachable side of a river it never actually crossed).
-        if (!targetSubstituted && result.exactTarget && pathOut.Count > 0)
+        // The exact sub-tile targetPos is used only when the caller's own requested tile was walkable AND
+        // actually reached — never for a substituted or fallen-back-to destination (that would send the
+        // unit's last step into a building or the unreachable side of a river it never actually crossed).
+        if (!targetSubstituted && result.exactTarget)
         {
-            pathOut[pathOut.Count - 1] = targetPos;
+            int last = _resultPath.Count - 1;
+            if (last > 0 && HasClearLine(_resultPath[last - 1], targetPos)) _resultPath[last] = targetPos;
+            else _resultPath.Add(targetPos);
         }
-        return pathOut;
+
+        return Prune(_resultPath);
     }
 
     /// <summary>
-    /// Grid-based line-of-sight smoothing (P6): no Physics calls, so host and client always agree. A
-    /// shortcut is taken when its centre line and a ±0.45 m clearance strip stay on walkable tiles and
-    /// its terrain cost is no higher than the A* waypoints it replaces, so it never cuts through terrain
-    /// the search deliberately avoided, yet crosses forest/farmland in a straight line when that is the
-    /// cheaper route anyway (rejecting every cost > 1 tile left zig-zags wherever a resource was nearby).
+    /// True if a unit can walk the straight segment a→b: the line and a <see cref="PathClearance"/> strip
+    /// to each side stay on walkable tiles. Grid-only (no Physics), so host and client always agree.
     /// </summary>
-    private List<Vector3> StringPull(List<Vector3> path, List<Vector2Int> tiles)
+    public bool HasClearLine(Vector3 a, Vector3 b)
     {
-        if (path == null || path.Count <= 2) return path;
-
         var gm = GridManager.Instance;
-        _cumCost.Clear();
-        _cumCost.Add(0f);
-        for (int i = 1; i < path.Count; i++)
-            _cumCost.Add(_cumCost[i - 1] + FlatDistance(path[i - 1], path[i]) * gm.GetCostMultiplier(tiles[i].x, tiles[i].y));
-
-        _smoothPath.Clear();
-        _smoothPath.Add(path[0]);
-        int current = 0, last = path.Count - 1;
-
-        while (current < last)
-        {
-            int furthest = current + 1;
-            if (last > current + 1 && ShortcutOk(path, current, last))
-            {
-                furthest = last; // open ground: one check instead of a scan
-            }
-            else
-            {
-                for (int i = current + 2; i < last; i++)
-                {
-                    if (!ShortcutOk(path, current, i)) break;
-                    furthest = i;
-                }
-            }
-            current = furthest;
-            _smoothPath.Add(path[current]);
-        }
-
-        return _smoothPath;
-    }
-
-    private bool ShortcutOk(List<Vector3> path, int from, int to)
-    {
-        float cost = LineCost(path[from], path[to]);
-        return cost >= 0f && cost <= _cumCost[to] - _cumCost[from] + 0.001f;
+        if (gm == null) return false;
+        _isWalkableFn ??= GridIsWalkable;
+        float cell = gm.nodeRadius * 2f;
+        Vector3 origin = CoordinateUtility.GetWorldOrigin(gm.gridSizeX, gm.gridSizeY, cell);
+        return AStarCore.ClearLine((a.x - origin.x) / cell, (a.z - origin.z) / cell,
+            (b.x - origin.x) / cell, (b.z - origin.z) / cell, TileClearance(gm), _isWalkableFn);
     }
 
     private static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(b.x - a.x, b.z - a.z).magnitude;
 
-    // Terrain cost of the straight segment, or -1 if it or its clearance strip touches an unwalkable tile.
-    private float LineCost(Vector3 from, Vector3 to)
+    private static float TileClearance(GridManager gm) => Mathf.Min(PathClearance / (gm.nodeRadius * 2f), 0.45f);
+
+    // Drops every waypoint the unit can skip in a straight line (the start/end adjustments above can
+    // make a turn point redundant). Furthest-first, so one blocked shortcut never hides a longer clear one.
+    private List<Vector3> Prune(List<Vector3> path)
     {
-        var gm = GridManager.Instance;
-        float dist = FlatDistance(from, to);
-        if (dist < 0.05f) return 0f;
-
-        Vector3 dir = new Vector3(to.x - from.x, 0f, to.z - from.z) / dist;
-        Vector3 perp = new Vector3(-dir.z, 0, dir.x) * 0.45f;
-
-        int steps = Mathf.CeilToInt(dist / 0.4f);
-        float stepLen = dist / steps, cost = 0f;
-        for (int s = 1; s <= steps; s++)
+        var pruned = new List<Vector3>(path.Count) { path[0] };
+        int current = 0, last = path.Count - 1;
+        while (current < last)
         {
-            Vector3 pt = Vector3.Lerp(from, to, (s - 0.5f) / steps);
-            Node n = gm.NodeFromWorldPoint(pt);
-            if (n == null || !n.isWalkable || !IsWalkableAt(pt + perp) || !IsWalkableAt(pt - perp)) return -1f;
-            cost += stepLen * PathCostPolicy.GetTerrainCostMultiplier(n.terrainType);
+            int next = last;
+            while (next > current + 1 && !HasClearLine(path[current], path[next])) next--;
+            pruned.Add(path[next]);
+            current = next;
         }
-        return cost;
-    }
-
-    private static bool IsWalkableAt(Vector3 worldPos)
-    {
-        Node n = GridManager.Instance.NodeFromWorldPoint(worldPos);
-        return n != null && n.isWalkable;
+        return pruned;
     }
 
     /// <summary>Finds the closest walkable node to targetNode via BFS (P5), optionally restricted to
