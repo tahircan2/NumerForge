@@ -20,6 +20,7 @@ from tools.live_state_tools import (
     get_weather_forecast,
     estimate_plan_cost,
     get_recent_events,
+    get_build_sites,
     unlocked_operations,
 )
 from tools.rag_tool import search_game_knowledge
@@ -141,6 +142,33 @@ def test_estimate_plan_cost_siege_cost():
 def test_get_recent_events_valid():
     result = get_recent_events(session_id=TEST_SESSION)
     assert isinstance(result, list)
+
+
+# ── Tool 9: get_build_sites ───────────────────────────────────────────────
+
+def test_get_build_sites_valid_filters_bridge_output():
+    import tools.live_state_tools as lst
+    bridge = {"player_id": "Player1", "build_sites": [
+        {"building_type": "Barracks", "can_start": True, "reason": "",
+         "tiles": [{"x": 30, "y": 40}] * 9},
+        {"building_type": "TownCenter", "can_start": True, "reason": "", "tiles": [{"x": 1, "y": 1}]},
+    ]}
+    original = lst._fetch_from_bridge
+    lst._fetch_from_bridge = lambda endpoint, timeout=0.5: bridge
+    try:
+        result = get_build_sites(session_id=TEST_SESSION, building_type="Barracks")
+    finally:
+        lst._fetch_from_bridge = original
+    assert "error" not in result
+    assert [s["building_type"] for s in result["build_sites"]] == ["Barracks"]
+    assert len(result["build_sites"][0]["tiles"]) == lst.MAX_TILES_PER_TYPE
+    assert result["build_sites"][0]["tiles"][0] == {"x": 30, "y": 40}
+
+
+def test_get_build_sites_invalid_building_type():
+    result = get_build_sites(session_id=TEST_SESSION, building_type="TownCenter")
+    assert "error" in result
+    assert "TownCenter" not in result["allowed"]
 
 
 # ── Tool 8: search_game_knowledge ─────────────────────────────────────────

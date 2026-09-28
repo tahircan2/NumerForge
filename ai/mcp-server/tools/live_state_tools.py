@@ -409,6 +409,53 @@ def estimate_plan_cost(session_id: str, actions: list) -> dict:
         return {"error": str(e)}
 
 
+# ── Tool 9: get_build_sites ───────────────────────────────────────────────
+
+MAX_TILES_PER_TYPE = 5
+
+
+def get_build_sites(session_id: str, building_type: Optional[str] = None) -> dict:
+    """
+    Returns valid BUILD target tiles near the requesting player's Town Center, per constructible
+    building type, computed by Unity with the same placement check the ActionPlan validator runs.
+    Tiles are 0-based grid column/row — use one directly as a BUILD action's target_tile.
+    Unexplored tiles are never returned (fog filter applied in Unity).
+    building_type: optional filter, must be a constructible type from buildings.json.
+    """
+    start = time.time()
+    try:
+        if building_type is not None and building_type not in _BUILDING_COSTS:
+            _log(session_id, "get_build_sites", time.time() - start, "INVALID_INPUT", 0)
+            return {"error": f"Unknown or non-constructible building_type: {str(building_type)[:40]}",
+                    "allowed": sorted(_BUILDING_COSTS)}
+
+        player = _resolve_player(session_id)
+        live_data = _fetch_from_bridge(f"build_sites?player={player}")
+        if live_data and isinstance(live_data, dict) and isinstance(live_data.get("build_sites"), list):
+            sites = []
+            for s in live_data["build_sites"]:
+                btype = s.get("building_type")
+                if btype not in _BUILDING_COSTS or (building_type and btype != building_type):
+                    continue
+                tiles = [{"x": int(t.get("x", 0)), "y": int(t.get("y", 0))}
+                         for t in (s.get("tiles") or [])[:MAX_TILES_PER_TYPE]]
+                sites.append({
+                    "building_type": btype,
+                    "can_start": bool(s.get("can_start", False)),
+                    "reason": str(s.get("reason", ""))[:120],
+                    "tiles": tiles,
+                })
+            _log(session_id, "get_build_sites", time.time() - start, "OK", len(sites))
+            return {"build_sites": sites, "source": "live_unity_bridge"}
+
+        # Unity offline: no tile can be known, so none is suggested.
+        _log(session_id, "get_build_sites", time.time() - start, "FALLBACK", 0)
+        return {"build_sites": [], "source": "fallback_offline"}
+    except Exception as e:
+        _log(session_id, "get_build_sites", time.time() - start, "ERROR", 0)
+        return {"error": str(e)}
+
+
 # ── Tool 7: get_recent_events ─────────────────────────────────────────────
 
 def get_recent_events(session_id: str) -> list:

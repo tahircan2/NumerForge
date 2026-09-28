@@ -1,7 +1,7 @@
 """
 İki Masa — Custom MCP Server
 Section 45: Python 3.10+, Official MCP Python SDK
-Section 46: 8 tools (7 live-state + 1 RAG)
+Section 46: 9 tools (8 live-state + 1 RAG)
 Section 47: Each tool has typed input, typed output, description, validation, error, logging
 Section 49: Structured logging — NO secrets, NO hidden state in logs
 
@@ -26,6 +26,7 @@ from tools.live_state_tools import (
     get_weather_forecast,
     estimate_plan_cost,
     get_recent_events,
+    get_build_sites,
 )
 from tools.rag_tool import search_game_knowledge
 
@@ -44,7 +45,7 @@ mcp = FastMCP(
     version="0.1.0",
     description=(
         "Custom MCP server for İki Masa Agentic Multiplayer RTS. "
-        "Provides 8 read-only inspection and retrieval tools. "
+        "Provides 9 read-only inspection and retrieval tools. "
         "NO gameplay execution — all actions go through ActionPlan → Unity Validator → Photon."
     ),
 )
@@ -142,6 +143,19 @@ def tool_search_game_knowledge(query: str, top_k: int = 3) -> list:
     return search_game_knowledge(query=query, top_k=top_k)
 
 
+# ── Tool 9: get_build_sites ───────────────────────────────────────────────
+@mcp.tool()
+def tool_get_build_sites(building_type: str | None = None) -> dict:
+    """
+    Returns valid BUILD target tiles near the player's own Town Center, per constructible building type,
+    checked by Unity with the same placement rules the ActionPlan validator uses (fog-filtered).
+    Output: {build_sites: [{building_type, can_start, reason, tiles: [{x, y}]}]}
+    Use one returned tile as the BUILD action's target_tile. Does NOT execute anything.
+    building_type: optional filter (constructible type from buildings.json)
+    """
+    return get_build_sites(session_id="__ctx__", building_type=building_type)
+
+
 # ── Entry point ───────────────────────────────────────────────────────────
 if __name__ == "__main__":
     host = os.getenv("MCP_SERVER_HOST", "127.0.0.1")
@@ -150,6 +164,6 @@ if __name__ == "__main__":
         "event": "mcp_server_start",
         "host": host,
         "port": port,
-        "tools": 8,
+        "tools": 9,
     }))
     mcp.run()

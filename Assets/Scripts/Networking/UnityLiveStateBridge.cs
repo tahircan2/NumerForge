@@ -40,6 +40,12 @@ public class UnityLiveStateBridge : MonoBehaviour
     private string cachedTechP2 = "{}";
     private string cachedWeatherP1 = "{}";
     private string cachedWeatherP2 = "{}";
+    private string cachedBuildSitesP1 = "{\"build_sites\":[]}";
+    private string cachedBuildSitesP2 = "{\"build_sites\":[]}";
+    private float lastBuildSitesUpdateTime = -999f;
+    private const float BuildSitesUpdateInterval = 2f;
+    private const int MaxBuildSitesPerType = 5;
+    private const int MaxBuildSiteRadius = 24;
 
     private void Awake()
     {
@@ -432,6 +438,10 @@ public class UnityLiveStateBridge : MonoBehaviour
                     responseJson = isP2 ? cachedWeatherP2 : cachedWeatherP1;
                     break;
 
+                case "/build_sites":
+                    responseJson = isP2 ? cachedBuildSitesP2 : cachedBuildSitesP1;
+                    break;
+
                 default:
                     response.StatusCode = (int)HttpStatusCode.NotFound;
                     responseJson = $"{{\"error\":\"Not Found\",\"path\":\"{path}\"}}";
@@ -477,6 +487,75 @@ public class UnityLiveStateBridge : MonoBehaviour
 
         cachedWeatherP1 = JsonUtility.ToJson(respP1.weather);
         cachedWeatherP2 = JsonUtility.ToJson(respP2.weather);
+
+        // Placement scans are far heavier than the 10 Hz snapshot and change only with buildings/fog.
+        if (Time.time - lastBuildSitesUpdateTime >= BuildSitesUpdateInterval)
+        {
+            lastBuildSitesUpdateTime = Time.time;
+            cachedBuildSitesP1 = JsonUtility.ToJson(BuildSitesFor("Player1"));
+            cachedBuildSitesP2 = JsonUtility.ToJson(BuildSitesFor("Player2"));
+        }
+    }
+
+    /// <summary>
+    /// Valid BUILD target tiles per constructible building type, nearest to the player's Town Center first.
+    /// Uses the same BuildingPlacementManager.IsPlacementLocationValid(tile) the ActionPlan validator runs,
+    /// so any returned tile passes validation at scan time. Tiles the team has never explored are left out
+    /// (no fog leak). Grid-tile convention: 0-based column/row, same as ActionPlan target_tile.
+    /// </summary>
+    private BuildSitesDto BuildSitesFor(string teamId)
+    {
+        var dto = new BuildSitesDto { player_id = teamId, build_sites = new List<BuildSiteDto>() };
+        var gm = GridManager.Instance;
+        if (gm == null || PlayerEconomy.Instance == null) return dto;
+
+        Building townCenter = null;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b != null && !b.IsDestroyed && b.teamId == teamId && b.buildingType == BuildingType.TownCenter) { townCenter = b; break; }
+        }
+        if (townCenter == null) return dto;
+
+        int w = gm.gridSizeX, h = gm.gridSizeY;
+        float cell = gm.nodeRadius * 2f;
+        Vector2Int origin = CoordinateUtility.WorldToGrid(townCenter.transform.position, w, h, cell);
+        var fog = FogOfWarManager.Instance;
+
+        foreach (BuildingType type in Enum.GetValues(typeof(BuildingType)))
+        {
+            var def = GameData.GetBuilding(type);
+            if (def.isStartingBuilding) continue;
+
+            var site = new BuildSiteDto { building_type = type.ToString(), tiles = new List<BuildTileDto>() };
+            site.can_start = BuildingPlacementManager.CanStartBuilding(type, teamId, out string reason);
+            site.reason = reason ?? "";
+
+            for (int r = 1; r <= MaxBuildSiteRadius && site.tiles.Count < MaxBuildSitesPerType; r++)
+            {
+                for (int dx = -r; dx <= r && site.tiles.Count < MaxBuildSitesPerType; dx++)
+                {
+                    for (int dy = -r; dy <= r && site.tiles.Count < MaxBuildSitesPerType; dy++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != r) continue; // ring perimeter only
+                        var tile = new Vector2Int(origin.x + dx, origin.y + dy);
+                        if (!BuildingPlacementManager.IsPlacementLocationValid(type, tile, teamId, out _)) continue;
+                        if (fog != null && fog.GetTileStateAtWorldPos(teamId, CoordinateUtility.GridToWorld(tile, w, h, cell)) == FogState.Unexplored) continue;
+                        if (OverlapsListedSite(site.tiles, tile, def.footprintTiles)) continue;
+                        site.tiles.Add(new BuildTileDto { x = tile.x, y = tile.y });
+                    }
+                }
+            }
+            dto.build_sites.Add(site);
+        }
+        return dto;
+    }
+
+    // Spread the suggestions out: two listed tiles for one type never describe overlapping footprints.
+    private static bool OverlapsListedSite(List<BuildTileDto> listed, Vector2Int tile, int footprint)
+    {
+        foreach (var t in listed)
+            if (Mathf.Abs(t.x - tile.x) < footprint && Mathf.Abs(t.y - tile.y) < footprint) return true;
+        return false;
     }
 
     private LiveStateResponse BuildResponseDto(string playerId, AiSafeSnapshot snap)
@@ -850,5 +929,28 @@ public class UnityLiveStateBridge : MonoBehaviour
     private class VisibleEnemyListWrapper
     {
         public List<LiveVisibleEnemyDto> visible_enemies;
+    }
+
+    [Serializable]
+    public class BuildTileDto
+    {
+        public int x;
+        public int y;
+    }
+
+    [Serializable]
+    public class BuildSiteDto
+    {
+        public string building_type;
+        public bool can_start;      // age, prerequisites and cost (BuildingPlacementManager.CanStartBuilding)
+        public string reason;       // why can_start is false, else empty
+        public List<BuildTileDto> tiles;
+    }
+
+    [Serializable]
+    public class BuildSitesDto
+    {
+        public string player_id;
+        public List<BuildSiteDto> build_sites;
     }
 }

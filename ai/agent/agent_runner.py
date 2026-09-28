@@ -92,7 +92,7 @@ When a tactical defense, defense strategy, or unit execution is requested (e.g.,
 - In each action object: `action_type` (required), `reason` (required).
 - Allowed action_type: "TRAIN_UNIT" | "BUILD" | "MOVE_GROUP" | "RESEARCH" | "CAST_OPERATION".
 - For TRAIN_UNIT: `unit_type` (must be exact casing: "Worker" | "Spearman" | "Archer" | "Cavalry" | "Siege" | "NumericAdept"), and `count` (integer 1-20).
-- For BUILD: `building_type` ("TownCenter" | "Barracks" | "ArcheryRange" | "Stable" | "SiegeWorkshop" | "Observatory" | "Academy"), and `target_tile` ({"x": int, "y": int}) — a map grid tile (0-based column/row from the south-west map corner, e.g. 0..111 on a 112×112 map), never world coordinates; it must lie inside your own build region.
+- For BUILD: `building_type` ("TownCenter" | "Barracks" | "ArcheryRange" | "Stable" | "SiegeWorkshop" | "Observatory" | "Academy"), and `target_tile` ({"x": int, "y": int}) — a map grid tile (0-based column/row from the south-west map corner, e.g. 0..111 on a 112×112 map), never world coordinates; it must lie inside your own build region. Call `get_build_sites` and use one of the tiles it returns for that building_type; never invent a tile.
 - For MOVE_GROUP: `unit_ids` (array of string IDs), and `target_zone` ("NorthGate" | "CentralForest" | "SouthMine" | "ContestCenter" | "PlayerABase" | "PlayerBBase").
 - For RESEARCH: `technology_id` (string).
 - For CAST_OPERATION: `operation_type` ("ADD" | "SUBTRACT" | "MULTIPLY" | "DIVIDE" | "DERIVATIVE" | "POWER" | "MEASURE"), `target_unit_id` (string), and `operation_value` (integer for ADD, SUBTRACT, MULTIPLY, DIVIDE, POWER).
@@ -116,6 +116,7 @@ from tools.live_state_tools import (
     get_weather_forecast as _get_weather_forecast,
     estimate_plan_cost as _estimate_plan_cost,
     get_recent_events as _get_recent_events,
+    get_build_sites as _get_build_sites,
 )
 from tools.rag_tool import search_game_knowledge as _search_game_knowledge
 
@@ -155,6 +156,11 @@ def get_recent_events() -> list:
     return _get_recent_events(session_id="agent_runner")
 
 @tool
+def get_build_sites(building_type: str = "") -> dict:
+    """Get valid BUILD target tiles near your own Town Center per building type (fog-filtered, checked with the validator's placement rules), plus whether age/prerequisites/cost allow building now. Pass building_type to filter."""
+    return _get_build_sites(session_id="agent_runner", building_type=building_type or None)
+
+@tool
 def search_game_knowledge(query: str, top_k: int = 3) -> list:
     """Search static game knowledge: unit stats, counters, building requirements, rules, weather. Use for knowledge-only questions."""
     return _search_game_knowledge(query=query, top_k=top_k)
@@ -168,6 +174,7 @@ TOOLS = [
     get_weather_forecast,
     estimate_plan_cost,
     get_recent_events,
+    get_build_sites,
     search_game_knowledge,
 ]
 
