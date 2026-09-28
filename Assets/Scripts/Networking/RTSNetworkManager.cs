@@ -50,6 +50,19 @@ public class RTSNetworkManager : MonoBehaviour
 
     public bool IsHostAuthority => isHost;
 
+    private float matchStartTime;
+
+    // Offline scenes have no lobby, so the match runs from scene load.
+    public static float MatchElapsed
+    {
+        get
+        {
+            var net = Instance;
+            if (net == null) return Time.timeSinceLevelLoad;
+            return net.lobbyState == NetworkLobbyState.InGame ? Time.time - net.matchStartTime : 0f;
+        }
+    }
+
     public event Action<string> OnPlayerJoined;
     public event Action<string> OnPlayerLeft;
     public event Action OnLobbyStateChanged;
@@ -221,6 +234,7 @@ public class RTSNetworkManager : MonoBehaviour
     public void StartMatch()
     {
         lobbyState = NetworkLobbyState.InGame;
+        matchStartTime = Time.time;
         Debug.Log("[RTSNetworkManager] 🚀 MATCH STARTED! Authoritative gameplay is live.");
         OnLobbyStateChanged?.Invoke();
         OnMatchStarted?.Invoke();
