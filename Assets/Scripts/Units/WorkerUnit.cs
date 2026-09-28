@@ -219,7 +219,7 @@ public class WorkerUnit : Unit
     public void CancelConstruction()
     {
         var site = constructionTarget;
-        if (isConstructing && site != null && site.IsUnderConstruction && --site.ConstructionWorkers <= 0)
+        if (isConstructing && site != null && site.IsUnderConstruction && !site.IsDestroyed && --site.ConstructionWorkers <= 0)
         {
             // Last worker left: the site dies and its cost comes back exactly once.
             site.IsUnderConstruction = false;
@@ -235,7 +235,7 @@ public class WorkerUnit : Unit
     private void UpdateConstruction()
     {
         // A cleared flag means another worker already completed (or cancelled) this site this frame.
-        if (constructionTarget == null || !constructionTarget.IsUnderConstruction)
+        if (constructionTarget == null || !constructionTarget.IsUnderConstruction || constructionTarget.IsDestroyed)
         {
             isConstructing = false; constructionTarget = null; state = UnitState.Idle; return;
         }
@@ -249,6 +249,8 @@ public class WorkerUnit : Unit
             // stopping short of a comrade). Close the last short gap directly instead of idling forever.
             if (distToFootprint <= 3f)
                 transform.position = Vector3.MoveTowards(transform.position, new Vector3(surface.x, transform.position.y, surface.z), moveSpeed * Time.deltaTime);
+            else // path ended (occupied spot / stuck) far from the site: plan a fresh approach
+                MoveTo(GetPerimeterApproachPoint(constructionTarget.transform.position, pendingFootprintBounds.extents), changeState: false);
             return;
         }
 
@@ -263,14 +265,16 @@ public class WorkerUnit : Unit
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
 
         float duration = GameData.GetBuilding(site.buildingType).buildTime / GameData.DevProductionSpeed;
+        int hpBefore = Mathf.RoundToInt(site.maxHealth * Mathf.Clamp01(site.ConstructionWork / duration));
         site.ConstructionWork += Time.deltaTime;
         float progress = Mathf.Clamp01(site.ConstructionWork / duration);
 
-        // Scale ghost to show progress (grows to full size) and grow HP with it so a snapshot's
-        // currentHealth/maxHealth reads as "under construction" rather than a near-dead building
+        // Scale ghost to show progress (grows to full size). HP grows by this tick's share only, so
+        // damage the site has taken stays taken instead of being overwritten by progress.
         float s = Mathf.Lerp(0.3f, 1f, progress);
         site.transform.localScale = pendingFootprintBounds.size * s;
-        site.currentHealth = Mathf.Max(1, Mathf.RoundToInt(site.maxHealth * progress));
+        int hpAfter = Mathf.RoundToInt(site.maxHealth * progress);
+        site.currentHealth = Mathf.Min(site.maxHealth, site.currentHealth + hpAfter - hpBefore);
 
         if (site.ConstructionWork >= duration)
         {

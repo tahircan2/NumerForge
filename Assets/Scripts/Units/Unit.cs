@@ -483,9 +483,14 @@ public class Unit : MonoBehaviour
             {
                 if (stuckRepathAttempts >= MaxStuckRepathAttempts)
                 {
-                    state = UnitState.Idle;
+                    // Only a plain move ends here; a gather/carry/attack/build order keeps its state and
+                    // re-plans its own approach instead of silently dropping the job.
                     currentPath = null;
-                    formationMoveSpeed = null;
+                    if (state == UnitState.Moving)
+                    {
+                        state = UnitState.Idle;
+                        formationMoveSpeed = null;
+                    }
                     return;
                 }
                 stuckRepathAttempts++;
@@ -505,8 +510,9 @@ public class Unit : MonoBehaviour
         bool isFinalWaypoint = (currentPathIndex == currentPath.Count - 1);
         float threshold = isFinalWaypoint ? 0.35f : 0.6f;
 
-        // If approaching final waypoint, stop cleanly if target spot is already occupied by a comrade
-        if (isFinalWaypoint && distToWaypoint <= 1.2f)
+        // A plain move stops cleanly if its target spot is already occupied by a comrade. Gather, carry,
+        // attack and build approaches share this path but end by their own range checks, so they walk on.
+        if (isFinalWaypoint && state == UnitState.Moving && distToWaypoint <= 1.2f)
         {
             bool occupied = false;
             var reg = FogOfWarManager.RegisteredUnits;
