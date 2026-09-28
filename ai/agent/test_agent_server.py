@@ -61,6 +61,7 @@ def test_agent_server():
             ({"query": "hi"}, {}, 400),
             ({"query": "hi", "session_id": "client"}, {}, 400),
             ({"query": "hi", "session_id": "Player1"}, {"Origin": "http://evil"}, 403),
+            ({"query": "x" * 501, "session_id": "Player1"}, {}, 400),
         ]:
             req = urllib.request.Request(query_url, data=json.dumps(body).encode("utf-8"),
                                          headers={"Content-Type": "application/json", **headers})
@@ -78,6 +79,25 @@ def test_agent_server():
         server.shutdown()
         server.server_close()
         print("Server shutdown cleanly. ✅")
+
+
+def test_schema_gate():
+    import agent_server
+    for q in ["What counters Cavalry?", "How should I defend North Gate?", "build a barracks", "economy", "archers?"]:
+        data = agent_server.generate_fallback_response(q, "Player1")
+        if data.get("action_plan") is not None:
+            assert agent_server.gate_action_plan(dict(data))["action_plan"] is not None, q
+    bad = {"response": "r", "action_plan": {"summary": "s", "confidence": 0.5, "snapshot_version": 0,
+                                            "actions": [{"action_type": "NUKE", "reason": "r"}]}}
+    out = agent_server.gate_action_plan(bad)
+    assert out["action_plan"] is None and out["schema_errors"], out
+    saved, agent_server.PLAN_VALIDATOR = agent_server.PLAN_VALIDATOR, None
+    try:
+        good = agent_server.generate_fallback_response("How should I defend North Gate?", "Player1")
+        assert agent_server.gate_action_plan(good)["action_plan"] is None
+    finally:
+        agent_server.PLAN_VALIDATOR = saved
+    print("Schema gate passed! ✅")
 
 
 def _post(url, query, session_id):
@@ -129,4 +149,5 @@ def test_two_players_one_gateway_isolated():
 if __name__ == "__main__":
     test_agent_server()
     test_two_players_one_gateway_isolated()
+    test_schema_gate()
     print("ALL AGENT SERVER TESTS PASSED! 🎉")
