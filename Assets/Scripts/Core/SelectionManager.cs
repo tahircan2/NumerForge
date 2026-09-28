@@ -199,13 +199,13 @@ public class SelectionManager : MonoBehaviour
         // assigned the exact same destination tile (which caused shoving and an early "occupied" stop).
         var claimedTiles = new HashSet<Vector2Int>();
         int region = WalkableRegionAt(groupCenter);
-        for (int i = 0; i < selectedUnits.Count; i++)
+        var ordered = OrderForFormation(selectedUnits, currentFormation, facingDir);
+        for (int i = 0; i < ordered.Count; i++)
         {
-            var u = selectedUnits[i];
-            if (u == null || u.IsDead) continue;
+            var u = ordered[i];
 
             u.formationMoveSpeed = groupSpeed;
-            Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, currentFormation, facingDir);
+            Vector3 formationOffset = GetFormationOffset(i, ordered.Count, currentFormation, facingDir);
             Vector3 unitTargetPos = ClaimUniqueWalkableTile(groupCenter + formationOffset, claimedTiles, region);
 
             if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
@@ -803,16 +803,15 @@ public class SelectionManager : MonoBehaviour
         // M4: one claimed-tile set per command (see RealignSelectedUnitsInFormation for why).
         var claimedTiles = new HashSet<Vector2Int>();
         int region = WalkableRegionAt(targetPos);
-        for (int i = 0; i < selectedUnits.Count; i++)
+        FormationType activeFormation = (selectedUnits.Count > 1 && currentFormation == FormationType.None)
+            ? FormationType.Box // Default to Box if None, ensuring multiple units never share the exact same coordinate
+            : currentFormation;
+        var ordered = OrderForFormation(selectedUnits, activeFormation, moveDir);
+        for (int i = 0; i < ordered.Count; i++)
         {
-            var u = selectedUnits[i];
-            if (u == null || u.IsDead) continue;
+            var u = ordered[i];
 
-            FormationType activeFormation = (selectedUnits.Count > 1 && currentFormation == FormationType.None)
-                ? FormationType.Box // Default to Box if None, ensuring multiple units never share the exact same coordinate
-                : currentFormation;
-
-            if (selectedUnits.Count > 1 && activeFormation != FormationType.None)
+            if (ordered.Count > 1 && activeFormation != FormationType.None)
             {
                 u.formationMoveSpeed = groupSpeed;
             }
@@ -821,7 +820,7 @@ public class SelectionManager : MonoBehaviour
                 u.formationMoveSpeed = null;
             }
 
-            Vector3 formationOffset = GetFormationOffset(i, selectedUnits.Count, activeFormation, moveDir);
+            Vector3 formationOffset = GetFormationOffset(i, ordered.Count, activeFormation, moveDir);
             Vector3 unitTargetPos = ClaimUniqueWalkableTile(targetPos + formationOffset, claimedTiles, region);
 
             if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
@@ -916,6 +915,33 @@ public class SelectionManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Live units in formation-slot order: slot i goes to the unit already on that slot's side of the
+    /// group (front rows to the units furthest along moveDir, left to right within a row). Assigning slots
+    /// by selection order sent units across each other's paths, so the group criss-crossed on every move.
+    /// </summary>
+    public static List<Unit> OrderForFormation(List<Unit> units, FormationType formation, Vector3 moveDir)
+    {
+        var live = units.FindAll(u => u != null && !u.IsDead);
+        Vector3 fwd = moveDir.sqrMagnitude > 0.001f ? moveDir.normalized : Vector3.forward;
+        Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
+        var byRight = Comparer<Unit>.Create((a, b) =>
+            Vector3.Dot(a.transform.position, right).CompareTo(Vector3.Dot(b.transform.position, right)));
+
+        if (formation == FormationType.Box && live.Count > 1)
+        {
+            live.Sort((a, b) => Vector3.Dot(b.transform.position, fwd).CompareTo(Vector3.Dot(a.transform.position, fwd)));
+            int cols = Mathf.CeilToInt(Mathf.Sqrt(live.Count));
+            for (int row = 0; row < live.Count; row += cols)
+                live.Sort(row, Mathf.Min(cols, live.Count - row), byRight);
+        }
+        else
+        {
+            live.Sort(byRight);
+        }
+        return live;
+    }
+
+    /// <summary>
     /// Master Spec Section 22: Formation Offset Calculations (LineFormation & BoxFormation)
     /// </summary>
     public static Vector3 GetFormationOffset(int index, int totalCount, FormationType formation, Vector3 moveDirection)
@@ -938,8 +964,9 @@ public class SelectionManager : MonoBehaviour
             int c = index % cols;
             int r = index / cols;
 
+            int rows = Mathf.CeilToInt(totalCount / (float)cols);
             float xOff = (c - (cols - 1) * 0.5f) * spacing;
-            float zOff = -(r * spacing);
+            float zOff = -(r - (rows - 1) * 0.5f) * spacing; // centred on the click, not trailing behind it
             return right * xOff + fwd * zOff;
         }
 
