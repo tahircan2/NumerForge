@@ -217,8 +217,7 @@ public class AiCommanderPanel : MonoBehaviour
             ActionPlanData plan = resp.action_plan ?? resp.actionPlan;
             if (plan != null && plan.actions != null && plan.actions.Count > 0)
             {
-                foreach (var a in plan.actions)
-                    a.Normalize();
+                plan.Normalize();
 
                 if (!string.IsNullOrEmpty(resp.response))
                     plan.summary = resp.response;
@@ -323,8 +322,7 @@ public class AiCommanderPanel : MonoBehaviour
             };
         }
 
-        foreach (var a in plan.actions)
-            a.Normalize();
+        plan.Normalize();
 
         ShowPlan(plan, _currentPlayerId);
         if (queryStatusText != null)
@@ -650,17 +648,13 @@ public class AiCommanderPanel : MonoBehaviour
                             break;
                         }
 
-                        Vector3 targetPos = TileToWorld(action.targetTile);
-                        // Resolve zone to world coordinates if targetTile is not set or (0,0)
-                        if (action.targetTile == Vector2Int.zero && !string.IsNullOrEmpty(action.targetZone))
+                        Vector2Int moveTile = action.targetTile;
+                        if (moveTile == ActionData.NoTile && !GameActionValidator.TryResolveZoneTile(action.targetZone, out moveTile))
                         {
-                            string z = action.targetZone.ToLower();
-                            if (z.Contains("north")) targetPos = new Vector3(0, 0, 10);
-                            else if (z.Contains("south")) targetPos = new Vector3(0, 0, -10);
-                            else if (z.Contains("west")) targetPos = new Vector3(-10, 0, 0);
-                            else if (z.Contains("east")) targetPos = new Vector3(10, 0, 0);
-                            else if (z.Contains("center") || z.Contains("contested")) targetPos = Vector3.zero;
+                            Debug.LogWarning($"[AiCommander Execute FAIL] MOVE_GROUP has no target_tile or known target_zone '{action.targetZone}'.");
+                            break;
                         }
+                        Vector3 targetPos = TileToWorld(moveTile);
 
                         int count = action.unitIds.Count;
                         FormationType formation = (SelectionManager.Instance != null)
@@ -905,7 +899,15 @@ public class ActionPlanData
     public string summary;
     public float confidence;
     public int snapshotVersion;
+    public int snapshot_version;
     public List<ActionData> actions = new List<ActionData>();
+
+    public void Normalize()
+    {
+        if (snapshotVersion == 0) snapshotVersion = snapshot_version;
+        if (actions != null)
+            foreach (var a in actions) a.Normalize();
+    }
 }
 
 [Serializable]
@@ -921,8 +923,12 @@ public class ActionData
     public int count;
     public string buildingType;
     public string building_type;
-    public Vector2Int targetTile;
+    // JsonUtility can't mark a field absent; this sentinel keeps (0,0) a real tile.
+    public static readonly Vector2Int NoTile = new Vector2Int(-1, -1);
+    public Vector2Int targetTile = NoTile;
+    public Vector2Int target_tile = NoTile;
     public List<string> unitIds;
+    public List<string> unit_ids;
     public string targetZone;
     public string target_zone;
     public string technologyId;
@@ -940,6 +946,8 @@ public class ActionData
         if (string.IsNullOrEmpty(unitType)) unitType = unit_type;
         if (string.IsNullOrEmpty(buildingType)) buildingType = building_type;
         if (string.IsNullOrEmpty(targetZone)) targetZone = target_zone;
+        if (targetTile == NoTile) targetTile = target_tile;
+        if (unitIds == null || unitIds.Count == 0) unitIds = unit_ids;
         if (string.IsNullOrEmpty(technologyId)) technologyId = technology_id;
         if (string.IsNullOrEmpty(operationType)) operationType = operation_type;
         if (operationValue == 0 && operation_value != 0) operationValue = operation_value;
