@@ -347,9 +347,18 @@ public class AoEHUDManager : MonoBehaviour
         }
     }
 
+    // ponytail: HUD text is rebuilt with string interpolation; throttling to 4 Hz cuts that garbage ~15x.
+    // Per-field change detection if the profiler still shows HUD GC.
+    private const float HudTextInterval = 0.25f;
+    private float nextRibbonRefresh, nextCardRefresh;
+
     private void LateUpdate()
     {
-        UpdateResourceRibbon();
+        if (Time.unscaledTime >= nextRibbonRefresh)
+        {
+            nextRibbonRefresh = Time.unscaledTime + HudTextInterval;
+            UpdateResourceRibbon();
+        }
         UpdateSelectionCard();
         foreach (var (btn, blocked) in gatedButtons)
             if (btn != null) btn.interactable = blocked() == null;
@@ -437,6 +446,8 @@ public class AoEHUDManager : MonoBehaviour
         int version = SelectionManager.Instance.SelectionVersion;
         int age = PlayerEconomy.Instance.GetEconomy(LocalTeam).currentAge;
         bool selectionChanged = currentTarget != lastSelectedTarget || version != lastSelectionVersion || age != lastAge;
+        if (!selectionChanged && Time.unscaledTime < nextCardRefresh) return;
+        nextCardRefresh = Time.unscaledTime + HudTextInterval;
         lastSelectedTarget = currentTarget;
         lastSelectionVersion = version;
         lastAge = age;
