@@ -18,13 +18,10 @@ public class VictoryScreenUI : MonoBehaviour
     private Image bgImage;
     private Image glowImage;
 
-    private float matchStartTime;
-
     private void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
-        matchStartTime = Time.time;
         BuildUI();
         panel.SetActive(false);
         DontDestroyOnLoad(gameObject);
@@ -67,7 +64,7 @@ public class VictoryScreenUI : MonoBehaviour
 
         bool iAmWinner = (winner == localPlayer) || (winner == "Draw");
         string loser = winner == "Player1" ? "Player2" : "Player1";
-        float matchDuration = Time.time - matchStartTime;
+        float matchDuration = RTSNetworkManager.MatchElapsed;
         int minutes = Mathf.FloorToInt(matchDuration / 60f);
         int seconds = Mathf.FloorToInt(matchDuration % 60f);
 

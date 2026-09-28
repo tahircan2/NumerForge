@@ -22,7 +22,6 @@ public class MatchScoreboardUI : MonoBehaviour
     private Text p2RowText;
     private Text weatherDetailsText;
     private Text matchTimeText;
-    private float matchStartTime;
 
     private void Awake()
     {
@@ -32,7 +31,6 @@ public class MatchScoreboardUI : MonoBehaviour
             return;
         }
         Instance = this;
-        matchStartTime = Time.time;
     }
 
     public void Initialize(GameObject canvasObj)
@@ -194,7 +192,7 @@ public class MatchScoreboardUI : MonoBehaviour
     private void RefreshTableData()
     {
         // 1. Elapsed Time
-        float elapsed = Time.time - matchStartTime;
+        float elapsed = RTSNetworkManager.MatchElapsed;
         int mins = Mathf.FloorToInt(elapsed / 60f);
         int secs = Mathf.FloorToInt(elapsed % 60f);
         if (matchTimeText != null) matchTimeText.text = $"Time: {mins:00}:{secs:00}";
