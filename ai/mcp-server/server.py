@@ -67,8 +67,9 @@ def tool_get_player_resources() -> dict:
 @mcp.tool()
 def tool_get_army_status() -> dict:
     """
-    Returns the requesting player's own military unit counts by type.
-    Output: {spearman: int, archer: int, cavalry: int, siege: int, numeric_adept: int}
+    Returns the requesting player's own unit counts by type and own units.
+    Output: {spearman, archer, cavalry, siege, numeric_adept, worker: int,
+             units: [{unit_id, unit_type, health, max_health, tile: {x, y}}]}
     """
     return get_army_status(session_id=local_session_id())
 

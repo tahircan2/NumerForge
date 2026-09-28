@@ -475,7 +475,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         var respP1 = BuildResponseDto("Player1", snapP1);
         cachedSnapshotP1 = JsonUtility.ToJson(respP1);
         cachedResourcesP1 = JsonUtility.ToJson(respP1.resources);
-        cachedArmyP1 = JsonUtility.ToJson(respP1.army_counts);
+        cachedArmyP1 = JsonUtility.ToJson(ArmyWithUnits(respP1));
         cachedEnemiesP1 = JsonUtility.ToJson(new VisibleEnemyListWrapper { visible_enemies = respP1.visible_enemies });
         cachedTechP1 = JsonUtility.ToJson(respP1.technologies);
 
@@ -484,7 +484,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         var respP2 = BuildResponseDto("Player2", snapP2);
         cachedSnapshotP2 = JsonUtility.ToJson(respP2);
         cachedResourcesP2 = JsonUtility.ToJson(respP2.resources);
-        cachedArmyP2 = JsonUtility.ToJson(respP2.army_counts);
+        cachedArmyP2 = JsonUtility.ToJson(ArmyWithUnits(respP2));
         cachedEnemiesP2 = JsonUtility.ToJson(new VisibleEnemyListWrapper { visible_enemies = respP2.visible_enemies });
         cachedTechP2 = JsonUtility.ToJson(respP2.technologies);
 
@@ -766,6 +766,17 @@ public class UnityLiveStateBridge : MonoBehaviour
         return list;
     }
 
+    // /army adds own unit ids so an AI plan can name a friendly CAST_OPERATION target by Unit.unitId.
+    private static LiveArmyDto ArmyWithUnits(LiveStateResponse resp)
+    {
+        var c = resp.army_counts;
+        return new LiveArmyDto
+        {
+            worker = c.worker, spearman = c.spearman, archer = c.archer, cavalry = c.cavalry,
+            siege = c.siege, numeric_adept = c.numeric_adept, units = resp.own_army
+        };
+    }
+
     private LiveArmyCountsDto CalculateArmyCounts(string playerId)
     {
         var counts = new LiveArmyCountsDto();
@@ -874,6 +885,12 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int cavalry;
         public int siege;
         public int numeric_adept;
+    }
+
+    [Serializable]
+    public class LiveArmyDto : LiveArmyCountsDto
+    {
+        public List<LiveUnitDto> units;
     }
 
     [Serializable]

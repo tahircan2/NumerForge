@@ -503,7 +503,7 @@ public class GameActionValidator : MonoBehaviour
         Unit targetUnit = null;
         foreach (var u in Object.FindObjectsByType<Unit>())
         {
-            if (u != null && (u.unitId == targetId || u.name == targetId))
+            if (u != null && u.unitId == targetId)
             {
                 targetUnit = u;
                 break;
