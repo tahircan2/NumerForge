@@ -100,6 +100,8 @@ public class Unit : MonoBehaviour
     private const float StuckCheckInterval = 1.0f;
     private const float StuckMinProgress = 0.3f;
     private const int MaxStuckRepathAttempts = 2;
+    private int queueWaitChecks;
+    private const int MaxQueueWaitChecks = 10;
 
     protected static int CurrentNavigationRevision()
     {
@@ -489,6 +491,7 @@ public class Unit : MonoBehaviour
                 stuckCheckPos = transform.position;
                 stuckCheckTime = Time.time + StuckCheckInterval;
                 stuckRepathAttempts = 0;
+                queueWaitChecks = 0;
                 if (changeState) state = UnitState.Moving;
                 return;
             }
@@ -543,7 +546,13 @@ public class Unit : MonoBehaviour
             stuckCheckPos = transform.position;
             stuckCheckTime = Time.time + StuckCheckInterval;
 
-            if (progressed < StuckMinProgress)
+            // A unit waiting behind a comrade (single-file bridge queue, crowded gate) is not stuck: it
+            // neither repaths nor counts toward giving up, for up to MaxQueueWaitChecks seconds.
+            if (progressed < StuckMinProgress && queueWaitChecks < MaxQueueWaitChecks && IsQueuedBehindUnit())
+            {
+                queueWaitChecks++;
+            }
+            else if (progressed < StuckMinProgress)
             {
                 if (stuckRepathAttempts >= MaxStuckRepathAttempts)
                 {
@@ -557,13 +566,18 @@ public class Unit : MonoBehaviour
                     }
                     return;
                 }
-                stuckRepathAttempts++;
+                int attempts = stuckRepathAttempts + 1;
+                int queueWaits = queueWaitChecks;
                 MoveTo(lastPathTargetPos, changeState: false);
+                // MoveTo resets both for a fresh order; a stuck repath must keep counting toward the give-up.
+                stuckRepathAttempts = attempts;
+                queueWaitChecks = queueWaits;
                 if (currentPath == null || currentPathIndex >= currentPath.Count) return;
             }
             else
             {
                 stuckRepathAttempts = 0;
+                queueWaitChecks = 0;
             }
         }
 
@@ -662,6 +676,23 @@ public class Unit : MonoBehaviour
         faceDir.y = 0;
         if (faceDir.sqrMagnitude > 0.001f)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(faceDir.normalized), Time.deltaTime * 10f);
+    }
+
+    private bool IsQueuedBehindUnit()
+    {
+        Vector3 toWaypoint = currentPath[currentPathIndex] - transform.position;
+        toWaypoint.y = 0f;
+        if (toWaypoint.sqrMagnitude < 0.0001f) return false;
+        toWaypoint.Normalize();
+        foreach (var other in GatherNearbyUnits(transform.position))
+        {
+            if (other == null || other == this || other.IsDead || other.teamId != teamId) continue;
+            Vector3 toOther = other.transform.position - transform.position;
+            toOther.y = 0f;
+            float d = toOther.magnitude;
+            if (d > 0.001f && d < 1.6f && Vector3.Dot(toWaypoint, toOther / d) > 0.5f) return true;
+        }
+        return false;
     }
 
     private bool RemainingPathBlocked()

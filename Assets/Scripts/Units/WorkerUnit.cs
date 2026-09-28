@@ -292,13 +292,16 @@ public class WorkerUnit : Unit
         Destroy(site.gameObject);
         constructionTarget = null;
 
-        SpawnCompletedBuilding(site.buildingType, site.transform.position);
+        // Damage taken while under construction stays on the finished building.
+        Building built = SpawnCompletedBuilding(site.buildingType, site.transform.position);
+        int siteDamage = site.maxHealth - site.currentHealth;
+        if (siteDamage > 0) built.currentHealth = Mathf.Max(1, built.maxHealth - siteDamage);
         isConstructing = false;
         state = UnitState.Idle;
         Debug.Log($"[WorkerUnit] 🏗️ {teamId} Worker completed building: {site.buildingType}!");
     }
 
-    private void SpawnCompletedBuilding(BuildingType type, Vector3 pos)
+    private Building SpawnCompletedBuilding(BuildingType type, Vector3 pos)
     {
         GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
         obj.name = $"{teamId}_{type}";
@@ -368,6 +371,7 @@ public class WorkerUnit : Unit
         }
 
         Debug.Log($"[WorkerUnit] 🏗️ Building {type} ({teamId}) constructed and ready for operations at {pos}");
+        return building;
     }
 
     /// <summary>
