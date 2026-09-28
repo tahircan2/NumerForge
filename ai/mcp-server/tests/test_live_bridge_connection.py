@@ -23,6 +23,7 @@ from tools.live_state_tools import (
     get_weather_forecast,
     estimate_plan_cost,
     get_recent_events,
+    get_build_sites,
     _resolve_player,
 )
 
@@ -75,58 +76,26 @@ def test_offline_fallback():
     assert isinstance(events, list)
 
 
+FIXTURE = os.path.join(os.path.dirname(__file__), "fixtures", "bridge_dto.json")
+
+
 def test_mock_unity_server_integration():
-    """Spin up a mock HTTP server to simulate UnityLiveStateBridge on port 8799."""
+    """Mock bridge on port 8799 serving JsonUtility output of the real UnityLiveStateBridge DTOs (fixtures/bridge_dto.json)."""
+    with open(FIXTURE, encoding="utf-8") as f:
+        dto = json.load(f)
+    requested = []
+
     class MockBridgeHandler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
+            from urllib.parse import urlparse, parse_qs
+            url = urlparse(self.path)
+            endpoint = url.path.strip("/")
+            player_id = parse_qs(url.query).get("player_id", ["Player1"])[0]
+            requested.append((endpoint, player_id))
+            payload = dto.get(f"{endpoint}_{player_id}", dto.get(endpoint, {"status": "ok"}))
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-
-            if "resources" in self.path:
-                payload = {
-                    "player": 1,
-                    "wood": 550,
-                    "food": 480,
-                    "gold": 320,
-                    "stone": 75,
-                    "currentPopulation": 5,
-                    "maxPopulation": 30,
-                    "currentAge": 2
-                }
-            elif "army" in self.path:
-                payload = {
-                    "player": 1,
-                    "totalUnits": 3,
-                    "units": [
-                        {"unitType": "Spearman", "unitId": "P1_S1"},
-                        {"unitType": "Archer", "unitId": "P1_A1"},
-                        {"unitType": "Worker", "unitId": "P1_W1"}
-                    ]
-                }
-            elif "enemies" in self.path:
-                payload = [
-                    {"unitId": "P2_W1", "unitType": "Worker", "posX": 5.0, "posZ": 5.0, "currentHealth": 45, "maxHealth": 45, "unitValue": 0}
-                ]
-            elif "tech" in self.path:
-                payload = {
-                    "current_age": 2,
-                    "population_cap": 30,
-                    "researched": ["Age_I", "Forging"],
-                    "unlocked_operations": ["ADD", "SUBTRACT", "MEASURE", "MULTIPLY"]
-                }
-            elif "weather" in self.path:
-                has_observatory = "player=1" in self.path
-                payload = {
-                    "zone": "contested_center",
-                    "current_weather": "Rain",
-                    "remaining_seconds": 25,
-                    "next_weather": "Storm" if has_observatory else "Unknown",
-                    "forecast_available": has_observatory
-                }
-            else:
-                payload = {"status": "ok"}
-
             self.wfile.write(json.dumps(payload).encode("utf-8"))
 
         def log_message(self, format, *args):
@@ -143,52 +112,45 @@ def test_mock_unity_server_integration():
     lst.BRIDGE_BASE_URL = "http://127.0.0.1:8799"
 
     try:
-        # Test Live Resources
         res = get_player_resources("session_p1")
-        assert res.get("source") == "live_unity_bridge"
-        assert res["wood"] == 550
-        assert res["food"] == 480
-        assert res["gold"] == 320
-        assert res["number_essence"] == 75
-        assert res["current_population"] == 5
-        assert res["max_population"] == 30
-        assert res["current_age"] == 2
+        assert res == {"wood": 550, "food": 480, "gold": 320, "number_essence": 75, "current_population": 5,
+                       "max_population": 30, "current_age": 2, "source": "live_unity_bridge"}
 
-        # Test Live Army
         army = get_army_status("session_p1")
-        assert army.get("source") == "live_unity_bridge"
-        assert army["spearman"] == 1
-        assert army["archer"] == 1
-        assert army["worker"] == 1
+        assert army == {"spearman": 2, "archer": 1, "cavalry": 0, "siege": 0, "numeric_adept": 0, "worker": 3,
+                        "source": "live_unity_bridge"}
 
-        # Test Live Enemies
         enemies = get_visible_enemies("session_p1")
-        assert len(enemies) == 1
-        assert enemies[0]["unit_id"] == "P2_W1"
+        assert [e["unit_id"] for e in enemies] == ["P2_Archer_4", "P2_Worker_2"]
+        assert enemies[0]["position"] == [4.3, -3.7] and enemies[0]["health"] == 30 and enemies[0]["value"] == 7
+        assert enemies[1]["value"] is None and enemies[1]["value_revealed"] is False
 
-        # Test Live Tech
         tech = get_technology_status("session_p1")
-        assert tech.get("source") == "live_unity_bridge"
-        assert tech["current_age"] == 2
-        assert "Forging" in tech["researched"]
+        assert tech["source"] == "live_unity_bridge" and tech["current_age"] == 2
+        assert tech["researched"] == ["Forging"] and "MULTIPLY" in tech["unlocked_operations"]
 
-        # Test Live Weather
         weather = get_weather_forecast("session_p1")
-        assert weather.get("source") == "live_unity_bridge"
-        assert weather["current_weather"] == "Rain"
+        assert weather["source"] == "live_unity_bridge" and weather["current_weather"] == "Rain"
         assert weather["remaining_seconds"] == 25.0
         assert weather["forecast_available"] is True and weather["next_weather"] == "Storm"
         weather_p2 = get_weather_forecast("session_p2")
         assert weather_p2["forecast_available"] is False and weather_p2["next_weather"] == "Unknown"
 
-        # Test Dynamic Plan Estimation against live resources (550W, 480F, 320G)
+        sites = get_build_sites("session_p1")
+        assert sites["source"] == "live_unity_bridge"
+        assert [(s["building_type"], s["can_start"]) for s in sites["build_sites"]] == [("Barracks", True), ("Observatory", False)]
+        assert sites["build_sites"][0]["tiles"] == [{"x": 30, "y": 40}]
+
+        # 2 Spearman (120F, 40G, 2 pop) + Barracks (150W) against 550W/480F/320G, pop 5/30.
         actions = [
-            {"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 2}, # 120F, 40G, 2 Pop
-            {"action_type": "BUILD", "building_type": "Barracks"}                # 150W
+            {"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 2},
+            {"action_type": "BUILD", "building_type": "Barracks"},
         ]
         cost = estimate_plan_cost("session_p1", actions)
-        assert cost["affordable"] is True
-        assert len(cost["shortages"]) == 0
+        assert cost["affordable"] is True and cost["shortages"] == []
+
+        assert ("weather", "Player2") in requested
+        assert all(pid in ("Player1", "Player2") for _, pid in requested)
 
     finally:
         server.shutdown()

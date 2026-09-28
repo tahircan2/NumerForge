@@ -89,7 +89,7 @@ def get_player_resources(session_id: str) -> dict:
     start = time.time()
     try:
         player = _resolve_player(session_id)
-        live_data = _fetch_from_bridge(f"resources?player={player}")
+        live_data = _fetch_from_bridge(f"resources?player_id=Player{player}")
         if live_data and isinstance(live_data, dict) and "wood" in live_data:
             result = {
                 "wood": live_data.get("wood", 0),
@@ -129,7 +129,7 @@ def get_army_status(session_id: str) -> dict:
     start = time.time()
     try:
         player = _resolve_player(session_id)
-        live_data = _fetch_from_bridge(f"army?player={player}")
+        live_data = _fetch_from_bridge(f"army?player_id=Player{player}")
         # Bridge /army serves LiveArmyCountsDto: {worker, spearman, archer, cavalry, siege, numeric_adept}.
         if live_data and isinstance(live_data, dict) and "spearman" in live_data:
             keys = ("spearman", "archer", "cavalry", "siege", "numeric_adept", "worker")
@@ -165,7 +165,7 @@ def get_visible_enemies(session_id: str) -> list:
     start = time.time()
     try:
         player = _resolve_player(session_id)
-        live_data = _fetch_from_bridge(f"enemies?player={player}")
+        live_data = _fetch_from_bridge(f"enemies?player_id=Player{player}")
         # Bridge /enemies serves {"visible_enemies": [LiveVisibleEnemyDto]}, already fog-filtered by VisibilityService.
         if isinstance(live_data, dict) and isinstance(live_data.get("visible_enemies"), list):
             visible = []
@@ -199,7 +199,7 @@ def get_technology_status(session_id: str) -> dict:
     start = time.time()
     try:
         player = _resolve_player(session_id)
-        live_data = _fetch_from_bridge(f"tech?player={player}")
+        live_data = _fetch_from_bridge(f"tech?player_id=Player{player}")
         if live_data and isinstance(live_data, dict):
             result = {
                 "current_age": live_data.get("current_age", 1),
@@ -235,7 +235,7 @@ def get_weather_forecast(session_id: str) -> dict:
     start = time.time()
     try:
         player = _resolve_player(session_id)
-        live_data = _fetch_from_bridge(f"weather?player={player}")
+        live_data = _fetch_from_bridge(f"weather?player_id=Player{player}")
         if live_data and isinstance(live_data, dict):
             forecast = bool(live_data.get("forecast_available", False))
             result = {
@@ -421,7 +421,7 @@ def get_build_sites(session_id: str, building_type: Optional[str] = None) -> dic
                     "allowed": sorted(_BUILDING_COSTS)}
 
         player = _resolve_player(session_id)
-        live_data = _fetch_from_bridge(f"build_sites?player={player}")
+        live_data = _fetch_from_bridge(f"build_sites?player_id=Player{player}")
         if live_data and isinstance(live_data, dict) and isinstance(live_data.get("build_sites"), list):
             sites = []
             for s in live_data["build_sites"]:
@@ -457,7 +457,7 @@ def get_recent_events(session_id: str) -> list:
     start = time.time()
     try:
         player = _resolve_player(session_id)
-        snapshot = _fetch_from_bridge(f"snapshot?player={player}")
+        snapshot = _fetch_from_bridge(f"snapshot?player_id=Player{player}")
         if snapshot and isinstance(snapshot, dict) and "recentEvents" in snapshot:
             events = snapshot.get("recentEvents", [])
             _log(session_id, "get_recent_events", time.time() - start, "OK", len(events))

@@ -1,0 +1,9 @@
+{
+  "resources": {"food":480,"wood":550,"gold":320,"number_essence":75,"current_population":5,"population_cap":30,"current_age":2},
+  "army": {"worker":3,"spearman":2,"archer":1,"cavalry":0,"siege":0,"numeric_adept":0},
+  "enemies": {"visible_enemies":[{"unit_id":"P2_Archer_4","unit_type":"Archer","hp":30,"max_hp":45,"value":7,"value_revealed":true,"zone":"contested_center","pos_x":4.260000228881836,"pos_y":0.5,"pos_z":-3.7100000381469727},{"unit_id":"P2_Worker_2","unit_type":"Worker","hp":45,"max_hp":45,"value":3,"value_revealed":false,"zone":"p2_base","pos_x":20.0,"pos_y":0.5,"pos_z":18.0}]},
+  "tech": {"current_age":2,"researched":["Forging"],"unlocked_operations":["ADD","SUBTRACT","MEASURE","MULTIPLY"],"population_cap":30},
+  "weather_Player1": {"zone":"contested_center","current_weather":"Rain","remaining_seconds":25,"next_weather":"Storm","forecast_available":true},
+  "weather_Player2": {"zone":"contested_center","current_weather":"Rain","remaining_seconds":25,"next_weather":"Storm","forecast_available":false},
+  "build_sites": {"player_id":"Player1","build_sites":[{"building_type":"Barracks","can_start":true,"reason":"","tiles":[{"x":30,"y":40}]},{"building_type":"Observatory","can_start":false,"reason":"Requires Age II","tiles":[]}]}
+}
