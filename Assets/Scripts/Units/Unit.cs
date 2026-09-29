@@ -100,6 +100,8 @@ public class Unit : MonoBehaviour
     private const float StuckCheckInterval = 1.0f;
     private const float StuckMinProgress = 0.3f;
     private const int MaxStuckRepathAttempts = 2;
+    private float nextShortcutCheckTime;
+    private const float ShortcutCheckInterval = 0.2f;
     private int queueWaitChecks;
     private const int MaxQueueWaitChecks = 10;
 
@@ -580,6 +582,14 @@ public class Unit : MonoBehaviour
                 stuckRepathAttempts = 0;
                 queueWaitChecks = 0;
             }
+        }
+
+        // Once a turn or a separation push lets the unit see past its waypoint, it heads straight for the
+        // next one instead of walking back onto the planned line first.
+        if (Time.time >= nextShortcutCheckTime && currentPathIndex + 1 < currentPath.Count && Pathfinding.Instance != null)
+        {
+            nextShortcutCheckTime = Time.time + ShortcutCheckInterval;
+            if (Pathfinding.Instance.HasClearLine(transform.position, currentPath[currentPathIndex + 1])) currentPathIndex++;
         }
 
         Vector3 targetNodePos = currentPath[currentPathIndex];

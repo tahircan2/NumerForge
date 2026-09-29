@@ -12,6 +12,7 @@ using UnityEngine;
 /// Tie-break: equal fCost prefers the smaller hCost (fewer wasted expansions on open terrain).
 /// Unreachable/exhausted targets fall back to the closest node actually visited, so callers always
 /// get a real path instead of null.
+/// FindPath (octile, terrain-weighted) serves map-fairness distances; FindPathAnyAngle serves unit movement.
 /// </summary>
 public static class AStarCore
 {
@@ -76,16 +77,7 @@ public static class AStarCore
         Func<int, int, bool> isWalkable, Func<int, int, float> costMultiplier,
         int maxIterations, List<Vector2Int> outTilePath)
     {
-        buf.EnsureSize(width, height);
-        if (buf.currentGeneration == int.MaxValue)
-        {
-            // Wrapping would eventually reuse a stamp still stored in generation[] and read stale scores.
-            Array.Clear(buf.generation, 0, buf.generation.Length);
-            buf.currentGeneration = 0;
-        }
-        buf.currentGeneration++;
-        int gen = buf.currentGeneration;
-        buf.heapCount = 0;
+        int gen = BeginSearch(buf, width, height);
 
         int startIdx = startY * width + startX;
         int targetIdx = targetY * width + targetX;
@@ -182,6 +174,198 @@ public static class AStarCore
         }
 
         return new Result { found = false, exactTarget = false, cost = -1f };
+    }
+
+    /// <summary>
+    /// Lazy Theta* (any-angle A*) for unit movement: a node's parent may be any earlier node it can see
+    /// in a straight line, so the result is the true shortest route at any angle (only turning at
+    /// obstacle corners) instead of an octile staircase of 45°/90° turns. Returns only the turn points.
+    /// <paramref name="clearance"/> is the half-width, in tiles (&lt; 0.5), of the strip a straight
+    /// segment must keep on walkable tiles. Every grid move is 8-neighbour legal (no corner cutting), so
+    /// when no straight shortcut exists it degrades to the plain octile path, never to "no path".
+    /// Unreachable targets fall back to the closest visited node, as FindPath does.
+    /// </summary>
+    public static Result FindPathAnyAngle(
+        Buffers buf, int width, int height,
+        int startX, int startY, int targetX, int targetY,
+        Func<int, int, bool> isWalkable, float clearance,
+        int maxIterations, List<Vector2Int> outTilePath)
+    {
+        int gen = BeginSearch(buf, width, height);
+        int startIdx = startY * width + startX;
+        int targetIdx = targetY * width + targetX;
+
+        if (startIdx == targetIdx)
+        {
+            outTilePath?.Add(new Vector2Int(startX, startY));
+            return new Result { found = true, exactTarget = true, cost = 0f };
+        }
+
+        buf.generation[startIdx] = gen;
+        buf.gScore[startIdx] = 0;
+        buf.parent[startIdx] = -1;
+        int startH = EuclidInt(startX, startY, targetX, targetY);
+        HeapPush(buf, startIdx, ComposeKey(startH, startH));
+
+        int closestIdx = -1;
+        int closestH = int.MaxValue;
+        int iterations = 0;
+
+        while (buf.heapCount > 0 && iterations < maxIterations)
+        {
+            iterations++;
+            int s = HeapPop(buf);
+            int sx = s % width, sy = s / width;
+
+            if (s != startIdx)
+            {
+                // Lazy step: the parent was assumed visible when s was queued; verify it now, and if the
+                // straight segment is blocked, re-attach s to its cheapest already-closed grid neighbour.
+                int p = buf.parent[s];
+                if (!ClearLine(p % width + 0.5f, p / width + 0.5f, sx + 0.5f, sy + 0.5f, clearance, isWalkable))
+                {
+                    int bestG = int.MaxValue, bestP = p;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        int nx = sx + Dx[i], ny = sy + Dy[i];
+                        if (nx < 0 || nx >= width || ny < 0 || ny >= height || !isWalkable(nx, ny)) continue;
+                        if (i >= 4 && PathCostPolicy.IsCornerCutting(sx, sy, nx, ny, isWalkable)) continue;
+                        int nIdx = ny * width + nx;
+                        if (buf.generation[nIdx] != gen || buf.heapPos[nIdx] != -1) continue;
+                        int g = buf.gScore[nIdx] + ((i >= 4) ? PathCostPolicy.DiagonalCostInt : PathCostPolicy.OrthogonalCostInt);
+                        if (g < bestG) { bestG = g; bestP = nIdx; }
+                    }
+                    if (bestG != int.MaxValue)
+                    {
+                        buf.gScore[s] = bestG;
+                        buf.parent[s] = bestP;
+                    }
+                }
+
+                int hToTarget = EuclidInt(sx, sy, targetX, targetY);
+                if (hToTarget < closestH)
+                {
+                    closestH = hToTarget;
+                    closestIdx = s;
+                }
+            }
+
+            if (s == targetIdx)
+            {
+                ReconstructPath(buf, width, startIdx, targetIdx, outTilePath);
+                return new Result { found = true, exactTarget = true, cost = buf.gScore[s] / (float)PathCostPolicy.OrthogonalCostInt };
+            }
+
+            int from = (s == startIdx) ? startIdx : buf.parent[s];
+            int fx = from % width, fy = from / width;
+            for (int i = 0; i < 8; i++)
+            {
+                int nx = sx + Dx[i], ny = sy + Dy[i];
+                if (nx < 0 || nx >= width || ny < 0 || ny >= height || !isWalkable(nx, ny)) continue;
+                if (i >= 4 && PathCostPolicy.IsCornerCutting(sx, sy, nx, ny, isWalkable)) continue;
+
+                int nIdx = ny * width + nx;
+                bool seen = buf.generation[nIdx] == gen;
+                if (seen && buf.heapPos[nIdx] == -1) continue;
+
+                // Straight from s's parent (visibility checked lazily on pop), or the plain grid step from s
+                // when that is already cheaper (a blocked shortcut then never costs more than the octile route).
+                int tentativeG = buf.gScore[from] + EuclidInt(fx, fy, nx, ny);
+                int via = from;
+                int gridG = buf.gScore[s] + ((i >= 4) ? PathCostPolicy.DiagonalCostInt : PathCostPolicy.OrthogonalCostInt);
+                if (gridG < tentativeG) { tentativeG = gridG; via = s; }
+                int h = EuclidInt(nx, ny, targetX, targetY);
+                if (!seen)
+                {
+                    buf.generation[nIdx] = gen;
+                    buf.gScore[nIdx] = tentativeG;
+                    buf.parent[nIdx] = via;
+                    HeapPush(buf, nIdx, ComposeKey(tentativeG + h, h));
+                }
+                else if (tentativeG < buf.gScore[nIdx])
+                {
+                    buf.gScore[nIdx] = tentativeG;
+                    buf.parent[nIdx] = via;
+                    HeapDecreaseKey(buf, nIdx, ComposeKey(tentativeG + h, h));
+                }
+            }
+        }
+
+        if (closestIdx != -1)
+        {
+            ReconstructPath(buf, width, startIdx, closestIdx, outTilePath);
+            return new Result { found = true, exactTarget = false, cost = buf.gScore[closestIdx] / (float)PathCostPolicy.OrthogonalCostInt };
+        }
+
+        return new Result { found = false, exactTarget = false, cost = -1f };
+    }
+
+    /// <summary>
+    /// True if the segment between two points in tile space (tile (x, y) covers [x, x+1) × [y, y+1),
+    /// its centre is x + 0.5) and a strip <paramref name="clearance"/> tiles to each side of it touch
+    /// only walkable tiles. With clearance &lt; 0.5 the centre line plus the two edge lines cover the
+    /// whole strip, because no tile fits between lines less than one tile apart.
+    /// </summary>
+    public static bool ClearLine(float x0, float y0, float x1, float y1, float clearance, Func<int, int, bool> isWalkable)
+    {
+        if (!TraverseLine(x0, y0, x1, y1, isWalkable)) return false;
+        float dx = x1 - x0, dy = y1 - y0;
+        float len = Mathf.Sqrt(dx * dx + dy * dy);
+        if (clearance <= 0f || len < 1e-4f) return true;
+        float ox = -dy / len * clearance, oy = dx / len * clearance;
+        return TraverseLine(x0 + ox, y0 + oy, x1 + ox, y1 + oy, isWalkable)
+            && TraverseLine(x0 - ox, y0 - oy, x1 - ox, y1 - oy, isWalkable);
+    }
+
+    // Amanatides–Woo walk over every tile the segment passes through. Passing exactly through a tile
+    // corner checks both side tiles, matching the diagonal corner-cutting rule.
+    private static bool TraverseLine(float x0, float y0, float x1, float y1, Func<int, int, bool> isWalkable)
+    {
+        int x = Mathf.FloorToInt(x0), y = Mathf.FloorToInt(y0);
+        int ex = Mathf.FloorToInt(x1), ey = Mathf.FloorToInt(y1);
+        if (!isWalkable(x, y)) return false;
+
+        float dx = x1 - x0, dy = y1 - y0;
+        int stepX = dx > 0f ? 1 : (dx < 0f ? -1 : 0);
+        int stepY = dy > 0f ? 1 : (dy < 0f ? -1 : 0);
+        float tDeltaX = stepX != 0 ? 1f / Mathf.Abs(dx) : float.PositiveInfinity;
+        float tDeltaY = stepY != 0 ? 1f / Mathf.Abs(dy) : float.PositiveInfinity;
+        float tMaxX = stepX > 0 ? (x + 1 - x0) * tDeltaX : (stepX < 0 ? (x0 - x) * tDeltaX : float.PositiveInfinity);
+        float tMaxY = stepY > 0 ? (y + 1 - y0) * tDeltaY : (stepY < 0 ? (y0 - y) * tDeltaY : float.PositiveInfinity);
+
+        int guard = Mathf.Abs(ex - x) + Mathf.Abs(ey - y) + 2;
+        while ((x != ex || y != ey) && guard-- > 0)
+        {
+            if (Mathf.Abs(tMaxX - tMaxY) < 1e-5f)
+            {
+                if (!isWalkable(x + stepX, y) || !isWalkable(x, y + stepY)) return false;
+                x += stepX; y += stepY;
+                tMaxX += tDeltaX; tMaxY += tDeltaY;
+            }
+            else if (tMaxX < tMaxY) { x += stepX; tMaxX += tDeltaX; }
+            else { y += stepY; tMaxY += tDeltaY; }
+            if (!isWalkable(x, y)) return false;
+        }
+        return isWalkable(ex, ey);
+    }
+
+    private static int EuclidInt(int x0, int y0, int x1, int y1)
+    {
+        int dx = x1 - x0, dy = y1 - y0;
+        return (int)(Mathf.Sqrt(dx * dx + dy * dy) * PathCostPolicy.OrthogonalCostInt);
+    }
+
+    private static int BeginSearch(Buffers buf, int width, int height)
+    {
+        buf.EnsureSize(width, height);
+        if (buf.currentGeneration == int.MaxValue)
+        {
+            // Wrapping would eventually reuse a stamp still stored in generation[] and read stale scores.
+            Array.Clear(buf.generation, 0, buf.generation.Length);
+            buf.currentGeneration = 0;
+        }
+        buf.heapCount = 0;
+        return ++buf.currentGeneration;
     }
 
     // h in the low 32 bits: a decimal scale (1e5) was smaller than h on maps over 100 tiles, letting h

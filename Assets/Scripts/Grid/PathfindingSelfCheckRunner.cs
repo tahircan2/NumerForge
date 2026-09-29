@@ -124,6 +124,32 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
                     $"Weighted grid {g}: A* cost {result.cost:F3} matches Dijkstra reference {reference:F3}");
         }
 
+        // Any-angle movement path: a straight line on open ground, and around a building every segment is
+        // walkable with clearance and the route is no longer than the octile reference.
+        {
+            const int n = 40;
+            bool[,] walkable = new bool[n, n];
+            for (int x = 0; x < n; x++)
+                for (int y = 0; y < n; y++)
+                    walkable[x, y] = x < 15 || x >= 25 || y < 15 || y >= 25;
+            bool IsWalkable(int x, int y) => x >= 0 && x < n && y >= 0 && y < n && walkable[x, y];
+            var buf = new AStarCore.Buffers(n, n);
+            var tilePath = new List<Vector2Int>();
+
+            AStarCore.FindPathAnyAngle(buf, n, n, 1, 1, 30, 9, IsWalkable, 0.45f, n * n, tilePath);
+            Assert(tilePath.Count == 2, $"Any-angle: open ground is one straight segment (got {tilePath.Count} points)");
+
+            tilePath.Clear();
+            var result = AStarCore.FindPathAnyAngle(buf, n, n, 20, 5, 20, 32, IsWalkable, 0.45f, n * n, tilePath);
+            bool segmentsClear = true;
+            for (int i = 1; i < tilePath.Count; i++)
+                segmentsClear &= AStarCore.ClearLine(tilePath[i - 1].x + 0.5f, tilePath[i - 1].y + 0.5f,
+                    tilePath[i].x + 0.5f, tilePath[i].y + 0.5f, 0.45f, IsWalkable);
+            float octile = DijkstraReference(walkable, n, new Vector2Int(20, 5), new Vector2Int(20, 32));
+            Assert(result.exactTarget && segmentsClear && tilePath.Count <= 4 && result.cost <= octile + 0.01f,
+                $"Any-angle: around a building ({tilePath.Count} points, cost {result.cost:F2} vs octile {octile:F2}, clear={segmentsClear})");
+        }
+
         Debug.Log($"<b><color=#00FFAA>[PathfindingSelfCheckRunner]</color> Completed: {passed} PASSED, {failed} FAILED.</b>");
         return failed == 0;
     }
