@@ -573,10 +573,9 @@ public class UnityLiveStateBridge : MonoBehaviour
     private List<LiveUnitDto> BuildAllLiveUnitDtos(string team)
     {
         List<LiveUnitDto> list = new List<LiveUnitDto>();
-        Unit[] allUnits = FindObjectsByType<Unit>();
         HashSet<string> aliveIds = new HashSet<string>();
 
-        foreach (var u in allUnits)
+        foreach (var u in FogOfWarManager.RegisteredUnits)
         {
             if (u == null) continue;
             string uid = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
@@ -653,7 +652,7 @@ public class UnityLiveStateBridge : MonoBehaviour
 
         List<LiveBuildingDto> list = new List<LiveBuildingDto>();
         HashSet<string> sent = new HashSet<string>();
-        foreach (var b in FindObjectsByType<Building>())
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
             if (b == null) continue;
             var dto = new LiveBuildingDto
@@ -708,8 +707,7 @@ public class UnityLiveStateBridge : MonoBehaviour
     private List<LiveResourceNodeDto> BuildLiveResourceNodeDtos()
     {
         List<LiveResourceNodeDto> list = new List<LiveResourceNodeDto>();
-        ResourceNode[] allNodes = FindObjectsByType<ResourceNode>();
-        foreach (var n in allNodes)
+        foreach (var n in FogOfWarManager.RegisteredResources)
         {
             if (n == null) continue;
             list.Add(new LiveResourceNodeDto
@@ -741,8 +739,7 @@ public class UnityLiveStateBridge : MonoBehaviour
     private LiveArmyCountsDto CalculateArmyCounts(string playerId)
     {
         var counts = new LiveArmyCountsDto();
-        Unit[] allUnits = FindObjectsByType<Unit>();
-        foreach (var u in allUnits)
+        foreach (var u in FogOfWarManager.RegisteredUnits)
         {
             if (u == null || u.teamId != playerId || u.IsDead) continue;
 
