@@ -31,7 +31,7 @@ public class FusionSession : MonoBehaviour
         // UnityEvent fields are only created by serialization, so a runtime-added component starts with them null.
         var events = go.AddComponent<NetworkEvents>();
         events.OnReliableData ??= new NetworkEvents.ReliableDataEvent();
-        events.OnReliableData.AddListener(OnSnapshotData);
+        events.OnReliableData.AddListener(OnReliableData);
 
         var result = await Runner.StartGame(new StartGameArgs
         {
@@ -44,6 +44,15 @@ public class FusionSession : MonoBehaviour
     }
 
     private static readonly ReliableKey SnapshotKey = ReliableKey.FromInts(1, 0, 0, 0);
+    private static readonly ReliableKey PlanKey = ReliableKey.FromInts(2, 0, 0, 0);
+
+    // An approved AI plan goes to the host whole (reliable data: no RPC size limit), so the host validates it atomically.
+    public bool SendPlan(string planJson)
+    {
+        if (Runner == null || !Runner.IsRunning || Runner.IsServer) return false;
+        Runner.SendReliableDataToServer(PlanKey, Encoding.UTF8.GetBytes(planJson));
+        return true;
+    }
 
     // Reliable data is a queue slower than 10 Hz of snapshots, so each peer has at most one in flight: stale ones are
     // skipped rather than queued, and the next send waits for the peer's ack.
@@ -66,9 +75,18 @@ public class FusionSession : MonoBehaviour
 
     public void SnapshotAcked(PlayerRef p) => awaitingAck.Remove(p);
 
-    private void OnSnapshotData(NetworkRunner runner, PlayerRef sender, ReliableKey key, byte[] data)
+    private void OnReliableData(NetworkRunner runner, PlayerRef sender, ReliableKey key, byte[] data)
     {
-        if (runner.IsServer || key != SnapshotKey) return;
+        if (runner.IsServer)
+        {
+            if (key != PlanKey || sender == runner.LocalPlayer) return;
+            if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame) return;
+            ActionPlanData plan = JsonUtility.FromJson<ActionPlanData>(Encoding.UTF8.GetString(data));
+            plan?.Normalize();
+            AiCommanderPanel.ExecutePlanOnHost(plan, TeamOf(runner, sender));
+            return;
+        }
+        if (key != SnapshotKey) return;
         FusionCommands.Rpc_SnapshotAck(runner);
         if (ClientNetworkSync.Instance != null) ClientNetworkSync.Instance.ApplyHostSnapshot(Gunzip(data), (float)runner.GetPlayerRtt(runner.LocalPlayer) * 1000f);
     }

@@ -303,6 +303,7 @@ public class NetworkedActionRequest : MonoBehaviour
         {
             if (attacker.teamId != requestingPlayerId) return false;
             attacker.AttackBuilding(targetBuilding);
+            if (attacker.attackTargetBuilding != targetBuilding) return false;
             Debug.Log($"[ActionRequest PASS] Host ordered unit '{unitNetworkId}' to attack building '{targetBuildingName}'.");
             return true;
         }
