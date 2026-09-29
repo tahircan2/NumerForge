@@ -304,6 +304,7 @@ public class Building : MonoBehaviour
         isTraining = false;
 
         OnBuildingDestroyed?.Invoke(this);
+        FogOfWarManager.Instance?.LeaveGhost(this);
         FogOfWarManager.UnregisterBuilding(this);
         if (buildingType == BuildingType.TownCenter) GameVictoryManager.Instance?.OnTownCenterDestroyed(teamId);
 

@@ -10,14 +10,15 @@ using UnityEngine.EventSystems;
 public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandler
 {
     [Header("MiniMap Settings")]
-    public float worldSize = 24f; // Map extends from -12 to +12
     public RectTransform miniMapRect;
     public RawImage miniMapImage;
     public RectTransform cameraViewportBox;
 
+    // One texel per grid tile (texture = gridSizeX × gridSizeY); world rect from the grid, per axis.
     private Texture2D mapTexture;
     private Color32[] mapPixels;
-    private const int TexRes = 128;
+    private int texW, texH, markerScale = 1;
+    private float cellSize = 1f, worldW = 1f, worldH = 1f;
 
     // 10 Hz mini-map radar update ticker
     private const float MiniMapInterval = 0.1f;
@@ -38,48 +39,36 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
     private void Awake()
     {
         if (miniMapRect == null) miniMapRect = GetComponent<RectTransform>();
-        SetupTexture();
-    }
-
-    private void SetupTexture()
-    {
-        if (mapTexture == null)
-        {
-            mapTexture = new Texture2D(TexRes, TexRes, TextureFormat.RGBA32, false);
-            mapTexture.filterMode = FilterMode.Point;
-            mapTexture.wrapMode = TextureWrapMode.Clamp;
-            mapPixels = new Color32[TexRes * TexRes];
-        }
         if (miniMapImage == null) miniMapImage = GetComponent<RawImage>();
-        if (miniMapImage != null)
-        {
-            miniMapImage.texture = mapTexture;
-        }
     }
 
-    private void Start()
+    private void OnDestroy()
     {
-        UpdateWorldSizeFromGrid();
+        if (mapTexture != null) Destroy(mapTexture);
     }
 
-    public void UpdateWorldSizeFromGrid()
+    // Follows the grid: a new map (any size or aspect) rebuilds the texture.
+    private void SyncToGrid()
     {
-        if (GridManager.Instance != null && GridManager.Instance.Context != null)
-        {
-            worldSize = GridManager.Instance.Context.Width * GridManager.Instance.Context.CellSize;
-        }
-        else if (GridManager.Instance != null)
-        {
-            worldSize = GridManager.Instance.gridSizeX * GridManager.Instance.nodeRadius * 2f;
-        }
+        var gm = GridManager.Instance;
+        int w = gm != null ? gm.gridSizeX : 1, h = gm != null ? gm.gridSizeY : 1;
+        cellSize = gm != null ? gm.nodeRadius * 2f : 1f;
+        worldW = w * cellSize;
+        worldH = h * cellSize;
+        if (mapTexture != null && texW == w && texH == h) return;
+
+        if (mapTexture != null) Destroy(mapTexture);
+        texW = w;
+        texH = h;
+        markerScale = Mathf.Max(1, Mathf.Max(w, h) / 128);
+        mapTexture = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        mapPixels = new Color32[w * h];
+        if (miniMapImage != null) miniMapImage.texture = mapTexture;
     }
 
     private void LateUpdate()
     {
-        if (GridManager.Instance != null && GridManager.Instance.Context != null && Mathf.Abs(worldSize - (GridManager.Instance.Context.Width * GridManager.Instance.Context.CellSize)) > 0.1f)
-        {
-            UpdateWorldSizeFromGrid();
-        }
+        SyncToGrid();
 
         updateTimer += Time.deltaTime;
         if (updateTimer >= MiniMapInterval)
@@ -93,37 +82,24 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
 
     private void RenderMiniMap()
     {
-        if (mapTexture == null || mapPixels == null) SetupTexture();
-        if (miniMapImage == null) miniMapImage = GetComponent<RawImage>();
-        if (miniMapImage != null && miniMapImage.texture != mapTexture)
-        {
-            miniMapImage.texture = mapTexture;
-        }
-        if (mapTexture == null || mapPixels == null) return;
+        if (mapTexture == null) return;
+        var fog = FogOfWarManager.Instance;
 
         // Dynamic player team resolution
         string localTeam = "Player1";
         if (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam))
             localTeam = SelectionManager.Instance.playerTeam;
-        else if (FogOfWarManager.Instance != null && !string.IsNullOrEmpty(FogOfWarManager.Instance.localPlayerTeam))
-            localTeam = FogOfWarManager.Instance.localPlayerTeam;
+        else if (fog != null && !string.IsNullOrEmpty(fog.localPlayerTeam))
+            localTeam = fog.localPlayerTeam;
 
-        // 1. Shroud background by local player's Fog of War
-        for (int y = 0; y < TexRes; y++)
+        // 1. Shroud: pixel (x, y) is fog tile (x, y).
+        for (int y = 0; y < texH; y++)
         {
-            float wz = ((float)y / TexRes - 0.5f) * worldSize;
-            for (int x = 0; x < TexRes; x++)
+            int row = y * texW;
+            for (int x = 0; x < texW; x++)
             {
-                float wx = ((float)x / TexRes - 0.5f) * worldSize;
-
-                FogState fs = FogState.Visible;
-                if (FogOfWarManager.Instance != null)
-                {
-                    fs = FogOfWarManager.Instance.GetTileStateAtWorldPos(localTeam, new Vector3(wx, 0, wz));
-                }
-
-                int pIdx = y * TexRes + x;
-                mapPixels[pIdx] = fs switch
+                FogState fs = fog != null ? fog.GetTileState(localTeam, x, y) : FogState.Visible;
+                mapPixels[row + x] = fs switch
                 {
                     FogState.Unexplored => ShroudColor,
                     FogState.Explored   => ExploredColor,
@@ -132,17 +108,11 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
             }
         }
 
-        // 2. Plot Resource Nodes (Use FogOfWarManager entity registry instead of FindObjectsByType)
-        var resources = FogOfWarManager.RegisteredResources;
-        foreach (var r in resources)
+        // 2. Resource nodes once discovered.
+        foreach (var r in FogOfWarManager.RegisteredResources)
         {
             if (r == null || r.IsDepleted) continue;
-
-            if (FogOfWarManager.Instance != null)
-            {
-                FogState fs = FogOfWarManager.Instance.GetTileStateAtWorldPos(localTeam, r.transform.position);
-                if (fs == FogState.Unexplored) continue; // Hidden in shroud
-            }
+            if (fog != null && fog.GetTileStateAtWorldPos(localTeam, r.transform.position) == FogState.Unexplored) continue;
 
             Color32 rCol = r.resourceType switch
             {
@@ -155,32 +125,22 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
             PlotMarker(r.transform.position, rCol, 2);
         }
 
-        // 3. Plot Buildings (Use FogOfWarManager entity registry)
-        var buildings = FogOfWarManager.RegisteredBuildings;
-        foreach (var b in buildings)
+        // 3. Own buildings live; enemy buildings from the same last-seen record the world draws.
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
             if (b == null || b.IsDestroyed) continue;
-
-            if (b.teamId != localTeam && FogOfWarManager.Instance != null)
-            {
-                if (!FogOfWarManager.Instance.IsTileVisible(localTeam, b.transform.position)) continue;
-            }
-
-            Color32 bCol = (b.teamId == localTeam) ? ColFriendlyBld : ColEnemyBld;
-            PlotMarker(b.transform.position, bCol, 3);
+            if (b.teamId == localTeam || fog == null) PlotMarker(b.transform.position, b.teamId == localTeam ? ColFriendlyBld : ColEnemyBld, 3);
+        }
+        if (fog != null)
+        {
+            foreach (var s in fog.LastSeenBuildings(localTeam).Values) PlotMarker(s.position, ColEnemyBld, 3);
         }
 
-        // 4. Plot Units (Use FogOfWarManager entity registry)
-        var units = FogOfWarManager.RegisteredUnits;
-        foreach (var u in units)
+        // 4. Enemy units only on a Visible tile.
+        foreach (var u in FogOfWarManager.RegisteredUnits)
         {
             if (u == null || u.IsDead) continue;
-
-            if (u.teamId != localTeam && FogOfWarManager.Instance != null)
-            {
-                bool isVis = FogOfWarManager.Instance.IsTileVisible(localTeam, u.transform.position);
-                if (!isVis) continue; // Enemy unit hidden in fog!
-            }
+            if (u.teamId != localTeam && fog != null && !fog.IsTileVisible(localTeam, u.transform.position)) continue;
 
             Color32 uCol = (u.teamId == localTeam) ? ColFriendlyUnit : ColEnemyUnit;
             PlotMarker(u.transform.position, uCol, 1);
@@ -192,23 +152,11 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
 
     private void PlotMarker(Vector3 worldPos, Color32 color, int size)
     {
-        // World coordinates (-worldSize/2 to +worldSize/2) to Texture (0 to TexRes)
-        float u = (worldPos.x + worldSize * 0.5f) / worldSize;
-        float v = (worldPos.z + worldSize * 0.5f) / worldSize;
-
-        int px = Mathf.Clamp((int)(u * TexRes), 0, TexRes - 1);
-        int py = Mathf.Clamp((int)(v * TexRes), 0, TexRes - 1);
-
-        for (int x = px - size; x <= px + size; x++)
-        {
-            for (int y = py - size; y <= py + size; y++)
-            {
-                if (x >= 0 && x < TexRes && y >= 0 && y < TexRes)
-                {
-                    mapPixels[y * TexRes + x] = color;
-                }
-            }
-        }
+        Vector2Int p = CoordinateUtility.ClampToBounds(CoordinateUtility.WorldToGrid(worldPos, texW, texH, cellSize), texW, texH);
+        size *= markerScale;
+        for (int x = Mathf.Max(0, p.x - size); x <= Mathf.Min(texW - 1, p.x + size); x++)
+            for (int y = Mathf.Max(0, p.y - size); y <= Mathf.Min(texH - 1, p.y + size); y++)
+                mapPixels[y * texW + x] = color;
     }
 
     private static Vector3 GroundPoint(Camera cam, Plane ground, float vx, float vy)
@@ -219,7 +167,7 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
 
     private void UpdateCameraViewportBox()
     {
-        if (cameraViewportBox == null || Camera.main == null || miniMapRect == null || worldSize <= 0f) return;
+        if (cameraViewportBox == null || Camera.main == null || miniMapRect == null || worldW <= 0f || worldH <= 0f) return;
 
         Camera cam = Camera.main;
         // Intersect at the terrain height under the view centre, not y = 0, so the box does not drift on hills.
@@ -235,12 +183,12 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
 
         float mmW = miniMapRect.rect.width;
         float mmH = miniMapRect.rect.height;
-        float half = worldSize * 0.5f;
-        minX = Mathf.Clamp(minX, -half, half); maxX = Mathf.Clamp(maxX, -half, half);
-        minZ = Mathf.Clamp(minZ, -half, half); maxZ = Mathf.Clamp(maxZ, -half, half);
+        float halfX = worldW * 0.5f, halfZ = worldH * 0.5f;
+        minX = Mathf.Clamp(minX, -halfX, halfX); maxX = Mathf.Clamp(maxX, -halfX, halfX);
+        minZ = Mathf.Clamp(minZ, -halfZ, halfZ); maxZ = Mathf.Clamp(maxZ, -halfZ, halfZ);
 
-        cameraViewportBox.sizeDelta = new Vector2((maxX - minX) / worldSize * mmW, (maxZ - minZ) / worldSize * mmH);
-        cameraViewportBox.anchoredPosition = new Vector2((minX + maxX) * 0.5f / worldSize * mmW, (minZ + maxZ) * 0.5f / worldSize * mmH);
+        cameraViewportBox.sizeDelta = new Vector2((maxX - minX) / worldW * mmW, (maxZ - minZ) / worldH * mmH);
+        cameraViewportBox.anchoredPosition = new Vector2((minX + maxX) * 0.5f / worldW * mmW, (minZ + maxZ) * 0.5f / worldH * mmH);
     }
 
     public void OnPointerDown(PointerEventData eventData)
@@ -262,16 +210,16 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
             float normX = Mathf.Clamp01((localPoint.x / miniMapRect.rect.width) + 0.5f);
             float normY = Mathf.Clamp01((localPoint.y / miniMapRect.rect.height) + 0.5f);
 
-            float worldX = (normX - 0.5f) * worldSize;
-            float worldZ = (normY - 0.5f) * worldSize;
+            float worldX = (normX - 0.5f) * worldW;
+            float worldZ = (normY - 0.5f) * worldH;
 
             Vector3 currentCam = Camera.main.transform.position;
             float zOffset = currentCam.z - GroundPoint(Camera.main, new Plane(Vector3.up, Vector3.zero), 0.5f, 0.5f).z;
             var rtsCam = FindAnyObjectByType<RTSCameraController>();
-            float minX = rtsCam != null ? rtsCam.minBounds.x : -worldSize * 0.5f;
-            float maxX = rtsCam != null ? rtsCam.maxBounds.x : worldSize * 0.5f;
-            float minZ = rtsCam != null ? rtsCam.minBounds.y : -worldSize * 0.5f;
-            float maxZ = rtsCam != null ? rtsCam.maxBounds.y : worldSize * 0.5f;
+            float minX = rtsCam != null ? rtsCam.minBounds.x : -worldW * 0.5f;
+            float maxX = rtsCam != null ? rtsCam.maxBounds.x : worldW * 0.5f;
+            float minZ = rtsCam != null ? rtsCam.minBounds.y : -worldH * 0.5f;
+            float maxZ = rtsCam != null ? rtsCam.maxBounds.y : worldH * 0.5f;
 
             Camera.main.transform.position = new Vector3(
                 Mathf.Clamp(worldX, minX, maxX),

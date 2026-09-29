@@ -81,38 +81,48 @@ public class FogOfWarManager : MonoBehaviour
             }
         }
 
-        if (fogPlaneObj != null)
-        {
-            Destroy(fogPlaneObj);
-            fogPlaneObj = null;
-        }
-        if (fogMistCapObj != null)
-        {
-            Destroy(fogMistCapObj);
-            fogMistCapObj = null;
-        }
+        ForgetLastSeen(lastSeenP1);
+        ForgetLastSeen(lastSeenP2);
+        DestroyFogVisuals();
         Setup3DFogVisuals();
     }
 
+    private void OnDestroy()
+    {
+        if (instance == this) DestroyFogVisuals();
+    }
+
+    private void DestroyFogVisuals()
+    {
+        if (fogPlaneObj != null)
+        {
+            Destroy(fogPlaneObj.GetComponent<MeshFilter>().sharedMesh);
+            Destroy(fogPlaneObj);
+        }
+        if (fogMaterial != null) Destroy(fogMaterial);
+        if (fog3DTexture != null) Destroy(fog3DTexture);
+        fogPlaneObj = null;
+        fogMaterial = null;
+        fog3DTexture = null;
+        fog3DPixels = null;
+    }
+
     private Texture2D fog3DTexture;
-    private Color32[] fog3DPixels;  // G8-2: Color32 (4 byte/px) vs Color (16 byte/px) = 4x smaller buffer
+    private Color32[] fog3DPixels;
     private Material fogMaterial;
     private GameObject fogPlaneObj;
 
-    // Volumetric-look upgrade: a second, terrain-hugging layer raised above the ground plane so
-    // the fog reads as an actual mist volume (thickness + soft top fade) instead of a flat 2D
-    // painted decal. Both layers are built ONCE per map (not per-frame) from the static terrain
-    // heightmap, so the runtime cost stays identical to the old flat-quad approach.
-    private GameObject fogMistCapObj;
-    private Material fogMistMaterial;
-    private const int FogMeshResolution = 48;   // Fixed vertex budget regardless of map size (2,401 verts/layer)
+    // One terrain-conforming layer. The raised "mist cap" was removed: it sampled the mask by its own UV 2.4 m above
+    // the ground, so from the tilted camera its fog edge sat off the real tile edge (parallax), and it was a second
+    // full-screen ZTest Always transparent pass (overdraw).
+    private const int FogMeshResolution = 48;   // Fixed vertex budget regardless of map size (2,401 verts)
     private const float FogFloorHeightOffset = 0.15f;
-    private const float FogMistCapHeight = 2.4f;
 
-    // G8-2: Pre-computed Color32 fog constants — no float→byte conversion per tick
     private static readonly Color32 C32_UNEXPLORED = new Color32(5,  5,  7,  240);
     private static readonly Color32 C32_EXPLORED   = new Color32(15, 15, 20, 140);
     private static readonly Color32 C32_VISIBLE    = new Color32(0,  0,  0,  0);
+    private static readonly int FogTexId = Shader.PropertyToID("_FogTex");
+    private static readonly int FogMapBoundsId = Shader.PropertyToID("_FogMapBounds");
 
     private void Start()
     {
@@ -123,29 +133,27 @@ public class FogOfWarManager : MonoBehaviour
         Setup3DFogVisuals();
     }
 
+    private float CellSize => GridManager.Instance != null ? GridManager.Instance.nodeRadius * 2f : 1f;
+    private float HalfWorldX => sizeX * CellSize * 0.5f;
+    private float HalfWorldZ => sizeY * CellSize * 0.5f;
+
     private void Setup3DFogVisuals()
     {
         if (fogPlaneObj != null) return;
 
         GameObject existing = GameObject.Find("FogOfWar_3DPlaneOverlay");
         if (existing != null) Destroy(existing);
-        GameObject existingCap = GameObject.Find("FogOfWar_MistCap");
-        if (existingCap != null) Destroy(existingCap);
 
-        float extent = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX * GridManager.Instance.nodeRadius : 32f;
-
+        // One texel per fog tile: pixel (x, y) is fogGrid[x, y]; the mesh UV spans the grid's world rect.
         fog3DTexture = new Texture2D(sizeX, sizeY, TextureFormat.RGBA32, false);
         fog3DTexture.filterMode = FilterMode.Bilinear;
         fog3DTexture.wrapMode = TextureWrapMode.Clamp;
-        fog3DPixels = new Color32[sizeX * sizeY]; // G8-2: 4 bytes/pixel instead of 16
+        fog3DPixels = new Color32[sizeX * sizeY];
 
-        // Layer 1: terrain-conforming "floor" — replaces the old single flat quad so the fog
-        // hugs the real ground contour (hills/riverbanks) instead of a fixed world Y, and can be
-        // depth-sorted like any other 3D surface instead of an always-on-top screen decal.
         fogPlaneObj = new GameObject("FogOfWar_3DPlaneOverlay");
         MeshFilter mf = fogPlaneObj.AddComponent<MeshFilter>();
         MeshRenderer mr = fogPlaneObj.AddComponent<MeshRenderer>();
-        mf.sharedMesh = BuildTerrainConformingFogMesh(extent, FogFloorHeightOffset);
+        mf.sharedMesh = BuildTerrainConformingFogMesh(HalfWorldX, HalfWorldZ, FogFloorHeightOffset);
 
         Shader shader = Shader.Find("Custom/FogOfWarOverlay");
         if (shader == null) shader = Shader.Find("Sprites/Default");
@@ -154,27 +162,9 @@ public class FogOfWarManager : MonoBehaviour
         fogMaterial = new Material(shader);
         fogMaterial.mainTexture = fog3DTexture;
         fogMaterial.renderQueue = 4100; // Overlay queue with ZTest Always for progressive masking over water & 3D objects
-        mr.material = fogMaterial;
+        mr.sharedMaterial = fogMaterial;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
-
-        // Layer 2: raised, softly-fading "mist cap" — gives the fog actual vertical thickness
-        // ("hacim") rather than a flat painted floor. It follows the same terrain contour, offset
-        // upward, and uses a dedicated shader that fades alpha with a drifting noise so it reads
-        // as a living mist volume instead of a second static decal.
-        fogMistCapObj = new GameObject("FogOfWar_MistCap");
-        MeshFilter capMf = fogMistCapObj.AddComponent<MeshFilter>();
-        MeshRenderer capMr = fogMistCapObj.AddComponent<MeshRenderer>();
-        capMf.sharedMesh = BuildTerrainConformingFogMesh(extent, FogMistCapHeight);
-
-        Shader mistShader = Shader.Find("Custom/FogOfWarMistCap");
-        if (mistShader == null) mistShader = shader;
-        fogMistMaterial = new Material(mistShader);
-        fogMistMaterial.mainTexture = fog3DTexture;
-        fogMistMaterial.renderQueue = 4101;
-        capMr.material = fogMistMaterial;
-        capMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        capMr.receiveShadows = false;
     }
 
     /// <summary>
@@ -182,7 +172,7 @@ public class FogOfWarManager : MonoBehaviour
     /// bounded) whose vertices sample the real terrain height, offset vertically by
     /// heightOffset. Built once per map load — never per-frame — so this costs nothing at runtime.
     /// </summary>
-    private Mesh BuildTerrainConformingFogMesh(float extent, float heightOffset)
+    private Mesh BuildTerrainConformingFogMesh(float halfX, float halfZ, float heightOffset)
     {
         int res = FogMeshResolution;
         var verts = new Vector3[(res + 1) * (res + 1)];
@@ -192,11 +182,11 @@ public class FogOfWarManager : MonoBehaviour
         for (int zi = 0; zi <= res; zi++)
         {
             float tz = (float)zi / res;
-            float wz = Mathf.Lerp(-extent, extent, tz);
+            float wz = Mathf.Lerp(-halfZ, halfZ, tz);
             for (int xi = 0; xi <= res; xi++)
             {
                 float tx = (float)xi / res;
-                float wx = Mathf.Lerp(-extent, extent, tx);
+                float wx = Mathf.Lerp(-halfX, halfX, tx);
                 float groundY = MapVisualBuilder.GetTerrainHeightAtWorld(new Vector3(wx, 0, wz));
                 int vi = zi * (res + 1) + xi;
                 verts[vi] = new Vector3(wx, groundY + heightOffset, wz);
@@ -229,32 +219,15 @@ public class FogOfWarManager : MonoBehaviour
 
     private void Render3DFogOverlay()
     {
-        if (fogPlaneObj == null || fog3DTexture == null || fog3DPixels == null)
-        {
-            Setup3DFogVisuals();
-        }
-        else
-        {
-            if (fogMaterial != null && fogMaterial.renderQueue != 4100) fogMaterial.renderQueue = 4100;
-            if (fogMistMaterial != null && fogMistMaterial.renderQueue != 4101) fogMistMaterial.renderQueue = 4101;
-        }
+        if (fogPlaneObj == null || fog3DTexture == null || fog3DPixels == null) Setup3DFogVisuals();
 
-        // G8-2: Pre-computed Color32 constants, no per-pixel float math
-        int resX = sizeX;
-        int resY = sizeY;
-        float mapExtent = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX * GridManager.Instance.nodeRadius : 20f;
-        float mapDiameter = mapExtent * 2f;
-
-        for (int py = 0; py < resY; py++)
+        FogState[,] grid = GridFor(localPlayerTeam);
+        for (int y = 0; y < sizeY; y++)
         {
-            float wz = ((py + 0.5f) / resY - 0.5f) * mapDiameter;
-            for (int px = 0; px < resX; px++)
+            int row = y * sizeX;
+            for (int x = 0; x < sizeX; x++)
             {
-                float wx = ((px + 0.5f) / resX - 0.5f) * mapDiameter;
-
-                FogState fs = GetTileStateAtWorldPos(localPlayerTeam, new Vector3(wx, 0, wz));
-                int idx = py * resX + px;
-                fog3DPixels[idx] = fs switch
+                fog3DPixels[row + x] = revealAllMap ? C32_VISIBLE : grid[x, y] switch
                 {
                     FogState.Unexplored => C32_UNEXPLORED,
                     FogState.Explored   => C32_EXPLORED,
@@ -264,11 +237,15 @@ public class FogOfWarManager : MonoBehaviour
         }
 
         fog3DTexture.SetPixels32(fog3DPixels);
-        fog3DTexture.Apply(false); // false = skip mipmap update (fog texture has no mipmaps)
+        fog3DTexture.Apply(false);
 
-        Shader.SetGlobalTexture("_FogTex", fog3DTexture);
-        Shader.SetGlobalVector("_FogMapBounds", new Vector4(-mapExtent, -mapExtent, mapDiameter, mapDiameter));
+        float hx = HalfWorldX, hz = HalfWorldZ;
+        Shader.SetGlobalTexture(FogTexId, fog3DTexture);
+        Shader.SetGlobalVector(FogMapBoundsId, new Vector4(-hx, -hz, hx * 2f, hz * 2f));
     }
+
+    private FogState[,] GridFor(string team) =>
+        string.Equals(team, "Player1", StringComparison.OrdinalIgnoreCase) ? player1Fog : player2Fog;
 
     // ── P1-3 Entity Registry ────────────────────────────────────────────────
     // Instead of FindObjectsByType every frame (300+ scene searches/sec),
@@ -294,13 +271,13 @@ public class FogOfWarManager : MonoBehaviour
     public static System.Collections.Generic.HashSet<ArithmeticObelisk> RegisteredObelisks => registeredObelisks;
 
     public static void RegisterUnit(Unit u)     { if (u != null) registeredUnits.Add(u); }
-    public static void UnregisterUnit(Unit u)   { registeredUnits.Remove(u); }
+    public static void UnregisterUnit(Unit u)   { registeredUnits.Remove(u); if (u != null) Visuals.Remove(u.gameObject); }
     public static void RegisterBuilding(Building b)     { if (b != null) registeredBuildings.Add(b); }
-    public static void UnregisterBuilding(Building b)   { registeredBuildings.Remove(b); }
+    public static void UnregisterBuilding(Building b)   { registeredBuildings.Remove(b); if (b != null) Visuals.Remove(b.gameObject); }
     public static void RegisterResource(ResourceNode r)   { if (r != null) registeredResources.Add(r); }
-    public static void UnregisterResource(ResourceNode r) { registeredResources.Remove(r); }
+    public static void UnregisterResource(ResourceNode r) { registeredResources.Remove(r); if (r != null) Visuals.Remove(r.gameObject); }
     public static void RegisterObelisk(ArithmeticObelisk o)   { if (o != null) registeredObelisks.Add(o); }
-    public static void UnregisterObelisk(ArithmeticObelisk o) { registeredObelisks.Remove(o); }
+    public static void UnregisterObelisk(ArithmeticObelisk o) { registeredObelisks.Remove(o); if (o != null) Visuals.Remove(o.gameObject); }
 
     public static void ClearEnvironmentDecorations()
     {
@@ -375,6 +352,8 @@ public class FogOfWarManager : MonoBehaviour
 
         UpdateFogForTeam("Player1", player1Fog);
         UpdateFogForTeam("Player2", player2Fog);
+        UpdateLastSeen("Player1", lastSeenP1);
+        UpdateLastSeen("Player2", lastSeenP2);
 
         UpdateDecorationVisibility();
         ApplyEntityVisibility();
@@ -444,125 +423,146 @@ public class FogOfWarManager : MonoBehaviour
 
     private void ApplyEntityVisibility()
     {
-        // 1. Enemy Units: visible ONLY if tile is FogState.Visible (current line-of-sight)
+        // Enemy units: only on a Visible tile.
         foreach (var u in registeredUnits)
         {
             if (u == null) continue;
-            bool isFriendly = !string.IsNullOrEmpty(u.teamId) && string.Equals(u.teamId, localPlayerTeam, StringComparison.OrdinalIgnoreCase);
-            if (isFriendly)
-            {
-                SetEntityVisible(u.gameObject, true);
-            }
-            else
-            {
-                bool isVisible = IsTileVisible(localPlayerTeam, u.transform.position);
-                SetEntityVisible(u.gameObject, isVisible);
-            }
+            SetEntityVisible(u.gameObject, IsFriendly(u.teamId) || IsTileVisible(localPlayerTeam, u.transform.position));
         }
 
-        // 2. Enemy Buildings: visible ONLY if currently in line-of-sight vision (FogState.Visible)
-        // Hard Rule 10: Enemy towers/buildings under fog of war (Unexplored or Explored) are hidden from view
+        // Enemy buildings: as last seen by the local team — drawn once seen, until the tile is seen without them.
+        // Out of sight the model stays but its UI (live health bar) does not.
+        var seen = LastSeenBuildings(localPlayerTeam);
         foreach (var b in registeredBuildings)
         {
             if (b == null) continue;
-            bool isFriendly = !string.IsNullOrEmpty(b.teamId) && string.Equals(b.teamId, localPlayerTeam, StringComparison.OrdinalIgnoreCase);
-            if (isFriendly)
-            {
-                SetEntityVisible(b.gameObject, true);
-            }
-            else
-            {
-                bool isVisible = IsTileVisible(localPlayerTeam, b.transform.position);
-                SetEntityVisible(b.gameObject, isVisible);
-            }
+            bool live = IsFriendly(b.teamId) || IsTileVisible(localPlayerTeam, b.transform.position);
+            SetEntityVisible(b.gameObject, live || seen.ContainsKey(b.buildingId), live);
         }
 
-        // 3. Resource Nodes: visible once discovered (Explored or Visible)
+        // Resources and obelisks: once discovered.
         foreach (var r in registeredResources)
         {
             if (r == null) continue;
-            FogState fs = GetTileStateAtWorldPos(localPlayerTeam, r.transform.position);
-            bool isDiscovered = (fs == FogState.Visible || fs == FogState.Explored);
-            SetEntityVisible(r.gameObject, isDiscovered);
+            SetEntityVisible(r.gameObject, GetTileStateAtWorldPos(localPlayerTeam, r.transform.position) != FogState.Unexplored);
         }
-
-        // 4. Arithmetic Obelisks: visible once discovered (Explored or Visible)
         foreach (var o in registeredObelisks)
         {
             if (o == null) continue;
-            FogState fs = GetTileStateAtWorldPos(localPlayerTeam, o.transform.position);
-            bool isDiscovered = (fs == FogState.Visible || fs == FogState.Explored);
-            SetEntityVisible(o.gameObject, isDiscovered);
+            SetEntityVisible(o.gameObject, GetTileStateAtWorldPos(localPlayerTeam, o.transform.position) != FogState.Unexplored);
         }
     }
 
+    private bool IsFriendly(string teamId) =>
+        !string.IsNullOrEmpty(teamId) && string.Equals(teamId, localPlayerTeam, StringComparison.OrdinalIgnoreCase);
 
-    // Shared scratch lists and a per-object name verdict: the per-tick walk used to allocate three arrays per
-    // entity plus a string per renderer (Object.name allocates). Main thread only, never reentrant.
-    private static readonly System.Collections.Generic.List<Renderer> RendererScratch = new System.Collections.Generic.List<Renderer>(16);
-    private static readonly System.Collections.Generic.List<Canvas> CanvasScratch = new System.Collections.Generic.List<Canvas>(4);
-    private static readonly System.Collections.Generic.List<CanvasGroup> GroupScratch = new System.Collections.Generic.List<CanvasGroup>(4);
-    private static readonly System.Collections.Generic.Dictionary<EntityId, bool> SkipByName = new System.Collections.Generic.Dictionary<EntityId, bool>();
-
-    private static bool NameSkip(UnityEngine.Object o, string part)
+    // Renderers/canvases are collected once per entity and again only when its hierarchy changes (visual swap,
+    // carry basket, health bar); they are switched only when the verdict changes. Fog owns renderer/canvas enabled
+    // state, never GameObject active state: that belongs to the worker (carry basket) and the Animator (VisualRoot).
+    private sealed class FogVisuals
     {
-        EntityId id = o.GetEntityId();
-        if (!SkipByName.TryGetValue(id, out bool skip)) SkipByName[id] = skip = o.name.Contains(part);
-        return skip;
+        public Renderer[] renderers;
+        public Canvas[] canvases;
+        public CanvasGroup[] groups;
+        public int hierarchyCount = -1;
+        public bool visible, ui;
+    }
+    private static readonly System.Collections.Generic.Dictionary<GameObject, FogVisuals> Visuals = new System.Collections.Generic.Dictionary<GameObject, FogVisuals>();
+
+    /// <summary>Re-collects <paramref name="go"/>'s renderers on the next fog tick (its visual was replaced).</summary>
+    public static void InvalidateVisuals(GameObject go)
+    {
+        if (go != null && Visuals.TryGetValue(go, out var v)) v.hierarchyCount = -1;
     }
 
-    private void SetEntityVisible(GameObject go, bool visible)
+    private static void SetEntityVisible(GameObject go, bool visible) => SetEntityVisible(go, visible, visible);
+
+    private static void SetEntityVisible(GameObject go, bool visible, bool ui)
     {
         if (go == null) return;
+        if (!Visuals.TryGetValue(go, out var v)) Visuals[go] = v = new FogVisuals();
 
-        // 1. Toggle VisualRoot GameObject if present (Hard Rule 8 / 10)
-        Transform vr = go.transform.Find("VisualRoot");
-        if (vr != null && vr.gameObject.activeSelf != visible)
+        int count = go.transform.hierarchyCount;
+        if (v.hierarchyCount != count)
         {
-            vr.gameObject.SetActive(visible);
+            v.hierarchyCount = count;
+            // Collision proxies (UCX) never render; the health bar's CanvasGroup alpha belongs to WorldHealthBar.
+            v.renderers = Array.FindAll(go.GetComponentsInChildren<Renderer>(true), r => !r.gameObject.name.Contains("UCX"));
+            v.canvases = go.GetComponentsInChildren<Canvas>(true);
+            v.groups = Array.FindAll(go.GetComponentsInChildren<CanvasGroup>(true), g => g.gameObject.name != "HealthBar_Container");
+        }
+        else if (v.visible == visible && v.ui == ui) return;
+
+        v.visible = visible;
+        v.ui = ui;
+        foreach (var r in v.renderers) if (r != null) r.enabled = visible;
+        foreach (var c in v.canvases) if (c != null) c.enabled = ui;
+        foreach (var g in v.groups) if (g != null) g.alpha = ui ? 1f : 0f;
+    }
+
+    // Enemy buildings as last seen, per team: recorded while the tile is Visible, kept while it is not, dropped once
+    // the team sees the tile without the building. World rendering and the minimap both read this.
+    public sealed class LastSeenBuilding
+    {
+        public Building building;
+        public BuildingType type;
+        public Vector3 position;
+        public GameObject ghost;
+    }
+    private readonly System.Collections.Generic.Dictionary<string, LastSeenBuilding> lastSeenP1 = new System.Collections.Generic.Dictionary<string, LastSeenBuilding>();
+    private readonly System.Collections.Generic.Dictionary<string, LastSeenBuilding> lastSeenP2 = new System.Collections.Generic.Dictionary<string, LastSeenBuilding>();
+    private static readonly System.Collections.Generic.List<string> ForgetScratch = new System.Collections.Generic.List<string>();
+
+    public System.Collections.Generic.Dictionary<string, LastSeenBuilding> LastSeenBuildings(string team) =>
+        string.Equals(team, "Player1", StringComparison.OrdinalIgnoreCase) ? lastSeenP1 : lastSeenP2;
+
+    private void UpdateLastSeen(string team, System.Collections.Generic.Dictionary<string, LastSeenBuilding> seen)
+    {
+        foreach (var b in registeredBuildings)
+        {
+            if (b == null || b.IsDestroyed || string.Equals(b.teamId, team, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!IsTileVisible(team, b.transform.position)) continue;
+            if (!seen.TryGetValue(b.buildingId, out var s)) seen[b.buildingId] = s = new LastSeenBuilding();
+            s.building = b;
+            s.type = b.buildingType;
+            s.position = b.transform.position;
         }
 
-        // 2. Comprehensive renderer toggle across root and all children (SkinnedMeshRenderer, MeshRenderer)
-        go.GetComponentsInChildren(true, RendererScratch);
-        for (int i = 0; i < RendererScratch.Count; i++)
+        foreach (var kv in seen)
         {
-            var r = RendererScratch[i];
-            if (r != null && r.enabled != visible && !NameSkip(r.gameObject, "UCX"))
-            {
-                r.enabled = visible;
-            }
+            var s = kv.Value;
+            if ((s.building == null || s.building.IsDestroyed) && IsTileVisible(team, s.position)) ForgetScratch.Add(kv.Key);
         }
-
-        // 3. Canvases (Overhead HealthBar, billboard UI)
-        go.GetComponentsInChildren(true, CanvasScratch);
-        for (int i = 0; i < CanvasScratch.Count; i++)
+        foreach (var id in ForgetScratch)
         {
-            if (CanvasScratch[i] != null && CanvasScratch[i].enabled != visible)
-            {
-                CanvasScratch[i].enabled = visible;
-            }
+            if (seen[id].ghost != null) Destroy(seen[id].ghost);
+            seen.Remove(id);
         }
+        ForgetScratch.Clear();
+    }
 
-        // 4. CanvasGroups (Exclude HealthBar_Container so WorldHealthBar auto-fade controls alpha smoothly)
-        go.GetComponentsInChildren(true, GroupScratch);
-        for (int i = 0; i < GroupScratch.Count; i++)
-        {
-            if (GroupScratch[i] != null && !NameSkip(GroupScratch[i].gameObject, "HealthBar_Container"))
-            {
-                GroupScratch[i].alpha = visible ? 1f : 0f;
-            }
-        }
+    private static void ForgetLastSeen(System.Collections.Generic.Dictionary<string, LastSeenBuilding> seen)
+    {
+        foreach (var s in seen.Values) if (s.ghost != null) Destroy(s.ghost);
+        seen.Clear();
+    }
 
-        // 5. Special root-attached accessories (CarryBasket, Weapons, Shields)
-        Transform basket = go.transform.Find("Worker_CarryBasket");
-        if (basket != null && basket.gameObject.activeSelf != visible)
-        {
-            basket.gameObject.SetActive(visible);
-        }
+    /// <summary>
+    /// Host/offline: an enemy building the local team saw is destroyed out of its sight — leave a static copy of its
+    /// visual so the world still shows it as last seen until the tile is seen again. A client needs none: the host
+    /// keeps sending that building as last seen, so its replica stays.
+    /// </summary>
+    public void LeaveGhost(Building b)
+    {
+        if (b == null || !CombatSystem.IsAuthority || IsFriendly(b.teamId)) return;
+        if (!LastSeenBuildings(localPlayerTeam).TryGetValue(b.buildingId, out var s) || s.ghost != null) return;
+        if (IsTileVisible(localPlayerTeam, s.position)) return;
 
-        // Note: Colliders are deliberately NOT disabled here.
-        // Physical obstacles (buildings, units) must remain active in PhysX so raycasts,
-        // pathfinding clearance, and unit separation steering work correctly in all fog states.
+        Transform vr = b.transform.Find("VisualRoot");
+        if (vr == null) return;
+        s.ghost = Instantiate(vr.gameObject, vr.position, vr.rotation);
+        s.ghost.name = "LastSeenGhost_" + b.buildingType;
+        s.ghost.transform.localScale = vr.lossyScale;
     }
 
     private void RevealVisionRadius(int cx, int cy, int radius, FogState[,] fogGrid)

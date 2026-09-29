@@ -106,13 +106,6 @@ public class MapLifecycleManager : MonoBehaviour
             rtsCam.UpdateBoundsFromContext(context);
         }
 
-        // Step 2: MiniMap world size (no grid dependency)
-        var mmCtrl = FindAnyObjectByType<MiniMapController>();
-        if (mmCtrl != null)
-        {
-            mmCtrl.worldSize = context.Width * context.CellSize;
-        }
-
         // Step 3: Build map visuals (River mesh, bridges, ResourceNodes, Obelisk) — sets world-space positions
         if (MapVisualBuilder.Instance != null)
         {
