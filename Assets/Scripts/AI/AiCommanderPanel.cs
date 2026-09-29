@@ -534,43 +534,47 @@ public class AiCommanderPanel : MonoBehaviour
         ActionPlanData planToExecute = _pendingPlan;
         _pendingPlan = null; // Clear immediately to block duplicate approvals!
 
-        // Section 64.2: Atomic validation — all-or-nothing
-        AuthoritativePlayerState state = GameActionValidator.GetCurrentAuthoritativeState(_currentPlayerId);
-        var (allValid, results) = GameActionValidator.ValidatePlan(planToExecute.actions, state, _currentPlayerId);
+        // A client's plan is validated and executed by the host only; its result comes back in the snapshot.
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            bool sent = FusionSession.Instance != null && FusionSession.Instance.SendPlan(JsonUtility.ToJson(planToExecute));
+            LogDecision(sent ? "APPROVE_SENT_TO_HOST" : "REJECT_NO_HOST", planToExecute, executed: false);
+            if (sent) OnPlanApproved?.Invoke(planToExecute);
+            HidePanel();
+            return;
+        }
 
+        bool executed = ExecutePlanOnHost(planToExecute, _currentPlayerId);
+        LogDecision(executed ? "APPROVE" : "REJECT_VALIDATION_FAILED", planToExecute, executed);
+        if (executed) OnPlanApproved?.Invoke(planToExecute);
+        HidePanel();
+    }
+
+    // Host/offline only. `team` comes from the session or the sending connection, never from the plan.
+    // Section 64.2: validate every action against current host state, then execute all or nothing.
+    public static bool ExecutePlanOnHost(ActionPlanData plan, string team)
+    {
+        if (plan == null) return false;
+        var (allValid, results) = GameActionValidator.ValidatePlan(plan.actions, null, team);
         if (!allValid)
         {
             string failures = "";
             foreach (var r in results)
-            {
-                if (!r.IsValid)
-                {
-                    failures += $"[{r.RejectionCode}: {r.Message}] ";
-                    Debug.LogWarning($"[AiCommander] Plan Validation Failed: {r.RejectionCode} - {r.Message}");
-                }
-            }
-            Debug.LogError($"[AiCommander FAIL] Plan rejected atomically! Details: {failures}");
-            LogDecision("REJECT_VALIDATION_FAILED", planToExecute, executed: false);
-            HidePanel();
-            return;
+                if (!r.IsValid) failures += $"[{r.RejectionCode}: {r.Message}] ";
+            Debug.LogWarning($"[AiCommander FAIL] {team} plan '{plan.plan_id}' rejected atomically: {failures}");
+            return false;
         }
 
         string matchId = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.roomName : "IkiMasa_Room_1";
-        if (!GameActionValidator.TryRegisterPlanExecution(planToExecute.plan_id, matchId, _currentPlayerId))
+        if (!GameActionValidator.TryRegisterPlanExecution(plan.plan_id, matchId, team))
         {
-            Debug.LogWarning($"[AiCommander] Plan '{planToExecute.plan_id}' rejected: missing or already executed plan_id.");
-            LogDecision("REJECT_REPLAY", planToExecute, executed: false);
-            HidePanel();
-            return;
+            Debug.LogWarning($"[AiCommander FAIL] {team} plan '{plan.plan_id}' rejected: missing or already executed plan_id.");
+            return false;
         }
 
-        // All passed -> Execute atomically via authoritative network layer
-        Debug.Log($"[AiCommander PASS] APPROVE — plan validated & executing atomically: {planToExecute.summary}");
-        ExecutePlanActionsAuthoritative(planToExecute);
-        LogDecision("APPROVE", planToExecute, executed: true);
-
-        OnPlanApproved?.Invoke(planToExecute);
-        HidePanel();
+        Debug.Log($"[AiCommander PASS] {team} plan '{plan.plan_id}' validated, executing: {plan.summary}");
+        ExecutePlanActionsAuthoritative(plan, team);
+        return true;
     }
 
     public void OnRejectClicked()
@@ -610,183 +614,96 @@ public class AiCommanderPanel : MonoBehaviour
         return pos;
     }
 
-    private void ExecutePlanActionsAuthoritative(ActionPlanData plan)
+    // Runs only after ExecutePlanOnHost validated the plan, so every call below is a direct host call.
+    private static void ExecutePlanActionsAuthoritative(ActionPlanData plan, string team)
     {
         if (plan?.actions == null) return;
-        Unit[] allUnits = FindObjectsByType<Unit>();
+        var net = NetworkedActionRequest.Instance;
+        if (net == null) return;
+        // A remote player's plan must not ping or flash its targets on the host's screen.
+        bool local = SelectionManager.Instance == null || SelectionManager.Instance.playerTeam == team;
+        WorldClickFeedback feedback = local ? WorldClickFeedback.Instance : null;
 
         foreach (var action in plan.actions)
         {
             switch (action.actionType)
             {
                 case "TRAIN_UNIT":
-                    BuildingType bType = BuildingType.TownCenter;
-                    if (action.unitType == "Spearman") bType = BuildingType.Barracks;
-                    else if (action.unitType == "Archer") bType = BuildingType.ArcheryRange;
-                    else if (action.unitType == "Cavalry") bType = BuildingType.Stable;
-                    else if (action.unitType == "Siege") bType = BuildingType.SiegeWorkshop;
-                    else if (action.unitType == "NumericAdept") bType = BuildingType.Observatory;
-                    else if (action.unitType == "Worker") bType = BuildingType.TownCenter;
-
+                    Enum.TryParse(action.unitType, out UnitType unitType);
+                    Enum.TryParse(GameData.GetUnit(unitType).trainedAt, out BuildingType bType);
                     int trainCount = Mathf.Max(1, action.count);
                     for (int i = 0; i < trainCount; i++)
-                    {
-                        if (NetworkedActionRequest.Instance != null)
-                        {
-                            NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(_currentPlayerId, bType);
-                        }
-                    }
-                    Debug.Log($"[AiCommander Execute] 🛡️ TRAIN_UNIT: {trainCount}x {action.unitType} queued at {bType}.");
+                        net.ExecuteHostTrainValidation(team, bType);
+                    Debug.Log($"[AiCommander Execute] TRAIN_UNIT: {trainCount}x {action.unitType} queued at {bType}.");
                     break;
 
                 case "MOVE_GROUP":
-                    if (NetworkedActionRequest.Instance != null)
+                {
+                    Vector2Int moveTile = action.targetTile;
+                    if (moveTile == ActionData.NoTile && !GameActionValidator.TryResolveZoneTile(action.targetZone, out moveTile))
+                        break;
+                    Vector3 targetPos = TileToWorld(moveTile);
+
+                    var movers = new List<Unit>();
+                    foreach (var u in FindObjectsByType<Unit>())
+                        if (u != null && u.teamId == team && action.unitIds.Contains(u.unitId)) movers.Add(u);
+                    if (movers.Count == 0) break;
+
+                    FormationType formation = local && SelectionManager.Instance != null ? SelectionManager.Instance.currentFormation : FormationType.Line;
+                    Vector3 avgPos = Vector3.zero;
+                    float groupSpeed = float.MaxValue;
+                    foreach (var u in movers)
                     {
-                        // Fallback: If unitIds is empty or null, gather player's military units
-                        if (action.unitIds == null || action.unitIds.Count == 0)
-                        {
-                            action.unitIds = new List<string>();
-                            foreach (var u in allUnits)
-                            {
-                                if (u != null && u.teamId == _currentPlayerId && !u.IsDead && !(u is WorkerUnit))
-                                {
-                                    action.unitIds.Add(u.unitId);
-                                }
-                            }
-                        }
-
-                        if (action.unitIds == null || action.unitIds.Count == 0)
-                        {
-                            Debug.LogWarning($"[AiCommander Execute FAIL] No available military units found for {_currentPlayerId} to move!");
-                            break;
-                        }
-
-                        Vector2Int moveTile = action.targetTile;
-                        if (moveTile == ActionData.NoTile && !GameActionValidator.TryResolveZoneTile(action.targetZone, out moveTile))
-                        {
-                            Debug.LogWarning($"[AiCommander Execute FAIL] MOVE_GROUP has no target_tile or known target_zone '{action.targetZone}'.");
-                            break;
-                        }
-                        Vector3 targetPos = TileToWorld(moveTile);
-
-                        int count = action.unitIds.Count;
-                        FormationType formation = (SelectionManager.Instance != null)
-                            ? SelectionManager.Instance.currentFormation
-                            : FormationType.Line;
-
-                        // Calculate average position of moving units and slowest moveSpeed to synchronize formation
-                        Vector3 avgPos = Vector3.zero;
-                        int validCount = 0;
-                        float groupSpeed = float.MaxValue;
-                        allUnits = FindObjectsByType<Unit>();
-                        foreach (var uid in action.unitIds)
-                        {
-                            foreach (var u in allUnits)
-                            {
-                                if (u != null && (u.unitId == uid || u.name == uid))
-                                {
-                                    avgPos += u.transform.position;
-                                    validCount++;
-                                    if (u.moveSpeed < groupSpeed) groupSpeed = u.moveSpeed;
-                                    break;
-                                }
-                            }
-                        }
-                        if (validCount > 0) avgPos /= validCount;
-                        Vector3 moveDir = targetPos - avgPos;
-                        moveDir.y = 0;
-                        if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
-                        else moveDir = Vector3.forward;
-
-                        int region = SelectionManager.WalkableRegionAt(targetPos);
-                        for (int i = 0; i < count; i++)
-                        {
-                            string uid = action.unitIds[i];
-                            // Set synchronized formation speed
-                            foreach (var u in allUnits)
-                            {
-                                if (u != null && (u.unitId == uid || u.name == uid))
-                                {
-                                    u.formationMoveSpeed = groupSpeed;
-                                    break;
-                                }
-                            }
-
-                            Vector3 offset = SelectionManager.GetFormationOffset(i, count, formation, moveDir);
-                            Vector3 unitTarget = SelectionManager.AdjustTargetForObstacles(targetPos + offset, region);
-                            NetworkedActionRequest.Instance.RequestMoveAuthoritative(_currentPlayerId, uid, unitTarget);
-                        }
-
-                        if (WorldClickFeedback.Instance != null)
-                        {
-                            WorldClickFeedback.Instance.PlayMovePing(targetPos);
-                        }
-
-                        Debug.Log($"[AiCommander Execute] 🚩 MOVE_GROUP: {action.unitIds.Count} units dispatched to {targetPos} in {formation} formation.");
+                        avgPos += u.transform.position;
+                        groupSpeed = Mathf.Min(groupSpeed, u.moveSpeed);
                     }
+                    avgPos /= movers.Count;
+                    Vector3 moveDir = targetPos - avgPos;
+                    moveDir.y = 0;
+                    moveDir = moveDir.sqrMagnitude > 0.001f ? moveDir.normalized : Vector3.forward;
+
+                    int region = SelectionManager.WalkableRegionAt(targetPos);
+                    for (int i = 0; i < movers.Count; i++)
+                    {
+                        movers[i].formationMoveSpeed = groupSpeed;
+                        Vector3 offset = SelectionManager.GetFormationOffset(i, movers.Count, formation, moveDir);
+                        net.ExecuteHostMoveValidation(team, movers[i].unitId, SelectionManager.AdjustTargetForObstacles(targetPos + offset, region));
+                    }
+                    if (feedback != null) feedback.PlayMovePing(targetPos);
+                    Debug.Log($"[AiCommander Execute] MOVE_GROUP: {movers.Count} units to {targetPos} in {formation} formation.");
                     break;
+                }
 
                 case "BUILD":
-                    if (!string.IsNullOrEmpty(action.buildingType) && Enum.TryParse<BuildingType>(action.buildingType, out var buildType))
+                {
+                    Enum.TryParse(action.buildingType, out BuildingType buildType);
+                    Vector3 buildPos = TileToWorld(action.targetTile);
+
+                    WorkerUnit assignedWorker = null;
+                    float shortestDist = float.MaxValue;
+                    foreach (var w in FindObjectsByType<WorkerUnit>())
                     {
-                        Vector3 buildPos = TileToWorld(action.targetTile);
-
-                        WorkerUnit[] workers = FindObjectsByType<WorkerUnit>();
-                        WorkerUnit assignedWorker = null;
-                        float shortestDist = float.MaxValue;
-                        foreach (var w in workers)
+                        if (w == null || w.teamId != team || w.IsDead) continue;
+                        float d = Vector3.Distance(w.transform.position, buildPos);
+                        if (w.state == UnitState.Idle && !w.isConstructing && d < shortestDist)
                         {
-                            if (w != null && w.teamId == _currentPlayerId && !w.IsDead)
-                            {
-                                float d = Vector3.Distance(w.transform.position, buildPos);
-                                if (w.state == UnitState.Idle && !w.isConstructing && d < shortestDist)
-                                {
-                                    assignedWorker = w;
-                                    shortestDist = d;
-                                }
-                                else if (assignedWorker == null)
-                                {
-                                    assignedWorker = w;
-                                }
-                            }
+                            assignedWorker = w;
+                            shortestDist = d;
                         }
-
-                        if (assignedWorker != null)
+                        else if (assignedWorker == null)
                         {
-                            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-                            {
-                                NetworkedActionRequest.Instance.RequestBuildAuthoritative(_currentPlayerId, assignedWorker.unitId, buildType, buildPos);
-                                if (WorldClickFeedback.Instance != null)
-                                {
-                                    WorldClickFeedback.Instance.PlayObeliskPing(buildPos);
-                                }
-                                Debug.Log($"[AiCommander Execute] 🏗️ BUILD (Client -> Host): Dispatched Worker {assignedWorker.unitId} to construct {buildType} at {buildPos}.");
-                            }
-                            else
-                            {
-                                bool dispatched = assignedWorker.CommandBuildBuilding(buildType, buildPos);
-                                if (dispatched)
-                                {
-                                    if (WorldClickFeedback.Instance != null)
-                                    {
-                                        WorldClickFeedback.Instance.PlayObeliskPing(buildPos);
-                                    }
-                                    Debug.Log($"[AiCommander Execute] 🏗️ BUILD: Dispatched Worker {assignedWorker.unitId} to construct {buildType} at {buildPos}.");
-                                }
-                                else
-                                {
-                                    Debug.LogWarning($"[AiCommander Execute FAIL] Could not dispatch worker to build {buildType} at {buildPos}.");
-                                }
-                            }
-                        }
-                        else
-                        {
-                            Debug.LogWarning($"[AiCommander Execute FAIL] No available Worker found for player {_currentPlayerId} to build {buildType}!");
+                            assignedWorker = w;
                         }
                     }
+
+                    bool dispatched = assignedWorker != null && net.ExecuteHostBuildValidation(team, assignedWorker.unitId, buildType, buildPos);
+                    if (dispatched && feedback != null) feedback.PlayObeliskPing(buildPos);
+                    if (!dispatched) Debug.LogWarning($"[AiCommander Execute FAIL] {team} could not dispatch a worker to build {buildType} at {buildPos}.");
                     break;
+                }
 
                 case "CAST_OPERATION":
+                {
                     string op = action.operationType ?? "";
                     Unit targetUnit = null;
                     foreach (var u in FindObjectsByType<Unit>())
@@ -797,61 +714,25 @@ public class AiCommanderPanel : MonoBehaviour
                             break;
                         }
                     }
-
-                    if (targetUnit == null || targetUnit.IsDead)
+                    if (targetUnit == null || !net.ExecuteHostOperationValidation(team, op, targetUnit.unitId, action.operationValue))
                     {
-                        Debug.LogWarning($"[AiCommander Execute FAIL] Target unit '{action.targetUnitId}' not found or already dead!");
+                        Debug.LogWarning($"[AiCommander Execute FAIL] {team} {op} on '{action.targetUnitId}' failed.");
                         break;
                     }
-
-                    if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-                    {
-                        NetworkedActionRequest.Instance.RequestOperationAuthoritative(_currentPlayerId, op, targetUnit.unitId, action.operationValue);
-                        Debug.Log($"[AiCommander Execute] 🔮 CAST_OPERATION (Client -> Host): {op} on {targetUnit.unitType} ({targetUnit.unitId}).");
-                    }
-                    else
-                    {
-                        Unit caster = OperationService.NearestAdept(_currentPlayerId, targetUnit.transform.position, op);
-                        if (!OperationService.TryCast(caster, op, targetUnit, action.operationValue, out string castReason))
-                        {
-                            Debug.LogWarning($"[AiCommander Execute FAIL] {op}: {castReason}");
-                            break;
-                        }
-                    }
-
                     SpawnSpellEffect(targetUnit.transform.position, op);
-                    if (WorldClickFeedback.Instance != null)
-                    {
-                        WorldClickFeedback.Instance.PlayObeliskPing(targetUnit.transform.position);
-                    }
+                    if (feedback != null) feedback.PlayObeliskPing(targetUnit.transform.position);
                     break;
+                }
 
                 case "RESEARCH":
-                    string tech = action.technologyId ?? "";
-                    if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-                    {
-                        NetworkedActionRequest.Instance.RequestResearchAuthoritative(_currentPlayerId, tech);
-                        if (WorldClickFeedback.Instance != null)
-                        {
-                            WorldClickFeedback.Instance.PlayObeliskPing(Vector3.zero);
-                        }
-                        Debug.Log($"[AiCommander Execute] 🔬 RESEARCH (Client -> Host): Tech '{tech}'.");
-                    }
-                    else
-                    {
-                        bool techSuccess = PlayerEconomy.Instance.Research(tech, _currentPlayerId);
-                        if (techSuccess && WorldClickFeedback.Instance != null)
-                        {
-                            WorldClickFeedback.Instance.PlayObeliskPing(Vector3.zero);
-                        }
-                        Debug.Log($"[AiCommander Execute] 🔬 RESEARCH: Tech '{tech}' result: {(techSuccess ? "SUCCESS" : "FAILED")}");
-                    }
+                    bool techSuccess = net.ExecuteHostResearchValidation(team, action.technologyId ?? "");
+                    Debug.Log($"[AiCommander Execute] RESEARCH: '{action.technologyId}' for {team}: {(techSuccess ? "SUCCESS" : "FAILED")}");
                     break;
             }
         }
     }
 
-    private void SpawnSpellEffect(Vector3 pos, string op)
+    private static void SpawnSpellEffect(Vector3 pos, string op)
     {
         GameObject fx = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         fx.name = $"SpellFX_{op}";
