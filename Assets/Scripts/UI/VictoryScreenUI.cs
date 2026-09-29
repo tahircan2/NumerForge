@@ -194,15 +194,7 @@ public class VictoryScreenUI : MonoBehaviour
             "🔄  Rematch", new Color(0.15f, 0.45f, 0.15f), () =>
             {
                 panel.SetActive(false);
-                string currentSceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-                if (!string.IsNullOrEmpty(currentSceneName))
-                {
-                    UnityEngine.SceneManagement.SceneManager.LoadScene(currentSceneName);
-                }
-                else
-                {
-                    UnityEngine.SceneManagement.SceneManager.LoadScene(0);
-                }
+                RTSNetworkManager.Instance?.ReturnToLobby();
             });
 
         // Quit button
