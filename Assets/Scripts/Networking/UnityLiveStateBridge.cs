@@ -63,8 +63,6 @@ public class UnityLiveStateBridge : MonoBehaviour
         StartBridgeServer();
     }
 
-    private static readonly System.Collections.Concurrent.ConcurrentQueue<ActionRequestPayload> pendingActionRequests = new System.Collections.Concurrent.ConcurrentQueue<ActionRequestPayload>();
-
     private struct LobbyActionRequest
     {
         public string action; // "JOIN" or "READY"
@@ -131,66 +129,6 @@ public class UnityLiveStateBridge : MonoBehaviour
             }
         }
 
-        while (pendingActionRequests.TryDequeue(out var req))
-        {
-            if (req == null) continue;
-            if (req.action_type == "MOVE")
-            {
-                NetworkedActionRequest.Instance?.ExecuteHostMoveValidation(req.player_id, req.unit_id, new Vector3(req.target_x, req.target_y, req.target_z));
-            }
-            else if (req.action_type == "STOP" || req.action_type == "HOLD_GROUND")
-            {
-                NetworkedActionRequest.Instance?.ExecuteHostStopValidation(req.player_id, req.unit_id, req.action_type == "HOLD_GROUND" ? req.op_param != 0 : (bool?)null);
-            }
-            else if (req.action_type == "SURRENDER")
-            {
-                // The only remote peer is the client; the body's player_id is not trusted to pick the loser.
-                if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame)
-                    GameVictoryManager.Instance?.Surrender(RTSNetworkManager.Instance.clientPlayerId);
-            }
-            else if (req.action_type == "ATTACK_UNIT")
-            {
-                NetworkedActionRequest.Instance?.ExecuteHostAttackUnitValidation(req.player_id, req.unit_id, req.target_id);
-            }
-            else if (req.action_type == "ATTACK_BUILDING")
-            {
-                NetworkedActionRequest.Instance?.ExecuteHostAttackBuildingValidation(req.player_id, req.unit_id, req.target_id);
-            }
-            else if (req.action_type == "GATHER")
-            {
-                NetworkedActionRequest.Instance?.ExecuteHostGatherValidation(req.player_id, req.unit_id, req.target_id);
-            }
-            else if (req.action_type == "DROP_OFF")
-            {
-                NetworkedActionRequest.Instance?.ExecuteHostDropOffValidation(req.player_id, req.unit_id);
-            }
-            else if (req.action_type == "HARVEST_OBELISK")
-            {
-                NetworkedActionRequest.Instance?.ExecuteHostHarvestObeliskValidation(req.player_id, req.unit_id, req.target_id);
-            }
-            else if (req.action_type == "TRAIN")
-            {
-                if (Enum.TryParse<BuildingType>(req.building_type, out var bType))
-                {
-                    NetworkedActionRequest.Instance?.ExecuteHostTrainValidation(req.player_id, bType);
-                }
-            }
-            else if (req.action_type == "BUILD")
-            {
-                if (Enum.TryParse<BuildingType>(req.building_type, out var bType))
-                {
-                    NetworkedActionRequest.Instance?.ExecuteHostBuildValidation(req.player_id, req.unit_id, bType, new Vector3(req.target_x, req.target_y, req.target_z));
-                }
-            }
-            else if (req.action_type == "RESEARCH")
-            {
-                NetworkedActionRequest.Instance?.ExecuteHostResearchValidation(req.player_id, req.target_id);
-            }
-            else if (req.action_type == "CAST_OPERATION")
-            {
-                NetworkedActionRequest.Instance?.ExecuteHostOperationValidation(req.player_id, req.target_id, req.unit_id, req.op_param);
-            }
-        }
     }
 
     private void LateUpdate()
@@ -347,7 +285,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             // Security boundary: the only remote peer is the client (Player2). A LAN caller can never
             // claim Player1 (host view/actions); loopback callers are the host machine (MCP, same-PC test).
             bool remote = request.RemoteEndPoint == null || !IPAddress.IsLoopback(request.RemoteEndPoint.Address);
-            // MCP tools send player=1|2; action/lobby callers send player_id=PlayerN.
+            // MCP tools send player=1|2; lobby callers send player_id=PlayerN.
             string playerId = remote ? "Player2"
                 : request.QueryString["player_id"] ?? (request.QueryString["player"] == "2" ? "Player2" : "Player1");
             bool isP2 = playerId.Equals("Player2", StringComparison.OrdinalIgnoreCase);
@@ -388,32 +326,6 @@ public class UnityLiveStateBridge : MonoBehaviour
                     bool mStart = cachedMatchStarted || (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame);
                     string cdown = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.countdownTimer.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : countdownStr;
                     responseJson = $"{{\"host_connected\":{(hConn ? "true" : "false")},\"client_connected\":{(cConn ? "true" : "false")},\"host_ready\":{(hReady ? "true" : "false")},\"client_ready\":{(cReady ? "true" : "false")},\"match_started\":{(mStart ? "true" : "false")},\"countdown\":{cdown},\"map_preset\":\"{LobbyNetworkUI.SelectedPresetId}\",\"seed\":{LobbyNetworkUI.SelectedSeed}}}";
-                    break;
-
-                case "/action_request":
-                    if (request.HttpMethod == "POST")
-                    {
-                        using (var reader = new StreamReader(request.InputStream, request.ContentEncoding))
-                        {
-                            string jsonPayload = reader.ReadToEnd();
-                            var payload = JsonUtility.FromJson<ActionRequestPayload>(jsonPayload);
-                            if (payload != null)
-                            {
-                                if (remote) payload.player_id = playerId;
-                                pendingActionRequests.Enqueue(payload);
-                                responseJson = "{\"status\":\"queued\"}";
-                                Debug.Log($"[UnityLiveStateBridge] 📨 Queued HTTP Action: {payload.action_type} for {payload.player_id} / unit: {payload.unit_id}");
-                            }
-                            else
-                            {
-                                responseJson = "{\"status\":\"error\",\"message\":\"invalid json payload\"}";
-                            }
-                        }
-                    }
-                    else
-                    {
-                        responseJson = "{\"status\":\"error\",\"message\":\"use POST for /action_request\"}";
-                    }
                     break;
 
                 case "/snapshot":
