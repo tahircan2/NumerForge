@@ -768,12 +768,6 @@ public class Phase2DemoSceneSetup : MonoBehaviour
 
         Barracks bk2 = bk2Obj.AddComponent<Barracks>();
         bk2.teamId = "Player2";
-
-        // Register TownCenters with victory manager
-        if (GameVictoryManager.Instance != null)
-        {
-            GameVictoryManager.Instance.RegisterTownCenters(tc1, tc2);
-        }
     }
 
     private Material GetColoredMaterial(Color col)
