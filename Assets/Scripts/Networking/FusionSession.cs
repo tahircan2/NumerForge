@@ -83,7 +83,8 @@ public class FusionSession : MonoBehaviour
             if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame) return;
             ActionPlanData plan = JsonUtility.FromJson<ActionPlanData>(Encoding.UTF8.GetString(data));
             plan?.Normalize();
-            AiCommanderPanel.ExecutePlanOnHost(plan, TeamOf(runner, sender));
+            bool ok = AiCommanderPanel.ExecutePlanOnHost(plan, TeamOf(runner, sender), out string reason);
+            FusionCommands.Rpc_Result(runner, sender, "plan " + plan?.plan_id, ok, reason);
             return;
         }
         if (key != SnapshotKey) return;
@@ -113,11 +114,18 @@ public class FusionSession : MonoBehaviour
 
 public class FusionCommands : SimulationBehaviour
 {
+    private static int nextRequestId;
+    // Host side: highest request id executed per connection; RPCs are reliable and ordered, so anything else is a replay.
+    private static readonly Dictionary<PlayerRef, int> lastRequestId = new Dictionary<PlayerRef, int>();
+
+    public static void ForgetPeer(PlayerRef p) => lastRequestId.Remove(p);
+
     public static bool TrySend(ActionRequestPayload payload)
     {
         NetworkRunner runner = FusionSession.Instance != null ? FusionSession.Instance.Runner : null;
         if (runner == null || !runner.IsRunning || runner.IsServer) return false;
         payload.player_id = null;
+        payload.request_id = ++nextRequestId;
         Rpc_Command(runner, JsonUtility.ToJson(payload));
         return true;
     }
@@ -130,8 +138,34 @@ public class FusionCommands : SimulationBehaviour
         ActionRequestPayload req = JsonUtility.FromJson<ActionRequestPayload>(json);
         if (req == null) return;
         string team = FusionSession.TeamOf(runner, info.Source);
+        string id = $"{req.action_type} #{req.request_id}";
+        if (lastRequestId.TryGetValue(info.Source, out int last) && req.request_id <= last)
+        {
+            Debug.LogWarning($"[FusionCommands] {id} from {team} rejected: replayed request id (last {last}).");
+            Rpc_Result(runner, info.Source, id, false, "replayed request");
+            return;
+        }
+        lastRequestId[info.Source] = req.request_id;
         bool ok = NetworkedActionRequest.Instance != null && NetworkedActionRequest.Instance.ExecuteOnHost(req, team);
-        Debug.Log($"[FusionCommands] {req.action_type} from {info.Source} = {team} unit '{req.unit_id}': {(ok ? "PASS" : "REJECT")}");
+        Debug.Log($"[FusionCommands] {id} from {info.Source} = {team} unit '{req.unit_id}': {(ok ? "PASS" : "REJECT")}");
+        Rpc_Result(runner, info.Source, id, ok, ok ? "" : "rejected by host");
+    }
+
+    // The host's answer to one command or plan, sent only to the peer that asked.
+    public static void Rpc_Result(NetworkRunner runner, PlayerRef target, string id, bool ok, string message)
+    {
+        if (message != null && message.Length > 200) message = message.Substring(0, 200);
+        Rpc_ResultTo(runner, target, id, ok, message ?? "");
+    }
+
+    [Rpc]
+    private static void Rpc_ResultTo(NetworkRunner runner, [RpcTarget] PlayerRef target, string id, NetworkBool ok, string message)
+    {
+        if (runner.IsServer) return;
+        Debug.Log($"[FusionCommands] Host result {id}: {(ok ? "PASS" : "REJECT")} {message}");
+        bool plan = id.StartsWith("plan ");
+        if (AoEHUDManager.Instance != null && (plan || !ok))
+            AoEHUDManager.Instance.ShowStatusMessage(ok ? $"✅ AI plan accepted: {message}" : $"❌ Host rejected {id}: {message}");
     }
 
     [Rpc]
@@ -155,6 +189,7 @@ public class FusionPlayerLog : SimulationBehaviour, IPlayerJoined, IPlayerLeft
         string team = FusionSession.TeamOf(Runner, player);
         Debug.Log($"[FusionSession] OnPlayerLeft {player} = {team} (players: {Count()})");
         if (Runner.IsServer && FusionSession.Instance != null) FusionSession.Instance.SnapshotAcked(player);
+        if (Runner.IsServer) FusionCommands.ForgetPeer(player);
         if (Runner.IsServer && player != Runner.LocalPlayer) RTSNetworkManager.Instance?.RegisterPlayerLeave(team);
     }
 

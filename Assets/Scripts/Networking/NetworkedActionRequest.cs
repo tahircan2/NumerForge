@@ -515,4 +515,5 @@ public class ActionRequestPayload
     public float target_z;
     public string building_type;
     public int op_param;
+    public int request_id;
 }

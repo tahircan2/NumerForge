@@ -534,7 +534,7 @@ public class AiCommanderPanel : MonoBehaviour
         ActionPlanData planToExecute = _pendingPlan;
         _pendingPlan = null; // Clear immediately to block duplicate approvals!
 
-        // A client's plan is validated and executed by the host only; its result comes back in the snapshot.
+        // A client's plan is validated and executed by the host only; the host answers with FusionCommands.Rpc_Result.
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
         {
             bool sent = FusionSession.Instance != null && FusionSession.Instance.SendPlan(JsonUtility.ToJson(planToExecute));
@@ -544,7 +544,7 @@ public class AiCommanderPanel : MonoBehaviour
             return;
         }
 
-        bool executed = ExecutePlanOnHost(planToExecute, _currentPlayerId);
+        bool executed = ExecutePlanOnHost(planToExecute, _currentPlayerId, out _);
         LogDecision(executed ? "APPROVE" : "REJECT_VALIDATION_FAILED", planToExecute, executed);
         if (executed) OnPlanApproved?.Invoke(planToExecute);
         HidePanel();
@@ -552,8 +552,9 @@ public class AiCommanderPanel : MonoBehaviour
 
     // Host/offline only. `team` comes from the session or the sending connection, never from the plan.
     // Section 64.2: validate every action against current host state, then execute all or nothing.
-    public static bool ExecutePlanOnHost(ActionPlanData plan, string team)
+    public static bool ExecutePlanOnHost(ActionPlanData plan, string team, out string reason)
     {
+        reason = "invalid plan";
         if (plan == null) return false;
         var (allValid, results) = GameActionValidator.ValidatePlan(plan.actions, null, team);
         if (!allValid)
@@ -562,6 +563,7 @@ public class AiCommanderPanel : MonoBehaviour
             foreach (var r in results)
                 if (!r.IsValid) failures += $"[{r.RejectionCode}: {r.Message}] ";
             Debug.LogWarning($"[AiCommander FAIL] {team} plan '{plan.plan_id}' rejected atomically: {failures}");
+            reason = failures;
             return false;
         }
 
@@ -569,11 +571,13 @@ public class AiCommanderPanel : MonoBehaviour
         if (!GameActionValidator.TryRegisterPlanExecution(plan.plan_id, matchId, team))
         {
             Debug.LogWarning($"[AiCommander FAIL] {team} plan '{plan.plan_id}' rejected: missing or already executed plan_id.");
+            reason = "missing or already executed plan_id";
             return false;
         }
 
         Debug.Log($"[AiCommander PASS] {team} plan '{plan.plan_id}' validated, executing: {plan.summary}");
         ExecutePlanActionsAuthoritative(plan, team);
+        reason = plan.summary;
         return true;
     }
 
