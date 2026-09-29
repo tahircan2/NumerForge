@@ -371,8 +371,8 @@ public class ClientNetworkSync : MonoBehaviour
                 }
             }
 
-            // 4. Sync Units (Prioritize all_units for 100% authoritative multiplayer replication)
-            if (snap.all_units != null && snap.all_units.Count > 0)
+            // 4. Sync Units. An empty list is authoritative too: every stale client unit must go.
+            if (snap.all_units != null)
             {
                 HashSet<string> activeHostUnitIds = new HashSet<string>();
                 foreach (var uDto in snap.all_units)
@@ -405,23 +405,6 @@ public class ClientNetworkSync : MonoBehaviour
                         if (cu.teamId != localTeam) { Destroy(cu.gameObject); continue; }
                         Debug.Log($"[ClientNetworkSync] 💀 Own unit '{uid}' missing from host snapshot - destroying on client.");
                         cu.TakeDamage(99999);
-                    }
-                }
-            }
-            else
-            {
-                if (snap.own_army != null)
-                {
-                    foreach (var uDto in snap.own_army)
-                    {
-                        SyncUnitState(uDto.unit_id, uDto.unit_type, uDto.hp, uDto.max_hp, new Vector3(uDto.pos_x, uDto.pos_y, uDto.pos_z), uDto.rot_y, uDto.state, "Player2");
-                    }
-                }
-                if (snap.visible_enemies != null)
-                {
-                    foreach (var eDto in snap.visible_enemies)
-                    {
-                        SyncUnitState(eDto.unit_id, eDto.unit_type, eDto.hp, eDto.max_hp, new Vector3(eDto.pos_x, eDto.pos_y, eDto.pos_z), 0f, "Idle", "Player1");
                     }
                 }
             }
