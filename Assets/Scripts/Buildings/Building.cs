@@ -39,9 +39,13 @@ public class Building : MonoBehaviour
     protected float buildTimer;
     protected bool isTraining;
 
+    // Network client: the host's queue length (>= 0 once synced). Display only; the client never trains locally.
+    [NonSerialized] public int HostQueueCount = -1;
+
     public bool IsDestroyed => currentHealth <= 0;
-    public bool IsTraining => isTraining;
-    public int QueueCount => buildQueue != null ? buildQueue.Count : 0;
+    public bool IsTraining => HostQueueCount >= 0 ? HostQueueCount > 0 : isTraining;
+    public int QueueCount => HostQueueCount >= 0 ? HostQueueCount : (buildQueue != null ? buildQueue.Count : 0);
+    public float ConstructionProgress => Mathf.Clamp01(ConstructionWork / Mathf.Max(0.01f, GameData.GetBuilding(buildingType).buildTime / GameData.DevProductionSpeed));
     public event Action<Building> OnBuildingDestroyed;
 
     // Stats are applied in Awake so a building is never "destroyed" (HP 0) between AddComponent and Start.

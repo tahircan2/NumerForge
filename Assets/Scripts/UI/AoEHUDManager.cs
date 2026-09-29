@@ -613,6 +613,8 @@ public class AoEHUDManager : MonoBehaviour
 
         if (b.teamId != LocalTeam)
             SetStatus("Hostile stronghold (View Only)");
+        else if (b.IsUnderConstruction)
+            SetStatus($"🏗️ Under construction {b.ConstructionProgress * 100f:F0}%");
         else if (b is Academy acad && acad.CurrentResearch != null)
             SetStatus($"🔬 Researching {acad.CurrentResearch.name} {acad.ResearchProgress * 100f:F0}% ({acad.ResearchQueueCount} in queue)");
         else if (b.IsTraining)

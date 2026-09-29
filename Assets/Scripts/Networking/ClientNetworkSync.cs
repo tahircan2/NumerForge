@@ -381,7 +381,7 @@ public class ClientNetworkSync : MonoBehaviour
                     string team = !string.IsNullOrEmpty(uDto.team_id)
                         ? uDto.team_id
                         : (uDto.unit_id.StartsWith("Player1") ? "Player1" : (uDto.unit_id.StartsWith("Player2") ? "Player2" : "Unknown"));
-                    SyncUnitState(uDto.unit_id, uDto.unit_type, uDto.hp, uDto.max_hp, new Vector3(uDto.pos_x, uDto.pos_y, uDto.pos_z), uDto.rot_y, uDto.state, team);
+                    SyncUnitState(uDto, new Vector3(uDto.pos_x, uDto.pos_y, uDto.pos_z), team);
                 }
 
                 // Clean up units that died on Host and are no longer in activeHostUnitIds
@@ -461,6 +461,14 @@ public class ClientNetworkSync : MonoBehaviour
                             found.currentHealth = bDto.hp;
                             found.maxHealth = bDto.max_hp;
                             found.IsUnderConstruction = bDto.is_under_construction;
+                            found.ConstructionWork = bDto.construction_progress * GameData.GetBuilding(found.buildingType).buildTime / GameData.DevProductionSpeed;
+                            found.HostQueueCount = bDto.queue_count;
+                            if (found is Academy academy)
+                            {
+                                academy.HostResearchQueueCount = bDto.research_queue_count;
+                                academy.HostResearch = string.IsNullOrEmpty(bDto.research) ? null : GameData.FindTechnology(bDto.research);
+                                academy.HostResearchProgress = bDto.research_progress;
+                            }
                         }
                     }
                     else if (!bDto.is_destroyed && bDto.hp > 0 && bDto.pos_x != 0)
@@ -503,8 +511,11 @@ public class ClientNetworkSync : MonoBehaviour
         }
     }
 
-    private void SyncUnitState(string unitId, string unitTypeStr, int hp, int maxHp, Vector3 hostPos, float rotY, string stateStr, string teamId)
+    private void SyncUnitState(UnityLiveStateBridge.LiveUnitDto dto, Vector3 hostPos, string teamId)
     {
+        string unitId = dto.unit_id, stateStr = dto.state;
+        int hp = dto.hp;
+        float rotY = dto.rot_y;
         Unit[] units = FindObjectsByType<Unit>();
         Unit targetUnit = null;
         foreach (var u in units)
@@ -528,7 +539,10 @@ public class ClientNetworkSync : MonoBehaviour
                 return;
             }
             targetUnit.currentHealth = hp;
-            targetUnit.maxHealth = maxHp;
+            targetUnit.maxHealth = dto.max_hp;
+            // Host sends an unrevealed enemy's Value as 0; the HUD shows it only when revealed.
+            targetUnit.unitValue = dto.value;
+            targetUnit.isValueRevealed = dto.value_revealed;
 
             string key = !string.IsNullOrEmpty(targetUnit.unitId) ? targetUnit.unitId : targetUnit.name;
             float dist = Vector3.Distance(targetUnit.transform.position, hostPos);
@@ -547,7 +561,7 @@ public class ClientNetworkSync : MonoBehaviour
         else if (hp > 0 && hostPos != Vector3.zero)
         {
             // Spawn unit on client if it was trained on host
-            SpawnClientReplicatedUnit(unitId, unitTypeStr, hostPos, rotY, stateStr, teamId); // HP arrives with the next snapshot
+            SpawnClientReplicatedUnit(unitId, dto.unit_type, hostPos, rotY, stateStr, teamId); // HP arrives with the next snapshot
         }
     }
 

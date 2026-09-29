@@ -589,6 +589,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                 hp = u.currentHealth,
                 max_hp = u.maxHealth,
                 value = enemy && !u.isValueRevealed ? 0 : u.unitValue,
+                value_revealed = u.isValueRevealed,
                 grid_x = 0,
                 grid_y = 0,
                 pos_x = u.transform.position.x,
@@ -657,11 +658,22 @@ public class UnityLiveStateBridge : MonoBehaviour
                 max_hp = b.maxHealth,
                 is_destroyed = b.IsDestroyed,
                 is_under_construction = b.IsUnderConstruction,
+                construction_progress = b.IsUnderConstruction ? b.ConstructionProgress : 0f,
                 pos_x = b.transform.position.x,
                 pos_y = b.transform.position.y,
                 pos_z = b.transform.position.z
             };
-            if (b.teamId != team)
+            if (b.teamId == team)
+            {
+                dto.queue_count = b.QueueCount;
+                if (b is Academy a)
+                {
+                    dto.research_queue_count = a.ResearchQueueCount;
+                    dto.research = a.CurrentResearch?.key ?? "";
+                    dto.research_progress = a.ResearchProgress;
+                }
+            }
+            else
             {
                 if (!VisibilityService.IsEnemyVisible(team, b.transform.position)) continue;
                 if (b.IsDestroyed) seen.Remove(b.buildingId);
@@ -787,6 +799,11 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int max_hp;
         public bool is_destroyed;
         public bool is_under_construction;
+        public float construction_progress;   // 0..1 while under construction
+        public int queue_count;               // own buildings only
+        public string research;               // own Academy: current tech key, else empty
+        public float research_progress;
+        public int research_queue_count;
         public float pos_x;
         public float pos_y;
         public float pos_z;
@@ -843,6 +860,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int hp;
         public int max_hp;
         public int value;
+        public bool value_revealed;
         public int grid_x;
         public int grid_y;
         public float pos_x;
