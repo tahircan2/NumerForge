@@ -77,8 +77,15 @@ public class MapLifecycleManager : MonoBehaviour
             return false;
         }
 
-        ActiveContext = genResult.context;
         TransitionTo(MapLifecycleState.HostReady);
+        ApplyMap(genResult.context);
+        return true;
+    }
+
+    // A context generated elsewhere (the client's regeneration from the host config) goes live here too.
+    public void ApplyMap(MapRuntimeContext context)
+    {
+        ActiveContext = context;
 
         // Subsystem Initialization (Section 106)
         InitializeSubsystems(ActiveContext);
@@ -87,7 +94,6 @@ public class MapLifecycleManager : MonoBehaviour
         TransitionTo(MapLifecycleState.Running);
 
         OnMapReady?.Invoke(ActiveContext);
-        return true;
     }
 
     private void InitializeSubsystems(MapRuntimeContext context)

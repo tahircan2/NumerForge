@@ -53,6 +53,8 @@ public class RTSNetworkManager : MonoBehaviour
     public bool IsHostAuthority => isHost;
 
     private float matchStartTime;
+    // Host: hash of the map sent to the client; the match starts only on a matching ack.
+    private string pendingMapHash;
 
     // Offline scenes have no lobby, so the match runs from scene load.
     public static float MatchElapsed
@@ -136,13 +138,13 @@ public class RTSNetworkManager : MonoBehaviour
     private void Update()
     {
         // Host manages match countdown when both players are ready
-        if (isHost && lobbyState == NetworkLobbyState.StartingCountdown)
+        if (isHost && lobbyState == NetworkLobbyState.StartingCountdown && pendingMapHash == null)
         {
             countdownTimer -= Time.deltaTime;
             if (countdownTimer <= 0f)
             {
                 countdownTimer = 0f;
-                StartMatch();
+                BeginMapHandshake();
             }
         }
     }
@@ -212,7 +214,7 @@ public class RTSNetworkManager : MonoBehaviour
         if (isHost)
         {
             Debug.Log("[RTSNetworkManager] 🎮 Host manually started in solo test mode.");
-            StartMatch();
+            if (PrepareHostMap(out _)) StartMatch();
         }
     }
 
@@ -232,9 +234,63 @@ public class RTSNetworkManager : MonoBehaviour
         {
             lobbyState = isClientConnected ? NetworkLobbyState.LobbyReady : NetworkLobbyState.LobbyWaiting;
             countdownTimer = 3f;
+            pendingMapHash = null;
             Debug.Log("[RTSNetworkManager] ⚠️ Ready cancelled by one of the players.");
             OnLobbyStateChanged?.Invoke();
         }
+    }
+
+    private bool PrepareHostMap(out MatchMapConfig config)
+    {
+        config = null;
+        var lifecycle = MapLifecycleManager.Instance;
+        if (lifecycle == null || !lifecycle.InitializeMap(LobbyNetworkUI.BuildMatchConfig())) return false;
+        config = lifecycle.ActiveContext.Config;
+        return true;
+    }
+
+    // The host sends its generated config (final seed after retries + mapHash); the client regenerates and acks.
+    private void BeginMapHandshake()
+    {
+        if (!PrepareHostMap(out MatchMapConfig config))
+        {
+            AbortToLobby("host map generation failed");
+            return;
+        }
+        pendingMapHash = config.mapHash;
+        if (FusionSession.Instance == null || !FusionSession.Instance.SendMapConfig(JsonUtility.ToJson(config)))
+        {
+            AbortToLobby("no Fusion session to send the map");
+            return;
+        }
+        Debug.Log($"[RTSNetworkManager] Map sent to client (seed {config.seed}, hash {config.mapHash.Substring(0, 8)}...), waiting for ack.");
+    }
+
+    public void OnClientMapAck(MapReadyAckPayload ack)
+    {
+        if (!isHost || pendingMapHash == null || lobbyState != NetworkLobbyState.StartingCountdown) return;
+        string hostHash = pendingMapHash;
+        pendingMapHash = null;
+        if (MapNetworkHandshake.VerifyClientAck(ack, hostHash, out string reason))
+        {
+            Debug.Log($"[RTSNetworkManager] Client map verified ({hostHash.Substring(0, 8)}...).");
+            StartMatch();
+        }
+        else
+        {
+            AbortToLobby(reason);
+        }
+    }
+
+    private void AbortToLobby(string reason)
+    {
+        Debug.LogError($"[RTSNetworkManager] Match start aborted: {reason}");
+        pendingMapHash = null;
+        isHostReady = false;
+        isClientReady = false;
+        countdownTimer = 3f;
+        lobbyState = isClientConnected ? NetworkLobbyState.LobbyReady : NetworkLobbyState.LobbyWaiting;
+        OnLobbyStateChanged?.Invoke();
     }
 
     public void StartMatch()
@@ -392,6 +448,7 @@ public class RTSNetworkManager : MonoBehaviour
             {
                 isClientConnected = false;
                 isClientReady = false;
+                CheckBothReady();
                 OnLobbyStateChanged?.Invoke();
             }
             OnPlayerLeft?.Invoke(playerId);
