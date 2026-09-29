@@ -149,7 +149,7 @@ public static class MapFairnessValidator
             bridgeParityPct = (bridgeDiff / Mathf.Max(p0AStarBridge, 1.0f)) * 100f;
         }
 
-        float maxObservedParity = Mathf.Max(goldParityPct, Mathf.Max(woodParityPct, bridgeParityPct));
+        float maxObservedParity = Mathf.Max(Mathf.Max(goldParityPct, woodParityPct), Mathf.Max(bridgeParityPct, centerParityPct));
 
         if (maxObservedParity > MaxAllowedParityDiffPercent)
         {
@@ -311,8 +311,13 @@ public static class MapFairnessValidator
         if (economy.obelisk == null || !CoordinateUtility.IsInBounds(economy.obelisk.tile, context.Width, context.Height))
             return MapValidationResult.HardFail("OBELISK_MISSING_OR_OUT_OF_BOUNDS");
 
-        if (topology.waterMask[economy.obelisk.tile.x, economy.obelisk.tile.y] &&
-            !topology.bridgeMask[economy.obelisk.tile.x, economy.obelisk.tile.y])
+        // In the river is fine only right beside a bridge deck (Section 19: next to the CenterBridge).
+        Vector2Int t = economy.obelisk.tile;
+        if (topology.bridgeMask[t.x, t.y])
+            return MapValidationResult.HardFail("OBELISK_BLOCKS_BRIDGE");
+        if (topology.waterMask[t.x, t.y] &&
+            !(topology.IsWalkable(t.x + 1, t.y) || topology.IsWalkable(t.x - 1, t.y) ||
+              topology.IsWalkable(t.x, t.y + 1) || topology.IsWalkable(t.x, t.y - 1)))
             return MapValidationResult.HardFail("OBELISK_ON_WATER_WITHOUT_BRIDGE");
 
         return MapValidationResult.Pass(1f, 0f, 0f, 0f);

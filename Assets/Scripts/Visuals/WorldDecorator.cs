@@ -65,31 +65,17 @@ public class WorldDecorator : MonoBehaviour
         Instance = this;
     }
 
-    private void Start()
-    {
-        DecorateGround();
-        DecorateAllEntities();
-    }
-
     // ─── PUBLIC API ───────────────────────────────
 
-    public void DecorateAllEntities()
+    /// <summary>
+    /// Ground scatter and base props for one generated map. Called once per map by MapLifecycleManager after the
+    /// grid bakes. Entities are decorated by their own factories (Building.Create, Unit.Create, MapVisualBuilder).
+    /// Everything is sized from the context; the terrain splatmap belongs to MapVisualBuilder.
+    /// </summary>
+    public void DecorateGround(MapRuntimeContext context)
     {
-        foreach (var b in FindObjectsByType<Building>())
-            DecorateBuilding(b);
+        if (context == null) return;
 
-        foreach (var u in FindObjectsByType<Unit>())
-            DecorateUnit(u);
-
-        foreach (var r in FindObjectsByType<ResourceNode>())
-            DecorateResourceNode(r);
-    }
-
-    public void DecorateGround()
-    {
-        Material grassMat = Resources.Load<Material>("Art/Materials/M_Terrain_Grass");
-
-        // Gather landmarks in active scene
         var tcs = new List<Vector3>();
         foreach (var tc in FindObjectsByType<TownCenter>())
             tcs.Add(tc.transform.position);
@@ -99,84 +85,15 @@ public class WorldDecorator : MonoBehaviour
             bks.Add(b.transform.position);
 
         var res = new List<Vector3>();
-        foreach (var r in FindObjectsByType<ResourceNode>())
-            res.Add(r.transform.position);
+        foreach (var r in FogOfWarManager.RegisteredResources)
+            if (r != null) res.Add(r.transform.position);
 
-        GameObject ground = GameObject.Find("GroundArena");
-        GameObject mapVisuals = GameObject.Find("MapVisuals");
-
-        float mapSize = (mapVisuals != null) ? 112f : 40f;
-        int mapDim = Mathf.RoundToInt(mapSize);
-
-        // Gather bridge anchor points for splatmap and exclusion
-        var bridgeSouth = new List<Vector3>();
-        var bridgeNorth = new List<Vector3>();
         var bridgeMids = new List<Vector3>();
-        var bridges = GameObject.Find("Bridges");
-        if (bridges != null)
-        {
-            foreach (Transform b in bridges.transform)
-            {
-                bridgeMids.Add(b.position);
-                bridgeSouth.Add(b.position + new Vector3(0, 0, -4.5f));
-                bridgeNorth.Add(b.position + new Vector3(0, 0, 4.5f));
-            }
-        }
-        else
-        {
-            // Fallback default bridge positions on 112m map
-            bridgeMids.Add(new Vector3(-27.5f, 0, -2.5f));
-            bridgeMids.Add(new Vector3(0f, 0, 0f));
-            bridgeMids.Add(new Vector3(27.5f, 0, -2.5f));
-        }
+        if (context.Topology?.bridges != null)
+            foreach (var br in context.Topology.bridges)
+                bridgeMids.Add(CoordinateUtility.GridToWorld((br.bankSouth + br.bankNorth) / 2, context.Width, context.Height, context.CellSize));
 
-        var riverPoints = new List<Vector3>();
-        var riverVisual = GameObject.Find("RiverWaterVisual");
-        if (riverVisual != null)
-        {
-            var mf = riverVisual.GetComponent<MeshFilter>();
-            if (mf != null && mf.sharedMesh != null)
-            {
-                foreach (var v in mf.sharedMesh.vertices)
-                {
-                    riverPoints.Add(v);
-                }
-            }
-        }
-
-        if (grassMat != null)
-        {
-            Texture2D splatMap = TerrainPathGenerator.GenerateSplatMap(mapDim, mapDim, 1f, tcs, bks, res, bridgeSouth, bridgeNorth, riverPoints, 1024);
-
-            Material runtimeTerrainMat = new Material(grassMat);
-            runtimeTerrainMat.name = "M_Terrain_Grass_Runtime";
-            runtimeTerrainMat.SetTexture("_SplatTex", splatMap);
-            runtimeTerrainMat.SetFloat("_MapSize", mapSize);
-            runtimeTerrainMat.SetFloat("_GrassTiling", 0.20f);
-            runtimeTerrainMat.SetFloat("_DirtTiling", 0.20f);
-
-            if (ground != null)
-            {
-                Renderer r = ground.GetComponent<Renderer>();
-                if (r != null) r.material = runtimeTerrainMat;
-            }
-
-            if (mapVisuals != null)
-            {
-                Transform chunksRoot = mapVisuals.transform.Find("TerrainChunks") ?? mapVisuals.transform;
-                foreach (Transform child in chunksRoot)
-                {
-                    if (child.name.StartsWith("Chunk_"))
-                    {
-                        Renderer cr = child.GetComponent<Renderer>();
-                        if (cr != null) cr.sharedMaterial = runtimeTerrainMat;
-                    }
-                }
-            }
-        }
-
-        // Execute whole-map spatial scattering
-        DecorateWholeMapScatter(mapSize, tcs, bks, res, bridgeMids);
+        DecorateWholeMapScatter(context.Width * context.CellSize, context.Height * context.CellSize, tcs, bks, res, bridgeMids);
         DecorateEncampments(tcs, bks);
     }
 
@@ -236,7 +153,7 @@ public class WorldDecorator : MonoBehaviour
         }
     }
 
-    private void DecorateWholeMapScatter(float mapSize, List<Vector3> tcs, List<Vector3> bks, List<Vector3> res, List<Vector3> bridges)
+    private void DecorateWholeMapScatter(float mapWidth, float mapHeight, List<Vector3> tcs, List<Vector3> bks, List<Vector3> res, List<Vector3> bridges)
     {
         // Clean up any previous decoration roots
         string[] oldRoots = new string[] { "MapDecorations", "GrassTuftsRoot", "FlowersAndBushesRoot", "RoadsidePebblesRoot" };
@@ -285,8 +202,9 @@ public class WorldDecorator : MonoBehaviour
         var pebbleGrid = new SpatialScatterGrid(1.5f);
         var riverbankGrid = new SpatialScatterGrid(1.5f);
 
-        float halfMap = mapSize * 0.46f;
-        bool isFullMap = mapSize > 60f;
+        float halfX = mapWidth * 0.46f;
+        float halfZ = mapHeight * 0.46f;
+        float areaScale = mapWidth * mapHeight / (112f * 112f); // counts were tuned on the 112×112 Small preset
 
         // Helper: Check landmark exclusion
         System.Func<Vector2, float, bool> isExcluded = (pos, extraBuffer) =>
@@ -320,7 +238,7 @@ public class WorldDecorator : MonoBehaviour
             // Source of Truth AGENTS.md Bolum 90) instead of assuming the river runs straight
             // along Z=0 or using only the underwater-floor width. Excluding just the narrower
             // pathfinding channel let grass spawn inside the visually-wet shoreline overlap zone.
-            if (isFullMap && MapVisualBuilder.TryGetRiverCenterlineWorldZ(pos.x, out float riverZ))
+            if (MapVisualBuilder.TryGetRiverCenterlineWorldZ(pos.x, out float riverZ))
             {
                 if (Mathf.Abs(pos.y - riverZ) < MapVisualBuilder.GetRiverWaterVisualHalfWidthWorld() + 0.4f)
                 {
@@ -347,9 +265,9 @@ public class WorldDecorator : MonoBehaviour
         // ── 1. DENSE 3D GRASS SCATTER ACROSS ENTIRE MAP ────────────────────────
         if (grassPrefabs.Count > 0)
         {
-            float step = isFullMap ? 3.0f : 2.5f;
-            int xSteps = Mathf.RoundToInt((halfMap * 2f) / step);
-            int zSteps = Mathf.RoundToInt((halfMap * 2f) / step);
+            const float step = 3.0f;
+            int xSteps = Mathf.RoundToInt((halfX * 2f) / step);
+            int zSteps = Mathf.RoundToInt((halfZ * 2f) / step);
             int grassSpawned = 0;
 
             for (int ix = 0; ix < xSteps; ix++)
@@ -357,8 +275,8 @@ public class WorldDecorator : MonoBehaviour
                 for (int iz = 0; iz < zSteps; iz++)
                 {
                     // Stratified jitter within cell
-                    float jx = (ix + Random.Range(0.15f, 0.85f)) * step - halfMap;
-                    float jz = (iz + Random.Range(0.15f, 0.85f)) * step - halfMap;
+                    float jx = (ix + Random.Range(0.15f, 0.85f)) * step - halfX;
+                    float jz = (iz + Random.Range(0.15f, 0.85f)) * step - halfZ;
                     Vector2 pos2D = new Vector2(jx, jz);
 
                     if (isExcluded(pos2D, 0.2f)) continue;
@@ -379,12 +297,12 @@ public class WorldDecorator : MonoBehaviour
         }
 
         // ── 2. WILDFLOWERS IN MEADOW CLEARINGS ─────────────────────────────────
-        int flowerTarget = isFullMap ? 120 : 40;
+        int flowerTarget = Mathf.RoundToInt(120 * areaScale);
         int flowerSpawned = 0;
         for (int i = 0; i < flowerTarget * 4 && flowerSpawned < flowerTarget; i++)
         {
-            float rx = Random.Range(-halfMap * 0.92f, halfMap * 0.92f);
-            float rz = Random.Range(-halfMap * 0.92f, halfMap * 0.92f);
+            float rx = Random.Range(-halfX * 0.92f, halfX * 0.92f);
+            float rz = Random.Range(-halfZ * 0.92f, halfZ * 0.92f);
             Vector2 pos2D = new Vector2(rx, rz);
 
             if (isExcluded(pos2D, 0.5f)) continue;
@@ -405,12 +323,12 @@ public class WorldDecorator : MonoBehaviour
         }
 
         // ── 3. MEADOW AND FOREST-EDGE BUSHES ────────────────────────────────────
-        int bushTarget = isFullMap ? 75 : 25;
+        int bushTarget = Mathf.RoundToInt(75 * areaScale);
         int bushSpawned = 0;
         for (int i = 0; i < bushTarget * 4 && bushSpawned < bushTarget; i++)
         {
-            float rx = Random.Range(-halfMap * 0.95f, halfMap * 0.95f);
-            float rz = Random.Range(-halfMap * 0.95f, halfMap * 0.95f);
+            float rx = Random.Range(-halfX * 0.95f, halfX * 0.95f);
+            float rz = Random.Range(-halfZ * 0.95f, halfZ * 0.95f);
             Vector2 pos2D = new Vector2(rx, rz);
 
             if (isExcluded(pos2D, 0.8f)) continue;
@@ -491,10 +409,9 @@ public class WorldDecorator : MonoBehaviour
         }
 
         // ── 5. RIVERBANK STONES & WATER-EDGE SHRUBS ──────────────────────────────
-        if (isFullMap)
         {
-            float riverBankMinX = -halfMap * 0.90f;
-            float riverBankMaxX = halfMap * 0.90f;
+            float riverBankMinX = -halfX * 0.90f;
+            float riverBankMaxX = halfX * 0.90f;
             float stepX = 2.2f;
             int bankCount = Mathf.RoundToInt((riverBankMaxX - riverBankMinX) / stepX);
             int riverPropSpawned = 0;
@@ -647,8 +564,10 @@ public class WorldDecorator : MonoBehaviour
             hb.Initialize(building);
         }
 
-        GameObject prefab = ResolveBuildingPrefab(building);
+        GameObject prefab = ResolveBuildingPrefab(building.buildingType, building.teamId);
         GameObject visual = SpawnVisual(building.transform, prefab, buildingScale);
+        if (visual == null) Debug.LogWarning($"[WorldDecorator] No model for {building.buildingType}; body only.");
+        else FitToFootprint(building, visual);
 
         // Under VisualRoot so a redecorate replaces the flag instead of stacking a second one.
         GameObject flagPrefab = Resources.Load<GameObject>(building.teamId == "Player2" ? "Art/Props/PF_PROP_Flag_Red" : "Art/Props/PF_PROP_Flag_Blue");
@@ -657,7 +576,7 @@ public class WorldDecorator : MonoBehaviour
             float corner = Building.FootprintBounds(building.buildingType, Vector3.zero).extents.x * 0.8f;
             GameObject flag = Instantiate(flagPrefab, visual.transform);
             flag.transform.position = building.transform.position + building.transform.rotation * new Vector3(corner, 0f, -corner);
-            flag.transform.localScale = flagPrefab.transform.localScale;
+            flag.transform.localScale = flagPrefab.transform.localScale / visual.transform.lossyScale.x;
             foreach (var col in flag.GetComponentsInChildren<Collider>()) SafeDestroy(col);
         }
     }
@@ -669,11 +588,38 @@ public class WorldDecorator : MonoBehaviour
                 DecorateBuilding(b);
     }
 
-    private GameObject ResolveBuildingPrefab(Building building)
+    /// <summary>
+    /// Any model fits the data footprint: uniform scale so its larger XZ side equals the footprint, lowest renderer
+    /// on the root. The root's BoxCollider (Building.Create) keeps the footprint XZ and takes the model's height, so
+    /// clicks hit what is drawn while the grid never sees the model.
+    /// </summary>
+    private static void FitToFootprint(Building building, GameObject visual)
     {
-        if (building == null) return null;
-        BuildingType type = building.name.Contains("WatchTower") ? BuildingType.Observatory : building.buildingType;
-        return ResolveBuildingPrefab(type, building.teamId);
+        float footprint = Building.FootprintBounds(building.buildingType, Vector3.zero).size.x;
+        if (!TryGetRendererBounds(visual, out Bounds b)) return;
+        float side = Mathf.Max(b.size.x, b.size.z);
+        if (side > 0.01f) visual.transform.localScale *= footprint / side;
+        if (!TryGetRendererBounds(visual, out b)) return;
+        visual.transform.position += Vector3.up * (building.transform.position.y - b.min.y);
+
+        if (building.TryGetComponent(out BoxCollider body))
+        {
+            float height = Mathf.Max(1f, b.size.y);
+            body.size = new Vector3(body.size.x, height, body.size.z);
+            body.center = new Vector3(0f, height * 0.5f, 0f);
+        }
+    }
+
+    private static bool TryGetRendererBounds(GameObject root, out Bounds bounds)
+    {
+        bounds = default;
+        bool any = false;
+        foreach (var r in root.GetComponentsInChildren<Renderer>())
+        {
+            if (!r.enabled || r is ParticleSystemRenderer) continue;
+            if (any) bounds.Encapsulate(r.bounds); else { bounds = r.bounds; any = true; }
+        }
+        return any;
     }
 
     public GameObject ResolveBuildingPrefab(BuildingType type, string teamId)
@@ -720,7 +666,7 @@ public class WorldDecorator : MonoBehaviour
 
         GameObject prefab = ResolveUnitPrefab(unit);
         GameObject visual = SpawnVisual(unit.transform, prefab, unitScale);
-        if (visual == null) return;
+        if (visual == null) { Debug.LogWarning($"[WorldDecorator] No model for {unit.unitType}; body only."); return; }
 
         // Clips are Generic KayKit Rig_Medium; the Animator must sit on the parent of Rig_Medium.
         Transform rigParent = visual.transform.Find("Model") ?? visual.transform;

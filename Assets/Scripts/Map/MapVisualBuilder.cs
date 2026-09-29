@@ -32,6 +32,10 @@ public class MapVisualBuilder : MonoBehaviour
     private GameObject visualRoot;
     public GameObject VisualRoot => visualRoot;
 
+    // Runtime materials/textures/meshes of the current map. Destroying the GameObjects does not free them, so
+    // every regeneration leaked a set (incl. a 1024² splatmap) until ClearVisuals released them.
+    private readonly List<Object> owned = new List<Object>();
+
     private void Awake()
     {
         if (instance != null && instance != this)
@@ -44,6 +48,9 @@ public class MapVisualBuilder : MonoBehaviour
 
     public void ClearVisuals()
     {
+        foreach (var o in owned) if (o != null) DestroyImmediate(o);
+        owned.Clear();
+
         if (visualRoot != null)
         {
             DestroyImmediate(visualRoot);
@@ -220,6 +227,7 @@ public class MapVisualBuilder : MonoBehaviour
         Texture2D splatMap = TerrainPathGenerator.GenerateSplatMap(w, h, cs, tcs, bks, resPoints, bridgeSouth, bridgeNorth, riverPoints, 1024);
         terrainMat.SetTexture("_SplatTex", splatMap);
         terrainMat.SetFloat("_MapSize", Mathf.Max(w, h) * cs);
+        owned.AddRange(new Object[] { terrainMat, waterMat, cliffMat, bridgeMat, goldMat, woodMat, foodMat, obeliskMat, splatMap });
 
         for (int i = 0; i < chunkRects.Length; i++)
         {
@@ -242,6 +250,7 @@ public class MapVisualBuilder : MonoBehaviour
 
         // G8-4: Combine only static terrain chunk meshes into a single draw call batch (excludes animated water)
         StaticBatchingUtility.Combine(terrainGroup);
+        foreach (var mf in terrainGroup.GetComponentsInChildren<MeshFilter>()) owned.Add(mf.sharedMesh); // the combined mesh
 
         return visualRoot;
     }
@@ -561,6 +570,7 @@ public class MapVisualBuilder : MonoBehaviour
         }
 
         Mesh mesh = new Mesh { name = $"ChunkMesh_{chunkIndex}" };
+        owned.Add(mesh);
         if (vertCount > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
         mesh.vertices = vertices;
         mesh.normals = normals;
@@ -708,6 +718,7 @@ public class MapVisualBuilder : MonoBehaviour
         tris.Add(bBot + 1); tris.Add(bBot + 2); tris.Add(bBot + 3);
 
         Mesh cliffMesh = new Mesh { name = "MapPerimeterCliffMesh" };
+        owned.Add(cliffMesh);
         if (verts.Count > 65535) cliffMesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
         cliffMesh.SetVertices(verts);
         cliffMesh.SetTriangles(tris, 0);
@@ -803,6 +814,7 @@ public class MapVisualBuilder : MonoBehaviour
         }
 
         Mesh riverMesh = new Mesh { name = "RiverMesh3D" };
+        owned.Add(riverMesh);
         if (verts.Count > 65535) riverMesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
         riverMesh.SetVertices(verts);
         riverMesh.SetTriangles(tris, 0);
@@ -1047,6 +1059,7 @@ public class MapVisualBuilder : MonoBehaviour
                 ResourceType.Food => foodMat,
                 _ => goldMat
             };
+            WorldDecorator.Instance?.DecorateResourceNode(rn);
         }
 
         // Spawn Arithmetic Obelisk
@@ -1054,38 +1067,37 @@ public class MapVisualBuilder : MonoBehaviour
         {
             Vector3 oPos = CoordinateUtility.GridToWorld(economy.obelisk.tile.x, economy.obelisk.tile.y, mapW, mapH, cs);
             oPos.y = GetTerrainHeightAtWorld(oPos);
-            var obeliskPrefab = Resources.Load<GameObject>("Art/Environment/PF_Obelisk");
-            GameObject obeliskObj;
+            // Body is data: a slim collider so the grid stamp (+ clearance) stays off the CenterBridge lane next to it.
+            // The model is a collider-free child, so a new obelisk asset never changes pathing.
+            var obeliskObj = new GameObject($"ArithmeticObelisk_{economy.obelisk.entityId.value}");
+            obeliskObj.transform.SetParent(econGroup.transform, false);
+            obeliskObj.transform.position = oPos;
+            var obCol = obeliskObj.AddComponent<BoxCollider>();
+            obCol.size = new Vector3(0.7f * cs, 4f, 0.7f * cs);
+            obCol.center = new Vector3(0f, 2f, 0f);
 
+            var obeliskPrefab = Resources.Load<GameObject>("Art/Environment/PF_Obelisk");
+            GameObject obeliskVisual;
             if (obeliskPrefab != null)
             {
-                obeliskObj = Instantiate(obeliskPrefab, oPos, Quaternion.identity, econGroup.transform);
-                obeliskObj.name = $"ArithmeticObelisk_{economy.obelisk.entityId.value}";
-                obeliskObj.transform.localScale = Vector3.one * 1.5f;
+                obeliskVisual = Instantiate(obeliskPrefab, obeliskObj.transform);
+                obeliskVisual.transform.localScale = Vector3.one * 1.5f;
             }
             else
             {
-                obeliskObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                obeliskObj.name = $"ArithmeticObelisk_{economy.obelisk.entityId.value}";
-                obeliskObj.transform.SetParent(econGroup.transform, false);
-                oPos.y += 1.5f; // Primitive cube height offset
-                obeliskObj.transform.position = oPos;
-                obeliskObj.transform.localScale = new Vector3(1.5f, 3.0f, 1.5f);
-                obeliskObj.GetComponent<Renderer>().sharedMaterial = obeliskMat;
+                obeliskVisual = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                obeliskVisual.transform.SetParent(obeliskObj.transform, false);
+                obeliskVisual.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+                obeliskVisual.transform.localScale = new Vector3(1.5f, 3.0f, 1.5f);
+                obeliskVisual.GetComponent<Renderer>().sharedMaterial = obeliskMat;
             }
-
-            // Ensure generous collider for Obelisk
-            var obCol = obeliskObj.GetComponent<BoxCollider>();
-            if (obCol == null) obCol = obeliskObj.AddComponent<BoxCollider>();
-            obCol.size = new Vector3(2.4f, 4.5f, 2.4f);
-            obCol.center = new Vector3(0f, 2.0f, 0f);
+            obeliskVisual.name = "VisualRoot";
+            foreach (var c in obeliskVisual.GetComponentsInChildren<Collider>()) DestroyImmediate(c);
 
             var ao = obeliskObj.AddComponent<ArithmeticObelisk>();
             // G8-4: Register Obelisk in FogRegistry immediately on spawn
             FogOfWarManager.RegisterObelisk(ao);
         }
 
-        // Immediately decorate all resource nodes with authentic 3D models (rocks, trees, farmlands)
-        WorldDecorator.Instance?.DecorateAllEntities();
     }
 }

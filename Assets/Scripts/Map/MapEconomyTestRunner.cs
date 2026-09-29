@@ -84,8 +84,9 @@ public class MapEconomyTestRunner : MonoBehaviour
 
         // Test 5: Obelisk Placement
         Assert(economy.obelisk != null, "Arithmetic Obelisk placed successfully");
-        Assert(!topology.waterMask[economy.obelisk.tile.x, economy.obelisk.tile.y] || topology.bridgeMask[economy.obelisk.tile.x, economy.obelisk.tile.y], "Obelisk on walkable ground or bridge plaza, not in open water");
-        Assert(topology.IsWalkable(economy.obelisk.tile.x, economy.obelisk.tile.y), "Obelisk placed on walkable ground or bridge plaza");
+        Vector2Int ob = economy.obelisk.tile;
+        Assert(!topology.bridgeMask[ob.x, ob.y], "Obelisk does not stand on a bridge deck");
+        Assert(topology.bridgeMask[ob.x + 1, ob.y] || topology.bridgeMask[ob.x - 1, ob.y], "Obelisk stands right beside a bridge deck");
 
         float p0DistObelisk = CoordinateUtility.EuclideanDistance(p0Tc, economy.obelisk.tile);
         float p1DistObelisk = CoordinateUtility.EuclideanDistance(p1Tc, economy.obelisk.tile);

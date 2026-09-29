@@ -705,89 +705,13 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         p1TcPos.y = p1Y;
         p2TcPos.y = p2Y;
 
-        // Player 1 TownCenter (Blue)
-        GameObject tc1Obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        tc1Obj.name = "Player1_TownCenter";
-        tc1Obj.transform.position = p1TcPos + new Vector3(0, 1f, 0);
-        tc1Obj.transform.localScale = new Vector3(3, 2, 3);
-        tc1Obj.GetComponent<Renderer>().material = GetColoredMaterial(Color.blue);
+        // Final positions come from MapLifecycleManager.RepositionStartingEntities before the grid bakes.
+        Building.Create(BuildingType.TownCenter, "Player1", p1TcPos);
+        Building.Create(BuildingType.Barracks, "Player1", p1TcPos + new Vector3(-4f, 0, 3f));
+        Unit.Create(UnitType.Worker, "Player1", p1TcPos + new Vector3(2f, 0, 2f)).unitId = "Player1_Worker";
 
-        TownCenter tc1 = tc1Obj.AddComponent<TownCenter>();
-        tc1.teamId = "Player1";
-
-        // Player 1 Worker
-        GameObject w1Obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        w1Obj.name = "Player1_Worker";
-        Vector3 w1Pos = p1TcPos + new Vector3(2f, 0, 2f);
-        w1Obj.transform.position = new Vector3(w1Pos.x, MapVisualBuilder.GetTerrainHeightAtWorld(w1Pos) + 1f, w1Pos.z);
-        w1Obj.GetComponent<Renderer>().material = GetColoredMaterial(Color.cyan);
-
-        WorkerUnit w1 = w1Obj.AddComponent<WorkerUnit>();
-        w1.unitId = "Player1_Worker";
-        w1.teamId = "Player1";
-
-        // Player 1 Barracks (Blue)
-        GameObject bk1Obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        bk1Obj.name = "Player1_Barracks";
-        Vector3 bk1Pos = p1TcPos + new Vector3(-4f, 0, 3f);
-        bk1Obj.transform.position = new Vector3(bk1Pos.x, MapVisualBuilder.GetTerrainHeightAtWorld(bk1Pos) + 1f, bk1Pos.z);
-        bk1Obj.transform.localScale = new Vector3(2.5f, 2f, 2.5f);
-        bk1Obj.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.2f, 0.4f, 0.8f));
-
-        Barracks bk1 = bk1Obj.AddComponent<Barracks>();
-        bk1.teamId = "Player1";
-
-        // Player 2 TownCenter (Red)
-        GameObject tc2Obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        tc2Obj.name = "Player2_TownCenter";
-        tc2Obj.transform.position = p2TcPos + new Vector3(0, 1f, 0);
-        tc2Obj.transform.localScale = new Vector3(3, 2, 3);
-        tc2Obj.GetComponent<Renderer>().material = GetColoredMaterial(Color.red);
-
-        TownCenter tc2 = tc2Obj.AddComponent<TownCenter>();
-        tc2.teamId = "Player2";
-
-        // Player 2 Worker (Red)
-        GameObject w2Obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        w2Obj.name = "Player2_Worker";
-        Vector3 w2Pos = p2TcPos + new Vector3(-2f, 0, -2f);
-        w2Obj.transform.position = new Vector3(w2Pos.x, MapVisualBuilder.GetTerrainHeightAtWorld(w2Pos) + 1f, w2Pos.z);
-        w2Obj.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.95f, 0.4f, 0.3f));
-
-        WorkerUnit w2 = w2Obj.AddComponent<WorkerUnit>();
-        w2.unitId = "Player2_Worker";
-        w2.teamId = "Player2";
-
-        // Player 2 Barracks (Red)
-        GameObject bk2Obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        bk2Obj.name = "Player2_Barracks";
-        Vector3 bk2Pos = p2TcPos + new Vector3(4f, 0, -3f);
-        bk2Obj.transform.position = new Vector3(bk2Pos.x, MapVisualBuilder.GetTerrainHeightAtWorld(bk2Pos) + 1f, bk2Pos.z);
-        bk2Obj.transform.localScale = new Vector3(2.5f, 2f, 2.5f);
-        bk2Obj.GetComponent<Renderer>().material = GetColoredMaterial(new Color(0.85f, 0.3f, 0.3f));
-
-        Barracks bk2 = bk2Obj.AddComponent<Barracks>();
-        bk2.teamId = "Player2";
-    }
-
-    private Material GetColoredMaterial(Color col)
-    {
-        Material baseMat = Resources.Load<Material>("DefaultOpaque");
-        Material mat;
-        if (baseMat != null)
-        {
-            mat = new Material(baseMat);
-        }
-        else
-        {
-            Shader shader = Shader.Find("Standard");
-            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) shader = Shader.Find("Unlit/Color");
-            if (shader == null) shader = Shader.Find("Sprites/Default");
-            mat = (shader != null) ? new Material(shader) : new Material(Shader.Find("Hidden/InternalErrorShader"));
-        }
-        mat.color = col;
-        mat.renderQueue = 2000; // Standard Opaque Geometry Queue (Ground at Y=0, Units/Buildings at Y=1.0 with ZWrite On)
-        return mat;
+        Building.Create(BuildingType.TownCenter, "Player2", p2TcPos);
+        Building.Create(BuildingType.Barracks, "Player2", p2TcPos + new Vector3(4f, 0, -3f));
+        Unit.Create(UnitType.Worker, "Player2", p2TcPos + new Vector3(-2f, 0, -2f)).unitId = "Player2_Worker";
     }
 }

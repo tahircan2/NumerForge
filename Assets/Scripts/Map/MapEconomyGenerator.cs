@@ -164,16 +164,45 @@ public static class MapEconomyGenerator
         }
     }
 
+    /// <summary>
+    /// Section 19: the obelisk stands in the river right beside the CenterBridge, so both players reach it from
+    /// the bridge deck. Of the water tiles flanking the bridge, the one with the lowest A* distance difference
+    /// between the two Town Centers wins (then the one nearest the river centerline).
+    /// </summary>
     private static void GenerateObelisk(MapRuntimeContext context, MapTopologyData topology, MapEconomyData data, MapPRNG prng)
     {
         int w = context.Width;
         int h = context.Height;
+        Vector2Int chosenTile = new Vector2Int(w / 2, h / 2);
 
-        // Position Obelisk on solid land at bottom-right (South-East) of the map
-        int targetX = Mathf.RoundToInt(w * 0.85f);
-        int targetY = Mathf.RoundToInt(h * 0.15f);
-
-        Vector2Int chosenTile = new Vector2Int(targetX, targetY);
+        if (topology.bridges.Count >= 2 && topology.spawns.Count >= 2)
+        {
+            var bridge = topology.bridges[1];
+            int cx = bridge.bankSouth.x;
+            int half = bridge.width / 2;
+            int midY = (bridge.bankSouth.y + bridge.bankNorth.y) / 2;
+            float bestDiff = float.MaxValue;
+            int bestOff = int.MaxValue;
+            foreach (int x in new[] { cx - half - 1, cx + half + 1 })
+            {
+                for (int y = bridge.bankSouth.y; y <= bridge.bankNorth.y; y++)
+                {
+                    var tile = new Vector2Int(x, y);
+                    if (!CoordinateUtility.IsInBounds(tile, w, h) || !topology.waterMask[x, y] || topology.bridgeMask[x, y] || data.IsOccupied(x, y)) continue;
+                    float d0 = MapFairnessValidator.ComputeAStarPathDistance(topology.spawns[0].tcTile, tile, topology, w, h);
+                    float d1 = MapFairnessValidator.ComputeAStarPathDistance(topology.spawns[1].tcTile, tile, topology, w, h);
+                    if (d0 < 0f || d1 < 0f) continue;
+                    float diff = Mathf.Abs(d0 - d1);
+                    int off = Mathf.Abs(y - midY);
+                    if (diff < bestDiff - 0.01f || (Mathf.Abs(diff - bestDiff) <= 0.01f && off < bestOff))
+                    {
+                        bestDiff = diff;
+                        bestOff = off;
+                        chosenTile = tile;
+                    }
+                }
+            }
+        }
 
         var obeliskId = new MapEntityId("ARITHMETIC_OBELISK_1");
         var worldPos = CoordinateUtility.GridToWorld(chosenTile, w, h, context.CellSize);
@@ -182,15 +211,6 @@ public static class MapEconomyGenerator
     }
 
     private static bool IsValidResourceCandidate(Vector2Int tile, MapTopologyData topology, MapEconomyData data)
-    {
-        if (!CoordinateUtility.IsInBounds(tile, topology.width, topology.height)) return false;
-        if (topology.waterMask[tile.x, tile.y]) return false;
-        if (topology.bridgeMask[tile.x, tile.y]) return false;
-        if (data.IsOccupied(tile.x, tile.y)) return false;
-        return true;
-    }
-
-    private static bool IsSuitableObeliskTile(Vector2Int tile, MapTopologyData topology, MapEconomyData data)
     {
         if (!CoordinateUtility.IsInBounds(tile, topology.width, topology.height)) return false;
         if (topology.waterMask[tile.x, tile.y]) return false;
@@ -220,8 +240,10 @@ public static class MapEconomyGenerator
         // Central zones
         if (data.obelisk != null)
         {
-            Vector2Int obeliskAnchor = data.obelisk.tile + new Vector2Int(0, 1);
-            if (!topology.IsWalkable(obeliskAnchor.x, obeliskAnchor.y)) obeliskAnchor = data.obelisk.tile - new Vector2Int(0, 1);
+            // Anchor = a walkable neighbour (the bridge deck when the obelisk stands in the river).
+            Vector2Int obeliskAnchor = data.obelisk.tile;
+            foreach (var d in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right })
+                if (topology.IsWalkable(data.obelisk.tile.x + d.x, data.obelisk.tile.y + d.y)) { obeliskAnchor = data.obelisk.tile + d; break; }
             data.semanticZones.Add(new SemanticZoneDefinition("CentralCenter", data.obelisk.tile, obeliskAnchor, new RectInt(data.obelisk.tile.x - 4, data.obelisk.tile.y - 4, 8, 8), -1));
         }
 
