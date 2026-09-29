@@ -112,6 +112,7 @@ public static class GameData
         public int minDamage;
         public float siegeVsBuildingMultiplier;
         public float siegeVsUnitMultiplier;
+        public float leashRadius;
     }
 
     [Serializable]

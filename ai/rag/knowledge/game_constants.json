@@ -28,7 +28,8 @@
     "valueStep": 0.25,
     "minDamage": 1,
     "siegeVsBuildingMultiplier": 3.0,
-    "siegeVsUnitMultiplier": 0.5
+    "siegeVsUnitMultiplier": 0.5,
+    "leashRadius": 10.0
   },
-  "description": "Global gameplay constants: starting economy, gathering rates, auto-switch radius to the next same-type node when one is depleted (resourceRetargetRadius, metres), Number Essence production (Observatory passive, Obelisk harvest) and cap, production queue limit, weather cycle (30 s weather + 5 s transition), Contested Center weather effects (Clear = all 1.0; gather multipliers scale gathering rate; rangedHitChance is per ranged attack), and combat formula coefficients. Damage = max(minDamage, round(baseDamage x counter x value x siege) - armor), value multiplier = valueBase + valueStep x Value."
+  "description": "Global gameplay constants: starting economy, gathering rates, auto-switch radius to the next same-type node when one is depleted (resourceRetargetRadius, metres), Number Essence production (Observatory passive, Obelisk harvest) and cap, production queue limit, weather cycle (30 s weather + 5 s transition), Contested Center weather effects (Clear = all 1.0; gather multipliers scale gathering rate; rangedHitChance is per ranged attack), and combat formula coefficients. Damage = max(minDamage, round(baseDamage x counter x value x siege) - armor), value multiplier = valueBase + valueStep x Value. leashRadius (metres): a unit chasing an auto-acquired target (aggro, retaliation) gives up once this far from where it engaged and walks back."
 }

@@ -72,7 +72,7 @@ public class WorkerUnit : Unit
         if (unitAnimator != null)
         {
             bool isMoving = (currentPath != null && currentPathIndex < currentPath.Count);
-            bool isHarvestingOrBuilding = !isMoving && (state == UnitState.Gathering || isConstructing);
+            bool isHarvestingOrBuilding = !isMoving && (state == UnitState.Gathering || state == UnitState.Constructing || isConstructing);
             unitAnimator.SetBool("IsGathering", isHarvestingOrBuilding);
         }
     }
@@ -233,6 +233,7 @@ public class WorkerUnit : Unit
         }
         isConstructing = false;
         constructionTarget = null;
+        if (state == UnitState.Constructing) state = UnitState.Idle; // a failed follow-up order must not leave it stuck
     }
 
     private float nextSiteRepathTime;
@@ -279,7 +280,7 @@ public class WorkerUnit : Unit
 
         // Worker arrived → face building, tick timer
         currentPath = null;
-        state = UnitState.Idle; // stand still while building
+        state = UnitState.Constructing; // stand still while building
 
         var site = constructionTarget;
         Vector3 dir = (site.transform.position - transform.position).normalized;
