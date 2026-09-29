@@ -56,7 +56,11 @@ public class UnityLiveStateBridge : MonoBehaviour
         }
         Instance = this;
         DontDestroyOnLoad(gameObject);
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += ForgetLastSeen;
     }
+
+    // The bridge outlives the match scene; a ghost from the last match must not reach the next one.
+    private void ForgetLastSeen(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) => lastSeenBuildings.Clear();
 
     private void Start()
     {
@@ -70,6 +74,8 @@ public class UnityLiveStateBridge : MonoBehaviour
         public bool isReady;
     }
     private static readonly System.Collections.Concurrent.ConcurrentQueue<LobbyActionRequest> pendingLobbyActions = new System.Collections.Concurrent.ConcurrentQueue<LobbyActionRequest>();
+    // team → enemy building id → that building as the team last saw it (plan F7 item 2 "last-seen ghost").
+    private readonly Dictionary<string, Dictionary<string, LiveBuildingDto>> lastSeenBuildings = new Dictionary<string, Dictionary<string, LiveBuildingDto>>();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, float> recentlyDeadUnits = new System.Collections.Concurrent.ConcurrentDictionary<string, float>();
 
     private volatile string cachedMatchTimeStr = "0.0";
@@ -144,6 +150,7 @@ public class UnityLiveStateBridge : MonoBehaviour
 
     private void OnDestroy()
     {
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= ForgetLastSeen;
         StopBridgeServer();
     }
 
@@ -489,7 +496,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             own_army = new List<LiveUnitDto>(),
             visible_enemies = new List<LiveVisibleEnemyDto>(),
             all_units = BuildAllLiveUnitDtos(playerId),
-            buildings = BuildLiveBuildingDtos(),
+            buildings = BuildLiveBuildingDtos(playerId),
             resource_nodes = BuildLiveResourceNodeDtos(),
             technologies = new LiveTechDto
             {
@@ -628,14 +635,19 @@ public class UnityLiveStateBridge : MonoBehaviour
         return list;
     }
 
-    private List<LiveBuildingDto> BuildLiveBuildingDtos()
+    // Own buildings live; an enemy building live only while its tile is Visible to `team`, else as last seen
+    // (never seen → not sent). A ghost is dropped once `team` sees its tile again and the building is gone.
+    private List<LiveBuildingDto> BuildLiveBuildingDtos(string team)
     {
+        if (!lastSeenBuildings.TryGetValue(team, out var seen))
+            lastSeenBuildings[team] = seen = new Dictionary<string, LiveBuildingDto>();
+
         List<LiveBuildingDto> list = new List<LiveBuildingDto>();
-        Building[] allBuildings = FindObjectsByType<Building>();
-        foreach (var b in allBuildings)
+        HashSet<string> sent = new HashSet<string>();
+        foreach (var b in FindObjectsByType<Building>())
         {
             if (b == null) continue;
-            list.Add(new LiveBuildingDto
+            var dto = new LiveBuildingDto
             {
                 building_id = b.buildingId,
                 building_name = b.name,
@@ -648,8 +660,28 @@ public class UnityLiveStateBridge : MonoBehaviour
                 pos_x = b.transform.position.x,
                 pos_y = b.transform.position.y,
                 pos_z = b.transform.position.z
-            });
+            };
+            if (b.teamId != team)
+            {
+                if (!VisibilityService.IsEnemyVisible(team, b.transform.position)) continue;
+                if (b.IsDestroyed) seen.Remove(b.buildingId);
+                else seen[b.buildingId] = dto;
+            }
+            list.Add(dto);
+            sent.Add(b.buildingId);
         }
+
+        List<string> gone = null;
+        foreach (var kv in seen)
+        {
+            if (sent.Contains(kv.Key)) continue;
+            var ghost = kv.Value;
+            if (VisibilityService.IsEnemyVisible(team, new Vector3(ghost.pos_x, ghost.pos_y, ghost.pos_z)))
+                (gone ??= new List<string>()).Add(kv.Key);
+            else
+                list.Add(ghost);
+        }
+        if (gone != null) foreach (var id in gone) seen.Remove(id);
         return list;
     }
 
