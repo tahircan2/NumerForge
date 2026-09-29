@@ -68,13 +68,6 @@ public class UnityLiveStateBridge : MonoBehaviour
         if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority) StartBridgeServer();
     }
 
-    private struct LobbyActionRequest
-    {
-        public string action; // "JOIN" or "READY"
-        public string playerId;
-        public bool isReady;
-    }
-    private static readonly System.Collections.Concurrent.ConcurrentQueue<LobbyActionRequest> pendingLobbyActions = new System.Collections.Concurrent.ConcurrentQueue<LobbyActionRequest>();
     // Evaluation: a plan validated by the real GameActionValidator on the main thread; never executed.
     private static readonly System.Collections.Concurrent.ConcurrentQueue<(string json, string team, TaskCompletionSource<string> done)> pendingValidations =
         new System.Collections.Concurrent.ConcurrentQueue<(string, string, TaskCompletionSource<string>)>();
@@ -104,73 +97,11 @@ public class UnityLiveStateBridge : MonoBehaviour
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, float> recentlyDeadUnits = new System.Collections.Concurrent.ConcurrentDictionary<string, float>();
 
     private volatile string cachedMatchTimeStr = "0.0";
-    private volatile string cachedCountdownStr = "3.0";
-    private volatile bool cachedHostReady = false;
-    private volatile bool cachedClientReady = false;
-    private volatile bool cachedClientConnected = false;
-    private volatile bool cachedMatchStarted = false;
-    private volatile bool cachedHostConnected = false;
-    private volatile string cachedMapPreset = "";
-    private volatile string cachedSeed = "0";
-    private MapPresetId lastPreset;
-    private uint lastSeed;
 
     // Security/stability boundary: ProcessHttpRequest runs on a pool thread and reads only these main-thread caches.
     private void Update()
     {
         cachedMatchTimeStr = Time.time.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
-        if (LobbyNetworkUI.SelectedPresetId != lastPreset || LobbyNetworkUI.SelectedSeed != lastSeed || cachedMapPreset.Length == 0)
-        {
-            lastPreset = LobbyNetworkUI.SelectedPresetId;
-            lastSeed = LobbyNetworkUI.SelectedSeed;
-            cachedMapPreset = lastPreset.ToString();
-            cachedSeed = lastSeed.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        }
-        if (RTSNetworkManager.Instance != null)
-        {
-            cachedHostConnected = true;
-            cachedClientConnected = RTSNetworkManager.Instance.isClientConnected;
-            cachedHostReady = RTSNetworkManager.Instance.isHostReady;
-            cachedClientReady = RTSNetworkManager.Instance.isClientReady;
-            cachedMatchStarted = RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame;
-            cachedCountdownStr = RTSNetworkManager.Instance.countdownTimer.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
-        }
-        else
-        {
-            cachedHostConnected = false;
-            cachedClientConnected = false;
-            cachedHostReady = false;
-            cachedClientReady = false;
-            cachedMatchStarted = false;
-            cachedCountdownStr = "3.0";
-        }
-
-        while (pendingLobbyActions.TryDequeue(out var lobbyAct))
-        {
-            if (RTSNetworkManager.Instance != null)
-            {
-                if (lobbyAct.action == "JOIN")
-                {
-                    RTSNetworkManager.Instance.RegisterPlayerJoin(lobbyAct.playerId);
-                    RTSNetworkManager.Instance.isClientConnected = true;
-                    RTSNetworkManager.Instance.NotifyLobbyStateChanged();
-                }
-                else if (lobbyAct.action == "READY")
-                {
-                    bool isP2 = lobbyAct.playerId.Equals("Player2", StringComparison.OrdinalIgnoreCase);
-                    if (isP2)
-                    {
-                        RTSNetworkManager.Instance.isClientReady = lobbyAct.isReady;
-                    }
-                    else
-                    {
-                        RTSNetworkManager.Instance.isHostReady = lobbyAct.isReady;
-                    }
-                    RTSNetworkManager.Instance.CheckBothReady();
-                    RTSNetworkManager.Instance.NotifyLobbyStateChanged();
-                }
-            }
-        }
 
         while (pendingValidations.TryDequeue(out var v))
         {
@@ -209,65 +140,20 @@ public class UnityLiveStateBridge : MonoBehaviour
     {
         if (isRunning) return;
 
+        // Security boundary: loopback only. The bridge serves the local AI/MCP stack; peers talk over Fusion.
         try
         {
             listener = new HttpListener();
             listener.Prefixes.Add($"http://127.0.0.1:{port}/");
             listener.Prefixes.Add($"http://localhost:{port}/");
-
-            // Also attempt to bind to local machine IP for LAN / VPN / WAN play
-            string localIp = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.GetLocalIPAddress() : "127.0.0.1";
-            if (!string.IsNullOrEmpty(localIp) && localIp != "127.0.0.1")
-            {
-                try
-                {
-                    listener.Prefixes.Add($"http://{localIp}:{port}/");
-                }
-                catch { /* Ignore if duplicate */ }
-            }
-
-            // Attempt wildcard binding if elevated, otherwise fallback gracefully
-            try
-            {
-                listener.Prefixes.Add($"http://*:{port}/");
-            }
-            catch { /* Ignore wildcard if non-admin */ }
-
             listener.Start();
             isRunning = true;
-
             Task.Run(ListenLoop);
-            Debug.Log($"[UnityLiveStateBridge] 🌐 Live Bridge HTTP Server started on port {port} (127.0.0.1, {localIp})");
+            Debug.Log($"[UnityLiveStateBridge] Live Bridge HTTP Server started on 127.0.0.1:{port}");
         }
         catch (Exception ex)
         {
-            // If wildcard caused failure, retry with just 127.0.0.1 and local IP
-            try
-            {
-                listener = new HttpListener();
-                listener.Prefixes.Add($"http://127.0.0.1:{port}/");
-                listener.Prefixes.Add($"http://localhost:{port}/");
-                string localIp = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.GetLocalIPAddress() : "127.0.0.1";
-                if (!string.IsNullOrEmpty(localIp) && localIp != "127.0.0.1")
-                {
-                    listener.Prefixes.Add($"http://{localIp}:{port}/");
-                }
-                listener.Start();
-                isRunning = true;
-                Task.Run(ListenLoop);
-                Debug.Log($"[UnityLiveStateBridge] 🌐 Live Bridge HTTP Server started on fallback prefixes (127.0.0.1:{port}, {localIp}:{port})");
-                return;
-            }
-            catch (Exception) { /* Handled below */ }
-
-            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                Debug.Log($"[UnityLiveStateBridge] ℹ️ Secondary Instance (Client / Player2 Mode) active. Live HTTP Server is served by Host on port {port}.");
-            }
-            else
-            {
-                Debug.LogWarning($"[UnityLiveStateBridge] Port {port} listener active on existing process: {ex.Message}");
-            }
+            Debug.LogWarning($"[UnityLiveStateBridge] Port {port} unavailable: {ex.Message}");
             isRunning = false;
         }
     }
@@ -333,17 +219,12 @@ public class UnityLiveStateBridge : MonoBehaviour
             }
 
             string path = request.Url.AbsolutePath.ToLowerInvariant();
-            // Security boundary: the only remote peer is the client (Player2). A LAN caller can never
-            // claim Player1 (host view/actions); loopback callers are the host machine (MCP, same-PC test).
-            bool remote = request.RemoteEndPoint == null || !IPAddress.IsLoopback(request.RemoteEndPoint.Address);
-            // MCP tools send player=1|2; lobby callers send player_id=PlayerN.
-            string playerId = remote ? "Player2"
-                : request.QueryString["player_id"] ?? (request.QueryString["player"] == "2" ? "Player2" : "Player1");
+            // MCP tools send player=1|2; the evaluation runner sends player_id=PlayerN.
+            string playerId = request.QueryString["player_id"] ?? (request.QueryString["player"] == "2" ? "Player2" : "Player1");
             bool isP2 = playerId.Equals("Player2", StringComparison.OrdinalIgnoreCase);
 
             string responseJson;
             string matchTimeStr = cachedMatchTimeStr;
-            string countdownStr = cachedCountdownStr;
 
             switch (path)
             {
@@ -351,26 +232,6 @@ public class UnityLiveStateBridge : MonoBehaviour
                 case "/health":
                 case "/status":
                     responseJson = $"{{\"status\":\"ok\",\"game\":\"CSE-377 RTS\",\"server_time\":\"{DateTime.UtcNow:o}\",\"match_time\":{matchTimeStr},\"port\":{port}}}";
-                    break;
-
-                case "/join":
-                case "/connect":
-                    pendingLobbyActions.Enqueue(new LobbyActionRequest { action = "JOIN", playerId = playerId });
-                    cachedClientConnected = true;
-                    responseJson = $"{{\"status\":\"joined\",\"player_id\":\"{playerId}\",\"is_client_connected\":true,\"is_host_ready\":{(cachedHostReady ? "true" : "false")},\"is_client_ready\":{(cachedClientReady ? "true" : "false")},\"countdown\":{countdownStr}}}";
-                    break;
-
-                case "/ready":
-                    string readyVal = request.QueryString["ready"] ?? "true";
-                    bool isReady = bool.TryParse(readyVal, out bool r) ? r : true;
-                    pendingLobbyActions.Enqueue(new LobbyActionRequest { action = "READY", playerId = playerId, isReady = isReady });
-                    if (isP2) cachedClientReady = isReady;
-                    else cachedHostReady = isReady;
-                    responseJson = $"{{\"status\":\"ok\",\"player_id\":\"{playerId}\",\"is_ready\":{isReady.ToString().ToLowerInvariant()},\"is_host_ready\":{(cachedHostReady ? "true" : "false")},\"is_client_ready\":{(cachedClientReady ? "true" : "false")},\"countdown\":{countdownStr}}}";
-                    break;
-
-                case "/lobby_status":
-                    responseJson = $"{{\"host_connected\":{(cachedHostConnected ? "true" : "false")},\"client_connected\":{(cachedClientConnected ? "true" : "false")},\"host_ready\":{(cachedHostReady ? "true" : "false")},\"client_ready\":{(cachedClientReady ? "true" : "false")},\"match_started\":{(cachedMatchStarted ? "true" : "false")},\"countdown\":{countdownStr},\"map_preset\":\"{cachedMapPreset}\",\"seed\":{cachedSeed}}}";
                     break;
 
                 case "/snapshot":

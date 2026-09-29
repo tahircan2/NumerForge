@@ -401,14 +401,14 @@ public class AoEHUDManager : MonoBehaviour
             if (RTSNetworkManager.Instance.IsHostAuthority)
             {
                 string clientState = RTSNetworkManager.Instance.isClientConnected ? "🟢 P2 Bağlı" : "⏳ P2 Bekleniyor";
-                networkStatusText.text = $"👑 HOST :{RTSNetworkManager.Instance.networkPort} | {clientState}";
+                networkStatusText.text = $"👑 HOST {RTSNetworkManager.Instance.roomName} | {clientState}";
                 networkStatusText.color = RTSNetworkManager.Instance.isClientConnected ? new Color(0.4f, 1f, 0.5f) : new Color(1f, 0.85f, 0.3f);
             }
             else
             {
                 if (ClientNetworkSync.Instance != null && ClientNetworkSync.Instance.isConnectedToHost)
                 {
-                    networkStatusText.text = $"🟢 {RTSNetworkManager.Instance.remoteHostIp} ({ClientNetworkSync.Instance.currentPingMs:F0}ms)";
+                    networkStatusText.text = $"🟢 {RTSNetworkManager.Instance.roomName} ({ClientNetworkSync.Instance.currentPingMs:F0}ms)";
                     networkStatusText.color = new Color(0.4f, 1f, 0.5f);
                 }
                 else

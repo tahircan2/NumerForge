@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Networking;
 
 /// <summary>
 /// ClientNetworkSync — Phase 5 Real-Time Inter-Process Synchronization.
@@ -28,25 +27,11 @@ public class ClientNetworkSync : MonoBehaviour
     public float currentPingMs = 0f;
     public float lastPacketReceivedTime = 0f;
 
-    private float lastLobbyPollTime = 0f;
-    private float lastJoinAttemptTime = 0f;
-    private bool isLobbyPolling = false;
-    private bool isJoining = false;
-
     // Cache of target positions, rotations and states for per-frame 60fps smooth movement interpolation
     private readonly Dictionary<string, Vector3> targetPositions = new Dictionary<string, Vector3>();
     private readonly Dictionary<string, float> targetRotations = new Dictionary<string, float>();
     private readonly Dictionary<string, string> targetStates = new Dictionary<string, string>();
     private readonly Dictionary<string, float> clientSpawnedTimes = new Dictionary<string, float>();
-
-    public string GetHostBaseUrl()
-    {
-        string ip = (RTSNetworkManager.Instance != null && !string.IsNullOrEmpty(RTSNetworkManager.Instance.remoteHostIp))
-            ? RTSNetworkManager.Instance.remoteHostIp
-            : "127.0.0.1";
-        int port = (RTSNetworkManager.Instance != null) ? RTSNetworkManager.Instance.networkPort : 8765;
-        return $"http://{ip}:{port}";
-    }
 
     private void Awake()
     {
@@ -59,182 +44,18 @@ public class ClientNetworkSync : MonoBehaviour
         DontDestroyOnLoad(gameObject);
     }
 
-    private void Start()
-    {
-        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-        {
-            SendJoinRequest();
-        }
-    }
-
     private void Update()
     {
         // Only run sync polling on secondary client instances
         if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority) return;
 
-        // Check if we are still in Lobby or in Match
-        bool isInGame = RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame;
-
-        if (!isInGame)
-        {
-            // Auto-retry Join every 1.5 seconds until successfully connected to Host
-            if (!isConnectedToHost && Time.time - lastJoinAttemptTime >= 1.5f && !isJoining)
-            {
-                lastJoinAttemptTime = Time.time;
-                SendJoinRequest();
-            }
-
-            // Poll lobby status from host at 3Hz
-            if (Time.time - lastLobbyPollTime >= 0.33f && !isLobbyPolling)
-            {
-                lastLobbyPollTime = Time.time;
-                StartCoroutine(PollLobbyStatusCoroutine());
-            }
-            return;
-        }
+        // Lobby state arrives over Fusion (FusionCommands.Rpc_LobbyState).
+        if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame) return;
 
         // Snapshots arrive over Fusion (FusionSession.OnSnapshotData); only interpolation runs per frame.
         // 2. Smoothly interpolate unit positions towards authoritative Host positions (60+ FPS)
         InterpolatePositions();
     }
-
-    public void SendJoinRequest()
-    {
-        StartCoroutine(SendJoinRequestCoroutine());
-    }
-
-    private IEnumerator SendJoinRequestCoroutine()
-    {
-        if (isJoining) yield break;
-        isJoining = true;
-
-        string pId = (RTSNetworkManager.Instance != null && !string.IsNullOrEmpty(RTSNetworkManager.Instance.localPlayerId))
-            ? RTSNetworkManager.Instance.localPlayerId
-            : "Player2";
-        string url = $"{GetHostBaseUrl()}/join?player_id={pId}";
-
-        using (UnityWebRequest www = UnityWebRequest.Get(url))
-        {
-            www.timeout = 2;
-            yield return www.SendWebRequest();
-
-            if (www.result == UnityWebRequest.Result.Success)
-            {
-                isConnectedToHost = true;
-                lastPacketReceivedTime = Time.time;
-                Debug.Log($"[ClientNetworkSync] 🤝 Successfully joined Host at {url}");
-                if (RTSNetworkManager.Instance != null)
-                {
-                    RTSNetworkManager.Instance.isClientConnected = true;
-                    RTSNetworkManager.Instance.NotifyLobbyStateChanged();
-                }
-            }
-            else
-            {
-                isConnectedToHost = false;
-            }
-        }
-        isJoining = false;
-    }
-
-    public void SendReadyStatus(bool isReady)
-    {
-        StartCoroutine(SendReadyStatusCoroutine(isReady));
-    }
-
-    private IEnumerator SendReadyStatusCoroutine(bool isReady)
-    {
-        string pId = (RTSNetworkManager.Instance != null && !string.IsNullOrEmpty(RTSNetworkManager.Instance.localPlayerId))
-            ? RTSNetworkManager.Instance.localPlayerId
-            : "Player2";
-        string url = $"{GetHostBaseUrl()}/ready?player_id={pId}&ready={isReady.ToString().ToLowerInvariant()}";
-
-        using (UnityWebRequest www = UnityWebRequest.Get(url))
-        {
-            www.timeout = 3;
-            yield return www.SendWebRequest();
-
-            if (www.result == UnityWebRequest.Result.Success)
-            {
-                Debug.Log($"[ClientNetworkSync] Sent Ready={isReady} to Host.");
-                if (RTSNetworkManager.Instance != null)
-                {
-                    RTSNetworkManager.Instance.isClientReady = isReady;
-                    RTSNetworkManager.Instance.NotifyLobbyStateChanged();
-                }
-            }
-        }
-    }
-
-    private IEnumerator PollLobbyStatusCoroutine()
-    {
-        isLobbyPolling = true;
-        string url = $"{GetHostBaseUrl()}/lobby_status";
-        float startTime = Time.realtimeSinceStartup;
-
-        using (UnityWebRequest www = UnityWebRequest.Get(url))
-        {
-            www.timeout = 2;
-            yield return www.SendWebRequest();
-
-            if (www.result == UnityWebRequest.Result.Success)
-            {
-                isConnectedToHost = true;
-                currentPingMs = (Time.realtimeSinceStartup - startTime) * 1000f;
-                lastPacketReceivedTime = Time.time;
-
-                try
-                {
-                    string json = www.downloadHandler.text;
-                    var status = JsonUtility.FromJson<LobbyStatusDto>(json);
-                    if (status != null && RTSNetworkManager.Instance != null)
-                    {
-                        // If host is listening but does not have client recorded as joined, re-register join automatically
-                        if (!status.client_connected && Time.time - lastJoinAttemptTime >= 1.5f && !isJoining)
-                        {
-                            lastJoinAttemptTime = Time.time;
-                            SendJoinRequest();
-                        }
-
-                        RTSNetworkManager.Instance.UpdateLobbyStatusFromHost(status.host_ready, status.client_ready, status.client_connected, status.countdown, status.match_started);
-
-                        if (!string.IsNullOrEmpty(status.map_preset) && Enum.TryParse(status.map_preset, out MapPresetId pId))
-                        {
-                            LobbyNetworkUI.SelectedPresetId = pId;
-                        }
-                        if (status.seed > 0)
-                        {
-                            LobbyNetworkUI.SelectedSeed = status.seed;
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogWarning($"[ClientNetworkSync] Could not parse lobby status: {ex.Message}");
-                }
-            }
-            else
-            {
-                isConnectedToHost = false;
-            }
-        }
-        isLobbyPolling = false;
-    }
-
-#pragma warning disable 0649
-    [Serializable]
-    private class LobbyStatusDto
-    {
-        public bool host_connected;
-        public bool client_connected;
-        public bool host_ready;
-        public bool client_ready;
-        public bool match_started;
-        public float countdown;
-        public string map_preset;
-        public uint seed;
-    }
-#pragma warning restore 0649
 
     private void InterpolatePositions()
     {

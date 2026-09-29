@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Net;
 using System.Net.Sockets;
 using UnityEngine;
 
@@ -35,10 +34,6 @@ public class RTSNetworkManager : MonoBehaviour
     [Tooltip("Solo/offline run: no Photon Cloud session.")]
     public bool offline = false;
     public string localPlayerId = "Player1";
-
-    [Header("Connection IP & Port (WAN / LAN / Remote)")]
-    public string remoteHostIp = "127.0.0.1";
-    public int networkPort = 8765;
 
     [Header("Network Players")]
     public string hostPlayerId = "Player1";
@@ -79,8 +74,10 @@ public class RTSNetworkManager : MonoBehaviour
 
     // Role chosen once per process; a lobby reload must not re-detect it from a port the other side may still hold.
     private static bool? keptIsHost;
-    private static string keptHostIp;
-    private static int keptPort;
+    private static string keptRoom;
+    // Local bridge port: a second process on the same PC sees it taken and starts as the client.
+    private const int BridgePort = 8765;
+    private float nextLobbyPush;
     private bool returningToLobby;
 
     private void Awake()
@@ -116,14 +113,6 @@ public class RTSNetworkManager : MonoBehaviour
                 {
                     offline = true;
                 }
-                else if (arg.Equals("-ip", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
-                {
-                    remoteHostIp = args[i + 1];
-                }
-                else if (arg.Equals("-port", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length && int.TryParse(args[i + 1], out int p))
-                {
-                    networkPort = p;
-                }
                 else if (arg.Equals("-room", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                 {
                     roomName = args[i + 1];
@@ -134,16 +123,15 @@ public class RTSNetworkManager : MonoBehaviour
         if (keptIsHost.HasValue)
         {
             isHost = keptIsHost.Value;
-            remoteHostIp = keptHostIp;
-            networkPort = keptPort;
+            roomName = keptRoom;
             explicitRoleSet = true;
         }
 
         // Auto-detect role: If no explicit command-line role flag was passed and another instance (Host) is already listening on port, default to Client (Player2)
-        if (!explicitRoleSet && IsPortInUse(networkPort))
+        if (!explicitRoleSet && IsPortInUse(BridgePort))
         {
             isHost = false;
-            Debug.Log($"[RTSNetworkManager] 🌐 Host instance detected on port {networkPort}. Automatically starting this process as CLIENT (Player2).");
+            Debug.Log($"[RTSNetworkManager] 🌐 Host instance detected on port {BridgePort}. Automatically starting this process as CLIENT (Player2).");
         }
 
         // Initialize session
@@ -162,11 +150,17 @@ public class RTSNetworkManager : MonoBehaviour
                 BeginMapHandshake();
             }
         }
+
+        if (isHost && !offline && lobbyState != NetworkLobbyState.InGame && Time.unscaledTime >= nextLobbyPush)
+        {
+            nextLobbyPush = Time.unscaledTime + 0.25f;
+            FusionCommands.SendLobbyState(this);
+        }
     }
 
-    public void ConfigureHost(int port = 8765)
+    public void ConfigureHost(string room)
     {
-        networkPort = port;
+        if (!string.IsNullOrWhiteSpace(room)) roomName = room.Trim();
         isHost = true;
         isClientConnected = false;
         isHostReady = false;
@@ -178,17 +172,15 @@ public class RTSNetworkManager : MonoBehaviour
 
         if (UnityLiveStateBridge.Instance != null)
         {
-            UnityLiveStateBridge.Instance.port = port;
             UnityLiveStateBridge.Instance.StartBridgeServer();
         }
 
         OnLobbyStateChanged?.Invoke();
     }
 
-    public void ConfigureClient(string hostIp, int port = 8765)
+    public void ConfigureClient(string room)
     {
-        remoteHostIp = string.IsNullOrWhiteSpace(hostIp) ? "127.0.0.1" : hostIp.Trim();
-        networkPort = port;
+        if (!string.IsNullOrWhiteSpace(room)) roomName = room.Trim();
         isHost = false;
         isClientConnected = false;
         isHostReady = false;
@@ -216,11 +208,17 @@ public class RTSNetworkManager : MonoBehaviour
         else
         {
             isClientReady = ready;
-            if (ClientNetworkSync.Instance != null)
-            {
-                ClientNetworkSync.Instance.SendReadyStatus(ready);
-            }
+            FusionCommands.SendReady(ready);
         }
+        OnLobbyStateChanged?.Invoke();
+    }
+
+    // Host: the client's ready flag, from its Fusion connection only.
+    public void SetClientReady(bool ready)
+    {
+        if (!isHost || lobbyState == NetworkLobbyState.InGame) return;
+        isClientReady = ready;
+        CheckBothReady();
         OnLobbyStateChanged?.Invoke();
     }
 
@@ -313,6 +311,7 @@ public class RTSNetworkManager : MonoBehaviour
         lobbyState = NetworkLobbyState.InGame;
         matchStartTime = Time.time;
         Debug.Log("[RTSNetworkManager] 🚀 MATCH STARTED! Authoritative gameplay is live.");
+        if (isHost && !offline) FusionCommands.SendLobbyState(this);
         OnLobbyStateChanged?.Invoke();
         OnMatchStarted?.Invoke();
     }
@@ -373,8 +372,7 @@ public class RTSNetworkManager : MonoBehaviour
     {
         isHost = asHost;
         keptIsHost = asHost;
-        keptHostIp = remoteHostIp;
-        keptPort = networkPort;
+        keptRoom = roomName;
         localPlayerId = asHost ? hostPlayerId : clientPlayerId;
         if (!connectedPlayers.Contains(localPlayerId))
         {
@@ -426,26 +424,6 @@ public class RTSNetworkManager : MonoBehaviour
         if (offline) return;
         var fusion = GetComponent<FusionSession>() ?? gameObject.AddComponent<FusionSession>();
         fusion.Begin(asHost, roomName);
-    }
-
-    public string GetLocalIPAddress()
-    {
-        try
-        {
-            var host = Dns.GetHostEntry(Dns.GetHostName());
-            foreach (var ip in host.AddressList)
-            {
-                if (ip.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(ip))
-                {
-                    return ip.ToString();
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            Debug.LogWarning($"[RTSNetworkManager] Could not determine local IP: {ex.Message}");
-        }
-        return "127.0.0.1";
     }
 
     public bool IsPortInUse(int port)
