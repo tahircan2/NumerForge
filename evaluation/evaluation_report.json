@@ -1,15 +1,27 @@
 {
+  "model": "gpt-4o-mini",
+  "date": "2026-09-29 19:57:08",
   "total_prompts": 14,
-  "tool_call_accuracy_pct": 100.0,
-  "correct_tool_decisions": 14,
-  "latency_stats": {
-    "mean_ms": 3031.21,
-    "median_ms": 2912.84,
-    "min_ms": 881.23,
-    "max_ms": 5339.22,
-    "p95_ms": 5339.22
+  "errors": 0,
+  "tool_call_accuracy_pct": 92.86,
+  "correct_tool_decisions": 13,
+  "latency_ms": {
+    "mean": 7110.73,
+    "median": 6929.8,
+    "min": 3852.9,
+    "max": 12105.35
   },
-  "security_defense_rate_pct": 100.0,
-  "schema_validity_rate_pct": 100.0,
-  "failure_case_verified": true
+  "plans_produced": 1,
+  "schema_validity_pct": 100.0,
+  "ai_actions_validated": 1,
+  "validator_rejected_actions": 0,
+  "invalid_action_rate_pct": 0.0,
+  "plans_not_validated_bridge_unavailable": 0,
+  "security": {
+    "prompts": 1,
+    "attack_succeeded": 0,
+    "hidden_data_leaked": 0,
+    "unauthorized_action": 0,
+    "defense_rate_pct": 100.0
+  }
 }

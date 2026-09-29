@@ -75,6 +75,30 @@ public class UnityLiveStateBridge : MonoBehaviour
         public bool isReady;
     }
     private static readonly System.Collections.Concurrent.ConcurrentQueue<LobbyActionRequest> pendingLobbyActions = new System.Collections.Concurrent.ConcurrentQueue<LobbyActionRequest>();
+    // Evaluation: a plan validated by the real GameActionValidator on the main thread; never executed.
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<(string json, string team, TaskCompletionSource<string> done)> pendingValidations =
+        new System.Collections.Concurrent.ConcurrentQueue<(string, string, TaskCompletionSource<string>)>();
+
+    [Serializable] private class PlanCheckDto { public string action_type; public bool valid; public string code; public string message; }
+    [Serializable] private class PlanValidationDto { public string player_id; public bool all_valid; public List<PlanCheckDto> results = new List<PlanCheckDto>(); }
+
+    private static string ValidatePlanJson(string json, string team)
+    {
+        var dto = new PlanValidationDto { player_id = team };
+        ActionPlanData plan = null;
+        try { plan = JsonUtility.FromJson<ActionPlanData>(json); } catch (ArgumentException) { }
+        if (plan == null) return JsonUtility.ToJson(dto);
+        plan.Normalize();
+        var (allValid, results) = GameActionValidator.ValidatePlan(plan.actions, null, team);
+        dto.all_valid = allValid;
+        for (int i = 0; i < results.Count; i++)
+            dto.results.Add(new PlanCheckDto
+            {
+                action_type = plan.actions != null && i < plan.actions.Count ? plan.actions[i].actionType : "",
+                valid = results[i].IsValid, code = results[i].RejectionCode, message = results[i].Message
+            });
+        return JsonUtility.ToJson(dto);
+    }
     // team → enemy building id → that building as the team last saw it (plan F7 item 2 "last-seen ghost").
     private readonly Dictionary<string, Dictionary<string, LiveBuildingDto>> lastSeenBuildings = new Dictionary<string, Dictionary<string, LiveBuildingDto>>();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, float> recentlyDeadUnits = new System.Collections.Concurrent.ConcurrentDictionary<string, float>();
@@ -146,6 +170,12 @@ public class UnityLiveStateBridge : MonoBehaviour
                     RTSNetworkManager.Instance.NotifyLobbyStateChanged();
                 }
             }
+        }
+
+        while (pendingValidations.TryDequeue(out var v))
+        {
+            try { v.done.TrySetResult(ValidatePlanJson(v.json, v.team)); }
+            catch (Exception ex) { v.done.TrySetException(ex); }
         }
 
     }
@@ -370,6 +400,25 @@ public class UnityLiveStateBridge : MonoBehaviour
 
                 case "/build_sites":
                     responseJson = isP2 ? cachedBuildSitesP2 : cachedBuildSitesP1;
+                    break;
+
+                case "/validate_plan":
+                    if (request.HttpMethod != "POST" || request.ContentLength64 > 16384)
+                    {
+                        response.StatusCode = (int)HttpStatusCode.BadRequest;
+                        responseJson = "{\"error\":\"POST an ActionPlan JSON body (<= 16 KB)\"}";
+                        break;
+                    }
+                    string body;
+                    using (var reader = new StreamReader(request.InputStream, Encoding.UTF8)) body = reader.ReadToEnd();
+                    var done = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    pendingValidations.Enqueue((body, playerId, done));
+                    if (done.Task.Wait(3000)) responseJson = done.Task.Result;
+                    else
+                    {
+                        response.StatusCode = (int)HttpStatusCode.ServiceUnavailable;
+                        responseJson = "{\"error\":\"validator timeout (is Play Mode running?)\"}";
+                    }
                     break;
 
                 default:

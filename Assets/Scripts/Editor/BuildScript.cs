@@ -53,7 +53,6 @@ public static class BuildScript
         if (summary.result == BuildResult.Succeeded)
         {
             Debug.Log($"✅ [BuildScript] Windows Build SUCCEEDED: {buildPath} ({summary.totalSize / 1024 / 1024} MB in {summary.totalTime.TotalSeconds:F1}s)");
-            EditorUtility.RevealInFinder(buildPath);
         }
         else if (summary.result == BuildResult.Failed)
         {
