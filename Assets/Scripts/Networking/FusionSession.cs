@@ -1,4 +1,6 @@
+using System.Text;
 using Fusion;
+using Fusion.Sockets;
 using UnityEngine;
 
 // F7-01: Fusion Host Mode session beside the HTTP path; gameplay state moves over in F7-03+.
@@ -23,6 +25,10 @@ public class FusionSession : MonoBehaviour
         var go = new GameObject("FusionRunner");
         Runner = go.AddComponent<NetworkRunner>();
         go.AddComponent<FusionPlayerLog>();
+        // UnityEvent fields are only created by serialization, so a runtime-added component starts with them null.
+        var events = go.AddComponent<NetworkEvents>();
+        events.OnReliableData ??= new NetworkEvents.ReliableDataEvent();
+        events.OnReliableData.AddListener(OnSnapshotData);
 
         var result = await Runner.StartGame(new StartGameArgs
         {
@@ -32,6 +38,29 @@ public class FusionSession : MonoBehaviour
         });
         if (result.Ok) Debug.Log($"[FusionSession] {(asHost ? "Host" : "Client")} in session '{sessionName}'");
         else Debug.LogError($"[FusionSession] StartGame failed: {result.ShutdownReason} {result.ErrorMessage}");
+    }
+
+    private static readonly ReliableKey SnapshotKey = ReliableKey.FromInts(1, 0, 0, 0);
+
+    // Each peer gets the view of the team its connection maps to; the client never names the team it wants.
+    public void PushSnapshots(string player1Json, string player2Json)
+    {
+        if (Runner == null || !Runner.IsRunning || !Runner.IsServer) return;
+        foreach (PlayerRef p in Runner.ActivePlayers)
+        {
+            if (p == Runner.LocalPlayer) continue;
+            string team = TeamOf(Runner, p);
+            Runner.SendReliableDataToPlayer(p, SnapshotKey, Encoding.UTF8.GetBytes(team == "Player1" ? player1Json : player2Json));
+            if (!loggedSnapshotTarget) { loggedSnapshotTarget = true; Debug.Log($"[FusionSession] Snapshot to {p} = {team}"); }
+        }
+    }
+
+    private bool loggedSnapshotTarget;
+
+    private void OnSnapshotData(NetworkRunner runner, PlayerRef sender, ReliableKey key, byte[] data)
+    {
+        if (runner.IsServer || key != SnapshotKey) return;
+        if (ClientNetworkSync.Instance != null) ClientNetworkSync.Instance.ApplyHostSnapshot(Encoding.UTF8.GetString(data), (float)runner.GetPlayerRtt(runner.LocalPlayer) * 1000f);
     }
 
     private void OnDestroy()
