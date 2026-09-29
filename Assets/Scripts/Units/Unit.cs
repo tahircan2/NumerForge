@@ -205,6 +205,13 @@ public class Unit : MonoBehaviour
             return;
         }
 
+        // A client replica never simulates; ClientNetworkSync applies host position and state.
+        if (!CombatSystem.IsAuthority)
+        {
+            UpdateGroundAndBridgeHeight();
+            return;
+        }
+
         // M7: avoidance and ground/bridge height are common per-frame steps that must run exactly
         // once regardless of which state-specific logic runs below — WorkerUnit overrides
         // RunStateMachine (not Update) for its Gathering/Carrying/Constructing states so it always
@@ -275,6 +282,8 @@ public class Unit : MonoBehaviour
     private const float UnitSeparation = 1.15f; // 1.0m capsule diameter + 0.15m comfort radius
     // Separation holds units >= UnitSeparation apart, so a shorter melee reach could never land a hit.
     private const float MinUnitReach = UnitSeparation + 0.25f;
+    // The walkable tile nearest a footprint sits 1.5 m off a face and ~2.1 m off a corner (ObstacleClearance).
+    private const float MinBuildingReach = 2.5f;
     private float nextAggroCheckTime = 0f;
 
     // M6 (partial): shared NonAlloc buffer for all per-unit overlap checks — removes the per-call
@@ -351,12 +360,6 @@ public class Unit : MonoBehaviour
 
     protected void ApplyCollisionAvoidance()
     {
-        // On Client, do not apply local avoidance to remote replicated units (Host is authoritative for their positions)
-        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority && teamId != RTSNetworkManager.Instance.localPlayerId)
-        {
-            return;
-        }
-
         Vector3 positionBeforePush = transform.position;
 
         // 1. Building / Resource Node / Obstacle Push (Displaces unit outside solid object colliders)
@@ -507,12 +510,6 @@ public class Unit : MonoBehaviour
 
     protected virtual void UpdateMovement()
     {
-        // On Client, remote replicated units are moved by ClientNetworkSync interpolation
-        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority && teamId != RTSNetworkManager.Instance.localPlayerId)
-        {
-            return;
-        }
-
         if (currentPath == null || currentPathIndex >= currentPath.Count)
         {
             if (state == UnitState.Moving)
@@ -765,8 +762,8 @@ public class Unit : MonoBehaviour
         state = UnitState.Attacking;
 
         // Move to closest point near the building edge
-        Collider bc = target.GetComponentInChildren<Collider>();
-        Vector3 closest = (bc != null) ? bc.ClosestPoint(transform.position) : target.transform.position;
+        // Footprint, not collider: a TC's collider is smaller than its blocked tiles, so its edge is unreachable.
+        Vector3 closest = Building.FootprintBounds(target.buildingType, target.transform.position).ClosestPoint(transform.position);
         float standOffset = Mathf.Max(0.6f, attackRange * 0.75f);
         Vector3 approachPos = Vector3.MoveTowards(closest, transform.position, standOffset);
         approachPos.y = transform.position.y;
@@ -787,9 +784,8 @@ public class Unit : MonoBehaviour
                 return;
             }
 
-            float effectiveRange = Mathf.Max(1.5f, WeatherAttackRange);
-            Collider bc = attackTargetBuilding.GetComponentInChildren<Collider>();
-            Vector3 closest = (bc != null) ? bc.ClosestPoint(transform.position) : attackTargetBuilding.transform.position;
+            float effectiveRange = Mathf.Max(MinBuildingReach, WeatherAttackRange);
+            Vector3 closest = Building.FootprintBounds(attackTargetBuilding.buildingType, attackTargetBuilding.transform.position).ClosestPoint(transform.position);
 
             // Measure horizontal distance to building surface
             float distToEdge = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(closest.x, closest.z));
