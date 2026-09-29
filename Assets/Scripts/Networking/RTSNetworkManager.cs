@@ -444,6 +444,8 @@ public class RTSNetworkManager : MonoBehaviour
         {
             connectedPlayers.Remove(playerId);
             Debug.Log($"[RTSNetworkManager] Player left session: {playerId}");
+            if (playerId == clientPlayerId && lobbyState == NetworkLobbyState.InGame)
+                GameVictoryManager.Instance?.OpponentLeft(playerId);
             if (playerId == clientPlayerId)
             {
                 isClientConnected = false;
