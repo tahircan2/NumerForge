@@ -86,10 +86,22 @@ public class UnityLiveStateBridge : MonoBehaviour
     private volatile bool cachedClientConnected = false;
     private volatile bool cachedMatchStarted = false;
     private volatile bool cachedHostConnected = false;
+    private volatile string cachedMapPreset = "";
+    private volatile string cachedSeed = "0";
+    private MapPresetId lastPreset;
+    private uint lastSeed;
 
+    // Security/stability boundary: ProcessHttpRequest runs on a pool thread and reads only these main-thread caches.
     private void Update()
     {
         cachedMatchTimeStr = Time.time.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
+        if (LobbyNetworkUI.SelectedPresetId != lastPreset || LobbyNetworkUI.SelectedSeed != lastSeed || cachedMapPreset.Length == 0)
+        {
+            lastPreset = LobbyNetworkUI.SelectedPresetId;
+            lastSeed = LobbyNetworkUI.SelectedSeed;
+            cachedMapPreset = lastPreset.ToString();
+            cachedSeed = lastSeed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
         if (RTSNetworkManager.Instance != null)
         {
             cachedHostConnected = true;
@@ -328,13 +340,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                     break;
 
                 case "/lobby_status":
-                    bool hConn = cachedHostConnected || (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority);
-                    bool cConn = cachedClientConnected || (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.isClientConnected);
-                    bool hReady = cachedHostReady || (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.isHostReady);
-                    bool cReady = cachedClientReady || (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.isClientReady);
-                    bool mStart = cachedMatchStarted || (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame);
-                    string cdown = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.countdownTimer.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : countdownStr;
-                    responseJson = $"{{\"host_connected\":{(hConn ? "true" : "false")},\"client_connected\":{(cConn ? "true" : "false")},\"host_ready\":{(hReady ? "true" : "false")},\"client_ready\":{(cReady ? "true" : "false")},\"match_started\":{(mStart ? "true" : "false")},\"countdown\":{cdown},\"map_preset\":\"{LobbyNetworkUI.SelectedPresetId}\",\"seed\":{LobbyNetworkUI.SelectedSeed}}}";
+                    responseJson = $"{{\"host_connected\":{(cachedHostConnected ? "true" : "false")},\"client_connected\":{(cachedClientConnected ? "true" : "false")},\"host_ready\":{(cachedHostReady ? "true" : "false")},\"client_ready\":{(cachedClientReady ? "true" : "false")},\"match_started\":{(cachedMatchStarted ? "true" : "false")},\"countdown\":{countdownStr},\"map_preset\":\"{cachedMapPreset}\",\"seed\":{cachedSeed}}}";
                     break;
 
                 case "/snapshot":
