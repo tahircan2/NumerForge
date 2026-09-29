@@ -64,6 +64,7 @@ public class Unit : MonoBehaviour
         attackTarget = null;
         attackTargetBuilding = null;
         leashOrigin = null;
+        pendingMove = null;
     }
 
     public void AttackMove(Vector3 targetPos)
@@ -220,6 +221,12 @@ public class Unit : MonoBehaviour
         // RunStateMachine (not Update) for its Gathering/Carrying/Constructing states so it always
         // gets both without duplicating (or skipping) either.
         ApplyCollisionAvoidance();
+        if (pendingMove.HasValue)
+        {
+            PlanPath(pendingMove.Value, pendingChangeState, pendingResetStuck);
+            // Still over this frame's budget: no state logic may run (and replace the order) until it is planned.
+            if (pendingMove.HasValue) { UpdateGroundAndBridgeHeight(); return; }
+        }
         RunStateMachine();
         UpdateGroundAndBridgeHeight();
     }
@@ -267,6 +274,11 @@ public class Unit : MonoBehaviour
         transform.position = new Vector3(clampedXZ.x, newY, clampedXZ.z);
     }
 
+    // A client replica has no path (it never plans one); the host's Moving state drives its walk animation.
+    protected bool IsWalking => CombatSystem.IsAuthority
+        ? currentPath != null && currentPathIndex < currentPath.Count
+        : state == UnitState.Moving;
+
     protected virtual void UpdateAnimationState()
     {
         if (unitAnimator == null)
@@ -275,7 +287,7 @@ public class Unit : MonoBehaviour
         }
         if (unitAnimator != null)
         {
-            bool isMoving = (currentPath != null && currentPathIndex < currentPath.Count);
+            bool isMoving = IsWalking;
             unitAnimator.SetFloat("Speed", isMoving ? 1f : 0f);
             unitAnimator.SetBool("IsAttacking", state == UnitState.Attacking && !isMoving);
         }
@@ -469,8 +481,31 @@ public class Unit : MonoBehaviour
 
     public virtual void MoveTo(Vector3 targetPos, bool changeState = true)
     {
-        if (IsDead) return;
+        // A client replica never simulates (host position/state arrive by snapshot), so it never searches a path.
+        if (IsDead || !CombatSystem.IsAuthority) return;
         if (changeState) { attackMoveTarget = null; leashOrigin = null; }
+        PlanPath(targetPos, changeState, resetStuck: true);
+    }
+
+    // A 50-unit group order cost ~76 ms of A* in one frame; searches beyond this budget wait for a later frame.
+    // ponytail: served in Update order, not FIFO; queue the requests if a unit is ever seen starving.
+    private const int PathsPerFrame = 8;
+    private static int pathBudgetFrame = -1;
+    private static int pathsThisFrame;
+    private Vector3? pendingMove;
+    private bool pendingChangeState, pendingResetStuck;
+
+    private static bool TryTakePathBudget()
+    {
+        if (pathBudgetFrame != Time.frameCount) { pathBudgetFrame = Time.frameCount; pathsThisFrame = 0; }
+        if (pathsThisFrame >= PathsPerFrame) return false;
+        pathsThisFrame++;
+        return true;
+    }
+
+    private void PlanPath(Vector3 targetPos, bool changeState, bool resetStuck)
+    {
+        pendingMove = null;
 
         // If already within arrival distance of target, consider arrived
         if (Vector3.Distance(transform.position, targetPos) <= 0.35f)
@@ -478,6 +513,16 @@ public class Unit : MonoBehaviour
             currentPath = null;
             currentPathIndex = 0;
             if (changeState && state == UnitState.Moving) state = UnitState.Idle;
+            return;
+        }
+
+        if (Pathfinding.Instance != null && !TryTakePathBudget())
+        {
+            // Moving now, so an idle-only reaction (retaliation) can't replace the order before it is planned.
+            pendingMove = targetPos;
+            pendingChangeState = changeState;
+            pendingResetStuck = resetStuck;
+            if (changeState) state = UnitState.Moving;
             return;
         }
 
@@ -499,8 +544,7 @@ public class Unit : MonoBehaviour
                 pathNavigationRevision = CurrentNavigationRevision();
                 stuckCheckPos = transform.position;
                 stuckCheckTime = Time.time + StuckCheckInterval;
-                stuckRepathAttempts = 0;
-                queueWaitChecks = 0;
+                if (resetStuck) { stuckRepathAttempts = 0; queueWaitChecks = 0; }
                 if (changeState) state = UnitState.Moving;
                 return;
             }
@@ -569,12 +613,9 @@ public class Unit : MonoBehaviour
                     }
                     return;
                 }
-                int attempts = stuckRepathAttempts + 1;
-                int queueWaits = queueWaitChecks;
-                MoveTo(lastPathTargetPos, changeState: false);
-                // MoveTo resets both for a fresh order; a stuck repath must keep counting toward the give-up.
-                stuckRepathAttempts = attempts;
-                queueWaitChecks = queueWaits;
+                // A stuck repath keeps counting toward the give-up (a fresh order resets the counters).
+                stuckRepathAttempts++;
+                PlanPath(lastPathTargetPos, changeState: false, resetStuck: false);
                 if (currentPath == null || currentPathIndex >= currentPath.Count) return;
             }
             else
