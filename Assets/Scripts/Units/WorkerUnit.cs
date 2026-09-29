@@ -370,12 +370,6 @@ public class WorkerUnit : Unit
                 TownCenter tc = obj.AddComponent<TownCenter>();
                 tc.teamId = teamId;
                 building = tc;
-                if (GameVictoryManager.Instance != null)
-                {
-                    TownCenter p1 = (teamId == "Player1") ? tc : FindAnyObjectByType<TownCenter>();
-                    TownCenter p2 = (teamId == "Player2") ? tc : FindAnyObjectByType<TownCenter>();
-                    GameVictoryManager.Instance.RegisterTownCenters(p1, p2);
-                }
                 break;
             default:
                 Building b = obj.AddComponent<Building>();

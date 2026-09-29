@@ -289,6 +289,7 @@ public class Building : MonoBehaviour
 
         OnBuildingDestroyed?.Invoke(this);
         FogOfWarManager.UnregisterBuilding(this);
+        if (buildingType == BuildingType.TownCenter) GameVictoryManager.Instance?.OnTownCenterDestroyed(teamId);
 
         // Disable colliders immediately so pathing, raycasts, and movement pass through destroyed building
         Collider[] colliders = GetComponentsInChildren<Collider>();
