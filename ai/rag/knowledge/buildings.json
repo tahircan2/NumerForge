@@ -57,7 +57,7 @@
     "hp": 350,
     "armor": 2,
     "buildTime": 45,
-    "visionRadius": 7,
+    "visionRadius": 9,
     "footprintTiles": 3,
     "minAge": 1,
     "prerequisites": ["TownCenter"],

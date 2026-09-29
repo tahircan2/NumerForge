@@ -61,7 +61,7 @@ public static class VisibilityService
         }
 
         // ── Own army (all own units — no fog restriction on own units) ──
-        Unit[] allUnits = Object.FindObjectsByType<Unit>();
+        var allUnits = FogOfWarManager.RegisteredUnits;
         foreach (Unit u in allUnits)
         {
             if (u.teamId != playerSession || u.IsDead) continue;

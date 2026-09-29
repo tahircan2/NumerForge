@@ -813,10 +813,10 @@ public class WorldDecorator : MonoBehaviour
             SafeDestroy(col);
         }
 
-        // 5. Ensure all SkinnedMeshRenderers have valid rootBones and updateWhenOffscreen enabled (fixes duplicate head / unskinned mesh fallbacks)
+        // 5. Valid rootBones (fixes duplicate head / unskinned mesh fallbacks); off-screen skinned units are not skinned.
         foreach (var smr in visual.GetComponentsInChildren<SkinnedMeshRenderer>())
         {
-            smr.updateWhenOffscreen = true;
+            smr.updateWhenOffscreen = false;
             smr.enabled = true;
             if (smr.rootBone == null)
             {
@@ -825,6 +825,7 @@ public class WorldDecorator : MonoBehaviour
             }
         }
 
+        FogOfWarManager.InvalidateVisuals(parent.gameObject);
         return visual;
     }
 
