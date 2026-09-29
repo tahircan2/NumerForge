@@ -40,6 +40,30 @@ public class FusionSession : MonoBehaviour
     }
 }
 
+public class FusionCommands : SimulationBehaviour
+{
+    public static bool TrySend(ActionRequestPayload payload)
+    {
+        NetworkRunner runner = FusionSession.Instance != null ? FusionSession.Instance.Runner : null;
+        if (runner == null || !runner.IsRunning || runner.IsServer) return false;
+        payload.player_id = null;
+        Rpc_Command(runner, JsonUtility.ToJson(payload));
+        return true;
+    }
+
+    // Static RPCs reach every peer; only the host acts, with the team of the sending connection, never the body's.
+    [Rpc]
+    public static void Rpc_Command(NetworkRunner runner, string json, RpcInfo info = default)
+    {
+        if (!runner.IsServer || info.Source == runner.LocalPlayer) return;
+        ActionRequestPayload req = JsonUtility.FromJson<ActionRequestPayload>(json);
+        if (req == null) return;
+        string team = FusionSession.TeamOf(runner, info.Source);
+        bool ok = NetworkedActionRequest.Instance != null && NetworkedActionRequest.Instance.ExecuteOnHost(req, team);
+        Debug.Log($"[FusionCommands] {req.action_type} from {info.Source} = {team} unit '{req.unit_id}': {(ok ? "PASS" : "REJECT")}");
+    }
+}
+
 public class FusionPlayerLog : SimulationBehaviour, IPlayerJoined, IPlayerLeft
 {
     public void PlayerJoined(PlayerRef player)

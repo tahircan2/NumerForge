@@ -1,7 +1,5 @@
 using System;
-using System.Collections;
 using UnityEngine;
-using UnityEngine.Networking;
 
 public class NetworkedActionRequest : MonoBehaviour
 {
@@ -367,22 +365,8 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostDropOffValidation(string requestingPlayerId, string workerUnitId)
     {
-        Unit u = FindUnitById(workerUnitId);
-        WorkerUnit worker = u as WorkerUnit;
-        if (worker == null || worker.teamId != requestingPlayerId)
-        {
-            WorkerUnit[] allWorkers = FindObjectsByType<WorkerUnit>();
-            foreach (var w in allWorkers)
-            {
-                if (w != null && !w.IsDead && w.teamId == requestingPlayerId && w.carriedAmount > 0)
-                {
-                    worker = w;
-                    break;
-                }
-            }
-        }
-
-        if (worker != null && worker.teamId == requestingPlayerId)
+        WorkerUnit worker = FindUnitById(workerUnitId) as WorkerUnit;
+        if (worker != null && !worker.IsDead && worker.teamId == requestingPlayerId)
         {
             worker.CommandDropOff();
             Debug.Log($"[ActionRequest PASS] Host ordered worker '{worker.unitId}' ({requestingPlayerId}) to drop off resources.");
@@ -420,29 +404,8 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostBuildValidation(string requestingPlayerId, string workerUnitId, BuildingType buildingType, Vector3 buildPos)
     {
-        Unit u = FindUnitById(workerUnitId);
-        WorkerUnit worker = u as WorkerUnit;
-
-        // Resilient fallback: If specified worker not found, find nearest worker of requestingPlayerId
-        if (worker == null || worker.teamId != requestingPlayerId)
-        {
-            WorkerUnit[] allWorkers = FindObjectsByType<WorkerUnit>();
-            float minDist = float.MaxValue;
-            foreach (var w in allWorkers)
-            {
-                if (w != null && !w.IsDead && w.teamId == requestingPlayerId)
-                {
-                    float d = Vector3.Distance(w.transform.position, buildPos);
-                    if (d < minDist)
-                    {
-                        minDist = d;
-                        worker = w;
-                    }
-                }
-            }
-        }
-
-        if (worker != null && worker.teamId == requestingPlayerId)
+        WorkerUnit worker = FindUnitById(workerUnitId) as WorkerUnit;
+        if (worker != null && !worker.IsDead && worker.teamId == requestingPlayerId)
         {
             bool ok = worker.CommandBuildBuilding(buildingType, buildPos);
             Debug.Log($"[ActionRequest PASS] Host ordered worker '{worker.unitId}' ({requestingPlayerId}) to build {buildingType} at {buildPos}. Result: {ok}");
@@ -502,39 +465,39 @@ public class NetworkedActionRequest : MonoBehaviour
         return null;
     }
 
-    // ── HTTP Dispatcher ──────────────────────────────────────────────────
+    // ── Dispatch ─────────────────────────────────────────────────────────
 
     public void SendActionRequest(ActionRequestPayload payload)
     {
-        string json = JsonUtility.ToJson(payload);
-        StartCoroutine(PostActionRequestCoroutine(json));
+        if (!FusionCommands.TrySend(payload))
+            Debug.LogWarning($"[NetworkedActionRequest] No Fusion client session; {payload.action_type} dropped.");
     }
 
-    private string GetActionRequestUrl()
+    // Host side of a remote command; `team` comes from the connection (FusionCommands), never from the payload.
+    public bool ExecuteOnHost(ActionRequestPayload req, string team)
     {
-        string ip = (RTSNetworkManager.Instance != null && !string.IsNullOrEmpty(RTSNetworkManager.Instance.remoteHostIp))
-            ? RTSNetworkManager.Instance.remoteHostIp
-            : "127.0.0.1";
-        int port = (RTSNetworkManager.Instance != null) ? RTSNetworkManager.Instance.networkPort : 8765;
-        return $"http://{ip}:{port}/action_request";
-    }
-
-    private IEnumerator PostActionRequestCoroutine(string json)
-    {
-        byte[] bodyRaw = System.Text.Encoding.UTF8.GetBytes(json);
-        string url = GetActionRequestUrl();
-        using (UnityWebRequest www = new UnityWebRequest(url, "POST"))
+        Vector3 target = new Vector3(req.target_x, req.target_y, req.target_z);
+        switch (req.action_type)
         {
-            www.uploadHandler = new UploadHandlerRaw(bodyRaw);
-            www.downloadHandler = new DownloadHandlerBuffer();
-            www.SetRequestHeader("Content-Type", "application/json");
-            www.timeout = 2;
-            yield return www.SendWebRequest();
-
-            if (www.result != UnityWebRequest.Result.Success)
-            {
-                Debug.LogWarning($"[NetworkedActionRequest] HTTP POST to {url} failed: {www.error}");
-            }
+            case "MOVE": return ExecuteHostMoveValidation(team, req.unit_id, target);
+            case "STOP": return ExecuteHostStopValidation(team, req.unit_id, null);
+            case "HOLD_GROUND": return ExecuteHostStopValidation(team, req.unit_id, req.op_param != 0);
+            case "SURRENDER":
+                if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame) return false;
+                GameVictoryManager.Instance?.Surrender(team);
+                return true;
+            case "ATTACK_UNIT": return ExecuteHostAttackUnitValidation(team, req.unit_id, req.target_id);
+            case "ATTACK_BUILDING": return ExecuteHostAttackBuildingValidation(team, req.unit_id, req.target_id);
+            case "GATHER": return ExecuteHostGatherValidation(team, req.unit_id, req.target_id);
+            case "DROP_OFF": return ExecuteHostDropOffValidation(team, req.unit_id);
+            case "HARVEST_OBELISK": return ExecuteHostHarvestObeliskValidation(team, req.unit_id, req.target_id);
+            case "TRAIN":
+                return Enum.TryParse<BuildingType>(req.building_type, out var trainType) && ExecuteHostTrainValidation(team, trainType);
+            case "BUILD":
+                return Enum.TryParse<BuildingType>(req.building_type, out var buildType) && ExecuteHostBuildValidation(team, req.unit_id, buildType, target);
+            case "RESEARCH": return ExecuteHostResearchValidation(team, req.target_id);
+            case "CAST_OPERATION": return ExecuteHostOperationValidation(team, req.target_id, req.unit_id, req.op_param);
+            default: return false;
         }
     }
 }
