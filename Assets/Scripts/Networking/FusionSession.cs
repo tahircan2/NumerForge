@@ -21,9 +21,14 @@ public class FusionSession : MonoBehaviour
         return player == runner.LocalPlayer ? "Player2" : "Player1";
     }
 
+    // A newer Begin (e.g. the player switched room) cancels the older one's pending retries.
+    private int beginGeneration;
+
     public async void Begin(bool asHost, string sessionName)
     {
+        int generation = ++beginGeneration;
         if (Runner != null) await Runner.Shutdown();
+        if (generation != beginGeneration) return;
 
         var go = new GameObject("FusionRunner");
         Runner = go.AddComponent<NetworkRunner>();
@@ -43,12 +48,20 @@ public class FusionSession : MonoBehaviour
             SessionName = sessionName,
             PlayerCount = 2,
         });
+        if (generation != beginGeneration) return;
+        RTSNetworkManager.Instance?.NotifyLobbyStateChanged();
         if (result.Ok) { Debug.Log($"[FusionSession] {(asHost ? "Host" : "Client")} in session '{sessionName}'"); return; }
-        Debug.LogError($"[FusionSession] StartGame failed: {result.ShutdownReason} {result.ErrorMessage}");
         // A client can come back from a rematch before the host's new session exists, or be refused mid-match.
-        if (asHost) return;
+        if (asHost) { Debug.LogError($"[FusionSession] StartGame failed: {result.ShutdownReason} {result.ErrorMessage}"); return; }
+        Debug.LogWarning($"[FusionSession] Room '{sessionName}' not joinable yet ({result.ShutdownReason}); retrying.");
+        RejoinLater(sessionName);
+    }
+
+    private async void RejoinLater(string sessionName)
+    {
+        int generation = beginGeneration;
         await System.Threading.Tasks.Task.Delay(2000);
-        if (this != null) Begin(false, sessionName);
+        if (this != null && generation == beginGeneration) Begin(false, sessionName);
     }
 
     // A running match has no seat to (re)join: the map, fog and state were never sent to a newcomer.
@@ -64,7 +77,15 @@ public class FusionSession : MonoBehaviour
     private void OnHostLost(NetworkRunner runner, NetDisconnectReason reason)
     {
         var net = RTSNetworkManager.Instance;
-        if (reason == NetDisconnectReason.Requested || net == null || net.isHost || net.lobbyState != NetworkLobbyState.InGame) return;
+        if (reason == NetDisconnectReason.Requested || net == null || net.isHost) return;
+        if (ClientNetworkSync.Instance != null) ClientNetworkSync.Instance.isConnectedToHost = false;
+        if (net.lobbyState != NetworkLobbyState.InGame)
+        {
+            // Host left the lobby: wait for it (or a new host) to open the room again.
+            net.UpdateLobbyStatusFromHost(false, false, false, 3f, false);
+            RejoinLater(net.roomName);
+            return;
+        }
         Debug.LogWarning($"[FusionSession] Host connection lost during match: {reason}");
         GameVictoryManager.Instance?.OpponentLeft(net.hostPlayerId);
     }
@@ -263,6 +284,45 @@ public class FusionCommands : SimulationBehaviour
         bool plan = id.StartsWith("plan ");
         if (AoEHUDManager.Instance != null && (plan || !ok))
             AoEHUDManager.Instance.ShowStatusMessage(ok ? $"✅ AI plan accepted: {message}" : $"❌ Host rejected {id}: {message}");
+    }
+
+    public static bool SendReady(bool ready)
+    {
+        NetworkRunner runner = LiveRunner();
+        if (runner == null || runner.IsServer) return false;
+        Rpc_Ready(runner, ready);
+        return true;
+    }
+
+    [Rpc]
+    private static void Rpc_Ready(NetworkRunner runner, NetworkBool ready, RpcInfo info = default)
+    {
+        if (!runner.IsServer || info.Source == runner.LocalPlayer || RTSNetworkManager.Instance == null) return;
+        RTSNetworkManager.Instance.SetClientReady(ready);
+    }
+
+    // Host → client lobby view; the host alone owns ready/countdown/map choice.
+    public static void SendLobbyState(RTSNetworkManager net)
+    {
+        NetworkRunner runner = LiveRunner();
+        if (runner == null || !runner.IsServer) return;
+        Rpc_LobbyState(runner, net.isHostReady, net.isClientReady, net.countdownTimer,
+            net.lobbyState == NetworkLobbyState.InGame, (int)LobbyNetworkUI.SelectedPresetId, LobbyNetworkUI.SelectedSeed);
+    }
+
+    [Rpc]
+    private static void Rpc_LobbyState(NetworkRunner runner, NetworkBool hostReady, NetworkBool clientReady, float countdown,
+        NetworkBool matchStarted, int preset, uint seed)
+    {
+        if (runner.IsServer || RTSNetworkManager.Instance == null) return;
+        if (ClientNetworkSync.Instance != null)
+        {
+            ClientNetworkSync.Instance.isConnectedToHost = true;
+            ClientNetworkSync.Instance.currentPingMs = (float)runner.GetPlayerRtt(runner.LocalPlayer) * 1000f;
+        }
+        LobbyNetworkUI.SelectedPresetId = (MapPresetId)preset;
+        LobbyNetworkUI.SelectedSeed = seed;
+        RTSNetworkManager.Instance.UpdateLobbyStatusFromHost(hostReady, clientReady, true, countdown, matchStarted);
     }
 
     [Rpc]

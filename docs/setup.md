@@ -49,7 +49,7 @@ CLI agent check: `python ai/agent/agent_runner.py "What counters Cavalry?"`.
 
 ## Windows build
 
-Unity menu **Build → Build Windows Standalone (1280x720)** (`Assets/Scripts/Editor/BuildScript.cs`) writes
+Unity menu **Build → Build Windows Standalone (1920x1080)** (`Assets/Scripts/Editor/BuildScript.cs`) writes
 `Builds/IkiMasa_RTS.exe`. `Builds/` is local output and is not committed.
 
 ## Two-instance launch (Fusion Host Mode)
@@ -57,7 +57,10 @@ Unity menu **Build → Build Windows Standalone (1280x720)** (`Assets/Scripts/Ed
 1. Player 1 (host): Unity Editor Play Mode, or `Builds\IkiMasa_RTS.exe -host`.
 2. Player 2 (client): `Builds\IkiMasa_RTS.exe -client`.
 3. Both join the Fusion session `IkiMasa_Room_1` (override with `-room <name>`); press Ready in both lobbies.
-4. Solo without Photon: `-offline`.
+4. Over the internet: enter the same **Oda Kodu** in the lobby; the host presses **Oda Kur**, the friend
+   **Odaya Katıl**. Everything (lobby, ready, map, commands, snapshots) goes through Photon Cloud; no IP, port or
+   LAN setup. The HTTP bridge listens on `127.0.0.1` only, for the local AI/MCP stack.
+5. Solo without Photon: `-offline`.
 
 ## Tests
 

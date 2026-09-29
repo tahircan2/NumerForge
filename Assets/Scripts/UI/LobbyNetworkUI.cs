@@ -6,7 +6,7 @@ using UnityEngine.UI;
 /// LobbyNetworkUI: Professional RTS Match Lobby and Handshake Overlay.
 /// Provides:
 /// - Explicit Host (Player 1 - Blue) vs Client (Player 2 - Red) role selection.
-/// - Dynamic IP/Port configuration for WAN/LAN/VPN (Hamachi, ZeroTier) remote play with friends.
+/// - Photon Fusion room code: the host opens a room, the friend joins it by the same code.
 /// - Mutual "Ready" handshake preventing premature game start or desynchronization.
 /// - Synchronized 3-second match countdown.
 /// </summary>
@@ -25,14 +25,9 @@ public class LobbyNetworkUI : MonoBehaviour
     private Text hostBtnText;
     private Text clientBtnText;
 
-    // Host info & Client input fields
-    private GameObject hostConfigGroup;
-    private GameObject clientConfigGroup;
-    private Text hostIpDisplayText;
-    private InputField ipInputField;
-    private InputField portInputField;
-    private Button connectBtn;
-    private Text clientStatusText;
+    // Photon room code (both roles)
+    private InputField roomInputField;
+    private Text roomStatusText;
 
     // Player slots
     private Text p1SlotText;
@@ -175,49 +170,32 @@ public class LobbyNetworkUI : MonoBehaviour
 
         // 3. Header Title
         titleText = CreateText(lobbyPanel, "Title", new Vector2(0, 295), new Vector2(640, 36), 21, FontStyle.Bold, new Color(1f, 0.85f, 0.35f), "⚔️ İKİ MASA — RTS ÇOK OYUNCULU LOBİ ⚔️", TextAnchor.MiddleCenter);
-        subtitleText = CreateText(lobbyPanel, "Subtitle", new Vector2(0, 266), new Vector2(640, 20), 12, FontStyle.Normal, new Color(0.75f, 0.78f, 0.82f), "Uzak Bilgisayar (LAN/WAN/VPN) Bağlantısı ve Eş Zamanlı Başlama", TextAnchor.MiddleCenter);
+        subtitleText = CreateText(lobbyPanel, "Subtitle", new Vector2(0, 266), new Vector2(640, 20), 12, FontStyle.Normal, new Color(0.75f, 0.78f, 0.82f), "Photon Fusion ile İnternet Üzerinden Bağlantı — Oda Kodu ile Katıl", TextAnchor.MiddleCenter);
 
         // 4. Role Selection Buttons Row
         hostModeBtn = CreateButton(lobbyPanel, "HostModeBtn", new Vector2(-155, 222), new Vector2(280, 38), new Color(0.18f, 0.35f, 0.65f), () => OnSelectHostMode());
         hostBtnText = hostModeBtn.GetComponentInChildren<Text>();
-        hostBtnText.text = "👑 HOST OL (Player 1 - Mavi)";
+        hostBtnText.text = "👑 ODA KUR (Player 1 - Mavi)";
 
         clientModeBtn = CreateButton(lobbyPanel, "ClientModeBtn", new Vector2(155, 222), new Vector2(280, 38), new Color(0.55f, 0.22f, 0.22f), () => OnSelectClientMode());
         clientBtnText = clientModeBtn.GetComponentInChildren<Text>();
-        clientBtnText.text = "⚔️ KATIL (Player 2 - Kırmızı)";
+        clientBtnText.text = "⚔️ ODAYA KATIL (Player 2 - Kırmızı)";
 
-        // 5. Host Config Group
-        hostConfigGroup = new GameObject("HostConfigGroup");
-        hostConfigGroup.transform.SetParent(lobbyPanel.transform, false);
-        RectTransform hcRt = hostConfigGroup.AddComponent<RectTransform>();
-        hcRt.anchorMin = new Vector2(0.5f, 0.5f);
-        hcRt.anchorMax = new Vector2(0.5f, 0.5f);
-        hcRt.anchoredPosition = new Vector2(0, 160);
-        hcRt.sizeDelta = new Vector2(620, 52);
+        // 5. Room code (Photon session name)
+        GameObject roomGroup = new GameObject("RoomGroup");
+        roomGroup.transform.SetParent(lobbyPanel.transform, false);
+        RectTransform rgRt = roomGroup.AddComponent<RectTransform>();
+        rgRt.anchorMin = new Vector2(0.5f, 0.5f);
+        rgRt.anchorMax = new Vector2(0.5f, 0.5f);
+        rgRt.anchoredPosition = new Vector2(0, 160);
+        rgRt.sizeDelta = new Vector2(620, 52);
 
-        hostIpDisplayText = CreateText(hostConfigGroup, "HostIpDisplay", new Vector2(0, 10), new Vector2(600, 26), 14, FontStyle.Bold, new Color(0.35f, 0.9f, 0.5f), "Yerel IP: 127.0.0.1:8765 | Arkadaşınızla bu IP'yi paylaşın", TextAnchor.MiddleCenter);
-        CreateText(hostConfigGroup, "HostStatus", new Vector2(0, -14), new Vector2(600, 20), 12, FontStyle.Italic, new Color(0.8f, 0.85f, 0.9f), "İstemci (Player 2) bağlantısı bekleniyor...", TextAnchor.MiddleCenter);
+        CreateText(roomGroup, "RoomLabel", new Vector2(-150, 8), new Vector2(120, 26), 13, FontStyle.Bold, Color.white, "🔑 Oda Kodu:", TextAnchor.MiddleRight);
+        string room = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.roomName : "IkiMasa_Room_1";
+        roomInputField = CreateInputField(roomGroup, "RoomInput", new Vector2(20, 8), new Vector2(210, 30), room);
+        roomInputField.characterLimit = 32;
 
-        // 6. Client Config Group
-        clientConfigGroup = new GameObject("ClientConfigGroup");
-        clientConfigGroup.transform.SetParent(lobbyPanel.transform, false);
-        RectTransform ccRt = clientConfigGroup.AddComponent<RectTransform>();
-        ccRt.anchorMin = new Vector2(0.5f, 0.5f);
-        ccRt.anchorMax = new Vector2(0.5f, 0.5f);
-        ccRt.anchoredPosition = new Vector2(0, 160);
-        ccRt.sizeDelta = new Vector2(620, 52);
-
-        CreateText(clientConfigGroup, "IpLabel", new Vector2(-210, 8), new Vector2(80, 26), 13, FontStyle.Bold, Color.white, "Host IP:", TextAnchor.MiddleRight);
-        ipInputField = CreateInputField(clientConfigGroup, "IpInput", new Vector2(-70, 8), new Vector2(170, 30), "127.0.0.1");
-
-        CreateText(clientConfigGroup, "PortLabel", new Vector2(40, 8), new Vector2(50, 26), 13, FontStyle.Bold, Color.white, "Port:", TextAnchor.MiddleRight);
-        portInputField = CreateInputField(clientConfigGroup, "PortInput", new Vector2(105, 8), new Vector2(65, 30), "8765");
-
-        connectBtn = CreateButton(clientConfigGroup, "ConnectBtn", new Vector2(210, 8), new Vector2(110, 32), new Color(0.2f, 0.55f, 0.35f), () => OnSelectClientMode());
-        Text cbt = connectBtn.GetComponentInChildren<Text>();
-        cbt.text = "🔌 Bağlan";
-
-        clientStatusText = CreateText(clientConfigGroup, "ClientStatus", new Vector2(0, -18), new Vector2(600, 20), 12, FontStyle.Italic, new Color(0.9f, 0.8f, 0.3f), "Host IP ve Port girip 'Bağlan' butonuna basın.", TextAnchor.MiddleCenter);
+        roomStatusText = CreateText(roomGroup, "RoomStatus", new Vector2(0, -18), new Vector2(600, 20), 12, FontStyle.Italic, new Color(0.9f, 0.8f, 0.3f), "Oda kodunu girip Oda Kur veya Odaya Katıl'a basın.", TextAnchor.MiddleCenter);
 
         // 7. Dynamic Map Preset Selection Card (1v1 Support)
         mapPresetGroup = new GameObject("MapPresetCard");
@@ -322,27 +300,15 @@ public class LobbyNetworkUI : MonoBehaviour
             titleText.text = isHost ? "⚔️ İKİ MASA — HOST (Player 1 - Mavi) ⚔️" : "⚔️ İKİ MASA — İSTEMCİ (Player 2 - Kırmızı) ⚔️";
         }
 
-        // Toggle role config panels
-        if (hostConfigGroup != null) hostConfigGroup.SetActive(isHost);
-        if (clientConfigGroup != null) clientConfigGroup.SetActive(!isHost);
-
-        // Update Host IP display
-        if (hostIpDisplayText != null && isHost)
-        {
-            string localIp = RTSNetworkManager.Instance.GetLocalIPAddress();
-            int port = RTSNetworkManager.Instance.networkPort;
-            hostIpDisplayText.text = $"🌐 Yerel/LAN IP: {localIp}:{port}  (Aynı PC: 127.0.0.1:{port})";
-        }
-
         // Update Role Buttons Highlight
         if (hostModeBtn != null && clientModeBtn != null)
         {
             hostModeBtn.interactable = true;
-            if (hostBtnText != null) hostBtnText.text = isHost ? "👑 HOST AKTİF (Player 1)" : "👑 HOST OL (Player 1 - Mavi)";
+            if (hostBtnText != null) hostBtnText.text = isHost ? "👑 ODA SAHİBİ (Player 1)" : "👑 ODA KUR (Player 1 - Mavi)";
             hostModeBtn.image.color = isHost ? new Color(0.15f, 0.45f, 0.95f) : new Color(0.15f, 0.22f, 0.32f);
 
             clientModeBtn.interactable = true;
-            if (clientBtnText != null) clientBtnText.text = !isHost ? "⚔️ İSTEMCİ AKTİF (Player 2)" : "⚔️ KATIL (Player 2 - Kırmızı)";
+            if (clientBtnText != null) clientBtnText.text = !isHost ? "⚔️ ODADA (Player 2)" : "⚔️ ODAYA KATIL (Player 2 - Kırmızı)";
             clientModeBtn.image.color = !isHost ? new Color(0.85f, 0.25f, 0.25f) : new Color(0.32f, 0.15f, 0.15f);
         }
 
@@ -456,18 +422,32 @@ public class LobbyNetworkUI : MonoBehaviour
             fogToggleBtn.image.color = revealAll ? new Color(0.18f, 0.55f, 0.4f) : new Color(0.22f, 0.25f, 0.32f);
         }
 
-        // Client Connection Status
-        if (clientStatusText != null && !isHost)
+        // Photon connection status
+        if (roomStatusText != null)
         {
-            if (ClientNetworkSync.Instance != null && ClientNetworkSync.Instance.isConnectedToHost)
+            string room = RTSNetworkManager.Instance.roomName;
+            bool photonUp = FusionSession.Instance != null && FusionSession.Instance.Runner != null && FusionSession.Instance.Runner.IsRunning;
+            if (RTSNetworkManager.Instance.offline)
             {
-                clientStatusText.text = $"🟢 Host'a Bağlandı! ({RTSNetworkManager.Instance.remoteHostIp}:{RTSNetworkManager.Instance.networkPort} - {ClientNetworkSync.Instance.currentPingMs:F0}ms)";
-                clientStatusText.color = new Color(0.3f, 1f, 0.4f);
+                roomStatusText.text = "Çevrimdışı mod (-offline): Photon kullanılmıyor.";
+                roomStatusText.color = new Color(0.7f, 0.75f, 0.8f);
+            }
+            else if (isHost)
+            {
+                roomStatusText.text = photonUp
+                    ? (isClientConn ? $"🟢 '{room}' odası açık — Player 2 bağlandı." : $"🌐 '{room}' odası açık — arkadaşın bu kodla katılsın.")
+                    : $"🔄 Photon'a bağlanılıyor ('{room}')...";
+                roomStatusText.color = photonUp ? new Color(0.35f, 0.9f, 0.5f) : new Color(1f, 0.85f, 0.3f);
+            }
+            else if (ClientNetworkSync.Instance != null && ClientNetworkSync.Instance.isConnectedToHost)
+            {
+                roomStatusText.text = $"🟢 '{room}' odasına bağlandı ({ClientNetworkSync.Instance.currentPingMs:F0} ms)";
+                roomStatusText.color = new Color(0.3f, 1f, 0.4f);
             }
             else
             {
-                clientStatusText.text = "🔴 Host aranıyor / bağlanamadı...";
-                clientStatusText.color = new Color(1f, 0.4f, 0.4f);
+                roomStatusText.text = $"🔄 '{room}' odası aranıyor (host henüz açmadıysa bekleniyor)...";
+                roomStatusText.color = new Color(1f, 0.85f, 0.3f);
             }
         }
     }
@@ -511,33 +491,20 @@ public class LobbyNetworkUI : MonoBehaviour
         }
     }
 
+    private string EnteredRoom() => roomInputField != null ? roomInputField.text : null;
+
     private void OnSelectHostMode()
     {
-        if (RTSNetworkManager.Instance != null)
-        {
-            RTSNetworkManager.Instance.ConfigureHost(8765);
-            RefreshUI();
-        }
+        if (RTSNetworkManager.Instance == null) return;
+        RTSNetworkManager.Instance.ConfigureHost(EnteredRoom());
+        RefreshUI();
     }
 
     private void OnSelectClientMode()
     {
-        if (RTSNetworkManager.Instance != null)
-        {
-            string ip = (ipInputField != null && !string.IsNullOrWhiteSpace(ipInputField.text)) ? ipInputField.text.Trim() : "127.0.0.1";
-            int port = (portInputField != null && int.TryParse(portInputField.text.Trim(), out int p)) ? p : 8765;
-            RTSNetworkManager.Instance.ConfigureClient(ip, port);
-            if (ClientNetworkSync.Instance != null)
-            {
-                ClientNetworkSync.Instance.SendJoinRequest();
-            }
-            if (clientStatusText != null)
-            {
-                clientStatusText.text = $"🔄 {ip}:{port} adresine bağlanılıyor...";
-                clientStatusText.color = new Color(1f, 0.85f, 0.3f);
-            }
-            RefreshUI();
-        }
+        if (RTSNetworkManager.Instance == null) return;
+        RTSNetworkManager.Instance.ConfigureClient(EnteredRoom());
+        RefreshUI();
     }
 
     private void OnToggleReady()
