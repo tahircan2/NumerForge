@@ -823,10 +823,7 @@ public class SelectionManager : MonoBehaviour
             if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
             {
                 string idToSend = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
-                // ponytail: no ATTACK_MOVE request yet (F7), so a client's attack-move reaches the host as a plain move.
-                NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, unitTargetPos);
-                if (u is WorkerUnit worker) worker.PlayerMoveCommand(unitTargetPos);
-                else u.MoveTo(unitTargetPos);
+                NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, unitTargetPos, attackMove);
             }
             else if (u is WorkerUnit worker)
             {
