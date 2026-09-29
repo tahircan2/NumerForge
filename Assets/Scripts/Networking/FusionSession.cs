@@ -15,9 +15,7 @@ public class FusionSession : MonoBehaviour
 
         var go = new GameObject("FusionRunner");
         Runner = go.AddComponent<NetworkRunner>();
-        var events = go.AddComponent<NetworkEvents>();
-        events.PlayerJoined.AddListener((r, p) => Debug.Log($"[FusionSession] OnPlayerJoined {p} (players: {Count(r)})"));
-        events.PlayerLeft.AddListener((r, p) => Debug.Log($"[FusionSession] OnPlayerLeft {p} (players: {Count(r)})"));
+        go.AddComponent<FusionPlayerLog>();
 
         var result = await Runner.StartGame(new StartGameArgs
         {
@@ -29,15 +27,21 @@ public class FusionSession : MonoBehaviour
         else Debug.LogError($"[FusionSession] StartGame failed: {result.ShutdownReason} {result.ErrorMessage}");
     }
 
-    private static int Count(NetworkRunner r)
-    {
-        int n = 0;
-        foreach (var _ in r.ActivePlayers) n++;
-        return n;
-    }
-
     private void OnDestroy()
     {
         if (Runner != null) Runner.Shutdown();
+    }
+}
+
+public class FusionPlayerLog : SimulationBehaviour, IPlayerJoined, IPlayerLeft
+{
+    public void PlayerJoined(PlayerRef player) => Debug.Log($"[FusionSession] OnPlayerJoined {player} (players: {Count()})");
+    public void PlayerLeft(PlayerRef player) => Debug.Log($"[FusionSession] OnPlayerLeft {player} (players: {Count()})");
+
+    private int Count()
+    {
+        int n = 0;
+        foreach (var _ in Runner.ActivePlayers) n++;
+        return n;
     }
 }
