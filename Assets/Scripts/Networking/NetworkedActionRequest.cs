@@ -30,13 +30,13 @@ public class NetworkedActionRequest : MonoBehaviour
 
     // ── Client Request Senders ───────────────────────────────────────────
 
-    public bool RequestMoveAuthoritative(string requestingPlayerId, string unitNetworkId, Vector3 targetPos)
+    public bool RequestMoveAuthoritative(string requestingPlayerId, string unitNetworkId, Vector3 targetPos, bool attackMove = false)
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
         {
             ActionRequestPayload payload = new ActionRequestPayload
             {
-                action_type = "MOVE",
+                action_type = attackMove ? "ATTACK_MOVE" : "MOVE",
                 player_id = requestingPlayerId,
                 unit_id = unitNetworkId,
                 target_x = targetPos.x,
@@ -47,7 +47,7 @@ public class NetworkedActionRequest : MonoBehaviour
             return true;
         }
 
-        return ExecuteHostMoveValidation(requestingPlayerId, unitNetworkId, targetPos);
+        return ExecuteHostMoveValidation(requestingPlayerId, unitNetworkId, targetPos, attackMove);
     }
 
     public bool RequestStopAuthoritative(string requestingPlayerId, string unitNetworkId, bool? holdGround = null)
@@ -242,7 +242,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     // ── Host Execution Authorities ───────────────────────────────────────
 
-    public bool ExecuteHostMoveValidation(string requestingPlayerId, string unitNetworkId, Vector3 targetPos)
+    public bool ExecuteHostMoveValidation(string requestingPlayerId, string unitNetworkId, Vector3 targetPos, bool attackMove = false)
     {
         Unit u = FindUnitById(unitNetworkId);
         if (u != null)
@@ -253,7 +253,8 @@ public class NetworkedActionRequest : MonoBehaviour
                 return false;
             }
 
-            if (u is WorkerUnit worker) worker.PlayerMoveCommand(targetPos);
+            if (u is WorkerUnit worker) worker.PlayerMoveCommand(targetPos); // workers just move (plan 8.6)
+            else if (attackMove) u.AttackMove(targetPos);
             else u.MoveTo(targetPos);
             Debug.Log($"[ActionRequest PASS] Host moved unit '{unitNetworkId}' to {targetPos}.");
             return true;
@@ -481,6 +482,7 @@ public class NetworkedActionRequest : MonoBehaviour
         switch (req.action_type)
         {
             case "MOVE": return ExecuteHostMoveValidation(team, req.unit_id, target);
+            case "ATTACK_MOVE": return ExecuteHostMoveValidation(team, req.unit_id, target, attackMove: true);
             case "STOP": return ExecuteHostStopValidation(team, req.unit_id, null);
             case "HOLD_GROUND": return ExecuteHostStopValidation(team, req.unit_id, req.op_param != 0);
             case "SURRENDER":

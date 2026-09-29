@@ -162,7 +162,10 @@ public class Pathfinding : MonoBehaviour
         // substituted for any reason (unwalkable click, disconnected region) the exact sub-tile
         // targetPos must never be spliced back onto the end of the path (P3/P4: that would send the
         // unit's final waypoint into a building or across the water it couldn't actually reach).
-        bool targetSubstituted = false;
+        // NodeFromWorldPoint clamps an off-map point to the edge tile; that tile is a substitute, not the target
+        // (else the exact off-map point was appended and the unit walked off the map).
+        bool targetSubstituted = !CoordinateUtility.IsInBounds(
+            CoordinateUtility.WorldToGrid(targetPos, gm.gridSizeX, gm.gridSizeY, gm.nodeRadius * 2f), gm.gridSizeX, gm.gridSizeY);
 
         // If start node is unwalkable (e.g. standing right against obstacle collider), find closest walkable start node
         if (!startNode.isWalkable)

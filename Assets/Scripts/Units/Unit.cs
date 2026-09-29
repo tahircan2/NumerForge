@@ -262,7 +262,7 @@ public class Unit : MonoBehaviour
     /// </summary>
     protected virtual void UpdateGroundAndBridgeHeight()
     {
-        Vector3 clampedXZ = BridgeCrossing.ClampToNearestBridge(transform.position);
+        Vector3 clampedXZ = BridgeCrossing.ClampToNearestBridge(ClampToMap(transform.position));
         bool onBridge = BridgeCrossing.TryGetBridgeSurfaceY(clampedXZ, out float bridgeY);
         float targetY = onBridge ? bridgeY : MapVisualBuilder.GetTerrainHeightAtWorld(clampedXZ);
 
@@ -278,6 +278,18 @@ public class Unit : MonoBehaviour
     protected bool IsWalking => CombatSystem.IsAuthority
         ? currentPath != null && currentPathIndex < currentPath.Count
         : state == UnitState.Moving;
+
+    // Separation pushes are not grid-checked off the map (NodeFromWorldPoint clamps), so keep units on the grid.
+    private static Vector3 ClampToMap(Vector3 p)
+    {
+        var gm = GridManager.Instance;
+        if (gm == null) return p;
+        float cell = gm.nodeRadius * 2f;
+        float hx = gm.gridSizeX * cell * 0.5f - cell * 0.5f, hz = gm.gridSizeY * cell * 0.5f - cell * 0.5f;
+        p.x = Mathf.Clamp(p.x, -hx, hx);
+        p.z = Mathf.Clamp(p.z, -hz, hz);
+        return p;
+    }
 
     protected virtual void UpdateAnimationState()
     {
