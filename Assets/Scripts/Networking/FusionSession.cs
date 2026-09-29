@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Text;
 using Fusion;
 using Fusion.Sockets;
@@ -42,25 +45,46 @@ public class FusionSession : MonoBehaviour
 
     private static readonly ReliableKey SnapshotKey = ReliableKey.FromInts(1, 0, 0, 0);
 
+    // Reliable data is a queue slower than 10 Hz of snapshots, so each peer has at most one in flight: stale ones are
+    // skipped rather than queued, and the next send waits for the peer's ack.
+    private readonly HashSet<PlayerRef> awaitingAck = new HashSet<PlayerRef>();
+    private bool loggedSnapshotTarget;
+
     // Each peer gets the view of the team its connection maps to; the client never names the team it wants.
     public void PushSnapshots(string player1Json, string player2Json)
     {
         if (Runner == null || !Runner.IsRunning || !Runner.IsServer) return;
         foreach (PlayerRef p in Runner.ActivePlayers)
         {
-            if (p == Runner.LocalPlayer) continue;
+            if (p == Runner.LocalPlayer || awaitingAck.Contains(p)) continue;
             string team = TeamOf(Runner, p);
-            Runner.SendReliableDataToPlayer(p, SnapshotKey, Encoding.UTF8.GetBytes(team == "Player1" ? player1Json : player2Json));
+            Runner.SendReliableDataToPlayer(p, SnapshotKey, Gzip(team == "Player1" ? player1Json : player2Json));
+            awaitingAck.Add(p);
             if (!loggedSnapshotTarget) { loggedSnapshotTarget = true; Debug.Log($"[FusionSession] Snapshot to {p} = {team}"); }
         }
     }
 
-    private bool loggedSnapshotTarget;
+    public void SnapshotAcked(PlayerRef p) => awaitingAck.Remove(p);
 
     private void OnSnapshotData(NetworkRunner runner, PlayerRef sender, ReliableKey key, byte[] data)
     {
         if (runner.IsServer || key != SnapshotKey) return;
-        if (ClientNetworkSync.Instance != null) ClientNetworkSync.Instance.ApplyHostSnapshot(Encoding.UTF8.GetString(data), (float)runner.GetPlayerRtt(runner.LocalPlayer) * 1000f);
+        FusionCommands.Rpc_SnapshotAck(runner);
+        if (ClientNetworkSync.Instance != null) ClientNetworkSync.Instance.ApplyHostSnapshot(Gunzip(data), (float)runner.GetPlayerRtt(runner.LocalPlayer) * 1000f);
+    }
+
+    private static byte[] Gzip(string json)
+    {
+        using var ms = new MemoryStream();
+        using (var gz = new GZipStream(ms, System.IO.Compression.CompressionLevel.Fastest)) { byte[] b = Encoding.UTF8.GetBytes(json); gz.Write(b, 0, b.Length); }
+        return ms.ToArray();
+    }
+
+    private static string Gunzip(byte[] data)
+    {
+        using var gz = new GZipStream(new MemoryStream(data), CompressionMode.Decompress);
+        using var reader = new StreamReader(gz, Encoding.UTF8);
+        return reader.ReadToEnd();
     }
 
     private void OnDestroy()
@@ -91,6 +115,12 @@ public class FusionCommands : SimulationBehaviour
         bool ok = NetworkedActionRequest.Instance != null && NetworkedActionRequest.Instance.ExecuteOnHost(req, team);
         Debug.Log($"[FusionCommands] {req.action_type} from {info.Source} = {team} unit '{req.unit_id}': {(ok ? "PASS" : "REJECT")}");
     }
+
+    [Rpc]
+    public static void Rpc_SnapshotAck(NetworkRunner runner, RpcInfo info = default)
+    {
+        if (runner.IsServer && FusionSession.Instance != null) FusionSession.Instance.SnapshotAcked(info.Source);
+    }
 }
 
 public class FusionPlayerLog : SimulationBehaviour, IPlayerJoined, IPlayerLeft
@@ -106,6 +136,7 @@ public class FusionPlayerLog : SimulationBehaviour, IPlayerJoined, IPlayerLeft
     {
         string team = FusionSession.TeamOf(Runner, player);
         Debug.Log($"[FusionSession] OnPlayerLeft {player} = {team} (players: {Count()})");
+        if (Runner.IsServer && FusionSession.Instance != null) FusionSession.Instance.SnapshotAcked(player);
         if (Runner.IsServer && player != Runner.LocalPlayer) RTSNetworkManager.Instance?.RegisterPlayerLeave(team);
     }
 
