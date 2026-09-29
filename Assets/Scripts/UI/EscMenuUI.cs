@@ -1,7 +1,6 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
@@ -96,13 +95,7 @@ public class EscMenuUI : MonoBehaviour
             yield break;
         }
 
-        // DontDestroyOnLoad session objects would carry the old match into the lobby; the scene setup recreates them.
-        if (UnityLiveStateBridge.Instance != null) Destroy(UnityLiveStateBridge.Instance.gameObject);
-        if (ClientNetworkSync.Instance != null) Destroy(ClientNetworkSync.Instance.gameObject);
-        if (NetworkedActionRequest.Instance != null) Destroy(NetworkedActionRequest.Instance.gameObject);
-        if (VictoryScreenUI.Instance != null) Destroy(VictoryScreenUI.Instance.gameObject);
-        yield return null; // Destroy is deferred; the new scene's Awake-time setup must see them gone.
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        yield return RTSNetworkManager.ReloadLobbyScene();
     }
 
     private void BuildUI()

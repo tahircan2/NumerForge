@@ -43,8 +43,12 @@ public class FusionSession : MonoBehaviour
             SessionName = sessionName,
             PlayerCount = 2,
         });
-        if (result.Ok) Debug.Log($"[FusionSession] {(asHost ? "Host" : "Client")} in session '{sessionName}'");
-        else Debug.LogError($"[FusionSession] StartGame failed: {result.ShutdownReason} {result.ErrorMessage}");
+        if (result.Ok) { Debug.Log($"[FusionSession] {(asHost ? "Host" : "Client")} in session '{sessionName}'"); return; }
+        Debug.LogError($"[FusionSession] StartGame failed: {result.ShutdownReason} {result.ErrorMessage}");
+        // A client can come back from a rematch before the host's new session exists, or be refused mid-match.
+        if (asHost) return;
+        await System.Threading.Tasks.Task.Delay(2000);
+        if (this != null) Begin(false, sessionName);
     }
 
     // A running match has no seat to (re)join: the map, fog and state were never sent to a newcomer.
@@ -172,6 +176,46 @@ public class FusionCommands : SimulationBehaviour
     private static readonly Dictionary<PlayerRef, int> lastRequestId = new Dictionary<PlayerRef, int>();
 
     public static void ForgetPeer(PlayerRef p) => lastRequestId.Remove(p);
+    public static void ResetReplayGuard() => lastRequestId.Clear();
+
+    private static NetworkRunner LiveRunner()
+    {
+        NetworkRunner runner = FusionSession.Instance != null ? FusionSession.Instance.Runner : null;
+        return runner != null && runner.IsRunning ? runner : null;
+    }
+
+    public static bool RequestLobby()
+    {
+        NetworkRunner runner = LiveRunner();
+        if (runner == null || runner.IsServer) return false;
+        Rpc_RequestLobby(runner);
+        return true;
+    }
+
+    public static bool SendReturnToLobby()
+    {
+        NetworkRunner runner = LiveRunner();
+        if (runner == null || !runner.IsServer) return false;
+        Rpc_ReturnToLobby(runner);
+        return true;
+    }
+
+    // A client cannot pull the host out of a running match; after game over the host coordinates the return.
+    [Rpc]
+    private static void Rpc_RequestLobby(NetworkRunner runner, RpcInfo info = default)
+    {
+        if (!runner.IsServer || info.Source == runner.LocalPlayer) return;
+        if (GameVictoryManager.Instance == null || !GameVictoryManager.Instance.IsGameEnded) return;
+        RTSNetworkManager.Instance?.ReturnToLobby();
+    }
+
+    [Rpc]
+    private static void Rpc_ReturnToLobby(NetworkRunner runner)
+    {
+        if (runner.IsServer || RTSNetworkManager.Instance == null) return;
+        Debug.Log("[FusionCommands] Host returned to lobby.");
+        RTSNetworkManager.Instance.StartCoroutine(RTSNetworkManager.ReloadLobbyScene());
+    }
 
     public static bool TrySend(ActionRequestPayload payload)
     {

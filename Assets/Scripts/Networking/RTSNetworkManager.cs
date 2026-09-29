@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
@@ -76,6 +77,12 @@ public class RTSNetworkManager : MonoBehaviour
 
     private HashSet<string> connectedPlayers = new HashSet<string>();
 
+    // Role chosen once per process; a lobby reload must not re-detect it from a port the other side may still hold.
+    private static bool? keptIsHost;
+    private static string keptHostIp;
+    private static int keptPort;
+    private bool returningToLobby;
+
     private void Awake()
     {
         if (instance != null && instance != this)
@@ -122,6 +129,14 @@ public class RTSNetworkManager : MonoBehaviour
                     roomName = args[i + 1];
                 }
             }
+        }
+
+        if (keptIsHost.HasValue)
+        {
+            isHost = keptIsHost.Value;
+            remoteHostIp = keptHostIp;
+            networkPort = keptPort;
+            explicitRoleSet = true;
         }
 
         // Auto-detect role: If no explicit command-line role flag was passed and another instance (Host) is already listening on port, default to Client (Player2)
@@ -302,6 +317,35 @@ public class RTSNetworkManager : MonoBehaviour
         OnMatchStarted?.Invoke();
     }
 
+    // Host decides: it sends the client back and reloads after it; a client asks the host, or reloads alone if the
+    // host is already gone (its join then retries until the host's lobby is up).
+    public void ReturnToLobby()
+    {
+        if (returningToLobby) return;
+        bool online = !offline && FusionSession.Instance != null;
+        if (online && !isHost && FusionCommands.RequestLobby()) return;
+        returningToLobby = true;
+        bool told = online && isHost && FusionCommands.SendReturnToLobby();
+        // ponytail: no ack; 0.5 s lets the RPC leave before the runner shuts down with the scene.
+        StartCoroutine(ReloadLobbyScene(told ? 0.5f : 0f));
+    }
+
+    // DontDestroyOnLoad session objects would carry the old match into the lobby (the bridge also kept the host port,
+    // so a reloaded host became a client); the scene setup recreates them.
+    public static IEnumerator ReloadLobbyScene(float delay = 0f)
+    {
+        // First: a reloading client polls /lobby_status, and the old match must not answer "match started".
+        if (UnityLiveStateBridge.Instance != null) Destroy(UnityLiveStateBridge.Instance.gameObject);
+        if (delay > 0f) yield return new WaitForSecondsRealtime(delay);
+        if (ClientNetworkSync.Instance != null) Destroy(ClientNetworkSync.Instance.gameObject);
+        if (NetworkedActionRequest.Instance != null) Destroy(NetworkedActionRequest.Instance.gameObject);
+        if (VictoryScreenUI.Instance != null) Destroy(VictoryScreenUI.Instance.gameObject);
+        GameActionValidator.ResetPlanExecutionHistory();
+        FusionCommands.ResetReplayGuard();
+        yield return null; // Destroy is deferred; the new scene's Awake-time setup must see them gone.
+        UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+    }
+
     public void UpdateLobbyStatusFromHost(bool hostReady, bool clientReady, bool clientConnected, float countdown, bool matchStarted)
     {
         isHostReady = hostReady;
@@ -328,6 +372,9 @@ public class RTSNetworkManager : MonoBehaviour
     public void StartSession(bool asHost)
     {
         isHost = asHost;
+        keptIsHost = asHost;
+        keptHostIp = remoteHostIp;
+        keptPort = networkPort;
         localPlayerId = asHost ? hostPlayerId : clientPlayerId;
         if (!connectedPlayers.Contains(localPlayerId))
         {

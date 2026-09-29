@@ -936,6 +936,9 @@ public class Unit : MonoBehaviour
 
     protected virtual bool CanRetaliate => state == UnitState.Idle;
 
+    // Die() unregisters a killed unit; a unit destroyed any other way (scene reload, client despawn) must not stay in the static set.
+    private void OnDestroy() => FogOfWarManager.UnregisterUnit(this);
+
     protected virtual void Die()
     {
         state = UnitState.Idle;

@@ -62,9 +62,10 @@ public class UnityLiveStateBridge : MonoBehaviour
     // The bridge outlives the match scene; a ghost from the last match must not reach the next one.
     private void ForgetLastSeen(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) => lastSeenBuildings.Clear();
 
+    // Host only: a client's bridge could grab the port while the host reloads for a rematch.
     private void Start()
     {
-        StartBridgeServer();
+        if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority) StartBridgeServer();
     }
 
     private struct LobbyActionRequest
@@ -152,6 +153,7 @@ public class UnityLiveStateBridge : MonoBehaviour
     {
         UnityEngine.SceneManagement.SceneManager.sceneLoaded -= ForgetLastSeen;
         StopBridgeServer();
+        recentlyDeadUnits.Clear();
     }
 
     private void OnApplicationQuit()
