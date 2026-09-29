@@ -15,7 +15,7 @@ public static class BuildScript
     private const string BuildDirectory = "Builds";
     private const string ExecutableName = "IkiMasa_RTS.exe";
 
-    [MenuItem("Build/Build Windows Standalone (1280x720)")]
+    [MenuItem("Build/Build Windows Standalone (1920x1080)")]
     public static void BuildWindows()
     {
         Debug.Log("🔨 [BuildScript] Starting Windows Standalone x64 Build...");
@@ -32,9 +32,10 @@ public static class BuildScript
         // 2. Configure PlayerSettings
         PlayerSettings.productName = "IkiMasa_RTS";
         PlayerSettings.companyName = "CSE377";
-        PlayerSettings.defaultScreenWidth = 1280;
-        PlayerSettings.defaultScreenHeight = 720;
-        PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+        PlayerSettings.defaultScreenWidth = 1920;
+        PlayerSettings.defaultScreenHeight = 1080;
+        PlayerSettings.defaultIsNativeResolution = false;
+        PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
         PlayerSettings.resizableWindow = true;
         PlayerSettings.runInBackground = true; // Crucial for two instances running simultaneously
 

@@ -162,8 +162,8 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             bpmObj.AddComponent<BuildingPlacementManager>();
         }
 
-        // Debug / Cheat Manager — editor and development builds only, never in release builds
-        if (Debug.isDebugBuild && FindAnyObjectByType<DebugCheatManager>() == null && DebugCheatManager.Instance == null)
+        // ponytail: cheats temporarily enabled in release builds too (host-only gate still in DebugCheatManager); restore Debug.isDebugBuild before final delivery
+        if (FindAnyObjectByType<DebugCheatManager>() == null && DebugCheatManager.Instance == null)
         {
             GameObject dcmObj = new GameObject("DebugCheatManager");
             dcmObj.AddComponent<DebugCheatManager>();
