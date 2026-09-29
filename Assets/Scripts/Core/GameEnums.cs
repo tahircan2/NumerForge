@@ -46,7 +46,8 @@ public enum UnitState
     Moving,
     Gathering,
     Carrying,
-    Attacking
+    Attacking,
+    Constructing
 }
 
 public enum FogState

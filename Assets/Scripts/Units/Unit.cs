@@ -53,6 +53,7 @@ public class Unit : MonoBehaviour
     private bool chaseTarget = true;
     // Plan 8.6: engage enemies met on the way, then resume toward this point.
     private Vector3? attackMoveTarget;
+    private Vector3? leashOrigin;
     [System.NonSerialized] public float? formationMoveSpeed; // Synchronized group speed during formation movement
 
     public void Stop()
@@ -62,6 +63,7 @@ public class Unit : MonoBehaviour
         formationMoveSpeed = null;
         attackTarget = null;
         attackTargetBuilding = null;
+        leashOrigin = null;
     }
 
     public void AttackMove(Vector3 targetPos)
@@ -74,6 +76,7 @@ public class Unit : MonoBehaviour
     {
         attackTarget = null;
         attackTargetBuilding = null;
+        leashOrigin = null;
         currentPath = null;
         state = UnitState.Idle;
         if (attackMoveTarget.HasValue) AttackMove(attackMoveTarget.Value);
@@ -467,7 +470,7 @@ public class Unit : MonoBehaviour
     public virtual void MoveTo(Vector3 targetPos, bool changeState = true)
     {
         if (IsDead) return;
-        if (changeState) attackMoveTarget = null;
+        if (changeState) { attackMoveTarget = null; leashOrigin = null; }
 
         // If already within arrival distance of target, consider arrived
         if (Vector3.Distance(transform.position, targetPos) <= 0.35f)
@@ -732,6 +735,8 @@ public class Unit : MonoBehaviour
 
         attackTargetBuilding = null;
         attackMoveTarget = null;
+        leashOrigin = null;
+        formationMoveSpeed = null; // the chase runs at this unit's own speed, not the group's slowest
         attackTarget = target;
         state = UnitState.Attacking;
         chaseTarget = true;
@@ -742,12 +747,16 @@ public class Unit : MonoBehaviour
     public bool CanSee(Unit other) => VisibilityService.IsEnemyVisible(teamId, other.transform.position);
 
     // Aggro, retaliation and re-acquisition: under Hold Ground the unit fights only what is in range.
+    // An auto-acquired chase ends this far from where it started (first engage, kept across re-acquisitions).
     private void AutoEngage(Unit target)
     {
         var resumeTo = attackMoveTarget;
+        Vector3 origin = leashOrigin ?? transform.position;
         Attack(target);
         attackMoveTarget = resumeTo;
-        if (!holdGround || attackTarget != target) return;
+        if (attackTarget != target) return;
+        leashOrigin = origin;
+        if (!holdGround) return;
         chaseTarget = false;
         currentPath = null;
     }
@@ -758,6 +767,8 @@ public class Unit : MonoBehaviour
 
         attackTarget = null;
         attackMoveTarget = null;
+        leashOrigin = null;
+        formationMoveSpeed = null;
         attackTargetBuilding = target;
         state = UnitState.Attacking;
 
@@ -844,6 +855,14 @@ public class Unit : MonoBehaviour
         }
         if (uDist > uEffectiveRange)
         {
+            if (leashOrigin.HasValue && FlatDistance(transform.position, leashOrigin.Value) > GameData.Constants.combat.leashRadius)
+            {
+                Vector3 home = leashOrigin.Value;
+                bool resumesAttackMove = attackMoveTarget.HasValue;
+                ResumeAttackMoveOrIdle();
+                if (!resumesAttackMove) MoveTo(home);
+                return;
+            }
             bool needsRepath = currentPath == null || currentPathIndex >= currentPath.Count ||
                 (currentPath.Count > 0 && Vector3.Distance(currentPath[currentPath.Count - 1], attackTarget.transform.position) > 2.0f);
             if (needsRepath && Time.time >= nextChaseRepathTime)
@@ -889,6 +908,8 @@ public class Unit : MonoBehaviour
 
     // ponytail: melee reach in units.json is <= 1; anything beyond it shoots a tracer.
     public bool IsRanged => attackRange > 2f;
+
+    private static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(b.x - a.x, b.z - a.z).magnitude;
 
     private float WeatherAttackRange =>
         attackRange * (WeatherManager.Instance != null ? WeatherManager.Instance.GetRangeMultiplier(this) : 1f);
