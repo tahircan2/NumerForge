@@ -45,20 +45,27 @@ public class GameVictoryManager : MonoBehaviour
         TriggerGameOver(loserTeam == "Player1" ? "Player2" : "Player1", true);
     }
 
+    /// <summary>The other peer left or timed out mid-match; the side still connected wins.</summary>
+    public void OpponentLeft(string leaverTeam)
+    {
+        if (leaverTeam != "Player1" && leaverTeam != "Player2") return;
+        TriggerGameOver(leaverTeam == "Player1" ? "Player2" : "Player1", opponentLeft: true);
+    }
+
     /// <summary>Client: the host snapshot carries the match result.</summary>
     public void ApplyHostResult(string winner, bool bySurrender) => TriggerGameOver(winner, bySurrender);
 
-    private void TriggerGameOver(string winner, bool bySurrender = false)
+    private void TriggerGameOver(string winner, bool bySurrender = false, bool opponentLeft = false)
     {
         if (gameEnded) return;
         gameEnded = true;
         Winner = winner;
         EndedBySurrender = bySurrender;
-        Debug.Log($"[GameVictoryManager] 🏆 GAME OVER — Winner: {winner}{(bySurrender ? " (surrender)" : "")}");
+        Debug.Log($"[GameVictoryManager] 🏆 GAME OVER — Winner: {winner}{(bySurrender ? " (surrender)" : opponentLeft ? " (opponent left)" : "")}");
         OnGameOver?.Invoke(winner);
 
         // Pause game slightly then show screen
-        VictoryScreenUI.Show(winner, SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1", bySurrender);
+        VictoryScreenUI.Show(winner, SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1", bySurrender, opponentLeft);
     }
 
     public bool IsGameEnded => gameEnded;

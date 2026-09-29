@@ -32,6 +32,10 @@ public class FusionSession : MonoBehaviour
         var events = go.AddComponent<NetworkEvents>();
         events.OnReliableData ??= new NetworkEvents.ReliableDataEvent();
         events.OnReliableData.AddListener(OnReliableData);
+        events.OnConnectRequest ??= new NetworkEvents.ConnectRequestEvent();
+        events.OnConnectRequest.AddListener(OnConnectRequest);
+        events.OnDisconnectedFromServer ??= new NetworkEvents.DisconnectFromServerEvent();
+        events.OnDisconnectedFromServer.AddListener(OnHostLost);
 
         var result = await Runner.StartGame(new StartGameArgs
         {
@@ -41,6 +45,24 @@ public class FusionSession : MonoBehaviour
         });
         if (result.Ok) Debug.Log($"[FusionSession] {(asHost ? "Host" : "Client")} in session '{sessionName}'");
         else Debug.LogError($"[FusionSession] StartGame failed: {result.ShutdownReason} {result.ErrorMessage}");
+    }
+
+    // A running match has no seat to (re)join: the map, fog and state were never sent to a newcomer.
+    private static void OnConnectRequest(NetworkRunner runner, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token)
+    {
+        if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame) return;
+        Debug.LogWarning($"[FusionSession] Refused connect from {request.RemoteAddress}: match in progress.");
+        request.Refuse();
+    }
+
+    // Client: an established host connection dropped (host left or Fusion ConnectionTimeout); a refused join never
+    // connected, and our own shutdown is `Requested`.
+    private void OnHostLost(NetworkRunner runner, NetDisconnectReason reason)
+    {
+        var net = RTSNetworkManager.Instance;
+        if (reason == NetDisconnectReason.Requested || net == null || net.isHost || net.lobbyState != NetworkLobbyState.InGame) return;
+        Debug.LogWarning($"[FusionSession] Host connection lost during match: {reason}");
+        GameVictoryManager.Instance?.OpponentLeft(net.hostPlayerId);
     }
 
     private static readonly ReliableKey SnapshotKey = ReliableKey.FromInts(1, 0, 0, 0);
