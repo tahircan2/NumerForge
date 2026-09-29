@@ -27,6 +27,8 @@ public static class AssetPipelineSetup
         ConfigureNormalMaps();
         CreateMaterials();
         CreatePrefabs();
+        ConfigureDecorBatching();
+        ConfigureUnitAnimator();
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
         Debug.Log("[AssetPipelineSetup] Successfully built all Materials and Prefabs for Highlands, KayKit, Quaternius, and Nature!");
@@ -506,6 +508,96 @@ public static class AssetPipelineSetup
         PrefabUtility.SaveAsPrefabAsset(root, resPath);
 
         Object.DestroyImmediate(root);
+    }
+
+    /// <summary>
+    /// F9 9.12: decor prefabs are static-batched at runtime (WorldDecorator.DecorateGround), which needs readable
+    /// meshes in a player build; their editable materials get GPU instancing. Embedded FBX materials are read-only.
+    /// </summary>
+    public static void ConfigureDecorBatching()
+    {
+        var prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[] { RES_ENV_DIR, RES_PROP_DIR });
+        int meshes = 0, mats = 0;
+        foreach (var guid in prefabGuids)
+        {
+            foreach (var dep in AssetDatabase.GetDependencies(AssetDatabase.GUIDToAssetPath(guid), true))
+            {
+                if (AssetImporter.GetAtPath(dep) is ModelImporter mi && !mi.isReadable)
+                {
+                    mi.isReadable = true;
+                    mi.SaveAndReimport();
+                    meshes++;
+                }
+                else if (dep.EndsWith(".mat"))
+                {
+                    var mat = AssetDatabase.LoadAssetAtPath<Material>(dep);
+                    if (mat != null && !mat.enableInstancing) { mat.enableInstancing = true; EditorUtility.SetDirty(mat); mats++; }
+                }
+            }
+        }
+        Debug.Log($"[AssetPipelineSetup] Decor batching: {meshes} model(s) made readable, {mats} material(s) instanced.");
+    }
+
+    /// <summary>
+    /// F9 9.9: the FREE KayKit pack has no attack or carry clip. Melee Attack = Use_Item, ranged units get an
+    /// override controller with Throw; Carry = Walking_B while IsCarrying (Worker). Death = Death_A.
+    /// </summary>
+    public static void ConfigureUnitAnimator()
+    {
+        const string acPath = RES_CHR_DIR + "/AC_Unit_Humanoid.controller";
+        const string general = "Assets/Art/Source/KayKit/Animations/Rig_Medium_General.fbx";
+        const string movement = "Assets/Art/Source/KayKit/Animations/Rig_Medium_MovementBasic.fbx";
+        var ac = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(acPath);
+        var useItem = LoadClip(general, "Use_Item");
+        var throwClip = LoadClip(general, "Throw");
+        var carryClip = LoadClip(movement, "Walking_B");
+        if (ac == null || useItem == null || throwClip == null || carryClip == null)
+        {
+            Debug.LogError("[AssetPipelineSetup] Unit animator: controller or KayKit clips missing.");
+            return;
+        }
+
+        var sm = ac.layers[0].stateMachine;
+        UnityEditor.Animations.AnimatorState State(string name)
+        {
+            foreach (var s in sm.states) if (s.state.name == name) return s.state;
+            return null;
+        }
+        State("Attack").motion = useItem;
+
+        if (System.Array.TrueForAll(ac.parameters, p => p.name != "IsCarrying"))
+            ac.AddParameter("IsCarrying", AnimatorControllerParameterType.Bool);
+        if (State("Carry") == null)
+        {
+            var walk = State("Walk");
+            var carry = sm.AddState("Carry");
+            carry.motion = carryClip;
+            var ts = new[] { walk.AddTransition(carry), carry.AddTransition(walk), carry.AddTransition(State("Idle")), carry.AddTransition(State("Gather")) };
+            ts[0].AddCondition(UnityEditor.Animations.AnimatorConditionMode.If, 0, "IsCarrying");
+            ts[1].AddCondition(UnityEditor.Animations.AnimatorConditionMode.IfNot, 0, "IsCarrying");
+            ts[2].AddCondition(UnityEditor.Animations.AnimatorConditionMode.Less, 0.1f, "Speed");
+            ts[3].AddCondition(UnityEditor.Animations.AnimatorConditionMode.If, 0, "IsGathering");
+            foreach (var t in ts) { t.hasExitTime = false; t.duration = 0.1f; }
+        }
+        EditorUtility.SetDirty(ac);
+
+        const string aocPath = RES_CHR_DIR + "/AOC_Unit_Ranged.overrideController";
+        var aoc = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>(aocPath);
+        if (aoc == null)
+        {
+            aoc = new AnimatorOverrideController(ac);
+            AssetDatabase.CreateAsset(aoc, aocPath);
+        }
+        aoc.runtimeAnimatorController = ac;
+        aoc[useItem] = throwClip;
+        EditorUtility.SetDirty(aoc);
+    }
+
+    private static AnimationClip LoadClip(string fbxPath, string name)
+    {
+        foreach (var o in AssetDatabase.LoadAllAssetsAtPath(fbxPath))
+            if (o is AnimationClip c && c.name == name) return c;
+        return null;
     }
 
     private static void CreateChildAnchor(Transform parent, string name, Vector3 localPos)

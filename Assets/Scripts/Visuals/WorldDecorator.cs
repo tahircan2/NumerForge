@@ -57,6 +57,18 @@ public class WorldDecorator : MonoBehaviour
     [SerializeField] private float unitScale     = 1f;
     [SerializeField] private float resourceScale = 1f;
 
+    // Resources paths; swapping assets later means editing these lists, not code.
+    [Header("Nature & Props (Resources paths)")]
+    [SerializeField] private string[] edgeNatureProps = { "Art/Environment/PF_ENV_TreeCommon", "Art/Environment/PF_ENV_PineTree", "Art/Environment/PF_ENV_PineTree", "Art/Environment/PF_ENV_RockMedium" };
+    [SerializeField] private string[] centerStoneProps = { "Art/Environment/PF_ENV_RockMedium", "Art/Environment/PF_Detail_RockSmall" };
+    [SerializeField] private string[] baseStonePileProps = { "Art/Environment/PF_Detail_RockSmall", "Art/Environment/PF_Detail_Pebble" };
+
+    private static readonly Color Player1Color = new Color(0.25f, 0.45f, 0.95f);
+    private static readonly Color Player2Color = new Color(0.90f, 0.25f, 0.20f);
+    private static readonly int ColorId = Shader.PropertyToID("_Color");
+    private static MaterialPropertyBlock tintBlock;
+    private static GameObject ramTemplate;
+
     // ──────────────────────────────────────────────
 
     private void Awake()
@@ -93,8 +105,16 @@ public class WorldDecorator : MonoBehaviour
             foreach (var br in context.Topology.bridges)
                 bridgeMids.Add(CoordinateUtility.GridToWorld((br.bankSouth + br.bankNorth) / 2, context.Width, context.Height, context.CellSize));
 
-        DecorateWholeMapScatter(context.Width * context.CellSize, context.Height * context.CellSize, tcs, bks, res, bridgeMids);
+        var obelisks = new List<Vector3>();
+        foreach (var o in FogOfWarManager.RegisteredObelisks)
+            if (o != null) obelisks.Add(o.transform.position);
+
+        DecorateWholeMapScatter(context.Width * context.CellSize, context.Height * context.CellSize, tcs, bks, res, bridgeMids, obelisks);
         DecorateEncampments(tcs, bks);
+
+        // Decor never moves after this point (fog only toggles renderers, footprints only destroy), so it can be batched.
+        StaticBatchingUtility.Combine(GameObject.Find("MapDecorations"));
+        StaticBatchingUtility.Combine(GameObject.Find("EncampmentPropsRoot"));
     }
 
     // ──────────────────────────────────────────────
@@ -153,14 +173,13 @@ public class WorldDecorator : MonoBehaviour
         }
     }
 
-    private void DecorateWholeMapScatter(float mapWidth, float mapHeight, List<Vector3> tcs, List<Vector3> bks, List<Vector3> res, List<Vector3> bridges)
+    private void DecorateWholeMapScatter(float mapWidth, float mapHeight, List<Vector3> tcs, List<Vector3> bks, List<Vector3> res, List<Vector3> bridges, List<Vector3> obelisks)
     {
         // Clean up any previous decoration roots
         string[] oldRoots = new string[] { "MapDecorations", "GrassTuftsRoot", "FlowersAndBushesRoot", "RoadsidePebblesRoot" };
         foreach (var name in oldRoots)
         {
-            var old = GameObject.Find(name);
-            if (old != null) SafeDestroy(old);
+            DestroyDecorRoot(GameObject.Find(name));
         }
 
         var mainDecorRoot = new GameObject("MapDecorations");
@@ -467,19 +486,75 @@ public class WorldDecorator : MonoBehaviour
             }
         }
 
-        Debug.Log($"<color=#00FFAA>[WorldDecorator]</color> Whole-map scatter completed! Placed 3D grass, flowers, bushes, roadside pebbles, and riverbank details.");
+        // ── 6. TREES & ROCKS IN THE EDGE BAND (outside the grass area, off the routes units walk) ──
+        var edgeProps = LoadAll(edgeNatureProps);
+        if (edgeProps.Count > 0)
+        {
+            var natureRoot = new GameObject("Nature").transform; natureRoot.SetParent(mainDecorRoot.transform, false);
+            var natureGrid = new SpatialScatterGrid(3f);
+            float outerX = mapWidth * 0.495f, outerZ = mapHeight * 0.495f;
+            int count = Mathf.RoundToInt(2f * (mapWidth + mapHeight) / 2.6f);
+            int natureSpawned = 0;
+            for (int i = 0; i < count * 20 && natureSpawned < count; i++) // ~15% of samples land in the band
+            {
+                float rx = Random.Range(-outerX, outerX);
+                float rz = Random.Range(-outerZ, outerZ);
+                if (Mathf.Abs(rx) < halfX && Mathf.Abs(rz) < halfZ) continue;
+                Vector2 pos2D = new Vector2(rx, rz);
+                if (isExcluded(pos2D, 1f) || !natureGrid.CanPlace(pos2D, 2.4f)) continue;
+
+                float gy = getGroundY(rx, rz);
+                var nObj = Instantiate(edgeProps[Random.Range(0, edgeProps.Count)], new Vector3(rx, gy, rz), Quaternion.Euler(0, Random.Range(0f, 360f), 0), natureRoot);
+                nObj.transform.localScale *= Random.Range(0.8f, 1.2f);
+                nObj.name = $"Nature_{natureSpawned++}";
+                foreach (var col in nObj.GetComponentsInChildren<Collider>()) SafeDestroy(col);
+                natureGrid.Add(pos2D);
+                FogOfWarManager.RegisterEnvironmentDecoration(nObj, new Vector3(rx, gy, rz));
+            }
+        }
+
+        // ── 7. CENTER STONE CIRCLE AROUND EACH OBELISK (§24 minimum) ─────────────
+        var centerProps = LoadAll(centerStoneProps);
+        if (centerProps.Count > 0 && obelisks != null)
+        {
+            var centerRoot = new GameObject("CenterStones").transform; centerRoot.SetParent(mainDecorRoot.transform, false);
+            const int stones = 8;
+            foreach (var ob in obelisks)
+            {
+                for (int s = 0; s < stones; s++)
+                {
+                    // The obelisk stands by the center bridge, so a stone that would land in the river moves out to the bank.
+                    float a = s * Mathf.PI * 2f / stones, rx = 0f, rz = 0f;
+                    bool dry = false;
+                    for (float r = 4.2f; r < 12f && !dry; r += 0.5f)
+                    {
+                        rx = ob.x + Mathf.Cos(a) * r; rz = ob.z + Mathf.Sin(a) * r;
+                        dry = !isExcluded(new Vector2(rx, rz), 3f); // wide buffer keeps bridge approaches clear
+                    }
+                    if (!dry) continue;
+
+                    float gy = getGroundY(rx, rz);
+                    var sObj = Instantiate(centerProps[s % centerProps.Count], new Vector3(rx, gy, rz), Quaternion.Euler(0, a * Mathf.Rad2Deg, 0), centerRoot);
+                    sObj.transform.localScale *= (s % 2 == 0) ? 0.55f : 1.3f;
+                    foreach (var col in sObj.GetComponentsInChildren<Collider>()) SafeDestroy(col);
+                    FogOfWarManager.RegisterEnvironmentDecoration(sObj, new Vector3(rx, gy, rz));
+                }
+            }
+        }
+
+        Debug.Log($"<color=#00FFAA>[WorldDecorator]</color> Whole-map scatter completed! Placed 3D grass, flowers, bushes, roadside pebbles, riverbank details, edge nature and center stones.");
     }
 
     private void DecorateEncampments(List<Vector3> tcs, List<Vector3> bks)
     {
-        var old = GameObject.Find("EncampmentPropsRoot");
-        if (old != null) SafeDestroy(old);
+        DestroyDecorRoot(GameObject.Find("EncampmentPropsRoot"));
 
         var root = new GameObject("EncampmentPropsRoot");
 
         var barrel = Resources.Load<GameObject>("Art/Environment/PF_Detail_Barrel");
         var crate = Resources.Load<GameObject>("Art/Environment/PF_Detail_Crate");
         var fence = Resources.Load<GameObject>("Art/Environment/PF_Detail_Fence");
+        var stonePile = LoadAll(baseStonePileProps);
 
         System.Func<float, float, float> getGroundY = (x, z) =>
         {
@@ -530,6 +605,8 @@ public class WorldDecorator : MonoBehaviour
                 {
                     spawnProp(fence, tcPos + new Vector3(0, 0, 4.4f * flip), Quaternion.Euler(0, 90f, 0), new Vector3(1.2f, 1f, 1f));
                 }
+                for (int s = 0; s < stonePile.Count * 2; s++)
+                    spawnProp(stonePile[s % stonePile.Count], tcPos + new Vector3(4.2f + (s % 2) * 0.5f, 0, (1.4f + s * 0.35f) * flip), Quaternion.Euler(0, s * 70f, 0), Vector3.one * (1.2f - s * 0.15f));
             }
         }
 
@@ -667,17 +744,87 @@ public class WorldDecorator : MonoBehaviour
         GameObject prefab = ResolveUnitPrefab(unit);
         GameObject visual = SpawnVisual(unit.transform, prefab, unitScale);
         if (visual == null) { Debug.LogWarning($"[WorldDecorator] No model for {unit.unitType}; body only."); return; }
+        ApplyTeamTint(visual, unit.teamId);
 
-        // Clips are Generic KayKit Rig_Medium; the Animator must sit on the parent of Rig_Medium.
+        // Clips are Generic KayKit Rig_Medium; the Animator must sit on the parent of Rig_Medium. Rigless models (ram) get none.
+        if (visual.GetComponentInChildren<SkinnedMeshRenderer>() == null) return;
         Transform rigParent = visual.transform.Find("Model") ?? visual.transform;
         if (!rigParent.TryGetComponent(out Animator animator)) animator = rigParent.gameObject.AddComponent<Animator>();
-        animator.runtimeAnimatorController = Resources.Load<RuntimeAnimatorController>("Art/Characters/AC_Unit_Humanoid");
+        // Stats land in Start, so ranged is read from data here (same > 2 m rule as Unit.IsRanged).
+        bool ranged = GameData.GetUnit(unit.unitType).attackRange > 2f;
+        animator.runtimeAnimatorController = (ranged ? Resources.Load<RuntimeAnimatorController>("Art/Characters/AOC_Unit_Ranged") : null)
+            ?? Resources.Load<RuntimeAnimatorController>("Art/Characters/AC_Unit_Humanoid");
+    }
+
+    /// <summary>Cape/body/roof renderers take the team colour through one shared property block; materials stay shared.</summary>
+    private static void ApplyTeamTint(GameObject visual, string teamId)
+    {
+        tintBlock ??= new MaterialPropertyBlock();
+        tintBlock.SetColor(ColorId, Color.Lerp(Color.white, teamId == "Player2" ? Player2Color : Player1Color, 0.65f));
+        foreach (var r in visual.GetComponentsInChildren<Renderer>())
+        {
+            string n = r.name;
+            if (n.EndsWith("_Cape") || n.EndsWith("_Body") || n.EndsWith("_Roof")) r.SetPropertyBlock(tintBlock);
+        }
+    }
+
+    /// <summary>
+    /// No siege model is on disk (KayKit catapult parts are not in the imported packs), so the ram is primitives with
+    /// three shared materials. Built once as an inactive template; SpawnVisual clones it like any prefab.
+    /// </summary>
+    private static GameObject RamTemplate()
+    {
+        if (ramTemplate != null) return ramTemplate;
+        var shader = Shader.Find("Standard");
+        var wood = new Material(shader) { color = new Color(0.55f, 0.38f, 0.22f), enableInstancing = true };
+        var darkWood = new Material(shader) { color = new Color(0.35f, 0.23f, 0.13f), enableInstancing = true };
+        var iron = new Material(shader) { color = new Color(0.4f, 0.4f, 0.43f), enableInstancing = true };
+
+        ramTemplate = new GameObject("PF_Unit_SiegeRam");
+        ramTemplate.SetActive(false);
+        ramTemplate.hideFlags = HideFlags.HideAndDontSave;
+        void Part(string name, PrimitiveType type, Material mat, Vector3 pos, Vector3 euler, Vector3 scale)
+        {
+            var p = GameObject.CreatePrimitive(type);
+            p.name = name;
+            p.hideFlags = HideFlags.HideAndDontSave;
+            Object.DestroyImmediate(p.GetComponent<Collider>());
+            p.transform.SetParent(ramTemplate.transform, false);
+            p.transform.localPosition = pos;
+            p.transform.localEulerAngles = euler;
+            p.transform.localScale = scale;
+            p.GetComponent<Renderer>().sharedMaterial = mat;
+        }
+        Part("Ram_Chassis", PrimitiveType.Cube, wood, new Vector3(0f, 0.45f, 0f), Vector3.zero, new Vector3(0.9f, 0.3f, 1.6f));
+        Part("Ram_Log", PrimitiveType.Cylinder, darkWood, new Vector3(0f, 0.8f, 0.3f), new Vector3(90f, 0f, 0f), new Vector3(0.25f, 0.9f, 0.25f));
+        Part("Ram_Head", PrimitiveType.Sphere, iron, new Vector3(0f, 0.8f, 1.2f), Vector3.zero, Vector3.one * 0.35f);
+        Part("Ram_Roof", PrimitiveType.Cube, wood, new Vector3(0f, 1.25f, 0f), Vector3.zero, new Vector3(1.05f, 0.1f, 1.5f));
+        for (int i = 0; i < 4; i++)
+        {
+            float x = (i % 2 == 0) ? -0.42f : 0.42f, z = (i < 2) ? -0.6f : 0.6f;
+            Part("Ram_Post", PrimitiveType.Cube, darkWood, new Vector3(x, 0.9f, z), Vector3.zero, new Vector3(0.08f, 0.7f, 0.08f));
+            Part("Ram_Wheel", PrimitiveType.Cylinder, darkWood, new Vector3(x * 1.2f, 0.28f, z), new Vector3(0f, 0f, 90f), new Vector3(0.55f, 0.05f, 0.55f));
+        }
+        return ramTemplate;
+    }
+
+    private static List<GameObject> LoadAll(string[] paths)
+    {
+        var list = new List<GameObject>();
+        if (paths == null) return list;
+        foreach (var p in paths)
+        {
+            var go = Resources.Load<GameObject>(p);
+            if (go != null) list.Add(go); else Debug.LogWarning($"[WorldDecorator] Missing decor prefab Resources/{p}");
+        }
+        return list;
     }
 
     private GameObject ResolveUnitPrefab(Unit unit)
     {
         return unit.unitType switch
         {
+            UnitType.Siege => pfSiege != null ? pfSiege : RamTemplate(),
             UnitType.Worker => pfWorker != null ? pfWorker : Resources.Load<GameObject>("Art/Characters/PF_Unit_Worker"),
             UnitType.Spearman => pfSpearman != null ? pfSpearman : Resources.Load<GameObject>("Art/Characters/PF_Unit_Spearman"),
             UnitType.Archer => pfArcher != null ? pfArcher : Resources.Load<GameObject>("Art/Characters/PF_Unit_Archer"),
@@ -794,6 +941,8 @@ public class WorldDecorator : MonoBehaviour
         // 3. Instantiate VisualRoot
         GameObject visual = Instantiate(prefab);
         visual.name = "VisualRoot";
+        foreach (var t in visual.GetComponentsInChildren<Transform>(true)) t.gameObject.hideFlags = HideFlags.None; // template clones
+        visual.SetActive(true);
         visual.transform.SetParent(parent, false);
 
         // Counteract parent non-uniform scale so FBX models retain natural proportions
@@ -827,6 +976,17 @@ public class WorldDecorator : MonoBehaviour
 
         FogOfWarManager.InvalidateVisuals(parent.gameObject);
         return visual;
+    }
+
+    /// <summary>Static batching made meshes owned by nobody; free them with the root or every regenerated map leaks them.</summary>
+    private static void DestroyDecorRoot(GameObject root)
+    {
+        if (root == null) return;
+        var combined = new HashSet<Mesh>();
+        foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            if (mf.sharedMesh != null && mf.sharedMesh.name.StartsWith("Combined Mesh")) combined.Add(mf.sharedMesh);
+        SafeDestroy(root);
+        foreach (var m in combined) SafeDestroy(m);
     }
 
     private static void SafeDestroy(Object obj)
