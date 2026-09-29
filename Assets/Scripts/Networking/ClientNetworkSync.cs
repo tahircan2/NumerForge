@@ -487,6 +487,7 @@ public class ClientNetworkSync : MonoBehaviour
                 }
 
                 // Destroy any client ghost building missing from active host buildings
+                string localBuildingTeam = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.localPlayerId : "Player2";
                 foreach (var cb in allBuildings)
                 {
                     if (cb == null || cb.IsDestroyed) continue;
@@ -504,6 +505,8 @@ public class ClientNetworkSync : MonoBehaviour
 
                         if (!matchesPos)
                         {
+                            // Host sends an enemy building only once seen (then as last seen); absence is fog, not destruction.
+                            if (cb.teamId != localBuildingTeam) { Destroy(cb.gameObject); continue; }
                             Debug.Log($"[ClientNetworkSync] 💥 Destroying client ghost building '{cb.name}' missing from host snapshot.");
                             cb.TakeDamage(99999);
                         }

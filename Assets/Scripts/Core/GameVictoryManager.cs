@@ -39,7 +39,8 @@ public class GameVictoryManager : MonoBehaviour
 
     private void Update()
     {
-        if (gameEnded) return;
+        // A client holds only the enemy buildings it has seen; it takes the result from the host snapshot.
+        if (gameEnded || !CombatSystem.IsAuthority) return;
 
         // Auto-discover if not yet registered
         if (player1TC == null || player2TC == null)
