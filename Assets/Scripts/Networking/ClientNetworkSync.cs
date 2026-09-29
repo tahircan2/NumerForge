@@ -386,6 +386,7 @@ public class ClientNetworkSync : MonoBehaviour
 
                 // Clean up units that died on Host and are no longer in activeHostUnitIds
                 Unit[] allClientUnits = FindObjectsByType<Unit>();
+                string localTeam = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.localPlayerId : "Player2";
                 foreach (var cu in allClientUnits)
                 {
                     if (cu == null || cu.IsDead) continue;
@@ -397,10 +398,12 @@ public class ClientNetworkSync : MonoBehaviour
                         {
                             continue;
                         }
-                        Debug.Log($"[ClientNetworkSync] 💀 Remote unit '{uid}' missing from host snapshot - destroying on client.");
                         targetPositions.Remove(uid);
                         targetRotations.Remove(uid);
                         targetStates.Remove(uid);
+                        // Host sends enemies only while Visible; absence means fog, not death (deaths arrive as hp 0).
+                        if (cu.teamId != localTeam) { Destroy(cu.gameObject); continue; }
+                        Debug.Log($"[ClientNetworkSync] 💀 Own unit '{uid}' missing from host snapshot - destroying on client.");
                         cu.TakeDamage(99999);
                     }
                 }

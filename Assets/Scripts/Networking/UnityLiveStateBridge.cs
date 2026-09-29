@@ -488,7 +488,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             army_counts = CalculateArmyCounts(playerId),
             own_army = new List<LiveUnitDto>(),
             visible_enemies = new List<LiveVisibleEnemyDto>(),
-            all_units = BuildAllLiveUnitDtos(),
+            all_units = BuildAllLiveUnitDtos(playerId),
             buildings = BuildLiveBuildingDtos(),
             resource_nodes = BuildLiveResourceNodeDtos(),
             technologies = new LiveTechDto
@@ -554,7 +554,8 @@ public class UnityLiveStateBridge : MonoBehaviour
         return resp;
     }
 
-    private List<LiveUnitDto> BuildAllLiveUnitDtos()
+    // Own units + enemies on a tile Visible to `team`; a fogged enemy must never reach that player's process.
+    private List<LiveUnitDto> BuildAllLiveUnitDtos(string team)
     {
         List<LiveUnitDto> list = new List<LiveUnitDto>();
         Unit[] allUnits = FindObjectsByType<Unit>();
@@ -571,6 +572,8 @@ public class UnityLiveStateBridge : MonoBehaviour
             }
 
             aliveIds.Add(uid);
+            bool enemy = u.teamId != team;
+            if (enemy && !VisibilityService.IsEnemyVisible(team, u.transform.position)) continue;
             list.Add(new LiveUnitDto
             {
                 unit_id = uid,
@@ -578,7 +581,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                 team_id = u.teamId,
                 hp = u.currentHealth,
                 max_hp = u.maxHealth,
-                value = u.unitValue,
+                value = enemy && !u.isValueRevealed ? 0 : u.unitValue,
                 grid_x = 0,
                 grid_y = 0,
                 pos_x = u.transform.position.x,
