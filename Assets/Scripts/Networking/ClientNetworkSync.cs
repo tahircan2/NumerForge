@@ -238,10 +238,9 @@ public class ClientNetworkSync : MonoBehaviour
 
     private void InterpolatePositions()
     {
-        Unit[] units = FindObjectsByType<Unit>();
         string localId = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.localPlayerId : "Player2";
 
-        foreach (var u in units)
+        foreach (var u in FogOfWarManager.RegisteredUnits)
         {
             if (u == null || u.IsDead) continue;
 
@@ -352,21 +351,17 @@ public class ClientNetworkSync : MonoBehaviour
             // 3. Sync Resource Nodes
             if (snap.resource_nodes != null)
             {
-                ResourceNode[] allNodes = FindObjectsByType<ResourceNode>();
+                var nodesByName = new Dictionary<string, ResourceNode>();
+                foreach (var n in FogOfWarManager.RegisteredResources)
+                    if (n != null) nodesByName.TryAdd(n.name, n);
                 foreach (var nDto in snap.resource_nodes)
                 {
-                    foreach (var n in allNodes)
+                    if (!nodesByName.TryGetValue(nDto.node_name, out var n)) continue;
+                    n.amountRemaining = nDto.amount_remaining;
+                    n.maxAmount = nDto.max_amount;
+                    if (nDto.is_depleted && n.gameObject.activeSelf)
                     {
-                        if (n != null && n.name == nDto.node_name)
-                        {
-                            n.amountRemaining = nDto.amount_remaining;
-                            n.maxAmount = nDto.max_amount;
-                            if (nDto.is_depleted && n.gameObject.activeSelf)
-                            {
-                                n.gameObject.SetActive(false);
-                            }
-                            break;
-                        }
+                        n.gameObject.SetActive(false);
                     }
                 }
             }
@@ -375,17 +370,24 @@ public class ClientNetworkSync : MonoBehaviour
             if (snap.all_units != null)
             {
                 HashSet<string> activeHostUnitIds = new HashSet<string>();
+                var unitsById = new Dictionary<string, Unit>();
+                foreach (var u in FogOfWarManager.RegisteredUnits)
+                {
+                    if (u == null) continue;
+                    if (!string.IsNullOrEmpty(u.unitId)) unitsById.TryAdd(u.unitId, u);
+                    unitsById.TryAdd(u.name, u);
+                }
                 foreach (var uDto in snap.all_units)
                 {
                     if (uDto.hp > 0) activeHostUnitIds.Add(uDto.unit_id);
                     string team = !string.IsNullOrEmpty(uDto.team_id)
                         ? uDto.team_id
                         : (uDto.unit_id.StartsWith("Player1") ? "Player1" : (uDto.unit_id.StartsWith("Player2") ? "Player2" : "Unknown"));
-                    SyncUnitState(uDto, new Vector3(uDto.pos_x, uDto.pos_y, uDto.pos_z), team);
+                    SyncUnitState(uDto, new Vector3(uDto.pos_x, uDto.pos_y, uDto.pos_z), team, unitsById);
                 }
 
                 // Clean up units that died on Host and are no longer in activeHostUnitIds
-                Unit[] allClientUnits = FindObjectsByType<Unit>();
+                var allClientUnits = new List<Unit>(FogOfWarManager.RegisteredUnits);
                 string localTeam = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.localPlayerId : "Player2";
                 foreach (var cu in allClientUnits)
                 {
@@ -412,7 +414,7 @@ public class ClientNetworkSync : MonoBehaviour
             // 6. Sync Buildings (HP, destruction, dynamic spawning)
             if (snap.buildings != null)
             {
-                Building[] allBuildings = FindObjectsByType<Building>();
+                var allBuildings = new List<Building>(FogOfWarManager.RegisteredBuildings);
                 HashSet<string> activeHostBuildingIds = new HashSet<string>();
 
                 foreach (var bDto in snap.buildings)
@@ -511,21 +513,12 @@ public class ClientNetworkSync : MonoBehaviour
         }
     }
 
-    private void SyncUnitState(UnityLiveStateBridge.LiveUnitDto dto, Vector3 hostPos, string teamId)
+    private void SyncUnitState(UnityLiveStateBridge.LiveUnitDto dto, Vector3 hostPos, string teamId, Dictionary<string, Unit> unitsById)
     {
         string unitId = dto.unit_id, stateStr = dto.state;
         int hp = dto.hp;
         float rotY = dto.rot_y;
-        Unit[] units = FindObjectsByType<Unit>();
-        Unit targetUnit = null;
-        foreach (var u in units)
-        {
-            if (u != null && (u.unitId == unitId || u.name == unitId))
-            {
-                targetUnit = u;
-                break;
-            }
-        }
+        unitsById.TryGetValue(unitId, out Unit targetUnit);
 
         if (targetUnit != null)
         {
@@ -561,11 +554,11 @@ public class ClientNetworkSync : MonoBehaviour
         else if (hp > 0 && hostPos != Vector3.zero)
         {
             // Spawn unit on client if it was trained on host
-            SpawnClientReplicatedUnit(unitId, dto.unit_type, hostPos, rotY, stateStr, teamId); // HP arrives with the next snapshot
+            unitsById[unitId] = SpawnClientReplicatedUnit(unitId, dto.unit_type, hostPos, rotY, stateStr, teamId); // HP arrives with the next snapshot
         }
     }
 
-    private void SpawnClientReplicatedUnit(string unitId, string unitTypeStr, Vector3 pos, float rotY, string stateStr, string teamId)
+    private Unit SpawnClientReplicatedUnit(string unitId, string unitTypeStr, Vector3 pos, float rotY, string stateStr, string teamId)
     {
         Enum.TryParse<UnitType>(unitTypeStr, out var uType);
 
@@ -573,6 +566,7 @@ public class ClientNetworkSync : MonoBehaviour
         unit.name = unitId;
         unit.unitId = unitId;
         unit.transform.rotation = Quaternion.Euler(0, rotY, 0);
+        FogOfWarManager.RegisterUnit(unit); // Start registers a frame late; a second snapshot this frame must find it
 
         targetPositions[unitId] = pos;
         targetRotations[unitId] = rotY;
@@ -580,6 +574,7 @@ public class ClientNetworkSync : MonoBehaviour
         clientSpawnedTimes[unitId] = Time.time;
 
         Debug.Log($"[ClientNetworkSync] Spawned replicated unit '{unitId}' ({teamId}) at {pos}");
+        return unit;
     }
 
     private void SpawnClientReplicatedBuilding(string buildingId, string buildingName, string buildingTypeStr, string teamId, Vector3 pos, int hp, int maxHp, bool isUnderConstruction)
