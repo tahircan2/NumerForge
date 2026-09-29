@@ -313,6 +313,9 @@ public class RTSNetworkManager : MonoBehaviour
         }
 
         Debug.Log($"[RTSNetworkManager] 🎮 Started Session '{roomName}' as {(isHost ? "HOST (Player1)" : "CLIENT (Player2)")}");
+
+        var fusion = GetComponent<FusionSession>() ?? gameObject.AddComponent<FusionSession>();
+        fusion.Begin(asHost, roomName);
     }
 
     public string GetLocalIPAddress()
