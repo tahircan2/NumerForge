@@ -497,6 +497,20 @@ public class FogOfWarManager : MonoBehaviour
     }
 
 
+    // Shared scratch lists and a per-object name verdict: the per-tick walk used to allocate three arrays per
+    // entity plus a string per renderer (Object.name allocates). Main thread only, never reentrant.
+    private static readonly System.Collections.Generic.List<Renderer> RendererScratch = new System.Collections.Generic.List<Renderer>(16);
+    private static readonly System.Collections.Generic.List<Canvas> CanvasScratch = new System.Collections.Generic.List<Canvas>(4);
+    private static readonly System.Collections.Generic.List<CanvasGroup> GroupScratch = new System.Collections.Generic.List<CanvasGroup>(4);
+    private static readonly System.Collections.Generic.Dictionary<EntityId, bool> SkipByName = new System.Collections.Generic.Dictionary<EntityId, bool>();
+
+    private static bool NameSkip(UnityEngine.Object o, string part)
+    {
+        EntityId id = o.GetEntityId();
+        if (!SkipByName.TryGetValue(id, out bool skip)) SkipByName[id] = skip = o.name.Contains(part);
+        return skip;
+    }
+
     private void SetEntityVisible(GameObject go, bool visible)
     {
         if (go == null) return;
@@ -509,33 +523,33 @@ public class FogOfWarManager : MonoBehaviour
         }
 
         // 2. Comprehensive renderer toggle across root and all children (SkinnedMeshRenderer, MeshRenderer)
-        Renderer[] renderers = go.GetComponentsInChildren<Renderer>(true);
-        for (int i = 0; i < renderers.Length; i++)
+        go.GetComponentsInChildren(true, RendererScratch);
+        for (int i = 0; i < RendererScratch.Count; i++)
         {
-            var r = renderers[i];
-            if (r != null && !r.gameObject.name.Contains("UCX") && r.enabled != visible)
+            var r = RendererScratch[i];
+            if (r != null && r.enabled != visible && !NameSkip(r.gameObject, "UCX"))
             {
                 r.enabled = visible;
             }
         }
 
         // 3. Canvases (Overhead HealthBar, billboard UI)
-        Canvas[] canvases = go.GetComponentsInChildren<Canvas>(true);
-        for (int i = 0; i < canvases.Length; i++)
+        go.GetComponentsInChildren(true, CanvasScratch);
+        for (int i = 0; i < CanvasScratch.Count; i++)
         {
-            if (canvases[i] != null && canvases[i].enabled != visible)
+            if (CanvasScratch[i] != null && CanvasScratch[i].enabled != visible)
             {
-                canvases[i].enabled = visible;
+                CanvasScratch[i].enabled = visible;
             }
         }
 
         // 4. CanvasGroups (Exclude HealthBar_Container so WorldHealthBar auto-fade controls alpha smoothly)
-        CanvasGroup[] groups = go.GetComponentsInChildren<CanvasGroup>(true);
-        for (int i = 0; i < groups.Length; i++)
+        go.GetComponentsInChildren(true, GroupScratch);
+        for (int i = 0; i < GroupScratch.Count; i++)
         {
-            if (groups[i] != null && groups[i].name != "HealthBar_Container")
+            if (GroupScratch[i] != null && !NameSkip(GroupScratch[i].gameObject, "HealthBar_Container"))
             {
-                groups[i].alpha = visible ? 1f : 0f;
+                GroupScratch[i].alpha = visible ? 1f : 0f;
             }
         }
 
