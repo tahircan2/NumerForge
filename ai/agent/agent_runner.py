@@ -47,6 +47,8 @@ except Exception as e:
     ACTION_PLAN_SCHEMA = None
 
 MAX_AGENT_STEPS = 8  # Section 51
+# Single model source for agent, gateway and benchmark: OPENAI_MODEL in ai/mcp-server/.env.
+MODEL_NAME = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 
 # ── System Prompt (Section 101) ───────────────────────────────────────────
 SYSTEM_PROMPT = """You are the AI Strategic Commander for İki Masa, an Agentic Multiplayer RTS game.
@@ -158,7 +160,7 @@ def build_agent(tools: list):
     def call_model(state: AgentState) -> AgentState:
         """LLM node — dynamic tool selection, no hard-coded order."""
         llm = ChatOpenAI(
-            model=os.getenv("OPENAI_MODEL", "gpt-4o"),
+            model=MODEL_NAME,
             temperature=0,
         ).bind_tools(tools)
         response = llm.invoke(state["messages"])

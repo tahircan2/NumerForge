@@ -9,8 +9,8 @@
 | Tool | Target | Verified (fill in) |
 |------|--------|--------------------|
 | Unity | 6000.6.0f1 (Unity 6) | ✅ 6000.6.0f1 confirmed |
-| Photon Fusion / Netcode | 2.x (Host Mode architecture) | ⏸ Not installed; F7 decision pending |
-| Photon SDK install method | Package Manager | ⏸ Not verified |
+| Photon Fusion | 2 (Host Mode) | ✅ Fusion 2.1.3 Stable 2390 (F7-01) |
+| Photon SDK install method | `.unitypackage` import into `Assets/Photon/` | ✅ F7-01 |
 
 ## Python Backend
 
@@ -30,7 +30,8 @@
 | Item | Value |
 |------|-------|
 | Provider | OpenAI |
-| Model | gpt-4o (pinned) |
+| Model | `gpt-4o-mini` (frozen for agent, gateway and benchmark) |
+| Model config | `OPENAI_MODEL` in `ai/mcp-server/.env` → `agent_runner.MODEL_NAME` (single source) |
 | API Key env var | `OPENAI_API_KEY` |
 
 ## MCP Protocol
@@ -45,5 +46,7 @@
 - The design doc mentions specific version numbers in Sections 95, 114, 120.
   Those are aspirational targets. **Always run `pip show <pkg>` and `unity --version`
   after installation to confirm and update this table.**
-- Photon App ID is required only if the deferred F7 decision adopts Fusion; it
-  must never be committed.
+- The Photon Fusion App ID is set through the Fusion Hub
+  (`Assets/Photon/Fusion/Resources/PhotonAppSettings.asset`), not in `.env`.
+- Evaluation rows record the model name; re-run `ai/agent/evaluation_runner.py`
+  whenever `OPENAI_MODEL` changes.

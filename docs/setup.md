@@ -1,79 +1,84 @@
 # Setup Guide — İki Masa / CSE-377
 
-> See also: [`VERSION_PINS.md`](../VERSION_PINS.md) for exact versions.
+> Exact versions: [`VERSION_PINS.md`](../VERSION_PINS.md).
 
 ## Prerequisites
 
 - Windows 10/11
-- Unity Hub + Unity 6 LTS
-- Python 3.11+
-- Node.js (for context7 MCP)
-- Git
+- Unity Hub + Unity 6000.6.0f1
+- Python 3.11+ (verified 3.14)
+- Git, internet access (Photon Cloud)
 
-## Python Environment Setup
+## Python environment
 
 ```powershell
 cd ai/mcp-server
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-cp .env.example .env
-# Edit .env: add OPENAI_API_KEY
+copy .env.example .env
+# Edit .env: set OPENAI_API_KEY. OPENAI_MODEL is the single model setting for agent, gateway and benchmark.
 ```
 
-## Build RAG Index
+Every command below runs inside this venv.
+
+## RAG index
 
 ```powershell
-cd ai/rag
-python build_index.py
-# Output: ai/rag/index/knowledge_index.json (placeholder until Phase 4)
+python ai/rag/build_index.py
+# Writes the ChromaDB index to ai/rag/index/ from ai/rag/knowledge/. Rebuild after any knowledge change.
 ```
 
-## Run MCP Server
+## Unity project
+
+1. Unity Hub → Add → the repository root (`CSE377-RTS/`), open with 6000.6.0f1.
+2. Photon Fusion 2 is already in `Assets/Photon/`. The App ID is set in the Fusion Hub
+   (Tools → Fusion → Fusion Hub) and stored in `PhotonAppSettings.asset`.
+3. Open `Assets/Scenes/MainScene.unity`.
+
+## Start order (one match)
+
+1. **Unity host** — Editor Play Mode (or the build with `-host`). The host starts
+   `UnityLiveStateBridge` on `http://127.0.0.1:8765` (read-only AI state + plan validation).
+2. **AI gateway** — `python ai/agent/agent_server.py` (port 8766). The HUD's AI panel posts here.
+3. **MCP server** — nothing to start: the agent spawns `ai/mcp-server/server.py` over stdio per request.
+   For a standalone inspection run: `python ai/mcp-server/server.py`.
+4. **Client** — the standalone build with `-client` (see below).
+
+CLI agent check: `python ai/agent/agent_runner.py "What counters Cavalry?"`.
+
+## Windows build
+
+Unity menu **Build → Build Windows Standalone (1280x720)** (`Assets/Scripts/Editor/BuildScript.cs`) writes
+`Builds/IkiMasa_RTS.exe`. `Builds/` is local output and is not committed.
+
+## Two-instance launch (Fusion Host Mode)
+
+1. Player 1 (host): Unity Editor Play Mode, or `Builds\IkiMasa_RTS.exe -host`.
+2. Player 2 (client): `Builds\IkiMasa_RTS.exe -client`.
+3. Both join the Fusion session `IkiMasa_Room_1` (override with `-room <name>`); press Ready in both lobbies.
+4. Solo without Photon: `-offline`.
+
+## Tests
 
 ```powershell
-cd ai/mcp-server
-.\.venv\Scripts\Activate.ps1
-python server.py
+pytest ai/mcp-server/tests
+pytest ai/agent
 ```
 
-## Run Agent (test)
+Unity self-checks run through the Unity CLI, e.g.
+`unity command eval 'return PathfindingSelfCheckRunner.RunAllTests();'`.
+
+## Evaluation (14 prompts)
+
+With the Unity host in a match and `.env` set:
 
 ```powershell
-cd ai/agent
-python agent_runner.py "What counters Cavalry?"
-python agent_runner.py "How should I defend North Gate?"
+python ai/agent/evaluation_runner.py
 ```
 
-## Run Tests
+Writes `evaluation/results.csv` (raw rows, model per row), `evaluation/evaluation_report.json` and
+`evaluation/evaluation_summary.md`. Plans are validated by the real Unity `GameActionValidator`
+through the bridge `/validate_plan` endpoint (validation only, never executed).
 
-```powershell
-cd ai/mcp-server
-pytest tests/ -v
-```
-
-## Unity Setup (Phase 1)
-
-1. Open Unity Hub → Add → select `UnityRTS/` folder
-2. Package Manager → Install:
-   - `com.unity.ide.antigravity` (External Script Editor)
-   - Photon Fusion 2.x only after the F7 architecture decision in
-     `docs/KAPSAMLI_EKSIK_GIDERME_PLANI_v1.md`
-3. ProjectSettings → AI → Unity MCP Server → Integrations → Gemini → Configure
-4. Add Photon App ID to `.env` and to PhotonAppSettings asset
-
-## Two-Instance Demo (Phase 2+)
-
-1. Run Unity Editor as Player 1 (host)
-2. Build standalone .exe → run as Player 2 (client)
-3. Both connect to same Photon session via App ID
-
-## Git Setup
-
-```bash
-git init
-git add .
-git commit -m "feat: project skeleton (Phase 0)"
-```
-
-Never commit `.env` files or `UnityRTS/Library/`.
+Never commit `.env` files, `Library/` or `Builds/`.
