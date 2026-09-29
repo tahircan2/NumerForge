@@ -211,9 +211,6 @@ public class SelectionManager : MonoBehaviour
             if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
             {
                 NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, u.unitId, unitTargetPos);
-                // Also perform local move prediction for visual responsiveness
-                if (u is WorkerUnit worker) worker.PlayerMoveCommand(unitTargetPos);
-                else u.MoveTo(unitTargetPos);
             }
             else if (u is WorkerUnit worker)
             {

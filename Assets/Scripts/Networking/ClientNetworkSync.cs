@@ -238,8 +238,6 @@ public class ClientNetworkSync : MonoBehaviour
 
     private void InterpolatePositions()
     {
-        string localId = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.localPlayerId : "Player2";
-
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
             if (u == null || u.IsDead) continue;
@@ -250,46 +248,34 @@ public class ClientNetworkSync : MonoBehaviour
                 // Align Y to prevent vertical bouncing
                 targetPos.y = u.transform.position.y;
 
-                bool isRemote = (u.teamId != localId);
                 float dist = Vector3.Distance(u.transform.position, targetPos);
 
-                if (isRemote)
+                if (dist > 2.5f)
                 {
-                    if (dist > 2.5f)
-                    {
-                        // Instant snap on large discrepancy, teleport, or first appearance
-                        u.transform.position = targetPos;
-                    }
-                    else if (dist > 0.05f)
-                    {
-                        float step = Mathf.Max(u.moveSpeed, 3.5f) * Time.deltaTime * 1.5f;
-                        u.transform.position = Vector3.MoveTowards(u.transform.position, targetPos, step);
+                    // Instant snap on large discrepancy, teleport, or first appearance
+                    u.transform.position = targetPos;
+                }
+                else if (dist > 0.05f)
+                {
+                    float step = Mathf.Max(u.moveSpeed, 3.5f) * Time.deltaTime * 1.5f;
+                    u.transform.position = Vector3.MoveTowards(u.transform.position, targetPos, step);
 
-                        // Smooth rotation towards movement direction
-                        Vector3 moveDir = targetPos - u.transform.position;
-                        moveDir.y = 0;
-                        if (moveDir.sqrMagnitude > 0.001f)
-                        {
-                            u.transform.rotation = Quaternion.Slerp(u.transform.rotation, Quaternion.LookRotation(moveDir.normalized), Time.deltaTime * 12f);
-                        }
-                    }
-                    else if (targetRotations.TryGetValue(key, out float targetRotY))
+                    // Smooth rotation towards movement direction
+                    Vector3 moveDir = targetPos - u.transform.position;
+                    moveDir.y = 0;
+                    if (moveDir.sqrMagnitude > 0.001f)
                     {
-                        u.transform.rotation = Quaternion.Slerp(u.transform.rotation, Quaternion.Euler(0, targetRotY, 0), Time.deltaTime * 8f);
+                        u.transform.rotation = Quaternion.Slerp(u.transform.rotation, Quaternion.LookRotation(moveDir.normalized), Time.deltaTime * 12f);
                     }
                 }
-                else
+                else if (targetRotations.TryGetValue(key, out float targetRotY))
                 {
-                    // Locally owned unit: Client has authoritative prediction, only reconcile if severe drift > 2.0m
-                    if (dist > 2.0f)
-                    {
-                        u.transform.position = Vector3.MoveTowards(u.transform.position, targetPos, Time.deltaTime * 2.0f);
-                    }
+                    u.transform.rotation = Quaternion.Slerp(u.transform.rotation, Quaternion.Euler(0, targetRotY, 0), Time.deltaTime * 8f);
                 }
             }
 
-            bool isRemoteUnit = (u.teamId != localId);
-            if (isRemoteUnit && targetStates.TryGetValue(key, out string stateStr))
+            // Client has no local simulation or prediction: every replica (own too) mirrors the host.
+            if (targetStates.TryGetValue(key, out string stateStr))
             {
                 if (Enum.TryParse<UnitState>(stateStr, true, out var parsedState))
                 {
