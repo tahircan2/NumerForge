@@ -839,32 +839,9 @@ public class DebugCheatManager : MonoBehaviour
         Vector3 spawnPos = BuildingPlacementManager.SnapToFootprint(type, CoordinateUtility.GridToWorld(found.Value, w, h, cell));
         spawnPos.y = MapVisualBuilder.GetTerrainHeightAtWorld(spawnPos);
 
-        GameObject bObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        bObj.name = $"{team}_{type}_CheatSpawned";
-        bObj.transform.position = spawnPos;
-        bObj.transform.localScale = new Vector3(2.5f, 2f, 2.5f);
-
-        Building b = null;
-        switch (type)
-        {
-            case BuildingType.Barracks:      b = bObj.AddComponent<Barracks>(); break;
-            case BuildingType.ArcheryRange:  b = bObj.AddComponent<ArcheryRange>(); break;
-            case BuildingType.Stable:        b = bObj.AddComponent<Stable>(); break;
-            case BuildingType.SiegeWorkshop: b = bObj.AddComponent<SiegeWorkshop>(); break;
-            case BuildingType.Observatory:   b = bObj.AddComponent<Observatory>(); break;
-            case BuildingType.Academy:       b = bObj.AddComponent<Academy>(); break;
-            default:                         b = bObj.AddComponent<Barracks>(); break;
-        }
-
-        b.teamId = team;
-        if (WorldDecorator.Instance != null)
-        {
-            WorldDecorator.Instance.DecorateBuilding(b);
-        }
-        if (GridManager.Instance != null)
-        {
-            GridManager.Instance.StampBuildingObstacle(b);
-        }
+        Building b = Building.Create(type, team, spawnPos);
+        b.name = $"{team}_{type}_CheatSpawned";
+        GridManager.Instance?.StampBuildingObstacle(b);
         SetStatus($"Spawned {type} for {team} at {spawnPos}");
     }
 

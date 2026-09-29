@@ -108,6 +108,42 @@ public class Building : MonoBehaviour
         return new Bounds(center, new Vector3(size, 2f, size));
     }
 
+    /// <summary>
+    /// The one way to put a finished building into the world (start spawn, completed construction, network
+    /// replica, cheat). The body is data: a footprint-sized BoxCollider on an unscaled root. The model is only a
+    /// child visual (WorldDecorator), so swapping it never changes the grid, collider or selection shape.
+    /// </summary>
+    public static Building Create(BuildingType type, string teamId, Vector3 position, string buildingId = null)
+    {
+        var obj = new GameObject($"{teamId}_{type}");
+        obj.transform.position = position;
+        Vector3 size = FootprintBounds(type, Vector3.zero).size;
+        var col = obj.AddComponent<BoxCollider>();
+        col.size = size;
+        col.center = new Vector3(0f, size.y * 0.5f, 0f);
+
+        // Inactive while adding the component so Awake reads the right buildingType for its stats.
+        obj.SetActive(false);
+        Building b = type switch
+        {
+            BuildingType.TownCenter    => obj.AddComponent<TownCenter>(),
+            BuildingType.Barracks      => obj.AddComponent<Barracks>(),
+            BuildingType.ArcheryRange  => obj.AddComponent<ArcheryRange>(),
+            BuildingType.Stable        => obj.AddComponent<Stable>(),
+            BuildingType.SiegeWorkshop => obj.AddComponent<SiegeWorkshop>(),
+            BuildingType.Observatory   => obj.AddComponent<Observatory>(),
+            BuildingType.Academy       => obj.AddComponent<Academy>(),
+            _                          => obj.AddComponent<Building>(),
+        };
+        b.buildingType = type;
+        b.teamId = teamId;
+        if (!string.IsNullOrEmpty(buildingId)) b.buildingId = buildingId;
+        obj.SetActive(true);
+
+        WorldDecorator.Instance?.DecorateBuilding(b);
+        return b;
+    }
+
     /// <summary>The unit this building trains (buildings.json "produces"), or null for non-production buildings.</summary>
     public UnitType? ProducedUnit
     {
@@ -240,36 +276,16 @@ public class Building : MonoBehaviour
         return true;
     }
 
-    private Coroutine flashRoutine;
-
     public virtual void TakeDamage(int damage)
     {
         if (IsDestroyed) return;
 
         currentHealth -= damage;
 
-        if (gameObject.activeInHierarchy)
-        {
-            if (flashRoutine != null) StopCoroutine(flashRoutine);
-            flashRoutine = StartCoroutine(HitFlash());
-        }
-
         if (currentHealth <= 0)
         {
             currentHealth = 0;
             DestroyBuilding();
-        }
-    }
-
-    private System.Collections.IEnumerator HitFlash()
-    {
-        Renderer rend = GetComponent<Renderer>();
-        if (rend != null)
-        {
-            Color orig = rend.material.color;
-            rend.material.color = Color.white;
-            yield return new WaitForSeconds(0.1f);
-            if (rend != null && !IsDestroyed) rend.material.color = orig;
         }
     }
 

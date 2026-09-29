@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class WorkerUnit : Unit
@@ -77,6 +78,15 @@ public class WorkerUnit : Unit
         }
     }
 
+    // One material per colour for all sites/sacks; a new Material per build site was never freed.
+    private static readonly Dictionary<Color, Material> SharedColorMaterials = new Dictionary<Color, Material>();
+    private static Material SharedColorMaterial(Color c)
+    {
+        if (!SharedColorMaterials.TryGetValue(c, out var mat) || mat == null)
+            SharedColorMaterials[c] = mat = new Material(Shader.Find("Standard") ?? Shader.Find("Sprites/Default")) { color = c };
+        return mat;
+    }
+
     private void UpdateCarryVisual()
     {
         if (carryVisualObj == null)
@@ -98,15 +108,7 @@ public class WorkerUnit : Unit
                 carryVisualObj.transform.localPosition = new Vector3(0, 1.1f, -0.4f);
                 carryVisualObj.transform.localScale = new Vector3(0.4f, 0.4f, 0.4f);
 
-                Renderer r = carryVisualObj.GetComponent<Renderer>();
-                if (r != null)
-                {
-                    Shader shader = Shader.Find("Standard");
-                    if (shader == null) shader = Shader.Find("Sprites/Default");
-                    Material mat = (shader != null) ? new Material(shader) : r.material;
-                    mat.color = new Color(0.45f, 0.28f, 0.15f); // Brown leather sack
-                    r.material = mat;
-                }
+                carryVisualObj.GetComponent<Renderer>().sharedMaterial = SharedColorMaterial(new Color(0.45f, 0.28f, 0.15f));
             }
 
             Collider c = carryVisualObj.GetComponent<Collider>();
@@ -169,15 +171,7 @@ public class WorkerUnit : Unit
         ghost.name = $"{teamId}_{buildingType}_UnderConstruction";
         ghost.transform.position = worldPosition;
         ghost.transform.localScale = Building.FootprintBounds(buildingType, worldPosition).size;
-        Renderer rend = ghost.GetComponent<Renderer>();
-        if (rend != null)
-        {
-            Material mat = new Material(Shader.Find("Standard") ?? Shader.Find("Sprites/Default"));
-            Color teamColor = (teamId == "Player2") ? new Color(0.85f, 0.3f, 0.3f) : new Color(0.2f, 0.4f, 0.8f);
-            teamColor.a = 0.5f;
-            mat.color = teamColor;
-            rend.material = mat;
-        }
+        ghost.GetComponent<Renderer>().sharedMaterial = SharedColorMaterial(teamId == "Player2" ? new Color(0.85f, 0.3f, 0.3f, 0.5f) : new Color(0.2f, 0.4f, 0.8f, 0.5f));
 
         ghost.SetActive(false); // so Building.Awake sees the right buildingType
         var site = ghost.AddComponent<Building>(); // placeholder component (proper construction site: F3)
@@ -324,67 +318,7 @@ public class WorkerUnit : Unit
 
     private Building SpawnCompletedBuilding(BuildingType type, Vector3 pos)
     {
-        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        obj.name = $"{teamId}_{type}";
-        obj.transform.position = pos;
-
-        Vector3 bScale = (type == BuildingType.TownCenter) ? new Vector3(3f, 2f, 3f) : new Vector3(2.5f, 2f, 2.5f);
-        obj.transform.localScale = bScale;
-
-        Color teamColor = (teamId == "Player2") ? new Color(0.85f, 0.3f, 0.3f) : new Color(0.2f, 0.4f, 0.8f);
-        obj.GetComponent<Renderer>().material.color = teamColor;
-
-        Building building;
-        switch (type)
-        {
-            case BuildingType.Barracks:
-                Barracks bk = obj.AddComponent<Barracks>();
-                bk.teamId = teamId;
-                building = bk;
-                break;
-            case BuildingType.ArcheryRange:
-                ArcheryRange ar = obj.AddComponent<ArcheryRange>();
-                ar.teamId = teamId;
-                building = ar;
-                break;
-            case BuildingType.Stable:
-                Stable stb = obj.AddComponent<Stable>();
-                stb.teamId = teamId;
-                building = stb;
-                break;
-            case BuildingType.SiegeWorkshop:
-                SiegeWorkshop sw = obj.AddComponent<SiegeWorkshop>();
-                sw.teamId = teamId;
-                building = sw;
-                break;
-            case BuildingType.Observatory:
-                Observatory obs = obj.AddComponent<Observatory>();
-                obs.teamId = teamId;
-                building = obs;
-                break;
-            case BuildingType.Academy:
-                Academy ac = obj.AddComponent<Academy>();
-                ac.teamId = teamId;
-                building = ac;
-                break;
-            case BuildingType.TownCenter:
-                TownCenter tc = obj.AddComponent<TownCenter>();
-                tc.teamId = teamId;
-                building = tc;
-                break;
-            default:
-                Building b = obj.AddComponent<Building>();
-                b.buildingType = type;
-                b.teamId = teamId;
-                building = b;
-                break;
-        }
-
-        if (WorldDecorator.Instance != null)
-        {
-            WorldDecorator.Instance.DecorateBuilding(building);
-        }
-
+        Building building = Building.Create(type, teamId, pos);
         Debug.Log($"[WorkerUnit] 🏗️ Building {type} ({teamId}) constructed and ready for operations at {pos}");
         return building;
     }

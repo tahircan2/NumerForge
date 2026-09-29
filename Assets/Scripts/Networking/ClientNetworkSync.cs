@@ -566,40 +566,11 @@ public class ClientNetworkSync : MonoBehaviour
     private void SpawnClientReplicatedBuilding(string buildingId, string buildingName, string buildingTypeStr, string teamId, Vector3 pos, int hp, int maxHp, bool isUnderConstruction)
     {
         Enum.TryParse<BuildingType>(buildingTypeStr, out var bType);
-        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        obj.name = buildingName;
-        obj.transform.position = pos;
-        Vector3 scale = (bType == BuildingType.TownCenter) ? new Vector3(3f, 2f, 3f) : new Vector3(2.5f, 2f, 2.5f);
-        obj.transform.localScale = scale;
-
-        Color teamCol = (teamId == "Player1") ? new Color(0.15f, 0.5f, 0.95f) : new Color(0.9f, 0.2f, 0.2f);
-        Renderer r = obj.GetComponent<Renderer>();
-        if (r != null) r.material.color = teamCol;
-
-        Building building = null;
-        switch (bType)
-        {
-            case BuildingType.TownCenter:    building = obj.AddComponent<TownCenter>(); break;
-            case BuildingType.Barracks:      building = obj.AddComponent<Barracks>(); break;
-            case BuildingType.ArcheryRange:  building = obj.AddComponent<ArcheryRange>(); break;
-            case BuildingType.Stable:        building = obj.AddComponent<Stable>(); break;
-            case BuildingType.SiegeWorkshop: building = obj.AddComponent<SiegeWorkshop>(); break;
-            case BuildingType.Observatory:   building = obj.AddComponent<Observatory>(); break;
-            case BuildingType.Academy:       building = obj.AddComponent<Academy>(); break;
-            default:                         building = obj.AddComponent<Building>(); break;
-        }
-
-        building.buildingId = buildingId; // must be set before Start() runs, or Start() assigns a fresh GUID that won't match the host's
-        building.teamId = teamId;
-        building.buildingType = bType;
+        Building building = Building.Create(bType, teamId, pos, buildingId); // host id before Start, or Start assigns a fresh GUID
+        building.name = buildingName;
         building.currentHealth = hp;
         building.maxHealth = maxHp;
         building.IsUnderConstruction = isUnderConstruction;
-
-        if (WorldDecorator.Instance != null)
-        {
-            WorldDecorator.Instance.DecorateBuilding(building);
-        }
 
         // P0-3 & Kök Neden #3: Stamp obstacle footprint on client A* grid
         GridManager.Instance?.StampBuildingObstacle(building);

@@ -174,11 +174,14 @@ public class Unit : MonoBehaviour
     /// </summary>
     public static Unit Create(UnitType type, string teamId, Vector3 position)
     {
-        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        obj.name = $"{teamId}_{type}";
+        // Body = collider standing on the ground at the root; the model is only a child visual (WorldDecorator).
+        var obj = new GameObject($"{teamId}_{type}");
         position.y = MapVisualBuilder.GetTerrainHeightAtWorld(position);
         obj.transform.position = position;
-        obj.GetComponent<Renderer>().material.color = (teamId == "Player1") ? new Color(0.15f, 0.5f, 0.95f) : new Color(0.9f, 0.2f, 0.2f);
+        var body = obj.AddComponent<CapsuleCollider>();
+        body.center = new Vector3(0f, 1f, 0f);
+        body.height = 2f;
+        body.radius = 0.5f;
 
         // Inactive while adding the component so Awake runs after unitType is set.
         obj.SetActive(false);

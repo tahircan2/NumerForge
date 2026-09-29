@@ -151,12 +151,8 @@ public class MapLifecycleManager : MonoBehaviour
             FogOfWarManager.Instance.InitializeForDynamicMap(context.Width, context.Height, context.CellSize);
         }
 
-        // Step 7: 3D Nature & Entity Decoration (Scatter grass, flora, roadside details on new map)
-        if (WorldDecorator.Instance != null)
-        {
-            WorldDecorator.Instance.DecorateGround();
-            WorldDecorator.Instance.DecorateAllEntities();
-        }
+        // Step 7: ground scatter once per map (entities were decorated by their factories)
+        WorldDecorator.Instance?.DecorateGround(context);
 
         Debug.Log($"<color=#00FF00>[MapLifecycleManager]</color> Subsystems initialized for {context.Width}x{context.Height} map. Grid baked AFTER entity repositioning.");
     }
@@ -171,7 +167,7 @@ public class MapLifecycleManager : MonoBehaviour
         // NOTE: entities are snapped EXACTLY to gy (no vertical offset) here, matching
         // WorldDecorator.SpawnVisual's own contract ("Align flush at parent position — parent is
         // already snapped to 3D terrain height"): the real FBX prefab that gets attached as a
-        // child a moment later (DecorateAllEntities, step 7) is authored feet-at-origin, so the
+        // child (Building.Create / Unit.Create) is authored feet-at-origin, so the
         // root must sit AT ground level, not above it. Any transient CreatePrimitive placeholder
         // offset from SpawnStartingPlayerEntities is intentionally overwritten here — it is never
         // actually seen, since the whole spawn sequence runs synchronously before the first frame
