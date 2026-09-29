@@ -573,27 +573,23 @@ public class LobbyNetworkUI : MonoBehaviour
         {
             backdrop.SetActive(false);
         }
-        Debug.Log($"[LobbyNetworkUI] 🎮 Lobby dismissed. Starting match with Preset: {SelectedPresetId}, Seed: {SelectedSeed}");
+    }
 
-        uint activeSeed = SelectedSeed;
-        if (activeSeed == 0)
+    // Host only: the client never builds a config, it regenerates from the host's (F7-12 handshake).
+    public static MatchMapConfig BuildMatchConfig()
+    {
+        if (SelectedSeed == 0)
         {
-            activeSeed = (uint)UnityEngine.Random.Range(1, 999999);
-            SelectedSeed = activeSeed;
+            SelectedSeed = (uint)UnityEngine.Random.Range(1, 999999);
         }
-
-        MatchMapConfig matchConfig = new MatchMapConfig
+        Debug.Log($"[LobbyNetworkUI] Match map: Preset {SelectedPresetId}, Seed {SelectedSeed}");
+        return new MatchMapConfig
         {
             mapPresetId = SelectedPresetId,
-            seed = activeSeed,
+            seed = SelectedSeed,
             playerCount = 2,
             gameModeId = GameModeId.Mode_1v1
         };
-
-        if (MapLifecycleManager.Instance != null)
-        {
-            MapLifecycleManager.Instance.InitializeMap(matchConfig);
-        }
     }
 
     // ── UI Factory Helpers ────────────────────────────────────────────────

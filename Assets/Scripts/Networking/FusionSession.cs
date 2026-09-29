@@ -45,6 +45,20 @@ public class FusionSession : MonoBehaviour
 
     private static readonly ReliableKey SnapshotKey = ReliableKey.FromInts(1, 0, 0, 0);
     private static readonly ReliableKey PlanKey = ReliableKey.FromInts(2, 0, 0, 0);
+    private static readonly ReliableKey MapKey = ReliableKey.FromInts(3, 0, 0, 0);
+
+    public bool SendMapConfig(string configJson)
+    {
+        if (Runner == null || !Runner.IsRunning || !Runner.IsServer) return false;
+        bool sent = false;
+        foreach (PlayerRef p in Runner.ActivePlayers)
+        {
+            if (p == Runner.LocalPlayer) continue;
+            Runner.SendReliableDataToPlayer(p, MapKey, Encoding.UTF8.GetBytes(configJson));
+            sent = true;
+        }
+        return sent;
+    }
 
     // An approved AI plan goes to the host whole (reliable data: no RPC size limit), so the host validates it atomically.
     public bool SendPlan(string planJson)
@@ -87,9 +101,26 @@ public class FusionSession : MonoBehaviour
             FusionCommands.Rpc_Result(runner, sender, "plan " + plan?.plan_id, ok, reason);
             return;
         }
+        if (key == MapKey)
+        {
+            ApplyHostMap(runner, Encoding.UTF8.GetString(data));
+            return;
+        }
         if (key != SnapshotKey) return;
         FusionCommands.Rpc_SnapshotAck(runner);
         if (ClientNetworkSync.Instance != null) ClientNetworkSync.Instance.ApplyHostSnapshot(Gunzip(data), (float)runner.GetPlayerRtt(runner.LocalPlayer) * 1000f);
+    }
+
+    // The client builds nothing from its own lobby values: it regenerates the host's config and must reach its hash.
+    private static void ApplyHostMap(NetworkRunner runner, string json)
+    {
+        MatchMapConfig config = JsonUtility.FromJson<MatchMapConfig>(json);
+        var ack = MapNetworkHandshake.ProcessHostConfigOnClient(TeamOf(runner, runner.LocalPlayer), config, out MapRuntimeContext context);
+        if (ack.isReady && MapLifecycleManager.Instance != null) MapLifecycleManager.Instance.ApplyMap(context);
+        else if (ack.isReady) ack = new MapReadyAckPayload(ack.playerId, ack.mapHash, false, "NO_MAP_LIFECYCLE");
+        Debug.Log($"[FusionSession] Host map seed {config?.seed}: {(ack.isReady ? "applied" : "FAILED " + ack.clientError)}");
+        string error = ack.clientError ?? "";
+        FusionCommands.Rpc_MapAck(runner, ack.isReady, ack.mapHash ?? "", error.Length > 150 ? error.Substring(0, 150) : error);
     }
 
     private static byte[] Gzip(string json)
@@ -166,6 +197,13 @@ public class FusionCommands : SimulationBehaviour
         bool plan = id.StartsWith("plan ");
         if (AoEHUDManager.Instance != null && (plan || !ok))
             AoEHUDManager.Instance.ShowStatusMessage(ok ? $"✅ AI plan accepted: {message}" : $"❌ Host rejected {id}: {message}");
+    }
+
+    [Rpc]
+    public static void Rpc_MapAck(NetworkRunner runner, NetworkBool ready, string mapHash, string error, RpcInfo info = default)
+    {
+        if (!runner.IsServer || info.Source == runner.LocalPlayer || RTSNetworkManager.Instance == null) return;
+        RTSNetworkManager.Instance.OnClientMapAck(new MapReadyAckPayload(FusionSession.TeamOf(runner, info.Source), mapHash, ready, error));
     }
 
     [Rpc]
