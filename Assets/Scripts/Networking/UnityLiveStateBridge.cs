@@ -400,6 +400,8 @@ public class UnityLiveStateBridge : MonoBehaviour
         cachedEnemiesP2 = JsonUtility.ToJson(new VisibleEnemyListWrapper { visible_enemies = respP2.visible_enemies });
         cachedTechP2 = JsonUtility.ToJson(respP2.technologies);
 
+        if (FusionSession.Instance != null) FusionSession.Instance.PushSnapshots(cachedSnapshotP1, cachedSnapshotP2);
+
         cachedWeatherP1 = JsonUtility.ToJson(respP1.weather);
         cachedWeatherP2 = JsonUtility.ToJson(respP2.weather);
 

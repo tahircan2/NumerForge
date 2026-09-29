@@ -6,8 +6,8 @@ using UnityEngine.Networking;
 
 /// <summary>
 /// ClientNetworkSync — Phase 5 Real-Time Inter-Process Synchronization.
-/// Runs on Client (Player2) process to poll state snapshots from Host (Player1)
-/// at 10Hz over http://127.0.0.1:8765/snapshot?player_id=Player2.
+/// Runs on Client (Player2) process and applies the Host's 10Hz state snapshots,
+/// delivered over the Fusion connection (F7-04).
 /// Keeps unit positions, HP, resources, and combat state synchronized in real-time.
 /// </summary>
 public class ClientNetworkSync : MonoBehaviour
@@ -24,15 +24,12 @@ public class ClientNetworkSync : MonoBehaviour
     }
 
     [Header("Sync Configuration")]
-    public float pollInterval = 0.1f; // 10Hz snapshot polling
     public bool isConnectedToHost = false;
     public float currentPingMs = 0f;
     public float lastPacketReceivedTime = 0f;
 
-    private float lastPollTime = 0f;
     private float lastLobbyPollTime = 0f;
     private float lastJoinAttemptTime = 0f;
-    private bool isPolling = false;
     private bool isLobbyPolling = false;
     private bool isJoining = false;
 
@@ -49,14 +46,6 @@ public class ClientNetworkSync : MonoBehaviour
             : "127.0.0.1";
         int port = (RTSNetworkManager.Instance != null) ? RTSNetworkManager.Instance.networkPort : 8765;
         return $"http://{ip}:{port}";
-    }
-
-    public string GetSnapshotUrl()
-    {
-        string pId = (RTSNetworkManager.Instance != null && !string.IsNullOrEmpty(RTSNetworkManager.Instance.localPlayerId))
-            ? RTSNetworkManager.Instance.localPlayerId
-            : "Player2";
-        return $"{GetHostBaseUrl()}/snapshot?player_id={pId}";
     }
 
     private void Awake()
@@ -104,13 +93,7 @@ public class ClientNetworkSync : MonoBehaviour
             return;
         }
 
-        // 1. Poll snapshot from Host at 10Hz
-        if (Time.time - lastPollTime >= pollInterval && !isPolling)
-        {
-            lastPollTime = Time.time;
-            StartCoroutine(FetchHostSnapshotCoroutine());
-        }
-
+        // Snapshots arrive over Fusion (FusionSession.OnSnapshotData); only interpolation runs per frame.
         // 2. Smoothly interpolate unit positions towards authoritative Host positions (60+ FPS)
         InterpolatePositions();
     }
@@ -317,40 +300,11 @@ public class ClientNetworkSync : MonoBehaviour
         }
     }
 
-    private IEnumerator FetchHostSnapshotCoroutine()
+    public void ApplyHostSnapshot(string json, float pingMs)
     {
-        isPolling = true;
-        string url = GetSnapshotUrl();
-        float startTime = Time.realtimeSinceStartup;
-
-        using (UnityWebRequest www = UnityWebRequest.Get(url))
-        {
-            www.timeout = 2;
-            yield return www.SendWebRequest();
-
-            if (www.result == UnityWebRequest.Result.Success)
-            {
-                isConnectedToHost = true;
-                currentPingMs = (Time.realtimeSinceStartup - startTime) * 1000f;
-                lastPacketReceivedTime = Time.time;
-
-                string json = www.downloadHandler.text;
-                ApplyHostSnapshot(json);
-            }
-            else
-            {
-                isConnectedToHost = false;
-                if (Time.time - lastPacketReceivedTime > 3f)
-                {
-                    Debug.LogWarning($"[ClientNetworkSync] ⚠️ Lost connection to Host ({url}): {www.error}");
-                }
-            }
-        }
-        isPolling = false;
-    }
-
-    private void ApplyHostSnapshot(string json)
-    {
+        isConnectedToHost = true;
+        currentPingMs = pingMs;
+        lastPacketReceivedTime = Time.time;
         try
         {
             var snap = JsonUtility.FromJson<UnityLiveStateBridge.LiveStateResponse>(json);
