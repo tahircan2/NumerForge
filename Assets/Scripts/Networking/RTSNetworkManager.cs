@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
@@ -31,6 +31,8 @@ public class RTSNetworkManager : MonoBehaviour
     [Header("Network Session Settings")]
     public string roomName = "IkiMasa_Room_1";
     public bool isHost = true;
+    [Tooltip("Solo/offline run: no Photon Cloud session.")]
+    public bool offline = false;
     public string localPlayerId = "Player1";
 
     [Header("Connection IP & Port (WAN / LAN / Remote)")]
@@ -100,6 +102,10 @@ public class RTSNetworkManager : MonoBehaviour
                 {
                     isHost = true;
                     explicitRoleSet = true;
+                }
+                else if (arg.Equals("-offline", StringComparison.OrdinalIgnoreCase))
+                {
+                    offline = true;
                 }
                 else if (arg.Equals("-ip", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                 {
@@ -314,6 +320,7 @@ public class RTSNetworkManager : MonoBehaviour
 
         Debug.Log($"[RTSNetworkManager] 🎮 Started Session '{roomName}' as {(isHost ? "HOST (Player1)" : "CLIENT (Player2)")}");
 
+        if (offline) return;
         var fusion = GetComponent<FusionSession>() ?? gameObject.AddComponent<FusionSession>();
         fusion.Begin(asHost, roomName);
     }

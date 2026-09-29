@@ -1,13 +1,20 @@
 using Fusion;
 using UnityEngine;
 
-// F7-01: Fusion Host Mode session beside the HTTP path; gameplay state moves over in F7-02+.
+// F7-01: Fusion Host Mode session beside the HTTP path; gameplay state moves over in F7-03+.
 public class FusionSession : MonoBehaviour
 {
     public static FusionSession Instance { get; private set; }
     public NetworkRunner Runner { get; private set; }
 
     private void Awake() => Instance = this;
+
+    // Identity comes from the connection only: the host's own PlayerRef is Player1, the one remote peer is Player2.
+    public static string TeamOf(NetworkRunner runner, PlayerRef player)
+    {
+        if (runner.IsServer) return player == runner.LocalPlayer ? "Player1" : "Player2";
+        return player == runner.LocalPlayer ? "Player2" : "Player1";
+    }
 
     public async void Begin(bool asHost, string sessionName)
     {
@@ -35,8 +42,19 @@ public class FusionSession : MonoBehaviour
 
 public class FusionPlayerLog : SimulationBehaviour, IPlayerJoined, IPlayerLeft
 {
-    public void PlayerJoined(PlayerRef player) => Debug.Log($"[FusionSession] OnPlayerJoined {player} (players: {Count()})");
-    public void PlayerLeft(PlayerRef player) => Debug.Log($"[FusionSession] OnPlayerLeft {player} (players: {Count()})");
+    public void PlayerJoined(PlayerRef player)
+    {
+        string team = FusionSession.TeamOf(Runner, player);
+        Debug.Log($"[FusionSession] OnPlayerJoined {player} = {team} (players: {Count()})");
+        if (Runner.IsServer && player != Runner.LocalPlayer) RTSNetworkManager.Instance?.RegisterPlayerJoin(team);
+    }
+
+    public void PlayerLeft(PlayerRef player)
+    {
+        string team = FusionSession.TeamOf(Runner, player);
+        Debug.Log($"[FusionSession] OnPlayerLeft {player} = {team} (players: {Count()})");
+        if (Runner.IsServer && player != Runner.LocalPlayer) RTSNetworkManager.Instance?.RegisterPlayerLeave(team);
+    }
 
     private int Count()
     {
