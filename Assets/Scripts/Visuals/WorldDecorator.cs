@@ -33,8 +33,6 @@ public class WorldDecorator : MonoBehaviour
     [SerializeField] private string[] centerStoneProps = { "Art/Environment/PF_ENV_RockMedium", "Art/Environment/PF_Detail_RockSmall" };
     [SerializeField] private string[] baseStonePileProps = { "Art/Environment/PF_Detail_RockSmall", "Art/Environment/PF_Detail_Pebble" };
 
-    private static GameObject ramTemplate;
-
     // ──────────────────────────────────────────────
 
     private void Awake()
@@ -721,46 +719,6 @@ public class WorldDecorator : MonoBehaviour
         TeamColors.Apply(visual, unit.teamId);
     }
 
-    /// <summary>
-    /// No siege model is on disk (KayKit catapult parts are not in the imported packs), so the ram is primitives with
-    /// three shared materials. Built once as an inactive template; SpawnVisual clones it like any prefab.
-    /// </summary>
-    private static GameObject RamTemplate()
-    {
-        if (ramTemplate != null) return ramTemplate;
-        var shader = Shader.Find("Standard");
-        var wood = new Material(shader) { color = new Color(0.55f, 0.38f, 0.22f), enableInstancing = true };
-        var darkWood = new Material(shader) { color = new Color(0.35f, 0.23f, 0.13f), enableInstancing = true };
-        var iron = new Material(shader) { color = new Color(0.4f, 0.4f, 0.43f), enableInstancing = true };
-
-        ramTemplate = new GameObject("PF_Unit_SiegeRam");
-        ramTemplate.SetActive(false);
-        ramTemplate.hideFlags = HideFlags.HideAndDontSave;
-        void Part(string name, PrimitiveType type, Material mat, Vector3 pos, Vector3 euler, Vector3 scale)
-        {
-            var p = GameObject.CreatePrimitive(type);
-            p.name = name;
-            p.hideFlags = HideFlags.HideAndDontSave;
-            Object.DestroyImmediate(p.GetComponent<Collider>());
-            p.transform.SetParent(ramTemplate.transform, false);
-            p.transform.localPosition = pos;
-            p.transform.localEulerAngles = euler;
-            p.transform.localScale = scale;
-            p.GetComponent<Renderer>().sharedMaterial = mat;
-        }
-        Part("Ram_Chassis", PrimitiveType.Cube, wood, new Vector3(0f, 0.45f, 0f), Vector3.zero, new Vector3(0.9f, 0.3f, 1.6f));
-        Part("Ram_Log", PrimitiveType.Cylinder, darkWood, new Vector3(0f, 0.8f, 0.3f), new Vector3(90f, 0f, 0f), new Vector3(0.25f, 0.9f, 0.25f));
-        Part("Ram_Head", PrimitiveType.Sphere, iron, new Vector3(0f, 0.8f, 1.2f), Vector3.zero, Vector3.one * 0.35f);
-        Part("Ram_Roof", PrimitiveType.Cube, wood, new Vector3(0f, 1.25f, 0f), Vector3.zero, new Vector3(1.05f, 0.1f, 1.5f));
-        for (int i = 0; i < 4; i++)
-        {
-            float x = (i % 2 == 0) ? -0.42f : 0.42f, z = (i < 2) ? -0.6f : 0.6f;
-            Part("Ram_Post", PrimitiveType.Cube, darkWood, new Vector3(x, 0.9f, z), Vector3.zero, new Vector3(0.08f, 0.7f, 0.08f));
-            Part("Ram_Wheel", PrimitiveType.Cylinder, darkWood, new Vector3(x * 1.2f, 0.28f, z), new Vector3(0f, 0f, 90f), new Vector3(0.55f, 0.05f, 0.55f));
-        }
-        return ramTemplate;
-    }
-
     private static List<GameObject> LoadAll(string[] paths)
     {
         var list = new List<GameObject>();
@@ -773,8 +731,7 @@ public class WorldDecorator : MonoBehaviour
         return list;
     }
 
-    private static GameObject ResolveUnitPrefab(Unit unit) =>
-        unit.unitType == UnitType.Siege ? RamTemplate() : Resources.Load<GameObject>($"Units/PF_UNIT_{unit.unitType}");
+    private static GameObject ResolveUnitPrefab(Unit unit) => Resources.Load<GameObject>($"Units/PF_UNIT_{unit.unitType}");
 
     // ─── RESOURCES ────────────────────────────────
 

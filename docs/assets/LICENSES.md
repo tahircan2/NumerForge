@@ -88,8 +88,39 @@ License: CC0 1.0 (License.txt in the pack, copied to Assets/Art/Source/KayKit_Ch
 Free tier used?: yes (pack is free)
 Commercial use allowed?: yes
 Attribution required?: no (credit "KayKit by Kay Lousberg" appreciated; add to V12 credits)
-Used files: Animations/fbx/Rig_Medium/Rig_Medium_{General,MovementBasic,CombatMelee,CombatRanged,Tools}.fbx
+Used files: Animations/fbx/Rig_Medium/Rig_Medium_{General,MovementBasic,CombatMelee,CombatRanged,Tools,Simulation}.fbx
 Excluded paid files: none
-Where used in project: AC_UNIT_Humanoid + AOC_UNIT_* (all humanoid units)
+Where used in project: AC_UNIT_Humanoid + AOC_UNIT_* (all humanoid units), AC_UNIT_Rider (Sit_Chair_Idle, V4)
 Notes: V3; Rig_Large, gltf, Mannequin and unused Rig_Medium files not copied
+```
+
+```text
+Asset: Quaternius Farm Animals Pack
+Source URL: https://quaternius.com/packs/farmanimal.html
+Download date: 2026-09-30
+Creator: Quaternius
+License: CC0 1.0 (License.txt in the pack, copied to Assets/Art/Source/Quaternius_FarmAnimals/License.txt)
+Free tier used?: yes (pack is free)
+Commercial use allowed?: yes
+Attribution required?: no (credit "Quaternius" appreciated; add to V12 credits)
+Used files: FBX/Horse.fbx
+Excluded paid files: none
+Where used in project: PF_UNIT_Cavalry mount + AC_UNIT_Horse
+Notes: V4; other animals, Blends and OBJ not copied
+```
+
+```text
+Asset: Low Poly Siege Pack
+Source URL: https://de-alpe-game-art.itch.io/low-poly-siege-engine-pack
+Download date: 2026-09-30
+Creator: De Alpe Game Art
+License: free for personal and commercial use per the itch.io page (asset plan v3.0 §4.5); the download has no
+  license file, only ReadMe.txt (copied)
+Free tier used?: yes (pack is free)
+Commercial use allowed?: yes (per the itch.io page)
+Attribution required?: not stated; credit "De Alpe Game Art" in V12 credits
+Used files: Models/LowPolySiegePack.fbx (Catapult + CatapultArm only), LowPolySiegeEngine_Texture.png, ReadMe.txt
+Excluded paid files: none
+Where used in project: PF_UNIT_Siege + AC_UNIT_Siege
+Notes: V4; siege tower, rams, ladders, stones and the .glb are not used
 ```
