@@ -7,45 +7,45 @@ public static class EnvironmentPrefabBuilder
     [MenuItem("Tools/Build Rich Environment Prefabs")]
     public static void BuildAllPrefabs()
     {
-        string resDir = "Assets/Resources/Art/Environment";
+        string resDir = "Assets/Art/_Legacy/Resources/Art/Environment";
         if (!System.IO.Directory.Exists(resDir)) System.IO.Directory.CreateDirectory(resDir);
 
         // Sources
-        var pfTreeGreen = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Tree_Green.prefab");
-        var pfTree01 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Tree_01.prefab");
-        var pfFir = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/Fir.prefab");
-        var pfStump = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Stump_01.prefab");
-        var pfFallen = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_FallenTree.prefab");
-        var pfMushroom = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Mushroom_01.prefab");
+        var pfTreeGreen = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Tree_Green.prefab");
+        var pfTree01 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Tree_01.prefab");
+        var pfFir = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/Fir.prefab");
+        var pfStump = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Stump_01.prefab");
+        var pfFallen = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_FallenTree.prefab");
+        var pfMushroom = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Mushroom_01.prefab");
 
-        var pfCrop = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/Highlands/Props/SM_CropField.fbx");
-        var pfFence = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/Highlands/Props/SM_WoodFence.fbx");
-        var pfCrate = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/Highlands/Props/SM_WoodCrate.fbx");
-        var pfBarrel = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/Highlands/Props/SM_Barrel.fbx");
+        var pfCrop = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/Highlands/Props/SM_CropField.fbx");
+        var pfFence = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/Highlands/Props/SM_WoodFence.fbx");
+        var pfCrate = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/Highlands/Props/SM_WoodCrate.fbx");
+        var pfBarrel = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/Highlands/Props/SM_Barrel.fbx");
 
-        var pfRock02 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Rock_02.prefab");
-        var pfRock04 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Rock_04.prefab");
-        var pfRock05 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Rock_05.prefab");
-        var pfPebble = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Pebble_01.prefab");
+        var pfRock02 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Rock_02.prefab");
+        var pfRock04 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Rock_04.prefab");
+        var pfRock05 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Rock_05.prefab");
+        var pfPebble = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Pebble_01.prefab");
 
-        var pfRune02 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_RuneStone_02.prefab");
-        var pfRune03 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_RuneStone_03.prefab");
-        var pfRune01 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Rune_01.prefab");
-        var pfPlatform = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Platform_02.prefab");
+        var pfRune02 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_RuneStone_02.prefab");
+        var pfRune03 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_RuneStone_03.prefab");
+        var pfRune01 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Rune_01.prefab");
+        var pfPlatform = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Platform_02.prefab");
 
         var propsMat = Resources.Load<Material>("Art/Materials/M_Highlands_Props");
-        var goldMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/M_GoldOre_PBR.mat");
+        var goldMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/_Legacy/Materials/M_GoldOre_PBR.mat");
         if (goldMat == null)
         {
             goldMat = new Material(Shader.Find("Standard"));
             goldMat.color = new Color(0.95f, 0.78f, 0.15f);
             goldMat.SetFloat("_Metallic", 0.75f);
             goldMat.SetFloat("_Glossiness", 0.65f);
-            AssetDatabase.CreateAsset(goldMat, "Assets/Art/Materials/M_GoldOre_PBR.mat");
+            AssetDatabase.CreateAsset(goldMat, "Assets/Art/_Legacy/Materials/M_GoldOre_PBR.mat");
         }
 
         // 1. WOOD CLUSTER (Dense Forest Grove)
-        var pfTree02 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Tree_02.prefab");
+        var pfTree02 = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Tree_02.prefab");
         GameObject woodRoot = new GameObject("PF_Resource_Wood");
         SpawnChild(pfTree01, woodRoot.transform, Vector3.zero, Quaternion.identity, Vector3.one * 1.25f, null);
         SpawnChild(pfTree02, woodRoot.transform, new Vector3(-1.1f, 0, 0.8f), Quaternion.Euler(0, 42f, 0), Vector3.one * 1.05f, null);
@@ -91,18 +91,18 @@ public static class EnvironmentPrefabBuilder
         Object.DestroyImmediate(obeliskRoot);
 
         // 5. DETAIL PREFABS (Flowers, Bushes, Pebbles, 3D Grass, Encampment Props)
-        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Flower_01.prefab"), $"{resDir}/PF_Detail_Flower_01.prefab", null, Quaternion.identity);
-        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Flower_02.prefab"), $"{resDir}/PF_Detail_Flower_02.prefab", null, Quaternion.identity);
-        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Bush.prefab"), $"{resDir}/PF_Detail_Bush.prefab", null, Quaternion.identity);
-        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Bush_01.prefab"), $"{resDir}/PF_Detail_Bush_01.prefab", null, Quaternion.identity);
-        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Pebble_01.prefab"), $"{resDir}/PF_Detail_Pebble.prefab", null, Quaternion.identity);
-        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Rock_01.prefab"), $"{resDir}/PF_Detail_RockSmall.prefab", null, Quaternion.identity);
+        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Flower_01.prefab"), $"{resDir}/PF_Detail_Flower_01.prefab", null, Quaternion.identity);
+        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Flower_02.prefab"), $"{resDir}/PF_Detail_Flower_02.prefab", null, Quaternion.identity);
+        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Bush.prefab"), $"{resDir}/PF_Detail_Bush.prefab", null, Quaternion.identity);
+        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Bush_01.prefab"), $"{resDir}/PF_Detail_Bush_01.prefab", null, Quaternion.identity);
+        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Pebble_01.prefab"), $"{resDir}/PF_Detail_Pebble.prefab", null, Quaternion.identity);
+        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Rock_01.prefab"), $"{resDir}/PF_Detail_RockSmall.prefab", null, Quaternion.identity);
         
         // 3D Lush Multi-blade Grass Prefabs (LowPolyForest)
-        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Grass_01.prefab"), $"{resDir}/PF_Detail_Grass_01.prefab", null, Quaternion.identity);
-        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Grass_02.prefab"), $"{resDir}/PF_Detail_Grass_02.prefab", null, Quaternion.identity);
-        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Grass_03.prefab"), $"{resDir}/PF_Detail_Grass_03.prefab", null, Quaternion.identity);
-        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/LowPolyForest/Prefabs/SM_Grass_04.prefab"), $"{resDir}/PF_Detail_Grass_04.prefab", null, Quaternion.identity);
+        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Grass_01.prefab"), $"{resDir}/PF_Detail_Grass_01.prefab", null, Quaternion.identity);
+        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Grass_02.prefab"), $"{resDir}/PF_Detail_Grass_02.prefab", null, Quaternion.identity);
+        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Grass_03.prefab"), $"{resDir}/PF_Detail_Grass_03.prefab", null, Quaternion.identity);
+        BuildSingleDetail(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/LowPolyForest/Prefabs/SM_Grass_04.prefab"), $"{resDir}/PF_Detail_Grass_04.prefab", null, Quaternion.identity);
 
         // Highlands Props with upright rotation
         BuildSingleDetail(pfBarrel, $"{resDir}/PF_Detail_Barrel.prefab", propsMat, Quaternion.Euler(90f, 0f, 0f));

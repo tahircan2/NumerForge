@@ -9,16 +9,16 @@ using UnityEngine;
 /// </summary>
 public static class AssetPipelineSetup
 {
-    private const string MAT_DIR = "Assets/Art/Materials";
-    private const string BLD_PREFAB_DIR = "Assets/Art/Buildings";
-    private const string CHR_PREFAB_DIR = "Assets/Art/Characters";
-    private const string ENV_PREFAB_DIR = "Assets/Art/Environment";
-    private const string PROP_PREFAB_DIR = "Assets/Art/Props";
+    private const string MAT_DIR = "Assets/Art/_Legacy/Materials";
+    private const string BLD_PREFAB_DIR = "Assets/Art/_Legacy/Buildings";
+    private const string CHR_PREFAB_DIR = "Assets/Art/_Legacy/Characters";
+    private const string ENV_PREFAB_DIR = "Assets/Art/_Legacy/Environment";
+    private const string PROP_PREFAB_DIR = "Assets/Art/_Legacy/Props";
 
-    private const string RES_BLD_DIR = "Assets/Resources/Art/Buildings";
-    private const string RES_CHR_DIR = "Assets/Resources/Art/Characters";
-    private const string RES_ENV_DIR = "Assets/Resources/Art/Environment";
-    private const string RES_PROP_DIR = "Assets/Resources/Art/Props";
+    private const string RES_BLD_DIR = "Assets/Art/_Legacy/Resources/Art/Buildings";
+    private const string RES_CHR_DIR = "Assets/Art/_Legacy/Resources/Art/Characters";
+    private const string RES_ENV_DIR = "Assets/Art/_Legacy/Resources/Art/Environment";
+    private const string RES_PROP_DIR = "Assets/Art/_Legacy/Resources/Art/Props";
 
     [MenuItem("Tools/CSE377/Build Asset Pipeline (Materials & Prefabs)")]
     public static void BuildAssetPipeline()
@@ -38,7 +38,7 @@ public static class AssetPipelineSetup
     {
         string[] dirs = {
             MAT_DIR, BLD_PREFAB_DIR, CHR_PREFAB_DIR, ENV_PREFAB_DIR, PROP_PREFAB_DIR,
-            "Assets/Resources", "Assets/Resources/Art",
+            "Assets/Resources", "Assets/Art/_Legacy/Resources/Art",
             RES_BLD_DIR, RES_CHR_DIR, RES_ENV_DIR, RES_PROP_DIR
         };
         foreach (var d in dirs)
@@ -53,7 +53,7 @@ public static class AssetPipelineSetup
 
     private static void ConfigureNormalMaps()
     {
-        string[] normalMapPaths = AssetDatabase.FindAssets("t:Texture2D _normal", new[] { "Assets/Art/Source" });
+        string[] normalMapPaths = AssetDatabase.FindAssets("t:Texture2D _normal", new[] { "Assets/Art/_Legacy/Source" });
         foreach (var guid in normalMapPaths)
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
@@ -109,74 +109,74 @@ public static class AssetPipelineSetup
     {
         // Highlands Buildings & Props
         GetOrCreateMaterial("M_Highlands_TownCenter",
-            "Assets/Art/Source/Highlands/TownCenter/TextureMaps/T_TownCenter_diffuse.png",
-            "Assets/Art/Source/Highlands/TownCenter/TextureMaps/T_TownCenter_normal.png");
+            "Assets/Art/_Legacy/Source/Highlands/TownCenter/TextureMaps/T_TownCenter_diffuse.png",
+            "Assets/Art/_Legacy/Source/Highlands/TownCenter/TextureMaps/T_TownCenter_normal.png");
 
         GetOrCreateMaterial("M_Highlands_Barracks",
-            "Assets/Art/Source/Highlands/Barracks/TextureMaps/T_Barracks_diffuse.png",
-            "Assets/Art/Source/Highlands/Barracks/TextureMaps/T_Barracks_normal.png");
+            "Assets/Art/_Legacy/Source/Highlands/Barracks/TextureMaps/T_Barracks_diffuse.png",
+            "Assets/Art/_Legacy/Source/Highlands/Barracks/TextureMaps/T_Barracks_normal.png");
 
         GetOrCreateMaterial("M_Highlands_WatchTower",
-            "Assets/Art/Source/Highlands/WatchTower/TextureMaps/T_WatchTower_diffuse.png",
-            "Assets/Art/Source/Highlands/WatchTower/TextureMaps/T_WatchTower_normal.png");
+            "Assets/Art/_Legacy/Source/Highlands/WatchTower/TextureMaps/T_WatchTower_diffuse.png",
+            "Assets/Art/_Legacy/Source/Highlands/WatchTower/TextureMaps/T_WatchTower_normal.png");
 
         GetOrCreateMaterial("M_Highlands_WallMid",
-            "Assets/Art/Source/Highlands/Walls/WallMid/TextureMaps/T_WallMid_diffuse.png",
-            "Assets/Art/Source/Highlands/Walls/WallMid/TextureMaps/T_WallMid_normal.png");
+            "Assets/Art/_Legacy/Source/Highlands/Walls/WallMid/TextureMaps/T_WallMid_diffuse.png",
+            "Assets/Art/_Legacy/Source/Highlands/Walls/WallMid/TextureMaps/T_WallMid_normal.png");
 
         GetOrCreateMaterial("M_Highlands_WallTower",
-            "Assets/Art/Source/Highlands/Walls/Tower/TextureMaps/T_Tower_diffuse.png",
-            "Assets/Art/Source/Highlands/Walls/Tower/TextureMaps/T_Tower_normal.png");
+            "Assets/Art/_Legacy/Source/Highlands/Walls/Tower/TextureMaps/T_Tower_diffuse.png",
+            "Assets/Art/_Legacy/Source/Highlands/Walls/Tower/TextureMaps/T_Tower_normal.png");
 
         GetOrCreateMaterial("M_Highlands_Windmill",
-            "Assets/Art/Source/Highlands/Windmill/TextureMaps/T_Windmill_diffuse.png",
-            "Assets/Art/Source/Highlands/Windmill/TextureMaps/T_Windmill_normal.png");
+            "Assets/Art/_Legacy/Source/Highlands/Windmill/TextureMaps/T_Windmill_diffuse.png",
+            "Assets/Art/_Legacy/Source/Highlands/Windmill/TextureMaps/T_Windmill_normal.png");
 
         GetOrCreateMaterial("M_Highlands_Hut",
-            "Assets/Art/Source/Highlands/Hut/TextureMaps/T_Hut_diffuse.png",
-            "Assets/Art/Source/Highlands/Hut/TextureMaps/T_Hut_normal.png");
+            "Assets/Art/_Legacy/Source/Highlands/Hut/TextureMaps/T_Hut_diffuse.png",
+            "Assets/Art/_Legacy/Source/Highlands/Hut/TextureMaps/T_Hut_normal.png");
 
         GetOrCreateMaterial("M_Highlands_Props",
-            "Assets/Art/Source/Highlands/Props/TextureMaps/T_Props_diffuse.png",
-            "Assets/Art/Source/Highlands/Props/TextureMaps/T_Props_normal.png");
+            "Assets/Art/_Legacy/Source/Highlands/Props/TextureMaps/T_Props_diffuse.png",
+            "Assets/Art/_Legacy/Source/Highlands/Props/TextureMaps/T_Props_normal.png");
 
         // Quaternius RTS
         GetOrCreateMaterial("M_Quaternius_Archery",
-            "Assets/Art/Source/QuaterniusRTS/Textures/Archery_FirstAge_Level1.png");
+            "Assets/Art/_Legacy/Source/QuaterniusRTS/Textures/Archery_FirstAge_Level1.png");
 
         GetOrCreateMaterial("M_Quaternius_Storage",
-            "Assets/Art/Source/QuaterniusRTS/Textures/Storage_FirstAge_Level1.png");
+            "Assets/Art/_Legacy/Source/QuaterniusRTS/Textures/Storage_FirstAge_Level1.png");
 
         GetOrCreateMaterial("M_Quaternius_Temple",
-            "Assets/Art/Source/QuaterniusRTS/Textures/Temple_FirstAge_Level1.png");
+            "Assets/Art/_Legacy/Source/QuaterniusRTS/Textures/Temple_FirstAge_Level1.png");
 
         GetOrCreateMaterial("M_Quaternius_Temple_Age2",
-            "Assets/Art/Source/QuaterniusRTS/Textures/Temple_SecondAge_Level1.png");
+            "Assets/Art/_Legacy/Source/QuaterniusRTS/Textures/Temple_SecondAge_Level1.png");
 
         GetOrCreateMaterial("M_KayKit_Hexagons",
-            "Assets/Art/Source/KayKit/Buildings/hexagons_medieval.png");
+            "Assets/Art/_Legacy/Source/KayKit/Buildings/hexagons_medieval.png");
 
         GetOrCreateMaterial("M_Quaternius_Gold",
-            "Assets/Art/Source/QuaterniusRTS/Textures/Resource_Gold_1.png");
+            "Assets/Art/_Legacy/Source/QuaterniusRTS/Textures/Resource_Gold_1.png");
 
         GetOrCreateMaterial("M_Quaternius_PineTree",
-            "Assets/Art/Source/QuaterniusRTS/Textures/Resource_PineTree.png");
+            "Assets/Art/_Legacy/Source/QuaterniusRTS/Textures/Resource_PineTree.png");
 
         // Nature MegaKit
         GetOrCreateMaterial("M_Nature_CommonTree",
-            "Assets/Art/Source/NatureMegaKit/Textures/Bark_NormalTree.png");
+            "Assets/Art/_Legacy/Source/NatureMegaKit/Textures/Bark_NormalTree.png");
 
         GetOrCreateMaterial("M_Nature_PineTree",
-            "Assets/Art/Source/NatureMegaKit/Textures/Leaf_Pine.png");
+            "Assets/Art/_Legacy/Source/NatureMegaKit/Textures/Leaf_Pine.png");
 
         GetOrCreateMaterial("M_Nature_Rock",
-            "Assets/Art/Source/NatureMegaKit/Textures/Rocks_Diffuse.png");
+            "Assets/Art/_Legacy/Source/NatureMegaKit/Textures/Rocks_Diffuse.png");
 
         GetOrCreateMaterial("M_Nature_Bush",
-            "Assets/Art/Source/NatureMegaKit/Textures/Leaves.png");
+            "Assets/Art/_Legacy/Source/NatureMegaKit/Textures/Leaves.png");
 
         // Stylized Grass Terrain Material (Tiled)
-        string grassTexPath = "Assets/Art/Source/NatureMegaKit/Textures/Grass.png";
+        string grassTexPath = "Assets/Art/_Legacy/Source/NatureMegaKit/Textures/Grass.png";
         TextureImporter grassImp = AssetImporter.GetAtPath(grassTexPath) as TextureImporter;
         if (grassImp != null && grassImp.wrapMode != TextureWrapMode.Repeat)
         {
@@ -188,32 +188,32 @@ public static class AssetPipelineSetup
         grassMat.mainTextureScale = new Vector2(16, 16);
         grassMat.color = new Color(0.9f, 1.0f, 0.9f);
 
-        string resMatDir = "Assets/Resources/Art/Materials";
+        string resMatDir = "Assets/Art/_Legacy/Resources/Art/Materials";
         if (!Directory.Exists(resMatDir)) Directory.CreateDirectory(resMatDir);
-        AssetDatabase.CopyAsset("Assets/Art/Materials/M_Terrain_Grass.mat", $"{resMatDir}/M_Terrain_Grass.mat");
+        AssetDatabase.CopyAsset("Assets/Art/_Legacy/Materials/M_Terrain_Grass.mat", $"{resMatDir}/M_Terrain_Grass.mat");
     }
 
     private static void CreatePrefabs()
     {
         // ── BUILDINGS ──
-        BuildWrapperPrefab("PF_BLD_TownCenter", "Assets/Art/Source/Highlands/TownCenter/SM_TownCenter.fbx", "M_Highlands_TownCenter", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.45f, 0.45f, 0.45f));
-        BuildWrapperPrefab("PF_BLD_Barracks", "Assets/Art/Source/Highlands/Barracks/SM_Barracks.fbx", "M_Highlands_Barracks", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.5f, 0.5f, 0.5f));
-        BuildWrapperPrefab("PF_BLD_WatchTower", "Assets/Art/Source/Highlands/WatchTower/SM_WatchTower.fbx", "M_Highlands_WatchTower", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.6f, 0.6f, 0.6f));
-        BuildWrapperPrefab("PF_BLD_WallMid", "Assets/Art/Source/Highlands/Walls/WallMid/SM_WallMid.fbx", "M_Highlands_WallMid", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.6f, 0.6f, 0.6f));
-        BuildWrapperPrefab("PF_BLD_WallTower", "Assets/Art/Source/Highlands/Walls/Tower/SM_Tower.fbx", "M_Highlands_WallTower", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.6f, 0.6f, 0.6f));
-        BuildWrapperPrefab("PF_BLD_Windmill", "Assets/Art/Source/Highlands/Windmill/SM_Windmill.fbx", "M_Highlands_Windmill", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.5f, 0.5f, 0.5f));
+        BuildWrapperPrefab("PF_BLD_TownCenter", "Assets/Art/_Legacy/Source/Highlands/TownCenter/SM_TownCenter.fbx", "M_Highlands_TownCenter", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.45f, 0.45f, 0.45f));
+        BuildWrapperPrefab("PF_BLD_Barracks", "Assets/Art/_Legacy/Source/Highlands/Barracks/SM_Barracks.fbx", "M_Highlands_Barracks", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.5f, 0.5f, 0.5f));
+        BuildWrapperPrefab("PF_BLD_WatchTower", "Assets/Art/_Legacy/Source/Highlands/WatchTower/SM_WatchTower.fbx", "M_Highlands_WatchTower", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.6f, 0.6f, 0.6f));
+        BuildWrapperPrefab("PF_BLD_WallMid", "Assets/Art/_Legacy/Source/Highlands/Walls/WallMid/SM_WallMid.fbx", "M_Highlands_WallMid", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.6f, 0.6f, 0.6f));
+        BuildWrapperPrefab("PF_BLD_WallTower", "Assets/Art/_Legacy/Source/Highlands/Walls/Tower/SM_Tower.fbx", "M_Highlands_WallTower", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.6f, 0.6f, 0.6f));
+        BuildWrapperPrefab("PF_BLD_Windmill", "Assets/Art/_Legacy/Source/Highlands/Windmill/SM_Windmill.fbx", "M_Highlands_Windmill", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.5f, 0.5f, 0.5f));
         // F3 3.9: these three Quaternius source FBX files import at a wildly different natural
         // scale than the Highlands set — a fixed 0.8x multiplier left them at ~1cm bounds
         // (effectively invisible). Auto-fit measures the real imported bounds and scales to a
         // target footprint size instead of assuming a magic-number multiplier.
-        BuildWrapperPrefabAutoFit("PF_BLD_ArcheryRange", "Assets/Art/Source/QuaterniusRTS/Archery_FirstAge_Level1.fbx", "M_Quaternius_Archery", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
-        BuildWrapperPrefabAutoFit("PF_BLD_SiegeWorkshop", "Assets/Art/Source/QuaterniusRTS/Storage_FirstAge_Level1.fbx", "M_Quaternius_Storage", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
-        BuildWrapperPrefabAutoFit("PF_BLD_Academy", "Assets/Art/Source/QuaterniusRTS/Temple_FirstAge_Level1.fbx", "M_Quaternius_Temple", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
-        BuildWrapperPrefabAutoFit("PF_BLD_Academy_Age2", "Assets/Art/Source/QuaterniusRTS/Temple_SecondAge_Level1.fbx", "M_Quaternius_Temple_Age2", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
+        BuildWrapperPrefabAutoFit("PF_BLD_ArcheryRange", "Assets/Art/_Legacy/Source/QuaterniusRTS/Archery_FirstAge_Level1.fbx", "M_Quaternius_Archery", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
+        BuildWrapperPrefabAutoFit("PF_BLD_SiegeWorkshop", "Assets/Art/_Legacy/Source/QuaterniusRTS/Storage_FirstAge_Level1.fbx", "M_Quaternius_Storage", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
+        BuildWrapperPrefabAutoFit("PF_BLD_Academy", "Assets/Art/_Legacy/Source/QuaterniusRTS/Temple_FirstAge_Level1.fbx", "M_Quaternius_Temple", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
+        BuildWrapperPrefabAutoFit("PF_BLD_Academy_Age2", "Assets/Art/_Legacy/Source/QuaterniusRTS/Temple_SecondAge_Level1.fbx", "M_Quaternius_Temple_Age2", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
         // Unit-sized; Building.DestroyBuilding scales it to the destroyed footprint.
-        BuildWrapperPrefabAutoFit("PF_BLD_Rubble", "Assets/Art/Source/KayKit/Buildings/building_destroyed.fbx", "M_KayKit_Hexagons", BLD_PREFAB_DIR, RES_BLD_DIR, 1f);
-        BuildWrapperPrefabAutoFit("PF_PROP_Flag_Blue", "Assets/Art/Source/KayKit/Buildings/flag_blue.fbx", "M_KayKit_Hexagons", PROP_PREFAB_DIR, RES_PROP_DIR, 1.9f);
-        BuildWrapperPrefabAutoFit("PF_PROP_Flag_Red", "Assets/Art/Source/KayKit/Buildings/flag_red.fbx", "M_KayKit_Hexagons", PROP_PREFAB_DIR, RES_PROP_DIR, 1.9f);
+        BuildWrapperPrefabAutoFit("PF_BLD_Rubble", "Assets/Art/_Legacy/Source/KayKit/Buildings/building_destroyed.fbx", "M_KayKit_Hexagons", BLD_PREFAB_DIR, RES_BLD_DIR, 1f);
+        BuildWrapperPrefabAutoFit("PF_PROP_Flag_Blue", "Assets/Art/_Legacy/Source/KayKit/Buildings/flag_blue.fbx", "M_KayKit_Hexagons", PROP_PREFAB_DIR, RES_PROP_DIR, 1.9f);
+        BuildWrapperPrefabAutoFit("PF_PROP_Flag_Red", "Assets/Art/_Legacy/Source/KayKit/Buildings/flag_red.fbx", "M_KayKit_Hexagons", PROP_PREFAB_DIR, RES_PROP_DIR, 1.9f);
 
         // F3 3.10: Stable has no dedicated horse/stable model in either pack (DECISIONS.md) — a
         // Highlands Hut (groom's quarters) ringed with a wood-fence paddock reads as a stable
@@ -226,25 +226,25 @@ public static class AssetPipelineSetup
         BuildObservatoryPrefab("PF_BLD_Observatory", BLD_PREFAB_DIR, RES_BLD_DIR);
 
         // ── UNITS (KayKit) ──
-        BuildUnitWrapperPrefab("PF_Unit_Worker", "Assets/Art/Source/KayKit/Characters/Rogue.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.7f, 0.7f, 0.7f));
-        BuildUnitWrapperPrefab("PF_Unit_Spearman", "Assets/Art/Source/KayKit/Characters/Barbarian.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.7f, 0.7f, 0.7f));
-        BuildUnitWrapperPrefab("PF_Unit_Archer", "Assets/Art/Source/KayKit/Characters/Ranger.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.7f, 0.7f, 0.7f));
-        BuildUnitWrapperPrefab("PF_Unit_Cavalry", "Assets/Art/Source/KayKit/Characters/Knight.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.75f, 0.75f, 0.75f));
-        BuildUnitWrapperPrefab("PF_Unit_NumericAdept", "Assets/Art/Source/KayKit/Characters/Mage.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.7f, 0.7f, 0.7f));
+        BuildUnitWrapperPrefab("PF_Unit_Worker", "Assets/Art/_Legacy/Source/KayKit/Characters/Rogue.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.7f, 0.7f, 0.7f));
+        BuildUnitWrapperPrefab("PF_Unit_Spearman", "Assets/Art/_Legacy/Source/KayKit/Characters/Barbarian.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.7f, 0.7f, 0.7f));
+        BuildUnitWrapperPrefab("PF_Unit_Archer", "Assets/Art/_Legacy/Source/KayKit/Characters/Ranger.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.7f, 0.7f, 0.7f));
+        BuildUnitWrapperPrefab("PF_Unit_Cavalry", "Assets/Art/_Legacy/Source/KayKit/Characters/Knight.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.75f, 0.75f, 0.75f));
+        BuildUnitWrapperPrefab("PF_Unit_NumericAdept", "Assets/Art/_Legacy/Source/KayKit/Characters/Mage.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.7f, 0.7f, 0.7f));
 
         // ── RESOURCES & ENVIRONMENT ──
-        BuildWrapperPrefab("PF_RES_Gold", "Assets/Art/Source/QuaterniusRTS/Resource_Gold_1.fbx", "M_Quaternius_Gold", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(1.6f, 1.6f, 1.6f));
-        BuildWrapperPrefab("PF_RES_Wood", "Assets/Art/Source/QuaterniusRTS/Resource_PineTree.fbx", "M_Quaternius_PineTree", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(1.2f, 1.2f, 1.2f));
-        BuildWrapperPrefab("PF_RES_Food", "Assets/Art/Source/Highlands/Props/SM_CropField.fbx", "M_Highlands_Props", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(0.8f, 0.8f, 0.8f));
+        BuildWrapperPrefab("PF_RES_Gold", "Assets/Art/_Legacy/Source/QuaterniusRTS/Resource_Gold_1.fbx", "M_Quaternius_Gold", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(1.6f, 1.6f, 1.6f));
+        BuildWrapperPrefab("PF_RES_Wood", "Assets/Art/_Legacy/Source/QuaterniusRTS/Resource_PineTree.fbx", "M_Quaternius_PineTree", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(1.2f, 1.2f, 1.2f));
+        BuildWrapperPrefab("PF_RES_Food", "Assets/Art/_Legacy/Source/Highlands/Props/SM_CropField.fbx", "M_Highlands_Props", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(0.8f, 0.8f, 0.8f));
 
-        BuildWrapperPrefab("PF_ENV_TreeCommon", "Assets/Art/Source/NatureMegaKit/Trees/CommonTree_1.fbx", "M_Nature_CommonTree", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(1.0f, 1.0f, 1.0f));
-        BuildWrapperPrefab("PF_ENV_PineTree", "Assets/Art/Source/NatureMegaKit/Trees/Pine_1.fbx", "M_Nature_PineTree", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(1.0f, 1.0f, 1.0f));
-        BuildWrapperPrefab("PF_ENV_RockMedium", "Assets/Art/Source/NatureMegaKit/Rocks/Rock_Medium_1.fbx", "M_Nature_Rock", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(1.2f, 1.2f, 1.2f));
-        BuildWrapperPrefab("PF_ENV_Bush", "Assets/Art/Source/NatureMegaKit/Vegetation/Bush_Common.fbx", "M_Nature_Bush", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(1.0f, 1.0f, 1.0f));
+        BuildWrapperPrefab("PF_ENV_TreeCommon", "Assets/Art/_Legacy/Source/NatureMegaKit/Trees/CommonTree_1.fbx", "M_Nature_CommonTree", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(1.0f, 1.0f, 1.0f));
+        BuildWrapperPrefab("PF_ENV_PineTree", "Assets/Art/_Legacy/Source/NatureMegaKit/Trees/Pine_1.fbx", "M_Nature_PineTree", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(1.0f, 1.0f, 1.0f));
+        BuildWrapperPrefab("PF_ENV_RockMedium", "Assets/Art/_Legacy/Source/NatureMegaKit/Rocks/Rock_Medium_1.fbx", "M_Nature_Rock", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(1.2f, 1.2f, 1.2f));
+        BuildWrapperPrefab("PF_ENV_Bush", "Assets/Art/_Legacy/Source/NatureMegaKit/Vegetation/Bush_Common.fbx", "M_Nature_Bush", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(1.0f, 1.0f, 1.0f));
 
         // ── PROPS ──
-        BuildWrapperPrefab("PF_PROP_Crate", "Assets/Art/Source/Highlands/Props/SM_WoodCrate.fbx", "M_Highlands_Props", PROP_PREFAB_DIR, RES_PROP_DIR, new Vector3(0.5f, 0.5f, 0.5f));
-        BuildWrapperPrefab("PF_PROP_Barrel", "Assets/Art/Source/Highlands/Props/SM_Barrel.fbx", "M_Highlands_Props", PROP_PREFAB_DIR, RES_PROP_DIR, new Vector3(0.5f, 0.5f, 0.5f));
+        BuildWrapperPrefab("PF_PROP_Crate", "Assets/Art/_Legacy/Source/Highlands/Props/SM_WoodCrate.fbx", "M_Highlands_Props", PROP_PREFAB_DIR, RES_PROP_DIR, new Vector3(0.5f, 0.5f, 0.5f));
+        BuildWrapperPrefab("PF_PROP_Barrel", "Assets/Art/_Legacy/Source/Highlands/Props/SM_Barrel.fbx", "M_Highlands_Props", PROP_PREFAB_DIR, RES_PROP_DIR, new Vector3(0.5f, 0.5f, 0.5f));
     }
 
     private static void BuildWrapperPrefab(string prefabName, string fbxPath, string matName, string primaryDir, string resourceDir, Vector3 scale)
@@ -340,8 +340,8 @@ public static class AssetPipelineSetup
     /// a dedicated stable model neither source pack has (DECISIONS.md).</summary>
     private static void BuildStablePrefab(string prefabName, string primaryDir, string resourceDir)
     {
-        GameObject hutFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/Highlands/Hut/SM_Hut.fbx");
-        GameObject fenceFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/Highlands/Props/SM_WoodFence.fbx");
+        GameObject hutFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/Highlands/Hut/SM_Hut.fbx");
+        GameObject fenceFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/Highlands/Props/SM_WoodFence.fbx");
         if (hutFbx == null)
         {
             Debug.LogWarning("[AssetPipelineSetup] Missing FBX source: SM_Hut.fbx");
@@ -423,7 +423,7 @@ public static class AssetPipelineSetup
     /// prefab identity instead of sharing the plain WallTower/WatchTower asset unmodified.</summary>
     private static void BuildObservatoryPrefab(string prefabName, string primaryDir, string resourceDir)
     {
-        GameObject towerFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/Highlands/WatchTower/SM_WatchTower.fbx");
+        GameObject towerFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/Highlands/WatchTower/SM_WatchTower.fbx");
         if (towerFbx == null)
         {
             Debug.LogWarning("[AssetPipelineSetup] Missing FBX source: SM_WatchTower.fbx");
@@ -545,8 +545,8 @@ public static class AssetPipelineSetup
     public static void ConfigureUnitAnimator()
     {
         const string acPath = RES_CHR_DIR + "/AC_Unit_Humanoid.controller";
-        const string general = "Assets/Art/Source/KayKit/Animations/Rig_Medium_General.fbx";
-        const string movement = "Assets/Art/Source/KayKit/Animations/Rig_Medium_MovementBasic.fbx";
+        const string general = "Assets/Art/_Legacy/Source/KayKit/Animations/Rig_Medium_General.fbx";
+        const string movement = "Assets/Art/_Legacy/Source/KayKit/Animations/Rig_Medium_MovementBasic.fbx";
         var ac = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(acPath);
         var useItem = LoadClip(general, "Use_Item");
         var throwClip = LoadClip(general, "Throw");

@@ -63,10 +63,6 @@ public class WorldDecorator : MonoBehaviour
     [SerializeField] private string[] centerStoneProps = { "Art/Environment/PF_ENV_RockMedium", "Art/Environment/PF_Detail_RockSmall" };
     [SerializeField] private string[] baseStonePileProps = { "Art/Environment/PF_Detail_RockSmall", "Art/Environment/PF_Detail_Pebble" };
 
-    private static readonly Color Player1Color = new Color(0.25f, 0.45f, 0.95f);
-    private static readonly Color Player2Color = new Color(0.90f, 0.25f, 0.20f);
-    private static readonly int ColorId = Shader.PropertyToID("_Color");
-    private static MaterialPropertyBlock tintBlock;
     private static GameObject ramTemplate;
 
     // ──────────────────────────────────────────────
@@ -744,7 +740,7 @@ public class WorldDecorator : MonoBehaviour
         GameObject prefab = ResolveUnitPrefab(unit);
         GameObject visual = SpawnVisual(unit.transform, prefab, unitScale);
         if (visual == null) { Debug.LogWarning($"[WorldDecorator] No model for {unit.unitType}; body only."); return; }
-        ApplyTeamTint(visual, unit.teamId);
+        TeamColors.Apply(visual, unit.teamId);
 
         // Clips are Generic KayKit Rig_Medium; the Animator must sit on the parent of Rig_Medium. Rigless models (ram) get none.
         if (visual.GetComponentInChildren<SkinnedMeshRenderer>() == null) return;
@@ -754,18 +750,6 @@ public class WorldDecorator : MonoBehaviour
         bool ranged = GameData.GetUnit(unit.unitType).attackRange > 2f;
         animator.runtimeAnimatorController = (ranged ? Resources.Load<RuntimeAnimatorController>("Art/Characters/AOC_Unit_Ranged") : null)
             ?? Resources.Load<RuntimeAnimatorController>("Art/Characters/AC_Unit_Humanoid");
-    }
-
-    /// <summary>Cape/body/roof renderers take the team colour through one shared property block; materials stay shared.</summary>
-    private static void ApplyTeamTint(GameObject visual, string teamId)
-    {
-        tintBlock ??= new MaterialPropertyBlock();
-        tintBlock.SetColor(ColorId, Color.Lerp(Color.white, teamId == "Player2" ? Player2Color : Player1Color, 0.65f));
-        foreach (var r in visual.GetComponentsInChildren<Renderer>())
-        {
-            string n = r.name;
-            if (n.EndsWith("_Cape") || n.EndsWith("_Body") || n.EndsWith("_Roof")) r.SetPropertyBlock(tintBlock);
-        }
     }
 
     /// <summary>

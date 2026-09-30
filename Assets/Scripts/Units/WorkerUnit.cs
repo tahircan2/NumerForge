@@ -172,7 +172,7 @@ public class WorkerUnit : Unit
         ghost.name = $"{teamId}_{buildingType}_UnderConstruction";
         ghost.transform.position = worldPosition;
         ghost.transform.localScale = Building.FootprintBounds(buildingType, worldPosition).size;
-        ghost.GetComponent<Renderer>().sharedMaterial = SharedColorMaterial(teamId == "Player2" ? new Color(0.85f, 0.3f, 0.3f, 0.5f) : new Color(0.2f, 0.4f, 0.8f, 0.5f));
+        ghost.GetComponent<Renderer>().sharedMaterial = SharedColorMaterial(TeamColors.Of(teamId) * new Color(1f, 1f, 1f, 0.5f));
 
         ghost.SetActive(false); // so Building.Awake sees the right buildingType
         var site = ghost.AddComponent<Building>(); // placeholder component (proper construction site: F3)
