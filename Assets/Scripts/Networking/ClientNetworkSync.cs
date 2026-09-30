@@ -338,6 +338,7 @@ public class ClientNetworkSync : MonoBehaviour
                 targetStates.Remove(unitId);
                 return;
             }
+            if (hp < targetUnit.currentHealth) targetUnit.PlayHit();
             targetUnit.currentHealth = hp;
             targetUnit.maxHealth = dto.max_hp;
             // Host sends an unrevealed enemy's Value as 0; the HUD shows it only when revealed.

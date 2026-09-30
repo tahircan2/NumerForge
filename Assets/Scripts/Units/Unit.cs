@@ -130,6 +130,7 @@ public class Unit : MonoBehaviour
             unitId = System.Guid.NewGuid().ToString();
 
         unitAnimator = GetComponentInChildren<Animator>();
+        if (unitAnimator != null) unitAnimator.fireEvents = false; // Impact is a timing marker, not a callback
 
         // Register in FogOfWar Entity Registry (avoids FindObjectsByType per-frame)
         FogOfWarManager.RegisterUnit(this);
@@ -299,13 +300,77 @@ public class Unit : MonoBehaviour
         if (unitAnimator == null)
         {
             unitAnimator = GetComponentInChildren<Animator>();
+            if (unitAnimator != null) unitAnimator.fireEvents = false;
         }
         if (unitAnimator != null)
         {
             bool isMoving = IsWalking;
-            unitAnimator.SetFloat("Speed", isMoving ? 1f : 0f);
-            unitAnimator.SetBool("IsAttacking", state == UnitState.Attacking && !isMoving);
+            bool attacking = state == UnitState.Attacking && !isMoving;
+            unitAnimator.SetFloat("Speed", isMoving ? moveSpeed : 0f);
+            unitAnimator.SetBool("IsAttacking", attacking);
+            unitAnimator.SetFloat("StrikeSpeed", StrikeSpeed);
+            // A client never runs UpdateAttacking; it swings on the same cooldown from the synced Attacking state.
+            if (attacking && !CombatSystem.IsAuthority && Time.time >= nextAttackTime)
+            {
+                nextAttackTime = Time.time + attackCooldown;
+                unitAnimator.SetTrigger("Strike");
+            }
         }
+    }
+
+    /// <summary>Upper-body hit reaction (Spearman: block); visual only.</summary>
+    public void PlayHit()
+    {
+        if (unitAnimator != null && !IsDead) unitAnimator.SetTrigger("Hit");
+    }
+
+    public void PlayCast()
+    {
+        if (unitAnimator != null) unitAnimator.SetTrigger("Cast");
+    }
+
+    // Strike clip length and its "Impact" marker (seconds), per controller. The marker is read, never fired.
+    private static readonly Dictionary<RuntimeAnimatorController, Vector2> StrikeTimings = new Dictionary<RuntimeAnimatorController, Vector2>();
+    private Vector2 StrikeTiming
+    {
+        get
+        {
+            var rac = unitAnimator != null ? unitAnimator.runtimeAnimatorController : null;
+            if (rac == null) return Vector2.zero;
+            if (!StrikeTimings.TryGetValue(rac, out var t))
+            {
+                foreach (var clip in rac.animationClips)
+                    foreach (var e in clip.events)
+                        if (e.functionName == "Impact") t = new Vector2(clip.length, e.time);
+                StrikeTimings[rac] = t;
+            }
+            return t;
+        }
+    }
+
+    // A strike clip longer than the cooldown is sped up so every swing finishes before the next one.
+    private float StrikeSpeed => attackCooldown > 0f ? Mathf.Max(1f, StrikeTiming.x / attackCooldown) : 1f;
+
+    private float impactAt = -1f;
+    private int lastStrikeFrame;
+
+    /// <summary>
+    /// Host: a swing starts on the cooldown tick and its damage lands at the clip's Impact point, only if the unit is
+    /// still in range then (this is called every in-range frame; a skipped frame means the swing was interrupted).
+    /// </summary>
+    private bool StrikeLands()
+    {
+        if (lastStrikeFrame != Time.frameCount - 1) impactAt = -1f;
+        lastStrikeFrame = Time.frameCount;
+        if (impactAt < 0f && Time.time >= nextAttackTime)
+        {
+            nextAttackTime = Time.time + attackCooldown;
+            impactAt = Time.time + StrikeTiming.y / StrikeSpeed;
+            if (unitAnimator != null) unitAnimator.SetTrigger("Strike");
+        }
+        if (impactAt < 0f || Time.time < impactAt) return false;
+        impactAt = -1f;
+        return true;
     }
 
     private const float AggroRadius = 4.0f;
@@ -879,11 +944,7 @@ public class Unit : MonoBehaviour
                 if (dir != Vector3.zero)
                     transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
 
-                if (Time.time >= nextAttackTime)
-                {
-                    nextAttackTime = Time.time + attackCooldown;
-                    PerformAttackOnBuilding();
-                }
+                if (StrikeLands()) PerformAttackOnBuilding();
             }
             return;
         }
@@ -936,11 +997,7 @@ public class Unit : MonoBehaviour
             if (dir != Vector3.zero)
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
 
-            if (Time.time >= nextAttackTime)
-            {
-                nextAttackTime = Time.time + attackCooldown;
-                PerformAttackOnTarget();
-            }
+            if (StrikeLands()) PerformAttackOnTarget();
         }
     }
 
@@ -1003,6 +1060,7 @@ public class Unit : MonoBehaviour
             return;
         }
 
+        PlayHit();
         if (CanRetaliate && source != null && CombatSystem.IsAuthority)
             AutoEngage(source);
     }

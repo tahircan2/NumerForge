@@ -76,3 +76,20 @@ Excluded paid files: none
 Where used in project: Spearman spear (PF_UNIT_Spearman)
 Notes: V2; KayKit Adventurers has no spear
 ```
+
+### KayKit — Character Animations 1.1
+
+```text
+Asset: KayKit Character Animations 1.1
+Source URL: https://kaylousberg.itch.io/kaykit-character-animations
+Download date: 2026-09-30
+Creator: Kay Lousberg (www.kaylousberg.com)
+License: CC0 1.0 (License.txt in the pack, copied to Assets/Art/Source/KayKit_CharacterAnimations/License.txt)
+Free tier used?: yes (pack is free)
+Commercial use allowed?: yes
+Attribution required?: no (credit "KayKit by Kay Lousberg" appreciated; add to V12 credits)
+Used files: Animations/fbx/Rig_Medium/Rig_Medium_{General,MovementBasic,CombatMelee,CombatRanged,Tools}.fbx
+Excluded paid files: none
+Where used in project: AC_UNIT_Humanoid + AOC_UNIT_* (all humanoid units)
+Notes: V3; Rig_Large, gltf, Mannequin and unused Rig_Medium files not copied
+```
