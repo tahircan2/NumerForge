@@ -487,9 +487,6 @@ public class WorldDecorator : MonoBehaviour
 
         var root = new GameObject("EncampmentPropsRoot");
 
-        var barrel = Resources.Load<GameObject>("Art/Environment/PF_Detail_Barrel");
-        var crate = Resources.Load<GameObject>("Art/Environment/PF_Detail_Crate");
-        var fence = Resources.Load<GameObject>("Art/Environment/PF_Detail_Fence");
         var stonePile = LoadAll(baseStonePileProps);
 
         System.Func<float, float, float> getGroundY = (x, z) =>
@@ -504,14 +501,6 @@ public class WorldDecorator : MonoBehaviour
             Quaternion slopeRot = Quaternion.FromToRotation(Vector3.up, norm) * rot;
 
             float gy = getGroundY(targetPos.x, targetPos.z);
-            if (pf.name.Contains("Fence"))
-            {
-                Vector3 leftOffset = rot * Vector3.left * 1.1f;
-                Vector3 rightOffset = rot * Vector3.right * 1.1f;
-                float yL = getGroundY(targetPos.x + leftOffset.x, targetPos.z + leftOffset.z);
-                float yR = getGroundY(targetPos.x + rightOffset.x, targetPos.z + rightOffset.z);
-                gy = Mathf.Max(gy, yL, yR);
-            }
 
             Vector3 groundPos = new Vector3(targetPos.x, gy, targetPos.z);
             var inst = Instantiate(pf, groundPos, slopeRot, root.transform);
@@ -527,41 +516,11 @@ public class WorldDecorator : MonoBehaviour
                 Vector3 tcPos = tcs[i];
                 float flip = (tcPos.z > 0) ? -1f : 1f;
 
-                if (crate != null)
-                {
-                    spawnProp(crate, tcPos + new Vector3(3.4f, 0, -1.8f * flip), Quaternion.Euler(0, 25f, 0), Vector3.one * 0.95f);
-                    spawnProp(crate, tcPos + new Vector3(3.8f, 0, -2.4f * flip), Quaternion.Euler(0, 65f, 0), Vector3.one * 0.85f);
-                }
-                if (barrel != null)
-                {
-                    spawnProp(barrel, tcPos + new Vector3(-3.4f, 0, -2.2f * flip), Quaternion.identity, Vector3.one * 0.95f);
-                    spawnProp(barrel, tcPos + new Vector3(-3.9f, 0, -1.8f * flip), Quaternion.identity, Vector3.one * 0.85f);
-                }
-                if (fence != null)
-                {
-                    spawnProp(fence, tcPos + new Vector3(0, 0, 4.4f * flip), Quaternion.Euler(0, 90f, 0), new Vector3(1.2f, 1f, 1f));
-                }
                 for (int s = 0; s < stonePile.Count * 2; s++)
                     spawnProp(stonePile[s % stonePile.Count], tcPos + new Vector3(4.2f + (s % 2) * 0.5f, 0, (1.4f + s * 0.35f) * flip), Quaternion.Euler(0, s * 70f, 0), Vector3.one * (1.2f - s * 0.15f));
             }
         }
 
-        if (bks != null)
-        {
-            for (int i = 0; i < bks.Count; i++)
-            {
-                Vector3 bkPos = bks[i];
-                float flip = (bkPos.z > 0) ? -1f : 1f;
-                if (barrel != null)
-                {
-                    spawnProp(barrel, bkPos + new Vector3(2.8f, 0, -1.3f * flip), Quaternion.identity, Vector3.one * 0.9f);
-                }
-                if (crate != null)
-                {
-                    spawnProp(crate, bkPos + new Vector3(-2.6f, 0, 1.5f * flip), Quaternion.Euler(0, 40f, 0), Vector3.one * 0.85f);
-                }
-            }
-        }
     }
 
     // ─── BUILDINGS ────────────────────────────────
