@@ -209,6 +209,17 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             TextAlignmentOptions.Center);
     }
 
+    /// <summary>Square icon at the left of a ribbon pill; the pill's text moves right of it.</summary>
+    private static Image PillIcon(TMP_Text text)
+    {
+        var pill = text.transform.parent.gameObject;
+        var img = UiTheme.Rect(pill, "Icon", new Vector2(0.03f, 0.08f), new Vector2(0.22f, 0.92f)).gameObject.AddComponent<Image>();
+        img.preserveAspect = true;
+        img.raycastTarget = false;
+        ((RectTransform)text.transform).offsetMin = new Vector2(40, 2);
+        return img;
+    }
+
     private void SetupUI()
     {
         // 0. Ensure EventSystem with InputSystemUIInputModule exists for UI button clicking
@@ -243,6 +254,8 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         aoeHud.popText = ResourcePill(top, "PopText", 0.396f, 0.484f, new Color(0.80f, 0.90f, 1f), "Pop: 1/20");
         aoeHud.ageText = ResourcePill(top, "AgeText", 0.487f, 0.614f, UiTheme.GoldText, "Age I");
         aoeHud.weatherText = ResourcePill(top, "WeatherText", 0.617f, 0.744f, new Color(0.75f, 0.92f, 1f), "Clear (1.0x)");
+        aoeHud.ageIcon = PillIcon(aoeHud.ageText);
+        aoeHud.weatherIcon = PillIcon(aoeHud.weatherText);
         aoeHud.networkStatusText = ResourcePill(top, "NetStatusText", 0.747f, 0.879f, UiTheme.Ivory, "HOST");
         UiTheme.Button(top, "Scoreboard_TopBtn", new Vector2(0.883f, 0.10f), new Vector2(0.994f, 0.90f), "Tablo [TAB]",
             UiTheme.ButtonWood, () =>
@@ -271,9 +284,17 @@ public class Phase2DemoSceneSetup : MonoBehaviour
 
         GameObject selCard = UiTheme.Panel(deck, "SelectionCard_Panel", new Vector2(0.22f, 0.06f), new Vector2(0.64f, 0.94f),
             UiTheme.WoodDark, card: true).gameObject;
-        aoeHud.selectionTitleText = Label(selCard, "SelTitle", new Vector2(0.04f, 0.80f), new Vector2(0.96f, 0.96f), 19f,
+        var portraitFrame = UiTheme.Panel(selCard, "Portrait", new Vector2(0.82f, 0.68f), new Vector2(0.96f, 0.97f), UiTheme.Wood,
+            card: true, raycast: false);
+        var portrait = UiTheme.Rect(portraitFrame.gameObject, "Image", Vector2.zero, Vector2.one, new Vector2(4, 4), new Vector2(-4, -4))
+            .gameObject.AddComponent<Image>();
+        portrait.preserveAspect = true;
+        portrait.raycastTarget = false;
+        portrait.enabled = false;
+        aoeHud.portraitImage = portrait;
+        aoeHud.selectionTitleText = Label(selCard, "SelTitle", new Vector2(0.04f, 0.80f), new Vector2(0.80f, 0.96f), 19f,
             UiTheme.GoldText, "No Unit Selected", heading: true);
-        aoeHud.selectionSubtitleText = Label(selCard, "SelSubtitle", new Vector2(0.04f, 0.67f), new Vector2(0.96f, 0.80f), 13f,
+        aoeHud.selectionSubtitleText = Label(selCard, "SelSubtitle", new Vector2(0.04f, 0.67f), new Vector2(0.80f, 0.80f), 13f,
             UiTheme.Muted, "Click or drag units to command");
         aoeHud.healthSlider = UiTheme.Bar(selCard, "Sel_HealthBar", new Vector2(0.04f, 0.53f), new Vector2(0.68f, 0.64f),
             new Color(0.2f, 0.85f, 0.3f), out Image fillImg);
