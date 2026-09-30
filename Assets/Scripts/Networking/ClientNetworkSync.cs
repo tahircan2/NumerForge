@@ -387,11 +387,10 @@ public class ClientNetworkSync : MonoBehaviour
     private void SpawnClientReplicatedBuilding(string buildingId, string buildingName, string buildingTypeStr, string teamId, Vector3 pos, int hp, int maxHp, bool isUnderConstruction)
     {
         Enum.TryParse<BuildingType>(buildingTypeStr, out var bType);
-        Building building = Building.Create(bType, teamId, pos, buildingId); // host id before Start, or Start assigns a fresh GUID
+        Building building = Building.Create(bType, teamId, pos, buildingId, isUnderConstruction); // host id before Start, or Start assigns a fresh GUID
         building.name = buildingName;
         building.currentHealth = hp;
         building.maxHealth = maxHp;
-        building.IsUnderConstruction = isUnderConstruction;
 
         // P0-3 & Kök Neden #3: Stamp obstacle footprint on client A* grid
         GridManager.Instance?.StampBuildingObstacle(building);

@@ -4,18 +4,16 @@ using UnityEngine;
 
 /// <summary>
 /// AssetPipelineSetup — Creates and configures PBR Materials and wrapper Prefabs
-/// for Highlands buildings, KayKit characters, Quaternius RTS gap-fills, and Nature assets.
+/// for legacy KayKit characters, resource nodes, props and Nature assets (buildings: BuildingArtBuilder, V1).
 /// Conforms to Master Plan v2.0 Section 14, 15, and Hard Rules §1-§15.
 /// </summary>
 public static class AssetPipelineSetup
 {
     private const string MAT_DIR = "Assets/Art/_Legacy/Materials";
-    private const string BLD_PREFAB_DIR = "Assets/Art/_Legacy/Buildings";
     private const string CHR_PREFAB_DIR = "Assets/Art/_Legacy/Characters";
     private const string ENV_PREFAB_DIR = "Assets/Art/_Legacy/Environment";
     private const string PROP_PREFAB_DIR = "Assets/Art/_Legacy/Props";
 
-    private const string RES_BLD_DIR = "Assets/Art/_Legacy/Resources/Art/Buildings";
     private const string RES_CHR_DIR = "Assets/Art/_Legacy/Resources/Art/Characters";
     private const string RES_ENV_DIR = "Assets/Art/_Legacy/Resources/Art/Environment";
     private const string RES_PROP_DIR = "Assets/Art/_Legacy/Resources/Art/Props";
@@ -37,9 +35,9 @@ public static class AssetPipelineSetup
     private static void EnsureDirectories()
     {
         string[] dirs = {
-            MAT_DIR, BLD_PREFAB_DIR, CHR_PREFAB_DIR, ENV_PREFAB_DIR, PROP_PREFAB_DIR,
+            MAT_DIR, CHR_PREFAB_DIR, ENV_PREFAB_DIR, PROP_PREFAB_DIR,
             "Assets/Resources", "Assets/Art/_Legacy/Resources/Art",
-            RES_BLD_DIR, RES_CHR_DIR, RES_ENV_DIR, RES_PROP_DIR
+            RES_CHR_DIR, RES_ENV_DIR, RES_PROP_DIR
         };
         foreach (var d in dirs)
         {
@@ -107,54 +105,23 @@ public static class AssetPipelineSetup
 
     private static void CreateMaterials()
     {
-        // Highlands Buildings & Props
-        GetOrCreateMaterial("M_Highlands_TownCenter",
-            "Assets/Art/_Legacy/Source/Highlands/TownCenter/TextureMaps/T_TownCenter_diffuse.png",
-            "Assets/Art/_Legacy/Source/Highlands/TownCenter/TextureMaps/T_TownCenter_normal.png");
+        // Highlands Props
 
-        GetOrCreateMaterial("M_Highlands_Barracks",
-            "Assets/Art/_Legacy/Source/Highlands/Barracks/TextureMaps/T_Barracks_diffuse.png",
-            "Assets/Art/_Legacy/Source/Highlands/Barracks/TextureMaps/T_Barracks_normal.png");
 
-        GetOrCreateMaterial("M_Highlands_WatchTower",
-            "Assets/Art/_Legacy/Source/Highlands/WatchTower/TextureMaps/T_WatchTower_diffuse.png",
-            "Assets/Art/_Legacy/Source/Highlands/WatchTower/TextureMaps/T_WatchTower_normal.png");
 
-        GetOrCreateMaterial("M_Highlands_WallMid",
-            "Assets/Art/_Legacy/Source/Highlands/Walls/WallMid/TextureMaps/T_WallMid_diffuse.png",
-            "Assets/Art/_Legacy/Source/Highlands/Walls/WallMid/TextureMaps/T_WallMid_normal.png");
 
-        GetOrCreateMaterial("M_Highlands_WallTower",
-            "Assets/Art/_Legacy/Source/Highlands/Walls/Tower/TextureMaps/T_Tower_diffuse.png",
-            "Assets/Art/_Legacy/Source/Highlands/Walls/Tower/TextureMaps/T_Tower_normal.png");
 
-        GetOrCreateMaterial("M_Highlands_Windmill",
-            "Assets/Art/_Legacy/Source/Highlands/Windmill/TextureMaps/T_Windmill_diffuse.png",
-            "Assets/Art/_Legacy/Source/Highlands/Windmill/TextureMaps/T_Windmill_normal.png");
 
-        GetOrCreateMaterial("M_Highlands_Hut",
-            "Assets/Art/_Legacy/Source/Highlands/Hut/TextureMaps/T_Hut_diffuse.png",
-            "Assets/Art/_Legacy/Source/Highlands/Hut/TextureMaps/T_Hut_normal.png");
 
         GetOrCreateMaterial("M_Highlands_Props",
             "Assets/Art/_Legacy/Source/Highlands/Props/TextureMaps/T_Props_diffuse.png",
             "Assets/Art/_Legacy/Source/Highlands/Props/TextureMaps/T_Props_normal.png");
 
         // Quaternius RTS
-        GetOrCreateMaterial("M_Quaternius_Archery",
-            "Assets/Art/_Legacy/Source/QuaterniusRTS/Textures/Archery_FirstAge_Level1.png");
 
-        GetOrCreateMaterial("M_Quaternius_Storage",
-            "Assets/Art/_Legacy/Source/QuaterniusRTS/Textures/Storage_FirstAge_Level1.png");
 
-        GetOrCreateMaterial("M_Quaternius_Temple",
-            "Assets/Art/_Legacy/Source/QuaterniusRTS/Textures/Temple_FirstAge_Level1.png");
 
-        GetOrCreateMaterial("M_Quaternius_Temple_Age2",
-            "Assets/Art/_Legacy/Source/QuaterniusRTS/Textures/Temple_SecondAge_Level1.png");
 
-        GetOrCreateMaterial("M_KayKit_Hexagons",
-            "Assets/Art/_Legacy/Source/KayKit/Buildings/hexagons_medieval.png");
 
         GetOrCreateMaterial("M_Quaternius_Gold",
             "Assets/Art/_Legacy/Source/QuaterniusRTS/Textures/Resource_Gold_1.png");
@@ -195,36 +162,6 @@ public static class AssetPipelineSetup
 
     private static void CreatePrefabs()
     {
-        // ── BUILDINGS ──
-        BuildWrapperPrefab("PF_BLD_TownCenter", "Assets/Art/_Legacy/Source/Highlands/TownCenter/SM_TownCenter.fbx", "M_Highlands_TownCenter", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.45f, 0.45f, 0.45f));
-        BuildWrapperPrefab("PF_BLD_Barracks", "Assets/Art/_Legacy/Source/Highlands/Barracks/SM_Barracks.fbx", "M_Highlands_Barracks", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.5f, 0.5f, 0.5f));
-        BuildWrapperPrefab("PF_BLD_WatchTower", "Assets/Art/_Legacy/Source/Highlands/WatchTower/SM_WatchTower.fbx", "M_Highlands_WatchTower", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.6f, 0.6f, 0.6f));
-        BuildWrapperPrefab("PF_BLD_WallMid", "Assets/Art/_Legacy/Source/Highlands/Walls/WallMid/SM_WallMid.fbx", "M_Highlands_WallMid", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.6f, 0.6f, 0.6f));
-        BuildWrapperPrefab("PF_BLD_WallTower", "Assets/Art/_Legacy/Source/Highlands/Walls/Tower/SM_Tower.fbx", "M_Highlands_WallTower", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.6f, 0.6f, 0.6f));
-        BuildWrapperPrefab("PF_BLD_Windmill", "Assets/Art/_Legacy/Source/Highlands/Windmill/SM_Windmill.fbx", "M_Highlands_Windmill", BLD_PREFAB_DIR, RES_BLD_DIR, new Vector3(0.5f, 0.5f, 0.5f));
-        // F3 3.9: these three Quaternius source FBX files import at a wildly different natural
-        // scale than the Highlands set — a fixed 0.8x multiplier left them at ~1cm bounds
-        // (effectively invisible). Auto-fit measures the real imported bounds and scales to a
-        // target footprint size instead of assuming a magic-number multiplier.
-        BuildWrapperPrefabAutoFit("PF_BLD_ArcheryRange", "Assets/Art/_Legacy/Source/QuaterniusRTS/Archery_FirstAge_Level1.fbx", "M_Quaternius_Archery", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
-        BuildWrapperPrefabAutoFit("PF_BLD_SiegeWorkshop", "Assets/Art/_Legacy/Source/QuaterniusRTS/Storage_FirstAge_Level1.fbx", "M_Quaternius_Storage", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
-        BuildWrapperPrefabAutoFit("PF_BLD_Academy", "Assets/Art/_Legacy/Source/QuaterniusRTS/Temple_FirstAge_Level1.fbx", "M_Quaternius_Temple", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
-        BuildWrapperPrefabAutoFit("PF_BLD_Academy_Age2", "Assets/Art/_Legacy/Source/QuaterniusRTS/Temple_SecondAge_Level1.fbx", "M_Quaternius_Temple_Age2", BLD_PREFAB_DIR, RES_BLD_DIR, 3.6f);
-        // Unit-sized; Building.DestroyBuilding scales it to the destroyed footprint.
-        BuildWrapperPrefabAutoFit("PF_BLD_Rubble", "Assets/Art/_Legacy/Source/KayKit/Buildings/building_destroyed.fbx", "M_KayKit_Hexagons", BLD_PREFAB_DIR, RES_BLD_DIR, 1f);
-        BuildWrapperPrefabAutoFit("PF_PROP_Flag_Blue", "Assets/Art/_Legacy/Source/KayKit/Buildings/flag_blue.fbx", "M_KayKit_Hexagons", PROP_PREFAB_DIR, RES_PROP_DIR, 1.9f);
-        BuildWrapperPrefabAutoFit("PF_PROP_Flag_Red", "Assets/Art/_Legacy/Source/KayKit/Buildings/flag_red.fbx", "M_KayKit_Hexagons", PROP_PREFAB_DIR, RES_PROP_DIR, 1.9f);
-
-        // F3 3.10: Stable has no dedicated horse/stable model in either pack (DECISIONS.md) — a
-        // Highlands Hut (groom's quarters) ringed with a wood-fence paddock reads as a stable
-        // without needing a new external asset, and stops it rendering as a duplicate Barracks.
-        BuildStablePrefab("PF_BLD_Stable", BLD_PREFAB_DIR, RES_BLD_DIR);
-
-        // F3 3.11: Observatory gets its own prefab identity (was falling back to the shared
-        // WallTower/WatchTower prefab with no visual distinction) — same WatchTower base per
-        // DECISIONS.md, with a small emissive crystal accessory as the "mathematical dressing".
-        BuildObservatoryPrefab("PF_BLD_Observatory", BLD_PREFAB_DIR, RES_BLD_DIR);
-
         // ── UNITS (KayKit) ──
         BuildUnitWrapperPrefab("PF_Unit_Worker", "Assets/Art/_Legacy/Source/KayKit/Characters/Rogue.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.7f, 0.7f, 0.7f));
         BuildUnitWrapperPrefab("PF_Unit_Spearman", "Assets/Art/_Legacy/Source/KayKit/Characters/Barbarian.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.7f, 0.7f, 0.7f));
@@ -304,169 +241,6 @@ public static class AssetPipelineSetup
 
         Object.DestroyImmediate(root);
     }
-
-    /// <summary>
-    /// Same as BuildWrapperPrefab, but measures the FBX's own natural bounds at scale 1 and
-    /// computes the scale needed to reach targetHorizontalSize (meters) on its largest XZ axis,
-    /// instead of assuming a fixed multiplier — robust to whatever a given source pack's import
-    /// scale turns out to be (see the 3.9 fix in CreatePrefabs).
-    /// </summary>
-    private static void BuildWrapperPrefabAutoFit(string prefabName, string fbxPath, string matName, string primaryDir, string resourceDir, float targetHorizontalSize)
-    {
-        GameObject fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
-        if (fbxAsset == null)
-        {
-            Debug.LogWarning($"[AssetPipelineSetup] Missing FBX source: {fbxPath}");
-            return;
-        }
-
-        GameObject probe = Object.Instantiate(fbxAsset);
-        probe.transform.localScale = Vector3.one;
-        Bounds natural = new Bounds();
-        bool init = false;
-        foreach (var r in probe.GetComponentsInChildren<Renderer>())
-        {
-            if (!init) { natural = r.bounds; init = true; }
-            else natural.Encapsulate(r.bounds);
-        }
-        float naturalHorizontal = init ? Mathf.Max(natural.size.x, natural.size.z) : 1f;
-        Object.DestroyImmediate(probe);
-
-        float uniformScale = naturalHorizontal > 0.0001f ? targetHorizontalSize / naturalHorizontal : 1f;
-        BuildWrapperPrefab(prefabName, fbxPath, matName, primaryDir, resourceDir, Vector3.one * uniformScale);
-    }
-
-    /// <summary>F3 3.10: Highlands Hut + a ring of Highlands wood-fence segments, standing in for
-    /// a dedicated stable model neither source pack has (DECISIONS.md).</summary>
-    private static void BuildStablePrefab(string prefabName, string primaryDir, string resourceDir)
-    {
-        GameObject hutFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/Highlands/Hut/SM_Hut.fbx");
-        GameObject fenceFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/Highlands/Props/SM_WoodFence.fbx");
-        if (hutFbx == null)
-        {
-            Debug.LogWarning("[AssetPipelineSetup] Missing FBX source: SM_Hut.fbx");
-            return;
-        }
-
-        Material hutMat = AssetDatabase.LoadAssetAtPath<Material>($"{MAT_DIR}/M_Highlands_Hut.mat");
-        Material fenceMat = AssetDatabase.LoadAssetAtPath<Material>($"{MAT_DIR}/M_Highlands_Props.mat");
-
-        GameObject root = new GameObject(prefabName);
-
-        // Measure the hut's own natural size and fit it to the same ~3.6m footprint as the other
-        // 4-tile production buildings (Barracks/ArcheryRange/SiegeWorkshop/Academy).
-        GameObject hutProbe = Object.Instantiate(hutFbx);
-        hutProbe.transform.localScale = Vector3.one;
-        Bounds hutBounds = new Bounds();
-        bool hutInit = false;
-        foreach (var r in hutProbe.GetComponentsInChildren<Renderer>())
-        {
-            if (!hutInit) { hutBounds = r.bounds; hutInit = true; }
-            else hutBounds.Encapsulate(r.bounds);
-        }
-        float hutNaturalHorizontal = hutInit ? Mathf.Max(hutBounds.size.x, hutBounds.size.z) : 1f;
-        Object.DestroyImmediate(hutProbe);
-        const float targetHutSize = 2.6f; // smaller than the fenced paddock around it
-        float hutScale = hutNaturalHorizontal > 0.0001f ? targetHutSize / hutNaturalHorizontal : 1f;
-
-        GameObject hut = Object.Instantiate(hutFbx, root.transform);
-        hut.name = "Model";
-        hut.transform.localPosition = new Vector3(-0.6f, 0, -0.6f);
-        hut.transform.localRotation = hutFbx.transform.localRotation;
-        hut.transform.localScale = Vector3.one * hutScale;
-        foreach (var rend in hut.GetComponentsInChildren<Renderer>())
-        {
-            if (hutMat != null) rend.sharedMaterial = hutMat;
-        }
-        foreach (var col in hut.GetComponentsInChildren<Collider>())
-        {
-            Object.DestroyImmediate(col);
-        }
-
-        // Paddock: a partial ring of fence segments behind/beside the hut (not fully enclosing the
-        // approach side, so the footprint still reads as a single walkable-adjacent building).
-        if (fenceFbx != null)
-        {
-            float radius = 2.1f;
-            int[] ringDegrees = { 40, 90, 140, 220, 270, 320 };
-            for (int i = 0; i < ringDegrees.Length; i++)
-            {
-                float rad = ringDegrees[i] * Mathf.Deg2Rad;
-                Vector3 pos = new Vector3(Mathf.Cos(rad) * radius, 0f, Mathf.Sin(rad) * radius);
-                GameObject fence = Object.Instantiate(fenceFbx, root.transform);
-                fence.name = $"Fence_{i}";
-                fence.transform.localPosition = pos;
-                fence.transform.localRotation = Quaternion.Euler(0, -ringDegrees[i] + 90, 0) * fenceFbx.transform.localRotation;
-                fence.transform.localScale = Vector3.one;
-                foreach (var rend in fence.GetComponentsInChildren<Renderer>())
-                {
-                    if (fenceMat != null) rend.sharedMaterial = fenceMat;
-                }
-                foreach (var col in fence.GetComponentsInChildren<Collider>())
-                {
-                    Object.DestroyImmediate(col);
-                }
-            }
-        }
-
-        CreateChildAnchor(root.transform, "HealthBarAnchor", new Vector3(0, 3.0f, 0));
-        CreateChildAnchor(root.transform, "SelectionAnchor", Vector3.zero);
-        CreateChildAnchor(root.transform, "VFXAnchor", new Vector3(0, 0.5f, 0));
-
-        PrefabUtility.SaveAsPrefabAsset(root, $"{primaryDir}/{prefabName}.prefab");
-        PrefabUtility.SaveAsPrefabAsset(root, $"{resourceDir}/{prefabName}.prefab");
-        Object.DestroyImmediate(root);
-    }
-
-    /// <summary>F3 3.11: Highlands WatchTower (DECISIONS.md: tower silhouette fits Observatory)
-    /// plus a small emissive crystal as the "mathematical dressing" accessory, given its own
-    /// prefab identity instead of sharing the plain WallTower/WatchTower asset unmodified.</summary>
-    private static void BuildObservatoryPrefab(string prefabName, string primaryDir, string resourceDir)
-    {
-        GameObject towerFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/_Legacy/Source/Highlands/WatchTower/SM_WatchTower.fbx");
-        if (towerFbx == null)
-        {
-            Debug.LogWarning("[AssetPipelineSetup] Missing FBX source: SM_WatchTower.fbx");
-            return;
-        }
-        Material towerMat = AssetDatabase.LoadAssetAtPath<Material>($"{MAT_DIR}/M_Highlands_WatchTower.mat");
-
-        GameObject root = new GameObject(prefabName);
-        GameObject tower = Object.Instantiate(towerFbx, root.transform);
-        tower.name = "Model";
-        tower.transform.localPosition = Vector3.zero;
-        tower.transform.localRotation = towerFbx.transform.localRotation;
-        tower.transform.localScale = new Vector3(0.6f, 0.6f, 0.6f);
-        foreach (var rend in tower.GetComponentsInChildren<Renderer>())
-        {
-            if (towerMat != null) rend.sharedMaterial = towerMat;
-        }
-        foreach (var col in tower.GetComponentsInChildren<Collider>())
-        {
-            Object.DestroyImmediate(col);
-        }
-
-        // Simple procedural crystal accessory (no matching prop exists in either imported pack)
-        GameObject crystal = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        crystal.name = "CrystalAccessory";
-        crystal.transform.SetParent(root.transform, false);
-        crystal.transform.localPosition = new Vector3(0, 4.4f, 0);
-        crystal.transform.localScale = new Vector3(0.45f, 0.6f, 0.45f);
-        Object.DestroyImmediate(crystal.GetComponent<Collider>());
-        Material crystalMat = GetOrCreateMaterial("M_ObservatoryCrystal", null, null, new Color(0.35f, 0.55f, 0.95f));
-        crystalMat.EnableKeyword("_EMISSION");
-        crystalMat.SetColor("_EmissionColor", new Color(0.25f, 0.45f, 0.95f) * 1.5f);
-        crystal.GetComponent<Renderer>().sharedMaterial = crystalMat;
-
-        CreateChildAnchor(root.transform, "HealthBarAnchor", new Vector3(0, 5.2f, 0));
-        CreateChildAnchor(root.transform, "SelectionAnchor", Vector3.zero);
-        CreateChildAnchor(root.transform, "VFXAnchor", new Vector3(0, 4.4f, 0));
-
-        PrefabUtility.SaveAsPrefabAsset(root, $"{primaryDir}/{prefabName}.prefab");
-        PrefabUtility.SaveAsPrefabAsset(root, $"{resourceDir}/{prefabName}.prefab");
-        Object.DestroyImmediate(root);
-    }
-
     private static void BuildUnitWrapperPrefab(string prefabName, string fbxPath, string primaryDir, string resourceDir, Vector3 scale)
     {
         GameObject fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);

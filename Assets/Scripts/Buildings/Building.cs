@@ -109,11 +109,12 @@ public class Building : MonoBehaviour
     }
 
     /// <summary>
-    /// The one way to put a finished building into the world (start spawn, completed construction, network
+    /// The one way to put a building into the world (start spawn, construction site, completed construction, network
     /// replica, cheat). The body is data: a footprint-sized BoxCollider on an unscaled root. The model is only a
     /// child visual (WorldDecorator), so swapping it never changes the grid, collider or selection shape.
+    /// A construction site is a plain Building: no type behaviour (vision, research, forecast) until it is finished.
     /// </summary>
-    public static Building Create(BuildingType type, string teamId, Vector3 position, string buildingId = null)
+    public static Building Create(BuildingType type, string teamId, Vector3 position, string buildingId = null, bool underConstruction = false)
     {
         var obj = new GameObject($"{teamId}_{type}");
         obj.transform.position = position;
@@ -124,7 +125,7 @@ public class Building : MonoBehaviour
 
         // Inactive while adding the component so Awake reads the right buildingType for its stats.
         obj.SetActive(false);
-        Building b = type switch
+        Building b = underConstruction ? obj.AddComponent<Building>() : type switch
         {
             BuildingType.TownCenter    => obj.AddComponent<TownCenter>(),
             BuildingType.Barracks      => obj.AddComponent<Barracks>(),
@@ -137,6 +138,7 @@ public class Building : MonoBehaviour
         };
         b.buildingType = type;
         b.teamId = teamId;
+        b.IsUnderConstruction = underConstruction;
         if (!string.IsNullOrEmpty(buildingId)) b.buildingId = buildingId;
         obj.SetActive(true);
 
@@ -324,12 +326,11 @@ public class Building : MonoBehaviour
         WorldHealthBar hb = GetComponentInChildren<WorldHealthBar>();
         if (hb != null) Destroy(hb.gameObject);
 
-        GameObject rubblePrefab = Resources.Load<GameObject>("Art/Buildings/PF_BLD_Rubble");
+        GameObject rubblePrefab = Resources.Load<GameObject>("Buildings/PF_BLD_Destroyed");
         if (rubblePrefab != null)
         {
             GameObject rubble = Instantiate(rubblePrefab, transform.position, transform.rotation);
             rubble.transform.localScale *= FootprintBounds(buildingType, transform.position).size.x;
-            foreach (var c in rubble.GetComponentsInChildren<Collider>()) Destroy(c);
             Destroy(rubble, 60f);
         }
 
