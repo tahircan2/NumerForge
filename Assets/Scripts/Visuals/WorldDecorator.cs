@@ -605,6 +605,12 @@ public class WorldDecorator : MonoBehaviour
             GameObject debris = Instantiate(Resources.Load<GameObject>(stage == BuildingStage.Heavy ? "Buildings/PF_BLD_Debris_Heavy" : "Buildings/PF_BLD_Debris_Light"), visual.transform);
             debris.transform.SetPositionAndRotation(building.transform.position, building.transform.rotation);
             debris.transform.localScale = Vector3.one * (footprint / visual.transform.lossyScale.x);
+
+            // Looping smoke/fire lives on the stage visual, so a restage or destruction removes it with the model.
+            GameObject fx = Instantiate(Resources.Load<GameObject>(stage == BuildingStage.Heavy ? "VFX/PF_VFX_Building_Fire" : "VFX/PF_VFX_Building_Smoke"), visual.transform);
+            float top = building.TryGetComponent(out BoxCollider box) ? box.size.y * 0.7f : 1.5f;
+            fx.transform.SetPositionAndRotation(building.transform.position + Vector3.up * top, Quaternion.identity);
+            fx.transform.localScale = Vector3.one * (footprint / 3f / visual.transform.lossyScale.x);
         }
 
         // Finished models carry baked team colours; a site's neutral scaffolding gets a team flag. Under VisualRoot so

@@ -10,6 +10,7 @@ public class BuildingStageView : MonoBehaviour
 {
     private Building building;
     private int shown = -1;
+    private float lastProgress, nextSpark;
 
     public void Refresh()
     {
@@ -28,9 +29,28 @@ public class BuildingStageView : MonoBehaviour
     {
         if (building == null) building = GetComponent<Building>();
         if (building == null || building.IsDestroyed || WorldDecorator.Instance == null) return;
+        float size = Building.FootprintBounds(building.buildingType, Vector3.zero).size.x;
+        Vector3 pos = building.transform.position;
+
+        // Rising progress means a worker is building (the client sees it from synced ConstructionWork).
+        if (building.IsUnderConstruction)
+        {
+            float progress = building.ConstructionProgress;
+            if (progress > lastProgress && Time.time >= nextSpark)
+            {
+                nextSpark = Time.time + 0.7f;
+                Vector2 off = Random.insideUnitCircle * size * 0.35f;
+                VfxPool.Play("Hammer_Spark", pos + new Vector3(off.x, 1f, off.y));
+            }
+            lastProgress = progress;
+        }
+
         var stage = StageOf(building);
         if ((int)stage == shown) return;
+        bool completed = shown >= 0 && shown <= (int)BuildingStage.Construction3 && stage > BuildingStage.Construction3;
         shown = (int)stage;
         WorldDecorator.Instance.ApplyBuildingStage(building, stage);
+        if (completed) VfxPool.Play("Building_Complete", pos, size / 3f);
+        else if (stage <= BuildingStage.Construction3) VfxPool.Play("Construction_Dust", pos, size / 3f);
     }
 }

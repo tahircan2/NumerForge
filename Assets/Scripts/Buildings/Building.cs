@@ -227,6 +227,7 @@ public class Building : MonoBehaviour
         float offset = GameData.GetBuilding(buildingType).footprintTiles * 0.5f + 1f;
         Vector3 baseSpawn = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.back * offset;
         Unit unit = Unit.Create(type, teamId, FindSpiralSpawnPosition(baseSpawn));
+        VfxPool.Play("Unit_Spawn", unit.transform.position);
         if (HasRallyPoint) unit.MoveTo(RallyPoint);
         Debug.Log($"[Building] {teamId} {buildingType} trained {type} at {unit.transform.position:F1}");
     }
@@ -326,6 +327,7 @@ public class Building : MonoBehaviour
         WorldHealthBar hb = GetComponentInChildren<WorldHealthBar>();
         if (hb != null) Destroy(hb.gameObject);
 
+        VfxPool.Play("Building_Collapse", transform.position, FootprintBounds(buildingType, transform.position).size.x / 3f);
         GameObject rubblePrefab = Resources.Load<GameObject>("Buildings/PF_BLD_Destroyed");
         if (rubblePrefab != null)
         {
