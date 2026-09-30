@@ -13,17 +13,6 @@ public class WorldDecorator : MonoBehaviour
     public static WorldDecorator Instance { get; private set; }
 
     // ──────────────────────────────────────────────
-    // UNIT PREFABS (KayKit Characters)
-    // ──────────────────────────────────────────────
-    [Header("Units — KayKit Characters")]
-    [SerializeField] private GameObject pfWorker;
-    [SerializeField] private GameObject pfSpearman;
-    [SerializeField] private GameObject pfArcher;
-    [SerializeField] private GameObject pfCavalry;
-    [SerializeField] private GameObject pfSiege;
-    [SerializeField] private GameObject pfNumericAdept;
-
-    // ──────────────────────────────────────────────
     // RESOURCE NODE PREFABS
     // ──────────────────────────────────────────────
     [Header("Resources")]
@@ -793,19 +782,8 @@ public class WorldDecorator : MonoBehaviour
         return list;
     }
 
-    private GameObject ResolveUnitPrefab(Unit unit)
-    {
-        return unit.unitType switch
-        {
-            UnitType.Siege => pfSiege != null ? pfSiege : RamTemplate(),
-            UnitType.Worker => pfWorker != null ? pfWorker : Resources.Load<GameObject>("Art/Characters/PF_Unit_Worker"),
-            UnitType.Spearman => pfSpearman != null ? pfSpearman : Resources.Load<GameObject>("Art/Characters/PF_Unit_Spearman"),
-            UnitType.Archer => pfArcher != null ? pfArcher : Resources.Load<GameObject>("Art/Characters/PF_Unit_Archer"),
-            UnitType.Cavalry => pfCavalry != null ? pfCavalry : Resources.Load<GameObject>("Art/Characters/PF_Unit_Cavalry"),
-            UnitType.NumericAdept => pfNumericAdept != null ? pfNumericAdept : Resources.Load<GameObject>("Art/Characters/PF_Unit_NumericAdept"),
-            _ => pfWorker != null ? pfWorker : Resources.Load<GameObject>("Art/Characters/PF_Unit_Worker")
-        };
-    }
+    private static GameObject ResolveUnitPrefab(Unit unit) =>
+        unit.unitType == UnitType.Siege ? RamTemplate() : Resources.Load<GameObject>($"Units/PF_UNIT_{unit.unitType}");
 
     // ─── RESOURCES ────────────────────────────────
 

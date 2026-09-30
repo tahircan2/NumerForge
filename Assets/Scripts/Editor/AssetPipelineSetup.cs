@@ -4,13 +4,12 @@ using UnityEngine;
 
 /// <summary>
 /// AssetPipelineSetup — Creates and configures PBR Materials and wrapper Prefabs
-/// for legacy KayKit characters, resource nodes, props and Nature assets (buildings: BuildingArtBuilder, V1).
+/// for legacy resource nodes, props and Nature assets (buildings: BuildingArtBuilder, V1).
 /// Conforms to Master Plan v2.0 Section 14, 15, and Hard Rules §1-§15.
 /// </summary>
 public static class AssetPipelineSetup
 {
     private const string MAT_DIR = "Assets/Art/_Legacy/Materials";
-    private const string CHR_PREFAB_DIR = "Assets/Art/_Legacy/Characters";
     private const string ENV_PREFAB_DIR = "Assets/Art/_Legacy/Environment";
     private const string PROP_PREFAB_DIR = "Assets/Art/_Legacy/Props";
 
@@ -35,7 +34,7 @@ public static class AssetPipelineSetup
     private static void EnsureDirectories()
     {
         string[] dirs = {
-            MAT_DIR, CHR_PREFAB_DIR, ENV_PREFAB_DIR, PROP_PREFAB_DIR,
+            MAT_DIR, ENV_PREFAB_DIR, PROP_PREFAB_DIR,
             "Assets/Resources", "Assets/Art/_Legacy/Resources/Art",
             RES_CHR_DIR, RES_ENV_DIR, RES_PROP_DIR
         };
@@ -162,13 +161,6 @@ public static class AssetPipelineSetup
 
     private static void CreatePrefabs()
     {
-        // ── UNITS (KayKit) ──
-        BuildUnitWrapperPrefab("PF_Unit_Worker", "Assets/Art/_Legacy/Source/KayKit/Characters/Rogue.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.7f, 0.7f, 0.7f));
-        BuildUnitWrapperPrefab("PF_Unit_Spearman", "Assets/Art/_Legacy/Source/KayKit/Characters/Barbarian.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.7f, 0.7f, 0.7f));
-        BuildUnitWrapperPrefab("PF_Unit_Archer", "Assets/Art/_Legacy/Source/KayKit/Characters/Ranger.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.7f, 0.7f, 0.7f));
-        BuildUnitWrapperPrefab("PF_Unit_Cavalry", "Assets/Art/_Legacy/Source/KayKit/Characters/Knight.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.75f, 0.75f, 0.75f));
-        BuildUnitWrapperPrefab("PF_Unit_NumericAdept", "Assets/Art/_Legacy/Source/KayKit/Characters/Mage.fbx", CHR_PREFAB_DIR, RES_CHR_DIR, new Vector3(0.7f, 0.7f, 0.7f));
-
         // ── RESOURCES & ENVIRONMENT ──
         BuildWrapperPrefab("PF_RES_Gold", "Assets/Art/_Legacy/Source/QuaterniusRTS/Resource_Gold_1.fbx", "M_Quaternius_Gold", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(1.6f, 1.6f, 1.6f));
         BuildWrapperPrefab("PF_RES_Wood", "Assets/Art/_Legacy/Source/QuaterniusRTS/Resource_PineTree.fbx", "M_Quaternius_PineTree", ENV_PREFAB_DIR, RES_ENV_DIR, new Vector3(1.2f, 1.2f, 1.2f));
@@ -236,48 +228,6 @@ public static class AssetPipelineSetup
         PrefabUtility.SaveAsPrefabAsset(root, primaryPath);
 
         // Also save to Resources directory for dynamic runtime loading
-        string resPath = $"{resourceDir}/{prefabName}.prefab";
-        PrefabUtility.SaveAsPrefabAsset(root, resPath);
-
-        Object.DestroyImmediate(root);
-    }
-    private static void BuildUnitWrapperPrefab(string prefabName, string fbxPath, string primaryDir, string resourceDir, Vector3 scale)
-    {
-        GameObject fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
-        if (fbxAsset == null)
-        {
-            Debug.LogWarning($"[AssetPipelineSetup] Missing FBX source: {fbxPath}");
-            return;
-        }
-
-        GameObject root = new GameObject(prefabName);
-        GameObject model = Object.Instantiate(fbxAsset, root.transform);
-        model.name = "Model";
-        model.transform.localPosition = Vector3.zero;
-        model.transform.localRotation = Quaternion.identity;
-        model.transform.localScale = scale;
-
-        // Turn off Root Motion on any Animator if present (A* drives movement)
-        Animator anim = model.GetComponentInChildren<Animator>();
-        if (anim != null)
-        {
-            anim.applyRootMotion = false;
-        }
-
-        // Clean up colliders on visual model
-        foreach (var col in model.GetComponentsInChildren<Collider>())
-        {
-            Object.DestroyImmediate(col);
-        }
-
-        // Add standard unit anchors (Master Plan Section 14)
-        CreateChildAnchor(root.transform, "HealthBarAnchor", new Vector3(0, 2.2f, 0));
-        CreateChildAnchor(root.transform, "SelectionAnchor", Vector3.zero);
-        CreateChildAnchor(root.transform, "VFXAnchor", new Vector3(0, 0.2f, 0));
-
-        string primaryPath = $"{primaryDir}/{prefabName}.prefab";
-        PrefabUtility.SaveAsPrefabAsset(root, primaryPath);
-
         string resPath = $"{resourceDir}/{prefabName}.prefab";
         PrefabUtility.SaveAsPrefabAsset(root, resPath);
 
