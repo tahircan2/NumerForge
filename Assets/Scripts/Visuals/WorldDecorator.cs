@@ -13,24 +13,6 @@ public class WorldDecorator : MonoBehaviour
     public static WorldDecorator Instance { get; private set; }
 
     // ──────────────────────────────────────────────
-    // BUILDING PREFABS (Inspector or Resources fallback)
-    // ──────────────────────────────────────────────
-    [Header("Buildings — Highlands")]
-    [SerializeField] private GameObject pfTownCenter;
-    [SerializeField] private GameObject pfBarracks;
-    [SerializeField] private GameObject pfWatchTower;
-    [SerializeField] private GameObject pfWallMid;
-    [SerializeField] private GameObject pfWallTower;
-    [SerializeField] private GameObject pfWindmill;
-    [SerializeField] private GameObject pfHut;
-
-    [Header("Buildings — Quaternius Gap-Fill")]
-    [SerializeField] private GameObject pfArcheryRange;
-    [SerializeField] private GameObject pfSiegeWorkshop;
-    [SerializeField] private GameObject pfObservatory;
-    [SerializeField] private GameObject pfAcademy;
-
-    // ──────────────────────────────────────────────
     // UNIT PREFABS (KayKit Characters)
     // ──────────────────────────────────────────────
     [Header("Units — KayKit Characters")]
@@ -53,7 +35,6 @@ public class WorldDecorator : MonoBehaviour
     // SCALE OVERRIDES
     // ──────────────────────────────────────────────
     [Header("Scale Overrides")]
-    [SerializeField] private float buildingScale = 1f;
     [SerializeField] private float unitScale     = 1f;
     [SerializeField] private float resourceScale = 1f;
 
@@ -637,21 +618,8 @@ public class WorldDecorator : MonoBehaviour
             hb.Initialize(building);
         }
 
-        GameObject prefab = ResolveBuildingPrefab(building.buildingType, building.teamId);
-        GameObject visual = SpawnVisual(building.transform, prefab, buildingScale);
-        if (visual == null) Debug.LogWarning($"[WorldDecorator] No model for {building.buildingType}; body only.");
-        else FitToFootprint(building, visual);
-
-        // Under VisualRoot so a redecorate replaces the flag instead of stacking a second one.
-        GameObject flagPrefab = Resources.Load<GameObject>(building.teamId == "Player2" ? "Art/Props/PF_PROP_Flag_Red" : "Art/Props/PF_PROP_Flag_Blue");
-        if (visual != null && flagPrefab != null)
-        {
-            float corner = Building.FootprintBounds(building.buildingType, Vector3.zero).extents.x * 0.8f;
-            GameObject flag = Instantiate(flagPrefab, visual.transform);
-            flag.transform.position = building.transform.position + building.transform.rotation * new Vector3(corner, 0f, -corner);
-            flag.transform.localScale = flagPrefab.transform.localScale / visual.transform.lossyScale.x;
-            foreach (var col in flag.GetComponentsInChildren<Collider>()) SafeDestroy(col);
-        }
+        var view = building.GetComponent<BuildingStageView>() ?? building.gameObject.AddComponent<BuildingStageView>();
+        view.Refresh();
     }
 
     public void RefreshAgeDressing(string teamId)
@@ -659,6 +627,50 @@ public class WorldDecorator : MonoBehaviour
         foreach (var b in FogOfWarManager.RegisteredBuildings)
             if (b != null && b.teamId == teamId && (b is Academy || b.buildingType == BuildingType.Academy))
                 DecorateBuilding(b);
+    }
+
+    /// <summary>Stage visual (asset plan §6): construction step, normal model, or model + damage overlay.</summary>
+    public void ApplyBuildingStage(Building building, BuildingStage stage)
+    {
+        GameObject prefab = stage <= BuildingStage.Construction3
+            ? Resources.Load<GameObject>($"Buildings/PF_BLD_Construction_{(int)stage + 1}")
+            : ResolveBuildingPrefab(building.buildingType, building.teamId);
+        GameObject visual = SpawnVisual(building.transform, prefab, 1f);
+        if (visual == null) { Debug.LogWarning($"[WorldDecorator] No model for {building.buildingType}; body only."); return; }
+        FitToFootprint(building, visual);
+
+        float footprint = Building.FootprintBounds(building.buildingType, Vector3.zero).size.x;
+        if (stage >= BuildingStage.Damaged)
+        {
+            if (stage == BuildingStage.Heavy) Char(visual);
+            GameObject debris = Instantiate(Resources.Load<GameObject>(stage == BuildingStage.Heavy ? "Buildings/PF_BLD_Debris_Heavy" : "Buildings/PF_BLD_Debris_Light"), visual.transform);
+            debris.transform.SetPositionAndRotation(building.transform.position, building.transform.rotation);
+            debris.transform.localScale = Vector3.one * (footprint / visual.transform.lossyScale.x);
+        }
+
+        // Finished models carry baked team colours; a site's neutral scaffolding gets a team flag. Under VisualRoot so
+        // a restage removes it.
+        if (stage <= BuildingStage.Construction3)
+        {
+            float corner = footprint * 0.4f;
+            GameObject flag = Instantiate(Resources.Load<GameObject>($"Props/PF_PROP_Flag_{TeamColors.Variant(building.teamId)}"), visual.transform);
+            flag.transform.position = building.transform.position + building.transform.rotation * new Vector3(corner, 0f, -corner);
+            flag.transform.localScale = Vector3.one / visual.transform.lossyScale.x;
+        }
+
+        var bar = building.transform.Find("Overhead_HealthBar");
+        if (bar != null && building.TryGetComponent(out BoxCollider body)) bar.localPosition = Vector3.up * (body.size.y + 0.6f);
+    }
+
+    private static readonly Color Charred = new Color(0.38f, 0.33f, 0.3f);
+    private static MaterialPropertyBlock charBlock;
+
+    // Property block, not a material swap: the shared atlas material stays the only building material.
+    private static void Char(GameObject visual)
+    {
+        charBlock ??= new MaterialPropertyBlock();
+        charBlock.SetColor("_Color", Charred);
+        foreach (var r in visual.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(charBlock);
     }
 
     /// <summary>
@@ -697,31 +709,8 @@ public class WorldDecorator : MonoBehaviour
 
     public GameObject ResolveBuildingPrefab(BuildingType type, string teamId)
     {
-        switch (type)
-        {
-            case BuildingType.TownCenter:
-                return pfTownCenter != null ? pfTownCenter : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_TownCenter") ?? Resources.Load<GameObject>("Art/Buildings/PF_TownCenter"));
-            case BuildingType.ArcheryRange:
-                return pfArcheryRange != null ? pfArcheryRange : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_ArcheryRange") ?? Resources.Load<GameObject>("Art/Buildings/PF_ArcheryRange"));
-            case BuildingType.SiegeWorkshop:
-                return pfSiegeWorkshop != null ? pfSiegeWorkshop : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_SiegeWorkshop") ?? Resources.Load<GameObject>("Art/Buildings/PF_SiegeWorkshop"));
-            case BuildingType.Observatory:
-                // F3 3.11: the dedicated Observatory prefab (WatchTower + crystal accessory) takes
-                // priority over the plain WatchTower fallback.
-                return pfObservatory != null ? pfObservatory : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Observatory") ?? (pfWatchTower != null ? pfWatchTower : Resources.Load<GameObject>("Art/Buildings/PF_BLD_WatchTower")));
-            case BuildingType.Academy:
-                if (PlayerEconomy.Instance != null && PlayerEconomy.Instance.GetEconomy(teamId).currentAge >= 2)
-                {
-                    var age2 = Resources.Load<GameObject>("Art/Buildings/PF_BLD_Academy_Age2");
-                    if (age2 != null) return age2;
-                }
-                return pfAcademy != null ? pfAcademy : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Academy") ?? Resources.Load<GameObject>("Art/Buildings/PF_Academy"));
-            case BuildingType.Stable:
-                // F3 3.10: dedicated Hut+fence Stable prefab, not a Barracks duplicate.
-                return Resources.Load<GameObject>("Art/Buildings/PF_BLD_Stable");
-            default:
-                return pfBarracks != null ? pfBarracks : (Resources.Load<GameObject>("Art/Buildings/PF_BLD_Barracks") ?? Resources.Load<GameObject>("Art/Buildings/PF_Barracks"));
-        }
+        bool age2 = type == BuildingType.Academy && PlayerEconomy.Instance != null && PlayerEconomy.Instance.GetEconomy(teamId).currentAge >= 2;
+        return Resources.Load<GameObject>($"Buildings/PF_BLD_{type}{(age2 ? "_Age2" : "")}_{TeamColors.Variant(teamId)}");
     }
 
     // ─── UNITS ────────────────────────────────────

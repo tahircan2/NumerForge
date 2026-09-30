@@ -167,19 +167,7 @@ public class WorkerUnit : Unit
         var def = GameData.GetBuilding(buildingType);
         PlayerEconomy.Instance.DeductResources(def.cost, 0, teamId);
 
-        // Place a "under construction" ghost immediately, sized to the real footprint
-        GameObject ghost = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        ghost.name = $"{teamId}_{buildingType}_UnderConstruction";
-        ghost.transform.position = worldPosition;
-        ghost.transform.localScale = Building.FootprintBounds(buildingType, worldPosition).size;
-        ghost.GetComponent<Renderer>().sharedMaterial = SharedColorMaterial(TeamColors.Of(teamId) * new Color(1f, 1f, 1f, 0.5f));
-
-        ghost.SetActive(false); // so Building.Awake sees the right buildingType
-        var site = ghost.AddComponent<Building>(); // placeholder component (proper construction site: F3)
-        site.buildingType = buildingType;
-        site.teamId = teamId;
-        site.IsUnderConstruction = true;
-        ghost.SetActive(true);
+        var site = Building.Create(buildingType, teamId, worldPosition, underConstruction: true);
         site.currentHealth = 1; // grows with progress in UpdateConstruction
         // Stamp now, not in next frame's Start: a second BUILD in the same frame (AI plan) must see these tiles taken.
         GridManager.Instance?.StampBuildingObstacle(site);
@@ -288,10 +276,8 @@ public class WorkerUnit : Unit
         site.ConstructionWork += Time.deltaTime;
         float progress = Mathf.Clamp01(site.ConstructionWork / duration);
 
-        // Scale ghost to show progress (grows to full size). HP grows by this tick's share only, so
-        // damage the site has taken stays taken instead of being overwritten by progress.
-        float s = Mathf.Lerp(0.3f, 1f, progress);
-        site.transform.localScale = pendingFootprintBounds.size * s;
+        // HP grows by this tick's share only, so damage the site has taken stays taken instead of being
+        // overwritten by progress. BuildingStageView shows the progress.
         int hpAfter = Mathf.RoundToInt(site.maxHealth * progress);
         site.currentHealth = Mathf.Min(site.maxHealth, site.currentHealth + hpAfter - hpBefore);
 
