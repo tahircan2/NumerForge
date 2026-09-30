@@ -52,6 +52,11 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         sun.intensity = 1.25f;
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 0.75f;
+        sun.color = new Color(1f, 0.95f, 0.84f);
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.62f, 0.72f, 0.88f);
+        RenderSettings.ambientEquatorColor = new Color(0.55f, 0.55f, 0.52f);
+        RenderSettings.ambientGroundColor = new Color(0.30f, 0.27f, 0.22f);
     }
 
     private void SetupArenaAndGrid()
