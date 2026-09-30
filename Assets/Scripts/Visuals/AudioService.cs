@@ -235,8 +235,7 @@ public class AudioService : MonoBehaviour
 
     private void Bed(string n, float target)
     {
-        var s = amb[n];
-        if (s.clip == null) return;
+        if (!amb.TryGetValue(n, out var s) || s.clip == null) return;
         s.volume = Mathf.MoveTowards(s.volume, target, Time.unscaledDeltaTime / 1.5f);
         if (s.volume > 0f && !s.isPlaying) s.Play();
         else if (s.volume == 0f && s.isPlaying) s.Stop();
