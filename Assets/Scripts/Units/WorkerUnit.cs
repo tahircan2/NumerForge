@@ -75,9 +75,17 @@ public class WorkerUnit : Unit
             bool isMoving = IsWalking;
             bool isHarvestingOrBuilding = !isMoving && (state == UnitState.Gathering || state == UnitState.Constructing || isConstructing);
             unitAnimator.SetBool("IsGathering", isHarvestingOrBuilding);
+            unitAnimator.SetInteger("WorkKind", WorkKind);
             unitAnimator.SetBool("IsCarrying", carriedAmount > 0);
         }
     }
+
+    // AC_UNIT_Humanoid Work states: 0 Chop, 1 Mine, 2 Gather, 3 Build. The obelisk is gathered by hand.
+    private int WorkKind =>
+        state == UnitState.Constructing || isConstructing ? 3
+        : targetResource == null ? 2
+        : targetResource.resourceType == ResourceType.Wood ? 0
+        : targetResource.resourceType == ResourceType.Gold ? 1 : 2;
 
     // One material per colour for all sites/sacks; a new Material per build site was never freed.
     private static readonly Dictionary<Color, Material> SharedColorMaterials = new Dictionary<Color, Material>();

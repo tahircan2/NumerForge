@@ -719,15 +719,6 @@ public class WorldDecorator : MonoBehaviour
         GameObject visual = SpawnVisual(unit.transform, prefab, unitScale);
         if (visual == null) { Debug.LogWarning($"[WorldDecorator] No model for {unit.unitType}; body only."); return; }
         TeamColors.Apply(visual, unit.teamId);
-
-        // Clips are Generic KayKit Rig_Medium; the Animator must sit on the parent of Rig_Medium. Rigless models (ram) get none.
-        if (visual.GetComponentInChildren<SkinnedMeshRenderer>() == null) return;
-        Transform rigParent = visual.transform.Find("Model") ?? visual.transform;
-        if (!rigParent.TryGetComponent(out Animator animator)) animator = rigParent.gameObject.AddComponent<Animator>();
-        // Stats land in Start, so ranged is read from data here (same > 2 m rule as Unit.IsRanged).
-        bool ranged = GameData.GetUnit(unit.unitType).attackRange > 2f;
-        animator.runtimeAnimatorController = (ranged ? Resources.Load<RuntimeAnimatorController>("Art/Characters/AOC_Unit_Ranged") : null)
-            ?? Resources.Load<RuntimeAnimatorController>("Art/Characters/AC_Unit_Humanoid");
     }
 
     /// <summary>

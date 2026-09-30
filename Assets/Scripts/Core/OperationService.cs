@@ -45,6 +45,7 @@ public static class OperationService
         PlayerEconomy.Instance.DeductEssence(def.essenceCost, caster.teamId);
         PruneReadyAt();
         readyAt[(caster, def.name)] = Time.time + def.cooldown;
+        caster.PlayCast();
 
         int before = target.unitValue;
         switch (def.name)

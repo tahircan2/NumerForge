@@ -28,6 +28,7 @@ public static class UnitArtBuilder
         SaveUnit("NumericAdept", "Mage", Weapon("staff", "r"));
 
         AssetDatabase.SaveAssets();
+        UnitAnimatorBuilder.AssignToPrefabs();
         Debug.Log("[UnitArtBuilder] V2 unit prefabs built.");
     }
 
