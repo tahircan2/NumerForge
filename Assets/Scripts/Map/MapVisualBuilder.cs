@@ -102,19 +102,7 @@ public class MapVisualBuilder : MonoBehaviour
 
         // Shared materials (Section 54)
         Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Diffuse");
-        Material grassAsset = Resources.Load<Material>("Art/Materials/M_Terrain_Grass");
-        Material terrainMat;
-        if (grassAsset != null)
-        {
-            terrainMat = new Material(grassAsset);
-            terrainMat.name = "M_Terrain_Grass_Runtime";
-            if (terrainMat.HasProperty("_MainTex")) terrainMat.mainTextureScale = Vector2.one;
-            if (terrainMat.HasProperty("_Glossiness")) terrainMat.SetFloat("_Glossiness", 0.05f);
-        }
-        else
-        {
-            terrainMat = new Material(shader) { name = "M_TerrainPlain", color = new Color(0.28f, 0.48f, 0.22f) };
-        }
+        var terrainMat = new Material(Resources.Load<Material>("Materials/M_Terrain_Layers")) { name = "M_Terrain_Layers_Runtime" };
 
         // Water material: custom low-poly river shader with 3D depth transparency, Fresnel reflections, and animated waves
         Shader riverShader = Shader.Find("Custom/LowPolyRiverWater");
@@ -148,17 +136,7 @@ public class MapVisualBuilder : MonoBehaviour
             waterMat.renderQueue = 3050;
         }
 
-        Material cliffAsset = Resources.Load<Material>("Art/Materials/M_Highlands_Props");
-        Material cliffMat = new Material(shader)
-        {
-            name = "M_PerimeterCliff",
-            color = new Color(0.24f, 0.22f, 0.20f)
-        };
-        if (cliffAsset != null && cliffAsset.mainTexture != null)
-        {
-            cliffMat.mainTexture = cliffAsset.mainTexture;
-        }
-        if (cliffMat.HasProperty("_Glossiness")) cliffMat.SetFloat("_Glossiness", 0.15f);
+        var cliffMat = new Material(Resources.Load<Material>("Materials/M_Terrain_Cliff")) { name = "M_PerimeterCliff" };
 
         Material bridgeMat = new Material(shader) { name = "M_BridgeWood", color = new Color(0.45f, 0.32f, 0.20f) };
         Material goldMat = new Material(shader) { name = "M_GoldOre", color = new Color(0.95f, 0.78f, 0.15f) };
@@ -831,7 +809,7 @@ public class MapVisualBuilder : MonoBehaviour
 
         var bridgesGroup = new GameObject("Bridges");
         bridgesGroup.transform.SetParent(visualRoot.transform, false);
-        var bridgePrefab = Resources.Load<GameObject>("Art/Environment/PF_Bridge");
+        var bridgePrefab = Resources.Load<GameObject>("Map/PF_MAP_Bridge");
 
         for (int i = 0; i < topology.bridges.Count; i++)
         {
@@ -908,7 +886,7 @@ public class MapVisualBuilder : MonoBehaviour
                 // A small deliberate exaggeration on top of the measured rise so the crossing reads
                 // clearly at RTS camera distance.
                 const float archVisualBoost = 1.15f;
-                bc.maxArchHeight = naturalArchRise > 0.01f ? naturalArchRise * archVisualBoost : 0.95f;
+                bc.maxArchHeight = naturalArchRise * archVisualBoost; // flat deck (no collider) → 0
                 bc.approachMargin = cs;
             }
             else
@@ -1076,12 +1054,12 @@ public class MapVisualBuilder : MonoBehaviour
             obCol.size = new Vector3(0.7f * cs, 4f, 0.7f * cs);
             obCol.center = new Vector3(0f, 2f, 0f);
 
-            var obeliskPrefab = Resources.Load<GameObject>("Art/Environment/PF_Obelisk");
+            var obeliskPrefab = Resources.Load<GameObject>("Map/PF_MAP_Obelisk");
             GameObject obeliskVisual;
             if (obeliskPrefab != null)
             {
                 obeliskVisual = Instantiate(obeliskPrefab, obeliskObj.transform);
-                obeliskVisual.transform.localScale = Vector3.one * 1.5f;
+                obeliskVisual.transform.localScale = Vector3.one;
             }
             else
             {
