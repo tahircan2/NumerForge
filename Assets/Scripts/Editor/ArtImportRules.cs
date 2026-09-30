@@ -1,0 +1,37 @@
+using UnityEditor;
+
+/// <summary>
+/// Import defaults for raw pack files under Assets/Art/Source (docs/assets/ART_PIPELINE.md §3). Applied only on a
+/// file's first import, so a deliberate per-file change in the Inspector is kept.
+/// </summary>
+public class ArtImportRules : AssetPostprocessor
+{
+    private const string SourceRoot = "Assets/Art/Source/";
+
+    private void OnPreprocessModel()
+    {
+        if (!assetPath.StartsWith(SourceRoot) || !assetImporter.importSettingsMissing) return;
+        var m = (ModelImporter)assetImporter;
+        m.useFileScale = true;
+        m.globalScale = 1f;
+        m.importCameras = false;
+        m.importLights = false;
+        m.importVisibility = false;
+        m.importBlendShapes = false;
+        m.isReadable = false;
+        // Prefabs use the shared M_* materials in Assets/Art/Materials; per-model material copies break batching.
+        m.materialImportMode = ModelImporterMaterialImportMode.None;
+        bool rigged = assetPath.Contains("/Characters/") || assetPath.Contains("/Animations/");
+        m.animationType = rigged ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
+        m.importAnimation = rigged;
+    }
+
+    private void OnPreprocessTexture()
+    {
+        if (!assetPath.StartsWith(SourceRoot) || !assetImporter.importSettingsMissing) return;
+        var t = (TextureImporter)assetImporter;
+        t.maxTextureSize = 2048;
+        t.textureCompression = TextureImporterCompression.Compressed;
+        t.mipmapEnabled = true;
+    }
+}
