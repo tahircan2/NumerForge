@@ -87,6 +87,14 @@ public class Unit : MonoBehaviour
     protected int currentPathIndex;
     protected float nextAttackTime;
     protected Animator unitAnimator;
+    private Animator mountAnimator; // Cavalry horse: mirrors Speed and Die only
+
+    private void FindAnimators()
+    {
+        foreach (var a in GetComponentsInChildren<Animator>())
+            if (a.name == "Mount") mountAnimator = a; else unitAnimator = a;
+        if (unitAnimator != null) unitAnimator.fireEvents = false; // Impact is a timing marker, not a callback
+    }
 
     // M5: minimum time between attack-chase repaths, so a fast-moving target can't trigger a new
     // A* search every single frame.
@@ -129,8 +137,7 @@ public class Unit : MonoBehaviour
         if (string.IsNullOrEmpty(unitId))
             unitId = System.Guid.NewGuid().ToString();
 
-        unitAnimator = GetComponentInChildren<Animator>();
-        if (unitAnimator != null) unitAnimator.fireEvents = false; // Impact is a timing marker, not a callback
+        FindAnimators();
 
         // Register in FogOfWar Entity Registry (avoids FindObjectsByType per-frame)
         FogOfWarManager.RegisterUnit(this);
@@ -297,14 +304,11 @@ public class Unit : MonoBehaviour
 
     protected virtual void UpdateAnimationState()
     {
-        if (unitAnimator == null)
-        {
-            unitAnimator = GetComponentInChildren<Animator>();
-            if (unitAnimator != null) unitAnimator.fireEvents = false;
-        }
+        if (unitAnimator == null) FindAnimators();
         if (unitAnimator != null)
         {
             bool isMoving = IsWalking;
+            if (mountAnimator != null) mountAnimator.SetFloat("Speed", isMoving ? moveSpeed : 0f);
             bool attacking = state == UnitState.Attacking && !isMoving;
             unitAnimator.SetFloat("Speed", isMoving ? moveSpeed : 0f);
             unitAnimator.SetBool("IsAttacking", attacking);
@@ -1077,7 +1081,8 @@ public class Unit : MonoBehaviour
         PlayerEconomy.Instance?.ReleasePopulation(populationCost, teamId);
 
         foreach (var col in GetComponentsInChildren<Collider>()) col.enabled = false;
-        if (unitAnimator == null) unitAnimator = GetComponentInChildren<Animator>();
+        if (unitAnimator == null) FindAnimators();
+        if (mountAnimator != null) mountAnimator.Play("Die");
         if (unitAnimator != null)
         {
             // AnyState -> Attack on IsAttacking would otherwise override Die.

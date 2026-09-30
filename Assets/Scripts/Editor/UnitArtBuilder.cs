@@ -5,6 +5,7 @@ using UnityEngine;
 /// <summary>
 /// V2 unit art (docs/assets/ART_PIPELINE.md §6): visual-only prefabs from KayKit Adventurers 2.0 (Rig_Medium, so the
 /// KayKit clips play without retarget). Weapons sit on the rig's handslot bones; team colour parts end in "_Team".
+/// V4: Cavalry rides a Quaternius Farm Animals horse ("Mount"); Siege is the De Alpe catapult with its arm on a pivot.
 /// </summary>
 public static class UnitArtBuilder
 {
@@ -14,6 +15,11 @@ public static class UnitArtBuilder
     private const string UnitDir = "Assets/Art/Resources/Units/";
     private const float ModelScale = 0.7f;
     private const float SpearLength = 2.2f;
+    private const string HorseFile = "Assets/Art/Source/Quaternius_FarmAnimals/Characters/Horse.fbx";
+    private const string SiegeSrc = "Assets/Art/Source/DeAlpe_SiegePack/";
+    private const string FlagFile = "Assets/Art/Source/KayKit_MedievalHexagon/Props/flag_blue.fbx";
+    private const float HorseScale = 0.28f;   // 10.2-unit horse → ~2.9 m long, back ~1.1 m (chibi rider)
+    private const float SiegeLength = 2.8f;
 
     [MenuItem("Tools/CSE377/Art/Build V2 Units")]
     public static void Build()
@@ -21,11 +27,12 @@ public static class UnitArtBuilder
         Directory.CreateDirectory(MatDir);
         Directory.CreateDirectory(UnitDir);
 
-        SaveUnit("Worker", "Rogue", Weapon("axe_1handed", "r"));
-        SaveUnit("Spearman", "Barbarian", Weapon("shield_round", "l", team: true), Spear());
-        SaveUnit("Archer", "Ranger", Weapon("bow_withString", "l"));
-        SaveUnit("Cavalry", "Knight", Weapon("sword_1handed", "r"), Weapon("shield_badge", "l", team: true));
-        SaveUnit("NumericAdept", "Mage", Weapon("staff", "r"));
+        Save(BuildUnit("Worker", "Rogue", Weapon("axe_1handed", "r")));
+        Save(BuildUnit("Spearman", "Barbarian", Weapon("shield_round", "l", team: true), Spear()));
+        Save(BuildUnit("Archer", "Ranger", Weapon("bow_withString", "l")));
+        Save(Mount(BuildUnit("Cavalry", "Knight", Weapon("sword_1handed", "r"), Weapon("shield_badge", "l", team: true))));
+        Save(BuildUnit("NumericAdept", "Mage", Weapon("staff", "r")));
+        Save(BuildSiege());
 
         AssetDatabase.SaveAssets();
         UnitAnimatorBuilder.AssignToPrefabs();
@@ -46,7 +53,7 @@ public static class UnitArtBuilder
     private static GameObject Load(string path) =>
         AssetDatabase.LoadAssetAtPath<GameObject>(path) ?? throw new FileNotFoundException(path);
 
-    private static void SaveUnit(string unitType, string character, params Held[] held)
+    private static GameObject BuildUnit(string unitType, string character, params Held[] held)
     {
         Material mat = SaveMaterial("M_KayKit_Adventurers_" + character, AssetDatabase.LoadAssetAtPath<Texture2D>(
             Src + character.ToLowerInvariant() + "_texture.png"));
@@ -75,10 +82,96 @@ public static class UnitArtBuilder
             for (int i = 0; i < mats.Length; i++) mats[i] = mat;
             r.sharedMaterials = mats;
         }
-        foreach (var col in root.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
+        return root;
+    }
 
+    private static void Save(GameObject root)
+    {
+        foreach (var col in root.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
         PrefabUtility.SaveAsPrefabAsset(root, UnitDir + root.name + ".prefab");
         Object.DestroyImmediate(root);
+    }
+
+    private static GameObject Instance(string path, Transform parent)
+    {
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(Load(path), parent);
+        PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        return go;
+    }
+
+    // The rider's Model moves onto the horse's Torso bone so it follows the gallop; Unit finds the horse Animator by
+    // the "Mount" name. Seat height/offset are in horse-root metres, tuned by preview render.
+    private static GameObject Mount(GameObject root)
+    {
+        var horse = Instance(HorseFile, root.transform);
+        horse.name = "Mount";
+        horse.transform.localScale = Vector3.one * HorseScale;
+        if (!horse.TryGetComponent(out Animator animator)) animator = horse.AddComponent<Animator>();
+        animator.applyRootMotion = false;
+
+        var smr = horse.GetComponentInChildren<SkinnedMeshRenderer>();
+        Mesh mesh = smr.sharedMesh;
+        int body = mesh.GetIndexCount(0) >= mesh.GetIndexCount(1) ? 0 : 1; // coat has more triangles than mane/hooves
+        var mats = new Material[2];
+        mats[body] = SaveMaterial("M_Quaternius_Horse_Coat", null, new Color(0.36f, 0.22f, 0.13f));
+        mats[1 - body] = SaveMaterial("M_Quaternius_Horse_Mane", null, new Color(0.15f, 0.15f, 0.15f));
+        smr.sharedMaterials = mats;
+
+        Transform rider = root.transform.Find("Model");
+        rider.SetParent(FindDeep(horse.transform, "Torso"), true);
+        rider.position = root.transform.TransformPoint(SeatOffset);
+        rider.rotation = root.transform.rotation;
+        return root;
+    }
+
+    private static readonly Vector3 SeatOffset = new Vector3(0f, 0.8f, -0.15f);
+
+    // Catapult faces +Z (the cocked arm's cup points back, -Z). Model → Body (rock/sink) → ArmPivot (throw) at the axle.
+    private static GameObject BuildSiege()
+    {
+        string texPath = SiegeSrc + "LowPolySiegeEngine_Texture.png";
+        var ti = (TextureImporter)AssetImporter.GetAtPath(texPath);
+        if (ti.npotScale != TextureImporterNPOTScale.None) // pack ReadMe: 1x5 palette texture, no filtering or rescale
+        {
+            ti.filterMode = FilterMode.Point;
+            ti.mipmapEnabled = false;
+            ti.npotScale = TextureImporterNPOTScale.None;
+            ti.textureCompression = TextureImporterCompression.Uncompressed;
+            ti.SaveAndReimport();
+        }
+        Material mat = SaveMaterial("M_DeAlpe_Siege", AssetDatabase.LoadAssetAtPath<Texture2D>(texPath));
+        var root = new GameObject("PF_UNIT_Siege");
+        var model = new GameObject("Model");
+        model.transform.SetParent(root.transform, false);
+        var bodyT = new GameObject("Body").transform;
+        bodyT.SetParent(model.transform, false);
+
+        var pack = Instance(SiegeSrc + "LowPolySiegePack.fbx", null);
+        Transform cat = pack.transform.Find("Catapult");
+        cat.SetParent(bodyT, false);
+        Object.DestroyImmediate(pack);
+        cat.localPosition = Vector3.zero;
+        foreach (var r in cat.GetComponentsInChildren<Renderer>()) r.sharedMaterial = mat;
+
+        Bounds all = cat.GetComponent<Renderer>().bounds;
+        model.transform.localScale = Vector3.one * (SiegeLength / all.size.z);
+        all = cat.GetComponent<Renderer>().bounds;
+        cat.position -= new Vector3(all.center.x, all.min.y, all.center.z);
+
+        Transform arm = cat.Find("CatapultArm");
+        Bounds ab = arm.GetComponent<Renderer>().bounds;
+        var pivot = new GameObject("ArmPivot").transform;
+        pivot.SetParent(bodyT, false);
+        pivot.position = new Vector3(ab.center.x, ab.center.y, ab.max.z - ab.size.z * 0.08f);
+        arm.SetParent(pivot, true);
+
+        all = cat.GetComponent<Renderer>().bounds;
+        var flag = Instance(FlagFile, bodyT);
+        flag.name = "Flag_Team";
+        flag.transform.position = new Vector3(all.max.x * 0.8f, all.min.y, all.min.z * 0.85f);
+        flag.transform.localScale = Vector3.one * (0.6f / 0.28f / model.transform.localScale.x); // 0.28 m prop → 0.6 m
+        flag.GetComponentInChildren<Renderer>().sharedMaterial = mat;
+        return root;
     }
 
     // Quaternius spear: centimetre FBX with 4 colour submeshes; fit to KayKit weapon size, grip 40% up the shaft.

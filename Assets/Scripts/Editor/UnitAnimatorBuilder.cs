@@ -9,6 +9,7 @@ using UnityEngine;
 /// V3 unit animation (docs/assets/ART_PIPELINE.md §6): one template controller from KayKit Character Animations
 /// (Rig_Medium, Generic) and one override controller per humanoid unit, assigned on each PF_UNIT_ Model Animator.
 /// Strike clips get an "Impact" marker at peak hand speed; Unit reads it to time host damage (events never fire).
+/// V4: Cavalry = AC_UNIT_Rider (seated Knight) on AC_UNIT_Horse ("Mount"); Siege = AC_UNIT_Siege with built clips.
 /// </summary>
 public static class UnitAnimatorBuilder
 {
@@ -16,7 +17,9 @@ public static class UnitAnimatorBuilder
     private const string SampleRig = "Assets/Art/Source/KayKit_Adventurers/Characters/Rogue.fbx";
     private const string OutDir = "Assets/Art/Animation/";
     private const string UnitDir = "Assets/Art/Resources/Units/";
+    private const string HorseFile = "Assets/Art/Source/Quaternius_FarmAnimals/Characters/Horse.fbx";
     public const string ImpactEvent = "Impact";
+    private const string RiderStrike = "Melee_1H_Attack_Slice_Diagonal";
 
     // Template slot → Worker clip; the template plays these, overrides swap them per unit.
     private static readonly (string slot, string clip)[] Template =
@@ -32,18 +35,17 @@ public static class UnitAnimatorBuilder
         ["Worker"] = new(),
         ["Spearman"] = new() { ["AttackIdle"] = "Melee_Blocking", ["Strike"] = "Melee_1H_Attack_Stab", ["Hit"] = "Melee_Block_Hit" },
         ["Archer"] = new() { ["Idle"] = "Ranged_Bow_Idle", ["AttackIdle"] = "Ranged_Bow_Aiming_Idle", ["Strike"] = "Ranged_Bow_Release" },
-        ["Cavalry"] = new() { ["Walk"] = "Running_A", ["Strike"] = "Melee_1H_Attack_Slice_Diagonal" },
         ["NumericAdept"] = new() { ["AttackIdle"] = "Idle_B", ["Strike"] = "Ranged_Magic_Shoot" },
     };
 
-    private static readonly string[] Files = { "General", "MovementBasic", "CombatMelee", "CombatRanged", "Tools" };
+    private static readonly string[] Files = { "General", "MovementBasic", "CombatMelee", "CombatRanged", "Tools", "Simulation" };
     private static readonly HashSet<string> OneShot = new() { "Hit_A", "Death_A", "Melee_Block_Hit", "Ranged_Magic_Spellcasting_Long" };
 
     [MenuItem("Tools/CSE377/Art/Build V3 Animators")]
     public static void Build()
     {
         Directory.CreateDirectory(OutDir);
-        var strikes = new HashSet<string>(Overrides.Values.Select(o => o.TryGetValue("Strike", out var s) ? s : "Melee_1H_Attack_Chop"));
+        var strikes = new HashSet<string>(Overrides.Values.Select(o => o.TryGetValue("Strike", out var s) ? s : "Melee_1H_Attack_Chop")) { RiderStrike };
         ConfigureImports(strikes);
 
         var clips = LoadClips();
@@ -57,26 +59,37 @@ public static class UnitAnimatorBuilder
             AssetDatabase.DeleteAsset(path);
             AssetDatabase.CreateAsset(aoc, path);
         }
+        BuildRider(clips);
+        BuildHorse();
+        BuildSiege();
         AssetDatabase.SaveAssets();
         AssignToPrefabs();
-        Debug.Log("[UnitAnimatorBuilder] V3 animators built.");
+        Debug.Log("[UnitAnimatorBuilder] V3/V4 animators built.");
     }
 
-    /// <summary>Puts each unit's override controller on its prefab's Model (parent of Rig_Medium); root motion off.</summary>
+    /// <summary>Puts each unit's controller on its prefab's Model (parent of the rig) and Mount; root motion off.</summary>
     public static void AssignToPrefabs()
     {
-        foreach (var unit in Overrides.Keys)
+        var map = Overrides.Keys.Select(u => (u, "Model", "AOC_UNIT_" + u + ".overrideController")).Concat(new[]
         {
-            var aoc = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>(OutDir + "AOC_UNIT_" + unit + ".overrideController");
+            ("Cavalry", "Model", "AC_UNIT_Rider.controller"), ("Cavalry", "Mount", "AC_UNIT_Horse.controller"),
+            ("Siege", "Model", "AC_UNIT_Siege.controller"),
+        });
+        foreach (var (unit, holder, file) in map)
+        {
+            var rac = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(OutDir + file);
             string path = UnitDir + "PF_UNIT_" + unit + ".prefab";
-            if (aoc == null || !File.Exists(path)) continue;
+            if (rac == null || !File.Exists(path)) continue;
             var root = PrefabUtility.LoadPrefabContents(path);
-            var model = root.transform.Find("Model").gameObject;
-            if (!model.TryGetComponent(out Animator animator)) animator = model.AddComponent<Animator>();
-            animator.runtimeAnimatorController = aoc;
+            var go = root.GetComponentsInChildren<Transform>(true).First(t => t.name == holder).gameObject;
+            if (!go.TryGetComponent(out Animator animator)) animator = go.AddComponent<Animator>();
+            animator.runtimeAnimatorController = rac;
             animator.applyRootMotion = false;
             PrefabUtility.SaveAsPrefabAsset(root, path);
             PrefabUtility.UnloadPrefabContents(root);
+            // A controller rebuilt at the same path keeps its GUID, so the file is unchanged but the loaded prefab
+            // still points at the deleted object until reimported.
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
         }
     }
 
@@ -135,25 +148,11 @@ public static class UnitAnimatorBuilder
 
     private static AnimatorController BuildTemplate(Dictionary<string, AnimationClip> clips)
     {
-        string path = OutDir + "AC_UNIT_Humanoid.controller";
-        AssetDatabase.DeleteAsset(path);
-        var ac = AnimatorController.CreateAnimatorControllerAtPath(path);
-        ac.AddParameter("Speed", AnimatorControllerParameterType.Float);
-        ac.AddParameter("StrikeSpeed", AnimatorControllerParameterType.Float);
-        ac.parameters = ac.parameters.Select(p => { if (p.name == "StrikeSpeed") p.defaultFloat = 1f; return p; }).ToArray();
-        foreach (var b in new[] { "IsAttacking", "IsGathering", "IsCarrying" }) ac.AddParameter(b, AnimatorControllerParameterType.Bool);
-        ac.AddParameter("WorkKind", AnimatorControllerParameterType.Int);
-        foreach (var t in new[] { "Strike", "Hit", "Cast" }) ac.AddParameter(t, AnimatorControllerParameterType.Trigger);
+        var ac = NewUnitController("AC_UNIT_Humanoid");
         AnimationClip C(string slot) => clips[Template.First(x => x.slot == slot).clip];
 
         var sm = ac.layers[0].stateMachine;
-        var loco = ac.CreateBlendTreeInController("Locomotion", out BlendTree tree, 0);
-        tree.blendParameter = "Speed";
-        tree.useAutomaticThresholds = false;
-        tree.AddChild(C("Idle"), 0f);
-        tree.AddChild(C("Walk"), 3f);    // units.json speeds: 3 m/s foot units walk,
-        tree.AddChild(C("Run"), 5.5f);   // 5.5 m/s cavalry runs
-        sm.defaultState = loco;
+        var loco = Locomotion(ac, (C("Idle"), 0f), (C("Walk"), 3f), (C("Run"), 5.5f)); // units.json: foot 3 m/s, cavalry 5.5
 
         var carry = sm.AddState("Carry"); carry.motion = C("Carry");
         Link(loco, carry, false, ("IsCarrying", true), ("Speed>", 0.1f));
@@ -179,22 +178,178 @@ public static class UnitAnimatorBuilder
         var die = sm.AddState("Die"); die.motion = C("Die"); // Unit.Die plays it by name
 
         // Upper body over whatever the legs do: Hit (Spearman: Block) and the Adept operation Channel.
+        UpperLayer(ac, BuildUpperMask(), ("Hit", C("Hit"), "Hit"), ("Channel", C("Channel"), "Cast"));
+        EditorUtility.SetDirty(ac);
+        return ac;
+    }
+
+    // Same parameter set on every unit controller, so Unit/WorkerUnit never set a missing parameter.
+    private static AnimatorController NewUnitController(string name)
+    {
+        string path = OutDir + name + ".controller";
+        AssetDatabase.DeleteAsset(path);
+        var ac = AnimatorController.CreateAnimatorControllerAtPath(path);
+        ac.AddParameter("Speed", AnimatorControllerParameterType.Float);
+        ac.AddParameter("StrikeSpeed", AnimatorControllerParameterType.Float);
+        ac.parameters = ac.parameters.Select(p => { if (p.name == "StrikeSpeed") p.defaultFloat = 1f; return p; }).ToArray();
+        foreach (var b in new[] { "IsAttacking", "IsGathering", "IsCarrying" }) ac.AddParameter(b, AnimatorControllerParameterType.Bool);
+        ac.AddParameter("WorkKind", AnimatorControllerParameterType.Int);
+        foreach (var t in new[] { "Strike", "Hit", "Cast" }) ac.AddParameter(t, AnimatorControllerParameterType.Trigger);
+        return ac;
+    }
+
+    private static AnimatorState Locomotion(AnimatorController ac, params (Motion clip, float speed)[] children)
+    {
+        var loco = ac.CreateBlendTreeInController("Locomotion", out BlendTree tree, 0);
+        tree.blendParameter = "Speed";
+        tree.useAutomaticThresholds = false;
+        foreach (var (clip, speed) in children) tree.AddChild(clip, speed);
+        ac.layers[0].stateMachine.defaultState = loco;
+        return loco;
+    }
+
+    // Masked layer: Empty by default; each trigger plays its state once and returns.
+    private static AnimatorState[] UpperLayer(AnimatorController ac, AvatarMask mask, params (string name, Motion clip, string trigger)[] states)
+    {
         ac.AddLayer("Upper");
         var layers = ac.layers;
         layers[1].defaultWeight = 1f;
-        layers[1].avatarMask = BuildUpperMask();
+        layers[1].avatarMask = mask;
         ac.layers = layers;
         var upper = layers[1].stateMachine;
         var empty = upper.AddState("Empty");
         upper.defaultState = empty;
-        foreach (var (slot, trigger) in new[] { ("Hit", "Hit"), ("Channel", "Cast") })
+        return states.Select(x =>
         {
-            var s = upper.AddState(slot); s.motion = C(slot);
-            Link(empty, s, false, (trigger, null));
+            var s = upper.AddState(x.name); s.motion = x.clip;
+            Link(empty, s, false, (x.trigger, null));
             Link(s, empty, true);
-        }
+            return s;
+        }).ToArray();
+    }
+
+    // KayKit has no riding clip: the seat is Sit_Chair_Idle with the thighs spread over the horse. Sword strike and
+    // hit play on the upper body; Death on the base layer.
+    private static void BuildRider(Dictionary<string, AnimationClip> clips)
+    {
+        var ac = NewUnitController("AC_UNIT_Rider");
+        var sm = ac.layers[0].stateMachine;
+        var ride = sm.AddState("Ride"); ride.motion = BuildRideClip(clips["Sit_Chair_Idle"]);
+        sm.defaultState = ride;
+        sm.AddState("Die").motion = clips["Death_A"];
+        var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(OutDir + "AM_UNIT_UpperBody.mask");
+        var strike = UpperLayer(ac, mask, ("Strike", clips[RiderStrike], "Strike"), ("Hit", clips["Hit_A"], "Hit"))[0];
+        strike.speedParameter = "StrikeSpeed"; strike.speedParameterActive = true;
         EditorUtility.SetDirty(ac);
-        return ac;
+    }
+
+    private const float ThighSpread = 28f, ThighDrop = 30f;
+
+    private static AnimationClip BuildRideClip(AnimationClip sit)
+    {
+        var rig = (GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(SampleRig));
+        sit.SampleAnimation(rig, 0f);
+        foreach (var leg in rig.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("upperleg.")))
+        {
+            leg.RotateAround(leg.position, Vector3.up, Mathf.Sign(leg.position.x) * ThighSpread);
+            leg.RotateAround(leg.position, Vector3.right, ThighDrop);
+        }
+        var clip = new AnimationClip { name = "Ride" };
+        foreach (var t in rig.transform.Find("Rig_Medium").GetComponentsInChildren<Transform>())
+        {
+            string path = AnimationUtility.CalculateTransformPath(t, rig.transform);
+            Vector3 p = t.localPosition; Quaternion q = t.localRotation;
+            float[] v = { p.x, p.y, p.z, q.x, q.y, q.z, q.w };
+            string[] props = { "localPosition.x", "localPosition.y", "localPosition.z", "localRotation.x", "localRotation.y", "localRotation.z", "localRotation.w" };
+            for (int i = 0; i < v.Length; i++) clip.SetCurve(path, typeof(Transform), props[i], AnimationCurve.Constant(0f, 1f, v[i]));
+        }
+        Object.DestroyImmediate(rig);
+        return SaveClip(clip, true);
+    }
+
+    private static AnimationClip SaveClip(AnimationClip clip, bool loop)
+    {
+        var settings = AnimationUtility.GetAnimationClipSettings(clip);
+        settings.loopTime = loop;
+        AnimationUtility.SetAnimationClipSettings(clip, settings);
+        string path = OutDir + "AN_UNIT_" + clip.name + ".anim";
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(clip, path);
+        return clip;
+    }
+
+    // Quaternius horse (Generic): Idle/Walk/Run by the unit's Speed, Death. Unit drives it via the "Mount" Animator.
+    private static void BuildHorse()
+    {
+        var importer = (ModelImporter)AssetImporter.GetAtPath(HorseFile);
+        var defs = importer.defaultClipAnimations;
+        foreach (var c in defs) c.loopTime = !c.name.EndsWith("Death") && !c.name.EndsWith("Jump");
+        importer.clipAnimations = defs;
+        importer.SaveAndReimport();
+        var clips = AssetDatabase.LoadAllAssetsAtPath(HorseFile).OfType<AnimationClip>()
+            .Where(c => !c.name.StartsWith("__")).ToDictionary(c => c.name.Substring(c.name.IndexOf('|') + 1));
+
+        string path = OutDir + "AC_UNIT_Horse.controller";
+        AssetDatabase.DeleteAsset(path);
+        var ac = AnimatorController.CreateAnimatorControllerAtPath(path);
+        ac.AddParameter("Speed", AnimatorControllerParameterType.Float);
+        Locomotion(ac, (clips["Idle"], 0f), (clips["Walk"], 2.5f), (clips["Run"], 5.5f));
+        ac.layers[0].stateMachine.AddState("Die").motion = clips["Death"];
+        EditorUtility.SetDirty(ac);
+    }
+
+    // Catapult clips on the prefab's own parts (Model → Body → ArmPivot); times in seconds, offsets in metres.
+    private static void BuildSiege()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(UnitDir + "PF_UNIT_Siege.prefab");
+        if (prefab == null) return;
+        float m = 1f / prefab.transform.Find("Model").localScale.x; // metres → Model-local units
+
+        var idle = SaveClip(Clip("Siege_Idle", ("Body/ArmPivot", "x", new[] { 0f, 0f, 1f, 0f })), true);
+        var move = SaveClip(Clip("Siege_Move",
+            ("Body", "z", new[] { 0f, 0f, 0.3f, 1.5f, 0.6f, 0f, 0.9f, -1.5f, 1.2f, 0f }),
+            ("Body", "localPosition.y", new[] { 0f, 0f, 0.3f, 0.03f * m, 0.6f, 0f, 0.9f, 0.03f * m, 1.2f, 0f })), true);
+        // Throw: the cocked arm swings up past vertical; the stone leaves (Impact) near the top of the swing.
+        var fire = Clip("Siege_Fire",
+            ("Body/ArmPivot", "x", new[] { 0f, 0f, 0.25f, 105f, 0.7f, 105f, 1.8f, 0f, 2f, 0f }),
+            ("Body", "x", new[] { 0f, 0f, 0.25f, -4f, 0.5f, 0f }));
+        AnimationUtility.SetAnimationEvents(fire, new[] { new AnimationEvent { functionName = ImpactEvent, time = 0.2f } });
+        SaveClip(fire, false);
+        var destroyed = SaveClip(Clip("Siege_Destroyed",
+            ("Body", "z", new[] { 0f, 0f, 1f, 30f }),
+            ("Body", "localPosition.y", new[] { 0f, 0f, 1f, -0.35f * m }),
+            ("Body/ArmPivot", "x", new[] { 0f, 0f, 0.6f, 60f })), false);
+
+        var ac = NewUnitController("AC_UNIT_Siege");
+        var loco = Locomotion(ac, (idle, 0f), (move, 2f)); // units.json Siege speed 2
+        var sm = ac.layers[0].stateMachine;
+        var strike = sm.AddState("Strike"); strike.motion = fire;
+        strike.speedParameter = "StrikeSpeed"; strike.speedParameterActive = true;
+        Link(loco, strike, false, ("Strike", null));
+        Link(strike, loco, true);
+        sm.AddState("Die").motion = destroyed;
+        EditorUtility.SetDirty(ac);
+    }
+
+    // keys = time/value pairs. A one-letter prop is a local Euler axis; the other two axes are pinned at the rest 0.
+    private static AnimationClip Clip(string name, params (string path, string prop, float[] keys)[] curves)
+    {
+        var clip = new AnimationClip { name = name };
+        foreach (var (path, prop, keys) in curves)
+        {
+            var curve = new AnimationCurve();
+            for (int i = 0; i < keys.Length; i += 2) curve.AddKey(keys[i], keys[i + 1]);
+            string binding = prop.Length == 1 ? "localEulerAnglesRaw." + prop : prop;
+            AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(path, typeof(Transform), binding), curve);
+        }
+        foreach (var (path, prop, _) in curves)
+            foreach (var axis in prop.Length == 1 ? new[] { "x", "y", "z" } : new string[0])
+            {
+                var b = EditorCurveBinding.FloatCurve(path, typeof(Transform), "localEulerAnglesRaw." + axis);
+                if (AnimationUtility.GetEditorCurve(clip, b) == null)
+                    AnimationUtility.SetEditorCurve(clip, b, AnimationCurve.Constant(0f, clip.length, 0f));
+            }
+        return clip;
     }
 
     private static void Link(AnimatorState from, AnimatorState to, bool exitTime, params (string p, object v)[] conds)
