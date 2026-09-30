@@ -142,8 +142,9 @@ public static class NatureArtBuilder
             if (model == null) { Object.DestroyImmediate(root); throw new FileNotFoundException(Src + p.File + ".fbx"); }
             var go = (GameObject)PrefabUtility.InstantiatePrefab(model, root.transform);
             go.transform.localPosition = p.Pos;
-            go.transform.localRotation = Quaternion.Euler(0f, p.Yaw, 0f);
-            go.transform.localScale = Vector3.one * p.Scale;
+            // Compose with the FBX root: Blender-exported packs (Quaternius Crops) carry a x100 scale and -90 X there.
+            go.transform.localRotation = Quaternion.Euler(0f, p.Yaw, 0f) * model.transform.localRotation;
+            go.transform.localScale = model.transform.localScale * p.Scale;
             foreach (var r in go.GetComponentsInChildren<Renderer>())
             {
                 var mats = r.sharedMaterials;
