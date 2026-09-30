@@ -23,7 +23,7 @@ public class WorldHealthBar : MonoBehaviour
 
     // Value Badge UI components
     private GameObject valueBadgeObj;
-    private Text valueText;
+    private TMPro.TextMeshProUGUI valueText;
     private Image valueBadgeBg;
 
     private float lastHealth;
@@ -112,31 +112,12 @@ public class WorldHealthBar : MonoBehaviour
         badgeRT.anchoredPosition = new Vector2(0, 11);
         badgeRT.sizeDelta = new Vector2(58, 16);
 
-        valueBadgeBg = valueBadgeObj.AddComponent<Image>();
-        valueBadgeBg.color = new Color(0.06f, 0.08f, 0.12f, 0.95f);
-        Outline vOut = valueBadgeObj.AddComponent<Outline>();
-        vOut.effectColor = new Color(0.85f, 0.72f, 0.35f, 0.95f);
-        vOut.effectDistance = new Vector2(1f, -1f);
+        valueBadgeBg = UiTheme.Sliced(valueBadgeObj, "UI_Card", new Color(0.11f, 0.085f, 0.06f, 0.95f), false);
+        UiTheme.Sliced(UiTheme.Rect(valueBadgeObj, "Frame", Vector2.zero, Vector2.one).gameObject, "UI_CardFrame", UiTheme.Gold, false);
 
-        GameObject textObj = new GameObject("ValueText");
-        textObj.transform.SetParent(valueBadgeObj.transform, false);
-        RectTransform textRT = textObj.AddComponent<RectTransform>();
-        textRT.anchorMin = Vector2.zero;
-        textRT.anchorMax = Vector2.one;
-        textRT.sizeDelta = Vector2.zero;
-
-        valueText = textObj.AddComponent<Text>();
-        valueText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (valueText.font == null) valueText.font = Font.CreateDynamicFontFromOSFont("Arial", 12);
-        valueText.fontSize = 12;
-        valueText.fontStyle = FontStyle.Bold;
-        valueText.alignment = TextAnchor.MiddleCenter;
-        valueText.color = new Color(1f, 0.88f, 0.25f);
-        valueText.text = "[V: 2]";
-
-        Outline tOut = textObj.AddComponent<Outline>();
-        tOut.effectColor = Color.black;
-        tOut.effectDistance = new Vector2(1f, -1f);
+        valueText = UiTheme.Text(valueBadgeObj, "ValueText", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, 12f,
+            new Color(1f, 0.88f, 0.25f), "[V: 2]", TMPro.TextAlignmentOptions.Center);
+        valueText.fontStyle = TMPro.FontStyles.Bold;
 
         // Only military units possess an Arithmetic Value badge
         bool isMilitary = (targetUnit != null && !(targetUnit is WorkerUnit));
