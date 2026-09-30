@@ -34,9 +34,6 @@ public class AiCommanderPanel : MonoBehaviour
     [SerializeField] private TMP_Text summaryText;
     [SerializeField] private TMP_Text confidenceText;
     [SerializeField] private TMP_Text threatText;
-    [SerializeField] private Text legacySummaryText;
-    [SerializeField] private Text legacyConfidenceText;
-    [SerializeField] private Text legacyThreatText;
 
     [Header("Actions List")]
     [SerializeField] private Transform actionsContainer;
@@ -49,12 +46,11 @@ public class AiCommanderPanel : MonoBehaviour
 
     [Header("Evidence")]
     [SerializeField] private TMP_Text evidenceText;
-    [SerializeField] private Text legacyEvidenceText;
 
     [Header("Interactive Query (Adım 4.3)")]
-    [SerializeField] private InputField queryInputField;
+    [SerializeField] private TMP_InputField queryInputField;
     [SerializeField] private Button askButton;
-    [SerializeField] private Text queryStatusText;
+    [SerializeField] private TMP_Text queryStatusText;
     public string gatewayUrl = "http://127.0.0.1:8766/query";
     public const int MaxQueryChars = 500; // gateway MAX_QUERY_CHARS rejects longer queries
 
@@ -96,25 +92,25 @@ public class AiCommanderPanel : MonoBehaviour
     /// </summary>
     public void Initialize(
         GameObject root,
-        Text summary,
-        Text confidence,
-        Text threat,
+        TMP_Text summary,
+        TMP_Text confidence,
+        TMP_Text threat,
         Transform container,
         Button approve,
         Button reject,
-        Text evidence = null,
-        InputField inputField = null,
+        TMP_Text evidence = null,
+        TMP_InputField inputField = null,
         Button ask = null,
-        Text status = null)
+        TMP_Text status = null)
     {
         panelRoot = root;
-        legacySummaryText = summary;
-        legacyConfidenceText = confidence;
-        legacyThreatText = threat;
+        summaryText = summary;
+        confidenceText = confidence;
+        threatText = threat;
         actionsContainer = container;
         approveButton = approve;
         rejectButton = reject;
-        legacyEvidenceText = evidence;
+        evidenceText = evidence;
         queryInputField = inputField;
         askButton = ask;
         queryStatusText = status;
@@ -172,7 +168,7 @@ public class AiCommanderPanel : MonoBehaviour
         if (queryStatusText != null)
             queryStatusText.text = "Thinking... (Querying AI Commander)";
 
-        SetText(summaryText, legacySummaryText, $"Query: \"{query}\"\nThinking...");
+        SetText(summaryText, $"Query: \"{query}\"\nThinking...");
 
         if (panelRoot != null)
             panelRoot.SetActive(true);
@@ -229,9 +225,9 @@ public class AiCommanderPanel : MonoBehaviour
             }
             else if (!string.IsNullOrEmpty(resp.response))
             {
-                SetText(summaryText, legacySummaryText, resp.response);
-                SetText(confidenceText, legacyConfidenceText, $"Confidence: {resp.confidence:F2}");
-                SetText(threatText, legacyThreatText, "Threat Level: Informational Advice");
+                SetText(summaryText, resp.response);
+                SetText(confidenceText, $"Confidence: {resp.confidence:F2}");
+                SetText(threatText, "Threat Level: Informational Advice");
                 if (actionsContainer != null)
                 {
                     foreach (Transform child in actionsContainer)
@@ -379,17 +375,17 @@ public class AiCommanderPanel : MonoBehaviour
     {
         if (plan == null) return;
 
-        SetText(summaryText, legacySummaryText, plan.summary);
+        SetText(summaryText, plan.summary);
 
         // Section 64.3: confidence is model self-assessment, not legality
-        SetText(confidenceText, legacyConfidenceText, $"Confidence: {plan.confidence:F2}");
+        SetText(confidenceText, $"Confidence: {plan.confidence:F2}");
 
         // Threat text calculation based on tactical posture
         bool hasCombat = plan.actions != null && plan.actions.Exists(a => a.actionType == "CAST_OPERATION" || a.actionType == "MOVE_GROUP");
         string threatLevel = hasCombat ? "HIGH (Combat / Operations active)" : "LOW (Economic Expansion / Research)";
-        SetText(threatText, legacyThreatText, $"Threat Level: {threatLevel}");
+        SetText(threatText, $"Threat Level: {threatLevel}");
 
-        SetText(evidenceText, legacyEvidenceText, $"Snapshot v{plan.snapshotVersion} | Actions: {plan.actions?.Count ?? 0}");
+        SetText(evidenceText, $"Snapshot v{plan.snapshotVersion} | Actions: {plan.actions?.Count ?? 0}");
 
         // Populate action items
         if (actionsContainer != null)
@@ -408,64 +404,30 @@ public class AiCommanderPanel : MonoBehaviour
                     }
                     else
                     {
-                        item = new GameObject("ActionItem");
-                        item.transform.SetParent(actionsContainer, false);
-                        var rt = item.AddComponent<RectTransform>();
-                        rt.sizeDelta = new Vector2(0, 56);
-
+                        item = UiTheme.Panel(actionsContainer.gameObject, "ActionItem", Vector2.zero, Vector2.zero,
+                            UiTheme.WoodDark, card: true, raycast: false).gameObject;
                         var le = item.AddComponent<LayoutElement>();
                         le.minHeight = 52;
                         le.preferredHeight = 56;
                         le.flexibleWidth = 1f;
-
-                        var itemBg = item.AddComponent<Image>();
-                        itemBg.color = new Color(0.10f, 0.14f, 0.22f, 0.95f); // Sleek slate navy card
-
-                        var itemOut = item.AddComponent<Outline>();
-                        itemOut.effectColor = new Color(0.3f, 0.75f, 0.95f, 0.65f);
-                        itemOut.effectDistance = new Vector2(1f, -1f);
-
-                        GameObject textObj = new GameObject("ActionText");
-                        textObj.transform.SetParent(item.transform, false);
-                        var trt = textObj.AddComponent<RectTransform>();
-                        trt.anchorMin = Vector2.zero;
-                        trt.anchorMax = Vector2.one;
-                        trt.offsetMin = new Vector2(8, 4);
-                        trt.offsetMax = new Vector2(-8, -4);
-
-                        var txt = textObj.AddComponent<Text>();
-                        txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                        if (txt.font == null) txt.font = Font.CreateDynamicFontFromOSFont("Arial", 12);
-                        txt.fontSize = 12;
-                        txt.fontStyle = FontStyle.Normal;
-                        txt.color = new Color(0.95f, 0.95f, 1f);
-                        txt.alignment = TextAnchor.MiddleLeft;
-                        txt.horizontalOverflow = HorizontalWrapMode.Wrap;
-                        txt.verticalOverflow = VerticalWrapMode.Truncate;
-                        txt.resizeTextForBestFit = true;
-                        txt.resizeTextMinSize = 10;
-                        txt.resizeTextMaxSize = 12;
-                        txt.lineSpacing = 1.15f;
+                        UiTheme.Text(item, "ActionText", Vector2.zero, Vector2.one, new Vector2(10, 4), new Vector2(-10, -4),
+                            13f, UiTheme.Ivory, "");
                     }
 
                     // Section 64.3: cost is calculated from UNITY authoritative data, not from LLM
                     string costStr = CalculateActionCostDisplay(action);
-                    string fullDesc = $"<b>{action.actionType}</b>: {action.description}\n<color=#80D0FF>{costStr}</color>";
+                    string fullDesc = $"<b>{action.actionType}</b>: {action.description}\n<color=#E8C77A>{costStr}</color>";
 
                     var tmpLabel = item.GetComponentInChildren<TMP_Text>();
                     if (tmpLabel != null) tmpLabel.text = fullDesc;
-
-                    var legacyLabel = item.GetComponentInChildren<Text>();
-                    if (legacyLabel != null) legacyLabel.text = fullDesc;
                 }
             }
         }
     }
 
-    private void SetText(TMP_Text tmp, Text legacy, string text)
+    private static void SetText(TMP_Text tmp, string text)
     {
         if (tmp != null) tmp.text = text;
-        if (legacy != null) legacy.text = text;
     }
 
     /// <summary>
