@@ -250,3 +250,21 @@ Source: synthesised by docs/assets/build_v9_audio.py (numpy, seeded); no third-p
 License: project-owned
 Where used in project: AudioService music director (menu / peace / battle / stingers)
 ```
+
+### Kenney UI Pack + Fantasy UI Borders (V10)
+
+```text
+Asset: UI_Button, UI_Bar, UI_Input (UI Pack Grey/Extra @2x); UI_Panel, UI_Frame, UI_Card, UI_CardFrame (Fantasy UI Borders panel/border 006, 001 @2x)
+Source: https://kenney.nl/assets/ui-pack, https://kenney.nl/assets/fantasy-ui-borders
+License: CC0 1.0
+Where used in project: UiTheme panels, buttons, input fields and bars (HUD, AI Commander)
+```
+
+### Cinzel, Noto Sans (V10)
+
+```text
+Asset: Cinzel-Bold.ttf (UI_Font_Heading), NotoSans-SemiBold.ttf (UI_Font_Body)
+Source: https://fonts.google.com/specimen/Cinzel, https://fonts.google.com/specimen/Noto+Sans
+License: SIL Open Font License 1.1 (OFL_Cinzel.txt, OFL_NotoSans.txt next to the fonts)
+Where used in project: all UiTheme text (TMP static atlases, Turkish glyphs included)
+```

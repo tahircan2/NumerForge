@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using UnityEngine.EventSystems;
+using TMPro;
 
 /// <summary>
 /// AoEHUDManager: Master Age of Empires style HUD manager.
@@ -28,24 +29,24 @@ public class AoEHUDManager : MonoBehaviour
     }
 
     [Header("Top Resource Ribbon Texts")]
-    public Text foodText;
-    public Text woodText;
-    public Text goldText;
-    public Text essenceText;
-    public Text popText;
-    public Text ageText;
-    public Text weatherText;
-    public Text networkStatusText;
+    public TMP_Text foodText;
+    public TMP_Text woodText;
+    public TMP_Text goldText;
+    public TMP_Text essenceText;
+    public TMP_Text popText;
+    public TMP_Text ageText;
+    public TMP_Text weatherText;
+    public TMP_Text networkStatusText;
 
     [Header("Middle Selection Card Elements")]
-    public Text selectionTitleText;
-    public Text selectionSubtitleText;
-    public Text healthStatsText;
+    public TMP_Text selectionTitleText;
+    public TMP_Text selectionSubtitleText;
+    public TMP_Text healthStatsText;
     public Slider healthSlider;
     public Image healthFillImage;
-    public Text combatStatsText;
-    public Text arithmeticValueText;
-    public Text unitStatusText;
+    public TMP_Text combatStatsText;
+    public TMP_Text arithmeticValueText;
+    public TMP_Text unitStatusText;
 
     [Header("Right Command Grid")]
     public Transform commandGridContainer;
@@ -144,8 +145,8 @@ public class AoEHUDManager : MonoBehaviour
         HandleOperationTargeting();
     }
 
-    private readonly List<(Button btn, Text txt, GameData.OperationDef op)> opButtons = new List<(Button, Text, GameData.OperationDef)>();
-    private Text opParamText;
+    private readonly List<(Button btn, TMP_Text txt, GameData.OperationDef op)> opButtons = new List<(Button, TMP_Text, GameData.OperationDef)>();
+    private TMP_Text opParamText;
     private int opParam = 1;
     private GameData.OperationDef pendingOp;
     private Unit pendingCaster;
@@ -160,7 +161,7 @@ public class AoEHUDManager : MonoBehaviour
     {
         int maxN = 1;
         foreach (var op in GameData.Operations) maxN = Mathf.Max(maxN, op.paramMax);
-        opParamText = CreateGridButton("", "🔢", () => opParam = opParam % maxN + 1).GetComponentInChildren<Text>();
+        opParamText = CreateGridButton("", "🔢", () => opParam = opParam % maxN + 1).GetComponentInChildren<TMP_Text>();
 
         foreach (var op in GameData.Operations)
         {
@@ -171,7 +172,7 @@ public class AoEHUDManager : MonoBehaviour
                 pendingCaster = adept;
                 ShowStatusMessage($"✨ {def.name}: left-click a {def.target} unit (right-click / Esc cancels)");
             });
-            opButtons.Add((btn, btn.GetComponentInChildren<Text>(), def));
+            opButtons.Add((btn, btn.GetComponentInChildren<TMP_Text>(), def));
         }
     }
 
@@ -888,14 +889,14 @@ public class AoEHUDManager : MonoBehaviour
                 }
             });
 
-            Text holdText = null;
+            TMP_Text holdText = null;
             holdText = CreateGridButton(u.holdGround ? "Release Ground" : "Hold Ground", "🛡️", () =>
             {
                 bool hold = !u.holdGround;
                 IssueStop(u, hold);
                 holdText.text = hold ? "Release Ground" : "Hold Ground";
                 ShowStatusMessage(hold ? "🛡️ Unit holding defensive ground." : "⚔️ Unit free to pursue.");
-            }).GetComponentInChildren<Text>();
+            }).GetComponentInChildren<TMP_Text>();
 
             if (u.unitType == UnitType.NumericAdept && u.teamId == LocalTeam) AddOperationButtons(u);
         }
@@ -1127,58 +1128,13 @@ public class AoEHUDManager : MonoBehaviour
     /// <param name="blocked">Returns why the action cannot run now (null = allowed); disables the button and is shown on hover.</param>
     private Button CreateGridButton(string label, string icon, UnityEngine.Events.UnityAction onClick, System.Func<string> blocked = null)
     {
-        GameObject btnObj = new GameObject($"CmdBtn_{icon}");
-        btnObj.transform.SetParent(commandGridContainer, false);
-
-        RectTransform rt = btnObj.AddComponent<RectTransform>();
-        rt.sizeDelta = new Vector2(106, 60);
-
-        Image img = btnObj.AddComponent<Image>();
-        img.color = new Color(0.16f, 0.13f, 0.10f, 0.98f); // Medieval dark oak slate
-        img.raycastTarget = true;
-
-        Outline outl = btnObj.AddComponent<Outline>();
-        outl.effectColor = new Color(0.78f, 0.65f, 0.35f, 0.95f); // Gold/Bronze trim
-        outl.effectDistance = new Vector2(1.2f, -1.2f);
-
-        Button btn = btnObj.AddComponent<Button>();
-        btn.targetGraphic = img;
-
-        ColorBlock cb = btn.colors;
-        cb.normalColor = Color.white;
-        cb.highlightedColor = new Color(1.3f, 1.15f, 0.7f, 1f); // Golden glow highlight
-        cb.pressedColor = new Color(0.5f, 0.4f, 0.25f, 1f);
-        cb.selectedColor = Color.white;
-        btn.colors = cb;
-
-        btn.onClick.AddListener(() =>
-        {
-            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
-        });
+        Button btn = UiTheme.Button(commandGridContainer.gameObject, $"CmdBtn_{icon}", Vector2.zero, Vector2.zero, label,
+            UiTheme.ButtonWood, () =>
+            {
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+            }, 13f);
         btn.onClick.AddListener(onClick);
-
-        // Text label
-        GameObject txtObj = new GameObject("BtnText");
-        txtObj.transform.SetParent(btnObj.transform, false);
-        RectTransform txtRT = txtObj.AddComponent<RectTransform>();
-        txtRT.anchorMin = Vector2.zero;
-        txtRT.anchorMax = Vector2.one;
-        txtRT.offsetMin = new Vector2(2, 2);
-        txtRT.offsetMax = new Vector2(-2, -2);
-
-        Text txt = txtObj.AddComponent<Text>();
-        txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (txt.font == null) txt.font = Font.CreateDynamicFontFromOSFont("Arial", 12);
-        txt.fontSize = 12;
-        txt.fontStyle = FontStyle.Bold;
-        txt.alignment = TextAnchor.MiddleCenter;
-        txt.color = new Color(1f, 0.95f, 0.85f); // Rich warm ivory
-        txt.text = label;
-        txt.raycastTarget = false;
-
-        Outline txtOut = txtObj.AddComponent<Outline>();
-        txtOut.effectColor = new Color(0f, 0f, 0f, 0.9f);
-        txtOut.effectDistance = new Vector2(1f, -1f);
+        GameObject btnObj = btn.gameObject;
 
         if (blocked != null)
         {
