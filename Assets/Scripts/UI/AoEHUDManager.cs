@@ -36,9 +36,11 @@ public class AoEHUDManager : MonoBehaviour
     public TMP_Text popText;
     public TMP_Text ageText;
     public TMP_Text weatherText;
+    public Image ageIcon, weatherIcon;
     public TMP_Text networkStatusText;
 
     [Header("Middle Selection Card Elements")]
+    public Image portraitImage;
     public TMP_Text selectionTitleText;
     public TMP_Text selectionSubtitleText;
     public TMP_Text healthStatsText;
@@ -79,7 +81,7 @@ public class AoEHUDManager : MonoBehaviour
                 }
                 bool ok = b.CanTrain(type, out string reason) && b.TrainUnit(type);
                 ShowStatusMessage(ok ? $"Training {type} ({d.trainTime / GameData.DevProductionSpeed:F0}s)..." : $"❌ Cannot train {type}: {reason}");
-            }, () => b.CanTrain(type, out string why) ? null : why);
+            }, () => b.CanTrain(type, out string why) ? null : why, "Unit_" + type);
         }
 
         if (b.buildingType == BuildingType.Academy)
@@ -172,6 +174,7 @@ public class AoEHUDManager : MonoBehaviour
                 pendingCaster = adept;
                 ShowStatusMessage($"✨ {def.name}: left-click a {def.target} unit (right-click / Esc cancels)");
             });
+            UiTheme.ButtonIcon(btn, "Op_" + def.name);
             opButtons.Add((btn, btn.GetComponentInChildren<TMP_Text>(), def));
         }
     }
@@ -391,6 +394,12 @@ public class AoEHUDManager : MonoBehaviour
             foreach (var t in GameData.Technologies)
                 if (t.IsAge && t.age == eco.currentAge) ageText.text = t.name;
         }
+        if (ageIcon != null) ageIcon.sprite = UiTheme.Icon("Age_" + eco.currentAge);
+        if (weatherIcon != null)
+        {
+            var wm = WeatherManager.Instance;
+            weatherIcon.sprite = UiTheme.Icon("Weather_" + (wm == null || wm.IsTransitioning ? WeatherType.Clear : wm.currentWeather));
+        }
         if (weatherText != null)
         {
             weatherText.text = (WeatherManager.Instance != null)
@@ -445,6 +454,8 @@ public class AoEHUDManager : MonoBehaviour
         else if (enemyUnit != null) currentTarget = enemyUnit;
         else if (obelisk != null) currentTarget = obelisk;
 
+        SetPortrait(currentTarget is Unit pu ? "Unit_" + pu.unitType : currentTarget is Building pb ? "Bld_" + pb.buildingType : null);
+
         int version = SelectionManager.Instance.SelectionVersion;
         int age = PlayerEconomy.Instance.GetEconomy(LocalTeam).currentAge;
         bool selectionChanged = currentTarget != lastSelectedTarget || version != lastSelectionVersion || age != lastAge;
@@ -483,6 +494,15 @@ public class AoEHUDManager : MonoBehaviour
         {
             ShowEmptySelection(selectionChanged);
         }
+    }
+
+    private void SetPortrait(string icon)
+    {
+        if (portraitImage == null) return;
+        var sprite = icon != null ? UiTheme.Icon(icon) : null;
+        if (portraitImage.sprite == sprite) return;
+        portraitImage.sprite = sprite;
+        portraitImage.enabled = sprite != null;
     }
 
     private void ShowObelisk(ArithmeticObelisk o, bool selectionChanged)
@@ -848,7 +868,7 @@ public class AoEHUDManager : MonoBehaviour
                 CreateGridButton($"Build {type}{lockTag}\n({GameData.FormatCost(d.cost)})", "🏗️", () =>
                 {
                     if (BuildingPlacementManager.Instance != null) BuildingPlacementManager.Instance.StartPlacement(type, worker);
-                }, () => BuildingPlacementManager.CanStartBuilding(type, worker.teamId, out string why) ? null : why);
+                }, () => BuildingPlacementManager.CanStartBuilding(type, worker.teamId, out string why) ? null : why, "Bld_" + type);
             }
         }
         else
@@ -1126,7 +1146,8 @@ public class AoEHUDManager : MonoBehaviour
     private readonly List<(Button btn, System.Func<string> blocked)> gatedButtons = new List<(Button, System.Func<string>)>();
 
     /// <param name="blocked">Returns why the action cannot run now (null = allowed); disables the button and is shown on hover.</param>
-    private Button CreateGridButton(string label, string icon, UnityEngine.Events.UnityAction onClick, System.Func<string> blocked = null)
+    private Button CreateGridButton(string label, string icon, UnityEngine.Events.UnityAction onClick, System.Func<string> blocked = null,
+        string iconSprite = null)
     {
         Button btn = UiTheme.Button(commandGridContainer.gameObject, $"CmdBtn_{icon}", Vector2.zero, Vector2.zero, label,
             UiTheme.ButtonWood, () =>
@@ -1134,6 +1155,7 @@ public class AoEHUDManager : MonoBehaviour
                 if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
             }, 13f);
         btn.onClick.AddListener(onClick);
+        if (iconSprite != null) UiTheme.ButtonIcon(btn, iconSprite);
         GameObject btnObj = btn.gameObject;
 
         if (blocked != null)

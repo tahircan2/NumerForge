@@ -41,6 +41,7 @@ public class ArtImportRules : AssetPostprocessor
             s.mipmapEnabled = false;
             s.alphaIsTransparency = true;
             s.textureCompression = TextureImporterCompression.Uncompressed;
+            if (assetPath.Contains("/UI/Icons/")) return; // V11 icons: plain sprites, no 9-slice border
             string n = System.IO.Path.GetFileNameWithoutExtension(assetPath);
             float b = n is "UI_Panel" or "UI_Frame" ? 28f : n is "UI_Card" or "UI_CardFrame" ? 20f : 0f;
             s.spriteBorder = b > 0f ? new Vector4(b, b, b, b) : new Vector4(12f, 10f, 12f, 10f);

@@ -28,6 +28,24 @@ public static class UiTheme
     public static TMP_FontAsset Body => body != null ? body : body = Resources.Load<TMP_FontAsset>("UI/UI_Font_Body");
     public static TMP_FontAsset Heading => heading != null ? heading : heading = Resources.Load<TMP_FontAsset>("UI/UI_Font_Heading");
 
+    /// <summary>V11 icon/portrait/glyph from Resources/UI/Icons (IconArtBuilder); null if missing.</summary>
+    public static Sprite Icon(string name) => Resources.Load<Sprite>("UI/Icons/" + name);
+
+    /// <summary>Icon on the left of a <see cref="Button"/>; the label moves right to clear it.</summary>
+    public static Image ButtonIcon(Button b, string icon)
+    {
+        var rt = Rect(b.gameObject, "Icon", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
+        rt.sizeDelta = new Vector2(34f, 34f);
+        rt.anchoredPosition = new Vector2(24f, 2f);
+        var img = rt.gameObject.AddComponent<Image>();
+        img.sprite = Icon(icon);
+        img.preserveAspect = true;
+        img.raycastTarget = false;
+        var label = b.transform.Find("Label");
+        if (label != null) ((RectTransform)label).offsetMin = new Vector2(44f, 5f);
+        return img;
+    }
+
     public static RectTransform Rect(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax,
         Vector2 offsetMin = default, Vector2 offsetMax = default)
     {
