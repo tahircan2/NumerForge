@@ -44,6 +44,7 @@ public class LobbyNetworkUI : MonoBehaviour
     private Button fogToggleBtn;
     private TextMeshProUGUI fogToggleBtnText;
     private TextMeshProUGUI countdownText;
+    private GameObject loadingScreen;
 
     // ── Dynamic Map Size & Preset Selection (Section 1, 108) ───────────────
     public static MapPresetId SelectedPresetId = MapPresetId.Small_1v1;
@@ -119,6 +120,11 @@ public class LobbyNetworkUI : MonoBehaviour
                 OnToggleReady();
             }
         }
+
+        // The host generates the map when the countdown ends and the frame stalls; this covers it.
+        if (loadingScreen != null && RTSNetworkManager.Instance != null)
+            loadingScreen.SetActive(RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.StartingCountdown
+                                    && RTSNetworkManager.Instance.countdownTimer <= 1f);
 
         // Continuously refresh countdown timer during countdown state
         if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.StartingCountdown)
@@ -242,6 +248,54 @@ public class LobbyNetworkUI : MonoBehaviour
 
         // Footer hint
         CreateText(lobbyPanel, "FooterHint", new Vector2(0, -260), new Vector2(640, 20), 11, FontStyle.Normal, new Color(0.5f, 0.55f, 0.6f), "İki oyuncu da hazır verdiğinde oyun başlar.", TextAnchor.MiddleCenter);
+
+        BuildBranding(backdrop); // last: credits and loading cover the lobby card
+    }
+
+    // V12: emblem above the lobby card, credits card, and the loading screen (last child, covers the lobby).
+    private void BuildBranding(GameObject root)
+    {
+        var logo = UiTheme.Icon("Logo");
+        var top = UiTheme.Rect(root, "Logo", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+        top.pivot = new Vector2(0.5f, 1f);
+        top.sizeDelta = new Vector2(120f, 120f);
+        top.anchoredPosition = new Vector2(0f, -8f);
+        var topImg = top.gameObject.AddComponent<Image>();
+        topImg.sprite = logo;
+        topImg.raycastTarget = false;
+
+        var credits = UiTheme.Panel(root, "Credits", new Vector2(0.25f, 0.1f), new Vector2(0.75f, 0.9f), UiTheme.WoodDark);
+        credits.gameObject.SetActive(false);
+        var body = Resources.Load<TextAsset>("UI/Credits");
+        var text = UiTheme.Text(credits.gameObject, "Text", Vector2.zero, Vector2.one, new Vector2(30f, 50f), new Vector2(-30f, -30f),
+            15f, UiTheme.Ivory, body != null ? body.text : "", TextAlignmentOptions.TopLeft);
+        text.enableAutoSizing = false;
+        text.textWrappingMode = TextWrappingModes.Normal;
+        text.overflowMode = TextOverflowModes.Overflow;
+        Place(UiTheme.Button(credits.gameObject, "Close", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), "Kapat", UiTheme.ButtonWood,
+            () => credits.gameObject.SetActive(false)), new Vector2(0.5f, 0f), new Vector2(160f, 38f), new Vector2(0f, 24f));
+        Place(UiTheme.Button(root, "CreditsBtn", new Vector2(1f, 0f), new Vector2(1f, 0f), "Emeği Geçenler", UiTheme.ButtonWood,
+            () => credits.gameObject.SetActive(true)), new Vector2(1f, 0f), new Vector2(180f, 38f), new Vector2(-24f, 24f));
+
+        var load = UiTheme.Panel(root, "Loading", Vector2.zero, Vector2.one, UiTheme.WoodDark);
+        loadingScreen = load.gameObject;
+        var mark = UiTheme.Rect(loadingScreen, "Logo", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+        mark.sizeDelta = new Vector2(300f, 300f);
+        mark.anchoredPosition = new Vector2(0f, 70f);
+        var markImg = mark.gameObject.AddComponent<Image>();
+        markImg.sprite = logo;
+        markImg.raycastTarget = false;
+        UiTheme.Text(loadingScreen, "Label", new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -170f), new Vector2(0f, -110f),
+            28f, UiTheme.GoldText, "Harita hazırlanıyor...", TextAlignmentOptions.Center, true);
+        loadingScreen.SetActive(false);
+    }
+
+    private static void Place(Button b, Vector2 pivot, Vector2 size, Vector2 pos)
+    {
+        var rt = (RectTransform)b.transform;
+        rt.pivot = pivot;
+        rt.sizeDelta = size;
+        rt.anchoredPosition = pos;
     }
 
     public void RefreshUI()

@@ -96,7 +96,7 @@ public static class IconArtBuilder
         return tex;
     }
 
-    private static void Save(string name, Texture2D tex)
+    internal static void Save(string name, Texture2D tex)
     {
         File.WriteAllBytes(Out + name + ".png", tex.EncodeToPNG());
         Object.DestroyImmediate(tex);
@@ -104,27 +104,30 @@ public static class IconArtBuilder
 
     // ---- drawn glyphs (unit square, y up) -------------------------------------------------------------------------
 
-    private sealed class Canvas
+    internal sealed class Canvas
     {
-        private readonly Color[] px = new Color[Size * Size];
+        private readonly int n;
+        private readonly Color[] px;
+
+        public Canvas(int size = Size) { n = size; px = new Color[size * size]; }
 
         public void Paint(System.Func<Vector2, float> dist, Color c)
         {
-            for (int y = 0; y < Size; y++)
-                for (int x = 0; x < Size; x++)
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
                 {
                     float a = 0f;
                     for (int sy = 0; sy < SS; sy++)
                         for (int sx = 0; sx < SS; sx++)
                         {
-                            var p = new Vector2((x + (sx + 0.5f) / SS) / Size, (y + (sy + 0.5f) / SS) / Size);
+                            var p = new Vector2((x + (sx + 0.5f) / SS) / n, (y + (sy + 0.5f) / SS) / n);
                             if (dist(p) <= 0f) a += 1f;
                         }
                     a /= SS * SS;
                     if (a <= 0f) continue;
-                    var d = px[y * Size + x];
+                    var d = px[y * n + x];
                     float oa = a + d.a * (1f - a);
-                    px[y * Size + x] = new Color((c.r * a + d.r * d.a * (1f - a)) / oa, (c.g * a + d.g * d.a * (1f - a)) / oa,
+                    px[y * n + x] = new Color((c.r * a + d.r * d.a * (1f - a)) / oa, (c.g * a + d.g * d.a * (1f - a)) / oa,
                         (c.b * a + d.b * d.a * (1f - a)) / oa, oa);
                 }
         }
@@ -138,7 +141,7 @@ public static class IconArtBuilder
 
         public Texture2D ToTexture()
         {
-            var t = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false);
             t.SetPixels(px);
             t.Apply();
             return t;
@@ -152,7 +155,7 @@ public static class IconArtBuilder
         }
     }
 
-    private static Vector2 V(float x, float y) => new Vector2(x, y);
+    internal static Vector2 V(float x, float y) => new Vector2(x, y);
 
     private static void BuildGlyphs()
     {
