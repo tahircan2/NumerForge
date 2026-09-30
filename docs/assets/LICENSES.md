@@ -124,3 +124,71 @@ Excluded paid files: none
 Where used in project: PF_UNIT_Siege + AC_UNIT_Siege
 Notes: V4; siege tower, rams, ladders, stones and the .glb are not used
 ```
+
+### KayKit — Forest Nature Pack 1.0 (FREE)
+
+```text
+Asset: KayKit Forest Nature Pack 1.0 (free tier)
+Source URL: https://kaylousberg.itch.io/kaykit-forest
+Download date: 2026-09-30
+Creator: Kay Lousberg
+License: CC0 1.0 (License.txt in the pack, copied to Assets/Art/Source/KayKit_Forest/License.txt)
+Free tier used?: yes
+Commercial use allowed?: yes
+Attribution required?: no (credit "Kay Lousberg" in V12 credits)
+Used files: fbx(unity)/ Tree_1..4_A, Rock_1_A/1_E/2_A/3_A, Bush_1_A/2_A/4_A, Grass_1_A/2_A (Color1), forest_texture.png
+Excluded paid files: none
+Where used in project: PF_NODE_Wood/Gold_*, PF_NAT_* (Resources/Nodes, Resources/Nature)
+Notes: V5
+```
+
+### KayKit — Resource Bits 1.0 (FREE)
+
+```text
+Asset: KayKit Resource Bits 1.0 (free tier)
+Source URL: https://kaylousberg.itch.io/resource-bits
+Download date: 2026-09-30
+Creator: Kay Lousberg
+License: CC0 1.0 (License.txt copied to Assets/Art/Source/KayKit_ResourceBits/License.txt)
+Free tier used?: yes
+Commercial use allowed?: yes
+Attribution required?: no (credit "Kay Lousberg" in V12 credits)
+Used files: fbx(unity)/ 11 gold/wood/stone FBX, resource_bits_texture.png
+Excluded paid files: none
+Where used in project: PF_NODE_Gold/Wood_*, PF_PROP_Carry_Wood/Gold
+Notes: V5
+```
+
+### Quaternius — Stylized Nature MegaKit (Standard)
+
+```text
+Asset: Stylized Nature MegaKit [Standard]
+Source URL: https://quaternius.com/packs/stylizednaturemegakit.html
+Download date: 2026-09-30
+Creator: Quaternius
+License: CC0 1.0 (License_Standard.txt copied to Assets/Art/Source/Quaternius_NatureMegaKit/)
+Free tier used?: yes (Standard)
+Commercial use allowed?: yes
+Attribution required?: no (credit "Quaternius" in V12 credits)
+Used files: FBX (Unity)/ 20 FBX, 9 diffuse textures (no normal maps)
+Excluded paid files: none
+Where used in project: PF_NAT_* (trees, rocks, bushes, flowers, grass, pebbles)
+Notes: V5; Blends, OBJ, glTF, other models not copied
+```
+
+### Quaternius — Nature Crops Pack (Jan 2020)
+
+```text
+Asset: Nature Crops Pack - Jan 2020
+Source URL: https://quaternius.com (Ultimate Crops)
+Download date: 2026-09-30
+Creator: Quaternius
+License: CC0 1.0 (License.txt copied to Assets/Art/Source/Quaternius_Crops/)
+Free tier used?: yes
+Commercial use allowed?: yes
+Attribution required?: no (credit "Quaternius" in V12 credits)
+Used files: FBX/ Corn_1, Corn_2, Corn_4, Corn_Crop, Pumpkin_Crop
+Excluded paid files: none
+Where used in project: PF_NODE_Food_*, PF_PROP_Carry_Food
+Notes: V5; flat FBX colours kept (no texture)
+```

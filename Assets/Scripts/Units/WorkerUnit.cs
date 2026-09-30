@@ -87,47 +87,22 @@ public class WorkerUnit : Unit
         : targetResource.resourceType == ResourceType.Wood ? 0
         : targetResource.resourceType == ResourceType.Gold ? 1 : 2;
 
-    // One material per colour for all sites/sacks; a new Material per build site was never freed.
-    private static readonly Dictionary<Color, Material> SharedColorMaterials = new Dictionary<Color, Material>();
-    private static Material SharedColorMaterial(Color c)
-    {
-        if (!SharedColorMaterials.TryGetValue(c, out var mat) || mat == null)
-            SharedColorMaterials[c] = mat = new Material(Shader.Find("Standard") ?? Shader.Find("Sprites/Default")) { color = c };
-        return mat;
-    }
+    private ResourceType shownCarry;
 
     private void UpdateCarryVisual()
     {
+        if (carryVisualObj != null && shownCarry != carriedResourceType) { Destroy(carryVisualObj); carryVisualObj = null; }
         if (carryVisualObj == null)
         {
-            GameObject cratePrefab = Resources.Load<GameObject>("Art/Props/PF_PROP_Crate");
-            if (cratePrefab != null)
-            {
-                carryVisualObj = Instantiate(cratePrefab, transform);
-                carryVisualObj.name = "Worker_CarryBasket";
-                carryVisualObj.transform.localPosition = new Vector3(0, 0.75f, -0.3f);
-                carryVisualObj.transform.localRotation = Quaternion.Euler(0, 15f, 0);
-                carryVisualObj.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
-            }
-            else
-            {
-                carryVisualObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                carryVisualObj.name = "Worker_CarryBasket";
-                carryVisualObj.transform.SetParent(transform, false);
-                carryVisualObj.transform.localPosition = new Vector3(0, 1.1f, -0.4f);
-                carryVisualObj.transform.localScale = new Vector3(0.4f, 0.4f, 0.4f);
-
-                carryVisualObj.GetComponent<Renderer>().sharedMaterial = SharedColorMaterial(new Color(0.45f, 0.28f, 0.15f));
-            }
-
-            Collider c = carryVisualObj.GetComponent<Collider>();
-            if (c != null) Destroy(c);
+            GameObject prefab = Resources.Load<GameObject>($"Props/PF_PROP_Carry_{carriedResourceType}");
+            if (prefab == null) return; // Essence is never carried
+            shownCarry = carriedResourceType;
+            carryVisualObj = Instantiate(prefab, transform);
+            carryVisualObj.name = "Worker_CarryBasket";
+            carryVisualObj.transform.localPosition = new Vector3(0, 0.75f, -0.3f);
+            carryVisualObj.transform.localRotation = Quaternion.Euler(0, 15f, 0);
         }
-
-        if (carryVisualObj != null)
-        {
-            carryVisualObj.SetActive(carriedAmount > 0);
-        }
+        carryVisualObj.SetActive(carriedAmount > 0);
     }
 
     private ArithmeticObelisk targetObelisk;
