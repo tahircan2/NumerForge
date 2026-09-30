@@ -1,3 +1,4 @@
+using UnityEngine;
 using UnityEditor;
 
 /// <summary>
@@ -36,5 +37,21 @@ public class ArtImportRules : AssetPostprocessor
         t.maxTextureSize = 2048;
         t.textureCompression = TextureImporterCompression.Compressed;
         t.mipmapEnabled = true;
+    }
+
+    // Runtime audio (V9): Vorbis everywhere; long beds stream, short one-shots decode on load. Mono, the 3D voices pan.
+    private void OnPreprocessAudio()
+    {
+        if (!assetPath.StartsWith("Assets/Art/Resources/Audio/") || !assetImporter.importSettingsMissing) return;
+        var a = (AudioImporter)assetImporter;
+        bool longClip = assetPath.Contains("/Music/") || assetPath.Contains("/Ambience/");
+        a.forceToMono = true;
+        a.defaultSampleSettings = new AudioImporterSampleSettings
+        {
+            loadType = longClip ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad,
+            compressionFormat = AudioCompressionFormat.Vorbis,
+            quality = 0.5f,
+            sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate,
+        };
     }
 }

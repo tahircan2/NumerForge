@@ -222,3 +222,31 @@ Used files: bridge-straight, wall-pillar, wall-half (FBX), Textures/variation-a.
 Where used in project: PF_MAP_Bridge, PF_MAP_Obelisk (pillar + ruined ring)
 Notes: V6
 ```
+
+### Sonniss GDC 2026 Game Audio Bundle (parts 1–5)
+
+```text
+Asset: Sonniss.com GDC 2026 Game Audio Bundle
+Source URL: https://gdc.sonniss.com/ (license: https://sonniss.com/gdc-bundle-license/)
+Download date: 2026-09-30
+Creator: various sound designers (344 Audio, David Dumais, Epic Stock Media, Cinematic Sound Design, CB Sounddesign, Just Sound Effects, The Noisery, Jake Fielding, …)
+License: Sonniss GDC bundle license — royalty-free, commercial use allowed
+Free tier used?: yes (free bundle)
+Commercial use allowed?: yes
+Attribution required?: no
+Used files: 33 samples trimmed/downmixed by docs/assets/build_v9_audio.py into Assets/Art/Resources/Audio/{SFX,Ambience}
+  (patterns listed in the script)
+Excluded paid files: none
+Where used in project: AudioService (combat, building, economy, operation, weather SFX and ambience beds)
+Notes: the raw bundle stays in _downloads/ (license forbids redistributing the raw library); the repo holds only
+  short 16-bit mono excerpts.
+```
+
+### Music (self-composed)
+
+```text
+Asset: mus_menu, mus_peace1/2, mus_battle1/2, mus_victory, mus_defeat, mus_ageup
+Source: synthesised by docs/assets/build_v9_audio.py (numpy, seeded); no third-party material
+License: project-owned
+Where used in project: AudioService music director (menu / peace / battle / stingers)
+```
