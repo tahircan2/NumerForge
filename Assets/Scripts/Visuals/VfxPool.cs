@@ -28,6 +28,7 @@ public class VfxPool : MonoBehaviour
     public static ParticleSystem Play(string name, Vector3 pos, Quaternion rot, float scale = 1f, bool ignoreFog = false)
     {
         if (!Application.isPlaying || (!ignoreFog && !Visible(pos))) return null;
+        AudioService.OnVfx(name, pos);
         var pool = Instance.PoolFor(name);
         if (pool == null) return null;
         var ps = pool.Get();
