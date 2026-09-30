@@ -66,7 +66,7 @@ public class SelectionManager : MonoBehaviour
         get
         {
             var go = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-            return go != null && go.TryGetComponent(out UnityEngine.UI.InputField field) && field.isFocused;
+            return go != null && go.TryGetComponent(out TMPro.TMP_InputField field) && field.isFocused;
         }
     }
 
@@ -1016,11 +1016,11 @@ public class SelectionManager : MonoBehaviour
 
                 // Semi-transparent box background (Age of Empires emerald green)
                 Color prevColor = GUI.color;
-                GUI.color = new Color(0.2f, 0.85f, 0.35f, 0.18f);
+                GUI.color = new Color(UiTheme.Gold.r, UiTheme.Gold.g, UiTheme.Gold.b, 0.18f);
                 GUI.DrawTexture(guiRect, whiteTexture);
 
                 // Crisp border lines
-                GUI.color = new Color(0.35f, 1.0f, 0.45f, 0.95f);
+                GUI.color = UiTheme.GoldText;
                 // Top
                 GUI.DrawTexture(new Rect(guiRect.xMin, guiRect.yMin, guiRect.width, 2f), whiteTexture);
                 // Bottom

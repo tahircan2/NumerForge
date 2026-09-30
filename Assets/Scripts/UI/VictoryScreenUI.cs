@@ -1,4 +1,5 @@
 using UnityEngine;
+using TMPro;
 using UnityEngine.UI;
 using System.Collections;
 
@@ -12,9 +13,9 @@ public class VictoryScreenUI : MonoBehaviour
 
     private Canvas canvas;
     private GameObject panel;
-    private Text titleText;
-    private Text subtitleText;
-    private Text statsText;
+    private TextMeshProUGUI titleText;
+    private TextMeshProUGUI subtitleText;
+    private TextMeshProUGUI statsText;
     private Image bgImage;
     private Image glowImage;
 
@@ -74,24 +75,24 @@ public class VictoryScreenUI : MonoBehaviour
 
         if (winner == "Draw")
         {
-            panelColor = new Color(0.15f, 0.15f, 0.15f, 0.97f);
+            panelColor = UiTheme.Wood;
             glowColor  = new Color(0.9f, 0.75f, 0.2f, 0.4f);
-            titleStr   = "⚖️  DRAW";
-            subtitleStr = "Both Town Centers fell simultaneously!";
+            titleStr   = "BERABERE";
+            subtitleStr = "İki Şehir Merkezi aynı anda yıkıldı!";
         }
         else if (iAmWinner)
         {
-            panelColor = new Color(0.05f, 0.14f, 0.06f, 0.97f);
+            panelColor = new Color(0.10f, 0.20f, 0.10f, 0.97f);
             glowColor  = new Color(0.25f, 1f, 0.35f, 0.35f);
-            titleStr   = "🏆  VICTORY";
-            subtitleStr = opponentLeft ? "Opponent left the match." : bySurrender ? $"{loser} surrendered!" : $"{winner} has conquered the battlefield!";
+            titleStr   = "ZAFER";
+            subtitleStr = opponentLeft ? "Rakip maçtan ayrıldı." : bySurrender ? $"{loser} teslim oldu!" : $"{winner} savaş alanını fethetti!";
         }
         else
         {
-            panelColor = new Color(0.16f, 0.03f, 0.03f, 0.97f);
+            panelColor = new Color(0.24f, 0.07f, 0.06f, 0.97f);
             glowColor  = new Color(1f, 0.15f, 0.15f, 0.3f);
-            titleStr   = "💀  DEFEAT";
-            subtitleStr = bySurrender ? "You surrendered." : $"{winner} has destroyed your Town Center!";
+            titleStr   = "YENİLGİ";
+            subtitleStr = bySurrender ? "Teslim oldun." : $"{winner} Şehir Merkezini yıktı!";
         }
 
         if (bgImage != null) bgImage.color = panelColor;
@@ -101,164 +102,57 @@ public class VictoryScreenUI : MonoBehaviour
         if (subtitleText != null) subtitleText.text = subtitleStr;
         if (statsText != null)
         {
-            statsText.text = $"Viewing As: <b>{localPlayer}</b>\n" +
-                             $"Match Duration: {minutes:00}:{seconds:00}\n" +
-                             $"Winner: {(winner == "Draw" ? "No one" : winner)}\n" +
-                             (opponentLeft ? $"Left: {loser}" : bySurrender ? $"Surrendered: {loser}" : $"Town Center Destroyed: {(winner == "Draw" ? "Both" : loser)}");
+            statsText.text = $"Oyuncu: <b>{localPlayer}</b>\n" +
+                             $"Süre: {minutes:00}:{seconds:00}\n" +
+                             $"Kazanan: {(winner == "Draw" ? "Yok" : winner)}\n" +
+                             (opponentLeft ? $"Ayrılan: {loser}" : bySurrender ? $"Teslim olan: {loser}" : $"Yıkılan Şehir Merkezi: {(winner == "Draw" ? "İkisi" : loser)}");
         }
     }
 
     // ── UI Builder ───────────────────────────────────────────────────
     private void BuildUI()
     {
-        // Root canvas (overlay on top of everything)
         GameObject canvasObj = new GameObject("VictoryCanvas");
         canvasObj.transform.SetParent(transform, false);
         canvas = canvasObj.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 9999;
-        canvasObj.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        canvasObj.GetComponent<CanvasScaler>().referenceResolution = new Vector2(1920, 1080);
+        var scaler = canvasObj.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920, 1080);
         canvasObj.AddComponent<GraphicRaycaster>();
 
-        // Semi-transparent full-screen overlay
-        GameObject overlay = new GameObject("Overlay");
-        overlay.transform.SetParent(canvasObj.transform, false);
-        RectTransform ort = overlay.AddComponent<RectTransform>();
-        ort.anchorMin = Vector2.zero; ort.anchorMax = Vector2.one;
-        ort.offsetMin = ort.offsetMax = Vector2.zero;
-        Image overlayImg = overlay.AddComponent<Image>();
+        var overlay = UiTheme.Rect(canvasObj, "Overlay", Vector2.zero, Vector2.one);
+        var overlayImg = overlay.gameObject.AddComponent<Image>();
         overlayImg.color = new Color(0f, 0f, 0f, 0.55f);
 
-        // Center panel
-        panel = new GameObject("VictoryPanel");
-        panel.transform.SetParent(canvasObj.transform, false);
-        RectTransform pRT = panel.AddComponent<RectTransform>();
-        pRT.anchorMin = new Vector2(0.25f, 0.2f);
-        pRT.anchorMax = new Vector2(0.75f, 0.82f);
-        pRT.offsetMin = pRT.offsetMax = Vector2.zero;
+        panel = UiTheme.Rect(canvasObj, "VictoryPanel", new Vector2(0.27f, 0.2f), new Vector2(0.73f, 0.82f)).gameObject;
+        glowImage = UiTheme.Sliced(UiTheme.Rect(panel, "GlowBG", new Vector2(-0.03f, -0.04f), new Vector2(1.03f, 1.04f)).gameObject,
+            "UI_Panel", Color.clear, false);
+        bgImage = UiTheme.Panel(panel, "PanelBG", Vector2.zero, Vector2.one);
 
-        // Glow background (slightly larger)
-        GameObject glowObj = new GameObject("GlowBG");
-        glowObj.transform.SetParent(panel.transform, false);
-        RectTransform gRT = glowObj.AddComponent<RectTransform>();
-        gRT.anchorMin = new Vector2(-0.04f, -0.04f);
-        gRT.anchorMax = new Vector2(1.04f, 1.04f);
-        gRT.offsetMin = gRT.offsetMax = Vector2.zero;
-        glowImage = glowObj.AddComponent<Image>();
+        titleText = UiTheme.Text(panel, "TitleText", new Vector2(0.05f, 0.72f), new Vector2(0.95f, 0.93f), Vector2.zero, Vector2.zero,
+            60f, UiTheme.GoldText, "ZAFER", TextAlignmentOptions.Center, true);
+        subtitleText = UiTheme.Text(panel, "SubtitleText", new Vector2(0.05f, 0.6f), new Vector2(0.95f, 0.72f), Vector2.zero,
+            Vector2.zero, 24f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
+        subtitleText.fontStyle = FontStyles.Italic;
+        UiTheme.Sliced(UiTheme.Rect(panel, "Divider", new Vector2(0.1f, 0.57f), new Vector2(0.9f, 0.585f)).gameObject, "UI_Bar",
+            new Color(UiTheme.Gold.r, UiTheme.Gold.g, UiTheme.Gold.b, 0.5f), false);
+        statsText = UiTheme.Text(panel, "StatsText", new Vector2(0.05f, 0.3f), new Vector2(0.95f, 0.57f), Vector2.zero, Vector2.zero,
+            22f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
 
-        // Panel background
-        GameObject bgObj = new GameObject("PanelBG");
-        bgObj.transform.SetParent(panel.transform, false);
-        RectTransform bgRT = bgObj.AddComponent<RectTransform>();
-        bgRT.anchorMin = Vector2.zero; bgRT.anchorMax = Vector2.one;
-        bgRT.offsetMin = bgRT.offsetMax = Vector2.zero;
-        bgImage = bgObj.AddComponent<Image>();
-
-        // Golden top border
-        GameObject border = new GameObject("TopBorder");
-        border.transform.SetParent(panel.transform, false);
-        RectTransform bRT = border.AddComponent<RectTransform>();
-        bRT.anchorMin = new Vector2(0f, 0.93f); bRT.anchorMax = new Vector2(1f, 0.96f);
-        bRT.offsetMin = bRT.offsetMax = Vector2.zero;
-        Image borderImg = border.AddComponent<Image>();
-        borderImg.color = new Color(0.85f, 0.72f, 0.28f, 1f);
-
-        // Title
-        titleText = CreateText(panel, "TitleText",
-            new Vector2(0.05f, 0.72f), new Vector2(0.95f, 0.93f),
-            60, new Color(1f, 0.95f, 0.7f), "🏆  VICTORY", TextAnchor.MiddleCenter, FontStyle.Bold);
-
-        // Subtitle
-        subtitleText = CreateText(panel, "SubtitleText",
-            new Vector2(0.05f, 0.6f), new Vector2(0.95f, 0.72f),
-            22, new Color(0.8f, 0.9f, 0.8f), "The battle is over", TextAnchor.MiddleCenter, FontStyle.Italic);
-
-        // Decorative divider
-        GameObject div = new GameObject("Divider");
-        div.transform.SetParent(panel.transform, false);
-        RectTransform divRT = div.AddComponent<RectTransform>();
-        divRT.anchorMin = new Vector2(0.1f, 0.57f); divRT.anchorMax = new Vector2(0.9f, 0.585f);
-        divRT.offsetMin = divRT.offsetMax = Vector2.zero;
-        Image divImg = div.AddComponent<Image>();
-        divImg.color = new Color(0.85f, 0.72f, 0.28f, 0.5f);
-
-        // Stats text
-        statsText = CreateText(panel, "StatsText",
-            new Vector2(0.05f, 0.3f), new Vector2(0.95f, 0.57f),
-            20, new Color(0.75f, 0.85f, 0.75f), "Calculating stats...", TextAnchor.MiddleCenter, FontStyle.Normal);
-
-        // Restart button
-        CreateButton(panel, "RestartBtn",
-            new Vector2(0.1f, 0.08f), new Vector2(0.48f, 0.25f),
-            "🔄  Rematch", new Color(0.15f, 0.45f, 0.15f), () =>
-            {
-                panel.SetActive(false);
-                RTSNetworkManager.Instance?.ReturnToLobby();
-            });
-
-        // Quit button
-        CreateButton(panel, "QuitBtn",
-            new Vector2(0.52f, 0.08f), new Vector2(0.9f, 0.25f),
-            "🚪  Quit", new Color(0.45f, 0.1f, 0.1f), () =>
-            {
-                #if UNITY_EDITOR
-                UnityEditor.EditorApplication.isPlaying = false;
-                #else
-                Application.Quit();
-                #endif
-            });
-    }
-
-    private Text CreateText(GameObject parent, string name,
-        Vector2 anchorMin, Vector2 anchorMax,
-        int fontSize, Color color, string content, TextAnchor anchor, FontStyle style)
-    {
-        GameObject go = new GameObject(name);
-        go.transform.SetParent(parent.transform, false);
-        RectTransform rt = go.AddComponent<RectTransform>();
-        rt.anchorMin = anchorMin; rt.anchorMax = anchorMax;
-        rt.offsetMin = rt.offsetMax = Vector2.zero;
-        Text t = go.AddComponent<Text>();
-        t.text = content;
-        t.fontSize = fontSize;
-        t.color = color;
-        t.alignment = anchor;
-        t.fontStyle = style;
-        t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        t.resizeTextForBestFit = false;
-        return t;
-    }
-
-    private Button CreateButton(GameObject parent, string name,
-        Vector2 anchorMin, Vector2 anchorMax,
-        string label, Color bgColor, UnityEngine.Events.UnityAction onClick)
-    {
-        GameObject go = new GameObject(name);
-        go.transform.SetParent(parent.transform, false);
-        RectTransform rt = go.AddComponent<RectTransform>();
-        rt.anchorMin = anchorMin; rt.anchorMax = anchorMax;
-        rt.offsetMin = rt.offsetMax = Vector2.zero;
-
-        Image img = go.AddComponent<Image>();
-        img.color = bgColor;
-
-        Button btn = go.AddComponent<Button>();
-        btn.onClick.AddListener(onClick);
-
-        // Button label
-        GameObject labelGO = new GameObject("Label");
-        labelGO.transform.SetParent(go.transform, false);
-        RectTransform lRT = labelGO.AddComponent<RectTransform>();
-        lRT.anchorMin = Vector2.zero; lRT.anchorMax = Vector2.one;
-        lRT.offsetMin = lRT.offsetMax = Vector2.zero;
-        Text lText = labelGO.AddComponent<Text>();
-        lText.text = label;
-        lText.fontSize = 22;
-        lText.color = Color.white;
-        lText.alignment = TextAnchor.MiddleCenter;
-        lText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-
-        return btn;
+        UiTheme.Button(panel, "RestartBtn", new Vector2(0.1f, 0.08f), new Vector2(0.48f, 0.25f), "Rövanş", UiTheme.Approve, () =>
+        {
+            panel.SetActive(false);
+            RTSNetworkManager.Instance?.ReturnToLobby();
+        }, 24f);
+        UiTheme.Button(panel, "QuitBtn", new Vector2(0.52f, 0.08f), new Vector2(0.9f, 0.25f), "Çık", UiTheme.Reject, () =>
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }, 24f);
     }
 }

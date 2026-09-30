@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using TMPro;
 using UnityEngine.UI;
 
 /// <summary>
@@ -16,33 +17,33 @@ public class LobbyNetworkUI : MonoBehaviour
 
     private GameObject lobbyPanel;
     private GameObject backdrop;
-    private Text titleText;
-    private Text subtitleText;
+    private TextMeshProUGUI titleText;
+    private TextMeshProUGUI subtitleText;
 
     // Role selection buttons
     private Button hostModeBtn;
     private Button clientModeBtn;
-    private Text hostBtnText;
-    private Text clientBtnText;
+    private TextMeshProUGUI hostBtnText;
+    private TextMeshProUGUI clientBtnText;
 
     // Photon room code (both roles)
-    private InputField roomInputField;
-    private Text roomStatusText;
+    private TMP_InputField roomInputField;
+    private TextMeshProUGUI roomStatusText;
 
     // Player slots
-    private Text p1SlotText;
-    private Text p1ReadyBadge;
-    private Text p2SlotText;
-    private Text p2ReadyBadge;
+    private TextMeshProUGUI p1SlotText;
+    private TextMeshProUGUI p1ReadyBadge;
+    private TextMeshProUGUI p2SlotText;
+    private TextMeshProUGUI p2ReadyBadge;
 
     // Ready action & Countdown & Fog
     private Button readyBtn;
-    private Text readyBtnText;
+    private TextMeshProUGUI readyBtnText;
     private Button soloStartBtn;
-    private Text soloStartBtnText;
+    private TextMeshProUGUI soloStartBtnText;
     private Button fogToggleBtn;
-    private Text fogToggleBtnText;
-    private Text countdownText;
+    private TextMeshProUGUI fogToggleBtnText;
+    private TextMeshProUGUI countdownText;
 
     // ── Dynamic Map Size & Preset Selection (Section 1, 108) ───────────────
     public static MapPresetId SelectedPresetId = MapPresetId.Small_1v1;
@@ -52,13 +53,11 @@ public class LobbyNetworkUI : MonoBehaviour
     private Button mapSmallBtn;
     private Button mapMediumBtn;
     private Button mapLargeBtn;
-    private Text mapSmallBtnText;
-    private Text mapMediumBtnText;
-    private Text mapLargeBtnText;
-    private Text mapSizeInfoText;
-    private InputField seedInputField;
-
-    private Font mainFont;
+    private TextMeshProUGUI mapSmallBtnText;
+    private TextMeshProUGUI mapMediumBtnText;
+    private TextMeshProUGUI mapLargeBtnText;
+    private TextMeshProUGUI mapSizeInfoText;
+    private TMP_InputField seedInputField;
 
     private void Awake()
     {
@@ -72,9 +71,6 @@ public class LobbyNetworkUI : MonoBehaviour
 
     private void Start()
     {
-        mainFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (mainFont == null) mainFont = Font.CreateDynamicFontFromOSFont("Arial", 14);
-
         // Guarantee a dedicated ScreenSpaceOverlay Canvas so the lobby is NEVER parented to a 3D World Canvas (e.g. Town Center health bar)
         GameObject canvasObj = new GameObject("LobbyCanvas_ScreenOverlay");
         canvasObj.transform.SetParent(transform, false);
@@ -156,17 +152,7 @@ public class LobbyNetworkUI : MonoBehaviour
         bImg.color = new Color(0.04f, 0.05f, 0.07f, 0.88f);
 
         // 2. Center Modal Card (680x680)
-        lobbyPanel = new GameObject("Lobby_CenterPanel");
-        lobbyPanel.transform.SetParent(backdrop.transform, false);
-        RectTransform pRt = lobbyPanel.AddComponent<RectTransform>();
-        pRt.anchorMin = new Vector2(0.5f, 0.5f);
-        pRt.anchorMax = new Vector2(0.5f, 0.5f);
-        pRt.sizeDelta = new Vector2(680, 680);
-        Image pImg = lobbyPanel.AddComponent<Image>();
-        pImg.color = new Color(0.10f, 0.12f, 0.15f, 0.98f); // Dark slate
-        Outline pOut = lobbyPanel.AddComponent<Outline>();
-        pOut.effectColor = new Color(0.78f, 0.62f, 0.25f, 0.95f); // Rich gold border
-        pOut.effectDistance = new Vector2(2f, -2f);
+        lobbyPanel = CardAt(backdrop, "Lobby_CenterPanel", Vector2.zero, new Vector2(680, 680), UiTheme.Wood, false);
 
         // 3. Header Title
         titleText = CreateText(lobbyPanel, "Title", new Vector2(0, 295), new Vector2(640, 36), 21, FontStyle.Bold, new Color(1f, 0.85f, 0.35f), "⚔️ İKİ MASA — RTS ÇOK OYUNCULU LOBİ ⚔️", TextAnchor.MiddleCenter);
@@ -174,11 +160,11 @@ public class LobbyNetworkUI : MonoBehaviour
 
         // 4. Role Selection Buttons Row
         hostModeBtn = CreateButton(lobbyPanel, "HostModeBtn", new Vector2(-155, 222), new Vector2(280, 38), new Color(0.18f, 0.35f, 0.65f), () => OnSelectHostMode());
-        hostBtnText = hostModeBtn.GetComponentInChildren<Text>();
+        hostBtnText = hostModeBtn.GetComponentInChildren<TextMeshProUGUI>();
         hostBtnText.text = "👑 ODA KUR (Player 1 - Mavi)";
 
         clientModeBtn = CreateButton(lobbyPanel, "ClientModeBtn", new Vector2(155, 222), new Vector2(280, 38), new Color(0.55f, 0.22f, 0.22f), () => OnSelectClientMode());
-        clientBtnText = clientModeBtn.GetComponentInChildren<Text>();
+        clientBtnText = clientModeBtn.GetComponentInChildren<TextMeshProUGUI>();
         clientBtnText.text = "⚔️ ODAYA KATIL (Player 2 - Kırmızı)";
 
         // 5. Room code (Photon session name)
@@ -198,35 +184,21 @@ public class LobbyNetworkUI : MonoBehaviour
         roomStatusText = CreateText(roomGroup, "RoomStatus", new Vector2(0, -18), new Vector2(600, 20), 12, FontStyle.Italic, new Color(0.9f, 0.8f, 0.3f), "Oda kodunu girip Oda Kur veya Odaya Katıl'a basın.", TextAnchor.MiddleCenter);
 
         // 7. Dynamic Map Preset Selection Card (1v1 Support)
-        mapPresetGroup = new GameObject("MapPresetCard");
-        mapPresetGroup.transform.SetParent(lobbyPanel.transform, false);
-        RectTransform mpgRt = mapPresetGroup.AddComponent<RectTransform>();
-        mpgRt.anchorMin = new Vector2(0.5f, 0.5f);
-        mpgRt.anchorMax = new Vector2(0.5f, 0.5f);
-        mpgRt.anchoredPosition = new Vector2(0, 62);
-        mpgRt.sizeDelta = new Vector2(620, 120);
-        Image mpgImg = mapPresetGroup.AddComponent<Image>();
-        mpgImg.color = new Color(0.06f, 0.08f, 0.12f, 0.95f);
-        Outline mpgOut = mapPresetGroup.AddComponent<Outline>();
-        mpgOut.effectColor = new Color(0.25f, 0.65f, 0.85f, 0.7f);
-        mpgOut.effectDistance = new Vector2(1.2f, -1.2f);
+        mapPresetGroup = CardAt(lobbyPanel, "MapPresetCard", new Vector2(0, 62), new Vector2(620, 120), UiTheme.WoodDark, true);
 
         CreateText(mapPresetGroup, "MapCardTitle", new Vector2(0, 42), new Vector2(600, 22), 13, FontStyle.Bold, new Color(0.35f, 0.85f, 1f), "🗺️ HARİTA BOYUTU VE ÖLÇEĞİ (1v1 DİNAMİK SEÇİM)", TextAnchor.MiddleCenter);
 
         mapSmallBtn = CreateButton(mapPresetGroup, "PresetSmallBtn", new Vector2(-205, 12), new Vector2(195, 34), new Color(0.15f, 0.35f, 0.22f), () => OnSelectPreset(MapPresetId.Small_1v1));
-        mapSmallBtnText = mapSmallBtn.GetComponentInChildren<Text>();
+        mapSmallBtnText = mapSmallBtn.GetComponentInChildren<TextMeshProUGUI>();
         mapSmallBtnText.text = "🟢 KÜÇÜK (112×112)";
-        mapSmallBtnText.fontSize = 12;
 
         mapMediumBtn = CreateButton(mapPresetGroup, "PresetMedBtn", new Vector2(0, 12), new Vector2(195, 34), new Color(0.25f, 0.25f, 0.15f), () => OnSelectPreset(MapPresetId.Medium_2v2));
-        mapMediumBtnText = mapMediumBtn.GetComponentInChildren<Text>();
+        mapMediumBtnText = mapMediumBtn.GetComponentInChildren<TextMeshProUGUI>();
         mapMediumBtnText.text = "🟡 ORTA (176×176)";
-        mapMediumBtnText.fontSize = 12;
 
         mapLargeBtn = CreateButton(mapPresetGroup, "PresetLargeBtn", new Vector2(205, 12), new Vector2(195, 34), new Color(0.22f, 0.15f, 0.30f), () => OnSelectPreset(MapPresetId.Large_4v4));
-        mapLargeBtnText = mapLargeBtn.GetComponentInChildren<Text>();
+        mapLargeBtnText = mapLargeBtn.GetComponentInChildren<TextMeshProUGUI>();
         mapLargeBtnText.text = "🟣 BÜYÜK (256×256)";
-        mapLargeBtnText.fontSize = 12;
 
         mapSizeInfoText = CreateText(mapPresetGroup, "MapInfoText", new Vector2(0, -20), new Vector2(600, 22), 11, FontStyle.Normal, new Color(0.4f, 0.9f, 0.6f), "📐 112×112 (12.544 Kare) | 🏰 Üs Mesafesi: ~77m | ⚔️ Erken Temas & Hızlı Akıncı Modu", TextAnchor.MiddleCenter);
 
@@ -236,17 +208,7 @@ public class LobbyNetworkUI : MonoBehaviour
         CreateText(mapPresetGroup, "SeedHint", new Vector2(110, -42), new Vector2(180, 22), 11, FontStyle.Italic, new Color(0.7f, 0.75f, 0.8f), "(0 = Rastgele Harita)", TextAnchor.MiddleLeft);
 
         // 8. Player Slots Card
-        GameObject slotsCard = new GameObject("SlotsCard");
-        slotsCard.transform.SetParent(lobbyPanel.transform, false);
-        RectTransform scRt = slotsCard.AddComponent<RectTransform>();
-        scRt.anchorMin = new Vector2(0.5f, 0.5f);
-        scRt.anchorMax = new Vector2(0.5f, 0.5f);
-        scRt.anchoredPosition = new Vector2(0, -42);
-        scRt.sizeDelta = new Vector2(620, 72);
-        Image scImg = slotsCard.AddComponent<Image>();
-        scImg.color = new Color(0.06f, 0.08f, 0.10f, 0.95f);
-        Outline scOut = slotsCard.AddComponent<Outline>();
-        scOut.effectColor = new Color(0.25f, 0.3f, 0.38f, 0.6f);
+        GameObject slotsCard = CardAt(lobbyPanel, "SlotsCard", new Vector2(0, -42), new Vector2(620, 72), UiTheme.WoodDark, true);
 
         // Slot 1 (Player 1 - Blue)
         p1SlotText = CreateText(slotsCard, "P1Slot", new Vector2(-90, 14), new Vector2(370, 24), 13, FontStyle.Bold, new Color(0.4f, 0.7f, 1f), "👑 Player 1 (Mavi - Host): BAĞLI", TextAnchor.MiddleLeft);
@@ -258,23 +220,20 @@ public class LobbyNetworkUI : MonoBehaviour
 
         // 9. Ready Toggle Button (Always dedicated to multiplayer ready toggle)
         readyBtn = CreateButton(lobbyPanel, "ReadyBtn", new Vector2(0, -98), new Vector2(340, 42), new Color(0.85f, 0.45f, 0.15f), () => OnToggleReady());
-        readyBtnText = readyBtn.GetComponentInChildren<Text>();
+        readyBtnText = readyBtn.GetComponentInChildren<TextMeshProUGUI>();
         readyBtnText.text = "⚔️ HAZIR OL";
-        readyBtnText.fontSize = 16;
 
         // 10. Solo Start Button (Dedicated separate button for Host solo testing)
         soloStartBtn = CreateButton(lobbyPanel, "SoloStartBtn", new Vector2(0, -144), new Vector2(300, 30), new Color(0.18f, 0.40f, 0.28f), () => OnSoloStartClicked());
-        soloStartBtnText = soloStartBtn.GetComponentInChildren<Text>();
+        soloStartBtnText = soloStartBtn.GetComponentInChildren<TextMeshProUGUI>();
         soloStartBtnText.text = "⚡ Tek Başına Başlat (Solo Test Modu)";
-        soloStartBtnText.fontSize = 12;
 
         // 11. Fog of War Toggle Button (For Testing / Multiplayer Verification)
         if (Debug.isDebugBuild)
         {
             fogToggleBtn = CreateButton(lobbyPanel, "FogToggleBtn", new Vector2(0, -180), new Vector2(300, 26), new Color(0.22f, 0.26f, 0.35f), () => OnToggleFog());
-            fogToggleBtnText = fogToggleBtn.GetComponentInChildren<Text>();
+            fogToggleBtnText = fogToggleBtn.GetComponentInChildren<TextMeshProUGUI>();
             fogToggleBtnText.text = "🌫️ Savaş Sisi: NORMAL";
-            fogToggleBtnText.fontSize = 11;
         }
 
         // 12. Countdown Display Banner
@@ -561,113 +520,45 @@ public class LobbyNetworkUI : MonoBehaviour
 
     // ── UI Factory Helpers ────────────────────────────────────────────────
 
-    private Text CreateText(GameObject parent, string name, Vector2 pos, Vector2 size, int fontSize, FontStyle style, Color col, string text, TextAnchor alignment)
+    private static GameObject CardAt(GameObject parent, string name, Vector2 pos, Vector2 size, Color fill, bool card)
     {
-        GameObject obj = new GameObject(name);
-        obj.transform.SetParent(parent.transform, false);
-
-        RectTransform rt = obj.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        var rt = (RectTransform)UiTheme.Panel(parent, name, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), fill, card).transform;
         rt.anchoredPosition = pos;
         rt.sizeDelta = size;
+        return rt.gameObject;
+    }
 
-        Text t = obj.AddComponent<Text>();
-        t.font = mainFont;
-        t.fontSize = fontSize;
-        t.fontStyle = style;
-        t.color = col;
-        t.text = text;
-        t.alignment = alignment;
-        t.raycastTarget = false;
+    private static TextAlignmentOptions Align(TextAnchor a) =>
+        a == TextAnchor.MiddleLeft ? TextAlignmentOptions.MidlineLeft :
+        a == TextAnchor.MiddleRight ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.Center;
 
-        Outline outl = obj.AddComponent<Outline>();
-        outl.effectColor = new Color(0f, 0f, 0f, 0.85f);
-        outl.effectDistance = new Vector2(1f, -1f);
-
+    private TextMeshProUGUI CreateText(GameObject parent, string name, Vector2 pos, Vector2 size, int fontSize, FontStyle style, Color col, string text, TextAnchor alignment)
+    {
+        var c = new Vector2(0.5f, 0.5f);
+        var t = UiTheme.Text(parent, name, c, c, pos - size / 2f, pos + size / 2f, fontSize + 2f, col, text, Align(alignment),
+            fontSize >= 19);
+        t.fontStyle = style == FontStyle.Italic ? FontStyles.Italic : FontStyles.Normal;
         return t;
     }
 
     private Button CreateButton(GameObject parent, string name, Vector2 pos, Vector2 size, Color bgCol, Action onClick)
     {
-        GameObject obj = new GameObject(name);
-        obj.transform.SetParent(parent.transform, false);
-
-        RectTransform rt = obj.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        var c = new Vector2(0.5f, 0.5f);
+        var b = UiTheme.Button(parent, name, c, c, "", bgCol, () => onClick?.Invoke(), 16f);
+        var rt = (RectTransform)b.transform;
         rt.anchoredPosition = pos;
         rt.sizeDelta = size;
-
-        Image img = obj.AddComponent<Image>();
-        img.color = bgCol;
-
-        Outline outl = obj.AddComponent<Outline>();
-        outl.effectColor = new Color(0.9f, 0.8f, 0.4f, 0.8f);
-        outl.effectDistance = new Vector2(1.5f, -1.5f);
-
-        Button btn = obj.AddComponent<Button>();
-        btn.onClick.AddListener(() => onClick?.Invoke());
-
-        GameObject textObj = new GameObject("Text");
-        textObj.transform.SetParent(obj.transform, false);
-        RectTransform trt = textObj.AddComponent<RectTransform>();
-        trt.anchorMin = Vector2.zero;
-        trt.anchorMax = Vector2.one;
-        trt.offsetMin = Vector2.zero;
-        trt.offsetMax = Vector2.zero;
-
-        Text t = textObj.AddComponent<Text>();
-        t.font = mainFont;
-        t.fontSize = 14;
-        t.fontStyle = FontStyle.Bold;
-        t.color = Color.white;
-        t.alignment = TextAnchor.MiddleCenter;
-
-        Outline tout = textObj.AddComponent<Outline>();
-        tout.effectColor = Color.black;
-        tout.effectDistance = new Vector2(1f, -1f);
-
-        return btn;
+        return b;
     }
 
-    private InputField CreateInputField(GameObject parent, string name, Vector2 pos, Vector2 size, string defaultText)
+    private TMP_InputField CreateInputField(GameObject parent, string name, Vector2 pos, Vector2 size, string defaultText)
     {
-        GameObject obj = new GameObject(name);
-        obj.transform.SetParent(parent.transform, false);
-
-        RectTransform rt = obj.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        var c = new Vector2(0.5f, 0.5f);
+        var input = UiTheme.Input(parent, name, c, c, "", 16f);
+        var rt = (RectTransform)input.transform;
         rt.anchoredPosition = pos;
         rt.sizeDelta = size;
-
-        Image img = obj.AddComponent<Image>();
-        img.color = new Color(0.05f, 0.06f, 0.08f, 0.95f);
-
-        Outline outl = obj.AddComponent<Outline>();
-        outl.effectColor = new Color(0.4f, 0.5f, 0.6f, 0.8f);
-        outl.effectDistance = new Vector2(1f, -1f);
-
-        InputField input = obj.AddComponent<InputField>();
-
-        GameObject textObj = new GameObject("Text");
-        textObj.transform.SetParent(obj.transform, false);
-        RectTransform trt = textObj.AddComponent<RectTransform>();
-        trt.anchorMin = Vector2.zero;
-        trt.anchorMax = Vector2.one;
-        trt.offsetMin = new Vector2(6, 2);
-        trt.offsetMax = new Vector2(-6, -2);
-
-        Text t = textObj.AddComponent<Text>();
-        t.font = mainFont;
-        t.fontSize = 13;
-        t.color = Color.white;
-        t.alignment = TextAnchor.MiddleLeft;
-
-        input.textComponent = t;
         input.text = defaultText;
-
         return input;
     }
 }
