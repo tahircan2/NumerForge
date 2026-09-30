@@ -192,3 +192,33 @@ Excluded paid files: none
 Where used in project: PF_NODE_Food_*, PF_PROP_Carry_Food
 Notes: V5; flat FBX colours kept (no texture)
 ```
+
+### AmbientCG — Grass001, Ground037, Ground054, Rock030 (1K Color)
+
+```text
+Asset: Grass001, Ground037, Ground054, Rock030 (1K-JPG, Color map only)
+Source URL: https://ambientcg.com
+Download date: 2026-09-30
+Creator: ambientCG
+License: CC0 1.0
+Commercial use allowed?: yes
+Attribution required?: no (credit "ambientCG" in V12 credits)
+Used files: AmbientCG/*_Color.jpg
+Where used in project: M_Terrain_Layers (grass, dirt path, sand, steep rock), M_Terrain_Cliff
+Notes: V6
+```
+
+### Kenney — Castle Kit 2.0
+
+```text
+Asset: Castle Kit (2.0)
+Source URL: https://kenney.nl
+Download date: 2026-09-30
+Creator: Kenney
+License: CC0 1.0 (License.txt copied to Assets/Art/Source/Kenney_CastleKit/)
+Commercial use allowed?: yes
+Attribution required?: no (credit "Kenney" in V12 credits)
+Used files: bridge-straight, wall-pillar, wall-half (FBX), Textures/variation-a.png
+Where used in project: PF_MAP_Bridge, PF_MAP_Obelisk (pillar + ruined ring)
+Notes: V6
+```
