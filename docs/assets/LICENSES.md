@@ -41,3 +41,38 @@ Excluded paid files: none (EXTRA/SOURCE tiers not downloaded)
 Where used in project: all building visuals and stages (Assets/Art/Resources/Buildings, Props flags)
 Notes: V1
 ```
+
+### KayKit — Adventurers Character Pack 2.0 (FREE)
+
+```text
+Asset: KayKit Adventurers Character Pack 2.0 (free tier)
+Source URL: https://kaylousberg.itch.io/kaykit-adventurers
+Download date: 2026-09-30
+Creator: Kay Lousberg (www.kaylousberg.com)
+License: CC0 1.0 (License.txt in the pack, copied to Assets/Art/Source/KayKit_Adventurers/License.txt)
+Free tier used?: yes
+Commercial use allowed?: yes
+Attribution required?: no (credit appreciated; add to V12 credits)
+Used files: Characters/fbx Barbarian, Knight, Mage, Ranger, Rogue; fbx(unity) axe_1handed, bow_withString, sword_1handed,
+  shield_badge, shield_round, staff; Textures barbarian/knight/mage/ranger/rogue_texture.png
+Excluded paid files: none (EXTRA/SOURCE tiers not downloaded)
+Where used in project: unit models + held weapons (Assets/Art/Resources/Units)
+Notes: V2
+```
+
+### Quaternius — Medieval Weapons Pack
+
+```text
+Asset: Medieval Weapons Pack by @Quaternius
+Source URL: https://quaternius.com/packs/medievalweapons.html
+Download date: 2026-09-30
+Creator: Quaternius (https://www.patreon.com/quaternius)
+License: CC0 1.0 (License.txt in the pack, copied to Assets/Art/Source/Quaternius_MedievalWeapons/License.txt)
+Free tier used?: yes (pack is free)
+Commercial use allowed?: yes
+Attribution required?: no (credit "Medieval Weapons by @Quaternius" appreciated; add to V12 credits)
+Used files: FBX/Spear.fbx
+Excluded paid files: none
+Where used in project: Spearman spear (PF_UNIT_Spearman)
+Notes: V2; KayKit Adventurers has no spear
+```
