@@ -12,10 +12,10 @@ using Curve = UnityEngine.ParticleSystem.MinMaxCurve;
 public static class VfxArtBuilder
 {
     private const string Out = "Assets/Art/Resources/VFX/";
+    private const float WeatherFallHeight = 12f;
     private static Material add, alpha, solid, ring;
 
-    [MenuItem("Tools/CSE377/Art/Build V7 VFX")]
-    public static void Build()
+    private static void Init()
     {
         Directory.CreateDirectory(Out);
         var soft = Tex("T_VFX_Soft", r => Mathf.Pow(1f - r, 1.5f));
@@ -25,6 +25,42 @@ public static class VfxArtBuilder
         alpha = Mat("M_VFX_AlphaBlend", "Legacy Shaders/Particles/Alpha Blended", soft, 3f);
         solid = Mat("M_VFX_Solid", "Legacy Shaders/Particles/Alpha Blended", null, 3f);
         ring = Mat("M_VFX_Ring", "Legacy Shaders/Particles/Additive", ringTex, 30f);
+    }
+
+    // V8: one effect per mathematical operation (played on the target, colour/motion tells them apart), weather loops
+    // for the contested zone, lightning. Weather loops are authored per 10×10 m of zone; WeatherVfx scales them.
+    [MenuItem("Tools/CSE377/Art/Build V8 VFX")]
+    public static void BuildV8()
+    {
+        Init();
+        Color green = new Color(0.4f, 1f, 0.5f), red = new Color(1f, 0.3f, 0.3f), gold = new Color(1f, 0.85f, 0.3f),
+            blue = new Color(0.4f, 0.65f, 1f), purple = new Color(0.75f, 0.4f, 1f), cyan = new Color(0.4f, 0.95f, 1f);
+
+        Save("Op_Add", Ring(null, 2.5f, 0.2f, 1f, 0.6f, green), p => Sparkles(p, 20, 1f, 2.5f, green));
+        Save("Op_Subtract", Ring(null, 2.5f, 1f, 0.2f, 0.6f, red), p => Bits(p, add, 16, 1.5f, 3f, red, 1.2f));
+        Save("Op_Multiply", Ring(null, 3.5f, 0.2f, 1f, 0.6f, gold), p => Ring(p, 2.2f, 0.2f, 1f, 0.45f, gold),
+            p => Sparkles(p, 36, 2f, 4f, gold));
+        Save("Op_Divide", Ring(null, 3f, 1f, 0.2f, 0.6f, blue), p => Sparks(p, 24, 3f, 6f, blue));
+        Save("Op_Power", Ring(null, 5f, 0.1f, 1f, 0.8f, purple), p => Beam(p, purple), p => Flash(p, 2.5f, purple));
+        Save("Op_Derivative", Ring(null, 3f, 1f, 0f, 0.7f, new Color(0.5f, 0.5f, 0.6f)),
+            p => Bits(p, alpha, 18, 0.5f, 1.5f, new Color(0.35f, 0.35f, 0.4f, 0.9f), 1.5f));
+        Save("Op_Measure", Ring(null, 7f, 0.1f, 1f, 0.9f, cyan), p => Ring(p, 4f, 0.1f, 1f, 0.6f, cyan),
+            p => Sparkles(p, 14, 0.5f, 1.5f, cyan));
+
+        // Weather: loops over the whole zone (authored for 10×10 m, box scaled by WeatherVfx); fall from ~12 m.
+        Save("Weather_Rain", Rain(300f, 14f, 0.45f, new Color(0.7f, 0.8f, 1f, 0.55f)));
+        Save("Weather_Storm", Rain(650f, 20f, 0.6f, new Color(0.6f, 0.68f, 0.9f, 0.7f)));
+        Save("Weather_Heat", Haze());
+        Save("Lightning", LightningBolt(), p => Flash(p, 14f, new Color(0.85f, 0.9f, 1f)), p => Dust(p, 10, 0.3f, new Color(0.6f, 0.65f, 0.75f, 0.7f), 0.5f, 1f, 1f));
+
+        AssetDatabase.SaveAssets();
+        Debug.Log("[VfxArtBuilder] V8 VFX prefabs built in " + Out);
+    }
+
+    [MenuItem("Tools/CSE377/Art/Build V7 VFX")]
+    public static void Build()
+    {
+        Init();
 
         Color white = Color.white, spark = new Color(1f, 0.85f, 0.45f), dust = new Color(0.5f, 0.45f, 0.38f, 0.9f);
 
@@ -155,14 +191,63 @@ public static class VfxArtBuilder
         return ps;
     }
 
-    private static ParticleSystem Beam()
+    private static ParticleSystem Beam(Transform parent = null, Color? tint = null)
     {
-        var ps = New(null, "Beam", add);
+        var ps = New(parent, "Beam", add);
         var main = ps.main; main.duration = 1f;
         Rate(ps, 60f); Life(ps, 0.8f, 0.8f); Speed(ps, 8f, 12f); Size(ps, 0.3f, 0.5f);
-        Fade(ps, new Color(1f, 0.95f, 0.7f), new Color(1f, 0.75f, 0.3f)); Shape(ps, ParticleSystemShapeType.Cone, 0.6f, 2f);
+        Color c = tint ?? new Color(1f, 0.95f, 0.7f);
+        Fade(ps, c, tint ?? new Color(1f, 0.75f, 0.3f)); Shape(ps, ParticleSystemShapeType.Cone, 0.6f, 2f);
         var r = ps.GetComponent<ParticleSystemRenderer>();
         r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.1f; r.lengthScale = 3f;
+        return ps;
+    }
+
+    // Looping weather box, authored for 10×10 m and `height` m up; WeatherVfx sets the real shape scale and rate.
+    private static ParticleSystem Fall(string name, Material m, float rate, float life, float size, Color c, float yVelocity)
+    {
+        var ps = New(null, name, m, true);
+        var main = ps.main; main.maxParticles = 4000; main.duration = 5f;
+        Rate(ps, rate); Life(ps, life, life); Speed(ps, 0f, 0f); Size(ps, size, size);
+        Fade(ps, c, c);
+        var s = ps.shape;
+        s.enabled = true; s.shapeType = ParticleSystemShapeType.Box; s.scale = new Vector3(10f, 0.1f, 10f);
+        var v = ps.velocityOverLifetime;
+        v.enabled = true; v.space = ParticleSystemSimulationSpace.World;
+        v.x = new Curve(0f); v.y = new Curve(yVelocity); v.z = new Curve(0f);
+        return ps;
+    }
+
+    private static ParticleSystem Rain(float rate, float speed, float size, Color c)
+    {
+        var ps = Fall("Rain", add, rate, WeatherFallHeight / speed, 0.04f, c, -speed);
+        var r = ps.GetComponent<ParticleSystemRenderer>();
+        r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.01f; r.lengthScale = size * 12f;
+        return ps;
+    }
+
+    private static ParticleSystem Haze()
+    {
+        var ps = Fall("Haze", add, 10f, 3.5f, 4f, new Color(1f, 0.85f, 0.5f, 0.07f), 0.5f);
+        var s = ps.shape; s.scale = new Vector3(10f, 2f, 10f);
+        Grow(ps, 0.6f, 1.3f);
+        return ps;
+    }
+
+    // Streaks dropping from the sky in 0.1 s; the root sits on the strike point.
+    private static ParticleSystem LightningBolt()
+    {
+        var ps = New(null, "Bolt", add);
+        Burst(ps, 3); Life(ps, 0.1f, 0.1f); Speed(ps, 0f, 0f); Size(ps, 0.3f, 0.5f);
+        Fade(ps, new Color(0.9f, 0.95f, 1f), new Color(0.6f, 0.75f, 1f));
+        var s = ps.shape;
+        s.enabled = true; s.shapeType = ParticleSystemShapeType.Circle; s.radius = 0.6f; s.position = new Vector3(0f, WeatherFallHeight, 0f);
+        s.rotation = new Vector3(90f, 0f, 0f);
+        var v = ps.velocityOverLifetime;
+        v.enabled = true; v.space = ParticleSystemSimulationSpace.World;
+        v.x = new Curve(0f); v.y = new Curve(-WeatherFallHeight / 0.1f); v.z = new Curve(0f);
+        var r = ps.GetComponent<ParticleSystemRenderer>();
+        r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.05f; r.lengthScale = 6f;
         return ps;
     }
 
