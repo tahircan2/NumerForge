@@ -13,14 +13,6 @@ public class WorldDecorator : MonoBehaviour
     public static WorldDecorator Instance { get; private set; }
 
     // ──────────────────────────────────────────────
-    // RESOURCE NODE PREFABS
-    // ──────────────────────────────────────────────
-    [Header("Resources")]
-    [SerializeField] private GameObject pfWoodNode;
-    [SerializeField] private GameObject pfGoldNode;
-    [SerializeField] private GameObject pfFoodNode;
-
-    // ──────────────────────────────────────────────
     // SCALE OVERRIDES
     // ──────────────────────────────────────────────
     [Header("Scale Overrides")]
@@ -29,9 +21,9 @@ public class WorldDecorator : MonoBehaviour
 
     // Resources paths; swapping assets later means editing these lists, not code.
     [Header("Nature & Props (Resources paths)")]
-    [SerializeField] private string[] edgeNatureProps = { "Art/Environment/PF_ENV_TreeCommon", "Art/Environment/PF_ENV_PineTree", "Art/Environment/PF_ENV_PineTree", "Art/Environment/PF_ENV_RockMedium" };
-    [SerializeField] private string[] centerStoneProps = { "Art/Environment/PF_ENV_RockMedium", "Art/Environment/PF_Detail_RockSmall" };
-    [SerializeField] private string[] baseStonePileProps = { "Art/Environment/PF_Detail_RockSmall", "Art/Environment/PF_Detail_Pebble" };
+    [SerializeField] private string[] edgeNatureProps = { "Nature/PF_NAT_TreeCommon", "Nature/PF_NAT_Pine", "Nature/PF_NAT_TreeStylized", "Nature/PF_NAT_RockMedium" };
+    [SerializeField] private string[] centerStoneProps = { "Nature/PF_NAT_RockMedium", "Nature/PF_NAT_RockSmall" };
+    [SerializeField] private string[] baseStonePileProps = { "Nature/PF_NAT_RockSmall", "Nature/PF_NAT_Pebble" };
 
     // ──────────────────────────────────────────────
 
@@ -154,31 +146,11 @@ public class WorldDecorator : MonoBehaviour
         var roadsideRoot = new GameObject("RoadsidePebbles").transform; roadsideRoot.SetParent(mainDecorRoot.transform, false);
         var riverbankRoot = new GameObject("RiverbankStones").transform; riverbankRoot.SetParent(mainDecorRoot.transform, false);
 
-        // Load 3D Grass Prefabs
-        var grassPrefabs = new List<GameObject>();
-        for (int i = 1; i <= 4; i++)
-        {
-            var p = Resources.Load<GameObject>($"Art/Environment/PF_Detail_Grass_0{i}");
-            if (p != null) grassPrefabs.Add(p);
-        }
-        for (int i = 1; i <= 3; i++)
-        {
-            var p = Resources.Load<GameObject>($"Art/Environment/PF_Highlands_Grass_0{i}");
-            if (p != null) grassPrefabs.Add(p);
-        }
+        var grassPrefabs = LoadAll(new[] { "Nature/PF_NAT_Grass_Tall", "Nature/PF_NAT_Grass_Wispy", "Nature/PF_NAT_Grass_Blade" });
 
-        // Flora & Props
-        var fl01 = Resources.Load<GameObject>("Art/Environment/PF_Detail_Flower_01");
-        var fl02 = Resources.Load<GameObject>("Art/Environment/PF_Detail_Flower_02");
-        var bsh01 = Resources.Load<GameObject>("Art/Environment/PF_Detail_Bush");
-        var bsh02 = Resources.Load<GameObject>("Art/Environment/PF_Detail_Bush_01");
-        var pebble = Resources.Load<GameObject>("Art/Environment/PF_Detail_Pebble");
-        var rockSmall = Resources.Load<GameObject>("Art/Environment/PF_Detail_RockSmall");
-
-        var flowers = new GameObject[] { fl01, fl02 };
-        var bushes = new GameObject[] { bsh01, bsh02 };
-        var pebbles = new GameObject[] { pebble, rockSmall };
-
+        var flowers = LoadAll(new[] { "Nature/PF_NAT_Flower_A", "Nature/PF_NAT_Flower_B" }).ToArray();
+        var bushes = LoadAll(new[] { "Nature/PF_NAT_Bush", "Nature/PF_NAT_Bush_Flowers" }).ToArray();
+        var pebbles = LoadAll(new[] { "Nature/PF_NAT_Pebble", "Nature/PF_NAT_RockSmall" }).ToArray();
         var grassGrid = new SpatialScatterGrid(2.0f);
         var flowerGrid = new SpatialScatterGrid(2.0f);
         var bushGrid = new SpatialScatterGrid(2.5f);
@@ -745,14 +717,10 @@ public class WorldDecorator : MonoBehaviour
         resNode.transform.position = new Vector3(nodePos.x, parentGy, nodePos.z);
         resNode.transform.rotation = Quaternion.identity;
 
-        GameObject prefab = resNode.resourceType switch
-        {
-            ResourceType.Wood => pfWoodNode != null ? pfWoodNode : (Resources.Load<GameObject>("Art/Environment/PF_Resource_Wood") ?? Resources.Load<GameObject>("Art/Environment/PF_RES_Wood")),
-            ResourceType.Gold => pfGoldNode != null ? pfGoldNode : (Resources.Load<GameObject>("Art/Environment/PF_Resource_Gold") ?? Resources.Load<GameObject>("Art/Environment/PF_RES_Gold")),
-            ResourceType.Food => pfFoodNode != null ? pfFoodNode : (Resources.Load<GameObject>("Art/Environment/PF_Resource_Food") ?? Resources.Load<GameObject>("Art/Environment/PF_RES_Food")),
-            _ => null
-        };
+        var view = resNode.GetComponent<ResourceNodeStageView>() ?? resNode.gameObject.AddComponent<ResourceNodeStageView>();
+        GameObject prefab = Resources.Load<GameObject>($"Nodes/PF_NODE_{resNode.resourceType}_{view.CurrentStage}");
 
+        view.MarkShown();
         GameObject visualRoot = SpawnVisual(resNode.transform, prefab, resourceScale);
         if (visualRoot != null)
         {
