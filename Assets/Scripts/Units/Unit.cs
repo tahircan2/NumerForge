@@ -318,14 +318,22 @@ public class Unit : MonoBehaviour
             {
                 nextAttackTime = Time.time + attackCooldown;
                 unitAnimator.SetTrigger("Strike");
+                // A client does not know the target; the nearest visible enemy is close enough for a visual.
+                if (IsRanged)
+                {
+                    Unit near = FindNearestEnemy(WeatherAttackRange + 1f);
+                    if (near != null) FireProjectile(near.transform.position);
+                }
             }
         }
     }
 
-    /// <summary>Upper-body hit reaction (Spearman: block); visual only.</summary>
+    /// <summary>Upper-body hit reaction (Spearman: block) and hit VFX; visual only (host damage, client HP drop).</summary>
     public void PlayHit()
     {
-        if (unitAnimator != null && !IsDead) unitAnimator.SetTrigger("Hit");
+        if (IsDead) return;
+        if (unitAnimator != null) unitAnimator.SetTrigger("Hit");
+        VfxPool.Play(unitType == UnitType.Spearman ? "Block_Spark" : "Hit_Flash", transform.position + Vector3.up);
     }
 
     public void PlayCast()
@@ -1009,21 +1017,17 @@ public class Unit : MonoBehaviour
     {
         if (attackTarget == null) return;
         CombatSystem.ExecuteAttack(this, attackTarget);
-
-        if (gameObject.activeInHierarchy && attackTarget != null)
-            PlayAttackVisual(attackTarget.transform.position);
+        if (attackTarget != null) FireProjectile(attackTarget.transform.position);
     }
 
     protected virtual void PerformAttackOnBuilding()
     {
         if (attackTargetBuilding == null || attackTargetBuilding.IsDestroyed) return;
         CombatSystem.ExecuteAttackOnBuilding(this, attackTargetBuilding);
-
-        if (gameObject.activeInHierarchy)
-            PlayAttackVisual(attackTargetBuilding.transform.position);
+        FireProjectile(attackTargetBuilding.transform.position);
     }
 
-    // ponytail: melee reach in units.json is <= 1; anything beyond it shoots a tracer.
+    // ponytail: melee reach in units.json is <= 1; anything beyond it fires a projectile.
     public bool IsRanged => attackRange > 2f;
 
     private static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(b.x - a.x, b.z - a.z).magnitude;
@@ -1031,25 +1035,13 @@ public class Unit : MonoBehaviour
     private float WeatherAttackRange =>
         attackRange * (WeatherManager.Instance != null ? WeatherManager.Instance.GetRangeMultiplier(this) : 1f);
 
-    private void PlayAttackVisual(Vector3 targetPos)
+    // Ranged shot, visual only: host damage already landed at the strike's Impact point.
+    private void FireProjectile(Vector3 targetPos)
     {
-        if (IsRanged && WorldClickFeedback.Instance != null)
-            WorldClickFeedback.Instance.PlayProjectileTracer(transform.position, targetPos);
-        else
-            StartCoroutine(AnimateAttackLunge(targetPos));
-    }
-
-    private System.Collections.IEnumerator AnimateAttackLunge(Vector3 targetPos)
-    {
-        Vector3 origPos = transform.position;
-        Vector3 lungeDir = (targetPos - origPos).normalized;
-        lungeDir.y = 0;
-        transform.position += lungeDir * 0.35f;
-        yield return new WaitForSeconds(0.1f);
-        if (this != null && !IsDead)
-        {
-            transform.position -= lungeDir * 0.35f;
-        }
+        if (!IsRanged) return;
+        bool siege = unitType == UnitType.Siege;
+        string fx = siege ? "Siege" : unitType == UnitType.Archer ? "Arrow" : "Bolt";
+        VfxPool.Fly(fx, transform.position + Vector3.up * 1.2f, targetPos + Vector3.up * 0.8f, siege ? 14f : 24f, siege ? 2.5f : 0.4f, fx + "_Impact");
     }
 
     public virtual void TakeDamage(int damage, Unit source = null)
@@ -1081,6 +1073,7 @@ public class Unit : MonoBehaviour
         PlayerEconomy.Instance?.ReleasePopulation(populationCost, teamId);
 
         foreach (var col in GetComponentsInChildren<Collider>()) col.enabled = false;
+        VfxPool.Play("Death_Dust", transform.position);
         if (unitAnimator == null) FindAnimators();
         if (mountAnimator != null) mountAnimator.Play("Die");
         if (unitAnimator != null)

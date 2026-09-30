@@ -584,7 +584,7 @@ public class SelectionManager : MonoBehaviour
                 Unit enemyUnit = hit.collider.GetComponentInParent<Unit>();
                 if (enemyUnit != null && enemyUnit.teamId != playerTeam)
                 {
-                    if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayAttackPing(enemyUnit.transform.position, enemyUnit.transform);
+                    if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayAttackPing(enemyUnit.transform.position);
                     foreach (var u in selectedUnits)
                     {
                         if (u != null)
@@ -658,7 +658,7 @@ public class SelectionManager : MonoBehaviour
                 {
                     if (targetBuilding.teamId != playerTeam)
                     {
-                        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayAttackPing(targetBuilding.transform.position, targetBuilding.transform);
+                        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayAttackPing(targetBuilding.transform.position);
                         // Hostile building → attack it
                         foreach (var u in selectedUnits)
                         {

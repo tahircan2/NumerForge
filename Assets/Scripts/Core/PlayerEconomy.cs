@@ -254,6 +254,11 @@ public class PlayerEconomy : MonoBehaviour
         if (eco.HasResearched(tech.key)) return;
         eco.researched.Add(tech.key);
 
+        var at = tech.IsAge ? BuildingType.TownCenter : BuildingType.Academy;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b != null && b.teamId == teamId && b.buildingType == at && !b.IsDestroyed)
+                VfxPool.Play(tech.IsAge ? "Age_Up" : "Tech_Done", b.transform.position);
+
         if (tech.IsAge)
         {
             eco.currentAge = Mathf.Max(eco.currentAge, tech.age);

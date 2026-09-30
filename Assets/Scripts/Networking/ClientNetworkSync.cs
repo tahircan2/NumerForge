@@ -380,6 +380,8 @@ public class ClientNetworkSync : MonoBehaviour
         targetRotations[unitId] = rotY;
         targetStates[unitId] = stateStr;
         clientSpawnedTimes[unitId] = Time.time;
+        // Own units never come out of fog, so a new one was just trained; an enemy may only have been revealed.
+        if (RTSNetworkManager.Instance != null && teamId == RTSNetworkManager.Instance.localPlayerId) VfxPool.Play("Unit_Spawn", pos);
 
         Debug.Log($"[ClientNetworkSync] Spawned replicated unit '{unitId}' ({teamId}) at {pos}");
         return unit;
