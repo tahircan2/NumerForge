@@ -58,6 +58,7 @@ public static class OperationService
             case "DERIVATIVE": target.SetValue(0); break;
             case "MEASURE":    target.RevealValue(def.revealSeconds); break;
         }
+        VfxPool.Play("Op_" + char.ToUpperInvariant(def.name[0]) + def.name.Substring(1).ToLowerInvariant(), target.transform.position);
         int gain = target.unitValue - before;
         if (def.durationSeconds > 0f && gain > 0) target.StartCoroutine(RemoveGain(target, gain, def.durationSeconds));
 

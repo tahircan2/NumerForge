@@ -62,6 +62,7 @@ public class WeatherManager : MonoBehaviour
             defaultSunIntensity = sunLight.intensity;
         }
         ApplyWeatherAmbiance();
+        gameObject.AddComponent<WeatherVfx>();
     }
 
     private void Update()

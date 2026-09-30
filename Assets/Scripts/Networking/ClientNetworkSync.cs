@@ -341,7 +341,10 @@ public class ClientNetworkSync : MonoBehaviour
             if (hp < targetUnit.currentHealth) targetUnit.PlayHit();
             targetUnit.currentHealth = hp;
             targetUnit.maxHealth = dto.max_hp;
-            // Host sends an unrevealed enemy's Value as 0; the HUD shows it only when revealed.
+            // The host plays the exact operation; a client only sees the state change. Enemy Value is 0 until revealed.
+            if (dto.value_revealed && !targetUnit.isValueRevealed) VfxPool.Play("Op_Measure", targetUnit.transform.position);
+            else if (dto.value_revealed && dto.value != targetUnit.unitValue)
+                VfxPool.Play(dto.value > targetUnit.unitValue ? "Op_Add" : "Op_Subtract", targetUnit.transform.position);
             targetUnit.unitValue = dto.value;
             targetUnit.isValueRevealed = dto.value_revealed;
 
