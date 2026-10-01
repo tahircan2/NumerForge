@@ -21,52 +21,137 @@ public class FusionSession : MonoBehaviour
         return player == runner.LocalPlayer ? "Player2" : "Player1";
     }
 
+    public enum Link { Idle, Connecting, SearchingRoom, Joining, InRoom, RoomNotFound, RoomTaken, Failed }
+    public Link State { get; private set; }
+    public string StateDetail { get; private set; } = "";
+
+    private void SetLink(Link state, string detail = "")
+    {
+        State = state;
+        StateDetail = detail;
+        RTSNetworkManager.Instance?.NotifyLobbyStateChanged();
+    }
+
+    // Round trip to the other peer in ms (host: the client; client: the host); -1 before a peer is connected.
+    public float PeerPingMs()
+    {
+        if (Runner == null || !Runner.IsRunning) return -1f;
+        if (!Runner.IsServer) return (float)Runner.GetPlayerRtt(Runner.LocalPlayer) * 1000f;
+        foreach (PlayerRef p in Runner.ActivePlayers)
+            if (p != Runner.LocalPlayer) return (float)Runner.GetPlayerRtt(p) * 1000f;
+        return -1f;
+    }
+
     // A newer Begin (e.g. the player switched room) cancels the older one's pending retries.
     private int beginGeneration;
     private System.Threading.Tasks.Task<StartGameResult> starting;
+    // A scene reload destroys this component before Photon has released the old room; the next session waits for it.
+    private static System.Threading.Tasks.Task pendingShutdown;
 
-    public async void Begin(bool asHost, string sessionName)
+    private async System.Threading.Tasks.Task ShutdownRunner()
+    {
+        NetworkRunner old = Runner;
+        Runner = null;
+        if (old != null) pendingShutdown = old.Shutdown();
+        if (pendingShutdown != null) await pendingShutdown;
+    }
+
+    // patience: host = seconds to keep retrying while the old room still exists; client = seconds to wait for the room
+    // to be listed (0 = wait forever, used when coming back from a match).
+    public async void Begin(bool asHost, string sessionName, float patience = 0f)
     {
         int generation = ++beginGeneration;
         // Shutting a runner down inside StartGame makes Fusion log a failed start; let it finish first.
         if (starting != null) await starting;
         if (generation != beginGeneration) return;
-        if (Runner != null) await Runner.Shutdown();
+        await ShutdownRunner();
         if (generation != beginGeneration) return;
+        float giveUp = Time.realtimeSinceStartup + patience;
 
-        var go = new GameObject("FusionRunner");
-        Runner = go.AddComponent<NetworkRunner>();
-        go.AddComponent<FusionPlayerLog>();
-        // UnityEvent fields are only created by serialization, so a runtime-added component starts with them null.
-        var events = go.AddComponent<NetworkEvents>();
-        events.OnReliableData ??= new NetworkEvents.ReliableDataEvent();
-        events.OnReliableData.AddListener(OnReliableData);
-        events.OnConnectRequest ??= new NetworkEvents.ConnectRequestEvent();
-        events.OnConnectRequest.AddListener(OnConnectRequest);
-        events.OnDisconnectedFromServer ??= new NetworkEvents.DisconnectFromServerEvent();
-        events.OnDisconnectedFromServer.AddListener(OnHostLost);
-
-        // Joining a room that does not exist yet fails with a Fusion error log each try; wait until it is listed.
-        if (!asHost && !await WaitForRoom(events, sessionName, generation)) return;
-
-        starting = Runner.StartGame(new StartGameArgs
+        while (true)
         {
-            GameMode = asHost ? GameMode.Host : GameMode.Client,
-            SessionName = sessionName,
-            PlayerCount = 2,
-        });
-        var result = await starting;
-        starting = null;
-        if (generation != beginGeneration) return;
-        RTSNetworkManager.Instance?.NotifyLobbyStateChanged();
-        if (result.Ok) { Debug.Log($"[FusionSession] {(asHost ? "Host" : "Client")} in session '{sessionName}'"); return; }
-        // A client can come back from a rematch before the host's new session exists, or be refused mid-match.
-        if (asHost) { Debug.LogError($"[FusionSession] StartGame failed: {result.ShutdownReason} {result.ErrorMessage}"); return; }
-        Debug.LogWarning($"[FusionSession] Room '{sessionName}' not joinable yet ({result.ShutdownReason}); retrying.");
-        RejoinLater(sessionName);
+            SetLink(asHost ? Link.Connecting : Link.SearchingRoom);
+            var go = new GameObject("FusionRunner");
+            Runner = go.AddComponent<NetworkRunner>();
+            go.AddComponent<FusionPlayerLog>();
+            // UnityEvent fields are only created by serialization, so a runtime-added component starts with them null.
+            var events = go.AddComponent<NetworkEvents>();
+            events.OnReliableData ??= new NetworkEvents.ReliableDataEvent();
+            events.OnReliableData.AddListener(OnReliableData);
+            events.OnConnectRequest ??= new NetworkEvents.ConnectRequestEvent();
+            events.OnConnectRequest.AddListener(OnConnectRequest);
+            events.OnDisconnectedFromServer ??= new NetworkEvents.DisconnectFromServerEvent();
+            events.OnDisconnectedFromServer.AddListener(OnHostLost);
+
+            // Joining a room that does not exist yet fails with a Fusion error log each try; wait until it is listed.
+            if (!asHost)
+            {
+                int wait = await WaitForRoom(events, sessionName, generation, patience > 0f ? giveUp : float.MaxValue);
+                if (generation != beginGeneration) return;
+                if (wait == 1)
+                {
+                    await ShutdownRunner();
+                    SetLink(Link.RoomNotFound, sessionName);
+                    return;
+                }
+                if (wait == 2)
+                {
+                    await ShutdownRunner();
+                    if (patience > 0f && Time.realtimeSinceStartup >= giveUp) { SetLink(Link.Failed, "Photon sunucusuna ulaşılamadı"); return; }
+                    await System.Threading.Tasks.Task.Delay(2000);
+                    if (generation != beginGeneration) return;
+                    continue;
+                }
+                SetLink(Link.Joining, sessionName);
+            }
+
+            starting = Runner.StartGame(new StartGameArgs
+            {
+                GameMode = asHost ? GameMode.Host : GameMode.Client,
+                SessionName = sessionName,
+                PlayerCount = 2,
+            });
+            var result = await starting;
+            starting = null;
+            if (generation != beginGeneration) return;
+            if (result.Ok)
+            {
+                Debug.Log($"[FusionSession] {(asHost ? "Host" : "Client")} in session '{sessionName}'");
+                SetLink(Link.InRoom, sessionName);
+                return;
+            }
+
+            await ShutdownRunner();
+            if (generation != beginGeneration) return;
+            bool taken = result.ShutdownReason == ShutdownReason.GameIdAlreadyExists;
+            if (asHost && taken && Time.realtimeSinceStartup < giveUp)
+            {
+                // The previous match's room is released by Photon a few seconds after its host left.
+                Debug.Log($"[FusionSession] Room '{sessionName}' still held by Photon; retrying.");
+                await System.Threading.Tasks.Task.Delay(1500);
+                if (generation != beginGeneration) return;
+                continue;
+            }
+            if (asHost) { Debug.LogError($"[FusionSession] StartGame failed: {result.ShutdownReason} {result.ErrorMessage}"); SetLink(taken ? Link.RoomTaken : Link.Failed, sessionName); return; }
+            if (result.ShutdownReason == ShutdownReason.GameIsFull) { SetLink(Link.Failed, "Oda dolu"); return; }
+            Debug.LogWarning($"[FusionSession] Room '{sessionName}' not joinable yet ({result.ShutdownReason}); retrying.");
+            if (patience > 0f && Time.realtimeSinceStartup >= giveUp) { SetLink(Link.RoomNotFound, sessionName); return; }
+            await System.Threading.Tasks.Task.Delay(2000);
+            if (generation != beginGeneration) return;
+        }
     }
 
-    private async System.Threading.Tasks.Task<bool> WaitForRoom(NetworkEvents events, string sessionName, int generation)
+    // Leave the room and go back to idle (menu "back").
+    public async void Leave()
+    {
+        beginGeneration++;
+        if (starting != null) await starting;
+        await ShutdownRunner();
+        SetLink(Link.Idle);
+    }
+
+    // 0 = listed, 1 = timed out, 2 = Photon lobby unavailable, -1 = cancelled by a newer Begin.
+    private async System.Threading.Tasks.Task<int> WaitForRoom(NetworkEvents events, string sessionName, int generation, float giveUp)
     {
         bool listed = false;
         events.OnSessionListUpdate ??= new NetworkEvents.SessionListUpdateEvent();
@@ -74,21 +159,21 @@ public class FusionSession : MonoBehaviour
         // The runner collects its callback components only in StartGame; the lobby wait comes before that.
         Runner.AddCallbacks(events);
         var lobby = await Runner.JoinSessionLobby(SessionLobby.ClientServer);
-        if (generation != beginGeneration) return false;
+        if (generation != beginGeneration) return -1;
         if (!lobby.Ok)
         {
-            Debug.LogWarning($"[FusionSession] Photon lobby unavailable ({lobby.ShutdownReason}); retrying.");
-            RejoinLater(sessionName);
-            return false;
+            Debug.LogWarning($"[FusionSession] Photon lobby unavailable ({lobby.ShutdownReason}).");
+            return 2;
         }
         Debug.Log($"[FusionSession] Waiting for room '{sessionName}'...");
         while (!listed)
         {
             await System.Threading.Tasks.Task.Delay(250);
-            if (this == null || generation != beginGeneration) return false;
+            if (this == null || generation != beginGeneration) return -1;
+            if (Time.realtimeSinceStartup >= giveUp) return 1;
         }
         Runner.RemoveCallbacks(events);
-        return true;
+        return 0;
     }
 
     private async void RejoinLater(string sessionName)
@@ -220,7 +305,7 @@ public class FusionSession : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (Runner != null) Runner.Shutdown();
+        if (Runner != null) pendingShutdown = Runner.Shutdown();
     }
 }
 

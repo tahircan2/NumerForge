@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Net.Sockets;
 using UnityEngine;
 
 public enum NetworkLobbyState
@@ -75,8 +74,6 @@ public class RTSNetworkManager : MonoBehaviour
     // Role chosen once per process; a lobby reload must not re-detect it from a port the other side may still hold.
     private static bool? keptIsHost;
     private static string keptRoom;
-    // Local bridge port: a second process on the same PC sees it taken and starts as the client.
-    private const int BridgePort = 8765;
     private float nextLobbyPush;
     private bool returningToLobby;
 
@@ -127,15 +124,14 @@ public class RTSNetworkManager : MonoBehaviour
             explicitRoleSet = true;
         }
 
-        // Auto-detect role: If no explicit command-line role flag was passed and another instance (Host) is already listening on port, default to Client (Player2)
-        if (!explicitRoleSet && IsPortInUse(BridgePort))
+        // Launched with no role flag: stay idle until the player picks Create/Join in the menu. After a match the
+        // role and room are kept, and the rematch waits for Photon to release the old room.
+        if (!explicitRoleSet && !offline)
         {
-            isHost = false;
-            Debug.Log($"[RTSNetworkManager] 🌐 Host instance detected on port {BridgePort}. Automatically starting this process as CLIENT (Player2).");
+            localPlayerId = isHost ? hostPlayerId : clientPlayerId;
+            return;
         }
-
-        // Initialize session
-        StartSession(isHost);
+        StartSession(isHost, isHost ? 20f : 0f);
     }
 
     private void Update()
@@ -168,7 +164,7 @@ public class RTSNetworkManager : MonoBehaviour
         lobbyState = NetworkLobbyState.LobbyWaiting;
         connectedPlayers.Clear();
         connectedPlayers.Add(hostPlayerId);
-        StartSession(true);
+        StartSession(true, 6f);
 
         if (UnityLiveStateBridge.Instance != null)
         {
@@ -188,13 +184,27 @@ public class RTSNetworkManager : MonoBehaviour
         lobbyState = NetworkLobbyState.LobbyWaiting;
         connectedPlayers.Clear();
         connectedPlayers.Add(clientPlayerId);
-        StartSession(false);
+        StartSession(false, 12f);
 
         if (UnityLiveStateBridge.Instance != null)
         {
             UnityLiveStateBridge.Instance.StopBridgeServer();
         }
 
+        OnLobbyStateChanged?.Invoke();
+    }
+
+    // Menu "back": drop the Photon session and forget the role so the next Create/Join starts clean.
+    public void LeaveSession()
+    {
+        keptIsHost = null;
+        isClientConnected = false;
+        isHostReady = false;
+        isClientReady = false;
+        lobbyState = NetworkLobbyState.LobbyWaiting;
+        connectedPlayers.Clear();
+        if (FusionSession.Instance != null) FusionSession.Instance.Leave();
+        if (UnityLiveStateBridge.Instance != null) UnityLiveStateBridge.Instance.StopBridgeServer();
         OnLobbyStateChanged?.Invoke();
     }
 
@@ -368,7 +378,7 @@ public class RTSNetworkManager : MonoBehaviour
         OnLobbyStateChanged?.Invoke();
     }
 
-    public void StartSession(bool asHost)
+    public void StartSession(bool asHost, float patience = 0f)
     {
         isHost = asHost;
         keptIsHost = asHost;
@@ -423,29 +433,7 @@ public class RTSNetworkManager : MonoBehaviour
 
         if (offline) return;
         var fusion = GetComponent<FusionSession>() ?? gameObject.AddComponent<FusionSession>();
-        fusion.Begin(asHost, roomName);
-    }
-
-    public bool IsPortInUse(int port)
-    {
-        try
-        {
-            using (var client = new TcpClient())
-            {
-                var result = client.BeginConnect("127.0.0.1", port, null, null);
-                bool success = result.AsyncWaitHandle.WaitOne(120);
-                if (success && client.Connected)
-                {
-                    client.EndConnect(result);
-                    return true;
-                }
-                return false;
-            }
-        }
-        catch
-        {
-            return false;
-        }
+        fusion.Begin(asHost, roomName, patience);
     }
 
     public void RegisterPlayerJoin(string playerId)

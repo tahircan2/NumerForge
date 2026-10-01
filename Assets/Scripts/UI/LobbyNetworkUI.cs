@@ -26,15 +26,24 @@ public class LobbyNetworkUI : MonoBehaviour
     private TextMeshProUGUI titleText;
     private TextMeshProUGUI subtitleText;
 
-    // Role selection buttons
-    private Button hostModeBtn;
-    private Button clientModeBtn;
-    private TextMeshProUGUI hostBtnText;
-    private TextMeshProUGUI clientBtnText;
+    // Create/Join screen (room code entry + connection feedback)
+    private GameObject connectRoot;
+    private bool connectAsHost;
+    private TextMeshProUGUI connectTitle;
+    private TextMeshProUGUI connectHint;
+    private TMP_InputField connectCodeInput;
+    private Button connectGoBtn;
+    private Button newCodeBtn;
+    private TextMeshProUGUI connectGoLabel;
+    private TextMeshProUGUI connectStatus;
+    private TextMeshProUGUI connectPing;
+    private float nextServerPing;
+    private float serverPingMs = -1f;
 
-    // Photon room code (both roles)
-    private TMP_InputField roomInputField;
+    // Lobby: room code display and connection status
+    private TextMeshProUGUI roomCodeText;
     private TextMeshProUGUI roomStatusText;
+    private float nextLobbyRefresh;
 
     // Player slots
     private TextMeshProUGUI p1SlotText;
@@ -120,6 +129,16 @@ public class LobbyNetworkUI : MonoBehaviour
 
     private void Update()
     {
+        if (connectRoot != null && connectRoot.activeSelf && Time.unscaledTime >= nextServerPing)
+        {
+            nextServerPing = Time.unscaledTime + 5f;
+            RefreshServerPing();
+        }
+        if (lobbyPanel != null && lobbyPanel.activeInHierarchy && Time.unscaledTime >= nextLobbyRefresh)
+        {
+            nextLobbyRefresh = Time.unscaledTime + 1f; // pings move without any lobby event
+            RefreshUI();
+        }
         if (lobbyPanel == null || !lobbyPanel.activeInHierarchy) return;
         if (menuRoot != null && menuRoot.activeSelf) return;
 
@@ -176,30 +195,13 @@ public class LobbyNetworkUI : MonoBehaviour
         titleText = CreateText(lobbyPanel, "Title", new Vector2(0, 295), new Vector2(640, 36), 21, FontStyle.Bold, new Color(1f, 0.85f, 0.35f), "⚔️ İKİ MASA — RTS ÇOK OYUNCULU LOBİ ⚔️", TextAnchor.MiddleCenter);
         subtitleText = CreateText(lobbyPanel, "Subtitle", new Vector2(0, 266), new Vector2(640, 20), 12, FontStyle.Normal, new Color(0.75f, 0.78f, 0.82f), "Photon Fusion ile İnternet Üzerinden Bağlantı — Oda Kodu ile Katıl", TextAnchor.MiddleCenter);
 
-        // 4. Role Selection Buttons Row
-        hostModeBtn = CreateButton(lobbyPanel, "HostModeBtn", new Vector2(-155, 222), new Vector2(280, 38), new Color(0.18f, 0.35f, 0.65f), () => OnSelectHostMode());
-        hostBtnText = hostModeBtn.GetComponentInChildren<TextMeshProUGUI>();
-        hostBtnText.text = "👑 ODA KUR (Player 1 - Mavi)";
-
-        clientModeBtn = CreateButton(lobbyPanel, "ClientModeBtn", new Vector2(155, 222), new Vector2(280, 38), new Color(0.55f, 0.22f, 0.22f), () => OnSelectClientMode());
-        clientBtnText = clientModeBtn.GetComponentInChildren<TextMeshProUGUI>();
-        clientBtnText.text = "⚔️ ODAYA KATIL (Player 2 - Kırmızı)";
-
-        // 5. Room code (Photon session name)
-        GameObject roomGroup = new GameObject("RoomGroup");
-        roomGroup.transform.SetParent(lobbyPanel.transform, false);
-        RectTransform rgRt = roomGroup.AddComponent<RectTransform>();
-        rgRt.anchorMin = new Vector2(0.5f, 0.5f);
-        rgRt.anchorMax = new Vector2(0.5f, 0.5f);
-        rgRt.anchoredPosition = new Vector2(0, 160);
-        rgRt.sizeDelta = new Vector2(620, 52);
-
-        CreateText(roomGroup, "RoomLabel", new Vector2(-150, 8), new Vector2(120, 26), 13, FontStyle.Bold, Color.white, "🔑 Oda Kodu:", TextAnchor.MiddleRight);
-        string room = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.roomName : "IkiMasa_Room_1";
-        roomInputField = CreateInputField(roomGroup, "RoomInput", new Vector2(20, 8), new Vector2(210, 30), room);
-        roomInputField.characterLimit = 32;
-
-        roomStatusText = CreateText(roomGroup, "RoomStatus", new Vector2(0, -18), new Vector2(600, 20), 12, FontStyle.Italic, new Color(0.9f, 0.8f, 0.3f), "Oda kodunu girip Oda Kur veya Odaya Katıl'a basın.", TextAnchor.MiddleCenter);
+        // 4. Room code (copyable) and connection status
+        CreateText(lobbyPanel, "RoomLabel", new Vector2(-210, 224), new Vector2(150, 30), 15, FontStyle.Bold, Color.white, "🔑 Oda Kodu:", TextAnchor.MiddleRight);
+        roomCodeText = CreateText(lobbyPanel, "RoomCode", new Vector2(10, 224), new Vector2(190, 34), 22, FontStyle.Bold, UiTheme.GoldText, "", TextAnchor.MiddleLeft);
+        var copyBtn = CreateButton(lobbyPanel, "CopyCodeBtn", new Vector2(215, 224), new Vector2(150, 34), UiTheme.ButtonWood, CopyRoomCode);
+        copyBtn.GetComponentInChildren<TextMeshProUGUI>().text = "📋 Kopyala";
+        roomStatusText = CreateText(lobbyPanel, "RoomStatus", new Vector2(0, 176), new Vector2(630, 40), 13, FontStyle.Italic, new Color(0.9f, 0.8f, 0.3f), "", TextAnchor.MiddleCenter);
+        roomStatusText.textWrappingMode = TextWrappingModes.Normal;
 
         // 7. Dynamic Map Preset Selection Card (1v1 Support)
         mapPresetGroup = CardAt(lobbyPanel, "MapPresetCard", new Vector2(0, 62), new Vector2(620, 120), UiTheme.WoodDark, true);
@@ -277,11 +279,13 @@ public class LobbyNetworkUI : MonoBehaviour
         topImg.raycastTarget = false;
 
         backBtn = UiTheme.Button(root, "BackBtn", new Vector2(0f, 1f), new Vector2(0f, 1f), "‹ Ana Menü", UiTheme.ButtonWood,
-            () => ShowMenu(true));
+            () => { if (RTSNetworkManager.Instance != null) RTSNetworkManager.Instance.LeaveSession(); ShowMenu(true); });
         Place(backBtn, new Vector2(0f, 1f), new Vector2(200f, 44f), new Vector2(24f, -24f));
 
         GameObject credits = null, settings = null;
         BuildMainMenu(root, logo, () => credits.SetActive(true), () => settings.SetActive(true));
+
+        BuildConnectScreen(root, logo);
 
         credits = UiTheme.Panel(root, "Credits", new Vector2(0.25f, 0.1f), new Vector2(0.75f, 0.9f), UiTheme.WoodDark).gameObject;
         credits.SetActive(false);
@@ -338,8 +342,8 @@ public class LobbyNetworkUI : MonoBehaviour
         var items = new (string label, Action act)[]
         {
             ("OYNA  (Yapay Zekâya Karşı — Yakında)", null),
-            ("OYUN KUR", () => { ShowMenu(false); OnSelectHostMode(); }),
-            ("OYUNA KATIL", () => ShowMenu(false)),
+            ("OYUN KUR", () => ShowConnect(true)),
+            ("OYUNA KATIL", () => ShowConnect(false)),
             ("AYARLAR", openSettings),
             ("EMEĞİ GEÇENLER", openCredits),
             ("ÇIKIŞ", QuitGame),
@@ -360,9 +364,10 @@ public class LobbyNetworkUI : MonoBehaviour
 
     private void ShowMenu(bool show)
     {
-        if (!show) menuDone = true;
+        menuDone = !show;
         if (menuRoot != null) menuRoot.SetActive(show);
-        if (backBtn != null) backBtn.gameObject.SetActive(!show);
+        if (show && connectRoot != null) connectRoot.SetActive(false);
+        if (backBtn != null) backBtn.gameObject.SetActive(!show && !(connectRoot != null && connectRoot.activeSelf));
     }
 
     private static void QuitGame()
@@ -405,18 +410,6 @@ public class LobbyNetworkUI : MonoBehaviour
         if (titleText != null)
         {
             titleText.text = isHost ? "⚔️ İKİ MASA — HOST (Player 1 - Mavi) ⚔️" : "⚔️ İKİ MASA — İSTEMCİ (Player 2 - Kırmızı) ⚔️";
-        }
-
-        // Update Role Buttons Highlight
-        if (hostModeBtn != null && clientModeBtn != null)
-        {
-            hostModeBtn.interactable = true;
-            if (hostBtnText != null) hostBtnText.text = isHost ? "👑 ODA SAHİBİ (Player 1)" : "👑 ODA KUR (Player 1 - Mavi)";
-            hostModeBtn.image.color = isHost ? new Color(0.15f, 0.45f, 0.95f) : new Color(0.15f, 0.22f, 0.32f);
-
-            clientModeBtn.interactable = true;
-            if (clientBtnText != null) clientBtnText.text = !isHost ? "⚔️ ODADA (Player 2)" : "⚔️ ODAYA KATIL (Player 2 - Kırmızı)";
-            clientModeBtn.image.color = !isHost ? new Color(0.85f, 0.25f, 0.25f) : new Color(0.32f, 0.15f, 0.15f);
         }
 
         // Dynamic Map Preset Buttons & Telemetry
@@ -484,7 +477,9 @@ public class LobbyNetworkUI : MonoBehaviour
         // Update Player 1 Slot
         if (p1SlotText != null && p1ReadyBadge != null)
         {
-            p1SlotText.text = "👑 Player 1 (Mavi - Host): BAĞLI";
+            float ping = FusionSession.Instance != null ? FusionSession.Instance.PeerPingMs() : -1f;
+            string pingTag = ping >= 0f ? $"  ·  {ping:F0} ms" : "";
+            p1SlotText.text = "👑 Player 1 (Mavi - Host): BAĞLI" + (isHost ? "" : pingTag);
             p1ReadyBadge.text = hReady ? "✔ HAZIR" : "⏳ BEKLİYOR";
             p1ReadyBadge.color = hReady ? new Color(0.3f, 1f, 0.4f) : new Color(1f, 0.85f, 0.3f);
         }
@@ -495,7 +490,8 @@ public class LobbyNetworkUI : MonoBehaviour
             bool p2Connected = isClientConn || (!isHost && ClientNetworkSync.Instance != null && ClientNetworkSync.Instance.isConnectedToHost);
             if (p2Connected)
             {
-                p2SlotText.text = "⚔️ Player 2 (Kırmızı - Client): BAĞLI";
+                float ping2 = FusionSession.Instance != null ? FusionSession.Instance.PeerPingMs() : -1f;
+                p2SlotText.text = "⚔️ Player 2 (Kırmızı - Client): BAĞLI" + (ping2 >= 0f ? $"  ·  {ping2:F0} ms" : "");
                 p2ReadyBadge.text = cReady ? "✔ HAZIR" : "⏳ BEKLİYOR";
                 p2ReadyBadge.color = cReady ? new Color(0.3f, 1f, 0.4f) : new Color(1f, 0.85f, 0.3f);
             }
@@ -529,33 +525,43 @@ public class LobbyNetworkUI : MonoBehaviour
             fogToggleBtn.image.color = revealAll ? new Color(0.18f, 0.55f, 0.4f) : new Color(0.22f, 0.25f, 0.32f);
         }
 
-        // Photon connection status
-        if (roomStatusText != null)
+        RefreshConnectionTexts(isHost, isClientConn);
+    }
+
+    // One place that turns the Photon link state into player-facing feedback (lobby line and Create/Join screen).
+    private void RefreshConnectionTexts(bool isHost, bool isClientConn)
+    {
+        var net = RTSNetworkManager.Instance;
+        var fs = FusionSession.Instance;
+        var link = fs != null ? fs.State : FusionSession.Link.Idle;
+        string room = net.roomName;
+        string msg; Color col;
+        var warn = new Color(1f, 0.85f, 0.3f); var bad = new Color(1f, 0.45f, 0.4f); var good = new Color(0.35f, 0.9f, 0.5f);
+        if (net.offline) { msg = "Çevrimdışı mod (-offline): Photon kullanılmıyor."; col = UiTheme.Muted; }
+        else switch (link)
         {
-            string room = RTSNetworkManager.Instance.roomName;
-            bool photonUp = FusionSession.Instance != null && FusionSession.Instance.Runner != null && FusionSession.Instance.Runner.IsRunning;
-            if (RTSNetworkManager.Instance.offline)
-            {
-                roomStatusText.text = "Çevrimdışı mod (-offline): Photon kullanılmıyor.";
-                roomStatusText.color = new Color(0.7f, 0.75f, 0.8f);
-            }
-            else if (isHost)
-            {
-                roomStatusText.text = photonUp
-                    ? (isClientConn ? $"🟢 '{room}' odası açık — Player 2 bağlandı." : $"🌐 '{room}' odası açık — arkadaşın bu kodla katılsın.")
-                    : $"🔄 Photon'a bağlanılıyor ('{room}')...";
-                roomStatusText.color = photonUp ? new Color(0.35f, 0.9f, 0.5f) : new Color(1f, 0.85f, 0.3f);
-            }
-            else if (ClientNetworkSync.Instance != null && ClientNetworkSync.Instance.isConnectedToHost)
-            {
-                roomStatusText.text = $"🟢 '{room}' odasına bağlandı ({ClientNetworkSync.Instance.currentPingMs:F0} ms)";
-                roomStatusText.color = new Color(0.3f, 1f, 0.4f);
-            }
-            else
-            {
-                roomStatusText.text = $"🔄 '{room}' odası aranıyor (host henüz açmadıysa bekleniyor)...";
-                roomStatusText.color = new Color(1f, 0.85f, 0.3f);
-            }
+            case FusionSession.Link.Connecting: msg = $"🔄 Photon'a bağlanılıyor, '{room}' odası açılıyor..."; col = warn; break;
+            case FusionSession.Link.SearchingRoom: msg = $"🔎 '{room}' odası aranıyor... (host odayı açana kadar bekleniyor)"; col = warn; break;
+            case FusionSession.Link.Joining: msg = $"✔ '{room}' odası bulundu! Katılınıyor..."; col = good; break;
+            case FusionSession.Link.RoomNotFound: msg = $"❌ '{room}' koduyla oda bulunamadı. Kodu kontrol et; host odayı açmış olmalı."; col = bad; break;
+            case FusionSession.Link.RoomTaken: msg = $"❌ '{room}' kodu başka bir odada kullanılıyor. Farklı bir kod dene."; col = bad; break;
+            case FusionSession.Link.Failed: msg = $"❌ Bağlantı kurulamadı: {fs.StateDetail}"; col = bad; break;
+            case FusionSession.Link.InRoom:
+                if (isHost) msg = isClientConn ? $"🟢 '{room}' odası dolu — rakip bağlandı." : $"🌐 '{room}' odası açıldı — arkadaşın bu kodla katılsın.";
+                else msg = $"🟢 '{room}' odasına bağlandın.";
+                col = good; break;
+            default: msg = "Henüz bir odada değilsin."; col = UiTheme.Muted; break;
+        }
+        if (roomStatusText != null) { roomStatusText.text = msg; roomStatusText.color = col; }
+        if (roomCodeText != null) roomCodeText.text = room;
+        if (connectRoot != null && connectRoot.activeSelf)
+        {
+            bool busy = link == FusionSession.Link.Connecting || link == FusionSession.Link.SearchingRoom || link == FusionSession.Link.Joining;
+            connectStatus.text = link == FusionSession.Link.Idle ? "" : msg;
+            connectStatus.color = col;
+            connectGoLabel.text = busy ? "İPTAL" : (connectAsHost ? "ODAYI OLUŞTUR" : "KATIL");
+            connectCodeInput.interactable = !busy;
+            if (link == FusionSession.Link.InRoom) { connectRoot.SetActive(false); ShowMenu(false); }
         }
     }
 
@@ -598,20 +604,133 @@ public class LobbyNetworkUI : MonoBehaviour
         }
     }
 
-    private string EnteredRoom() => roomInputField != null ? roomInputField.text : null;
-
-    private void OnSelectHostMode()
+    private void CopyRoomCode()
     {
         if (RTSNetworkManager.Instance == null) return;
-        RTSNetworkManager.Instance.ConfigureHost(EnteredRoom());
+        GUIUtility.systemCopyBuffer = RTSNetworkManager.Instance.roomName;
+        if (roomStatusText != null) roomStatusText.text = "📋 Oda kodu panoya kopyalandı.";
+    }
+
+    // ── Create / Join screen ──────────────────────────────────────────────
+
+    private static string RandomCode()
+    {
+        const string chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L lookalikes
+        var c = new char[5];
+        for (int i = 0; i < c.Length; i++) c[i] = chars[UnityEngine.Random.Range(0, chars.Length)];
+        return new string(c);
+    }
+
+    private static bool CodeValid(string code) => code.Length >= 3 && code.Length <= 24 && System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-Z0-9_-]+$");
+
+    private void BuildConnectScreen(GameObject root, Sprite logo)
+    {
+        connectRoot = UiTheme.Rect(root, "ConnectScreen", Vector2.zero, Vector2.one).gameObject;
+        connectRoot.AddComponent<Image>().color = new Color(0.055f, 0.048f, 0.04f, 1f);
+        var glow = UiTheme.Rect(connectRoot, "Glow", new Vector2(0.45f, 0f), Vector2.one).gameObject.AddComponent<Image>();
+        glow.color = new Color(0.16f, 0.12f, 0.07f, 0.55f);
+        glow.raycastTarget = false;
+        var emblem = UiTheme.Rect(connectRoot, "Emblem", new Vector2(0.78f, 0.5f), new Vector2(0.78f, 0.5f));
+        emblem.sizeDelta = new Vector2(480f, 480f);
+        var emblemImg = emblem.gameObject.AddComponent<Image>();
+        emblemImg.sprite = logo;
+        emblemImg.preserveAspect = true;
+        emblemImg.raycastTarget = false;
+
+        connectTitle = UiTheme.Text(connectRoot, "Title", new Vector2(0.06f, 0.78f), new Vector2(0.55f, 0.92f), Vector2.zero, Vector2.zero,
+            64f, UiTheme.GoldText, "", TextAlignmentOptions.MidlineLeft, true);
+        connectHint = UiTheme.Text(connectRoot, "Hint", new Vector2(0.06f, 0.66f), new Vector2(0.55f, 0.78f), Vector2.zero, Vector2.zero,
+            UiTheme.SizeBody, UiTheme.Muted, "", TextAlignmentOptions.TopLeft);
+        connectHint.textWrappingMode = TextWrappingModes.Normal;
+        connectHint.enableAutoSizing = false;
+
+        UiTheme.Text(connectRoot, "CodeLabel", new Vector2(0.06f, 0.58f), new Vector2(0.30f, 0.64f), Vector2.zero, Vector2.zero,
+            UiTheme.SizeBody, UiTheme.Ivory, "ODA KODU", TextAlignmentOptions.MidlineLeft);
+        connectCodeInput = UiTheme.Input(connectRoot, "CodeInput", new Vector2(0.06f, 0.49f), new Vector2(0.30f, 0.575f), "örn. K7M2Q", 32f);
+        connectCodeInput.characterLimit = 24;
+        connectCodeInput.onValidateInput = (_, __, ch) => char.IsLetterOrDigit(ch) || ch == '-' || ch == '_' ? char.ToUpperInvariant(ch) : '\0';
+        connectCodeInput.onSubmit.AddListener(_ => OnConnectGo());
+        newCodeBtn = UiTheme.Button(connectRoot, "NewCodeBtn", new Vector2(0.31f, 0.49f), new Vector2(0.43f, 0.575f), "Yeni Kod", UiTheme.ButtonWood,
+            () => connectCodeInput.text = RandomCode(), UiTheme.SizeSmall);
+
+        connectGoBtn = UiTheme.Button(connectRoot, "GoBtn", new Vector2(0.06f, 0.37f), new Vector2(0.30f, 0.46f), "", UiTheme.Approve, OnConnectGo, 26f);
+        connectGoLabel = connectGoBtn.GetComponentInChildren<TextMeshProUGUI>();
+
+        connectStatus = UiTheme.Text(connectRoot, "Status", new Vector2(0.06f, 0.25f), new Vector2(0.55f, 0.36f), Vector2.zero, Vector2.zero,
+            UiTheme.SizeBody, UiTheme.Muted, "", TextAlignmentOptions.TopLeft);
+        connectStatus.textWrappingMode = TextWrappingModes.Normal;
+        connectStatus.enableAutoSizing = false;
+
+        connectPing = UiTheme.Text(connectRoot, "Ping", new Vector2(0.06f, 0.16f), new Vector2(0.55f, 0.22f), Vector2.zero, Vector2.zero,
+            UiTheme.SizeSmall, UiTheme.Muted, "", TextAlignmentOptions.MidlineLeft);
+
+        UiTheme.Button(connectRoot, "BackBtn", new Vector2(0.06f, 0.05f), new Vector2(0.20f, 0.12f), "‹ Geri", UiTheme.ButtonWood, OnConnectBack, UiTheme.SizeBody);
+        connectRoot.SetActive(false);
+    }
+
+    private void ShowConnect(bool asHost)
+    {
+        connectAsHost = asHost;
+        menuDone = true;
+        if (menuRoot != null) menuRoot.SetActive(false);
+        connectRoot.SetActive(true);
+        if (backBtn != null) backBtn.gameObject.SetActive(false);
+        connectTitle.text = asHost ? "ODA KUR" : "ODAYA KATIL";
+        connectHint.text = asHost
+            ? "Bir oda kodu belirle ve odayı oluştur. Kodu arkadaşına ilet; o \"Oyuna Katıl\" ekranından aynı kodu girerek bağlanır."
+            : "Host'un sana ilettiği oda kodunu yaz ve Enter'a bas (veya Katıl'a tıkla). Host odayı henüz açmadıysa kod bulunamaz.";
+        connectCodeInput.text = asHost ? RandomCode() : "";
+        newCodeBtn.gameObject.SetActive(asHost);
+        connectStatus.text = "";
+        connectCodeInput.ActivateInputField();
+        nextServerPing = 0f;
         RefreshUI();
     }
 
-    private void OnSelectClientMode()
+    private void OnConnectGo()
     {
-        if (RTSNetworkManager.Instance == null) return;
-        RTSNetworkManager.Instance.ConfigureClient(EnteredRoom());
+        var net = RTSNetworkManager.Instance;
+        var fs = FusionSession.Instance;
+        if (net == null) return;
+        var link = fs != null ? fs.State : FusionSession.Link.Idle;
+        bool busy = link == FusionSession.Link.Connecting || link == FusionSession.Link.SearchingRoom || link == FusionSession.Link.Joining;
+        if (busy)
+        {
+            net.LeaveSession();
+            connectStatus.text = "İptal edildi.";
+            connectStatus.color = UiTheme.Muted;
+            return;
+        }
+        string code = connectCodeInput.text.Trim().ToUpperInvariant();
+        if (!CodeValid(code))
+        {
+            connectStatus.text = "⚠ Oda kodu 3–24 karakter olmalı (harf, rakam, - veya _).";
+            connectStatus.color = new Color(1f, 0.85f, 0.3f);
+            return;
+        }
+        connectCodeInput.text = code;
+        if (connectAsHost) net.ConfigureHost(code); else net.ConfigureClient(code);
         RefreshUI();
+    }
+
+    private void OnConnectBack()
+    {
+        if (RTSNetworkManager.Instance != null) RTSNetworkManager.Instance.LeaveSession();
+        ShowMenu(true);
+    }
+
+    // Round trip to the Photon name server (ICMP); shown so a player can tell a bad connection before creating or joining.
+    private async void RefreshServerPing()
+    {
+        try
+        {
+            using var ping = new System.Net.NetworkInformation.Ping();
+            var reply = await ping.SendPingAsync("ns.photonengine.io", 2000);
+            serverPingMs = reply.Status == System.Net.NetworkInformation.IPStatus.Success ? reply.RoundtripTime : -1f;
+        }
+        catch (Exception) { serverPingMs = -1f; }
+        if (connectPing != null)
+            connectPing.text = serverPingMs >= 0f ? $"📶 Photon sunucu gecikmesi: {serverPingMs:F0} ms" : "📶 Photon sunucu gecikmesi ölçülemedi (ICMP engelli olabilir)";
     }
 
     private void OnToggleReady()
