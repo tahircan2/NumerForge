@@ -174,7 +174,8 @@ public class SelectionVisualizer : MonoBehaviour
         if (!circleMaterials.TryGetValue(color, out var mat))
         {
             mat = new Material(circleMaterial);
-            mat.SetColor("_TintColor", new Color(color.r, color.g, color.b, 1f));
+            // the rune texture is sparse (7% bright), so push the tint well past white
+            mat.SetColor("_TintColor", new Color(color.r, color.g, color.b, 1f) * 2.5f);
             circleMaterials[color] = mat;
         }
         var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
