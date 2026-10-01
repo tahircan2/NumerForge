@@ -12,6 +12,23 @@ using System.Linq;
 /// </summary>
 public class WorldHealthBar : MonoBehaviour
 {
+    private static Material badgeMaterial;
+    private static Material BadgeMaterial
+    {
+        get
+        {
+            if (badgeMaterial != null) return badgeMaterial;
+            badgeMaterial = new Material(UiTheme.Body.material) { name = "UI_Font_Body Badge" };
+            badgeMaterial.SetFloat(TMPro.ShaderUtilities.ID_OutlineWidth, 0.2f);
+            badgeMaterial.SetColor(TMPro.ShaderUtilities.ID_OutlineColor, new Color(0.08f, 0.05f, 0.02f));
+            badgeMaterial.EnableKeyword("UNDERLAY_ON");
+            badgeMaterial.SetColor(TMPro.ShaderUtilities.ID_UnderlayColor, new Color(0f, 0f, 0f, 0.6f));
+            badgeMaterial.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetY, -0.4f);
+            badgeMaterial.SetFloat(TMPro.ShaderUtilities.ID_UnderlaySoftness, 0.3f);
+            return badgeMaterial;
+        }
+    }
+
     private Unit targetUnit;
     private Building targetBuilding;
     private Transform camTransform;
@@ -118,6 +135,11 @@ public class WorldHealthBar : MonoBehaviour
         valueText = UiTheme.Text(valueBadgeObj, "ValueText", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, 12f,
             new Color(1f, 0.88f, 0.25f), "[V: 2]", TMPro.TextAlignmentOptions.Center);
         valueText.fontStyle = TMPro.FontStyles.Bold;
+        // World-space badge is below the screen-text floor and drawn over terrain: outline + underlay on one shared material.
+        valueText.enableAutoSizing = false;
+        valueText.overflowMode = TMPro.TextOverflowModes.Overflow;
+        valueText.fontSize = 12f;
+        valueText.fontSharedMaterial = BadgeMaterial;
 
         // Only military units possess an Arithmetic Value badge
         bool isMilitary = (targetUnit != null && !(targetUnit is WorkerUnit));

@@ -24,23 +24,25 @@ public static class UiArtBuilder
             Debug.Log("[UiArtBuilder] Imported TMP Essential Resources; run the menu item again once the import finishes.");
             return;
         }
-        var body = Make("Assets/Art/UI/Fonts/NotoSans-SemiBold.ttf", "UI_Font_Body");
-        var heading = Make("Assets/Art/UI/Fonts/Cinzel-Bold.ttf", "UI_Font_Heading");
+        var body = Make("Assets/Art/UI/Fonts/NotoSans-SemiBold.ttf", "UI_Font_Body", 2048);
+        var heading = Make("Assets/Art/UI/Fonts/Cinzel-Bold.ttf", "UI_Font_Heading", 1024);
         heading.fallbackFontAssetTable = new List<TMP_FontAsset> { body };
         EditorUtility.SetDirty(heading);
         AssetDatabase.SaveAssets();
         Debug.Log("[UiArtBuilder] Built UI_Font_Body and UI_Font_Heading");
     }
 
-    private static TMP_FontAsset Make(string ttf, string name)
+    private static TMP_FontAsset Make(string ttf, string name, int atlas)
     {
         string path = Out + name + ".asset";
         AssetDatabase.DeleteAsset(path);
-        var fa = TMP_FontAsset.CreateFontAsset(AssetDatabase.LoadAssetAtPath<Font>(ttf), 56, 6, GlyphRenderMode.SDFAA,
-            1024, 1024, AtlasPopulationMode.Dynamic, false);
+        var fa = TMP_FontAsset.CreateFontAsset(AssetDatabase.LoadAssetAtPath<Font>(ttf), 90, 9, GlyphRenderMode.SDFAA,
+            atlas, atlas, AtlasPopulationMode.Dynamic, false);
         fa.name = name;
         if (!fa.TryAddCharacters(Charset(), out string missing))
             Debug.LogWarning($"[UiArtBuilder] {name} lacks: {missing}");
+        fa.material.shader = Shader.Find("TextMeshPro/Distance Field");
+        fa.material.SetFloat(ShaderUtilities.ID_Sharpness, 0.15f);
         fa.atlasPopulationMode = AtlasPopulationMode.Static;
         AssetDatabase.CreateAsset(fa, path);
         foreach (var t in fa.atlasTextures)

@@ -210,7 +210,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
     {
         var pill = UiTheme.Panel(parent, $"{name}_Pill", new Vector2(xMin, 0.12f), new Vector2(xMax, 0.88f), UiTheme.WoodDark,
             card: true, raycast: false).gameObject;
-        return UiTheme.Text(pill, name, Vector2.zero, Vector2.one, new Vector2(8, 2), new Vector2(-8, -2), 15f, textCol, text,
+        return UiTheme.Text(pill, name, Vector2.zero, Vector2.one, new Vector2(8, 2), new Vector2(-8, -2), UiTheme.SizeHud, textCol, text,
             TextAlignmentOptions.Center);
     }
 
@@ -244,8 +244,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         Canvas canvas = canvasObj.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
+        UiTheme.ConfigureScaler(scaler);
         canvasObj.AddComponent<GraphicRaycaster>();
 
         AoEHUDManager aoeHud = canvasObj.AddComponent<AoEHUDManager>();
@@ -287,7 +286,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         mmCtrl.miniMapImage = mmRaw;
         mmCtrl.cameraViewportBox = vpRT;
 
-        GameObject selCard = UiTheme.Panel(deck, "SelectionCard_Panel", new Vector2(0.22f, 0.06f), new Vector2(0.64f, 0.94f),
+        GameObject selCard = UiTheme.Panel(deck, "SelectionCard_Panel", new Vector2(0.22f, 0.06f), new Vector2(0.60f, 0.94f),
             UiTheme.WoodDark, card: true).gameObject;
         var portraitFrame = UiTheme.Panel(selCard, "Portrait", new Vector2(0.82f, 0.68f), new Vector2(0.96f, 0.97f), UiTheme.Wood,
             card: true, raycast: false);
@@ -312,9 +311,9 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         aoeHud.unitStatusText = Label(selCard, "UnitStatus", new Vector2(0.04f, 0.06f), new Vector2(0.96f, 0.19f), 13f,
             new Color(0.62f, 0.92f, 0.62f), "Awaiting command");
 
-        RectTransform gridRT = UiTheme.Rect(deck, "AoE_CommandGrid", new Vector2(0.652f, 0.07f), new Vector2(0.99f, 0.93f));
+        RectTransform gridRT = UiTheme.Rect(deck, "AoE_CommandGrid", new Vector2(0.612f, 0.07f), new Vector2(0.99f, 0.93f));
         GridLayoutGroup glg = gridRT.gameObject.AddComponent<GridLayoutGroup>();
-        glg.cellSize = new Vector2(140, 48);
+        glg.cellSize = new Vector2(168, 60);
         glg.spacing = new Vector2(6, 5);
         glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
         glg.constraintCount = 3;

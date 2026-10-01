@@ -17,9 +17,20 @@ public static class UiTheme
     public static readonly Color Ivory = new Color(0.96f, 0.92f, 0.82f);
     public static readonly Color Muted = new Color(0.72f, 0.68f, 0.60f);
     public static readonly Color ButtonWood = new Color(0.47f, 0.36f, 0.22f);
-    public static readonly Color Approve = new Color(0.25f, 0.55f, 0.27f);
+    public static readonly Color Approve = new Color(0.17f, 0.44f, 0.20f);
     public static readonly Color Reject = new Color(0.68f, 0.21f, 0.18f);
-    public static readonly Color Arcane = new Color(0.27f, 0.47f, 0.72f);
+    public static readonly Color Arcane = new Color(0.20f, 0.38f, 0.62f);
+
+    // Type scale at the 1920x1080 reference; SizeSmall is the floor for any screen-space text.
+    public const float SizeSmall = 16f, SizeBody = 18f, SizeHud = 20f, SizeTitle = 28f;
+
+    public static void ConfigureScaler(CanvasScaler scaler)
+    {
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+    }
 
     // @2x source sprites drawn at 1x on the 1920x1080 reference canvas.
     private const float SpriteScale = 2f;
@@ -86,9 +97,10 @@ public static class UiTheme
         var t = Rect(parent, name, anchorMin, anchorMax, offsetMin, offsetMax).gameObject.AddComponent<TextMeshProUGUI>();
         t.font = heading ? Heading : Body;
         t.textPreprocessor = GlyphFilter.Instance;
+        size = Mathf.Max(size, SizeSmall);
         t.fontSize = size;
         t.enableAutoSizing = true;
-        t.fontSizeMin = Mathf.Max(9f, size - 4f);
+        t.fontSizeMin = Mathf.Max(SizeSmall, size - 4f);
         t.fontSizeMax = size;
         t.color = color;
         t.alignment = align;
@@ -99,7 +111,7 @@ public static class UiTheme
     }
 
     public static Button Button(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, string label, Color tint,
-        UnityAction onClick = null, float size = 14f)
+        UnityAction onClick = null, float size = SizeSmall)
     {
         var rt = Rect(parent, name, anchorMin, anchorMax);
         var b = rt.gameObject.AddComponent<Button>();
@@ -119,7 +131,7 @@ public static class UiTheme
     }
 
     public static TMP_InputField Input(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, string placeholder,
-        float size = 13f)
+        float size = SizeSmall)
     {
         var rt = Rect(parent, name, anchorMin, anchorMax);
         rt.gameObject.SetActive(false);
