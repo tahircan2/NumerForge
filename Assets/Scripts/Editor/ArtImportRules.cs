@@ -41,6 +41,7 @@ public class ArtImportRules : AssetPostprocessor
             s.mipmapEnabled = false;
             s.alphaIsTransparency = true;
             s.textureCompression = TextureImporterCompression.Uncompressed;
+            s.filterMode = FilterMode.Bilinear;
             if (assetPath.Contains("/UI/Icons/")) return; // V11 icons: plain sprites, no 9-slice border
             string n = System.IO.Path.GetFileNameWithoutExtension(assetPath);
             float b = n is "UI_Panel" or "UI_Frame" ? 28f : n is "UI_Card" or "UI_CardFrame" ? 20f : 0f;
@@ -50,8 +51,9 @@ public class ArtImportRules : AssetPostprocessor
         if (!assetPath.StartsWith(SourceRoot) || !assetImporter.importSettingsMissing) return;
         var t = (TextureImporter)assetImporter;
         t.maxTextureSize = 2048;
-        t.textureCompression = TextureImporterCompression.Compressed;
+        t.textureCompression = TextureImporterCompression.CompressedHQ; // BC7 on desktop
         t.mipmapEnabled = true;
+        if (assetPath.Contains("/AmbientCG/")) t.anisoLevel = 8; // ground, seen at grazing angles
     }
 
     // Runtime audio (V9): Vorbis everywhere; long beds stream, short one-shots decode on load. Mono, the 3D voices pan.
