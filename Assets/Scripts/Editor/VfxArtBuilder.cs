@@ -67,21 +67,15 @@ public static class VfxArtBuilder
         // Combat
         Save("Hit_Flash", Flash(null, 0.9f, new Color(1f, 0.95f, 0.8f)), p => Sparks(p, 10, 3f, 6f, spark));
         Save("Block_Spark", Flash(null, 0.6f, new Color(0.85f, 0.95f, 1f)), p => Sparks(p, 16, 4f, 8f, new Color(1f, 0.95f, 0.7f)));
-        Save("Death_Dust", Dust(null, 14, 0.4f, dust, 0.5f, 1f, 1.3f));
         Save("Arrow", Head(0.12f, new Color(1f, 0.9f, 0.7f), add), p => Trail(p, add, 40f, 0.2f, 0.08f, new Color(0.9f, 0.85f, 0.7f, 0.6f)));
         Save("Arrow_Impact", Flash(null, 0.4f, spark), p => Sparks(p, 6, 2f, 4f, spark), p => Dust(p, 3, 0.1f, dust, 0.2f, 0.4f, 0.6f));
         Save("Siege", Head(0.45f, new Color(0.45f, 0.4f, 0.35f), solid), p => Trail(p, alpha, 15f, 0.5f, 0.3f, new Color(0.6f, 0.58f, 0.55f, 0.5f)));
-        Save("Siege_Impact", Flash(null, 2f, new Color(1f, 0.6f, 0.2f)), p => Dust(p, 20, 0.6f, dust, 0.8f, 1.5f, 1.6f),
-            p => Debris(p, 10, new Color(0.45f, 0.4f, 0.35f)));
         Save("Bolt", Head(0.3f, new Color(0.7f, 0.5f, 1f), add), p => Trail(p, add, 40f, 0.3f, 0.18f, new Color(0.4f, 0.8f, 1f, 0.8f)));
         Save("Bolt_Impact", Flash(null, 1f, new Color(0.75f, 0.45f, 1f)), p => Sparks(p, 12, 2f, 5f, new Color(0.5f, 0.85f, 1f)));
 
         // Buildings
         Save("Construction_Dust", Dust(null, 18, 1.3f, new Color(0.55f, 0.48f, 0.38f, 0.85f), 0.6f, 1.2f, 1.6f));
         Save("Hammer_Spark", Sparks(null, 8, 2f, 4f, new Color(1f, 0.75f, 0.3f)));
-        Save("Building_Smoke", Smoke(null, 6f, new Color(0.35f, 0.35f, 0.35f, 0.55f)));
-        Save("Building_Fire", Fire(), p => Smoke(p, 5f, new Color(0.15f, 0.14f, 0.13f, 0.6f)));
-        Save("Building_Collapse", Dust(null, 30, 1.5f, dust, 1f, 2f, 2.5f), p => Debris(p, 16, new Color(0.5f, 0.44f, 0.36f)));
         Save("Building_Complete", Ring(null, 4f, 0.12f, 1f, 0.6f, new Color(1f, 0.85f, 0.35f)),
             p => Sparkles(p, 24, 1f, 3f, new Color(1f, 0.9f, 0.5f)));
 
@@ -161,23 +155,6 @@ public static class VfxArtBuilder
         Gravity(ps, 2f); Shape(ps, ParticleSystemShapeType.Cone, 0.3f, 45f);
         var r = ps.GetComponent<ParticleSystemRenderer>();
         r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
-        return ps;
-    }
-
-    private static ParticleSystem Smoke(Transform parent, float rate, Color c)
-    {
-        var ps = New(parent, "Smoke", alpha, true);
-        Rate(ps, rate); Life(ps, 2.5f, 3.5f); Speed(ps, 0.6f, 1f); Size(ps, 0.8f, 1.6f);
-        Fade(ps, c, c * 0.7f); Grow(ps, 0.5f, 1.8f); Shape(ps, ParticleSystemShapeType.Cone, 0.4f, 10f); Spin(ps);
-        return ps;
-    }
-
-    private static ParticleSystem Fire()
-    {
-        var ps = New(null, "Fire", add, true);
-        Rate(ps, 14f); Life(ps, 0.6f, 1f); Speed(ps, 1f, 1.8f); Size(ps, 0.5f, 0.9f);
-        Fade(ps, new Color(1f, 0.85f, 0.3f), new Color(0.9f, 0.2f, 0.05f)); Grow(ps, 1f, 0.3f);
-        Shape(ps, ParticleSystemShapeType.Cone, 0.6f, 8f);
         return ps;
     }
 

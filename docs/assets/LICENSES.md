@@ -315,3 +315,32 @@ Excluded paid files: none
 Where used in project: PF_DECOR_* building prop clusters
 Notes: R7-03; RPG pack licence is from the author's site, owner to confirm before release
 ```
+
+### Vefects — Free Fire VFX (Built-in) (R9-01)
+
+```text
+Asset: Free Fire VFX (Built-in RP version)
+Source URL: Unity Asset Store (owner download 2026-10-01)
+Creator: Vefects
+License: Unity Asset Store EULA (free asset)
+Commercial use allowed?: yes
+Attribution required?: no
+Used files: Art/Source/Vefects_FreeFire/ (Medium_Smoke fire prefab materials, erosion + heat haze shaders, 24 dependency files)
+Excluded paid files: none; rest of the pack deleted
+Where used in project: PF_VFX_Building_Fire, PF_VFX_Building_Smoke
+Notes: R9-01; shaders are CG and compile on Built-in
+```
+
+### Unity Technologies — Particle Pack (R7-04, R9-01)
+
+```text
+Asset: Unity Particle Pack (textures only; URP materials replaced by Legacy particle materials)
+Source URL: Unity Asset Store (owner download 2026-10-01)
+Creator: Unity Technologies
+License: Unity Asset Store EULA (free asset)
+Commercial use allowed?: yes
+Attribution required?: no
+Used files: Art/Source/UnityParticlePack/ Explosion, SmokePuff, SmokePuff01, SmokePuff02, TinyFlame, TinyStones
+Where used in project: PF_VFX_Siege_Impact, Building_Collapse, Death_Dust (prefab structure), M_R7_Flame, M_R7_Smoke
+Notes: rest of the pack deleted
+```
