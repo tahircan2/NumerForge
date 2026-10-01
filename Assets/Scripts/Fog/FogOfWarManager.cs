@@ -101,6 +101,7 @@ public class FogOfWarManager : MonoBehaviour
         }
         if (fogMaterial != null) Destroy(fogMaterial);
         if (fog3DTexture != null) Destroy(fog3DTexture);
+        ReleaseMaskRTs();
         fogPlaneObj = null;
         fogMaterial = null;
         fog3DTexture = null;
@@ -108,7 +109,12 @@ public class FogOfWarManager : MonoBehaviour
     }
 
     private Texture2D fog3DTexture;
-    private Color32[] fog3DPixels;
+    private byte[] fog3DPixels;
+    private RenderTexture maskTemp, maskA, maskB;   // x4 upsample; A/B ping-pong for temporal smoothing
+    private Material blurMat;
+    private bool maskPrimed;
+    private const int MaskUpsample = 4;
+    private const float MaskOpenTime = 0.15f, MaskCloseTime = 0.6f;
     private Material fogMaterial;
     private GameObject fogPlaneObj;
 
@@ -118,11 +124,13 @@ public class FogOfWarManager : MonoBehaviour
     private const int FogMeshResolution = 48;   // Fixed vertex budget regardless of map size (2,401 verts)
     private const float FogFloorHeightOffset = 0.15f;
 
-    private static readonly Color32 C32_UNEXPLORED = new Color32(5,  5,  7,  240);
-    private static readonly Color32 C32_EXPLORED   = new Color32(15, 15, 20, 140);
-    private static readonly Color32 C32_VISIBLE    = new Color32(0,  0,  0,  0);
-    private static readonly int FogTexId = Shader.PropertyToID("_FogTex");
-    private static readonly int FogMapBoundsId = Shader.PropertyToID("_FogMapBounds");
+    // Raw mask byte per tile: 0 visible, 128 explored, 255 unexplored (shaders read it as R 0 / 0.5 / 1).
+    private const byte MaskVisible = 0, MaskExplored = 128, MaskUnexplored = 255;
+    private static readonly int FowMaskId = Shader.PropertyToID("_FowMask");
+    private static readonly int FowMapBoundsId = Shader.PropertyToID("_FowMapBounds");
+    private static readonly int PrevTexId = Shader.PropertyToID("_PrevTex");
+    private static readonly int TileUVId = Shader.PropertyToID("_TileUV");
+    private static readonly int RatesId = Shader.PropertyToID("_Rates");
 
     private void Start()
     {
@@ -145,10 +153,11 @@ public class FogOfWarManager : MonoBehaviour
         if (existing != null) Destroy(existing);
 
         // One texel per fog tile: pixel (x, y) is fogGrid[x, y]; the mesh UV spans the grid's world rect.
-        fog3DTexture = new Texture2D(sizeX, sizeY, TextureFormat.RGBA32, false);
+        fog3DTexture = new Texture2D(sizeX, sizeY, TextureFormat.R8, false);
         fog3DTexture.filterMode = FilterMode.Bilinear;
         fog3DTexture.wrapMode = TextureWrapMode.Clamp;
-        fog3DPixels = new Color32[sizeX * sizeY];
+        fog3DPixels = new byte[sizeX * sizeY];
+        CreateMaskRTs();
 
         fogPlaneObj = new GameObject("FogOfWar_3DPlaneOverlay");
         MeshFilter mf = fogPlaneObj.AddComponent<MeshFilter>();
@@ -160,7 +169,6 @@ public class FogOfWarManager : MonoBehaviour
         if (shader == null) shader = Shader.Find("Unlit/Transparent");
 
         fogMaterial = new Material(shader);
-        fogMaterial.mainTexture = fog3DTexture;
         fogMaterial.renderQueue = 4100; // Overlay queue with ZTest Always for progressive masking over water & 3D objects
         mr.sharedMaterial = fogMaterial;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -227,21 +235,61 @@ public class FogOfWarManager : MonoBehaviour
             int row = y * sizeX;
             for (int x = 0; x < sizeX; x++)
             {
-                fog3DPixels[row + x] = revealAllMap ? C32_VISIBLE : grid[x, y] switch
+                fog3DPixels[row + x] = revealAllMap ? MaskVisible : grid[x, y] switch
                 {
-                    FogState.Unexplored => C32_UNEXPLORED,
-                    FogState.Explored   => C32_EXPLORED,
-                    _                   => C32_VISIBLE
+                    FogState.Unexplored => MaskUnexplored,
+                    FogState.Explored   => MaskExplored,
+                    _                   => MaskVisible
                 };
             }
         }
 
-        fog3DTexture.SetPixels32(fog3DPixels);
+        fog3DTexture.SetPixelData(fog3DPixels, 0);
         fog3DTexture.Apply(false);
 
         float hx = HalfWorldX, hz = HalfWorldZ;
-        Shader.SetGlobalTexture(FogTexId, fog3DTexture);
-        Shader.SetGlobalVector(FogMapBoundsId, new Vector4(-hx, -hz, hx * 2f, hz * 2f));
+        Shader.SetGlobalVector(FowMapBoundsId, new Vector4(-hx, -hz, hx * 2f, hz * 2f));
+    }
+
+    private void CreateMaskRTs()
+    {
+        ReleaseMaskRTs();
+        Shader sh = Shader.Find("Hidden/FowMaskBlur");
+        if (sh == null) return;
+        blurMat = new Material(sh);
+        int w = sizeX * MaskUpsample, h = sizeY * MaskUpsample;
+        RenderTexture Make() => new RenderTexture(w, h, 0, RenderTextureFormat.RHalf)
+            { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        maskTemp = Make(); maskA = Make(); maskB = Make();
+        maskPrimed = false;
+    }
+
+    private void ReleaseMaskRTs()
+    {
+        foreach (var rt in new[] { maskTemp, maskA, maskB }) if (rt != null) { rt.Release(); Destroy(rt); }
+        if (blurMat != null) Destroy(blurMat);
+        maskTemp = maskA = maskB = null;
+        blurMat = null;
+    }
+
+    // Per frame: raw tile mask -> blur -> temporal ease (open fast, close slow); result is the global _FowMask.
+    private void SmoothMask()
+    {
+        if (blurMat == null || maskA == null || fog3DTexture == null) return;
+        if (!maskPrimed)
+        {
+            // New map or first frame: start fully fogged so the reveal eases in instead of popping.
+            RenderTexture.active = maskA; GL.Clear(false, true, Color.white); RenderTexture.active = null;
+            maskPrimed = true;
+        }
+        float dt = Time.unscaledDeltaTime;
+        blurMat.SetVector(TileUVId, new Vector2(1f / sizeX, 1f / sizeY));
+        blurMat.SetVector(RatesId, new Vector2(dt / MaskOpenTime, dt / MaskCloseTime));
+        blurMat.SetTexture(PrevTexId, maskA);
+        Graphics.Blit(fog3DTexture, maskTemp, blurMat, 0);
+        Graphics.Blit(maskTemp, maskB, blurMat, 1);
+        (maskA, maskB) = (maskB, maskA);
+        Shader.SetGlobalTexture(FowMaskId, maskA);
     }
 
     private FogState[,] GridFor(string team) =>
@@ -343,6 +391,8 @@ public class FogOfWarManager : MonoBehaviour
         {
             InitializeFog();
         }
+
+        SmoothMask();
 
         // P1-3: Only recalculate fog at 10 Hz (or when marked dirty) to avoid CPU+GPU cost
         fogUpdateTimer += Time.deltaTime;
