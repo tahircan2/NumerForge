@@ -223,19 +223,20 @@ public class WorldDecorator : MonoBehaviour
         var grass = GrassRenderer.Build(mainDecorRoot.transform);
         if (grass != null)
         {
-            const float step = 0.21f;
+            const float step = 0.17f;
             var dark = new Color(0.10f, 0.42f, 0.07f);
             var light = new Color(0.30f, 0.80f, 0.14f);
             var splat = MapVisualBuilder.CurrentSplat;
             float splatSize = MapVisualBuilder.CurrentSplatWorldSize;
-            int xSteps = Mathf.RoundToInt((halfX * 2f) / step);
-            int zSteps = Mathf.RoundToInt((halfZ * 2f) / step);
+            float gx = mapWidth * 0.5f, gz = mapHeight * 0.5f; // grass covers the whole map; the mountain ring hides the seam
+            int xSteps = Mathf.RoundToInt((gx * 2f) / step);
+            int zSteps = Mathf.RoundToInt((gz * 2f) / step);
             for (int ix = 0; ix < xSteps; ix++)
             {
                 for (int iz = 0; iz < zSteps; iz++)
                 {
-                    float jx = (ix + Random.value) * step - halfX;
-                    float jz = (iz + Random.value) * step - halfZ;
+                    float jx = (ix + Random.value) * step - gx;
+                    float jz = (iz + Random.value) * step - gz;
 
                     // widest dirt value within a blade's reach, so tufts never lean onto a road
                     float dirt = 0f;

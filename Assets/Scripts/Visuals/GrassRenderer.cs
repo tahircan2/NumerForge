@@ -11,7 +11,7 @@ public class GrassRenderer : MonoBehaviour
 
     private const float ChunkSize = 16f;
     private const float DrawDistance = 80f;
-    private const float TuftHeight = 0.5f;
+    private const float TuftHeight = 0.35f;
     private const int BladeStride = 8 * sizeof(float);
 
     private struct Blade { public Vector3 pos; public float yaw; public float scale; public Vector3 color; }

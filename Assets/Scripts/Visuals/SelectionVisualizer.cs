@@ -153,8 +153,8 @@ public class SelectionVisualizer : MonoBehaviour
         LineRenderer lr = ring.AddComponent<LineRenderer>();
         lr.useWorldSpace = true;
         lr.loop = true;
-        lr.startWidth = 0.12f;
-        lr.endWidth = 0.12f;
+        lr.startWidth = 0.2f;
+        lr.endWidth = 0.2f;
         lr.material = ringMaterial;
         lr.startColor = color;
         lr.endColor = color;
@@ -174,7 +174,7 @@ public class SelectionVisualizer : MonoBehaviour
         if (!circleMaterials.TryGetValue(color, out var mat))
         {
             mat = new Material(circleMaterial);
-            mat.SetColor("_TintColor", new Color(color.r, color.g, color.b, 0.6f) * 0.5f);
+            mat.SetColor("_TintColor", new Color(color.r, color.g, color.b, 1f));
             circleMaterials[color] = mat;
         }
         var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
