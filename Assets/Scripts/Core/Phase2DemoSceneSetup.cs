@@ -285,7 +285,15 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         RectTransform vpRT = UiTheme.Rect(mmFrame, "CameraViewportBox", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
         vpRT.sizeDelta = new Vector2(28, 28);
         Image vpImg = vpRT.gameObject.AddComponent<Image>();
-        vpImg.color = new Color(1f, 1f, 1f, 0.45f);
+        vpImg.color = Color.clear;
+        foreach (var (min, max) in new[] { (new Vector2(0, 0), new Vector2(1, 0)), (new Vector2(0, 1), new Vector2(1, 1)),
+                                           (new Vector2(0, 0), new Vector2(0, 1)), (new Vector2(1, 0), new Vector2(1, 1)) })
+        {
+            var edge = UiTheme.Rect(vpRT.gameObject, "Edge", min, max).gameObject.AddComponent<Image>();
+            edge.rectTransform.sizeDelta = new Vector2(min.x == max.x ? 2f : 0f, min.y == max.y ? 2f : 0f);
+            edge.color = Color.white;
+            edge.raycastTarget = false;
+        }
         vpImg.raycastTarget = false;
         MiniMapController mmCtrl = mmRawRT.gameObject.AddComponent<MiniMapController>();
         mmCtrl.miniMapRect = mmRawRT;
