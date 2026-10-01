@@ -219,7 +219,7 @@ public class WorldDecorator : MonoBehaviour
         var grass = GrassRenderer.Build(mainDecorRoot.transform);
         if (grass != null)
         {
-            const float step = 0.26f;
+            const float step = 0.21f;
             var dark = new Color(0.07f, 0.30f, 0.05f);
             var light = new Color(0.20f, 0.62f, 0.08f);
             var splat = MapVisualBuilder.CurrentSplat;
@@ -236,7 +236,7 @@ public class WorldDecorator : MonoBehaviour
                     float dirt = splat != null ? splat.GetPixelBilinear(jx / splatSize + 0.5f, jz / splatSize + 0.5f).r : 0f;
                     float keep = 1f - Mathf.SmoothStep(0.08f, 0.45f, dirt); // roads/clearings bare, soft edge
                     float clump = Mathf.PerlinNoise(jx * 0.17f + 11f, jz * 0.17f + 5f);
-                    keep *= Mathf.Lerp(0.5f, 1f, clump);
+                    keep *= Mathf.Lerp(0.7f, 1f, clump);
                     if (Random.value > keep) continue;
                     if (isExcluded(new Vector2(jx, jz), 0.2f)) continue;
 
@@ -249,7 +249,7 @@ public class WorldDecorator : MonoBehaviour
         }
 
         // ── 2. WILDFLOWERS IN MEADOW CLEARINGS ─────────────────────────────────
-        int flowerTarget = Mathf.RoundToInt(120 * areaScale);
+        int flowerTarget = Mathf.RoundToInt(150 * areaScale);
         int flowerSpawned = 0;
         for (int i = 0; i < flowerTarget * 4 && flowerSpawned < flowerTarget; i++)
         {
