@@ -21,6 +21,7 @@ public static class TerrainArtBuilder
         terrain.SetTexture("_GrassTex", Tex("AmbientCG/Grass001_Color.jpg"));
         terrain.SetTexture("_DirtTex", Tex("AmbientCG/Ground037_Color.jpg"));
         terrain.SetTexture("_SandTex", Tex("AmbientCG/Ground054_Color.jpg"));
+        terrain.SetTexture("_MudTex", Tex("AmbientCG/Ground094C_Color.jpg"));
         terrain.SetTexture("_RockTex", Tex("AmbientCG/Rock030_Color.jpg"));
 
         var cliff = Mat("M_Terrain_Cliff", "Standard");

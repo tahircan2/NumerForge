@@ -338,10 +338,10 @@ public class WorldDecorator : MonoBehaviour
             rockClusters--;
         }
 
-        // ── 3c. MUSHROOM CLUMPS (meadow) and DEAD TREES / STUMPS (toward the edge) ──
+        // ── 3c. MUSHROOMS + CLOVER (meadow) and DEAD TREES / STUMPS / FERNS (toward the edge) ──
         var oddRoot = new GameObject("OddNature").transform; oddRoot.SetParent(mainDecorRoot.transform, false);
-        var mushrooms = LoadAll(new[] { "Nature/PF_NAT_Mushroom" }).ToArray();
-        var deadProps = LoadAll(new[] { "Nature/PF_NAT_DeadTree", "Nature/PF_NAT_Stump", "Nature/PF_NAT_Stump" }).ToArray();
+        var mushrooms = LoadAll(new[] { "Nature/PF_NAT_Mushroom", "Nature/PF_NAT_Clover", "Nature/PF_NAT_Clover" }).ToArray();
+        var deadProps = LoadAll(new[] { "Nature/PF_NAT_DeadTree", "Nature/PF_NAT_Stump", "Nature/PF_NAT_Stump", "Nature/PF_NAT_Fern", "Nature/PF_NAT_Fern", "Nature/PF_NAT_Fern" }).ToArray();
         int oddSpawned = 0;
         for (int pass = 0; pass < 2; pass++)
         {
