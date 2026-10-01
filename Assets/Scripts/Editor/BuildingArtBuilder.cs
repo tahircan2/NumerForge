@@ -24,6 +24,27 @@ public static class BuildingArtBuilder
         { File = file; Pos = new Vector3(x, 0f, z); Yaw = yaw; Scale = scale; }
     }
 
+    [MenuItem("Tools/CSE377/Art/Build R7-02 Ground Decals")]
+    public static void BuildGroundDecals()
+    {
+        const string dir = "Assets/Art/Source/AmbientCG/";
+        Directory.CreateDirectory("Assets/Art/Resources/Materials");
+        MakeDecal("M_Decal_Footprint", dir + "Ground108_Color.jpg", new Color(0.78f, 0.7f, 0.6f, 0.9f));
+        MakeDecal("M_Decal_Site", dir + "Ground094C_Color.jpg", new Color(0.7f, 0.6f, 0.5f, 0.95f));
+        MakeDecal("M_Decal_Soot", dir + "Ground094C_Color.jpg", new Color(0.12f, 0.1f, 0.09f, 0.85f));
+        AssetDatabase.SaveAssets();
+    }
+
+    private static void MakeDecal(string name, string texPath, Color tint)
+    {
+        string path = $"Assets/Art/Resources/Materials/{name}.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat == null) { mat = new Material(Shader.Find("Custom/GroundDecal")); AssetDatabase.CreateAsset(mat, path); }
+        mat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+        mat.color = tint;
+        EditorUtility.SetDirty(mat);
+    }
+
     [MenuItem("Tools/CSE377/Art/Build V1 Buildings")]
     public static void Build()
     {
