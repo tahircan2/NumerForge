@@ -118,8 +118,7 @@ public class VictoryScreenUI : MonoBehaviour
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 9999;
         var scaler = canvasObj.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
+        UiTheme.ConfigureScaler(scaler);
         canvasObj.AddComponent<GraphicRaycaster>();
 
         var overlay = UiTheme.Rect(canvasObj, "Overlay", Vector2.zero, Vector2.one);

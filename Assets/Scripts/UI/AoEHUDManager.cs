@@ -385,7 +385,7 @@ public class AoEHUDManager : MonoBehaviour
             int idle = 0;
             foreach (var u in FogOfWarManager.RegisteredUnits) if (IsIdleWorker(u, LocalTeam)) idle++;
             popText.text = idle > 0
-                ? $"Pop: {eco.currentPopulation}/{eco.maxPopulation}  Idle: {idle} [F3]"
+                ? $"Pop: {eco.currentPopulation}/{eco.maxPopulation}\nIdle: {idle} [F3]"
                 : $"Pop: {eco.currentPopulation}/{eco.maxPopulation}";
         }
         if (ageText != null)
@@ -730,8 +730,7 @@ public class AoEHUDManager : MonoBehaviour
         }
         if (healthStatsText != null)
         {
-            float pct = (max > 0) ? (current * 100f / max) : 0;
-            healthStatsText.text = (max > 0) ? $"{current:F0} / {max:F0} HP ({pct:F0}%)" : "";
+            healthStatsText.text = (max > 0) ? $"{current:F0} / {max:F0} HP" : "";
         }
         if (healthFillImage != null && max > 0)
         {
@@ -1155,6 +1154,7 @@ public class AoEHUDManager : MonoBehaviour
                 if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
             }, 13f);
         btn.onClick.AddListener(onClick);
+        btn.GetComponentInChildren<TMP_Text>().fontSizeMin = 13f; // long building names shrink only as far as needed
         if (iconSprite != null) UiTheme.ButtonIcon(btn, iconSprite);
         GameObject btnObj = btn.gameObject;
 

@@ -107,8 +107,7 @@ public class EscMenuUI : MonoBehaviour
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 9000;
         var scaler = canvasObj.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
+        UiTheme.ConfigureScaler(scaler);
         canvasObj.AddComponent<GraphicRaycaster>();
 
         // Full-screen overlay also swallows world clicks for code that checks IsPointerOverGameObject.

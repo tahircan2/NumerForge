@@ -81,9 +81,7 @@ public class LobbyNetworkUI : MonoBehaviour
         canvas.sortingOrder = 9999; // Topmost overlay in front of all 3D objects and HUD
 
         CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight = 0.5f;
+        UiTheme.ConfigureScaler(scaler);
 
         canvasObj.AddComponent<GraphicRaycaster>();
 
