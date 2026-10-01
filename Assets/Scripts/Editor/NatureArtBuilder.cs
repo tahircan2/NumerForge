@@ -80,6 +80,9 @@ public static class NatureArtBuilder
         Save("Nature/PF_NAT_Pine", Pt("Trees/PT_Pine_Tree_03_green", 4.4f));
         Save("Nature/PF_NAT_TreeStylized", Pt("Trees/PT_Fruit_Tree_01_dead", 3.3f));
         Save("Nature/PF_NAT_RockMedium", Pt("Rocks/PT_Generic_Rock_01", 1.9f, 0f, 0f, 0f, true));
+        Save("Nature/PF_NAT_Mushroom", Pt("Mushrooms/PT_Caesars_Mushroom_01", 0.8f), Pt("Mushrooms/PT_Caesars_Mushroom_01", 0.55f, 0.35f, 0.2f, 80f), Pt("Mushrooms/PT_Caesars_Mushroom_01", 0.45f, -0.3f, 0.3f, 200f));
+        Save("Nature/PF_NAT_DeadTree", Pt("Trees/PT_Pine_Tree_03_dead", 3.6f));
+        Save("Nature/PF_NAT_Stump", Pt("Trees/PT_Pine_Tree_03_stump", 0.9f));
 
         // Carry props on the worker's back.
         Save("Props/PF_PROP_Carry_Wood", P(Bits + "Wood_Log_Stack", 0f, 0f, 0f, 0.3f));

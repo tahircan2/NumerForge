@@ -93,6 +93,9 @@ public class RTSCameraController : MonoBehaviour
             maxBounds.x = Mathf.Min(maxBounds.x, halfW + Mathf.Max(ringW - lateral, 0f));
             minBounds.x = Mathf.Max(minBounds.x, -maxBounds.x);
             maxBounds.y = Mathf.Min(maxBounds.y, halfH + ringW - far);
+            var cull = new float[32]; // 0 = use far clip
+            cull[WorldDecorator.DetailLayer] = maxHeight * 3f; // flowers/mushrooms/pebbles vanish past the visible ground at max zoom-out
+            cam.layerCullDistances = cull;
         }
 
         // Fog only dissolves the ring: ~0.1/maxHeight keeps >= 90% visibility out to ~3x camera height.
