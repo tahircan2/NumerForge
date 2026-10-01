@@ -36,16 +36,6 @@ public static class VfxArtBuilder
         Color green = new Color(0.4f, 1f, 0.5f), red = new Color(1f, 0.3f, 0.3f), gold = new Color(1f, 0.85f, 0.3f),
             blue = new Color(0.4f, 0.65f, 1f), purple = new Color(0.75f, 0.4f, 1f), cyan = new Color(0.4f, 0.95f, 1f);
 
-        Save("Op_Add", Ring(null, 2.5f, 0.2f, 1f, 0.6f, green), p => Sparkles(p, 20, 1f, 2.5f, green));
-        Save("Op_Subtract", Ring(null, 2.5f, 1f, 0.2f, 0.6f, red), p => Bits(p, add, 16, 1.5f, 3f, red, 1.2f));
-        Save("Op_Multiply", Ring(null, 3.5f, 0.2f, 1f, 0.6f, gold), p => Ring(p, 2.2f, 0.2f, 1f, 0.45f, gold),
-            p => Sparkles(p, 36, 2f, 4f, gold));
-        Save("Op_Divide", Ring(null, 3f, 1f, 0.2f, 0.6f, blue), p => Sparks(p, 24, 3f, 6f, blue));
-        Save("Op_Power", Ring(null, 5f, 0.1f, 1f, 0.8f, purple), p => Beam(p, purple), p => Flash(p, 2.5f, purple));
-        Save("Op_Derivative", Ring(null, 3f, 1f, 0f, 0.7f, new Color(0.5f, 0.5f, 0.6f)),
-            p => Bits(p, alpha, 18, 0.5f, 1.5f, new Color(0.35f, 0.35f, 0.4f, 0.9f), 1.5f));
-        Save("Op_Measure", Ring(null, 7f, 0.1f, 1f, 0.9f, cyan), p => Ring(p, 4f, 0.1f, 1f, 0.6f, cyan),
-            p => Sparkles(p, 14, 0.5f, 1.5f, cyan));
 
         // Weather: loops over the whole zone (authored for 10×10 m, box scaled by WeatherVfx); fall from ~12 m.
         Save("Weather_Rain", Rain(300f, 14f, 0.45f, new Color(0.7f, 0.8f, 1f, 0.55f)));
@@ -86,9 +76,6 @@ public static class VfxArtBuilder
         Save("Deposit_Food", Bits(null, add, 12, 1.5f, 2.5f, new Color(0.55f, 0.9f, 0.35f), -0.2f));
         Save("Deposit_Wood", Bits(null, add, 12, 1.5f, 2.5f, new Color(0.9f, 0.6f, 0.3f), -0.2f));
         Save("Deposit_Gold", Bits(null, add, 12, 1.5f, 2.5f, new Color(1f, 0.85f, 0.3f), -0.2f));
-        Save("Unit_Spawn", Ring(null, 2f, 0.15f, 1f, 0.5f, new Color(0.6f, 0.9f, 1f)), p => Sparkles(p, 16, 1f, 2.5f, new Color(0.7f, 0.9f, 1f)));
-        Save("Age_Up", Beam(), p => Ring(p, 6f, 0f, 1f, 1f, new Color(1f, 0.85f, 0.4f)), p => Flash(p, 3f, white));
-        Save("Tech_Done", Sparkles(null, 30, 2f, 4f, new Color(0.7f, 0.55f, 1f)), p => Ring(p, 3f, 0.15f, 1f, 0.7f, new Color(0.5f, 0.9f, 1f)));
 
         // Command pings (ignore fog; replace WorldClickFeedback's LineRenderer rings)
         Save("Ping_Move", Ring(null, 1.7f, 0.18f, 1f, 0.38f, new Color(0.15f, 0.95f, 0.55f)));
