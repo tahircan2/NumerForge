@@ -260,6 +260,8 @@ public class ClientNetworkSync : MonoBehaviour
                             found.IsUnderConstruction = bDto.is_under_construction;
                             found.ConstructionWork = bDto.construction_progress * GameData.GetBuilding(found.buildingType).buildTime / GameData.DevProductionSpeed;
                             found.HostQueueCount = bDto.queue_count;
+                            found.HostTrainEndsAt = bDto.queue_seconds >= 0f ? Time.time + bDto.queue_seconds : -1f;
+                            found.HostTrainingUnit = bDto.queue_head >= 0 ? (UnitType)bDto.queue_head : (UnitType?)null;
                             if (found is Academy academy)
                             {
                                 academy.HostResearchQueueCount = bDto.research_queue_count;

@@ -103,6 +103,7 @@ public static class MapEconomyGenerator
         for (int i = 0; i < packages.Length; i++)
         {
             var p = packages[i];
+            p.offset = Spread(p.offset);
 
             // Player 0 (South)
             Vector2Int p0Tile = p0Tc + p.offset;
@@ -128,6 +129,9 @@ public static class MapEconomyGenerator
             }
         }
     }
+
+    // Starter resources sit 1.4x further from the Town Centre than the data table's offsets.
+    private static Vector2Int Spread(Vector2Int o) => new Vector2Int(Mathf.RoundToInt(o.x * 1.4f), Mathf.RoundToInt(o.y * 1.4f));
 
     private static void GenerateContestedResources(MapRuntimeContext context, MapTopologyData topology, MapEconomyData data, MapPRNG prng)
     {
@@ -281,9 +285,9 @@ public static class MapEconomyGenerator
         Vector2Int p0Tc = topology.spawns[0].tcTile;
         Vector2Int p1Tc = topology.spawns[1].tcTile;
 
-        data.semanticZones.Add(new SemanticZoneDefinition("SouthForest", p0Tc + new Vector2Int(7, 5), p0Tc + new Vector2Int(6, 4), new RectInt(p0Tc.x + 4, p0Tc.y + 2, 6, 6), 0));
-        data.semanticZones.Add(new SemanticZoneDefinition("NorthForest", p1Tc - new Vector2Int(7, 5), p1Tc - new Vector2Int(6, 4), new RectInt(p1Tc.x - 10, p1Tc.y - 8, 6, 6), 1));
-        data.semanticZones.Add(new SemanticZoneDefinition("SouthMine", p0Tc + new Vector2Int(0, -7), p0Tc + new Vector2Int(0, -6), new RectInt(p0Tc.x - 3, p0Tc.y - 10, 6, 6), 0));
-        data.semanticZones.Add(new SemanticZoneDefinition("NorthMine", p1Tc - new Vector2Int(0, -7), p1Tc - new Vector2Int(0, -6), new RectInt(p1Tc.x - 3, p1Tc.y + 4, 6, 6), 1));
+        data.semanticZones.Add(new SemanticZoneDefinition("SouthForest", p0Tc + Spread(new Vector2Int(7, 5)), p0Tc + Spread(new Vector2Int(6, 4)), new RectInt(p0Tc.x + 6, p0Tc.y + 4, 6, 6), 0));
+        data.semanticZones.Add(new SemanticZoneDefinition("NorthForest", p1Tc - Spread(new Vector2Int(7, 5)), p1Tc - Spread(new Vector2Int(6, 4)), new RectInt(p1Tc.x - 12, p1Tc.y - 10, 6, 6), 1));
+        data.semanticZones.Add(new SemanticZoneDefinition("SouthMine", p0Tc + Spread(new Vector2Int(0, -7)), p0Tc + Spread(new Vector2Int(0, -6)), new RectInt(p0Tc.x - 3, p0Tc.y - 13, 6, 6), 0));
+        data.semanticZones.Add(new SemanticZoneDefinition("NorthMine", p1Tc - Spread(new Vector2Int(0, -7)), p1Tc - Spread(new Vector2Int(0, -6)), new RectInt(p1Tc.x - 3, p1Tc.y + 7, 6, 6), 1));
     }
 }

@@ -809,7 +809,7 @@ public class Unit : MonoBehaviour
             separation = Vector3.Project(separation, bridgeAxis);
         }
 
-        Vector3 desiredVelocity = (moveDir + separation * 1.2f).normalized * actualSpeed;
+        Vector3 desiredVelocity = (moveDir + separation * 1.2f + BridgeCrossing.InwardPush(transform.position) * 1.8f).normalized * actualSpeed;
         Vector3 nextPos = transform.position + desiredVelocity * Time.deltaTime;
         // The path itself never enters water; only the blended separation push can. Drop the push then.
         Node nextNode = GridManager.Instance != null ? GridManager.Instance.NodeFromWorldPoint(nextPos) : null;
