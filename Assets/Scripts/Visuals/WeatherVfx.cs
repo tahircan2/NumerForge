@@ -11,6 +11,11 @@ public class WeatherVfx : MonoBehaviour
     private const float MaxRateScale = 8f;
     private const float FallHeight = 12f;
 
+    private const float WetFadeSeconds = 3f;
+    private static readonly int WetnessId = Shader.PropertyToID("_WeatherWetness");
+    private static readonly int WetZoneId = Shader.PropertyToID("_WetZone");
+    private float wetness;
+
     private struct Loop
     {
         public ParticleSystem ps;
@@ -56,6 +61,10 @@ public class WeatherVfx : MonoBehaviour
             nextStrike = Time.time + Random.Range(1f, 3f);
         }
 
+        bool wet = want == WeatherType.Rain || want == WeatherType.Storm;
+        wetness = Mathf.MoveTowards(wetness, wet ? 1f : 0f, Time.deltaTime / WetFadeSeconds);
+        Shader.SetGlobalFloat(WetnessId, wetness);
+
         if (shown == WeatherType.Storm && Time.time >= nextStrike) Strike();
         Flash();
     }
@@ -71,6 +80,7 @@ public class WeatherVfx : MonoBehaviour
         Vector3 hi = CoordinateUtility.GridToWorld(tiles.xMax - 1, tiles.yMax - 1, context.Width, context.Height, cell);
         zoneCenter = (lo + hi) * 0.5f;
         zoneSize = new Vector3(hi.x - lo.x + cell, 0f, hi.z - lo.z + cell);
+        Shader.SetGlobalVector(WetZoneId, new Vector4(zoneCenter.x, zoneCenter.z, zoneSize.x * 0.5f, zoneSize.z * 0.5f));
         float ground = MapVisualBuilder.GetTerrainHeightAtWorld(zoneCenter);
         float rateScale = Mathf.Clamp(zoneSize.x * zoneSize.z / ReferenceArea, 0.1f, MaxRateScale);
 
@@ -108,6 +118,7 @@ public class WeatherVfx : MonoBehaviour
 
     private void OnDisable()
     {
+        Shader.SetGlobalFloat(WetnessId, 0f);
         if (flash > 0f) RenderSettings.ambientIntensity = baseAmbient;
     }
 }
