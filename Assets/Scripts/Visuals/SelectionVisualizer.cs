@@ -23,6 +23,7 @@ public class SelectionVisualizer : MonoBehaviour
         public GameObject ringObject;
         public LineRenderer lineRenderer;
         public float radius;
+        public Transform circle;
         public float currentScale = 1.35f; // Initial selection pop scale
     }
 
@@ -31,7 +32,8 @@ public class SelectionVisualizer : MonoBehaviour
     private readonly Vector3[] ringPointsScratch = new Vector3[RingSegments];
     private readonly HashSet<GameObject> currentlySelected = new HashSet<GameObject>();
     private readonly List<GameObject> toRemove = new List<GameObject>();
-    private Material ringMaterial;
+    private Material ringMaterial, circleMaterial;
+    private readonly Dictionary<Color, Material> circleMaterials = new Dictionary<Color, Material>();
 
     private void Awake()
     {
@@ -53,6 +55,7 @@ public class SelectionVisualizer : MonoBehaviour
         ringMaterial = new Material(shader);
         ringMaterial.color = Color.white;
         ringMaterial.renderQueue = 3050; // Render on top of fog overlay (Queue 3000)
+        circleMaterial = Resources.Load<Material>("VFX/M_R9_SelectCircle");
     }
 
     private void LateUpdate()
@@ -160,8 +163,28 @@ public class SelectionVisualizer : MonoBehaviour
         lr.positionCount = RingSegments;
 
         var info = new RingInfo { ringObject = ring, lineRenderer = lr, radius = radius, currentScale = 1.35f };
+        if (circleMaterial != null) info.circle = MakeCircle(ring.transform, color);
         activeRings[target] = info;
         RebuildRingGeometry(target, info);
+    }
+
+    // Hovl magic-circle texture on a flat quad under the line ring; one material per team colour.
+    private Transform MakeCircle(Transform parent, Color color)
+    {
+        if (!circleMaterials.TryGetValue(color, out var mat))
+        {
+            mat = new Material(circleMaterial);
+            mat.SetColor("_TintColor", new Color(color.r, color.g, color.b, 0.6f) * 0.5f);
+            circleMaterials[color] = mat;
+        }
+        var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        Destroy(quad.GetComponent<Collider>());
+        quad.transform.SetParent(parent, false);
+        var r = quad.GetComponent<MeshRenderer>();
+        r.sharedMaterial = mat;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        return quad.transform;
     }
 
     /// <summary>
@@ -189,6 +212,14 @@ public class SelectionVisualizer : MonoBehaviour
         }
 
         info.lineRenderer.SetPositions(ringPointsScratch);
+
+        if (info.circle != null)
+        {
+            float groundY = MapVisualBuilder.GetTerrainHeightAtWorld(center);
+            info.circle.position = new Vector3(center.x, groundY + 0.1f, center.z);
+            info.circle.rotation = Quaternion.Euler(90f, Time.time * 20f, 0f);
+            info.circle.localScale = Vector3.one * (scaledRadius * 2.3f);
+        }
     }
 
     private void AnimateRings()

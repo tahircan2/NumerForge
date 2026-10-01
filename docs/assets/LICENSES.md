@@ -344,3 +344,18 @@ Used files: Art/Source/UnityParticlePack/ Explosion, SmokePuff, SmokePuff01, Smo
 Where used in project: PF_VFX_Siege_Impact, Building_Collapse, Death_Dust (prefab structure), M_R7_Flame, M_R7_Smoke
 Notes: rest of the pack deleted
 ```
+
+### Hovl Studio — Magic Effects FREE (R9-02)
+
+```text
+Asset: Magic Effects FREE (Built-in "Particles/Standard Unlit" version)
+Source URL: Unity Asset Store (owner download 2026-10-01)
+Creator: Hovl Studio
+License: Unity Asset Store EULA (free asset)
+Commercial use allowed?: yes
+Attribution required?: no
+Used files: Art/Source/Hovl_MagicEffects/ (Healing, Debuff, Buff, Lightning aura, Star aura, AoE slash blue, Magic circle 2, Teleport, Holy hit, Star hit + their textures/materials/meshes; MagicCircle2.png for selection circles)
+Excluded paid files: none; rest of the pack and its demo scene deleted
+Where used in project: PF_VFX_Op_*, Unit_Spawn, Age_Up, Tech_Done; M_R9_SelectCircle (unit/building/resource selection circles)
+Notes: R9-02; start colours re-hued per operation by HovlVfxBuilder
+```
