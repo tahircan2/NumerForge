@@ -327,6 +327,7 @@ public class Building : MonoBehaviour
         WorldHealthBar hb = GetComponentInChildren<WorldHealthBar>();
         if (hb != null) Destroy(hb.gameObject);
 
+        if (RTSCameraController.Instance != null) RTSCameraController.Instance.Shake(transform.position, 0.6f);
         VfxPool.Play("Building_Collapse", transform.position, FootprintBounds(buildingType, transform.position).size.x / 3f);
         GameObject rubblePrefab = Resources.Load<GameObject>("Buildings/PF_BLD_Destroyed");
         if (rubblePrefab != null)

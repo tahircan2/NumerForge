@@ -266,7 +266,7 @@ public class AoEHUDManager : MonoBehaviour
             if (myTC != null)
             {
                 if (SelectionManager.Instance != null) SelectionManager.Instance.SelectEntity(myTC.gameObject);
-                if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(myTC.transform.position);
+                if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(myTC.transform.position, true);
                 ShowStatusMessage("🏛️ Focused Town Center (F1)");
             }
             else
@@ -300,7 +300,7 @@ public class AoEHUDManager : MonoBehaviour
                 Building targetBuilding = militaryList[lastMilitaryBuildingIndex];
 
                 if (SelectionManager.Instance != null) SelectionManager.Instance.SelectEntity(targetBuilding.gameObject);
-                if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(targetBuilding.transform.position);
+                if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(targetBuilding.transform.position, true);
 
                 string bName = targetBuilding.GetType().Name;
                 ShowStatusMessage($"⚔️ Focused {bName} ({lastMilitaryBuildingIndex + 1}/{militaryList.Count}) (F2)");
@@ -326,7 +326,7 @@ public class AoEHUDManager : MonoBehaviour
                 Unit targetWorker = idleWorkers[lastIdleWorkerIndex];
 
                 if (SelectionManager.Instance != null) SelectionManager.Instance.SelectEntity(targetWorker.gameObject);
-                if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(targetWorker.transform.position);
+                if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(targetWorker.transform.position, true);
 
                 ShowStatusMessage($"👷 Focused Idle Worker ({lastIdleWorkerIndex + 1}/{idleWorkers.Count}) (F3)");
             }
@@ -336,7 +336,7 @@ public class AoEHUDManager : MonoBehaviour
         {
             if (RTSCameraController.Instance != null)
             {
-                RTSCameraController.Instance.FocusOnPosition(Vector3.zero);
+                RTSCameraController.Instance.FocusOnPosition(Vector3.zero, true);
                 ShowStatusMessage("🗺️ Reset Camera to Map Center (F4)");
             }
         }
