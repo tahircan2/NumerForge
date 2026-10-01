@@ -33,6 +33,8 @@ public static class BuildingArtBuilder
 
         var atlasTex = AssetDatabase.LoadAssetAtPath<Texture2D>(Src + "hexagons_medieval.png");
         Material atlas = SaveMaterial("M_KayKit_Hexagon_Atlas", atlasTex, Color.white);
+        Material flagMat = SaveMaterial("M_KayKit_Flag", atlasTex, Color.white);
+        flagMat.shader = Shader.Find("Custom/FlagWave");
 
         foreach (string team in new[] { "Blue", "Red" })
         {
@@ -58,7 +60,7 @@ public static class BuildingArtBuilder
                 new Piece("Props/bucket_water", 0.4f, -0.4f, 0f, 2.2f),
                 new Piece("Props/sack", 0.55f, 0.35f, 40f, 2f),
                 new Piece("Props/crate_A_big", 0.55f, 0.05f, 15f, 1.4f));
-            SavePrefab(PropDir + $"PF_PROP_Flag_{team}", atlas, false, new Piece($"Props/flag_{c}", 0f, 0f, 0f, 4f));
+            SavePrefab(PropDir + $"PF_PROP_Flag_{team}", flagMat, false, new Piece($"Props/flag_{c}", 0f, 0f, 0f, 4f));
         }
 
         // Construction steps and rubble are shared by every building type.

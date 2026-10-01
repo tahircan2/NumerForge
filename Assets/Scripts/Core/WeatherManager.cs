@@ -63,6 +63,7 @@ public class WeatherManager : MonoBehaviour
         }
         ApplyWeatherAmbiance();
         gameObject.AddComponent<WeatherVfx>();
+        gameObject.AddComponent<WindController>();
     }
 
     private void Update()
