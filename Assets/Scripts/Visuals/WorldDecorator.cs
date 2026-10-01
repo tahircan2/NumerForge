@@ -333,6 +333,33 @@ public class WorldDecorator : MonoBehaviour
             rockClusters--;
         }
 
+        // ── 3c. MUSHROOM CLUMPS (meadow) and DEAD TREES / STUMPS (toward the edge) ──
+        var oddRoot = new GameObject("OddNature").transform; oddRoot.SetParent(mainDecorRoot.transform, false);
+        var mushrooms = LoadAll(new[] { "Nature/PF_NAT_Mushroom" }).ToArray();
+        var deadProps = LoadAll(new[] { "Nature/PF_NAT_DeadTree", "Nature/PF_NAT_Stump", "Nature/PF_NAT_Stump" }).ToArray();
+        int oddSpawned = 0;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            var set = pass == 0 ? mushrooms : deadProps;
+            int target = Mathf.RoundToInt((pass == 0 ? 22 : 16) * areaScale);
+            for (int i = 0, placed = 0; i < target * 8 && placed < target && set.Length > 0; i++)
+            {
+                Vector2 p = new Vector2(Random.Range(-halfX * 0.95f, halfX * 0.95f), Random.Range(-halfZ * 0.95f, halfZ * 0.95f));
+                float edge = Mathf.Max(Mathf.Abs(p.x) / halfX, Mathf.Abs(p.y) / halfZ);
+                if (pass == 1 && edge < 0.6f) continue; // dead wood only near the forest belt
+                if (isExcluded(p, 1f) || !bushGrid.CanPlace(p, 2.2f)) continue;
+                var pf = set[Random.Range(0, set.Length)];
+                if (pf == null) continue;
+                float gy = getGroundY(p.x, p.y);
+                var o = Instantiate(pf, new Vector3(p.x, gy, p.y), Quaternion.Euler(0, Random.Range(0f, 360f), 0), oddRoot);
+                o.transform.localScale = Vector3.one * Random.Range(0.85f, 1.2f);
+                o.name = $"Odd_{oddSpawned++}";
+                bushGrid.Add(p);
+                placed++;
+                FogOfWarManager.RegisterEnvironmentDecoration(o, new Vector3(p.x, gy, p.y));
+            }
+        }
+
         // ── 4. ROADSIDE PEBBLES & GRAVEL ALONG CORRIDORS ────────────────────────
         // Generate stones along paths between bases, barracks, and bridges
         var roadWaypoints = new List<Vector3>();
