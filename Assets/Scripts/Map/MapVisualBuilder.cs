@@ -107,7 +107,7 @@ public class MapVisualBuilder : MonoBehaviour
         // Water material: custom low-poly river shader with 3D depth transparency, Fresnel reflections, and animated waves
         Shader riverShader = Shader.Find("Custom/LowPolyRiverWater");
         Material waterMat;
-        Color vividBlue = new Color(0.12f, 0.45f, 0.78f, 0.55f);
+        Color vividBlue = new Color(0.20f, 0.58f, 0.62f, 0.55f);
         if (riverShader != null)
         {
             waterMat = new Material(riverShader) { name = "M_RiverWater_Runtime" };
@@ -115,9 +115,9 @@ public class MapVisualBuilder : MonoBehaviour
             // Reduced deep/shallow contrast (was near-navy vs. near-cyan) — even with a smooth
             // analytic cross-section, that much color difference read as a hard dark "stripe"
             // running down the exact center of the river instead of a subtle depth cue.
-            waterMat.SetColor("_DeepColor", new Color(0.10f, 0.38f, 0.66f, 0.62f));
-            waterMat.SetColor("_ShallowColor", new Color(0.20f, 0.58f, 0.80f, 0.42f));
-            waterMat.SetColor("_FoamColor", new Color(0.95f, 0.98f, 1.00f, 0.75f));
+            waterMat.SetColor("_DeepColor", new Color(0.21f, 0.55f, 0.58f, 0.62f));
+            waterMat.SetColor("_ShallowColor", new Color(0.30f, 0.65f, 0.68f, 0.42f));
+            waterMat.SetColor("_FoamColor", new Color(0.80f, 1.00f, 0.95f, 0.75f));
             waterMat.SetFloat("_WaveHeight", 0.04f);
             waterMat.SetFloat("_WaveFreq", 2.0f);
             waterMat.SetFloat("_FlowSpeed", 0.80f);
