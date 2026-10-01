@@ -20,7 +20,6 @@ public class RTSCameraController : MonoBehaviour
     [Header("Movement")]
     public float moveSpeed = 20f;
     public float edgeScrollMargin = 10f;
-    public bool enableEdgeScroll = false; // Disabled by default per user request
 
     [Header("Zoom")]
     public float zoomSpeed = 45f;
@@ -194,7 +193,7 @@ public class RTSCameraController : MonoBehaviour
         }
 
         // Optional mouse edge scroll (if explicitly re-enabled)
-        if (enableEdgeScroll && Mouse.current != null && !IsDraggingMap)
+        if (GameSettings.EdgeScroll && Application.isFocused && Mouse.current != null && !IsDraggingMap)
         {
             Vector2 mousePos = Mouse.current.position.ReadValue();
             if (mousePos.y >= Screen.height - edgeScrollMargin) move.z += 1f;
@@ -205,7 +204,7 @@ public class RTSCameraController : MonoBehaviour
 
         if (move.sqrMagnitude > 0.01f)
         {
-            pos += move.normalized * moveSpeed * Time.deltaTime;
+            pos += move.normalized * moveSpeed * GameSettings.CameraSpeed * Time.deltaTime;
             pos.x = Mathf.Clamp(pos.x, minBounds.x, maxBounds.x);
             pos.z = Mathf.Clamp(pos.z, minBounds.y, maxBounds.y);
             transform.position = pos;

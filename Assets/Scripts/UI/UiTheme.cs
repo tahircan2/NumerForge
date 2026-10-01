@@ -24,12 +24,23 @@ public static class UiTheme
     // Type scale at the 1920x1080 reference; SizeSmall is the floor for any screen-space text.
     public const float SizeSmall = 16f, SizeBody = 18f, SizeHud = 20f, SizeTitle = 28f;
 
+    private static readonly System.Collections.Generic.List<CanvasScaler> scalers = new System.Collections.Generic.List<CanvasScaler>();
+
     public static void ConfigureScaler(CanvasScaler scaler)
     {
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
         scaler.matchWidthOrHeight = 0.5f;
+        scalers.Add(scaler);
+        RefreshScalers();
+    }
+
+    /// <summary>A larger UI scale shrinks the reference canvas, so everything draws bigger.</summary>
+    public static void RefreshScalers()
+    {
+        scalers.RemoveAll(s => s == null);
+        var reference = new Vector2(1920f, 1080f) / GameSettings.UiScale;
+        foreach (var s in scalers) s.referenceResolution = reference;
     }
 
     // @2x source sprites drawn at 1x on the 1920x1080 reference canvas.

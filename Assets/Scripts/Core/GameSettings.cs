@@ -1,0 +1,116 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Audio;
+using UnityEngine.Rendering.PostProcessing;
+
+/// <summary>
+/// Local player settings (R2-03): PlayerPrefs-backed, applied at startup and on every change. Never networked,
+/// so host and client choose independently.
+/// </summary>
+public static class GameSettings
+{
+    public static readonly string[] AaNames = { "Otomatik", "Kapalı", "FXAA", "SMAA", "MSAA 4x", "TAA" };
+    public static readonly string[] ModeNames = { "Tam ekran pencere", "Özel tam ekran", "Pencere" };
+    public static readonly int[] FrameCaps = { 0, 60, 120, 144 };
+    public static readonly string[] Channels = { "Master", "Music", "SFX", "Ambience", "UI" };
+
+    // Captured before the first Apply so unset prefs fall back to what the project shipped with.
+    private static readonly int bootQuality = QualitySettings.GetQualityLevel();
+    private static readonly bool bootVsync = QualitySettings.vSyncCount > 0;
+    private static readonly Dictionary<string, float> mixerBaseline = new Dictionary<string, float>();
+    private static AudioMixer mixer;
+    private static int lastQuality = -1, lastAa = -1;
+
+    public static event System.Action Changed;
+
+    private static int Int(string k, int d) => PlayerPrefs.GetInt("set." + k, d);
+    private static float Flt(string k, float d) => PlayerPrefs.GetFloat("set." + k, d);
+
+    private static void Store(string k, int v) { PlayerPrefs.SetInt("set." + k, v); Apply(); }
+    private static void Store(string k, float v) { PlayerPrefs.SetFloat("set." + k, v); Apply(); }
+
+    public static int Quality { get => Mathf.Clamp(Int("quality", bootQuality), 0, QualitySettings.names.Length - 1); set => Store("quality", value); }
+    public static int Aa { get => Mathf.Clamp(Int("aa", 0), 0, AaNames.Length - 1); set => Store("aa", value); }
+    public static bool VSync { get => Int("vsync", bootVsync ? 1 : 0) == 1; set => Store("vsync", value ? 1 : 0); }
+    public static int FrameCap { get => Int("fps", 0); set => Store("fps", value); }
+    public static int WindowMode { get => Mathf.Clamp(Int("mode", 0), 0, ModeNames.Length - 1); set => Store("mode", value); }
+    public static float UiScale { get => Mathf.Clamp(Flt("ui", 1f), 0.8f, 1.25f); set => Store("ui", value); }
+    public static float CameraSpeed { get => Mathf.Clamp(Flt("cam", 1f), 0.5f, 2f); set => Store("cam", value); }
+    public static bool EdgeScroll { get => Int("edge", 0) == 1; set => Store("edge", value ? 1 : 0); }
+
+    public static bool HasDisplay => PlayerPrefs.HasKey("set.resW");
+
+    public static float Volume(string channel) => Mathf.Clamp01(Flt("vol." + channel, 1f));
+    public static void SetVolume(string channel, float v) => Store("vol." + channel, Mathf.Clamp01(v));
+
+    public static Vector2Int Resolution
+    {
+        get => new Vector2Int(Int("resW", Screen.width), Int("resH", Screen.height));
+        set { PlayerPrefs.SetInt("set.resH", value.y); Store("resW", value.x); }
+    }
+
+    public static List<Vector2Int> Resolutions()
+    {
+        var list = Screen.resolutions.Select(r => new Vector2Int(r.width, r.height)).Distinct().ToList();
+        var cur = Resolution;
+        if (!list.Contains(cur)) list.Add(cur);
+        list.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+        return list;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Boot() => Apply();
+
+    public static void Apply()
+    {
+        if (Quality != lastQuality || Aa != lastAa)
+        {
+            lastQuality = Quality;
+            lastAa = Aa;
+            QualitySettings.SetQualityLevel(Quality, true); // resets MSAA to the tier's value
+            // An explicit mode overrides the tier. MSAA and a PPv2 AA mode never run together.
+            if (Aa != 0) QualitySettings.antiAliasing = Aa == 4 ? 4 : 0;
+            foreach (var q in Object.FindObjectsByType<QualityAntiAliasing>(FindObjectsInactive.Include)) q.Apply();
+        }
+
+        QualitySettings.vSyncCount = VSync ? 1 : 0;
+        Application.targetFrameRate = FrameCap > 0 ? FrameCap : -1;
+
+        if (HasDisplay)
+        {
+            var r = Resolution;
+            var mode = WindowMode switch { 1 => FullScreenMode.ExclusiveFullScreen, 2 => FullScreenMode.Windowed, _ => FullScreenMode.FullScreenWindow };
+            if (Screen.width != r.x || Screen.height != r.y || Screen.fullScreenMode != mode) Screen.SetResolution(r.x, r.y, mode);
+        }
+
+        ApplyAudio();
+        UiTheme.RefreshScalers();
+        Changed?.Invoke();
+    }
+
+    private static void ApplyAudio()
+    {
+        AudioListener.volume = Volume("Master");
+        if (mixer == null) mixer = Resources.Load<AudioMixer>("Audio/MasterMixer");
+        if (mixer == null) return;
+        foreach (var ch in Channels.Skip(1))
+        {
+            string p = ch + "Vol";
+            if (!mixerBaseline.ContainsKey(p) && mixer.GetFloat(p, out float b)) mixerBaseline[p] = b;
+            if (!mixerBaseline.TryGetValue(p, out float baseDb)) continue;
+            float v = Volume(ch);
+            mixer.SetFloat(p, v <= 0.0001f ? -80f : baseDb + 20f * Mathf.Log10(v));
+        }
+    }
+
+    /// <summary>PPv2 AA mode for the current settings (used by <see cref="QualityAntiAliasing"/>).</summary>
+    public static PostProcessLayer.Antialiasing? PostAa() => Aa switch
+    {
+        0 => null,
+        2 => PostProcessLayer.Antialiasing.FastApproximateAntialiasing,
+        3 => PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing,
+        5 => PostProcessLayer.Antialiasing.TemporalAntialiasing,
+        _ => PostProcessLayer.Antialiasing.None,
+    };
+}

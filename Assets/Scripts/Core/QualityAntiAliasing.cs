@@ -14,7 +14,8 @@ public class QualityAntiAliasing : MonoBehaviour
     {
         var layer = GetComponent<PostProcessLayer>();
         int level = QualitySettings.GetQualityLevel();
-        layer.antialiasingMode = QualitySettings.antiAliasing > 0 ? PostProcessLayer.Antialiasing.None : level switch
+        layer.antialiasingMode = QualitySettings.antiAliasing > 0 ? PostProcessLayer.Antialiasing.None
+            : GameSettings.PostAa() ?? level switch
         {
             1 => PostProcessLayer.Antialiasing.FastApproximateAntialiasing,
             2 => PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing,
