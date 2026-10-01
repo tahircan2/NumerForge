@@ -32,8 +32,6 @@ public static class CombatSystem
         defender.RevealValue();
 
         defender.TakeDamage(netDamage, attacker);
-
-        Debug.Log($"[Combat] ⚔️ {attacker.unitType} ({attacker.teamId}, V:{attacker.unitValue}) hit {defender.unitType} ({defender.teamId}) for {netDamage}. Target HP: {defender.currentHealth}/{defender.maxHealth}");
     }
 
     public static void ExecuteAttackOnBuilding(Unit attacker, Building target)
@@ -43,8 +41,6 @@ public static class CombatSystem
 
         int netDamage = ComputeDamage(attacker, target);
         target.TakeDamage(netDamage);
-
-        Debug.Log($"[Combat] ⚔️ {attacker.unitType} ({attacker.teamId}) hit {target.buildingType} ({target.teamId}) for {netDamage}. HP: {target.currentHealth}/{target.maxHealth}");
     }
 
     // Plan 4.1: only the host (or an offline session) simulates combat; clients read HP from snapshots.

@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -25,7 +27,11 @@ public class UnityLiveStateBridge : MonoBehaviour
     private HttpListener listener;
     private bool isRunning = false;
     private float lastSnapshotUpdateTime = 0f;
-    private const float SnapshotUpdateInterval = 0.1f; // 10Hz snapshot refresh
+    private const float SnapshotUpdateInterval = 0.1f; // 10Hz snapshot refresh, only while a remote peer or the HTTP bridge is reading (a 200-unit refresh allocates ~1 MB)
+    private const long HttpActiveMs = 5000;
+    private long lastHttpTick = long.MinValue / 2;
+    private long lastRefreshTick;
+    private static long NowMs() => DateTime.UtcNow.Ticks / TimeSpan.TicksPerMillisecond;
 
     // Cached JSON strings built on the Unity Main Thread (100% thread safe, 0ms latency)
     private string cachedSnapshotP1 = "{}";
@@ -115,10 +121,14 @@ public class UnityLiveStateBridge : MonoBehaviour
     {
         if (!isRunning) return;
 
-        if (Time.time - lastSnapshotUpdateTime >= SnapshotUpdateInterval)
+        var fusion = FusionSession.Instance;
+        bool consumed = (fusion != null && fusion.Runner != null && fusion.Runner.IsRunning && fusion.Runner.ActivePlayers.Count() > 1)
+            || NowMs() - Interlocked.Read(ref lastHttpTick) < HttpActiveMs;
+        if (consumed && Time.time - lastSnapshotUpdateTime >= SnapshotUpdateInterval)
         {
             lastSnapshotUpdateTime = Time.time;
             RefreshCachedSnapshots();
+            Interlocked.Exchange(ref lastRefreshTick, NowMs());
         }
     }
 
@@ -225,6 +235,11 @@ public class UnityLiveStateBridge : MonoBehaviour
 
             string responseJson;
             string matchTimeStr = cachedMatchTimeStr;
+            // Cold cache: wake the main-thread refresh and wait for it, so the first reader never gets a stale or "{}" snapshot.
+            long before = Interlocked.Read(ref lastRefreshTick);
+            bool cold = NowMs() - Interlocked.Read(ref lastHttpTick) >= HttpActiveMs;
+            Interlocked.Exchange(ref lastHttpTick, NowMs());
+            for (int i = 0; cold && i < 50 && Interlocked.Read(ref lastRefreshTick) == before; i++) Thread.Sleep(10);
 
             switch (path)
             {
