@@ -243,7 +243,10 @@ public class AudioService : MonoBehaviour
         var w = WeatherManager.Instance;
         var weather = !inMatch || w == null || w.IsTransitioning ? WeatherType.Clear : w.currentWeather;
         Bed("amb_nature", inMatch ? 0.5f : 0f);
-        Bed("amb_rain", weather == WeatherType.Rain || weather == WeatherType.Storm ? 0.6f : 0f);
+        // Full inside the weather zone (where the view looks), muffled outside it.
+        var zone = Shader.GetGlobalVector("_WetZone");
+        bool inZone = LookPoint(out var look) && Mathf.Abs(look.x - zone.x) <= zone.z && Mathf.Abs(look.z - zone.y) <= zone.w;
+        Bed("amb_rain", weather == WeatherType.Rain || weather == WeatherType.Storm ? (inZone ? 0.6f : 0.2f) : 0f);
         Bed("amb_storm", weather == WeatherType.Storm ? 0.8f : 0f);
         Bed("amb_heat", weather == WeatherType.Heatwave ? 0.5f : 0f);
     }

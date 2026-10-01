@@ -199,6 +199,8 @@ public class WeatherVfx : MonoBehaviour
             if (ps == null) continue;
             bool haze = i == (int)WeatherType.Heatwave;
             ps.transform.position = zoneCenter + Vector3.up * (haze ? ground + 0.3f : ground + FallHeight);
+            var plane = ps.transform.Find("GroundPlane");
+            if (plane != null) plane.position = new Vector3(zoneCenter.x, ground, zoneCenter.z);
             var shape = ps.shape;
             shape.scale = new Vector3(zoneSize.x, shape.scale.y, zoneSize.z);
             var em = ps.emission;
