@@ -11,7 +11,7 @@ public class GrassRenderer : MonoBehaviour
 
     private const float ChunkSize = 16f;
     private const float DrawDistance = 70f;
-    private const float TuftHeight = 0.45f;
+    private const float TuftHeight = 0.5f;
     private const int BladeStride = 8 * sizeof(float);
 
     private struct Blade { public Vector3 pos; public float yaw; public float scale; public Vector3 color; }
@@ -51,7 +51,7 @@ public class GrassRenderer : MonoBehaviour
         if (!building.TryGetValue(key, out var list)) building[key] = list = new List<Blade>();
         list.Add(new Blade
         {
-            pos = pos, yaw = Random.value * Mathf.PI * 2f, scale = Random.Range(0.7f, 1.4f),
+            pos = pos, yaw = Random.value * Mathf.PI * 2f, scale = Random.Range(0.75f, 1.5f),
             color = new Vector3(tint.r, tint.g, tint.b)
         });
     }
@@ -118,16 +118,24 @@ public class GrassRenderer : MonoBehaviour
     {
         var verts = new List<Vector3>();
         var tris = new List<int>();
-        for (int b = 0; b < 3; b++)
+        var rng = new System.Random(7);
+        const int blades = 7;
+        for (int b = 0; b < blades; b++)
         {
-            float a = b * Mathf.PI / 3f, dx = Mathf.Cos(a), dz = Mathf.Sin(a);
+            float a = (b / (float)blades) * Mathf.PI * 2f + (float)rng.NextDouble();
+            float dx = Mathf.Cos(a), dz = Mathf.Sin(a);
+            float h = TuftHeight * (0.65f + 0.35f * (float)rng.NextDouble());
+            float r = b == 0 ? 0f : 0.07f;
+            float lean = 0.10f * h / TuftHeight;
+            Vector3 root = new Vector3(dx * r, 0f, dz * r);
+            Vector3 side = new Vector3(-dz, 0f, dx);
+            Vector3 outward = new Vector3(dx, 0f, dz);
             int o = verts.Count;
-            foreach (var (y, w) in new[] { (0f, 0.05f), (TuftHeight * 0.55f, 0.035f) })
-            {
-                verts.Add(new Vector3(-dx * w, y, -dz * w));
-                verts.Add(new Vector3(dx * w, y, dz * w));
-            }
-            verts.Add(new Vector3(dx * 0.02f, TuftHeight, dz * 0.02f));
+            verts.Add(root - side * 0.045f);
+            verts.Add(root + side * 0.045f);
+            verts.Add(root + outward * lean * 0.4f + Vector3.up * h * 0.5f - side * 0.032f);
+            verts.Add(root + outward * lean * 0.4f + Vector3.up * h * 0.5f + side * 0.032f);
+            verts.Add(root + outward * lean + Vector3.up * h);
             tris.AddRange(new[] { o, o + 2, o + 1, o + 1, o + 2, o + 3, o + 2, o + 4, o + 3 });
         }
         var m = new Mesh { name = "GrassTuft" };
