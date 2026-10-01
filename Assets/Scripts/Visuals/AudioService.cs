@@ -317,6 +317,7 @@ public class AudioService : MonoBehaviour
         {
             var t = i == 0 ? a : b;
             var s = fires[i];
+            if (s == null) continue; // source destroyed or never built (Awake aborted / hot reload)
             if (t != null) s.transform.position = t.transform.position;
             s.volume = Mathf.MoveTowards(s.volume, t != null ? 0.4f * quiet : 0f, Time.unscaledDeltaTime / 1f);
             if (s.volume > 0f && !s.isPlaying) s.Play();
