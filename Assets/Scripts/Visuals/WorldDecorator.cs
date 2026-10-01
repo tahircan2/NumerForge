@@ -663,6 +663,8 @@ public class WorldDecorator : MonoBehaviour
         FitToFootprint(building, visual);
 
         float footprint = Building.FootprintBounds(building.buildingType, Vector3.zero).size.x;
+        GroundDecal.Create(visual.transform, building.transform.position, footprint * 1.4f,
+            stage <= BuildingStage.Construction3 ? "M_Decal_Site" : "M_Decal_Footprint");
         if (stage >= BuildingStage.Damaged)
         {
             if (stage == BuildingStage.Heavy) Char(visual);

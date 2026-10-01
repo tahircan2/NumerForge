@@ -332,7 +332,9 @@ public class Building : MonoBehaviour
         if (rubblePrefab != null)
         {
             GameObject rubble = Instantiate(rubblePrefab, transform.position, transform.rotation);
-            rubble.transform.localScale *= FootprintBounds(buildingType, transform.position).size.x;
+            float footprint = FootprintBounds(buildingType, transform.position).size.x;
+            rubble.transform.localScale *= footprint;
+            GroundDecal.Create(rubble.transform, transform.position, footprint * 1.4f, "M_Decal_Soot");
             Destroy(rubble, 60f);
         }
 
