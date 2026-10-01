@@ -396,14 +396,22 @@ public class AoEHUDManager : MonoBehaviour
         toastAge = eco.currentAge; toastTechs = techs; toastBuildings = buildings; toastStorm = storm;
     }
 
+    static void Count(TMP_Text t, int v)
+    {
+        if (t == null) return;
+        var c = t.GetComponent<ResourceCounterTween>();
+        if (c == null) c = t.gameObject.AddComponent<ResourceCounterTween>();
+        c.Set(v);
+    }
+
     public void UpdateResourceRibbon()
     {
         var eco = PlayerEconomy.Instance.GetEconomy(LocalTeam);
         PollToasts(eco);
 
-        if (foodText != null) foodText.text = eco.food.ToString();
-        if (woodText != null) woodText.text = eco.wood.ToString();
-        if (goldText != null) goldText.text = eco.gold.ToString();
+        Count(foodText, eco.food);
+        Count(woodText, eco.wood);
+        Count(goldText, eco.gold);
         if (essenceText != null) essenceText.text = $"{eco.numberEssence}/{GameData.Constants.essenceStorageCap}";
         if (popText != null)
         {
