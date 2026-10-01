@@ -107,6 +107,7 @@ public static class NatureArtBuilder
         string path = MatDir + name + ".mat";
         var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (mat == null) { mat = new Material(Shader.Find("Standard")); AssetDatabase.CreateAsset(mat, path); }
+        mat.shader = Shader.Find(cutout ? "Custom/FoliageCutout" : "Standard");
         mat.mainTexture = tex;
         mat.color = Color.white;
         mat.SetFloat("_Glossiness", 0.1f);
