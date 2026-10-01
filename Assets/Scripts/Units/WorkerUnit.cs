@@ -81,8 +81,12 @@ public class WorkerUnit : Unit
     }
 
     // AC_UNIT_Humanoid Work states: 0 Chop, 1 Mine, 2 Gather, 3 Build. The obelisk is gathered by hand.
+    // A client replica has no target node: it plays the work animation the host reports.
+    [System.NonSerialized] public int HostWorkKind = -1;
+    public int SyncedWorkKind => WorkKind;
     private int WorkKind =>
-        state == UnitState.Constructing || isConstructing ? 3
+        HostWorkKind >= 0 && !CombatSystem.IsAuthority ? HostWorkKind
+        : state == UnitState.Constructing || isConstructing ? 3
         : targetResource == null ? 2
         : targetResource.resourceType == ResourceType.Wood ? 0
         : targetResource.resourceType == ResourceType.Gold ? 1 : 2;

@@ -530,7 +530,10 @@ public class UnityLiveStateBridge : MonoBehaviour
                 pos_y = u.transform.position.y,
                 pos_z = u.transform.position.z,
                 rot_y = u.transform.eulerAngles.y,
-                state = u.state.ToString()
+                state = u.state.ToString(),
+                carry_amount = u is WorkerUnit cw ? cw.carriedAmount : 0,
+                carry_type = u is WorkerUnit cw2 ? cw2.carriedResourceType.ToString() : null,
+                work_kind = u is WorkerUnit cw3 ? cw3.SyncedWorkKind : -1
             });
         }
 
@@ -800,6 +803,9 @@ public class UnityLiveStateBridge : MonoBehaviour
         public float pos_z;
         public float rot_y;
         public string state;
+        public int carry_amount;
+        public string carry_type;
+        public int work_kind = -1; // workers only: 0 chop, 1 mine, 2 gather, 3 build
     }
 
     [Serializable]

@@ -333,6 +333,12 @@ public class ClientNetworkSync : MonoBehaviour
                 VfxPool.Play(dto.value > targetUnit.unitValue ? "Op_Add" : "Op_Subtract", targetUnit.transform.position);
             targetUnit.unitValue = dto.value;
             targetUnit.isValueRevealed = dto.value_revealed;
+            if (targetUnit is WorkerUnit worker)
+            {
+                worker.carriedAmount = dto.carry_amount;
+                if (Enum.TryParse<ResourceType>(dto.carry_type, out var carried)) worker.carriedResourceType = carried;
+                worker.HostWorkKind = dto.work_kind;
+            }
 
             string key = !string.IsNullOrEmpty(targetUnit.unitId) ? targetUnit.unitId : targetUnit.name;
             float dist = Vector3.Distance(targetUnit.transform.position, hostPos);
