@@ -14,6 +14,8 @@ public class AudioService : MonoBehaviour
 {
     private const int Voices = 20;
     private const float CombatMemory = 12f, Crossfade = 2f;
+    private const int StepVoices = 8;
+    private const float StepStride = 1.4f, StepRadius = 45f;
 
     // vfx name -> (clips picked at random, volume, pitch spread). Pitch spread keeps repeats from sounding machine-gunned.
     private static readonly Dictionary<string, (string[] clips, float vol, float pitch)> Map = new Dictionary<string, (string[], float, float)>
@@ -66,6 +68,11 @@ public class AudioService : MonoBehaviour
     private AudioSource[] beds = new AudioSource[2];
     private readonly Dictionary<string, AudioSource> amb = new Dictionary<string, AudioSource>();
     private int bed, voice;
+    private readonly List<AudioSource> stepVoices = new List<AudioSource>();
+    private readonly Dictionary<Unit, (Vector3 pos, float dist)> strides = new Dictionary<Unit, (Vector3, float)>();
+    private readonly List<Unit> staleUnits = new List<Unit>();
+    private AudioSource river;
+    private float nextStepTick;
     private string bedState = "";
     private string bedClip = "";
     private float lastCombat = -100f;
@@ -108,6 +115,12 @@ public class AudioService : MonoBehaviour
         ui2D = Make("UI", ui, false);
         stinger = Make("Stinger", music, false);
         for (int i = 0; i < beds.Length; i++) beds[i] = Make("Music" + i, music, false);
+        for (int i = 0; i < StepVoices; i++) stepVoices.Add(Make("Step" + i, sfx, true));
+        river = Make("amb_river", ambience, true);
+        river.loop = true;
+        river.clip = Clip("Ambience/amb_river");
+        river.minDistance = 10f;
+        river.maxDistance = 60f;
         foreach (var n in new[] { "amb_nature", "amb_rain", "amb_storm", "amb_heat" })
         {
             var s = Make(n, ambience, false);
@@ -181,6 +194,8 @@ public class AudioService : MonoBehaviour
         string state = over ? "" : !inGame ? "menu" : Time.time - lastCombat < CombatMemory ? "battle" : "peace";
         UpdateMusic(state);
         UpdateAmbience(inGame && !over);
+        UpdateRiver(inGame && !over);
+        if (inGame && !over) UpdateSteps();
 
         if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && EventSystem.current != null
             && EventSystem.current.IsPointerOverGameObject())
@@ -239,5 +254,82 @@ public class AudioService : MonoBehaviour
         s.volume = Mathf.MoveTowards(s.volume, target, Time.unscaledDeltaTime / 1.5f);
         if (s.volume > 0f && !s.isPlaying) s.Play();
         else if (s.volume == 0f && s.isPlaying) s.Stop();
+    }
+
+    // Ground point under the screen centre: where the player is looking, so sound follows the view, not the hovering camera.
+    private static bool LookPoint(out Vector3 p)
+    {
+        p = default;
+        var cam = Camera.main;
+        if (cam == null) return false;
+        var ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+        if (Mathf.Abs(ray.direction.y) < 0.01f) return false;
+        p = ray.origin + ray.direction * (-ray.origin.y / ray.direction.y);
+        return true;
+    }
+
+    // One looping source parked on the river point nearest the view; no river on the map means silence.
+    private void UpdateRiver(bool inMatch)
+    {
+        Vector3 look = default;
+        float z = 0f;
+        bool on = inMatch && river.clip != null && LookPoint(out look)
+            && MapVisualBuilder.TryGetRiverCenterlineWorldZ(look.x, out z);
+        if (on) river.transform.position = new Vector3(look.x, 0f, z);
+        river.volume = Mathf.MoveTowards(river.volume, on ? 0.5f : 0f, Time.unscaledDeltaTime / 1.5f);
+        if (river.volume > 0f && !river.isPlaying) river.Play();
+        else if (river.volume == 0f && river.isPlaying) river.Stop();
+    }
+
+    // Footstep per StepStride metres walked, only for units near the view that the local player can see.
+    // Voices are a fixed pool of StepVoices; when all are busy the step is dropped rather than queued.
+    private void UpdateSteps()
+    {
+        if (Time.time < nextStepTick) return;
+        nextStepTick = Time.time + 0.1f;
+        var sel = SelectionManager.Instance;
+        if (sel == null || !LookPoint(out var look)) return;
+        var w = WeatherManager.Instance;
+        bool wet = w != null && !w.IsTransitioning && (w.currentWeather == WeatherType.Rain || w.currentWeather == WeatherType.Storm);
+
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+        {
+            if (u == null || u.IsDead) continue;
+            Vector3 pos = u.transform.position;
+            strides.TryGetValue(u, out var st);
+            float d = st.pos == default ? 0f : st.dist + Vector3.Distance(new Vector3(pos.x, 0f, pos.z), new Vector3(st.pos.x, 0f, st.pos.z));
+            bool near = (pos - look).sqrMagnitude < StepRadius * StepRadius;
+            if (near && d >= StepStride && (u.teamId == sel.playerTeam || VisibilityService.IsEnemyVisible(sel.playerTeam, pos)))
+            {
+                d = 0f;
+                string surface = BridgeCrossing.TryGetBridgeSurfaceY(pos, out _) ? "wood"
+                    : w != null && w.IsInWeatherZone(pos) ? (wet ? "mud" : "dirt") : "grass";
+                PlayStep($"SFX/step_{surface}{Random.Range(1, 4)}", pos);
+            }
+            strides[u] = (pos, near ? d : 0f);
+        }
+
+        if (strides.Count > FogOfWarManager.RegisteredUnits.Count + 16)
+        {
+            staleUnits.Clear();
+            foreach (var k in strides.Keys) if (k == null || k.IsDead) staleUnits.Add(k);
+            foreach (var k in staleUnits) strides.Remove(k);
+        }
+    }
+
+    private void PlayStep(string path, Vector3 pos)
+    {
+        var clip = Clip(path);
+        if (clip == null) return;
+        foreach (var s in stepVoices)
+        {
+            if (s.isPlaying) continue;
+            s.transform.position = pos;
+            s.pitch = Random.Range(0.9f, 1.1f);
+            s.clip = clip;
+            s.volume = 0.35f;
+            s.Play();
+            return;
+        }
     }
 }
