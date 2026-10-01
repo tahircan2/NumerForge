@@ -195,7 +195,6 @@ public class WeatherManager : MonoBehaviour
             case WeatherType.Clear:
                 sunLight.color = new Color(1f, 0.96f, 0.88f);
                 sunLight.intensity = defaultSunIntensity;
-                RenderSettings.fog = false;
                 break;
             case WeatherType.Rain:
                 sunLight.color = new Color(0.7f, 0.8f, 0.95f);
