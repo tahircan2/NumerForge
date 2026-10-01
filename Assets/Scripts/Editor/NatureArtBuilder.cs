@@ -65,7 +65,7 @@ public static class NatureArtBuilder
         // Scatter and edge nature.
         Save("Nature/PF_NAT_Grass_Tall", P(Mega + "Grass_Common_Tall", 0f, 0f, 0f, 0.5f));
         Save("Nature/PF_NAT_Grass_Wispy", P(Mega + "Grass_Wispy_Short", 0f, 0f, 0f, 0.6f));
-        Save("Nature/PF_NAT_Grass_Blade", P(Forest + "Grass_2_A_Color1", 0f, 0f, 0f, 1.6f));
+        Save("Nature/PF_NAT_Grass_Blade", P(Forest + "Grass_2_A_Color1", 0f, 0f, 0f, 0.7f));
         Save("Nature/PF_NAT_Flower_A", P(Mega + "Flower_3_Group", 0f, 0f, 0f, 0.45f));
         Save("Nature/PF_NAT_Flower_B", P(Mega + "Flower_4_Group", 0f, 0f, 0f, 0.45f));
         Save("Nature/PF_NAT_Bush", P(Mega + "Bush_Common", 0f, 0f, 0f, 0.6f));
@@ -136,6 +136,8 @@ public static class NatureArtBuilder
     private static void Save(string relPath, params Piece[] pieces)
     {
         var root = new GameObject(Path.GetFileName(relPath));
+        // Tiny scatter casts no shadow: thousands of instances turn into radial dark streaks at the RTS pitch.
+        bool noShadow = relPath.StartsWith("Nature/PF_NAT_Grass") || relPath.StartsWith("Nature/PF_NAT_Flower") || relPath == "Nature/PF_NAT_Pebble";
         foreach (var p in pieces)
         {
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(Src + p.File + ".fbx");
@@ -150,6 +152,7 @@ public static class NatureArtBuilder
                 var mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++) mats[i] = Resolve(p.File, mats[i]);
                 r.sharedMaterials = mats;
+                if (noShadow) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
         }
         foreach (var col in root.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
