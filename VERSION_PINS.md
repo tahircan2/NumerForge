@@ -11,6 +11,7 @@
 | Unity | 6000.6.0f1 (Unity 6) | ✅ 6000.6.0f1 confirmed |
 | Photon Fusion | 2 (Host Mode) | ✅ Fusion 2.1.3 Stable 2390 (F7-01) |
 | Photon SDK install method | `.unitypackage` import into `Assets/Photon/` | ✅ F7-01 |
+| PrimeTween | npm scoped registry `com.kyrylokuzyk` (`registry.npmjs.org`) | ✅ com.kyrylokuzyk.primetween 1.4.11 (PT-1) |
 
 ## Python Backend
 
