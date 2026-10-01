@@ -24,7 +24,7 @@ public class SelectionVisualizer : MonoBehaviour
         public LineRenderer lineRenderer;
         public float radius;
         public Transform circle;
-        public float currentScale = 1.35f; // Initial selection pop scale
+        public SelectionTween pop;
     }
 
     private const int RingSegments = 32;
@@ -162,7 +162,7 @@ public class SelectionVisualizer : MonoBehaviour
         lr.receiveShadows = false;
         lr.positionCount = RingSegments;
 
-        var info = new RingInfo { ringObject = ring, lineRenderer = lr, radius = radius, currentScale = 1.35f };
+        var info = new RingInfo { ringObject = ring, lineRenderer = lr, radius = radius, pop = ring.AddComponent<SelectionTween>() };
         if (circleMaterial != null) info.circle = MakeCircle(ring.transform, color);
         activeRings[target] = info;
         RebuildRingGeometry(target, info);
@@ -192,12 +192,12 @@ public class SelectionVisualizer : MonoBehaviour
     /// Recomputes every vertex of the ring in world space, each sampling the real terrain height
     /// directly beneath it, so the ring hugs slopes/hills instead of clipping into them.
     /// </summary>
-    private void RebuildRingGeometry(GameObject target, RingInfo info)
+    private void RebuildRingGeometry(GameObject target, RingInfo info, float pulse = 1f)
     {
         if (target == null || info.lineRenderer == null) return;
 
         Vector3 center = target.transform.position;
-        float scaledRadius = info.radius * info.currentScale;
+        float scaledRadius = info.radius * info.pop.Scale * pulse;
         float angleStep = 360f / RingSegments;
 
         for (int i = 0; i < RingSegments; i++)
@@ -231,10 +231,8 @@ public class SelectionVisualizer : MonoBehaviour
             RingInfo info = kvp.Value;
             if (info.ringObject == null) continue;
 
-            // Smoothly decay any initial scale pop down to the rhythmic pulse, then rebuild
-            // geometry every frame anyway (the target may be moving across uneven terrain).
-            info.currentScale = Mathf.Lerp(info.currentScale, pulse, Time.deltaTime * 12f);
-            RebuildRingGeometry(kvp.Key, info);
+            // Rebuild every frame: the target may be moving across uneven terrain.
+            RebuildRingGeometry(kvp.Key, info, pulse);
         }
     }
 }

@@ -396,6 +396,8 @@ public class AoEHUDManager : MonoBehaviour
         toastAge = eco.currentAge; toastTechs = techs; toastBuildings = buildings; toastStorm = storm;
     }
 
+    int lastPop = -1;
+
     static void Count(TMP_Text t, int v)
     {
         if (t == null) return;
@@ -415,6 +417,14 @@ public class AoEHUDManager : MonoBehaviour
         if (essenceText != null) essenceText.text = $"{eco.numberEssence}/{GameData.Constants.essenceStorageCap}";
         if (popText != null)
         {
+            int pop = eco.currentPopulation * 1000 + eco.maxPopulation;
+            if (lastPop >= 0 && pop != lastPop)
+            {
+                var c = popText.GetComponent<ResourceCounterTween>();
+                if (c == null) c = popText.gameObject.AddComponent<ResourceCounterTween>();
+                c.Pulse();
+            }
+            lastPop = pop;
             int idle = 0;
             foreach (var u in FogOfWarManager.RegisteredUnits) if (IsIdleWorker(u, LocalTeam)) idle++;
             popText.text = idle > 0
