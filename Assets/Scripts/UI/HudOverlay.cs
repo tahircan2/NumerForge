@@ -65,6 +65,7 @@ public class HudOverlay : MonoBehaviour
         if (toasts.Count >= MaxToasts) { Destroy(toasts[0].go); toasts.RemoveAt(0); }
         var plate = UiTheme.Panel(toastRoot.gameObject, "Toast", Vector2.zero, Vector2.one, UiTheme.WoodDark, card: true, raycast: false);
         plate.gameObject.AddComponent<LayoutElement>().minHeight = 44f;
+        plate.gameObject.AddComponent<NotificationTween>();
         UiTheme.Text(plate.gameObject, "Text", Vector2.zero, Vector2.one, new Vector2(12, 4), new Vector2(-12, -4), UiTheme.SizeBody,
             UiTheme.GoldText, msg, TextAlignmentOptions.Center);
         toasts.Add((plate.gameObject, Time.unscaledTime + ToastSeconds));
@@ -73,7 +74,7 @@ public class HudOverlay : MonoBehaviour
     private void Update()
     {
         PollAttackAlerts();
-        while (toasts.Count > 0 && Time.unscaledTime >= toasts[0].until) { Destroy(toasts[0].go); toasts.RemoveAt(0); }
+        while (toasts.Count > 0 && Time.unscaledTime >= toasts[0].until) { toasts[0].go.GetComponent<NotificationTween>().Dismiss(); toasts.RemoveAt(0); }
 
         DrawAlertArrows();
 
