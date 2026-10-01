@@ -13,12 +13,16 @@ public class TorchLight : MonoBehaviour
     [SerializeField] private Renderer flame;
     private Light lamp;
     private float seed;
+    public static readonly System.Collections.Generic.List<TorchLight> Lit = new System.Collections.Generic.List<TorchLight>();
 
     private void Awake() { lamp = GetComponent<Light>(); seed = Random.value * 100f; }
+
+    private void OnDisable() => Lit.Remove(this);
 
     private void Update()
     {
         lamp.enabled = QualitySettings.GetQualityLevel() >= MinQuality && (flame == null || flame.enabled);
+        if (lamp.enabled != Lit.Contains(this)) { if (lamp.enabled) Lit.Add(this); else Lit.Remove(this); }
         if (lamp.enabled) lamp.intensity = BaseIntensity * (0.75f + 0.25f * Mathf.PerlinNoise(Time.time * 7f, seed) + 0.1f * Mathf.Sin(Time.time * 23f + seed));
     }
 }
