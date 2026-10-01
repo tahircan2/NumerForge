@@ -359,3 +359,18 @@ Excluded paid files: none; rest of the pack and its demo scene deleted
 Where used in project: PF_VFX_Op_*, Unit_Spawn, Age_Up, Tech_Done; M_R9_SelectCircle (unit/building/resource selection circles)
 Notes: R9-02; start colours re-hued per operation by HovlVfxBuilder
 ```
+
+
+### 8K Skybox Pack Free — sky-7 cubemap (R11-02c)
+
+```text
+Asset: 8K Skybox Pack Free (Assets/8K Skybox Pack Free; only Skyboxes/Texture/sky-7.png kept, other 11 skies + example scenes deleted)
+Source URL: Unity Asset Store (owner download; publisher not recorded in the package ReadMe)
+Creator: UNVERIFIED (owner to confirm publisher)
+License: Unity Asset Store EULA (owner to confirm the exact terms for the free pack; no licence file ships in the package)
+Commercial use allowed?: UNVERIFIED
+Attribution required?: UNVERIFIED
+Used files: Skyboxes/Texture/sky-7.png
+Where used in project: Resources/Materials/Sky_Day.mat (RenderSettings.skybox)
+Notes: R11-02c
+```
