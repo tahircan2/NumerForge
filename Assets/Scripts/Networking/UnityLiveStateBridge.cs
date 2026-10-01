@@ -603,6 +603,8 @@ public class UnityLiveStateBridge : MonoBehaviour
             if (b.teamId == team)
             {
                 dto.queue_count = b.QueueCount;
+                dto.queue_seconds = b.TrainSecondsLeft;
+                dto.queue_head = b.TrainingUnit.HasValue ? (int)b.TrainingUnit.Value : -1;
                 if (b is Academy a)
                 {
                     dto.research_queue_count = a.ResearchQueueCount;
@@ -736,6 +738,8 @@ public class UnityLiveStateBridge : MonoBehaviour
         public bool is_under_construction;
         public float construction_progress;   // 0..1 while under construction
         public int queue_count;               // own buildings only
+        public float queue_seconds;           // head unit's remaining train time, -1 if none
+        public int queue_head = -1;           // head unit's UnitType
         public string research;               // own Academy: current tech key, else empty
         public float research_progress;
         public int research_queue_count;

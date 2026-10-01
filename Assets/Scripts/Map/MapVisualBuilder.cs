@@ -784,6 +784,41 @@ public class MapVisualBuilder : MonoBehaviour
         filter.sharedMesh = riverMesh;
     }
 
+    private const float ArchBoost = 1.6f; // the model's own arch, stretched taller; units follow the same curve
+
+    // Wide, flared wooden piers from under the deck down into the riverbed, so the bridge stands on the ground, not in the air.
+    private static void AddPiers(Transform parent, Vector3 south, Vector3 north, float width, float arch, Material mat)
+    {
+        Vector3 axis = (north - south); axis.y = 0f;
+        Vector3 across = Vector3.Cross(Vector3.up, axis.normalized);
+        foreach (float t in new[] { 0.1f, 0.3f, 0.5f, 0.7f, 0.9f })
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 p = Vector3.Lerp(south, north, t) + across * side * (width * 0.5f - 0.2f);
+                float deckY = Mathf.Lerp(south.y, north.y, t) + 4f * arch * t * (1f - t) - 0.15f;
+                float bed = GetTerrainHeightAtWorld(p) - 0.35f;
+                if (deckY - bed < 0.3f) continue;
+                Pier(parent, "Pier", new Vector3(p.x, (deckY + bed) * 0.5f, p.z), 0.55f, deckY - bed, mat);
+                Pier(parent, "PierFoot", new Vector3(p.x, bed + 0.2f, p.z), 1.1f, 0.4f, mat);
+            }
+        }
+    }
+
+    private static void Pier(Transform parent, string name, Vector3 pos, float diameter, float height, Material mat)
+    {
+        var c = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        c.name = name;
+        DestroyImmediate(c.GetComponent<Collider>());
+        c.transform.SetParent(parent, true);
+        c.transform.position = pos;
+        c.transform.rotation = Quaternion.identity;
+        c.transform.localScale = new Vector3(diameter, height * 0.5f, diameter);
+        var r = c.GetComponent<Renderer>();
+        r.sharedMaterial = mat;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
     private void BuildBridges(MapTopologyData topology, int mapW, int mapH, float cs, Material bridgeMat)
     {
         if (topology == null || topology.bridges == null) return;
@@ -864,10 +899,10 @@ public class MapVisualBuilder : MonoBehaviour
                 float naturalArchRise = boundsInit ? MeasureBridgeDeckArchRise(bObj, natural, ref endDeckY) : 0f;
                 foreach (var probe in probes) Destroy(probe);
 
-                bObj.transform.localScale = new Vector3(width / naturalWidth, 1.0f, length / naturalLength);
+                bObj.transform.localScale = new Vector3(width / naturalWidth, ArchBoost, length / naturalLength);
                 // Deck ends (not the model's feet) sit on the bank height, so units walking bank-baseline + arch stay on the planks.
                 bObj.transform.rotation = bridgeRot;
-                bObj.transform.position = midPos - bridgeRot * new Vector3(0f, endDeckY, 0f);
+                bObj.transform.position = midPos - bridgeRot * new Vector3(0f, endDeckY * ArchBoost, 0f);
 
                 var colliders = bObj.GetComponentsInChildren<Collider>();
                 foreach (var c in colliders) c.isTrigger = false;
@@ -876,8 +911,9 @@ public class MapVisualBuilder : MonoBehaviour
                 bc.southPos = southPos;
                 bc.northPos = northPos;
                 bc.halfWidth = (width * 0.5f) + 0.6f;
-                bc.maxArchHeight = naturalArchRise;
+                bc.maxArchHeight = naturalArchRise * ArchBoost;
                 bc.approachMargin = cs;
+                AddPiers(bridgesGroup.transform, southPos, northPos, width, bc.maxArchHeight, bridgeMat);
             }
             else
             {

@@ -22,7 +22,7 @@ public class BridgeCrossing : MonoBehaviour
     public float approachMargin = 1.0f;
 
     // Keeps a walking unit's center this far inside the rails so it doesn't clip through them.
-    private const float DeckEdgeBuffer = 0.35f;
+    private const float DeckEdgeBuffer = 0.8f;
 
     // How far off-axis (in world units, beyond halfWidth) a position can be and still count as
     // "near this bridge" at all. Broad-phase only — see TryProjectOntoSpan.
@@ -138,6 +138,20 @@ public class BridgeCrossing : MonoBehaviour
         Vector3 clampedFlat = closestOnSpanFlat + dir * maxLateral;
         clampedPos = new Vector3(clampedFlat.x, worldPos.y, clampedFlat.z);
         return true;
+    }
+
+    /// <summary>Sideways push toward the deck centreline, growing as a unit nears either rail (0 within the middle third).</summary>
+    public static Vector3 InwardPush(Vector3 worldPos)
+    {
+        for (int i = 0; i < activeBridges.Count; i++)
+        {
+            var b = activeBridges[i];
+            if (b == null || !b.TryProjectOntoSpan(worldPos, out float raw, out _, out float lateral, out Vector3 onSpan) || raw < 0f || raw > 1f) continue;
+            Vector3 flat = new Vector3(worldPos.x, 0f, worldPos.z);
+            float k = Mathf.Clamp01((lateral - b.halfWidth * 0.3f) / (b.halfWidth * 0.5f));
+            return lateral > 0.01f ? (onSpan - flat).normalized * k : Vector3.zero;
+        }
+        return Vector3.zero;
     }
 
     /// <summary>

@@ -45,8 +45,11 @@ public class Building : MonoBehaviour
     public bool IsDestroyed => currentHealth <= 0;
     public bool IsTraining => HostQueueCount >= 0 ? HostQueueCount > 0 : isTraining;
     /// <summary>Seconds until the unit now in production pops out; -1 when idle or on a client (the host sends no timer).</summary>
-    public float TrainSecondsLeft => HostQueueCount < 0 && isTraining && buildQueue.Count > 0 ? Mathf.Max(0f, buildTimer) : -1f;
-    public UnitType? TrainingUnit => HostQueueCount < 0 && buildQueue.Count > 0 ? buildQueue.Peek() : (UnitType?)null;
+    [NonSerialized] public float HostTrainEndsAt = -1f;   // client: Time.time when the host's head unit finishes
+    [NonSerialized] public UnitType? HostTrainingUnit;
+    public float TrainSecondsLeft => HostQueueCount >= 0 ? (HostQueueCount > 0 && HostTrainEndsAt > 0f ? Mathf.Max(0f, HostTrainEndsAt - Time.time) : -1f)
+        : isTraining && buildQueue.Count > 0 ? Mathf.Max(0f, buildTimer) : -1f;
+    public UnitType? TrainingUnit => HostQueueCount >= 0 ? HostTrainingUnit : buildQueue.Count > 0 ? buildQueue.Peek() : (UnitType?)null;
     public int QueueCount => HostQueueCount >= 0 ? HostQueueCount : (buildQueue != null ? buildQueue.Count : 0);
     public float ConstructionProgress => Mathf.Clamp01(ConstructionWork / Mathf.Max(0.01f, GameData.GetBuilding(buildingType).buildTime / GameData.DevProductionSpeed));
     public event Action<Building> OnBuildingDestroyed;
