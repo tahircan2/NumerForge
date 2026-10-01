@@ -13,7 +13,9 @@ public class EscMenuUI : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
 
-    private GameObject panel, settings;
+    private GameObject panel, settings, confirm;
+    private TMPro.TMP_Text confirmText;
+    private UnityEngine.Events.UnityAction confirmed;
     private Button surrenderBtn;
     private bool leaving;
 
@@ -49,6 +51,7 @@ public class EscMenuUI : MonoBehaviour
             return;
         }
         if (leaving || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
+        if (confirm.activeSelf) { confirm.SetActive(false); return; }
         if (settings.activeSelf) { settings.SetActive(false); return; }
         bool placing = BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing;
         if (!IsOpen && (placing || AoEHUDManager.OperationTargeting || SelectionManager.AttackMoveArmed)) return;
@@ -59,7 +62,7 @@ public class EscMenuUI : MonoBehaviour
     {
         IsOpen = open;
         panel.SetActive(open);
-        if (!open) settings.SetActive(false);
+        if (!open) { settings.SetActive(false); confirm.SetActive(false); }
         surrenderBtn.interactable = MatchLive;
         if (IsSolo) Time.timeScale = open ? 0f : 1f;
     }
@@ -129,12 +132,35 @@ public class EscMenuUI : MonoBehaviour
 
         AddButton(col.gameObject, "Devam Et", UiTheme.Approve, () => SetOpen(false));
         AddButton(col.gameObject, "Ayarlar", UiTheme.ButtonWood, () => settings.SetActive(true));
-        surrenderBtn = AddButton(col.gameObject, "Teslim Ol", UiTheme.ButtonWood, Surrender);
-        AddButton(col.gameObject, "Lobiye Dön", UiTheme.Arcane, () => Leave(false));
-        AddButton(col.gameObject, "Oyundan Çık", UiTheme.Reject, () => Leave(true));
+        surrenderBtn = AddButton(col.gameObject, "Teslim Ol", UiTheme.ButtonWood, () => Ask("Teslim olmak istiyor musun?", Surrender));
+        AddButton(col.gameObject, "Lobiye Dön", UiTheme.Arcane, () => Ask("Lobiye dönülsün mü?", () => Leave(false)));
+        AddButton(col.gameObject, "Oyundan Çık", UiTheme.Reject, () => Ask("Oyundan çıkılsın mı?", () => Leave(true)));
 
         settings = SettingsPanel.Build(panel);
+        BuildConfirm();
         panel.SetActive(false);
+    }
+
+    private void Ask(string message, UnityEngine.Events.UnityAction onYes)
+    {
+        confirmText.text = message;
+        confirmed = onYes;
+        confirm.SetActive(true);
+    }
+
+    private void BuildConfirm()
+    {
+        var dim = UiTheme.Rect(panel, "Confirm", Vector2.zero, Vector2.one);
+        confirm = dim.gameObject;
+        confirm.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.5f);
+        var box = UiTheme.Panel(confirm, "Box", new Vector2(0.36f, 0.40f), new Vector2(0.64f, 0.60f)).gameObject;
+        confirmText = UiTheme.Text(box, "Message", new Vector2(0f, 0.45f), Vector2.one, new Vector2(20f, 0f), new Vector2(-20f, -16f),
+            UiTheme.SizeHud, UiTheme.Ivory, "", TextAlignmentOptions.Center);
+        UiTheme.Button(box, "YesBtn", new Vector2(0.08f, 0.12f), new Vector2(0.47f, 0.42f), "Evet", UiTheme.Reject,
+            () => { confirm.SetActive(false); confirmed?.Invoke(); }, UiTheme.SizeHud);
+        UiTheme.Button(box, "NoBtn", new Vector2(0.53f, 0.12f), new Vector2(0.92f, 0.42f), "Hayır", UiTheme.ButtonWood,
+            () => confirm.SetActive(false), UiTheme.SizeHud);
+        confirm.SetActive(false);
     }
 
     private static Button AddButton(GameObject parent, string label, Color color, UnityEngine.Events.UnityAction onClick)

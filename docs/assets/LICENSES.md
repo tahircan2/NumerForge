@@ -223,6 +223,21 @@ Where used in project: PF_MAP_Bridge, PF_MAP_Obelisk (pillar + ruined ring)
 Notes: V6
 ```
 
+### Kenney — Board Game Icons (R2-04)
+
+```text
+Asset: Board Game Icons
+Source URL: https://kenney.nl
+Download date: 2026-10-01
+Creator: Kenney
+License: CC0 1.0
+Commercial use allowed?: yes
+Attribution required?: no (credit "Kenney" in credits)
+Used files: PNG/Double (128px)/resource_wheat, resource_wood, dollar, d8, pawns
+Where used in project: Assets/Art/Resources/UI/Icons/Res_Food, Res_Wood, Res_Gold, Res_Essence, Res_Pop (HUD ribbon)
+Notes: R2-04
+```
+
 ### Sonniss GDC 2026 Game Audio Bundle (parts 1–5)
 
 ```text

@@ -372,21 +372,46 @@ public class AoEHUDManager : MonoBehaviour
         u != null && !u.IsDead && (u is WorkerUnit || u.unitType == UnitType.Worker) && u.state == UnitState.Idle
         && (string.IsNullOrEmpty(u.teamId) || string.Equals(u.teamId, team, System.StringComparison.OrdinalIgnoreCase));
 
+    private int toastAge = -1, toastTechs, toastBuildings;
+    private bool toastStorm;
+
+    /// <summary>Toasts from local state changes, so host and client get the same ones; the first call only records a baseline.</summary>
+    private void PollToasts(TeamEconomyData eco)
+    {
+        int techs = 0;
+        foreach (var t in GameData.Technologies) if (!t.IsAge && eco.HasResearched(t.key)) techs++;
+        int buildings = 0;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b != null && !b.IsUnderConstruction && string.Equals(b.teamId, LocalTeam, System.StringComparison.OrdinalIgnoreCase)) buildings++;
+        var wm = WeatherManager.Instance;
+        bool storm = wm != null && !wm.IsTransitioning && wm.currentWeather == WeatherType.Storm;
+
+        if (toastAge >= 0)
+        {
+            if (eco.currentAge > toastAge) HudOverlay.Toast($"Age {eco.currentAge} reached");
+            if (techs > toastTechs) HudOverlay.Toast("Technology researched");
+            if (buildings > toastBuildings) HudOverlay.Toast("Building finished");
+            if (storm && !toastStorm) HudOverlay.Toast("Storm over the Contested Center");
+        }
+        toastAge = eco.currentAge; toastTechs = techs; toastBuildings = buildings; toastStorm = storm;
+    }
+
     public void UpdateResourceRibbon()
     {
         var eco = PlayerEconomy.Instance.GetEconomy(LocalTeam);
+        PollToasts(eco);
 
-        if (foodText != null) foodText.text = $"Food: {eco.food}";
-        if (woodText != null) woodText.text = $"Wood: {eco.wood}";
-        if (goldText != null) goldText.text = $"Gold: {eco.gold}";
-        if (essenceText != null) essenceText.text = $"Essence: {eco.numberEssence}/{GameData.Constants.essenceStorageCap}";
+        if (foodText != null) foodText.text = eco.food.ToString();
+        if (woodText != null) woodText.text = eco.wood.ToString();
+        if (goldText != null) goldText.text = eco.gold.ToString();
+        if (essenceText != null) essenceText.text = $"{eco.numberEssence}/{GameData.Constants.essenceStorageCap}";
         if (popText != null)
         {
             int idle = 0;
             foreach (var u in FogOfWarManager.RegisteredUnits) if (IsIdleWorker(u, LocalTeam)) idle++;
             popText.text = idle > 0
-                ? $"Pop: {eco.currentPopulation}/{eco.maxPopulation}\nIdle: {idle} [F3]"
-                : $"Pop: {eco.currentPopulation}/{eco.maxPopulation}";
+                ? $"{eco.currentPopulation}/{eco.maxPopulation}\nIdle: {idle} [F3]"
+                : $"{eco.currentPopulation}/{eco.maxPopulation}";
         }
         if (ageText != null)
         {
@@ -757,6 +782,7 @@ public class AoEHUDManager : MonoBehaviour
 
     private void ClearCommandGrid()
     {
+        HudOverlay.HideTip();
         foreach (var btn in commandButtons)
         {
             if (btn != null) Destroy(btn);
@@ -1168,9 +1194,13 @@ public class AoEHUDManager : MonoBehaviour
         hover.callback.AddListener(_ =>
         {
             string why = blocked?.Invoke();
-            ShowStatusMessage(why != null ? $"🔒 {why}" : tip);
+            HudOverlay.ShowTip(why != null ? $"{tip}\n<color=#E08070>{why}</color>" : tip);
         });
-        btnObj.AddComponent<EventTrigger>().triggers.Add(hover);
+        var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+        exit.callback.AddListener(_ => HudOverlay.HideTip());
+        var trigger = btnObj.AddComponent<EventTrigger>();
+        trigger.triggers.Add(hover);
+        trigger.triggers.Add(exit);
 
         commandButtons.Add(btnObj);
         return btn;
