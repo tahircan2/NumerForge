@@ -26,7 +26,7 @@ public static class StoreVfxBuilder
         // One-shots (VfxPool): non-looping, scaled by the caller on top of the baked scale.
         OneShot("Siege_Impact", Pack + "SmallExplosion.prefab", 0.7f, "Shockwave");
         OneShot("Building_Collapse", Pack + "DustExplosion.prefab", 1f, "Embers", "Shockwave");
-        OneShot("Death_Dust", Pack + "DustExplosion.prefab", 0.2f, "Embers", "Shockwave", "SmallExplosion", "SandParticle");
+        OneShot("Death_Dust", Pack + "DustExplosion.prefab", 0.6f, "Embers", "Shockwave", "SmallExplosion", "SandParticle");
 
         AssetDatabase.SaveAssets();
         Debug.Log("[StoreVfxBuilder] R9-01 prefabs built in " + Out);
@@ -55,6 +55,7 @@ public static class StoreVfxBuilder
         var em = rootPs.emission; em.enabled = false;
         root.GetComponent<ParticleSystemRenderer>().enabled = false;
         inner.transform.SetParent(root.transform, false);
+        inner.transform.localPosition = Vector3.zero; // pack prefabs sit at their demo-scene position
 
         foreach (var ps in inner.GetComponentsInChildren<ParticleSystem>(true))
         {
