@@ -15,6 +15,14 @@ public class HudOverlay : MonoBehaviour
     private RectTransform toastRoot, tip, canvasRect;
     private TMP_Text tipText;
 
+    private const float AlertSeconds = 5f, AlertMergeRadius = 8f, AlertInterval = 0.25f;
+    private readonly Dictionary<Object, int> lastHealth = new Dictionary<Object, int>();
+    private readonly List<(Vector3 pos, float until)> alerts = new List<(Vector3, float)>();
+    private readonly List<Object> gone = new List<Object>();
+    private readonly List<Image> arrows = new List<Image>();
+    private Sprite arrowSprite;
+    private float nextAlertPoll;
+
     public static void Toast(string msg) { if (Instance != null) Instance.AddToast(msg); }
 
     public static void ShowTip(string text)
@@ -64,7 +72,10 @@ public class HudOverlay : MonoBehaviour
 
     private void Update()
     {
+        PollAttackAlerts();
         while (toasts.Count > 0 && Time.unscaledTime >= toasts[0].until) { Destroy(toasts[0].go); toasts.RemoveAt(0); }
+
+        DrawAlertArrows();
 
         if (tip == null || !tip.gameObject.activeSelf) return;
         var mouse = UnityEngine.InputSystem.Mouse.current;
@@ -76,5 +87,88 @@ public class HudOverlay : MonoBehaviour
         pos.x = Mathf.Min(pos.x, size.x - tip.sizeDelta.x);
         pos.y = Mathf.Min(pos.y, size.y - tip.sizeDelta.y);
         tip.anchoredPosition = pos;
+    }
+
+    // Own units/buildings losing HP off-screen point an arrow at the screen edge. Read from synced HP, so host and client agree.
+    private void PollAttackAlerts()
+    {
+        if (Time.unscaledTime < nextAlertPoll) return;
+        nextAlertPoll = Time.unscaledTime + AlertInterval;
+        string team = SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : null;
+        if (string.IsNullOrEmpty(team)) return;
+
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+            if (u != null && !u.IsDead && u.teamId == team) NoteHealth(u, u.currentHealth, u.transform.position);
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b != null && !b.IsDestroyed && b.teamId == team) NoteHealth(b, b.currentHealth, b.transform.position);
+
+        gone.Clear();
+        foreach (var k in lastHealth.Keys) if (k == null) gone.Add(k);
+        foreach (var k in gone) lastHealth.Remove(k);
+        alerts.RemoveAll(a => Time.unscaledTime >= a.until);
+    }
+
+    private void NoteHealth(Object o, int hp, Vector3 pos)
+    {
+        if (lastHealth.TryGetValue(o, out int prev) && hp < prev)
+        {
+            float until = Time.unscaledTime + AlertSeconds;
+            int i = alerts.FindIndex(a => (a.pos - pos).sqrMagnitude < AlertMergeRadius * AlertMergeRadius);
+            if (i >= 0) alerts[i] = (pos, until); else alerts.Add((pos, until));
+        }
+        lastHealth[o] = hp;
+    }
+
+    private void DrawAlertArrows()
+    {
+        var cam = Camera.main;
+        int used = 0;
+        if (cam != null)
+        {
+            var size = canvasRect.rect.size;
+            var c = size * 0.5f;
+            foreach (var a in alerts)
+            {
+                Vector3 v = cam.WorldToViewportPoint(a.pos);
+                bool onScreen = v.z > 0f && v.x > 0f && v.x < 1f && v.y > 0f && v.y < 1f;
+                if (onScreen) continue;
+                // Behind the camera the projection mirrors; flip so the arrow still points the right way.
+                Vector2 d = new Vector2(v.x - 0.5f, v.y - 0.5f) * (v.z < 0f ? -1f : 1f);
+                if (d.sqrMagnitude < 1e-6f) d = Vector2.up;
+                float k = Mathf.Min(0.46f / Mathf.Max(Mathf.Abs(d.x), 1e-4f), 0.28f / Mathf.Max(Mathf.Abs(d.y), 1e-4f));
+                var img = GetArrow(used++);
+                var rt = img.rectTransform;
+                // Edge ring sits in the free play area: above the bottom deck, below the ribbon.
+                rt.anchoredPosition = new Vector2(c.x + d.x * k * size.x, size.y * 0.6f + d.y * k * size.y);
+                rt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg - 90f);
+            }
+        }
+        for (int i = 0; i < arrows.Count; i++) arrows[i].gameObject.SetActive(i < used);
+    }
+
+    private Image GetArrow(int i)
+    {
+        if (i < arrows.Count) { arrows[i].gameObject.SetActive(true); return arrows[i]; }
+        if (arrowSprite == null)
+        {
+            const int n = 32;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    t.SetPixel(x, y, Mathf.Abs(x - n * 0.5f + 0.5f) <= (n - y) * 0.5f ? Color.white : Color.clear);
+            t.Apply(false, true);
+            arrowSprite = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
+        }
+        var go = new GameObject("AttackArrow", typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(canvasRect, false);
+        var img = go.GetComponent<Image>();
+        img.sprite = arrowSprite;
+        img.color = new Color(0.9f, 0.25f, 0.2f, 0.95f);
+        img.raycastTarget = false;
+        var rt = img.rectTransform;
+        rt.anchorMin = rt.anchorMax = Vector2.zero;
+        rt.sizeDelta = new Vector2(34f, 34f);
+        arrows.Add(img);
+        return img;
     }
 }

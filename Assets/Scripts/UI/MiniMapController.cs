@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -17,6 +18,8 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
     // One texel per grid tile (texture = gridSizeX × gridSizeY); world rect from the grid, per axis.
     private Texture2D mapTexture;
     private Color32[] mapPixels;
+    private Color32[] terrainPixels;
+    private GameObject bakedRoot;
     private int texW, texH, markerScale = 1;
     private float cellSize = 1f, worldW = 1f, worldH = 1f;
 
@@ -61,14 +64,63 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         texW = w;
         texH = h;
         markerScale = Mathf.Max(1, Mathf.Max(w, h) / 128);
-        mapTexture = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        mapTexture = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
         mapPixels = new Color32[w * h];
+        terrainPixels = null;
+        bakedRoot = null;
         if (miniMapImage != null) miniMapImage.texture = mapTexture;
     }
+
+    // One top-down orthographic render of the ground, river and bridges per generated map; fog only darkens it afterwards.
+    private void BakeTerrain()
+    {
+        var root = GameObject.Find("MapVisuals");
+        if (root == null || root == bakedRoot || mapTexture == null) return;
+        bakedRoot = root;
+
+        const int layer = 31;
+        var shown = new List<(Transform t, int layer)>();
+        foreach (var n in new[] { "TerrainChunks", "RiverWaterVisual", "Bridges" })
+        {
+            var t = root.transform.Find(n);
+            if (t == null) continue;
+            foreach (var x in t.GetComponentsInChildren<Transform>(true)) { shown.Add((x, x.gameObject.layer)); x.gameObject.layer = layer; }
+        }
+
+        var camGo = new GameObject("MiniMapBake");
+        var cam = camGo.AddComponent<Camera>();
+        cam.orthographic = true;
+        cam.orthographicSize = worldH * 0.5f;
+        cam.aspect = worldW / worldH;
+        cam.cullingMask = 1 << layer;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.1f, 0.1f, 0.12f);
+        cam.nearClipPlane = 1f;
+        cam.farClipPlane = 600f;
+        cam.allowHDR = cam.allowMSAA = false;
+        camGo.transform.SetPositionAndRotation(new Vector3(0f, 300f, 0f), Quaternion.Euler(90f, 0f, 0f));
+
+        var rt = RenderTexture.GetTemporary(texW, texH, 16, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = rt;
+        cam.Render();
+        var prev = RenderTexture.active;
+        RenderTexture.active = rt;
+        var read = new Texture2D(texW, texH, TextureFormat.RGBA32, false);
+        read.ReadPixels(new Rect(0, 0, texW, texH), 0, 0);
+        terrainPixels = read.GetPixels32();
+        RenderTexture.active = prev;
+        RenderTexture.ReleaseTemporary(rt);
+        Destroy(read);
+        Destroy(camGo);
+        foreach (var (t, l) in shown) if (t != null) t.gameObject.layer = l;
+    }
+
+    private static Color32 Shade(Color32 c, float f) => new Color32((byte)(c.r * f), (byte)(c.g * f), (byte)(c.b * f), 255);
 
     private void LateUpdate()
     {
         SyncToGrid();
+        BakeTerrain();
 
         updateTimer += Time.deltaTime;
         if (updateTimer >= MiniMapInterval)
@@ -99,6 +151,17 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
             for (int x = 0; x < texW; x++)
             {
                 FogState fs = fog != null ? fog.GetTileState(localTeam, x, y) : FogState.Visible;
+                if (terrainPixels != null)
+                {
+                    Color32 t = terrainPixels[row + x];
+                    mapPixels[row + x] = fs switch
+                    {
+                        FogState.Unexplored => ShroudColor,
+                        FogState.Explored   => Shade(t, 0.5f),
+                        _                   => t
+                    };
+                    continue;
+                }
                 mapPixels[row + x] = fs switch
                 {
                     FogState.Unexplored => ShroudColor,
