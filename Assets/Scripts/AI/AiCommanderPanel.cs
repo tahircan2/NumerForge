@@ -84,6 +84,7 @@ public class AiCommanderPanel : MonoBehaviour
         if (askButton != null)
             askButton.onClick.AddListener(OnAskClicked);
 
+        if (panelRoot != null && panelRoot.GetComponent<PanelTween>() == null) panelRoot.AddComponent<PanelTween>();
         HidePanel();
     }
 
@@ -104,6 +105,7 @@ public class AiCommanderPanel : MonoBehaviour
         TMP_Text status = null)
     {
         panelRoot = root;
+        if (panelRoot != null && panelRoot.GetComponent<PanelTween>() == null) panelRoot.AddComponent<PanelTween>();
         summaryText = summary;
         confidenceText = confidence;
         threatText = threat;
@@ -395,6 +397,7 @@ public class AiCommanderPanel : MonoBehaviour
 
             if (plan.actions != null)
             {
+                int row = 0;
                 foreach (var action in plan.actions)
                 {
                     GameObject item;
@@ -420,6 +423,8 @@ public class AiCommanderPanel : MonoBehaviour
 
                     var tmpLabel = item.GetComponentInChildren<TMP_Text>();
                     if (tmpLabel != null) tmpLabel.text = fullDesc;
+                    var fade = item.AddComponent<PanelTween>();
+                    fade.Play(row++ * 0.06f);
                 }
             }
         }
@@ -506,7 +511,8 @@ public class AiCommanderPanel : MonoBehaviour
             return;
         }
 
-        bool executed = ExecutePlanOnHost(planToExecute, _currentPlayerId, out _);
+        bool executed = ExecutePlanOnHost(planToExecute, _currentPlayerId, out string failReason);
+        HudOverlay.Toast(executed ? "Plan approved" : $"Plan rejected: {failReason}");
         LogDecision(executed ? "APPROVE" : "REJECT_VALIDATION_FAILED", planToExecute, executed);
         if (executed) OnPlanApproved?.Invoke(planToExecute);
         HidePanel();
@@ -559,6 +565,7 @@ public class AiCommanderPanel : MonoBehaviour
         Debug.Log($"[AiCommander] REJECT — plan rejected by player: {planToReject.summary}");
         LogDecision("REJECT", planToReject, executed: false);
 
+        HudOverlay.Toast("Plan rejected");
         OnPlanRejected?.Invoke(planToReject);
         HidePanel();
     }
