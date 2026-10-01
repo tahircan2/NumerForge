@@ -46,10 +46,9 @@ public static class TerrainArtBuilder
         if (b.size.x > b.size.z) deck.localRotation = Quaternion.Euler(0f, 90f, 0f);
         Save(bridge, "Map/PF_MAP_Bridge");
 
-        // Contested Center: obelisk pillar, glowing rune disc, and a broken ring of half walls.
+        // Contested Center: rune menhir (Polytope, emissive rune decals), glowing rune disc, and a broken ring of smaller menhirs and rocks.
         var ob = new GameObject("PF_MAP_Obelisk");
-        var pillar = Piece(ob.transform, "wall-pillar", kit);
-        pillar.localScale = new Vector3(1.6f, 4.5f, 1.6f);
+        PtPiece(ob.transform, "Rocks/PT_Menhir_Rock_02", 5.2f, Vector3.zero, 0f);
         var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         disc.name = "RuneCircle";
         disc.transform.SetParent(ob.transform, false);
@@ -59,15 +58,29 @@ public static class TerrainArtBuilder
         for (int i = 0; i < 6; i++)
         {
             float a = i * 60f + 15f;
-            var ruin = Piece(ob.transform, i % 2 == 0 ? "wall-half" : "wall-pillar", kit);
-            ruin.localPosition = Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0f, 3.2f);
-            ruin.localRotation = Quaternion.Euler(0f, a + 90f, 0f);
-            ruin.localScale = Vector3.one * (i % 2 == 0 ? 1.4f : 0.9f);
+            bool menhir = i % 2 == 0;
+            PtPiece(ob.transform, menhir ? "Rocks/PT_Menhir_Rock_02" : "Rocks/PT_Generic_Rock_01", menhir ? 1.8f : 1.1f,
+                Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0f, 3.2f), a + 90f, !menhir);
         }
         Save(ob, "Map/PF_MAP_Obelisk");
 
         AssetDatabase.SaveAssets();
         Debug.Log("[TerrainArtBuilder] V6 terrain materials and map prefabs built.");
+    }
+
+    // Pack prefab keeps its own materials; sized to target metres (height, or longest side when byExtent).
+    private static void PtPiece(Transform parent, string rel, float target, Vector3 pos, float yaw, bool byExtent = false)
+    {
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Polytope Studio/Lowpoly_Environments/Prefabs/" + rel + ".prefab"), parent);
+        var b = new Bounds(); bool first = true;
+        foreach (var r in go.GetComponentsInChildren<Renderer>())
+        {
+            if (r.name.EndsWith("LOD1") || r.name.EndsWith("LOD2")) continue;
+            if (first) { b = r.bounds; first = false; } else b.Encapsulate(r.bounds);
+        }
+        go.transform.localScale = Vector3.one * (target / Mathf.Max(byExtent ? Mathf.Max(b.size.x, b.size.z) : b.size.y, 0.001f));
+        go.transform.localPosition = pos;
+        go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
     }
 
     private static Texture2D Tex(string rel) => AssetDatabase.LoadAssetAtPath<Texture2D>(Src + rel);
