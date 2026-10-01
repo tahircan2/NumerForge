@@ -78,6 +78,27 @@ public class RTSCameraController : MonoBehaviour
         float t = Mathf.InverseLerp(112f, 288f, mapDiagonal);
         maxHeight = Mathf.Lerp(26f, 45f, t);
         moveSpeed = Mathf.Lerp(20f, 35f, t);
+
+        // Keep the frustum's far corners (at max zoom) inside the mountain ring's outer edge. Conservative: far-edge
+        // lateral extent is taken at the ground distance of the top ray, not along the slanted ray.
+        if (cam == null) cam = GetComponent<Camera>();
+        if (cam == null) cam = Camera.main;
+        if (cam != null)
+        {
+            const float pitch = 50f;
+            float vHalf = cam.fieldOfView * 0.5f;
+            float far = maxHeight / Mathf.Tan(Mathf.Max(pitch - vHalf, 1f) * Mathf.Deg2Rad);
+            float lateral = far * Mathf.Tan(vHalf * Mathf.Deg2Rad) * cam.aspect;
+            float ringW = MapVisualBuilder.RingWidthFor(context.Width, context.Height);
+            maxBounds.x = Mathf.Min(maxBounds.x, halfW + Mathf.Max(ringW - lateral, 0f));
+            minBounds.x = Mathf.Max(minBounds.x, -maxBounds.x);
+            maxBounds.y = Mathf.Min(maxBounds.y, halfH + ringW - far);
+        }
+
+        // Fog only dissolves the ring: ~0.1/maxHeight keeps >= 90% visibility out to ~3x camera height.
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogDensity = 0.1f / maxHeight;
         Debug.Log($"[RTSCameraController] Map {context.Width}x{context.Height}: maxHeight={maxHeight:F1}f, moveSpeed={moveSpeed:F1}f");
     }
 
