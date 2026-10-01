@@ -12,11 +12,14 @@ using UnityEngine.SceneManagement;
 /// - Technology research cheats (technologies.json)
 /// - Mathematical Value and Operation cheats (ADD, SUB, MUL, DIV, POW, DERIV, MEASURE)
 /// - Environmental Weather & Fog-of-War controls
-/// Editor / development builds only, host only. Toggle with F1.
+/// Toggle with F1. The host edits its own state; a client sends each cheat to the host over Fusion (team from the connection).
 /// </summary>
 public class DebugCheatManager : MonoBehaviour
 {
     public static DebugCheatManager Instance { get; private set; }
+
+    // Owner decision (2026-10-01): until there is a store release both players get cheats. Set false to ship without them.
+    public const bool CheatsAvailable = true;
 
     [Header("State")]
     public bool isOpen = false;
@@ -43,14 +46,6 @@ public class DebugCheatManager : MonoBehaviour
 
     private void Update()
     {
-        // Cheats mutate local state only, so a network client must never use them (instant desync).
-        bool isAuthority = RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority;
-        if (!isAuthority)
-        {
-            isOpen = false;
-            return;
-        }
-
         if (Keyboard.current != null && !SelectionManager.IsTypingInField && Keyboard.current.f1Key.wasPressedThisFrame)
         {
             isOpen = !isOpen;
@@ -61,7 +56,10 @@ public class DebugCheatManager : MonoBehaviour
     {
         if (!isOpen) return;
 
-        windowRect = GUI.Window(8888, windowRect, DrawCheatWindow, "🛠️ RTS CHEAT & DEBUG CONSOLE (CSE-377)");
+        // A client replica cannot be edited locally (instant desync): its window sends commands to the host instead.
+        bool isAuthority = RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority;
+        if (isAuthority) windowRect = GUI.Window(8888, windowRect, DrawCheatWindow, "🛠️ RTS CHEAT & DEBUG CONSOLE (CSE-377)");
+        else windowRect = GUI.Window(8888, windowRect, DrawClientCheatWindow, "🛠️ Hile Menüsü (host uygular) — F1");
     }
 
     private Vector2 scrollPosition = Vector2.zero;
@@ -263,16 +261,17 @@ public class DebugCheatManager : MonoBehaviour
         }
     }
 
-    private void CheatResearch(GameData.TechDef tech)
+    private void CheatResearch(GameData.TechDef tech, string team = null)
     {
+        team ??= selectedEconomyTeam;
         // An age implies every earlier age, so the researched list stays consistent with currentAge.
         if (tech.IsAge)
         {
             foreach (var t in GameData.Technologies)
-                if (t.IsAge && t.age > 1 && t.age < tech.age) PlayerEconomy.Instance.CompleteResearch(t, selectedEconomyTeam);
+                if (t.IsAge && t.age > 1 && t.age < tech.age) PlayerEconomy.Instance.CompleteResearch(t, team);
         }
-        PlayerEconomy.Instance.CompleteResearch(tech, selectedEconomyTeam);
-        SetStatus($"Researched {tech.name} for {selectedEconomyTeam}");
+        PlayerEconomy.Instance.CompleteResearch(tech, team);
+        SetStatus($"Researched {tech.name} for {team}");
     }
 
     private void AddResources(string team, int f, int w, int g, int ess)
@@ -822,10 +821,10 @@ public class DebugCheatManager : MonoBehaviour
         GUILayout.EndHorizontal();
     }
 
-    private void SpawnBuilding(string team, BuildingType type)
+    private bool SpawnBuilding(string team, BuildingType type)
     {
         var gm = GridManager.Instance;
-        if (gm == null) return;
+        if (gm == null) return false;
         int w = gm.gridSizeX, h = gm.gridSizeY;
         float cell = gm.nodeRadius * 2f;
         Vector2Int near = CoordinateUtility.WorldToGrid(FindSpawnLocation(team), w, h, cell);
@@ -834,7 +833,7 @@ public class DebugCheatManager : MonoBehaviour
         if (found == null)
         {
             SetStatus($"No free {type} site near {team}'s base.");
-            return;
+            return false;
         }
         Vector3 spawnPos = BuildingPlacementManager.SnapToFootprint(type, CoordinateUtility.GridToWorld(found.Value, w, h, cell));
         spawnPos.y = MapVisualBuilder.GetTerrainHeightAtWorld(spawnPos);
@@ -843,6 +842,7 @@ public class DebugCheatManager : MonoBehaviour
         b.name = $"{team}_{type}_CheatSpawned";
         GridManager.Instance?.StampBuildingObstacle(b);
         SetStatus($"Spawned {type} for {team} at {spawnPos}");
+        return true;
     }
 
     private Vector3 FindSpawnLocation(string team)
@@ -978,5 +978,147 @@ public class DebugCheatManager : MonoBehaviour
         {
             SetStatus($"Could not find active TownCenter for {targetTeam}");
         }
+    }
+
+    // ==========================================
+    // CLIENT CHEATS: host-side executor and the client's request window
+    // ==========================================
+    public static string LastCheatMessage { get; private set; } = "";
+    public static string LastClientMessage = "";
+
+    // Host only. `team` comes from the sending connection, never from the request body.
+    public bool ExecuteForTeam(string cmd, string arg, string team, out string message)
+    {
+        bool ok = RunCheat(cmd, arg, team, out message);
+        LastCheatMessage = message;
+        return ok;
+    }
+
+    private bool RunCheat(string cmd, string arg, string team, out string message)
+    {
+        message = "ok";
+        if (!CheatsAvailable || !CombatSystem.IsAuthority || (team != "Player1" && team != "Player2")) { message = "cheats unavailable"; return false; }
+        var eco = PlayerEconomy.Instance;
+        switch (cmd)
+        {
+            case "resources":
+                AddResources(team, 500, 500, 500, 100);
+                message = "+500 food/wood/gold, +100 essence";
+                return true;
+            case "pop":
+                eco.GetEconomy(team).maxPopulation += 10;
+                eco.NotifyResourcesChanged();
+                message = "+10 max population";
+                return true;
+            case "tech":
+            {
+                var tech = GameData.FindTechnology(arg);
+                if (tech == null) { message = $"unknown technology '{arg}'"; return false; }
+                CheatResearch(tech, team);
+                message = $"Researched {tech.name}";
+                return true;
+            }
+            case "unlock_all":
+                foreach (var tech in GameData.Technologies)
+                    if (!tech.IsAge || tech.age > 1) CheatResearch(tech, team);
+                message = "All ages and technologies unlocked";
+                return true;
+            case "unit":
+                if (!Enum.TryParse(arg, out UnitType unitType)) { message = $"unknown unit '{arg}'"; return false; }
+                SpawnUnit(team, unitType);
+                message = $"Spawned {unitType}";
+                return true;
+            case "building":
+                if (!Enum.TryParse(arg, out BuildingType buildingType)) { message = $"unknown building '{arg}'"; return false; }
+                bool placed = SpawnBuilding(team, buildingType);
+                message = placed ? $"Spawned {buildingType}" : $"No free {buildingType} site near your base";
+                return placed;
+            case "weather":
+                if (!Enum.TryParse(arg, out WeatherType weather)) { message = $"unknown weather '{arg}'"; return false; }
+                SetWeather(weather);
+                message = $"Weather: {weather}";
+                return true;
+            case "speed":
+                if (!float.TryParse(arg, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float speed) || (speed != 1f && speed != 5f && speed != 10f))
+                { message = "speed must be 1, 5 or 10"; return false; }
+                GameData.DevProductionSpeed = speed;
+                message = $"Production speed x{speed:0}";
+                return true;
+            case "heal_all":
+                int healed = 0;
+                foreach (var u in FogOfWarManager.RegisteredUnits)
+                    if (u != null && !u.IsDead && u.teamId == team) { u.currentHealth = u.maxHealth; healed++; }
+                message = $"Healed {healed} units";
+                return true;
+            case "win":
+                foreach (var tc in FindObjectsByType<TownCenter>())
+                    if (tc != null && tc.teamId != team && !tc.IsDestroyed) { tc.TakeDamage(999999); message = "Enemy Town Center destroyed"; return true; }
+                message = "no enemy Town Center";
+                return false;
+            default:
+                message = $"unknown cheat '{cmd}'";
+                return false;
+        }
+    }
+
+    private void DrawClientCheatWindow(int windowId)
+    {
+        GUILayout.Space(4);
+        GUI.color = Color.yellow;
+        GUILayout.Label(string.IsNullOrEmpty(LastClientMessage) ? "Komutlar host'a gider ve senin takımına uygulanır." : LastClientMessage);
+        GUI.color = Color.white;
+        scrollPosition = GUILayout.BeginScrollView(scrollPosition, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+
+        GUILayout.Label("<b>Ekonomi</b>");
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("+500 Kaynak")) SendCheat("resources");
+        if (GUILayout.Button("+10 Nüfus")) SendCheat("pop");
+        if (GUILayout.Button("Tüm Çağlar/Teknolojiler")) SendCheat("unlock_all");
+        GUILayout.EndHorizontal();
+        GUILayout.BeginHorizontal();
+        foreach (float speed in new[] { 1f, 5f, 10f })
+            if (GUILayout.Button($"Üretim x{speed:0}")) SendCheat("speed", speed.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        GUILayout.EndHorizontal();
+
+        GUILayout.Label("<b>Birim üret</b>");
+        GUILayout.BeginHorizontal();
+        int column = 0;
+        foreach (UnitType type in Enum.GetValues(typeof(UnitType)))
+        {
+            if (GUILayout.Button(type.ToString())) SendCheat("unit", type.ToString());
+            if (++column % 3 == 0) { GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Label("<b>Bina kur</b>");
+        GUILayout.BeginHorizontal();
+        column = 0;
+        foreach (BuildingType type in new[] { BuildingType.Barracks, BuildingType.ArcheryRange, BuildingType.Academy, BuildingType.Stable, BuildingType.SiegeWorkshop, BuildingType.Observatory })
+        {
+            if (GUILayout.Button(type.ToString())) SendCheat("building", type.ToString());
+            if (++column % 3 == 0) { GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Label("<b>Hava</b>");
+        GUILayout.BeginHorizontal();
+        foreach (WeatherType weather in new[] { WeatherType.Clear, WeatherType.Rain, WeatherType.Storm, WeatherType.Heatwave })
+            if (GUILayout.Button(weather.ToString())) SendCheat("weather", weather.ToString());
+        GUILayout.EndHorizontal();
+
+        GUILayout.Label("<b>Savaş</b>");
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Tüm Birimleri İyileştir")) SendCheat("heal_all");
+        if (GUILayout.Button("Rakip Town Center'ı Yık (Zafer)")) SendCheat("win");
+        GUILayout.EndHorizontal();
+
+        GUILayout.EndScrollView();
+        if (GUILayout.Button("Kapat (F1)", GUILayout.Height(24))) isOpen = false;
+        GUI.DragWindow(new Rect(0, 0, 10000, 30));
+    }
+
+    private static void SendCheat(string cmd, string arg = "")
+    {
+        if (!FusionCommands.SendCheat(cmd, arg)) LastClientMessage = "Host'a bağlı değilsin.";
     }
 }

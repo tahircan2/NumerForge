@@ -412,8 +412,31 @@ public class FusionCommands : SimulationBehaviour
         if (runner.IsServer) return;
         Debug.Log($"[FusionCommands] Host result {id}: {(ok ? "PASS" : "REJECT")} {message}");
         bool plan = id.StartsWith("plan ");
-        if (AoEHUDManager.Instance != null && (plan || !ok))
-            AoEHUDManager.Instance.ShowStatusMessage(ok ? $"✅ AI plan accepted: {message}" : $"❌ Host rejected {id}: {message}");
+        bool cheat = id.StartsWith("cheat ");
+        if (AoEHUDManager.Instance != null && (plan || cheat || !ok))
+            AoEHUDManager.Instance.ShowStatusMessage(cheat ? (ok ? $"✅ {message}" : $"❌ {message}")
+                : ok ? $"✅ AI plan accepted: {message}" : $"❌ Host rejected {id}: {message}");
+        if (cheat) DebugCheatManager.LastClientMessage = message;
+    }
+
+    // A client's cheat goes to the host, which applies it to the team of the sending connection.
+    public static bool SendCheat(string cmd, string arg)
+    {
+        NetworkRunner runner = LiveRunner();
+        if (runner == null || runner.IsServer) return false;
+        Rpc_Cheat(runner, cmd ?? "", arg ?? "");
+        return true;
+    }
+
+    [Rpc]
+    private static void Rpc_Cheat(NetworkRunner runner, string cmd, string arg, RpcInfo info = default)
+    {
+        if (!runner.IsServer || info.Source == runner.LocalPlayer || cmd.Length > 32 || arg.Length > 32) return;
+        string team = FusionSession.TeamOf(runner, info.Source);
+        string msg = "cheats disabled";
+        bool ok = DebugCheatManager.Instance != null && DebugCheatManager.Instance.ExecuteForTeam(cmd, arg, team, out msg);
+        Debug.Log($"[FusionCommands] cheat {cmd} {arg} from {team}: {(ok ? "OK" : "FAIL")} {msg}");
+        Rpc_Result(runner, info.Source, "cheat " + cmd, ok, msg);
     }
 
     public static bool SendReady(bool ready)
