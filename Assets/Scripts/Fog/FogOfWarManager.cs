@@ -362,6 +362,7 @@ public class FogOfWarManager : MonoBehaviour
     /// decor sits on terrain, which may be above/below the building's pivot).</summary>
     public static void RemoveEnvironmentDecorationsInBounds(Bounds footprint)
     {
+        GrassRenderer.Instance?.ClearBounds(footprint);
         Vector3 min = footprint.min, max = footprint.max;
         for (int i = registeredDecorations.Count - 1; i >= 0; i--)
         {

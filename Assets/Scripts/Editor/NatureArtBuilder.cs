@@ -70,8 +70,6 @@ public static class NatureArtBuilder
 
         // Scatter and edge nature: Polytope pieces at the old prefab sizes.
         Save("Nature/PF_NAT_Grass_Tall", Pt("Plants/PT_Grass_02", 0.9f));
-        Save("Nature/PF_NAT_Grass_Wispy", Pt("Plants/PT_Grass_02", 0.55f));
-        Save("Nature/PF_NAT_Grass_Blade", Pt("Plants/PT_Grass_02", 0.7f, 0f, 0f, 90f));
         Save("Nature/PF_NAT_Flower_A", Pt("Flowers/PT_Poppy_02", 0.8f));
         Save("Nature/PF_NAT_Flower_B", Pt("Flowers/PT_Poppy_02", 0.55f, 0f, 0f, 140f));
         Save("Nature/PF_NAT_Bush", Pt("Shrubs/PT_Generic_Shrub_01_green", 1.0f));

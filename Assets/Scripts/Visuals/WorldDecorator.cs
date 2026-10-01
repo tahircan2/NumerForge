@@ -141,18 +141,14 @@ public class WorldDecorator : MonoBehaviour
 
         var mainDecorRoot = new GameObject("MapDecorations");
         FogOfWarManager.ClearEnvironmentDecorations();
-        var grassRoot = new GameObject("Grass").transform; grassRoot.SetParent(mainDecorRoot.transform, false);
         var flowerRoot = new GameObject("Flowers").transform; flowerRoot.SetParent(mainDecorRoot.transform, false);
         var bushRoot = new GameObject("Bushes").transform; bushRoot.SetParent(mainDecorRoot.transform, false);
         var roadsideRoot = new GameObject("RoadsidePebbles").transform; roadsideRoot.SetParent(mainDecorRoot.transform, false);
         var riverbankRoot = new GameObject("RiverbankStones").transform; riverbankRoot.SetParent(mainDecorRoot.transform, false);
 
-        var grassPrefabs = LoadAll(new[] { "Nature/PF_NAT_Grass_Tall", "Nature/PF_NAT_Grass_Wispy", "Nature/PF_NAT_Grass_Blade" });
-
         var flowers = LoadAll(new[] { "Nature/PF_NAT_Flower_A", "Nature/PF_NAT_Flower_B" }).ToArray();
         var bushes = LoadAll(new[] { "Nature/PF_NAT_Bush", "Nature/PF_NAT_Bush_Flowers" }).ToArray();
         var pebbles = LoadAll(new[] { "Nature/PF_NAT_Pebble", "Nature/PF_NAT_RockSmall" }).ToArray();
-        var grassGrid = new SpatialScatterGrid(2.0f);
         var flowerGrid = new SpatialScatterGrid(2.0f);
         var bushGrid = new SpatialScatterGrid(2.5f);
         var pebbleGrid = new SpatialScatterGrid(1.5f);
@@ -219,38 +215,26 @@ public class WorldDecorator : MonoBehaviour
             return MapVisualBuilder.GetTerrainHeightAtWorld(new Vector3(x, 0, z));
         };
 
-        // ── 1. DENSE 3D GRASS SCATTER ACROSS ENTIRE MAP ────────────────────────
-        if (grassPrefabs.Count > 0)
+        // ── 1. DENSE INSTANCED GRASS ACROSS ENTIRE MAP (one GPU draw per chunk, no GameObject per tuft) ──
+        var grass = GrassRenderer.Build(mainDecorRoot.transform);
+        if (grass != null)
         {
-            const float step = 3.0f;
+            const float step = 0.45f;
+            var dark = new Color(0.16f, 0.34f, 0.08f);
+            var light = new Color(0.42f, 0.62f, 0.16f);
             int xSteps = Mathf.RoundToInt((halfX * 2f) / step);
             int zSteps = Mathf.RoundToInt((halfZ * 2f) / step);
-            int grassSpawned = 0;
-
             for (int ix = 0; ix < xSteps; ix++)
             {
                 for (int iz = 0; iz < zSteps; iz++)
                 {
-                    // Stratified jitter within cell
-                    float jx = (ix + Random.Range(0.15f, 0.85f)) * step - halfX;
-                    float jz = (iz + Random.Range(0.15f, 0.85f)) * step - halfZ;
-                    Vector2 pos2D = new Vector2(jx, jz);
-
-                    if (isExcluded(pos2D, 0.2f)) continue;
-                    if (!grassGrid.CanPlace(pos2D, 1.15f)) continue;
-
-                    float gy = getGroundY(jx, jz);
-                    var pf = grassPrefabs[Random.Range(0, grassPrefabs.Count)];
-                    float rotY = Random.Range(0f, 360f);
-                    float scale = Random.Range(0.85f, 1.25f);
-
-                    var gObj = Instantiate(pf, new Vector3(jx, gy, jz), Quaternion.Euler(0, rotY, 0), grassRoot);
-                    gObj.transform.localScale = Vector3.one * scale;
-                    gObj.name = $"Grass_{grassSpawned++}";
-                    grassGrid.Add(pos2D);
-                    FogOfWarManager.RegisterEnvironmentDecoration(gObj, new Vector3(jx, gy, jz));
+                    float jx = (ix + Random.value) * step - halfX;
+                    float jz = (iz + Random.value) * step - halfZ;
+                    if (isExcluded(new Vector2(jx, jz), 0.2f)) continue;
+                    grass.Add(new Vector3(jx, getGroundY(jx, jz) - 0.02f, jz), Color.Lerp(dark, light, Random.value));
                 }
             }
+            grass.Finish();
         }
 
         // ── 2. WILDFLOWERS IN MEADOW CLEARINGS ─────────────────────────────────
