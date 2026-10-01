@@ -233,7 +233,7 @@ public class WeatherVfx : MonoBehaviour
         if (sun != null)
         {
             sun.transform.position = zoneCenter + Vector3.up * ground;
-            sun.cookieSize = Mathf.Max(zoneSize.x, zoneSize.z) * 1.6f;
+            sun.cookieSize2D = Vector2.one * (Mathf.Max(zoneSize.x, zoneSize.z) * 1.6f);
         }
         if (shimmer != null)
         {
