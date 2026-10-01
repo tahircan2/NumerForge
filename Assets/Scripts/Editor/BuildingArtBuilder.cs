@@ -35,6 +35,10 @@ public static class BuildingArtBuilder
         Material atlas = SaveMaterial("M_KayKit_Hexagon_Atlas", atlasTex, Color.white);
         atlas.shader = Shader.Find("Custom/StylizedBuilding");
         atlas.SetTexture("_MaskTex", BuildRegionMask(atlasTex));
+        SetDetail(atlas, "_StoneTex", "_StoneNrm", "Bricks076C");
+        SetDetail(atlas, "_WoodTex", "_WoodNrm", "WoodSiding012");
+        SetDetail(atlas, "_RoofTex", "_RoofNrm", "RoofingTiles012C");
+        SetDetail(atlas, "_PlasterTex", "_PlasterNrm", "PaintedPlaster010");
         Material flagMat = SaveMaterial("M_KayKit_Flag", atlasTex, Color.white);
         flagMat.shader = Shader.Find("Custom/FlagWave");
 
@@ -86,7 +90,17 @@ public static class BuildingArtBuilder
         Debug.Log("[BuildingArtBuilder] V1 building prefabs built.");
     }
 
-    /// <summary>Classifies each atlas colour by hue/saturation/value into R stone, G wood, B roof (saturated team/terracotta); the rest stays 0.</summary>
+    private static void SetDetail(Material mat, string colorProp, string normalProp, string set)
+    {
+        const string dir = "Assets/Art/Source/AmbientCG/";
+        string nrmPath = dir + set + "_NormalGL.jpg";
+        var imp = (TextureImporter)AssetImporter.GetAtPath(nrmPath);
+        if (imp.textureType != TextureImporterType.NormalMap) { imp.textureType = TextureImporterType.NormalMap; imp.SaveAndReimport(); }
+        mat.SetTexture(colorProp, AssetDatabase.LoadAssetAtPath<Texture2D>(dir + set + "_Color.jpg"));
+        mat.SetTexture(normalProp, AssetDatabase.LoadAssetAtPath<Texture2D>(nrmPath));
+    }
+
+    /// <summary>Classifies each atlas colour by hue/saturation/value into R stone, G wood, B roof (saturated team/terracotta), A plaster (light grey); the rest stays 0.</summary>
     private static Texture2D BuildRegionMask(Texture2D atlas)
     {
         var src = new Texture2D(2, 2);
@@ -98,7 +112,7 @@ public static class BuildingArtBuilder
             Color.RGBToHSV(px[i], out float h, out float sat, out float v);
             h *= 360f;
             if (v < 0.12f || v > 0.95f && sat < 0.1f) continue;
-            if (sat < 0.22f) mask[i] = new Color32(255, 0, 0, 0);
+            if (sat < 0.22f) mask[i] = v >= 0.6f ? new Color32(0, 0, 0, 255) : new Color32(255, 0, 0, 0);
             else if (h >= 15f && h <= 50f && sat < 0.7f && v < 0.75f) mask[i] = new Color32(0, 255, 0, 0);
             else if (sat >= 0.5f) mask[i] = new Color32(0, 0, 255, 0);
         }

@@ -81,6 +81,8 @@ public static class NatureArtBuilder
         Save("Nature/PF_NAT_TreeStylized", Pt("Trees/PT_Fruit_Tree_01_dead", 3.3f));
         Save("Nature/PF_NAT_RockMedium", Pt("Rocks/PT_Generic_Rock_01", 1.9f, 0f, 0f, 0f, true));
         Save("Nature/PF_NAT_Mushroom", Pt("Mushrooms/PT_Caesars_Mushroom_01", 0.8f), Pt("Mushrooms/PT_Caesars_Mushroom_01", 0.55f, 0.35f, 0.2f, 80f), Pt("Mushrooms/PT_Caesars_Mushroom_01", 0.45f, -0.3f, 0.3f, 200f));
+        Save("Nature/PF_NAT_Fern", P(Mega + "Fern_1", 0f, 0f, 0f, 0.12f));
+        Save("Nature/PF_NAT_Clover", P(Mega + "Clover_1", 0f, 0f, 0f, 0.6f), P(Mega + "Clover_2", 0.25f, 0.15f, 90f, 0.5f), P(Mega + "Clover_1", -0.22f, 0.2f, 200f, 0.45f));
         Save("Nature/PF_NAT_DeadTree", Pt("Trees/PT_Pine_Tree_03_dead", 3.6f));
         Save("Nature/PF_NAT_Stump", Pt("Trees/PT_Pine_Tree_03_stump", 0.9f));
 
