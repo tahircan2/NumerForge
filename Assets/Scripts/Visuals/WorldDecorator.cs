@@ -21,6 +21,10 @@ public class WorldDecorator : MonoBehaviour
 
     // Resources paths; swapping assets later means editing these lists, not code.
     [Header("Nature & Props (Resources paths)")]
+    /// <summary>Small scatter lives on this layer so RTSCameraController can cull it past a distance.</summary>
+    public const int DetailLayer = 14;
+    private static void SetDetailLayer(GameObject go) { foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = DetailLayer; }
+
     private static readonly string[] ringTreeProps = { "Nature/PF_NAT_TreeCommon", "Nature/PF_NAT_Pine", "Nature/PF_NAT_TreeStylized" };
     private static readonly string[] ringRockProps = { "Nature/PF_NAT_RockMedium" };
     [SerializeField] private string[] centerStoneProps = { "Nature/PF_NAT_RockMedium", "Nature/PF_NAT_RockSmall" };
@@ -277,6 +281,7 @@ public class WorldDecorator : MonoBehaviour
                 fObj.transform.localScale = Vector3.one * Random.Range(0.85f, 1.30f);
                 fObj.name = $"Flower_{flowerSpawned++}";
                 flowerGrid.Add(pos2D);
+                SetDetailLayer(fObj);
                 FogOfWarManager.RegisterEnvironmentDecoration(fObj, new Vector3(pos2D.x, gy, pos2D.y));
             }
         }
@@ -354,6 +359,7 @@ public class WorldDecorator : MonoBehaviour
                 var o = Instantiate(pf, new Vector3(p.x, gy, p.y), Quaternion.Euler(0, Random.Range(0f, 360f), 0), oddRoot);
                 o.transform.localScale = Vector3.one * Random.Range(0.85f, 1.2f);
                 o.name = $"Odd_{oddSpawned++}";
+                if (pass == 0) SetDetailLayer(o);
                 bushGrid.Add(p);
                 placed++;
                 FogOfWarManager.RegisterEnvironmentDecoration(o, new Vector3(p.x, gy, p.y));
@@ -415,6 +421,7 @@ public class WorldDecorator : MonoBehaviour
                     pObj.transform.localScale = Vector3.one * scale;
                     pObj.name = $"Roadside_Pebble_{pebbleSpawned++}";
                     pebbleGrid.Add(pos2D);
+                    SetDetailLayer(pObj);
                     FogOfWarManager.RegisterEnvironmentDecoration(pObj, new Vector3(sidePos.x, gy, sidePos.z));
                 }
             }
