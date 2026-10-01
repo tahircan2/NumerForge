@@ -208,6 +208,21 @@ Where used in project: M_Terrain_Layers (grass, dirt path, sand, steep rock), M_
 Notes: V6
 ```
 
+### Polytope Studio — Low Poly Environment / Village (free) (E1-01/E1-02)
+
+```text
+Asset: Polytope Studio Nature Free + Village modular pieces (Assets/Polytope Studio)
+Source URL: Unity Asset Store (owner download 2026-10-01)
+Download date: 2026-10-01
+Creator: Polytope Studio
+License: Unity Asset Store EULA (owner to confirm the exact terms for the free pack; no licence file ships in the package)
+Commercial use allowed?: UNVERIFIED
+Attribution required?: UNVERIFIED (credit "Polytope Studio" in credits)
+Used files: Prefabs/Trees, Shrubs, Plants, Flowers, Rocks; Village/Modular/Bridge/PT_Wooden_Bridge_02; Water palette
+Where used in project: PF_NAT_*, PF_NODE_Wood_*, PF_NODE_Gold_* (gold-tinted), PF_MAP_Obelisk, PF_MAP_Bridge, river water colours
+Notes: E1
+```
+
 ### Kenney — Castle Kit 2.0
 
 ```text
@@ -219,7 +234,7 @@ License: CC0 1.0 (License.txt copied to Assets/Art/Source/Kenney_CastleKit/)
 Commercial use allowed?: yes
 Attribution required?: no (credit "Kenney" in V12 credits)
 Used files: bridge-straight, wall-pillar, wall-half (FBX), Textures/variation-a.png
-Where used in project: PF_MAP_Bridge, PF_MAP_Obelisk (pillar + ruined ring)
+Where used in project: none since E1-01/E1-02 (bridge and obelisk moved to Polytope; files stay until the owner deletes them)
 Notes: V6
 ```
 

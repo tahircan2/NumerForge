@@ -4,13 +4,12 @@ using UnityEngine;
 
 /// <summary>
 /// V6 ground and map dressing (docs/assets/ART_PIPELINE.md): terrain/cliff materials from AmbientCG textures, the
-/// Kenney Castle Kit bridge, and the Contested Center obelisk with its rune circle and ruined wall. Visual only.
+/// Polytope bridge, and the Contested Center rune obelisk with its circle and ruin ring. Visual only.
 /// </summary>
 public static class TerrainArtBuilder
 {
     private const string Src = "Assets/Art/Source/";
     private const string MatDir = "Assets/Art/Resources/Materials/";
-    private const string Kit = Src + "Kenney_CastleKit/";
 
     [MenuItem("Tools/CSE377/Art/Build V6 Terrain")]
     public static void Build()
@@ -29,21 +28,20 @@ public static class TerrainArtBuilder
         cliff.mainTextureScale = new Vector2(6f, 3f);
         cliff.SetFloat("_Glossiness", 0.1f);
 
-        var kit = Mat("M_Kenney_CastleKit", "Standard");
-        kit.mainTexture = Tex("Kenney_CastleKit/Textures/variation-a.png");
-        kit.SetFloat("_Glossiness", 0.1f);
-
         var rune = Mat("M_RuneGlow", "Standard");
         rune.color = new Color(0.25f, 0.8f, 0.95f);
         rune.EnableKeyword("_EMISSION");
         rune.SetColor("_EmissionColor", new Color(0.2f, 0.9f, 1.4f));
 
-        // Bridge: the builder fits width to X and length to Z, so the deck must run along Z.
+        // Bridge (Polytope): the map builder fits width to X and length to Z around the root origin, so the deck runs
+        // along Z and is centred on the root. LOD1 carries a duplicate collider, which is dropped.
         var bridge = new GameObject("PF_MAP_Bridge");
-        var deck = Piece(bridge.transform, "bridge-straight", kit);
-        var b = new Bounds(deck.position, Vector3.zero);
-        foreach (var r in deck.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds);
-        if (b.size.x > b.size.z) deck.localRotation = Quaternion.Euler(0f, 90f, 0f);
+        var deck = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Polytope Studio/Lowpoly_Village/Prefabs/Modular/Bridge/PT_Wooden_Bridge_02.prefab"), bridge.transform);
+        foreach (var c in deck.GetComponentsInChildren<MeshCollider>()) if (c.name.EndsWith("LOD1")) Object.DestroyImmediate(c);
+        var b = LodZeroBounds(deck);
+        if (b.size.x > b.size.z) deck.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+        b = LodZeroBounds(deck);
+        deck.transform.localPosition = new Vector3(-b.center.x, 0f, -b.center.z);
         Save(bridge, "Map/PF_MAP_Bridge");
 
         // Contested Center: rune menhir (Polytope, emissive rune decals), glowing rune disc, and a broken ring of smaller menhirs and rocks.
@@ -95,16 +93,15 @@ public static class TerrainArtBuilder
         return mat;
     }
 
-    private static Transform Piece(Transform parent, string file, Material mat)
+    private static Bounds LodZeroBounds(GameObject go)
     {
-        var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Kit + file + ".fbx"), parent);
+        var b = new Bounds(); bool first = true;
         foreach (var r in go.GetComponentsInChildren<Renderer>())
         {
-            var m = r.sharedMaterials;
-            for (int i = 0; i < m.Length; i++) m[i] = mat;
-            r.sharedMaterials = m;
+            if (r.name.EndsWith("LOD1") || r.name.EndsWith("LOD2")) continue;
+            if (first) { b = r.bounds; first = false; } else b.Encapsulate(r.bounds);
         }
-        return go.transform;
+        return b;
     }
 
     private static void Save(GameObject root, string rel)
