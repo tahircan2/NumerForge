@@ -21,7 +21,8 @@ public class WorldDecorator : MonoBehaviour
 
     // Resources paths; swapping assets later means editing these lists, not code.
     [Header("Nature & Props (Resources paths)")]
-    [SerializeField] private string[] edgeNatureProps = { "Nature/PF_NAT_TreeCommon", "Nature/PF_NAT_Pine", "Nature/PF_NAT_TreeStylized", "Nature/PF_NAT_RockMedium" };
+    private static readonly string[] ringTreeProps = { "Nature/PF_NAT_TreeCommon", "Nature/PF_NAT_Pine", "Nature/PF_NAT_TreeStylized" };
+    private static readonly string[] ringRockProps = { "Nature/PF_NAT_RockMedium" };
     [SerializeField] private string[] centerStoneProps = { "Nature/PF_NAT_RockMedium", "Nature/PF_NAT_RockSmall" };
     [SerializeField] private string[] baseStonePileProps = { "Nature/PF_NAT_RockSmall", "Nature/PF_NAT_Pebble" };
 
@@ -65,7 +66,7 @@ public class WorldDecorator : MonoBehaviour
         foreach (var o in FogOfWarManager.RegisteredObelisks)
             if (o != null) obelisks.Add(o.transform.position);
 
-        DecorateWholeMapScatter(context.Width * context.CellSize, context.Height * context.CellSize, tcs, bks, res, bridgeMids, obelisks);
+        DecorateWholeMapScatter(context, context.Width * context.CellSize, context.Height * context.CellSize, tcs, bks, res, bridgeMids, obelisks);
         DecorateEncampments(tcs, bks);
 
         // Decor never moves after this point (fog only toggles renderers, footprints only destroy), so it can be batched.
@@ -129,7 +130,7 @@ public class WorldDecorator : MonoBehaviour
         }
     }
 
-    private void DecorateWholeMapScatter(float mapWidth, float mapHeight, List<Vector3> tcs, List<Vector3> bks, List<Vector3> res, List<Vector3> bridges, List<Vector3> obelisks)
+    private void DecorateWholeMapScatter(MapRuntimeContext ctx, float mapWidth, float mapHeight, List<Vector3> tcs, List<Vector3> bks, List<Vector3> res, List<Vector3> bridges, List<Vector3> obelisks)
     {
         // Clean up any previous decoration roots
         string[] oldRoots = new string[] { "MapDecorations", "GrassTuftsRoot", "FlowersAndBushesRoot", "RoadsidePebblesRoot" };
@@ -422,30 +423,67 @@ public class WorldDecorator : MonoBehaviour
             }
         }
 
-        // ── 6. TREES & ROCKS IN THE EDGE BAND (outside the grass area, off the routes units walk) ──
-        var edgeProps = LoadAll(edgeNatureProps);
-        if (edgeProps.Count > 0)
+        // ── 6. FOREST BELT + ROCKS: the map's edge band and the visual-only mountain ring (no grid, no fog registration out there) ──
+        var ringTrees = LoadAll(ringTreeProps);
+        var ringRocks = LoadAll(ringRockProps);
+        if (ringTrees.Count + ringRocks.Count > 0)
         {
             var natureRoot = new GameObject("Nature").transform; natureRoot.SetParent(mainDecorRoot.transform, false);
-            var natureGrid = new SpatialScatterGrid(3f);
-            float outerX = mapWidth * 0.495f, outerZ = mapHeight * 0.495f;
-            int count = Mathf.RoundToInt(2f * (mapWidth + mapHeight) / 2.6f);
-            int natureSpawned = 0;
-            for (int i = 0; i < count * 20 && natureSpawned < count; i++) // ~15% of samples land in the band
+            float ringW = MapVisualBuilder.RingWidthFor(ctx.Width, ctx.Height);
+            float so = (ctx.TerrainSeed % 1000u) * 0.37f;
+            float outerX = mapWidth * 0.5f + ringW, outerZ = mapHeight * 0.5f + ringW;
+            float perimeter = 2f * (mapWidth + mapHeight);
+            var treeGrid = new SpatialScatterGrid(3.5f);
+            var rockGrid = new SpatialScatterGrid(12f);
+            int treeMax = Mathf.RoundToInt(perimeter * ringW * 0.45f / 45f);
+            int rockMax = Mathf.RoundToInt(perimeter * ringW / 400f);
+            int trees = 0, rocks = 0;
+            for (int i = 0; i < (treeMax + rockMax) * 12 && (trees < treeMax || rocks < rockMax); i++)
             {
-                float rx = Random.Range(-outerX, outerX);
-                float rz = Random.Range(-outerZ, outerZ);
-                if (Mathf.Abs(rx) < halfX && Mathf.Abs(rz) < halfZ) continue;
+                float rx = Random.Range(-outerX, outerX), rz = Random.Range(-outerZ, outerZ);
+                bool inside = Mathf.Abs(rx) <= mapWidth * 0.5f && Mathf.Abs(rz) <= mapHeight * 0.5f;
+                if (inside && (Mathf.Abs(rx) < halfX && Mathf.Abs(rz) < halfZ)) continue;
                 Vector2 pos2D = new Vector2(rx, rz);
-                if (isExcluded(pos2D, 1f) || !natureGrid.CanPlace(pos2D, 2.4f)) continue;
+                float gy, d = 0f;
+                if (inside)
+                {
+                    if (isExcluded(pos2D, 1f)) continue;
+                    gy = getGroundY(rx, rz);
+                }
+                else
+                {
+                    gy = MapVisualBuilder.RingHeight(rx, rz, ctx.Width, ctx.Height, ctx.CellSize, ctx.Topology, ctx.TerrainSeed, out d);
+                    if (d > ringW) continue;
+                }
 
-                float gy = getGroundY(rx, rz);
-                var nObj = Instantiate(edgeProps[Random.Range(0, edgeProps.Count)], new Vector3(rx, gy, rz), Quaternion.Euler(0, Random.Range(0f, 360f), 0), natureRoot);
-                nObj.transform.localScale *= Random.Range(0.8f, 1.2f);
-                nObj.name = $"Nature_{natureSpawned++}";
+                float dn = d / ringW;
+                bool rock = ringRocks.Count > 0 && (ringTrees.Count == 0 || (dn > 0.15f && dn < 0.8f && Random.value < 0.08f));
+                GameObject prefab;
+                float scale;
+                if (rock)
+                {
+                    if (rocks >= rockMax || !rockGrid.CanPlace(pos2D, 10f)) continue;
+                    prefab = ringRocks[Random.Range(0, ringRocks.Count)];
+                    scale = Random.Range(2.5f, 6f);
+                }
+                else
+                {
+                    if (ringTrees.Count == 0 || trees >= treeMax || dn > 0.45f) continue;
+                    // Clumped forest, thinning toward the peaks.
+                    if (Mathf.PerlinNoise(rx * 0.04f + so, rz * 0.04f + so) < 0.4f || Random.value > 1f - dn * 1.5f + 0.1f) continue;
+                    if (!treeGrid.CanPlace(pos2D, 3f)) continue;
+                    prefab = ringTrees[Random.Range(0, ringTrees.Count)];
+                    scale = Random.Range(1.2f, 2f);
+                }
+
+                var nObj = Instantiate(prefab, new Vector3(rx, gy, rz), Quaternion.Euler(0, Random.Range(0f, 360f), 0), natureRoot);
+                nObj.transform.localScale *= scale;
+                nObj.name = rock ? $"RingRock_{rocks++}" : $"Nature_{trees++}";
                 foreach (var col in nObj.GetComponentsInChildren<Collider>()) SafeDestroy(col);
-                natureGrid.Add(pos2D);
-                FogOfWarManager.RegisterEnvironmentDecoration(nObj, new Vector3(rx, gy, rz));
+                if (!rock || scale < 4f)
+                    foreach (var r in nObj.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                (rock ? rockGrid : treeGrid).Add(pos2D);
+                if (inside) FogOfWarManager.RegisterEnvironmentDecoration(nObj, new Vector3(rx, gy, rz));
             }
         }
 
