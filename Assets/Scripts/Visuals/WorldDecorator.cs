@@ -157,6 +157,7 @@ public class WorldDecorator : MonoBehaviour
         var bushGrid = new SpatialScatterGrid(2.5f);
         var pebbleGrid = new SpatialScatterGrid(1.5f);
         var riverbankGrid = new SpatialScatterGrid(1.5f);
+        var reeds = LoadAll(new[] { "Nature/PF_NAT_Grass_Tall" }).ToArray();
 
         float halfX = mapWidth * 0.46f;
         float halfZ = mapHeight * 0.46f;
@@ -407,12 +408,16 @@ public class WorldDecorator : MonoBehaviour
                     Vector2 pos2D = new Vector2(rx, rz);
                     if (!riverbankGrid.CanPlace(pos2D, 1.3f)) continue;
 
-                    GameObject pf = (Random.value < 0.65f) ? pebbles[Random.Range(0, pebbles.Length)] : bushes[Random.Range(0, bushes.Length)];
+                    float roll = Random.value;
+                    bool reed = roll >= 0.65f && reeds.Length > 0;
+                    GameObject pf = roll < 0.4f ? pebbles[Random.Range(0, pebbles.Length)]
+                        : reed ? reeds[Random.Range(0, reeds.Length)] : bushes[Random.Range(0, bushes.Length)];
                     if (pf == null) continue;
 
                     float gy = getGroundY(rx, rz);
                     float rotY = Random.Range(0f, 360f);
-                    float scale = (pf == pebbles[0] || pf == pebbles[1]) ? Random.Range(0.7f, 1.35f) : Random.Range(0.6f, 0.95f);
+                    float scale = reed ? Random.Range(1.5f, 2.2f)
+                        : (pf == pebbles[0] || pf == pebbles[1]) ? Random.Range(0.7f, 1.35f) : Random.Range(0.6f, 0.95f);
 
                     var rbObj = Instantiate(pf, new Vector3(rx, gy, rz), Quaternion.Euler(0, rotY, 0), riverbankRoot);
                     rbObj.transform.localScale = Vector3.one * scale;
