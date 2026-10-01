@@ -255,56 +255,82 @@ public class WorldDecorator : MonoBehaviour
             grass.Finish();
         }
 
-        // ── 2. WILDFLOWERS IN MEADOW CLEARINGS ─────────────────────────────────
+        // ── 2. FLOWER FIELDS: patches of 7–14 around random centres, not an even sprinkle ──
         int flowerTarget = Mathf.RoundToInt(150 * areaScale);
         int flowerSpawned = 0;
-        for (int i = 0; i < flowerTarget * 4 && flowerSpawned < flowerTarget; i++)
+        int clusterTries = 0;
+        while (flowerSpawned < flowerTarget)
         {
-            float rx = Random.Range(-halfX * 0.92f, halfX * 0.92f);
-            float rz = Random.Range(-halfZ * 0.92f, halfZ * 0.92f);
-            Vector2 pos2D = new Vector2(rx, rz);
-
-            if (isExcluded(pos2D, 0.5f)) continue;
-            if (!flowerGrid.CanPlace(pos2D, 1.6f)) continue;
-
-            var pf = flowers[Random.Range(0, flowers.Length)];
-            if (pf == null) continue;
-
-            float gy = getGroundY(rx, rz);
-            float rotY = Random.Range(0f, 360f);
-            float scale = Random.Range(0.85f, 1.30f);
-
-            var fObj = Instantiate(pf, new Vector3(rx, gy, rz), Quaternion.Euler(0, rotY, 0), flowerRoot);
-            fObj.transform.localScale = Vector3.one * scale;
-            fObj.name = $"Flower_{flowerSpawned++}";
-            flowerGrid.Add(pos2D);
-            FogOfWarManager.RegisterEnvironmentDecoration(fObj, new Vector3(rx, gy, rz));
+            if (++clusterTries > flowerTarget * 2) break;
+            Vector2 centre = new Vector2(Random.Range(-halfX * 0.92f, halfX * 0.92f), Random.Range(-halfZ * 0.92f, halfZ * 0.92f));
+            if (isExcluded(centre, 1f)) continue;
+            float radius = Random.Range(2f, 3.6f);
+            int inPatch = Random.Range(7, 15);
+            var pf = flowers[Random.Range(0, flowers.Length)]; // one colour per field
+            if (pf == null) break;
+            for (int k = 0; k < inPatch * 3; k++)
+            {
+                Vector2 pos2D = centre + Random.insideUnitCircle * radius;
+                if (isExcluded(pos2D, 0.5f) || !flowerGrid.CanPlace(pos2D, 0.7f)) continue;
+                float gy = getGroundY(pos2D.x, pos2D.y);
+                var fObj = Instantiate(pf, new Vector3(pos2D.x, gy, pos2D.y), Quaternion.Euler(0, Random.Range(0f, 360f), 0), flowerRoot);
+                fObj.transform.localScale = Vector3.one * Random.Range(0.85f, 1.30f);
+                fObj.name = $"Flower_{flowerSpawned++}";
+                flowerGrid.Add(pos2D);
+                FogOfWarManager.RegisterEnvironmentDecoration(fObj, new Vector3(pos2D.x, gy, pos2D.y));
+            }
         }
 
-        // ── 3. MEADOW AND FOREST-EDGE BUSHES ────────────────────────────────────
+        // ── 3. BUSHES: thick toward the forest edge, thin in the open meadow, clumped by noise ──
         int bushTarget = Mathf.RoundToInt(75 * areaScale);
         int bushSpawned = 0;
-        for (int i = 0; i < bushTarget * 4 && bushSpawned < bushTarget; i++)
+        float bushSeed = (ctx.TerrainSeed % 1000u) * 0.53f;
+        for (int i = 0; i < bushTarget * 8 && bushSpawned < bushTarget; i++)
         {
             float rx = Random.Range(-halfX * 0.95f, halfX * 0.95f);
             float rz = Random.Range(-halfZ * 0.95f, halfZ * 0.95f);
             Vector2 pos2D = new Vector2(rx, rz);
 
+            float edge = Mathf.Max(Mathf.Abs(rx) / halfX, Mathf.Abs(rz) / halfZ);
+            float want = Mathf.Lerp(0.12f, 1f, Mathf.SmoothStep(0.55f, 0.92f, edge));
+            if (Random.value > want || Mathf.PerlinNoise(rx * 0.09f + bushSeed, rz * 0.09f) < 0.4f) continue;
             if (isExcluded(pos2D, 0.8f)) continue;
-            if (!bushGrid.CanPlace(pos2D, 2.4f)) continue;
+            if (!bushGrid.CanPlace(pos2D, 1.6f)) continue;
 
             var pf = bushes[Random.Range(0, bushes.Length)];
             if (pf == null) continue;
 
             float gy = getGroundY(rx, rz);
-            float rotY = Random.Range(0f, 360f);
-            float scale = Random.Range(0.80f, 1.25f);
-
-            var bObj = Instantiate(pf, new Vector3(rx, gy, rz), Quaternion.Euler(0, rotY, 0), bushRoot);
-            bObj.transform.localScale = Vector3.one * scale;
+            var bObj = Instantiate(pf, new Vector3(rx, gy, rz), Quaternion.Euler(0, Random.Range(0f, 360f), 0), bushRoot);
+            bObj.transform.localScale = Vector3.one * Random.Range(0.80f, 1.25f);
             bObj.name = $"Bush_{bushSpawned++}";
             bushGrid.Add(pos2D);
             FogOfWarManager.RegisterEnvironmentDecoration(bObj, new Vector3(rx, gy, rz));
+        }
+
+        // ── 3b. ROCK CLUSTERS: 3–5 stones of mixed size on open ground ──
+        var rockRoot = new GameObject("RockClusters").transform; rockRoot.SetParent(mainDecorRoot.transform, false);
+        var clusterRocks = LoadAll(new[] { "Nature/PF_NAT_RockMedium", "Nature/PF_NAT_RockSmall", "Nature/PF_NAT_Pebble" }).ToArray();
+        int rockClusters = Mathf.RoundToInt(14 * areaScale), rockTries = rockClusters * 6, rockSpawned = 0;
+        for (int i = 0; i < rockTries && rockClusters > 0 && clusterRocks.Length > 0; i++)
+        {
+            Vector2 centre = new Vector2(Random.Range(-halfX * 0.9f, halfX * 0.9f), Random.Range(-halfZ * 0.9f, halfZ * 0.9f));
+            if (isExcluded(centre, 2f) || !bushGrid.CanPlace(centre, 3f)) continue;
+            bushGrid.Add(centre);
+            int n = Random.Range(3, 6);
+            for (int k = 0; k < n; k++)
+            {
+                Vector2 p = centre + Random.insideUnitCircle * 1.4f;
+                if (isExcluded(p, 0.3f)) continue;
+                var pf = clusterRocks[k == 0 ? 0 : Random.Range(1, clusterRocks.Length)]; // anchor stone first
+                if (pf == null) continue;
+                float gy = getGroundY(p.x, p.y);
+                var o = Instantiate(pf, new Vector3(p.x, gy, p.y), Quaternion.Euler(0, Random.Range(0f, 360f), 0), rockRoot);
+                o.transform.localScale = Vector3.one * (k == 0 ? Random.Range(0.9f, 1.4f) : Random.Range(0.5f, 1f));
+                o.name = $"RockCluster_{rockSpawned++}";
+                FogOfWarManager.RegisterEnvironmentDecoration(o, new Vector3(p.x, gy, p.y));
+            }
+            rockClusters--;
         }
 
         // ── 4. ROADSIDE PEBBLES & GRAVEL ALONG CORRIDORS ────────────────────────
