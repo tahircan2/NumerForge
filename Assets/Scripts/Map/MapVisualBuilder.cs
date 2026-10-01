@@ -560,6 +560,38 @@ public class MapVisualBuilder : MonoBehaviour
         meshCol.sharedMesh = mesh;
     }
 
+    public static float RingWidthFor(int mapW, int mapH)
+    {
+        int longest = Mathf.Max(mapW, mapH);
+        return longest <= 120 ? 80f : longest <= 180 ? 110f : 140f;
+    }
+
+    /// <summary>Mountain ring surface Y at a world point outside the playable rectangle; <paramref name="d"/> = distance from its border.</summary>
+    public static float RingHeight(float px, float pz, int mapW, int mapH, float cs, MapTopologyData topology, uint seed, out float d)
+    {
+        Vector3 origin = CoordinateUtility.GetWorldOrigin(mapW, mapH, cs);
+        float bx = Mathf.Clamp(px, origin.x, origin.x + mapW * cs), bz = Mathf.Clamp(pz, origin.z, origin.z + mapH * cs);
+        d = Mathf.Sqrt((px - bx) * (px - bx) + (pz - bz) * (pz - bz));
+        float gx = (bx - origin.x) / cs, gy = (bz - origin.z) / cs;
+        float edgeH = GetTerrainVertexHeight(gx, gy, topology, mapW, mapH);
+
+        // River exit: pull the ring down to a pass where the channel meets the border.
+        float gorge = 1f;
+        if (topology?.river?.centerline != null && topology.river.centerline.Count > 0)
+        {
+            float riverZ = origin.z + topology.river.GetCenterlineTileYSmooth(gx) * cs;
+            gorge = Mathf.Lerp(0.1f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Abs(bz - riverZ) / 16f));
+        }
+
+        float so = (seed % 1000u) * 0.37f;
+        float t = Mathf.Clamp01(d / RingWidthFor(mapW, mapH) / 0.8f);
+        float ridged = 1f - Mathf.Abs(Mathf.PerlinNoise(px * 0.03f + so, pz * 0.03f + so) * 2f - 1f);
+        float fine = 1f - Mathf.Abs(Mathf.PerlinNoise(px * 0.09f + so * 2f, pz * 0.09f + so * 2f) * 2f - 1f);
+        float peak = Mathf.Lerp(25f, 45f, Mathf.PerlinNoise(px * 0.01f + so * 3f, pz * 0.01f + so * 3f));
+        float rise = peak * Mathf.SmoothStep(0f, 1f, t) * (0.35f + 0.65f * (0.7f * ridged + 0.3f * fine));
+        return edgeH + rise * gorge;
+    }
+
     /// <summary>
     /// Visual-only mountain ring around the playable rectangle (R3-02). No collider; grid, pathing and
     /// fog never see it. The inner loop reuses the terrain's own edge heights, so there is no seam.
@@ -568,8 +600,7 @@ public class MapVisualBuilder : MonoBehaviour
     {
         const int arcSteps = 8;
         const float radialStep = 4f;
-        int longest = Mathf.Max(mapW, mapH);
-        float ringWidth = longest <= 120 ? 80f : longest <= 180 ? 110f : 140f;
+        float ringWidth = RingWidthFor(mapW, mapH);
         int layers = Mathf.CeilToInt(ringWidth / radialStep);
 
         // Base loop around the playable edge, counter-clockwise: tile on the edge + outward normal.
@@ -593,7 +624,6 @@ public class MapVisualBuilder : MonoBehaviour
         Arc(0, 0, 180f, 270f);
 
         Vector3 origin = CoordinateUtility.GetWorldOrigin(mapW, mapH, cs);
-        float so = (seed % 1000u) * 0.37f;
         int p = loop.Count;
 
         var verts = new Vector3[p * (layers + 1)];
@@ -601,29 +631,14 @@ public class MapVisualBuilder : MonoBehaviour
         for (int k = 0; k < p; k++)
         {
             var (gx, gy, n) = loop[k];
-            float edgeH = GetTerrainVertexHeight(gx, gy, topology, mapW, mapH);
             float bx = origin.x + gx * cs, bz = origin.z + gy * cs;
-
-            // River exit: pull the ring down to a pass where the channel meets the border.
-            float gorge = 1f;
-            if (topology?.river?.centerline != null && topology.river.centerline.Count > 0)
-            {
-                float riverZ = origin.z + topology.river.GetCenterlineTileYSmooth(gx) * cs;
-                gorge = Mathf.Lerp(0.1f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Abs(bz - riverZ) / 16f));
-            }
 
             for (int i = 0; i <= layers; i++)
             {
                 float d = i * radialStep;
                 float px = bx + n.x * d, pz = bz + n.y * d;
-                float t = Mathf.Clamp01(d / ringWidth / 0.8f);
-                float ridged = 1f - Mathf.Abs(Mathf.PerlinNoise(px * 0.03f + so, pz * 0.03f + so) * 2f - 1f);
-                float fine = 1f - Mathf.Abs(Mathf.PerlinNoise(px * 0.09f + so * 2f, pz * 0.09f + so * 2f) * 2f - 1f);
-                float peak = Mathf.Lerp(25f, 45f, Mathf.PerlinNoise(px * 0.01f + so * 3f, pz * 0.01f + so * 3f));
-                float rise = peak * Mathf.SmoothStep(0f, 1f, t) * (0.35f + 0.65f * (0.7f * ridged + 0.3f * fine));
-                rise *= gorge;
                 int idx = i * p + k;
-                verts[idx] = new Vector3(px, edgeH + rise, pz);
+                verts[idx] = new Vector3(px, RingHeight(px, pz, mapW, mapH, cs, topology, seed, out _), pz);
                 uvs[idx] = new Vector2(px * 0.25f, pz * 0.25f);
             }
         }
