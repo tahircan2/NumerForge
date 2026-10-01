@@ -298,3 +298,20 @@ Source: https://fonts.google.com/specimen/Cinzel, https://fonts.google.com/speci
 License: SIL Open Font License 1.1 (OFL_Cinzel.txt, OFL_NotoSans.txt next to the fonts)
 Where used in project: all UiTheme text (TMP static atlases, Turkish glyphs included)
 ```
+
+### Quaternius — RPG Asset Pack (May 2017) and Farm Buildings (Sept 2018) (R7-03)
+
+```text
+Asset: RPG Asset Pack - May 2017; Farm Buildings - Sept 2018
+Source URL: https://quaternius.com
+Download date: 2026-09-30
+Creator: Quaternius
+License: CC0 1.0 (Farm Buildings License.txt copied to Assets/Art/Source/Quaternius_FarmBuildings/; the RPG pack ships none, Quaternius packs are CC0)
+Free tier used?: yes
+Commercial use allowed?: yes
+Attribution required?: no (credit "Quaternius" in V12 credits)
+Used files: RPG FBX/ Barrel, AnimatedChest, Book, Scroll, Gems, Shield, Sword, Staff; Farm FBX/ Well, Fence
+Excluded paid files: none
+Where used in project: PF_DECOR_* building prop clusters
+Notes: R7-03; RPG pack licence is from the author's site, owner to confirm before release
+```
