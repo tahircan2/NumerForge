@@ -1043,7 +1043,7 @@ public class MapVisualBuilder : MonoBehaviour
             obCol.size = new Vector3(0.7f * cs, 4f, 0.7f * cs);
             obCol.center = new Vector3(0f, 2f, 0f);
 
-            var obeliskPrefab = Resources.Load<GameObject>("Map/PF_MAP_Obelisk");
+            var obeliskPrefab = Resources.Load<GameObject>("Map/PF_MAP_Portal") ?? Resources.Load<GameObject>("Map/PF_MAP_Obelisk");
             GameObject obeliskVisual;
             if (obeliskPrefab != null)
             {

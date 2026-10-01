@@ -76,26 +76,8 @@ public class Building : MonoBehaviour
         StampGround(footprint);
     }
 
-    // Dirt pad under the footprint plus a footpath between it and the nearest finished own Town Centre (a new Town
-    // Centre links the own buildings already standing around it, since start-up order is not fixed).
-    private void StampGround(Bounds footprint)
-    {
+    private void StampGround(Bounds footprint) =>
         TerrainPathGenerator.StampPad(transform.position, new Vector2(footprint.extents.x, footprint.extents.z), 1.4f);
-        bool isTc = buildingType == BuildingType.TownCenter;
-        if (isTc && IsUnderConstruction) return;
-        Building nearest = null;
-        float best = 45f * 45f;
-        foreach (var b in FogOfWarManager.RegisteredBuildings)
-        {
-            if (b == null || b == this || b.teamId != teamId || (b.buildingType == BuildingType.TownCenter) == isTc) continue;
-            if (!isTc && b.IsUnderConstruction) continue;
-            float d = (b.transform.position - transform.position).sqrMagnitude;
-            if (d >= best) continue;
-            if (isTc) TerrainPathGenerator.StampRoad(transform.position, b.transform.position, 2.4f);
-            else { best = d; nearest = b; }
-        }
-        if (nearest != null) TerrainPathGenerator.StampRoad(transform.position, nearest.transform.position, 2.4f);
-    }
 
     protected virtual void Update()
     {
