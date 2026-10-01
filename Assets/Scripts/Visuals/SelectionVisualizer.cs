@@ -21,18 +21,19 @@ public class SelectionVisualizer : MonoBehaviour
     private class RingInfo
     {
         public GameObject ringObject;
-        public LineRenderer lineRenderer;
         public float radius;
-        public Transform circle;
+        public Mesh mesh;
         public SelectionTween pop;
     }
 
-    private const int RingSegments = 32;
+    private const int RingSegments = 24, RingBands = 4;
     private readonly Dictionary<GameObject, RingInfo> activeRings = new Dictionary<GameObject, RingInfo>();
-    private readonly Vector3[] ringPointsScratch = new Vector3[RingSegments];
+    private readonly Vector3[] verts = new Vector3[1 + RingSegments * RingBands];
+    private readonly Vector2[] uvs = new Vector2[1 + RingSegments * RingBands];
+    private int[] tris;
     private readonly HashSet<GameObject> currentlySelected = new HashSet<GameObject>();
     private readonly List<GameObject> toRemove = new List<GameObject>();
-    private Material ringMaterial, circleMaterial;
+    private Material circleMaterial;
     private readonly Dictionary<Color, Material> circleMaterials = new Dictionary<Color, Material>();
 
     private void Awake()
@@ -48,13 +49,6 @@ public class SelectionVisualizer : MonoBehaviour
 
     private void CreateRingMaterial()
     {
-        Shader shader = Shader.Find("Sprites/Default");
-        if (shader == null) shader = Shader.Find("Unlit/Color");
-        if (shader == null) shader = Shader.Find("Standard");
-
-        ringMaterial = new Material(shader);
-        ringMaterial.color = Color.white;
-        ringMaterial.renderQueue = 3050; // Render on top of fog overlay (Queue 3000)
         circleMaterial = Resources.Load<Material>("VFX/M_R9_SelectCircle");
     }
 
@@ -133,6 +127,7 @@ public class SelectionVisualizer : MonoBehaviour
             if (activeRings.TryGetValue(key, out RingInfo info))
             {
                 if (info.ringObject != null) Destroy(info.ringObject);
+                if (info.mesh != null) Destroy(info.mesh);
                 activeRings.Remove(key);
             }
         }
@@ -140,37 +135,9 @@ public class SelectionVisualizer : MonoBehaviour
 
     private void EnsureRing(GameObject target, float radius, Color color)
     {
-        // AnimateRings() rebuilds every active ring's geometry unconditionally each LateUpdate
-        // (right after this call), so an already-tracked ring needs no work here.
-        if (activeRings.ContainsKey(target)) return;
+        if (activeRings.ContainsKey(target) || circleMaterial == null) return;
 
-        // Create ring decal GameObject. World-space positions (rebuilt every frame, see
-        // RebuildRingGeometry) so each vertex around the circle samples its OWN terrain height —
-        // a single flat world-space Y (the old approach) made the ring visibly clip below the
-        // surface on any slope/hill wide enough to intersect the ring's own footprint.
-        GameObject ring = new GameObject($"SelectionRing_{target.name}");
-
-        LineRenderer lr = ring.AddComponent<LineRenderer>();
-        lr.useWorldSpace = true;
-        lr.loop = true;
-        lr.startWidth = 0.2f;
-        lr.endWidth = 0.2f;
-        lr.material = ringMaterial;
-        lr.startColor = color;
-        lr.endColor = color;
-        lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        lr.receiveShadows = false;
-        lr.positionCount = RingSegments;
-
-        var info = new RingInfo { ringObject = ring, lineRenderer = lr, radius = radius, pop = ring.AddComponent<SelectionTween>() };
-        if (circleMaterial != null) info.circle = MakeCircle(ring.transform, color);
-        activeRings[target] = info;
-        RebuildRingGeometry(target, info);
-    }
-
-    // Hovl magic-circle texture on a flat quad under the line ring; one material per team colour.
-    private Transform MakeCircle(Transform parent, Color color)
-    {
+        var ring = new GameObject($"SelectionRing_{target.name}");
         if (!circleMaterials.TryGetValue(color, out var mat))
         {
             mat = new Material(circleMaterial);
@@ -178,49 +145,72 @@ public class SelectionVisualizer : MonoBehaviour
             mat.SetColor("_TintColor", new Color(color.r, color.g, color.b, 1f) * 2.5f);
             circleMaterials[color] = mat;
         }
-        var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        Destroy(quad.GetComponent<Collider>());
-        quad.transform.SetParent(parent, false);
-        var r = quad.GetComponent<MeshRenderer>();
+        var mesh = new Mesh { name = "SelectionDisc" };
+        mesh.MarkDynamic();
+        if (tris == null) tris = BuildTriangles();
+        mesh.vertices = verts;
+        mesh.triangles = tris;
+        ring.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var r = ring.AddComponent<MeshRenderer>();
         r.sharedMaterial = mat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
-        return quad.transform;
+
+        var info = new RingInfo { ringObject = ring, radius = radius, mesh = mesh, pop = ring.AddComponent<SelectionTween>() };
+        activeRings[target] = info;
+        RebuildRingGeometry(target, info);
     }
 
-    /// <summary>
-    /// Recomputes every vertex of the ring in world space, each sampling the real terrain height
-    /// directly beneath it, so the ring hugs slopes/hills instead of clipping into them.
-    /// </summary>
-    private void RebuildRingGeometry(GameObject target, RingInfo info, float pulse = 1f)
+    private static int[] BuildTriangles()
     {
-        if (target == null || info.lineRenderer == null) return;
-
-        Vector3 center = target.transform.position;
-        float scaledRadius = info.radius * info.pop.Scale * pulse;
-        float angleStep = 360f / RingSegments;
-
+        var t = new List<int>();
         for (int i = 0; i < RingSegments; i++)
         {
-            float rad = Mathf.Deg2Rad * (i * angleStep);
-            float x = center.x + Mathf.Cos(rad) * scaledRadius;
-            float z = center.z + Mathf.Sin(rad) * scaledRadius;
-            Vector3 sample = new Vector3(x, 0f, z);
-            float groundY = BridgeCrossing.TryGetBridgeSurfaceY(sample, out float bridgeY)
-                ? bridgeY
-                : MapVisualBuilder.GetTerrainHeightAtWorld(sample);
-            ringPointsScratch[i] = new Vector3(x, groundY + 0.08f, z);
+            int n = (i + 1) % RingSegments;
+            t.AddRange(new[] { 0, 1 + n, 1 + i });
+            for (int b = 0; b < RingBands - 1; b++)
+            {
+                int a0 = 1 + b * RingSegments + i, a1 = 1 + b * RingSegments + n;
+                int c0 = a0 + RingSegments, c1 = a1 + RingSegments;
+                t.AddRange(new[] { a0, a1, c1, a0, c1, c0 });
+            }
         }
+        return t.ToArray();
+    }
 
-        info.lineRenderer.SetPositions(ringPointsScratch);
+    // The disc is a world-space grid whose every vertex samples the terrain (or bridge deck) beneath it, so it hugs
+    // slopes instead of floating or clipping; the rune texture spins through the UVs.
+    private void RebuildRingGeometry(GameObject target, RingInfo info, float pulse = 1f)
+    {
+        if (target == null || info.mesh == null) return;
 
-        if (info.circle != null)
+        Vector3 c = target.transform.position;
+        float R = info.radius * info.pop.Scale * pulse * 1.15f;
+        float spin = Time.time * 0.35f, cs = Mathf.Cos(spin), sn = Mathf.Sin(spin);
+        verts[0] = new Vector3(c.x, Height(c.x, c.z), c.z);
+        uvs[0] = new Vector2(0.5f, 0.5f);
+        for (int b = 0; b < RingBands; b++)
         {
-            float groundY = MapVisualBuilder.GetTerrainHeightAtWorld(center);
-            info.circle.position = new Vector3(center.x, groundY + 0.1f, center.z);
-            info.circle.rotation = Quaternion.Euler(90f, Time.time * 20f, 0f);
-            info.circle.localScale = Vector3.one * (scaledRadius * 2.3f);
+            float f = (b + 1f) / RingBands;
+            for (int i = 0; i < RingSegments; i++)
+            {
+                float a = i * Mathf.PI * 2f / RingSegments, dx = Mathf.Cos(a), dz = Mathf.Sin(a);
+                int k = 1 + b * RingSegments + i;
+                float x = c.x + dx * R * f, z = c.z + dz * R * f;
+                verts[k] = new Vector3(x, Height(x, z), z);
+                uvs[k] = new Vector2(0.5f + (dx * cs - dz * sn) * f * 0.5f, 0.5f + (dx * sn + dz * cs) * f * 0.5f);
+            }
         }
+        info.mesh.vertices = verts;
+        info.mesh.uv = uvs;
+        info.mesh.RecalculateBounds();
+    }
+
+    private static float Height(float x, float z)
+    {
+        var p = new Vector3(x, 0f, z);
+        float y = BridgeCrossing.TryGetBridgeSurfaceY(p, out float by) ? by : MapVisualBuilder.GetTerrainHeightAtWorld(p);
+        return y + 0.1f;
     }
 
     private void AnimateRings()
@@ -228,11 +218,8 @@ public class SelectionVisualizer : MonoBehaviour
         float pulse = 1f + Mathf.Sin(Time.time * 4f) * 0.04f;
         foreach (var kvp in activeRings)
         {
-            RingInfo info = kvp.Value;
-            if (info.ringObject == null) continue;
-
-            // Rebuild every frame: the target may be moving across uneven terrain.
-            RebuildRingGeometry(kvp.Key, info, pulse);
+            if (kvp.Value.ringObject == null) continue;
+            RebuildRingGeometry(kvp.Key, kvp.Value, pulse);
         }
     }
 }

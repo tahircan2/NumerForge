@@ -44,6 +44,9 @@ public class Building : MonoBehaviour
 
     public bool IsDestroyed => currentHealth <= 0;
     public bool IsTraining => HostQueueCount >= 0 ? HostQueueCount > 0 : isTraining;
+    /// <summary>Seconds until the unit now in production pops out; -1 when idle or on a client (the host sends no timer).</summary>
+    public float TrainSecondsLeft => HostQueueCount < 0 && isTraining && buildQueue.Count > 0 ? Mathf.Max(0f, buildTimer) : -1f;
+    public UnitType? TrainingUnit => HostQueueCount < 0 && buildQueue.Count > 0 ? buildQueue.Peek() : (UnitType?)null;
     public int QueueCount => HostQueueCount >= 0 ? HostQueueCount : (buildQueue != null ? buildQueue.Count : 0);
     public float ConstructionProgress => Mathf.Clamp01(ConstructionWork / Mathf.Max(0.01f, GameData.GetBuilding(buildingType).buildTime / GameData.DevProductionSpeed));
     public event Action<Building> OnBuildingDestroyed;
@@ -68,7 +71,30 @@ public class Building : MonoBehaviour
         FogOfWarManager.RegisterBuilding(this);
         // Stamp this building's footprint locally — much faster than full RefreshGrid
         if (!ObstacleStamped) GridManager.Instance?.StampBuildingObstacle(this);
-        FogOfWarManager.RemoveEnvironmentDecorationsInBounds(FootprintBounds(buildingType, transform.position));
+        var footprint = FootprintBounds(buildingType, transform.position);
+        FogOfWarManager.RemoveEnvironmentDecorationsInBounds(footprint);
+        StampGround(footprint);
+    }
+
+    // Dirt pad under the footprint plus a footpath between it and the nearest finished own Town Centre (a new Town
+    // Centre links the own buildings already standing around it, since start-up order is not fixed).
+    private void StampGround(Bounds footprint)
+    {
+        TerrainPathGenerator.StampPad(transform.position, new Vector2(footprint.extents.x, footprint.extents.z), 1.4f);
+        bool isTc = buildingType == BuildingType.TownCenter;
+        if (isTc && IsUnderConstruction) return;
+        Building nearest = null;
+        float best = 45f * 45f;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b == null || b == this || b.teamId != teamId || (b.buildingType == BuildingType.TownCenter) == isTc) continue;
+            if (!isTc && b.IsUnderConstruction) continue;
+            float d = (b.transform.position - transform.position).sqrMagnitude;
+            if (d >= best) continue;
+            if (isTc) TerrainPathGenerator.StampRoad(transform.position, b.transform.position, 2.4f);
+            else { best = d; nearest = b; }
+        }
+        if (nearest != null) TerrainPathGenerator.StampRoad(transform.position, nearest.transform.position, 2.4f);
     }
 
     protected virtual void Update()

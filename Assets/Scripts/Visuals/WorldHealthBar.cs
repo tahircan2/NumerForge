@@ -36,6 +36,7 @@ public class WorldHealthBar : MonoBehaviour
     private GameObject canvasObj;
     private Slider healthSlider;
     private Image fillImage;
+    private RectTransform fillRect;
     private CanvasGroup healthCanvasGroup;
 
     // Value Badge UI components
@@ -115,10 +116,7 @@ public class WorldHealthBar : MonoBehaviour
         fillRT.anchorMax = Vector2.one;
         fillRT.sizeDelta = Vector2.zero;
         fillImage = fillObj.AddComponent<Image>();
-        fillImage.type = Image.Type.Filled;
-        fillImage.fillMethod = Image.FillMethod.Horizontal;
-        fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
-        fillImage.fillAmount = 1f;
+        fillRect = fillRT; // sprite-less Image ignores Filled mode, so the bar width is the anchor
         fillImage.color = new Color(0.2f, 0.85f, 0.3f); // Healthy green
         fillImage.raycastTarget = false;
 
@@ -281,7 +279,7 @@ public class WorldHealthBar : MonoBehaviour
         if (fillImage != null)
         {
             float ratio = maxHealth > 0 ? Mathf.Clamp01(currentHealth / maxHealth) : 1f;
-            fillImage.fillAmount = ratio;
+            fillRect.anchorMax = new Vector2(ratio, 1f);
 
             // Butter smooth color gradient: Green -> Amber -> Red
             if (ratio > 0.6f)

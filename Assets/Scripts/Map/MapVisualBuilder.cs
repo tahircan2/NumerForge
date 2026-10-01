@@ -216,7 +216,11 @@ public class MapVisualBuilder : MonoBehaviour
             BuildChunkMesh(terrainGroup.transform, chunkRects[i], i, w, h, cs, terrainMat, context.Topology);
         }
 
-        BuildMountainRing(terrainGroup.transform, w, h, cs, cliffMat, context.Topology, context.TerrainSeed);
+        // The ring wears the meadow grass layer (rock only on the very steepest faces) so the backdrop reads as forested hills.
+        var ringMat = new Material(terrainMat) { name = "M_MountainGrass" };
+        ringMat.SetFloat("_RockSlope", 0.5f);
+        owned.Add(ringMat);
+        BuildMountainRing(terrainGroup.transform, w, h, cs, ringMat, context.Topology, context.TerrainSeed);
 
         // 2. Build River Mesh (with animated flowing water)
         BuildRiverMesh(context.Topology, w, h, cs, waterMat);

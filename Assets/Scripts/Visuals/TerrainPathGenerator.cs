@@ -24,6 +24,7 @@ public static class TerrainPathGenerator
         float halfWorld = worldSize * 0.5f;
 
         float[] splat = new float[resolution * resolution];
+        liveSplat = splat; liveRes = resolution; liveWorld = worldSize; liveTex = null;
 
         // 1. Natural mottled soil patches in meadows (low-density organic noise)
         for (int y = 0; y < resolution; y++)
@@ -41,31 +42,11 @@ public static class TerrainPathGenerator
             }
         }
 
-        // 2. Clearings (toprak meydanlar) around Town Centers (~12m radius)
-        if (townCenters != null)
-        {
-            foreach (var tc in townCenters)
-            {
-                DrawClearing(splat, resolution, worldSize, new Vector2(tc.x, tc.z), 11.0f, 1.0f);
-            }
-        }
-
-        // 3. Clearings around Barracks (~8m radius)
-        if (barracks != null)
-        {
-            foreach (var b in barracks)
-            {
-                DrawClearing(splat, resolution, worldSize, new Vector2(b.x, b.z), 8.5f, 0.95f);
-            }
-        }
-
-        // 4. Clearings around Resource Nodes (~4.5m radius)
+        // Town Centers, buildings and resource nodes are not baked here: each one stamps its own footprint-shaped pad
+        // (StampPad) when it appears, so the ground follows what is really built.
         if (resources != null)
         {
-            foreach (var r in resources)
-            {
-                DrawClearing(splat, resolution, worldSize, new Vector2(r.x, r.z), 5.0f, 0.85f);
-            }
+            foreach (var r in resources) StampPad(r, new Vector2(1.1f, 1.1f), 1.3f);
         }
 
         // 5. Clearings at Bridgeheads (~6m radius)
@@ -81,18 +62,6 @@ public static class TerrainPathGenerator
             foreach (var bn in bridgeNorth)
             {
                 DrawClearing(splat, resolution, worldSize, new Vector2(bn.x, bn.z), 6.5f, 0.95f);
-            }
-        }
-
-        // 6. Roads: Town Center <-> Barracks (wide paved dirt road, ~4.5m)
-        if (townCenters != null && barracks != null)
-        {
-            for (int i = 0; i < Mathf.Min(townCenters.Count, barracks.Count); i++)
-            {
-                DrawRoad(splat, resolution, worldSize, 
-                    new Vector2(townCenters[i].x, townCenters[i].z), 
-                    new Vector2(barracks[i].x, barracks[i].z), 
-                    4.5f, 1.0f);
             }
         }
 
@@ -160,7 +129,7 @@ public static class TerrainPathGenerator
         }
 
         // Convert float splat buffer into Texture2D
-        Texture2D texture = new Texture2D(resolution, resolution, TextureFormat.RGB24, false);
+        Texture2D texture = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false);
         texture.name = "T_Highlands_Terrain_Splatmap";
         texture.wrapMode = TextureWrapMode.Clamp;
         texture.filterMode = FilterMode.Bilinear;
@@ -174,7 +143,89 @@ public static class TerrainPathGenerator
 
         texture.SetPixels32(colors);
         texture.Apply(false, false);
+        liveTex = texture;
+        liveSplat = splat;
+        liveRes = resolution;
+        liveWorld = worldSize;
         return texture;
+    }
+
+    // The map's one live dirt mask: the baked float buffer stays so later stamps can be blended in and re-uploaded.
+    private static Texture2D liveTex;
+    private static float[] liveSplat;
+    private static int liveRes;
+    private static float liveWorld;
+
+    /// <summary>Dirt pad shaped like a footprint: a rounded rectangle whose rim is ragged, so no two pads share an outline.</summary>
+    public static void StampPad(Vector3 center, Vector2 halfExtent, float margin)
+    {
+        if (liveSplat == null) return;
+        float reach = margin * 1.7f;
+        var min = new Vector2(center.x - halfExtent.x - reach, center.z - halfExtent.y - reach);
+        var max = new Vector2(center.x + halfExtent.x + reach, center.z + halfExtent.y + reach);
+        ForRegion(min, max, (wx, wz) =>
+        {
+            float dx = Mathf.Max(Mathf.Abs(wx - center.x) - halfExtent.x, 0f), dz = Mathf.Max(Mathf.Abs(wz - center.z) - halfExtent.y, 0f);
+            float dist = Mathf.Sqrt(dx * dx + dz * dz);
+            float rim = margin * (0.45f + 1.1f * Mathf.PerlinNoise(wx * 0.9f + 3.7f, wz * 0.9f + 9.1f));
+            return 1f - Mathf.SmoothStep(rim * 0.35f, rim, dist);
+        });
+    }
+
+    /// <summary>Footpath between two world points (same meander as the baked roads).</summary>
+    public static void StampRoad(Vector3 from, Vector3 to, float width)
+    {
+        if (liveSplat == null) return;
+        DrawRoad(liveSplat, liveRes, liveWorld, new Vector2(from.x, from.z), new Vector2(to.x, to.z), width, 0.9f);
+        float pad = width + 2f;
+        Flush(new Vector2(Mathf.Min(from.x, to.x) - pad, Mathf.Min(from.z, to.z) - pad), new Vector2(Mathf.Max(from.x, to.x) + pad, Mathf.Max(from.z, to.z) + pad));
+    }
+
+    private static void ForRegion(Vector2 min, Vector2 max, System.Func<float, float, float> value)
+    {
+        float half = liveWorld * 0.5f;
+        int x0 = Mathf.Max(0, (int)((min.x + half) / liveWorld * liveRes)), x1 = Mathf.Min(liveRes - 1, (int)((max.x + half) / liveWorld * liveRes));
+        int y0 = Mathf.Max(0, (int)((min.y + half) / liveWorld * liveRes)), y1 = Mathf.Min(liveRes - 1, (int)((max.y + half) / liveWorld * liveRes));
+        for (int py = y0; py <= y1; py++)
+        {
+            float wz = (float)py / liveRes * liveWorld - half;
+            for (int px = x0; px <= x1; px++)
+            {
+                float wx = (float)px / liveRes * liveWorld - half;
+                int i = py * liveRes + px;
+                liveSplat[i] = Mathf.Max(liveSplat[i], value(wx, wz) * 0.95f);
+            }
+        }
+        Flush(min, max);
+    }
+
+    /// <summary>True where grass must not grow: the dirt mask with a noisy threshold, so the grass edge is ragged, not a contour line.</summary>
+    public static bool Blocks(float wx, float wz)
+    {
+        if (liveSplat == null) return false;
+        float half = liveWorld * 0.5f;
+        int px = (int)((wx + half) / liveWorld * liveRes), py = (int)((wz + half) / liveWorld * liveRes);
+        if (px < 0 || py < 0 || px >= liveRes || py >= liveRes) return false;
+        return liveSplat[py * liveRes + px] + (Mathf.PerlinNoise(wx * 1.7f + 5f, wz * 1.7f + 2f) - 0.5f) * 0.22f > 0.36f;
+    }
+
+    private static void Flush(Vector2 min, Vector2 max)
+    {
+        if (liveTex == null) return;
+        GrassRenderer.Instance?.ClearWhereDirt(min, max);
+        float half = liveWorld * 0.5f;
+        int x0 = Mathf.Clamp((int)((min.x + half) / liveWorld * liveRes), 0, liveRes - 1), x1 = Mathf.Clamp((int)((max.x + half) / liveWorld * liveRes) + 1, 0, liveRes - 1);
+        int y0 = Mathf.Clamp((int)((min.y + half) / liveWorld * liveRes), 0, liveRes - 1), y1 = Mathf.Clamp((int)((max.y + half) / liveWorld * liveRes) + 1, 0, liveRes - 1);
+        int w = x1 - x0 + 1, h = y1 - y0 + 1;
+        var px = new Color32[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                byte v = (byte)(Mathf.Clamp01(liveSplat[(y0 + y) * liveRes + x0 + x]) * 255f);
+                px[y * w + x] = new Color32(v, v, v, 255);
+            }
+        liveTex.SetPixels32(x0, y0, w, h, px);
+        liveTex.Apply(false, false);
     }
 
     private static void DrawClearing(float[] splat, int res, float worldSize, Vector2 center, float radius, float maxIntensity)

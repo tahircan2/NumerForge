@@ -648,6 +648,15 @@ public class AoEHUDManager : MonoBehaviour
         }
     }
 
+    private static string QueueText(Building b)
+    {
+        if (b.QueueCount == 0) return "Queue: empty";
+        float left = b.TrainSecondsLeft;
+        string head = b.TrainingUnit.HasValue ? b.TrainingUnit.Value.ToString() : "Unit";
+        string time = left >= 0f ? $" — {Mathf.CeilToInt(left)}s" : "";
+        return $"Queue: {b.QueueCount} • {head}{time}";
+    }
+
     private void ShowBuilding(Building b, bool selectionChanged)
     {
         if (b == null || b.IsDestroyed) { ShowEmptySelection(selectionChanged); return; }
@@ -658,7 +667,7 @@ public class AoEHUDManager : MonoBehaviour
         UpdateHealthBar(b.currentHealth, b.maxHealth);
 
         if (combatStatsText != null) combatStatsText.text = $"Cost: {b.cost.wood} Wood, {b.cost.gold} Gold";
-        if (arithmeticValueText != null) arithmeticValueText.text = $"Integrity: {(b.currentHealth * 100f / Mathf.Max(1, b.maxHealth)):F0}%   |   Queue: {b.QueueCount} in production";
+        if (arithmeticValueText != null) arithmeticValueText.text = $"Integrity: {(b.currentHealth * 100f / Mathf.Max(1, b.maxHealth)):F0}%   |   {QueueText(b)}";
         if (b is Academy ac && ac.CurrentResearch != shownResearch)
         {
             shownResearch = ac.CurrentResearch;
@@ -677,7 +686,7 @@ public class AoEHUDManager : MonoBehaviour
         else if (b is Academy acad && acad.CurrentResearch != null)
             SetStatus($"🔬 Researching {acad.CurrentResearch.name} {acad.ResearchProgress * 100f:F0}% ({acad.ResearchQueueCount} in queue)");
         else if (b.IsTraining)
-            SetStatus($"⚙️ Training Unit ({b.QueueCount} in queue)...");
+            SetStatus($"⚙️ {QueueText(b)}");
         else
             SetStatus("🟢 Operational • Awaiting Orders");
 
