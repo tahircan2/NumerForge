@@ -53,10 +53,11 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 0.75f;
         sun.color = new Color(1f, 0.95f, 0.84f);
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.62f, 0.72f, 0.88f);
-        RenderSettings.ambientEquatorColor = new Color(0.55f, 0.55f, 0.52f);
-        RenderSettings.ambientGroundColor = new Color(0.30f, 0.27f, 0.22f);
+        mainCam.clearFlags = CameraClearFlags.Skybox;
+        RenderSettings.skybox = Resources.Load<Material>("Materials/Sky_Day");
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Skybox;
+        RenderSettings.fogColor = new Color(0.72f, 0.80f, 0.90f); // horizon tone of Sky_Day; fog itself is switched on in R3-04
+        DynamicGI.UpdateEnvironment();
     }
 
     private void SetupArenaAndGrid()
