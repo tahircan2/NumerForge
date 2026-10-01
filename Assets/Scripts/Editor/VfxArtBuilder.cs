@@ -247,6 +247,13 @@ public static class VfxArtBuilder
         var ps = Fall("Haze", add, 10f, 3.5f, 4f, new Color(1f, 0.85f, 0.5f, 0.07f), 0.5f);
         var s = ps.shape; s.scale = new Vector3(10f, 2f, 10f);
         Grow(ps, 0.6f, 1.3f);
+
+        var dust = New(ps.transform, "Dust", alpha, true);
+        Rate(dust, 6f); Life(dust, 5f, 7f); Speed(dust, 0f, 0f); Size(dust, 0.06f, 0.14f);
+        Fade(dust, new Color(0.85f, 0.72f, 0.5f, 0.5f), new Color(0.85f, 0.72f, 0.5f, 0f));
+        var ds = dust.shape; ds.enabled = true; ds.shapeType = ParticleSystemShapeType.Box; ds.scale = new Vector3(10f, 1.5f, 10f);
+        var dv = dust.velocityOverLifetime; dv.enabled = true; dv.space = ParticleSystemSimulationSpace.World;
+        dv.x = new Curve(0.8f); dv.y = new Curve(0.15f); dv.z = new Curve(0.3f);
         return ps;
     }
 
