@@ -34,7 +34,6 @@ public static class BuildScript
         PlayerSettings.companyName = "CSE377";
         PlayerSettings.defaultScreenWidth = 1920;
         PlayerSettings.defaultScreenHeight = 1080;
-        PlayerSettings.defaultIsNativeResolution = false;
         PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
         PlayerSettings.resizableWindow = true;
         PlayerSettings.runInBackground = true; // Crucial for two instances running simultaneously
