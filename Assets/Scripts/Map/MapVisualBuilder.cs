@@ -700,8 +700,11 @@ public class MapVisualBuilder : MonoBehaviour
         List<int>     tris  = new List<int>(segCount * (stripCount - 1) * 6);
         List<Vector3> norms = new List<Vector3>(segCount * stripCount);
         List<Vector2> uvs   = new List<Vector2>(segCount * stripCount);
+        List<Vector4> tans  = new List<Vector4>(segCount * stripCount);
 
         Vector3 origin = CoordinateUtility.GetWorldOrigin(mapW, mapH, cs);
+        float flowDist = 0f;
+        Vector2 prevXZ = default;
 
         // Single Source of Truth (Bolum 90): the visible water surface extends to
         // WaterVisualHalfWidthTiles — further than the flat pathfinding-blocking channel — so its
@@ -726,7 +729,10 @@ public class MapVisualBuilder : MonoBehaviour
             var cl = centerline[xi];
             float wx = origin.x + cl.x * cs + cs * 0.5f;
             float midZ = origin.z + cl.y * cs + cs * 0.5f;
-            float uvU = (float)xi / Mathf.Max(1, segCount - 1);
+            var curXZ = new Vector2(wx, midZ);
+            if (xi > 0) flowDist += Vector2.Distance(prevXZ, curXZ);
+            prevXZ = curXZ;
+            float uvU = flowDist; // metres along the flow, for the water shader
 
             for (int k = 0; k < stripCount; k++)
             {
@@ -734,6 +740,7 @@ public class MapVisualBuilder : MonoBehaviour
                 verts.Add(new Vector3(wx, stripHeights[k], wz));
                 norms.Add(Vector3.up);
                 uvs.Add(new Vector2(uvU, stripDepthT[k]));
+                tans.Add(new Vector4(1f, 0f, 0f, -1f));
             }
 
             if (xi > 0)
@@ -762,7 +769,9 @@ public class MapVisualBuilder : MonoBehaviour
         riverMesh.SetTriangles(tris, 0);
         riverMesh.SetNormals(norms);
         riverMesh.SetUVs(0, uvs);
+        riverMesh.SetTangents(tans);
         riverMesh.RecalculateBounds();
+        if (Camera.main != null) Camera.main.depthTextureMode |= DepthTextureMode.Depth;
 
         filter.sharedMesh = riverMesh;
     }
