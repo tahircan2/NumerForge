@@ -223,6 +223,22 @@ public static class VfxArtBuilder
         var ps = Fall("Rain", add, rate, WeatherFallHeight / speed, 0.04f, c, -speed);
         var r = ps.GetComponent<ParticleSystemRenderer>();
         r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.01f; r.lengthScale = size * 12f;
+
+        // Drops die on a ground plane (WeatherVfx moves it to the zone's terrain height) and a quarter spawn a splash.
+        var plane = new GameObject("GroundPlane").transform;
+        plane.SetParent(ps.transform, false);
+        plane.localPosition = new Vector3(0f, -WeatherFallHeight, 0f);
+        var col = ps.collision;
+        col.enabled = true; col.type = ParticleSystemCollisionType.Planes; col.mode = ParticleSystemCollisionMode.Collision3D;
+        col.SetPlane(0, plane); col.lifetimeLoss = 1f; col.dampen = 1f; col.sendCollisionMessages = false;
+
+        var splash = New(ps.transform, "Splash", alpha);
+        Burst(splash, 2); Life(splash, 0.15f, 0.3f); Speed(splash, 0.6f, 1.4f); Size(splash, 0.05f, 0.1f);
+        Fade(splash, new Color(0.8f, 0.88f, 1f, 0.6f), new Color(0.8f, 0.88f, 1f, 0f)); Gravity(splash, 1.5f);
+        Shape(splash, ParticleSystemShapeType.Cone, 0.02f, 40f);
+        var sub = ps.subEmitters;
+        sub.enabled = true;
+        sub.AddSubEmitter(splash, ParticleSystemSubEmitterType.Collision, ParticleSystemSubEmitterProperties.InheritNothing, 0.25f);
         return ps;
     }
 
