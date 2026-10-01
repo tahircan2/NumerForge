@@ -11,6 +11,7 @@ public class BuildingStageView : MonoBehaviour
     private Building building;
     private int shown = -1;
     private float lastProgress, nextSpark;
+    private int lastHealth = -1;
 
     public void Refresh()
     {
@@ -46,10 +47,20 @@ public class BuildingStageView : MonoBehaviour
         }
 
         var stage = StageOf(building);
-        if ((int)stage == shown) return;
+        bool hit = lastHealth >= 0 && building.currentHealth < lastHealth;
+        lastHealth = building.currentHealth;
+        if ((int)stage == shown)
+        {
+            if (hit) BuildingFeedbackTween.Damage(building.transform.Find("VisualRoot"));
+            return;
+        }
         bool completed = shown >= 0 && shown <= (int)BuildingStage.Construction3 && stage > BuildingStage.Construction3;
         shown = (int)stage;
         WorldDecorator.Instance.ApplyBuildingStage(building, stage);
+        var visual = building.transform.Find("VisualRoot");
+        if (completed) BuildingFeedbackTween.Complete(visual);
+        else if (stage <= BuildingStage.Construction3) BuildingFeedbackTween.ConstructionStep(visual);
+        else if (hit) BuildingFeedbackTween.Damage(visual);
         if (completed) VfxPool.Play("Building_Complete", pos, size / 3f);
         else if (stage <= BuildingStage.Construction3) VfxPool.Play("Construction_Dust", pos, size / 3f);
     }
