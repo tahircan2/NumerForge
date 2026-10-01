@@ -17,7 +17,7 @@ public class PanelTween : MonoBehaviour
         group.alpha = 0f;
         var settings = PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiNormal);
         settings.startDelay = delay;
-        Tween.Custom(this, 0f, 1f, settings, (p, a) => p.group.alpha = a);
+        Tween.Custom(this, new TweenSettings<float>(0f, 1f, settings), (p, a) => p.group.alpha = a);
     }
 
     void OnDisable()

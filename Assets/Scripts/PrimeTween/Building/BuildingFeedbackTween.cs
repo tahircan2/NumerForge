@@ -10,7 +10,7 @@ public static class BuildingFeedbackTween
         if (t == null) return;
         Tween.StopAll(onTarget: t);
         Vector3 rest = t.localScale;
-        Tween.Custom(t, from, 1f, PrimeTweenDefaults.World(duration, ease), (tr, k) =>
+        Tween.Custom(t, new TweenSettings<float>(from, 1f, PrimeTweenDefaults.World(duration, ease)), (tr, k) =>
             tr.localScale = yOnly ? new Vector3(rest.x, rest.y * k, rest.z) : rest * k);
     }
 

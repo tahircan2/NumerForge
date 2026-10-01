@@ -28,13 +28,13 @@ public class ResourceCounterTween : MonoBehaviour
         bool rise = value > target;
         target = value;
         Tween.StopAll(onTarget: this);
-        Tween.Custom(this, shown, value, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiSlow),
+        Tween.Custom(this, new TweenSettings<float>(shown, value, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiSlow)),
             (c, v) => { c.shown = Mathf.RoundToInt(v); c.label.text = c.shown.ToString(); });
         if (rise) Pulse();
     }
 
     public void Pulse() =>
-        Tween.Custom(this, PulseScale, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiNormal),
+        Tween.Custom(this, new TweenSettings<float>(PulseScale, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiNormal)),
             (c, s) => c.transform.localScale = new Vector3(s, s, 1f));
 
     void OnDisable()

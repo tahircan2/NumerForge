@@ -26,7 +26,7 @@ public static class FloatingText
         var cam = Camera.main;
         t0.rotation = cam != null ? cam.transform.rotation : Quaternion.identity;
         Vector3 start = t0.position;
-        Tween.Custom(tmp, 0f, 1f, PrimeTweenDefaults.World(0.9f, Ease.OutQuad), (t, k) =>
+        Tween.Custom(tmp, new TweenSettings<float>(0f, 1f, PrimeTweenDefaults.World(0.9f, Ease.OutQuad)), (t, k) =>
         {
             t.transform.position = start + Vector3.up * (Rise * k);
             float pop = k < 0.2f ? Mathf.Lerp(0.6f, 1.15f, k / 0.2f) : Mathf.Lerp(1.15f, 1f, (k - 0.2f) / 0.8f);

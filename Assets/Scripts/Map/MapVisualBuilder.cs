@@ -843,15 +843,27 @@ public class MapVisualBuilder : MonoBehaviour
                 // model was authored.
                 float pivotToBottom = boundsInit ? natural.min.y : 0f;
 
+                // The model has no collider: measure its deck with throwaway mesh colliders, then drop them.
+                var probes = new List<MeshCollider>();
+                if (boundsInit && bObj.GetComponentInChildren<Collider>() == null)
+                {
+                    foreach (var mf in bObj.GetComponentsInChildren<MeshFilter>())
+                        if (mf.sharedMesh != null) probes.Add(mf.gameObject.AddComponent<MeshCollider>());
+                    Physics.SyncTransforms();
+                }
+
                 // Measure how tall the deck's OWN arch actually rises (touchdown near the ends to
                 // apex at the middle) while the instance is still unscaled and sitting at identity,
                 // instead of guessing a fixed meter value — so BridgeCrossing's unit-height curve
                 // always matches whatever bridge model is actually plugged in here.
-                float naturalArchRise = boundsInit ? MeasureBridgeDeckArchRise(bObj, natural) : 0f;
+                float endDeckY = pivotToBottom;
+                float naturalArchRise = boundsInit ? MeasureBridgeDeckArchRise(bObj, natural, ref endDeckY) : 0f;
+                foreach (var probe in probes) Destroy(probe);
 
                 bObj.transform.localScale = new Vector3(width / naturalWidth, 1.0f, length / naturalLength);
-                bObj.transform.position = midPos - new Vector3(0f, pivotToBottom, 0f);
+                // Deck ends (not the model's feet) sit on the bank height, so units walking bank-baseline + arch stay on the planks.
                 bObj.transform.rotation = bridgeRot;
+                bObj.transform.position = midPos - bridgeRot * new Vector3(0f, endDeckY, 0f);
 
                 var colliders = bObj.GetComponentsInChildren<Collider>();
                 foreach (var c in colliders) c.isTrigger = false;
@@ -860,10 +872,7 @@ public class MapVisualBuilder : MonoBehaviour
                 bc.southPos = southPos;
                 bc.northPos = northPos;
                 bc.halfWidth = (width * 0.5f) + 0.6f;
-                // A small deliberate exaggeration on top of the measured rise so the crossing reads
-                // clearly at RTS camera distance.
-                const float archVisualBoost = 1.15f;
-                bc.maxArchHeight = naturalArchRise * archVisualBoost; // flat deck (no collider) → 0
+                bc.maxArchHeight = naturalArchRise;
                 bc.approachMargin = cs;
             }
             else
@@ -901,7 +910,7 @@ public class MapVisualBuilder : MonoBehaviour
     /// sample on each side (whatever t that turns out to be for this mesh — no assumed fixed margin),
     /// via y(t) = baseline + 4*A*t*(1-t) ⇒ A = (apex - y(t)) / (1 - 4*t*(1-t)).
     /// </summary>
-    private static float MeasureBridgeDeckArchRise(GameObject unscaledInstanceAtIdentity, Bounds naturalBounds)
+    private static float MeasureBridgeDeckArchRise(GameObject unscaledInstanceAtIdentity, Bounds naturalBounds, ref float endDeckY)
     {
         const int sampleCount = 15;
         float zMin = naturalBounds.min.z;
@@ -917,17 +926,14 @@ public class MapVisualBuilder : MonoBehaviour
         {
             float t = (float)i / (sampleCount - 1);
             float z = Mathf.Lerp(zMin, zMax, t);
-            Vector3 origin = new Vector3(unscaledInstanceAtIdentity.transform.position.x, rayStartY, z);
+            Vector3 origin = new Vector3(naturalBounds.center.x, rayStartY, z);
 
             float? ownHitY = null;
             RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, rayDistance);
             foreach (var hit in hits)
             {
-                if (hit.collider.transform.IsChildOf(unscaledInstanceAtIdentity.transform))
-                {
+                if (hit.collider.transform.IsChildOf(unscaledInstanceAtIdentity.transform) && (!ownHitY.HasValue || hit.point.y > ownHitY.Value))
                     ownHitY = hit.point.y;
-                    break;
-                }
             }
             if (!ownHitY.HasValue) continue;
 
@@ -951,7 +957,9 @@ public class MapVisualBuilder : MonoBehaviour
             if (denom > 0.01f) { amplitudeSum += (apexY - highEdgeY) / denom; amplitudeCount++; }
         }
 
-        return amplitudeCount > 0 ? Mathf.Max(0f, amplitudeSum / amplitudeCount) : 0f;
+        float rise = amplitudeCount > 0 ? Mathf.Max(0f, amplitudeSum / amplitudeCount) : 0f;
+        endDeckY = apexY - rise;
+        return rise;
     }
 
     private void BuildEconomyEntities(MapEconomyData economy, int mapW, int mapH, float cs,
