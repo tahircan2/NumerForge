@@ -449,26 +449,21 @@ public class AoEHUDManager : MonoBehaviour
                 ? WeatherManager.Instance.GetWeatherDisplayBadge()
                 : "Weather: Clear (1.0x)";
         }
-        if (networkStatusText != null && RTSNetworkManager.Instance != null)
+        if (networkStatusText != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.offline)
         {
-            if (RTSNetworkManager.Instance.IsHostAuthority)
+            bool host = RTSNetworkManager.Instance.IsHostAuthority;
+            float ping = FusionSession.Instance != null ? FusionSession.Instance.PeerPingMs() : -1f;
+            bool linked = host ? RTSNetworkManager.Instance.isClientConnected : ClientNetworkSync.Instance != null && ClientNetworkSync.Instance.isConnectedToHost;
+            string room = RTSNetworkManager.Instance.roomName;
+            if (!linked || ping < 0f)
             {
-                string clientState = RTSNetworkManager.Instance.isClientConnected ? "🟢 P2 Bağlı" : "⏳ P2 Bekleniyor";
-                networkStatusText.text = $"👑 HOST {RTSNetworkManager.Instance.roomName} | {clientState}";
-                networkStatusText.color = RTSNetworkManager.Instance.isClientConnected ? new Color(0.4f, 1f, 0.5f) : new Color(1f, 0.85f, 0.3f);
+                networkStatusText.text = host ? $"HOST {room} | rakip bekleniyor" : "Bağlantı yok";
+                networkStatusText.color = host ? new Color(1f, 0.85f, 0.3f) : new Color(1f, 0.35f, 0.35f);
             }
             else
             {
-                if (ClientNetworkSync.Instance != null && ClientNetworkSync.Instance.isConnectedToHost)
-                {
-                    networkStatusText.text = $"🟢 {RTSNetworkManager.Instance.roomName} ({ClientNetworkSync.Instance.currentPingMs:F0}ms)";
-                    networkStatusText.color = new Color(0.4f, 1f, 0.5f);
-                }
-                else
-                {
-                    networkStatusText.text = "🔴 Bağlantı Yok";
-                    networkStatusText.color = new Color(1f, 0.35f, 0.35f);
-                }
+                networkStatusText.text = $"{(host ? "HOST " : "")}{room} | {ping:F0} ms";
+                networkStatusText.color = ping < 80f ? new Color(0.4f, 1f, 0.5f) : ping < 160f ? new Color(1f, 0.85f, 0.3f) : new Color(1f, 0.45f, 0.35f);
             }
         }
     }
