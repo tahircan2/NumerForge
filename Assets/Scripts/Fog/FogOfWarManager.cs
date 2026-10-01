@@ -173,6 +173,9 @@ public class FogOfWarManager : MonoBehaviour
         mr.sharedMaterial = fogMaterial;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
+
+        Camera main = Camera.main;
+        if (main != null && main.GetComponent<VolumetricFog>() == null) main.gameObject.AddComponent<VolumetricFog>();
     }
 
     /// <summary>
@@ -246,6 +249,7 @@ public class FogOfWarManager : MonoBehaviour
 
         fog3DTexture.SetPixelData(fog3DPixels, 0);
         fog3DTexture.Apply(false);
+        fogPlaneObj.SetActive(!VolumetricFog.Active); // the volume replaces the flat overlay
 
         float hx = HalfWorldX, hz = HalfWorldZ;
         Shader.SetGlobalVector(FowMapBoundsId, new Vector4(-hx, -hz, hx * 2f, hz * 2f));
