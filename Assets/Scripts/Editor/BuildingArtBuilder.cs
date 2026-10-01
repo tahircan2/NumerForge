@@ -35,6 +35,11 @@ public static class BuildingArtBuilder
         Material atlas = SaveMaterial("M_KayKit_Hexagon_Atlas", atlasTex, Color.white);
         atlas.shader = Shader.Find("Custom/StylizedBuilding");
         atlas.SetTexture("_MaskTex", BuildRegionMask(atlasTex));
+        // The RTS camera sits 8-45 m up and views at a slant, so detail must hold well past 40 m.
+        atlas.SetVector("_Tiling", new Vector4(0.5f, 0.7f, 0.7f, 0.6f));
+        atlas.SetVector("_DetailFade", new Vector4(70f, 80f, 0f, 0f));
+        atlas.SetFloat("_DetailStrength", 0.85f);
+        atlas.SetFloat("_NormalStrength", 0.7f);
         SetDetail(atlas, "_StoneTex", "_StoneNrm", "Bricks076C");
         SetDetail(atlas, "_WoodTex", "_WoodNrm", "WoodSiding012");
         SetDetail(atlas, "_RoofTex", "_RoofNrm", "RoofingTiles012C");
