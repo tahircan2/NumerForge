@@ -44,7 +44,7 @@ public class WorldHealthBar : MonoBehaviour
     private Image valueBadgeBg;
 
     private float lastHealth;
-    private int shownValue = int.MinValue;
+    private int shownValue = int.MinValue, lastUnitValue = int.MinValue;
     private float showTimer = 0f;
     private bool isSelected = false;
 
@@ -200,6 +200,16 @@ public class WorldHealthBar : MonoBehaviour
                     int key = revealed ? targetUnit.unitValue * 4 + (isFriendly ? 1 : 2) : 3;
                     if (key != shownValue)
                     {
+                        // Number Essence feedback: a changed Value pulses the badge and floats the signed difference.
+                        if (shownValue != int.MinValue && revealed && lastUnitValue != int.MinValue && targetUnit.unitValue != lastUnitValue)
+                        {
+                            int d = targetUnit.unitValue - lastUnitValue;
+                            FloatingText.Show(canvasObj.transform.position + Vector3.up * 0.9f, d > 0 ? "+" + d : d.ToString(),
+                                d > 0 ? new Color(0.45f, 0.95f, 0.5f) : new Color(1f, 0.6f, 0.2f), 3.6f);
+                            var pulse = valueText.GetComponent<ResourceCounterTween>() ?? valueText.gameObject.AddComponent<ResourceCounterTween>();
+                            pulse.Pulse();
+                        }
+                        if (revealed) lastUnitValue = targetUnit.unitValue;
                         shownValue = key;
                         if (isFriendly)
                         {
@@ -257,9 +267,13 @@ public class WorldHealthBar : MonoBehaviour
         }
 
         // Detect damage taken
-        if (currentHealth < lastHealth)
+        if (currentHealth != lastHealth)
         {
-            showTimer = 4.0f; // Stay visible for 4 seconds after hit
+            if (currentHealth < lastHealth)
+            {
+                showTimer = 4.0f; // Stay visible for 4 seconds after hit
+                FloatingText.Show(canvasObj.transform.position + Vector3.up * 0.4f, "-" + Mathf.RoundToInt(lastHealth - currentHealth), new Color(1f, 0.3f, 0.25f));
+            }
             lastHealth = currentHealth;
         }
 
