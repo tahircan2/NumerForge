@@ -118,6 +118,7 @@ public class EscMenuUI : MonoBehaviour
         // Full-screen overlay also swallows world clicks for code that checks IsPointerOverGameObject.
         var dim = UiTheme.Rect(canvasObj, "EscMenuPanel", Vector2.zero, Vector2.one);
         panel = dim.gameObject;
+        panel.AddComponent<PanelTween>();
         panel.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.6f);
 
         var box = UiTheme.Panel(panel, "Box", new Vector2(0.38f, 0.22f), new Vector2(0.62f, 0.78f)).gameObject;
@@ -152,6 +153,7 @@ public class EscMenuUI : MonoBehaviour
     {
         var dim = UiTheme.Rect(panel, "Confirm", Vector2.zero, Vector2.one);
         confirm = dim.gameObject;
+        confirm.AddComponent<PanelTween>();
         confirm.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.5f);
         var box = UiTheme.Panel(confirm, "Box", new Vector2(0.36f, 0.40f), new Vector2(0.64f, 0.60f)).gameObject;
         confirmText = UiTheme.Text(box, "Message", new Vector2(0f, 0.45f), Vector2.one, new Vector2(20f, 0f), new Vector2(-20f, -16f),

@@ -25,6 +25,7 @@ public static class SettingsPanel
     {
         var box = UiTheme.Panel(parent, "SettingsPanel", new Vector2(0.27f, 0.05f), new Vector2(0.73f, 0.95f), new Color(0.06f, 0.05f, 0.04f, 1f));
         var root = box.gameObject;
+        root.AddComponent<PanelTween>();
         var refresher = root.AddComponent<Refresher>();
         UiTheme.Text(root, "Title", new Vector2(0f, 0.93f), Vector2.one, new Vector2(20f, 0f), new Vector2(-20f, -10f),
             UiTheme.SizeTitle, UiTheme.GoldText, "Ayarlar", TextAlignmentOptions.Center, true);
