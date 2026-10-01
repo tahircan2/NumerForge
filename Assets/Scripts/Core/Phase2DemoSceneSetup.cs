@@ -215,12 +215,13 @@ public class Phase2DemoSceneSetup : MonoBehaviour
     }
 
     /// <summary>Square icon at the left of a ribbon pill; the pill's text moves right of it.</summary>
-    private static Image PillIcon(TMP_Text text)
+    private static Image PillIcon(TMP_Text text, string icon = null)
     {
         var pill = text.transform.parent.gameObject;
         var img = UiTheme.Rect(pill, "Icon", new Vector2(0.03f, 0.08f), new Vector2(0.22f, 0.92f)).gameObject.AddComponent<Image>();
         img.preserveAspect = true;
         img.raycastTarget = false;
+        if (icon != null) { img.sprite = UiTheme.Icon(icon); img.color = text.color; }
         ((RectTransform)text.transform).offsetMin = new Vector2(40, 2);
         return img;
     }
@@ -258,6 +259,11 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         aoeHud.popText = ResourcePill(top, "PopText", 0.396f, 0.484f, new Color(0.80f, 0.90f, 1f), "Pop: 1/20");
         aoeHud.ageText = ResourcePill(top, "AgeText", 0.487f, 0.614f, UiTheme.GoldText, "Age I");
         aoeHud.weatherText = ResourcePill(top, "WeatherText", 0.617f, 0.744f, new Color(0.75f, 0.92f, 1f), "Clear (1.0x)");
+        PillIcon(aoeHud.foodText, "Res_Food");
+        PillIcon(aoeHud.woodText, "Res_Wood");
+        PillIcon(aoeHud.goldText, "Res_Gold");
+        PillIcon(aoeHud.essenceText, "Res_Essence");
+        PillIcon(aoeHud.popText, "Res_Pop");
         aoeHud.ageIcon = PillIcon(aoeHud.ageText);
         aoeHud.weatherIcon = PillIcon(aoeHud.weatherText);
         aoeHud.networkStatusText = ResourcePill(top, "NetStatusText", 0.747f, 0.879f, UiTheme.Ivory, "HOST");
@@ -324,11 +330,14 @@ public class Phase2DemoSceneSetup : MonoBehaviour
 
         // 4. AI Commander HITL panel
         SetupAiCommanderUI(canvasObj);
+
+        // 5. Toasts + tooltip (last, so they draw above the rest)
+        canvasObj.AddComponent<HudOverlay>().Initialize(canvasObj);
     }
 
     private void SetupAiCommanderUI(GameObject canvasObj)
     {
-        GameObject ai = UiTheme.Panel(canvasObj, "AICommander_Panel", new Vector2(0.73f, 0.30f), new Vector2(0.99f, 0.92f)).gameObject;
+        GameObject ai = UiTheme.Panel(canvasObj, "AICommander_Panel", new Vector2(0.73f, 0.30f), new Vector2(0.99f, 0.88f)).gameObject;
 
         Label(ai, "AI_Title", new Vector2(0.06f, 0.905f), new Vector2(0.94f, 0.975f), 18f, UiTheme.GoldText, "AI Commander",
             heading: true);
@@ -360,6 +369,11 @@ public class Phase2DemoSceneSetup : MonoBehaviour
 
         AiCommanderPanel panel = ai.AddComponent<AiCommanderPanel>();
         panel.Initialize(ai, summaryText, confText, threatText, actionsRT, approveBtn, rejectBtn, null, inputField, askBtn, null);
+
+        // Header tab stays visible while the panel is collapsed; a new plan reopens it.
+        ai.SetActive(false);
+        UiTheme.Button(canvasObj, "AICommander_Tab", new Vector2(0.73f, 0.885f), new Vector2(0.99f, 0.925f), "AI Commander [F5]",
+            UiTheme.Arcane, () => AiCommanderPanel.Instance?.TogglePanel(), UiTheme.SizeBody);
     }
 
     /// <summary>
