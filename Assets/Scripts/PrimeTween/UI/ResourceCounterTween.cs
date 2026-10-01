@@ -30,10 +30,12 @@ public class ResourceCounterTween : MonoBehaviour
         Tween.StopAll(onTarget: this);
         Tween.Custom(this, shown, value, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiSlow),
             (c, v) => { c.shown = Mathf.RoundToInt(v); c.label.text = c.shown.ToString(); });
-        if (rise)
-            Tween.Custom(this, PulseScale, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiNormal),
-                (c, s) => c.transform.localScale = new Vector3(s, s, 1f));
+        if (rise) Pulse();
     }
+
+    public void Pulse() =>
+        Tween.Custom(this, PulseScale, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiNormal),
+            (c, s) => c.transform.localScale = new Vector3(s, s, 1f));
 
     void OnDisable()
     {
