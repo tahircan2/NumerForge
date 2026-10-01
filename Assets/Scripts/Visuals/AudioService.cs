@@ -72,6 +72,9 @@ public class AudioService : MonoBehaviour
     private readonly Dictionary<Unit, (Vector3 pos, float dist)> strides = new Dictionary<Unit, (Vector3, float)>();
     private readonly List<Unit> staleUnits = new List<Unit>();
     private AudioSource river;
+    private readonly AudioSource[] fires = new AudioSource[2];
+    private AudioLowPassFilter pauseFilter;
+    private float quiet = 1f;
     private float nextStepTick;
     private string bedState = "";
     private string bedClip = "";
@@ -121,7 +124,15 @@ public class AudioService : MonoBehaviour
         river.clip = Clip("Ambience/amb_river");
         river.minDistance = 10f;
         river.maxDistance = 60f;
-        foreach (var n in new[] { "amb_nature", "amb_rain", "amb_storm", "amb_heat" })
+        for (int i = 0; i < fires.Length; i++)
+        {
+            fires[i] = Make("amb_fire" + i, ambience, true);
+            fires[i].loop = true;
+            fires[i].clip = Clip("Ambience/amb_fire");
+            fires[i].minDistance = 3f;
+            fires[i].maxDistance = 25f;
+        }
+        foreach (var n in new[] { "amb_nature", "amb_rain", "amb_storm", "amb_heat", "amb_wind", "amb_forest" })
         {
             var s = Make(n, ambience, false);
             s.loop = true;
@@ -195,6 +206,9 @@ public class AudioService : MonoBehaviour
         UpdateMusic(state);
         UpdateAmbience(inGame && !over);
         UpdateRiver(inGame && !over);
+        UpdateFires(inGame && !over);
+        UpdatePauseFilter();
+        quiet = Mathf.MoveTowards(quiet, over ? 0.3f : 1f, Time.unscaledDeltaTime / 1.5f); // result screen: world sound ducks under the stinger
         if (inGame && !over) UpdateSteps();
 
         if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && EventSystem.current != null
@@ -243,6 +257,8 @@ public class AudioService : MonoBehaviour
         var w = WeatherManager.Instance;
         var weather = !inMatch || w == null || w.IsTransitioning ? WeatherType.Clear : w.currentWeather;
         Bed("amb_nature", inMatch ? 0.5f : 0f);
+        Bed("amb_wind", !inMatch ? 0f : weather == WeatherType.Storm ? 0.7f : weather == WeatherType.Rain ? 0.25f : 0.12f);
+        Bed("amb_forest", inMatch && NearMapEdge() ? 0.5f : 0f);
         // Full inside the weather zone (where the view looks), muffled outside it.
         var zone = Shader.GetGlobalVector("_WetZone");
         bool inZone = LookPoint(out var look) && Mathf.Abs(look.x - zone.x) <= zone.z && Mathf.Abs(look.z - zone.y) <= zone.w;
@@ -254,7 +270,7 @@ public class AudioService : MonoBehaviour
     private void Bed(string n, float target)
     {
         if (!amb.TryGetValue(n, out var s) || s.clip == null) return;
-        s.volume = Mathf.MoveTowards(s.volume, target, Time.unscaledDeltaTime / 1.5f);
+        s.volume = Mathf.MoveTowards(s.volume, target * quiet, Time.unscaledDeltaTime / 1.5f);
         if (s.volume > 0f && !s.isPlaying) s.Play();
         else if (s.volume == 0f && s.isPlaying) s.Stop();
     }
@@ -271,6 +287,57 @@ public class AudioService : MonoBehaviour
         return true;
     }
 
+    // The forest belt rings the map edge, so birds play when the view is within EdgeBand of the camera bounds.
+    private static bool NearMapEdge()
+    {
+        var cam = RTSCameraController.Instance;
+        if (cam == null || !LookPoint(out var p)) return false;
+        const float EdgeBand = 14f;
+        return p.x - cam.minBounds.x < EdgeBand || cam.maxBounds.x - p.x < EdgeBand
+            || p.z - cam.minBounds.y < EdgeBand || cam.maxBounds.y - p.z < EdgeBand;
+    }
+
+    // Fire loops sit on the two lit torches nearest the view; TorchLight only lights while its flame is drawn (fog-gated).
+    private void UpdateFires(bool inMatch)
+    {
+        Vector3 lp = default;
+        bool look = inMatch && LookPoint(out lp);
+        TorchLight a = null, b = null;
+        float da = StepRadius * StepRadius, db = da;
+        if (look)
+        {
+            foreach (var t in TorchLight.Lit)
+            {
+                float d = (t.transform.position - lp).sqrMagnitude;
+                if (d < da) { b = a; db = da; a = t; da = d; }
+                else if (d < db) { b = t; db = d; }
+            }
+        }
+        for (int i = 0; i < fires.Length; i++)
+        {
+            var t = i == 0 ? a : b;
+            var s = fires[i];
+            if (t != null) s.transform.position = t.transform.position;
+            s.volume = Mathf.MoveTowards(s.volume, t != null ? 0.4f * quiet : 0f, Time.unscaledDeltaTime / 1f);
+            if (s.volume > 0f && !s.isPlaying) s.Play();
+            else if (s.volume == 0f && s.isPlaying) s.Stop();
+        }
+    }
+
+    // ESC menu muffles the world (the mixer's exposed volumes belong to the settings screen, so this is a listener filter).
+    private void UpdatePauseFilter()
+    {
+        if (pauseFilter == null)
+        {
+            var l = FindAnyObjectByType<AudioListener>();
+            if (l == null) return;
+            pauseFilter = l.GetComponent<AudioLowPassFilter>() ?? l.gameObject.AddComponent<AudioLowPassFilter>();
+        }
+        float target = EscMenuUI.IsOpen ? 700f : 22000f;
+        pauseFilter.cutoffFrequency = Mathf.MoveTowards(pauseFilter.cutoffFrequency, target, Time.unscaledDeltaTime * 60000f);
+        pauseFilter.enabled = pauseFilter.cutoffFrequency < 21999f;
+    }
+
     // One looping source parked on the river point nearest the view; no river on the map means silence.
     private void UpdateRiver(bool inMatch)
     {
@@ -279,7 +346,7 @@ public class AudioService : MonoBehaviour
         bool on = inMatch && river.clip != null && LookPoint(out look)
             && MapVisualBuilder.TryGetRiverCenterlineWorldZ(look.x, out z);
         if (on) river.transform.position = new Vector3(look.x, 0f, z);
-        river.volume = Mathf.MoveTowards(river.volume, on ? 0.5f : 0f, Time.unscaledDeltaTime / 1.5f);
+        river.volume = Mathf.MoveTowards(river.volume, on ? 0.5f * quiet : 0f, Time.unscaledDeltaTime / 1.5f);
         if (river.volume > 0f && !river.isPlaying) river.Play();
         else if (river.volume == 0f && river.isPlaying) river.Stop();
     }
@@ -307,7 +374,7 @@ public class AudioService : MonoBehaviour
                 d = 0f;
                 string surface = BridgeCrossing.TryGetBridgeSurfaceY(pos, out _) ? "wood"
                     : w != null && w.IsInWeatherZone(pos) ? (wet ? "mud" : "dirt") : "grass";
-                PlayStep($"SFX/step_{surface}{Random.Range(1, 4)}", pos);
+                PlayStep($"SFX/step_{(u.unitType == UnitType.Cavalry ? "hoof" : surface)}{Random.Range(1, 4)}", pos);
             }
             strides[u] = (pos, near ? d : 0f);
         }
