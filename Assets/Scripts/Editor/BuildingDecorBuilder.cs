@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -54,6 +55,102 @@ public static class BuildingDecorBuilder
             I("R/AnimatedChest", 0.8f, 2.7f, 0.7f, -90f), I("R/Book", 0.3f, -2.6f, 0.6f), I("R/Scroll", 0.8f, -2.7f, -0.7f),
             I("PT/Trees/PT_Fruit_Tree_01_green", 3.0f, -3.0f, 2.2f), I("K/bucket_water", 0.5f, 2.6f, -1.2f));
         AssetDatabase.SaveAssets();
+    }
+
+    // R7-04: torch pairs and chimney smoke, added to the decor prefabs. Pack textures on Built-in particle shaders
+    // (the Particle Pack's own materials are URP-only and render pink here).
+    private const string Fx = "Assets/UnityTechnologies/ParticlePack/EffectExamples/";
+    private static readonly string[] Torched = { "TownCenter", "Barracks", "ArcheryRange", "Observatory", "Academy" };
+    private static readonly string[] Chimneys = { "TownCenter", "Barracks", "SiegeWorkshop" };
+
+    [MenuItem("Tools/CSE377/Art/Build R7-04 Settlement Life")]
+    public static void BuildLife()
+    {
+        Build();
+        var flame = ParticleMat("M_R7_Flame", "Legacy Shaders/Particles/Additive", Fx + "Fire & Explosion Effects/Textures/TinyFlame.tif");
+        var smoke = ParticleMat("M_R7_Smoke", "Legacy Shaders/Particles/Alpha Blended", Fx + "Smoke & Steam Effects/Textures/SmokePuff.png");
+        foreach (var type in Torched.Union(Chimneys))
+        {
+            string path = $"Assets/Art/Resources/Props/PF_DECOR_{type}.prefab";
+            var root = PrefabUtility.LoadPrefabContents(path);
+            if (Torched.Contains(type)) { Torch(root.transform, flame, 2.3f, 2.3f); Torch(root.transform, flame, -2.3f, 2.3f); }
+            if (Chimneys.Contains(type)) Chimney(root.transform, smoke, type);
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+        AssetDatabase.SaveAssets();
+    }
+
+    private static Material ParticleMat(string name, string shader, string texPath)
+    {
+        string path = "Assets/Art/Materials/" + name + ".mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null) AssetDatabase.CreateAsset(m = new Material(Shader.Find(shader)), path);
+        m.shader = Shader.Find(shader);
+        m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+        m.enableInstancing = true;
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    private static ParticleSystem Particles(Transform parent, string name, Material m, Vector3 pos)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = pos;
+        go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+        var ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main;
+        main.loop = true; main.playOnAwake = true; main.maxParticles = 40; main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+        var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 6f; shape.radius = 0.04f;
+        var r = go.GetComponent<ParticleSystemRenderer>();
+        r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+        return ps;
+    }
+
+    private static void Torch(Transform root, Material flame, float x, float z)
+    {
+        var torch = new GameObject("Torch").transform;
+        torch.SetParent(root, false); torch.localPosition = new Vector3(x, 0f, z);
+        var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        Object.DestroyImmediate(pole.GetComponent<Collider>());
+        pole.transform.SetParent(torch, false); pole.transform.localScale = new Vector3(0.08f, 0.45f, 0.08f); pole.transform.localPosition = Vector3.up * 0.45f;
+        pole.GetComponent<Renderer>().sharedMaterial = Mat("M_KayKit_Hexagon_Atlas");
+
+        var ps = Particles(torch, "Flame", flame, Vector3.up * 0.95f);
+        var main = ps.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.6f); main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.5f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.25f, 0.4f); main.startColor = new Color(1f, 0.75f, 0.4f, 1f);
+        var em = ps.emission; em.rateOverTime = 12f;
+        var size = ps.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.2f));
+
+        var lightGo = new GameObject("Light");
+        lightGo.transform.SetParent(torch, false); lightGo.transform.localPosition = Vector3.up * 1.2f;
+        var l = lightGo.AddComponent<Light>();
+        l.type = LightType.Point; l.range = 5f; l.color = new Color(1f, 0.62f, 0.28f); l.shadows = LightShadows.None;
+        var so = new SerializedObject(lightGo.AddComponent<TorchLight>());
+        so.FindProperty("flame").objectReferenceValue = ps.GetComponent<Renderer>();
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static void Chimney(Transform root, Material smoke, string type)
+    {
+        var b = BoundsOf(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/Resources/Buildings/PF_BLD_{type}_Blue.prefab"));
+        var ps = Particles(root, "ChimneySmoke", smoke, new Vector3(b.extents.x * 0.35f, b.size.y * 0.95f, -b.extents.z * 0.2f));
+        var main = ps.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(3f, 4.5f); main.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 0.7f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.35f, 0.6f); main.startColor = new Color(0.8f, 0.8f, 0.8f, 0.35f);
+        var em = ps.emission; em.rateOverTime = 3f;
+        var size = ps.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.5f, 1f, 2.2f));
+        var col = ps.colorOverLifetime; col.enabled = true;
+        var g = new Gradient();
+        g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0f, 1f) });
+        col.color = g;
+        var vel = ps.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
+        vel.x = new ParticleSystem.MinMaxCurve(0.3f); vel.y = new ParticleSystem.MinMaxCurve(0f); vel.z = new ParticleSystem.MinMaxCurve(0f);
     }
 
     private static GameObject Load(string key, out Material forced)
