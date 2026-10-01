@@ -33,6 +33,8 @@ public static class BuildingArtBuilder
 
         var atlasTex = AssetDatabase.LoadAssetAtPath<Texture2D>(Src + "hexagons_medieval.png");
         Material atlas = SaveMaterial("M_KayKit_Hexagon_Atlas", atlasTex, Color.white);
+        atlas.shader = Shader.Find("Custom/StylizedBuilding");
+        atlas.SetTexture("_MaskTex", BuildRegionMask(atlasTex));
         Material flagMat = SaveMaterial("M_KayKit_Flag", atlasTex, Color.white);
         flagMat.shader = Shader.Find("Custom/FlagWave");
 
@@ -82,6 +84,37 @@ public static class BuildingArtBuilder
 
         AssetDatabase.SaveAssets();
         Debug.Log("[BuildingArtBuilder] V1 building prefabs built.");
+    }
+
+    /// <summary>Classifies each atlas colour by hue/saturation/value into R stone, G wood, B roof (saturated team/terracotta); the rest stays 0.</summary>
+    private static Texture2D BuildRegionMask(Texture2D atlas)
+    {
+        var src = new Texture2D(2, 2);
+        src.LoadImage(File.ReadAllBytes(AssetDatabase.GetAssetPath(atlas)));
+        var px = src.GetPixels32();
+        var mask = new Color32[px.Length];
+        for (int i = 0; i < px.Length; i++)
+        {
+            Color.RGBToHSV(px[i], out float h, out float sat, out float v);
+            h *= 360f;
+            if (v < 0.12f || v > 0.95f && sat < 0.1f) continue;
+            if (sat < 0.22f) mask[i] = new Color32(255, 0, 0, 0);
+            else if (h >= 15f && h <= 50f && sat < 0.7f && v < 0.75f) mask[i] = new Color32(0, 255, 0, 0);
+            else if (sat >= 0.5f) mask[i] = new Color32(0, 0, 255, 0);
+        }
+        var maskTex = new Texture2D(src.width, src.height, TextureFormat.RGBA32, false);
+        maskTex.SetPixels32(mask);
+        string path = MatDir + "hexagons_medieval_mask.png";
+        File.WriteAllBytes(path, maskTex.EncodeToPNG());
+        Object.DestroyImmediate(src);
+        Object.DestroyImmediate(maskTex);
+        AssetDatabase.ImportAsset(path);
+        var imp = (TextureImporter)AssetImporter.GetAtPath(path);
+        imp.sRGBTexture = false;
+        imp.mipmapEnabled = false;
+        imp.filterMode = FilterMode.Point;
+        imp.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
     // KayKit fences are hex-edge pieces: the mesh sits 1 unit along +X from its pivot. Place by the fence's centre.
