@@ -27,7 +27,10 @@ public class WeatherVfx : MonoBehaviour
     private WeatherType shown = WeatherType.Clear;
     private MapRuntimeContext placedFor;
     private Vector3 zoneCenter, zoneSize;
-    private float nextStrike, flash, baseAmbient;
+    private float nextStrike, flash, stormFog;
+    private Light flashLight;
+    private const float SoundMetresPerSecond = 120f, MaxThunderDelay = 3f, FlashIntensity = 8f;
+    private static readonly int StormFogId = Shader.PropertyToID("_StormFog");
 
     // Local sky: a box PostProcessVolume (grade) + a directional-light cookie (cloud shadows) over the zone, both fading
     // with `sky`. The volume trigger is the ground point the camera looks at, not the camera body.
@@ -56,6 +59,13 @@ public class WeatherVfx : MonoBehaviour
         Make(WeatherType.Storm, "Weather_Storm");
         Make(WeatherType.Heatwave, "Weather_Heat");
         MakeSky();
+        flashLight = new GameObject("LightningFlash").AddComponent<Light>();
+        flashLight.transform.SetParent(transform, false);
+        flashLight.type = LightType.Point;
+        flashLight.range = 45f;
+        flashLight.color = new Color(0.8f, 0.88f, 1f);
+        flashLight.shadows = LightShadows.None;
+        flashLight.enabled = false;
     }
 
     private void MakeSky()
@@ -161,6 +171,9 @@ public class WeatherVfx : MonoBehaviour
         wetness = Mathf.MoveTowards(wetness, wet ? 1f : 0f, Time.deltaTime / WetFadeSeconds);
         Shader.SetGlobalFloat(WetnessId, wetness);
 
+        stormFog = Mathf.MoveTowards(stormFog, want == WeatherType.Storm ? 1f : 0f, Time.deltaTime / WetFadeSeconds);
+        Shader.SetGlobalFloat(StormFogId, stormFog);
+
         UpdateSky(want);
         if (shown == WeatherType.Storm && Time.time >= nextStrike) Strike();
         Flash();
@@ -215,22 +228,32 @@ public class WeatherVfx : MonoBehaviour
             Random.Range(zoneCenter.z - zoneSize.z * 0.5f, zoneCenter.z + zoneSize.z * 0.5f));
         p.y = MapVisualBuilder.GetTerrainHeightAtWorld(p);
         VfxPool.Play("Lightning", p);
-        if (flash <= 0f) baseAmbient = RenderSettings.ambientIntensity;
+        flashLight.transform.position = p + Vector3.up * 8f;
         flash = 1f;
+        var cam = Camera.main;
+        float delay = cam != null ? Mathf.Min(Vector3.Distance(cam.transform.position, p) / SoundMetresPerSecond, MaxThunderDelay) : 0f;
+        StartCoroutine(Thunder(p, delay));
     }
 
-    // Brief ambient pulse with each strike; restored exactly to the level it started from.
+    private System.Collections.IEnumerator Thunder(Vector3 at, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        AudioService.OnVfx("Thunder", at);
+    }
+
+    // Local point-light pulse at the strike; nothing global to restore.
     private void Flash()
     {
-        if (flash <= 0f) return;
-        flash -= Time.deltaTime * 4f;
-        RenderSettings.ambientIntensity = flash > 0f ? baseAmbient + flash * 1.2f : baseAmbient;
+        if (flashLight == null) return;
+        flash = Mathf.Max(0f, flash - Time.deltaTime * 4f);
+        flashLight.enabled = flash > 0f;
+        flashLight.intensity = flash * FlashIntensity;
     }
 
     private void OnDisable()
     {
         Shader.SetGlobalFloat(WetnessId, 0f);
         if (sun != null) sun.cookie = null;
-        if (flash > 0f) RenderSettings.ambientIntensity = baseAmbient;
+        Shader.SetGlobalFloat(StormFogId, 0f);
     }
 }

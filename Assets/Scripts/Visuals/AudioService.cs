@@ -49,7 +49,7 @@ public class AudioService : MonoBehaviour
         ["Op_Power"] = (new[] { "op_big" }, 1f, 0.05f),
         ["Op_Derivative"] = (new[] { "op_big" }, 0.9f, -0.1f),
         ["Op_Measure"] = (new[] { "op_measure" }, 0.8f, 0.05f),
-        ["Lightning"] = (new[] { "thunder" }, 1f, 0f),
+        ["Thunder"] = (new[] { "thunder" }, 1f, 0f), // played by WeatherVfx after the light-to-sound delay
         ["Ping_Move"] = (new[] { "ping" }, 0.8f, 0.03f),
         ["Ping_Attack"] = (new[] { "ping" }, 0.9f, -0.1f),
         ["Ping_Gather"] = (new[] { "ping" }, 0.8f, 0.1f),
