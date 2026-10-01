@@ -23,7 +23,8 @@ public class ArtImportRules : AssetPostprocessor
         // Prefabs use the shared M_* materials in Assets/Art/Materials; per-model material copies break batching.
         m.materialImportMode = ModelImporterMaterialImportMode.None;
         // Multi-material packs: slots are mapped by imported material name (NatureArtBuilder); Crops keep their flat colours.
-        if (assetPath.Contains("/Quaternius_NatureMegaKit/") || assetPath.Contains("/Quaternius_Crops/"))
+        if (assetPath.Contains("/Quaternius_NatureMegaKit/") || assetPath.Contains("/Quaternius_Crops/")
+            || assetPath.Contains("/Quaternius_RPGPack/") || assetPath.Contains("/Quaternius_FarmBuildings/"))
             m.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
         bool rigged = assetPath.Contains("/Characters/") || assetPath.Contains("/Animations/");
         m.animationType = rigged ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;

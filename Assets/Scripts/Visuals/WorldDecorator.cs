@@ -679,6 +679,13 @@ public class WorldDecorator : MonoBehaviour
             fx.transform.localScale = Vector3.one * (footprint / 3f / visual.transform.lossyScale.x);
         }
 
+        if (stage > BuildingStage.Construction3 && Resources.Load<GameObject>($"Props/PF_DECOR_{building.buildingType}") is GameObject decor)
+        {
+            GameObject cluster = Instantiate(decor, visual.transform);
+            cluster.transform.SetPositionAndRotation(building.transform.position, building.transform.rotation);
+            cluster.transform.localScale = Vector3.one / visual.transform.lossyScale.x;
+        }
+
         // Finished models carry baked team colours; a site's neutral scaffolding gets a team flag. Under VisualRoot so
         // a restage removes it.
         if (stage <= BuildingStage.Construction3)
