@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering.PostProcessing;
 
 /// <summary>
 /// Rain, storm (+ lightning) and heat haze over the contested center zone (asset plan §40 V8). Visual only: reads the
@@ -28,11 +29,106 @@ public class WeatherVfx : MonoBehaviour
     private Vector3 zoneCenter, zoneSize;
     private float nextStrike, flash, baseAmbient;
 
+    // Local sky: a box PostProcessVolume (grade) + a directional-light cookie (cloud shadows) over the zone, both fading
+    // with `sky`. The volume trigger is the ground point the camera looks at, not the camera body.
+    private const float SkyFadeSeconds = 3f, SkyBlendMetres = 12f, CookieRes = 32, CloudDarkness = 0.55f;
+    private struct Grade { public float exposure, saturation, cloud; public Color filter; }
+    private static readonly Grade[] Grades =
+    {
+        default,
+        new Grade { exposure = -0.4f, saturation = -25f, cloud = 0.6f, filter = new Color(0.85f, 0.9f, 1f) },
+        new Grade { exposure = -0.9f, saturation = -40f, cloud = 1f, filter = new Color(0.75f, 0.8f, 0.95f) },
+        new Grade { exposure = 0.3f, saturation = 15f, cloud = 0f, filter = new Color(1f, 0.92f, 0.78f) },
+    };
+    private PostProcessVolume skyVolume;
+    private ColorGrading skyGrade;
+    private BoxCollider skyBox;
+    private Transform skyTrigger;
+    private Light sun;
+    private Texture2D cookie;
+    private float[] cloudNoise;
+    private float sky, zoneGround;
+    private WeatherType skyType = WeatherType.Rain;
+
     private void Start()
     {
         Make(WeatherType.Rain, "Weather_Rain");
         Make(WeatherType.Storm, "Weather_Storm");
         Make(WeatherType.Heatwave, "Weather_Heat");
+        MakeSky();
+    }
+
+    private void MakeSky()
+    {
+        skyGrade = ScriptableObject.CreateInstance<ColorGrading>();
+        skyGrade.enabled.Override(true);
+        skyGrade.postExposure.Override(0f);
+        skyGrade.saturation.Override(0f);
+        skyGrade.colorFilter.Override(Color.white);
+        var profile = ScriptableObject.CreateInstance<PostProcessProfile>();
+        profile.settings.Add(skyGrade);
+        var go = new GameObject("WeatherSkyVolume");
+        go.transform.SetParent(transform, false);
+        skyBox = go.AddComponent<BoxCollider>();
+        skyBox.isTrigger = true;
+        skyVolume = go.AddComponent<PostProcessVolume>();
+        skyVolume.sharedProfile = profile;
+        skyVolume.priority = 10f;
+        skyVolume.weight = 0f;
+
+        skyTrigger = new GameObject("WeatherSkyTrigger").transform;
+        skyTrigger.SetParent(transform, false);
+        var layer = Camera.main != null ? Camera.main.GetComponent<PostProcessLayer>() : null;
+        if (layer != null) layer.volumeTrigger = skyTrigger;
+
+        sun = RenderSettings.sun;
+        cloudNoise = new float[(int)(CookieRes * CookieRes)];
+        for (int y = 0; y < CookieRes; y++)
+            for (int x = 0; x < CookieRes; x++)
+                cloudNoise[y * (int)CookieRes + x] = Mathf.PerlinNoise(x * 0.17f + 7.3f, y * 0.17f + 2.1f);
+        cookie = new Texture2D((int)CookieRes, (int)CookieRes, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+    }
+
+    private void UpdateSky(WeatherType want)
+    {
+        if (skyVolume == null) return;
+        if (want != WeatherType.Clear) skyType = want;
+        sky = Mathf.MoveTowards(sky, want == WeatherType.Clear ? 0f : 1f, Time.deltaTime / SkyFadeSeconds);
+        var g = Grades[(int)skyType];
+        skyVolume.weight = sky;
+        skyVolume.enabled = sky > 0f;
+        skyGrade.postExposure.value = g.exposure;
+        skyGrade.saturation.value = g.saturation;
+        skyGrade.colorFilter.value = g.filter;
+
+        var cam = Camera.main;
+        if (cam != null && skyTrigger != null)
+        {
+            var ground = new Plane(Vector3.up, -zoneGround);
+            var ray = new Ray(cam.transform.position, cam.transform.forward);
+            skyTrigger.position = ground.Raycast(ray, out float t) ? ray.GetPoint(t) : cam.transform.position;
+        }
+        ApplyCookie(g.cloud * sky);
+    }
+
+    // Cloud shadow blobs fade to white (no shadow) at the cookie edge, so the Clamp border never shows.
+    private void ApplyCookie(float strength)
+    {
+        if (sun == null) return;
+        if (strength <= 0f) { sun.cookie = null; return; }
+        int n = (int)CookieRes;
+        var px = new Color32[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float edge = Mathf.Clamp01(Mathf.Min(Mathf.Min(x, n - 1 - x), Mathf.Min(y, n - 1 - y)) / (n * 0.25f));
+                float cloud = Mathf.SmoothStep(0.35f, 0.75f, cloudNoise[y * n + x]) * strength * edge;
+                byte v = (byte)(255f * (1f - cloud * (1f - CloudDarkness)));
+                px[y * n + x] = new Color32(v, v, v, v);
+            }
+        cookie.SetPixels32(px);
+        cookie.Apply(false);
+        sun.cookie = cookie;
     }
 
     private void Make(WeatherType type, string prefabName)
@@ -65,6 +161,7 @@ public class WeatherVfx : MonoBehaviour
         wetness = Mathf.MoveTowards(wetness, wet ? 1f : 0f, Time.deltaTime / WetFadeSeconds);
         Shader.SetGlobalFloat(WetnessId, wetness);
 
+        UpdateSky(want);
         if (shown == WeatherType.Storm && Time.time >= nextStrike) Strike();
         Flash();
     }
@@ -82,6 +179,18 @@ public class WeatherVfx : MonoBehaviour
         zoneSize = new Vector3(hi.x - lo.x + cell, 0f, hi.z - lo.z + cell);
         Shader.SetGlobalVector(WetZoneId, new Vector4(zoneCenter.x, zoneCenter.z, zoneSize.x * 0.5f, zoneSize.z * 0.5f));
         float ground = MapVisualBuilder.GetTerrainHeightAtWorld(zoneCenter);
+        zoneGround = ground;
+        if (skyBox != null)
+        {
+            skyBox.transform.position = zoneCenter + Vector3.up * ground;
+            skyBox.size = new Vector3(zoneSize.x, 400f, zoneSize.z);
+            skyVolume.blendDistance = SkyBlendMetres;
+        }
+        if (sun != null)
+        {
+            sun.transform.position = zoneCenter + Vector3.up * ground;
+            sun.cookieSize = Mathf.Max(zoneSize.x, zoneSize.z) * 1.6f;
+        }
         float rateScale = Mathf.Clamp(zoneSize.x * zoneSize.z / ReferenceArea, 0.1f, MaxRateScale);
 
         for (int i = 1; i < loops.Length; i++)
@@ -119,6 +228,7 @@ public class WeatherVfx : MonoBehaviour
     private void OnDisable()
     {
         Shader.SetGlobalFloat(WetnessId, 0f);
+        if (sun != null) sun.cookie = null;
         if (flash > 0f) RenderSettings.ambientIntensity = baseAmbient;
     }
 }
