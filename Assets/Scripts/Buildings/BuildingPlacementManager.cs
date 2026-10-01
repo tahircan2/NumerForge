@@ -94,6 +94,7 @@ public class BuildingPlacementManager : MonoBehaviour
         foreach (var col in ghostObj.GetComponentsInChildren<Collider>()) Destroy(col);
         ghostRenderers = ghostObj.GetComponentsInChildren<Renderer>();
         SetGhostTint(true);
+        BuildingFeedbackTween.Preview(ghostObj.transform);
 
         if (AoEHUDManager.Instance != null)
         {
@@ -146,7 +147,7 @@ public class BuildingPlacementManager : MonoBehaviour
             ghostObj.transform.position = snappedPos;
 
             bool isValid = CheckPlacementValidity(snappedPos);
-            if (isValid != ghostTintValid) SetGhostTint(isValid);
+            if (isValid != ghostTintValid) { SetGhostTint(isValid); if (!isValid) BuildingFeedbackTween.PreviewInvalid(ghostObj.transform); }
 
             // Place on left click
             if (Mouse.current.leftButton.wasPressedThisFrame)
