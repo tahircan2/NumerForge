@@ -212,8 +212,7 @@ public class MapVisualBuilder : MonoBehaviour
             BuildChunkMesh(terrainGroup.transform, chunkRects[i], i, w, h, cs, terrainMat, context.Topology);
         }
 
-        // 1.1 Build 3D Perimeter Cliffs (Issue 2: Downward depth along -Y axis down to Y = -3.5f)
-        BuildMapPerimeterCliffs(terrainGroup.transform, w, h, cs, cliffMat, context.Topology);
+        BuildMountainRing(terrainGroup.transform, w, h, cs, cliffMat, context.Topology, context.TerrainSeed);
 
         // 2. Build River Mesh (with animated flowing water)
         BuildRiverMesh(context.Topology, w, h, cs, waterMat);
@@ -561,152 +560,102 @@ public class MapVisualBuilder : MonoBehaviour
         meshCol.sharedMesh = mesh;
     }
 
-    private void BuildMapPerimeterCliffs(Transform parent, int mapW, int mapH, float cs, Material cliffMat, MapTopologyData topology)
+    /// <summary>
+    /// Visual-only mountain ring around the playable rectangle (R3-02). No collider; grid, pathing and
+    /// fog never see it. The inner loop reuses the terrain's own edge heights, so there is no seam.
+    /// </summary>
+    private void BuildMountainRing(Transform parent, int mapW, int mapH, float cs, Material mat, MapTopologyData topology, uint seed)
     {
-        var cliffObj = new GameObject("MapPerimeterCliffs");
-        cliffObj.transform.SetParent(parent, false);
+        const int arcSteps = 8;
+        const float radialStep = 4f;
+        int longest = Mathf.Max(mapW, mapH);
+        float ringWidth = longest <= 120 ? 80f : longest <= 180 ? 110f : 140f;
+        int layers = Mathf.CeilToInt(ringWidth / radialStep);
 
-        var filter = cliffObj.AddComponent<MeshFilter>();
-        var renderer = cliffObj.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial = cliffMat;
+        // Base loop around the playable edge, counter-clockwise: tile on the edge + outward normal.
+        // Corners are arcs so the ring has the same detail there as along the sides.
+        var loop = new List<(int gx, int gy, Vector2 n)>();
+        void Arc(int gx, int gy, float fromDeg, float toDeg)
+        {
+            for (int i = 0; i <= arcSteps; i++)
+            {
+                float a = Mathf.Lerp(fromDeg, toDeg, i / (float)arcSteps) * Mathf.Deg2Rad;
+                loop.Add((gx, gy, new Vector2(Mathf.Cos(a), Mathf.Sin(a))));
+            }
+        }
+        for (int x = 1; x < mapW; x++) loop.Add((x, 0, Vector2.down));
+        Arc(mapW, 0, -90f, 0f);
+        for (int y = 1; y < mapH; y++) loop.Add((mapW, y, Vector2.right));
+        Arc(mapW, mapH, 0f, 90f);
+        for (int x = mapW - 1; x >= 1; x--) loop.Add((x, mapH, Vector2.up));
+        Arc(0, mapH, 90f, 180f);
+        for (int y = mapH - 1; y >= 1; y--) loop.Add((0, y, Vector2.left));
+        Arc(0, 0, 180f, 270f);
 
         Vector3 origin = CoordinateUtility.GetWorldOrigin(mapW, mapH, cs);
-        float minX = origin.x;
-        float maxX = origin.x + mapW * cs;
-        float minZ = origin.z;
-        float maxZ = origin.z + mapH * cs;
-        float cliffBottomY = -3.5f;
+        float so = (seed % 1000u) * 0.37f;
+        int p = loop.Count;
 
-        List<Vector3> verts = new List<Vector3>();
-        List<Vector3> norms = new List<Vector3>();
-        List<Vector2> uvs = new List<Vector2>();
-        List<int> tris = new List<int>();
-
-        float uvScale = 0.25f;
-
-        // 1. South Wall (z = minZ, facing -Z)
-        for (int x = 0; x < mapW; x++)
+        var verts = new Vector3[p * (layers + 1)];
+        var uvs = new Vector2[verts.Length];
+        for (int k = 0; k < p; k++)
         {
-            float x0 = minX + x * cs;
-            float x1 = minX + (x + 1) * cs;
-            float y0 = GetTerrainVertexHeight(x, 0, topology, mapW, mapH);
-            float y1 = GetTerrainVertexHeight(x + 1, 0, topology, mapW, mapH);
+            var (gx, gy, n) = loop[k];
+            float edgeH = GetTerrainVertexHeight(gx, gy, topology, mapW, mapH);
+            float bx = origin.x + gx * cs, bz = origin.z + gy * cs;
 
-            int b = verts.Count;
-            verts.Add(new Vector3(x0, y0, minZ));           // 0: top-left
-            verts.Add(new Vector3(x1, y1, minZ));           // 1: top-right
-            verts.Add(new Vector3(x0, cliffBottomY, minZ)); // 2: bottom-left
-            verts.Add(new Vector3(x1, cliffBottomY, minZ)); // 3: bottom-right
+            // River exit: pull the ring down to a pass where the channel meets the border.
+            float gorge = 1f;
+            if (topology?.river?.centerline != null && topology.river.centerline.Count > 0)
+            {
+                float riverZ = origin.z + topology.river.GetCenterlineTileYSmooth(gx) * cs;
+                gorge = Mathf.Lerp(0.1f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Abs(bz - riverZ) / 16f));
+            }
 
-            for (int k = 0; k < 4; k++) norms.Add(Vector3.back);
-            uvs.Add(new Vector2(x0 * uvScale, y0 * uvScale));
-            uvs.Add(new Vector2(x1 * uvScale, y1 * uvScale));
-            uvs.Add(new Vector2(x0 * uvScale, cliffBottomY * uvScale));
-            uvs.Add(new Vector2(x1 * uvScale, cliffBottomY * uvScale));
-
-            tris.Add(b + 0); tris.Add(b + 1); tris.Add(b + 3);
-            tris.Add(b + 0); tris.Add(b + 3); tris.Add(b + 2);
+            for (int i = 0; i <= layers; i++)
+            {
+                float d = i * radialStep;
+                float px = bx + n.x * d, pz = bz + n.y * d;
+                float t = Mathf.Clamp01(d / ringWidth / 0.8f);
+                float ridged = 1f - Mathf.Abs(Mathf.PerlinNoise(px * 0.03f + so, pz * 0.03f + so) * 2f - 1f);
+                float fine = 1f - Mathf.Abs(Mathf.PerlinNoise(px * 0.09f + so * 2f, pz * 0.09f + so * 2f) * 2f - 1f);
+                float peak = Mathf.Lerp(25f, 45f, Mathf.PerlinNoise(px * 0.01f + so * 3f, pz * 0.01f + so * 3f));
+                float rise = peak * Mathf.SmoothStep(0f, 1f, t) * (0.35f + 0.65f * (0.7f * ridged + 0.3f * fine));
+                rise *= gorge;
+                int idx = i * p + k;
+                verts[idx] = new Vector3(px, edgeH + rise, pz);
+                uvs[idx] = new Vector2(px * 0.25f, pz * 0.25f);
+            }
         }
 
-        // 2. North Wall (z = maxZ, facing +Z)
-        for (int x = 0; x < mapW; x++)
+        var tris = new int[p * layers * 6];
+        int ti = 0;
+        for (int i = 0; i < layers; i++)
         {
-            float x0 = minX + x * cs;
-            float x1 = minX + (x + 1) * cs;
-            float y0 = GetTerrainVertexHeight(x, mapH, topology, mapW, mapH);
-            float y1 = GetTerrainVertexHeight(x + 1, mapH, topology, mapW, mapH);
-
-            int b = verts.Count;
-            verts.Add(new Vector3(x0, y0, maxZ));           // 0: top-left
-            verts.Add(new Vector3(x1, y1, maxZ));           // 1: top-right
-            verts.Add(new Vector3(x0, cliffBottomY, maxZ)); // 2: bottom-left
-            verts.Add(new Vector3(x1, cliffBottomY, maxZ)); // 3: bottom-right
-
-            for (int k = 0; k < 4; k++) norms.Add(Vector3.forward);
-            uvs.Add(new Vector2(x0 * uvScale, y0 * uvScale));
-            uvs.Add(new Vector2(x1 * uvScale, y1 * uvScale));
-            uvs.Add(new Vector2(x0 * uvScale, cliffBottomY * uvScale));
-            uvs.Add(new Vector2(x1 * uvScale, cliffBottomY * uvScale));
-
-            tris.Add(b + 1); tris.Add(b + 0); tris.Add(b + 2);
-            tris.Add(b + 1); tris.Add(b + 2); tris.Add(b + 3);
+            for (int k = 0; k < p; k++)
+            {
+                int a = i * p + k, b = i * p + (k + 1) % p;
+                int c = (i + 1) * p + k, e = (i + 1) * p + (k + 1) % p;
+                tris[ti++] = a; tris[ti++] = b; tris[ti++] = c;
+                tris[ti++] = b; tris[ti++] = e; tris[ti++] = c;
+            }
         }
 
-        // 3. West Wall (x = minX, facing -X)
-        for (int y = 0; y < mapH; y++)
-        {
-            float z0 = minZ + y * cs;
-            float z1 = minZ + (y + 1) * cs;
-            float y0 = GetTerrainVertexHeight(0, y, topology, mapW, mapH);
-            float y1 = GetTerrainVertexHeight(0, y + 1, topology, mapW, mapH);
+        var mesh = new Mesh { name = "MountainRingMesh" };
+        owned.Add(mesh);
+        mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        mesh.vertices = verts;
+        mesh.uv = uvs;
+        mesh.triangles = tris;
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
 
-            int b = verts.Count;
-            verts.Add(new Vector3(minX, y0, z0));           // 0: top-south
-            verts.Add(new Vector3(minX, y1, z1));           // 1: top-north
-            verts.Add(new Vector3(minX, cliffBottomY, z0)); // 2: bottom-south
-            verts.Add(new Vector3(minX, cliffBottomY, z1)); // 3: bottom-north
-
-            for (int k = 0; k < 4; k++) norms.Add(Vector3.left);
-            uvs.Add(new Vector2(z0 * uvScale, y0 * uvScale));
-            uvs.Add(new Vector2(z1 * uvScale, y1 * uvScale));
-            uvs.Add(new Vector2(z0 * uvScale, cliffBottomY * uvScale));
-            uvs.Add(new Vector2(z1 * uvScale, cliffBottomY * uvScale));
-
-            tris.Add(b + 1); tris.Add(b + 0); tris.Add(b + 2);
-            tris.Add(b + 1); tris.Add(b + 2); tris.Add(b + 3);
-        }
-
-        // 4. East Wall (x = maxX, facing +X)
-        for (int y = 0; y < mapH; y++)
-        {
-            float z0 = minZ + y * cs;
-            float z1 = minZ + (y + 1) * cs;
-            float y0 = GetTerrainVertexHeight(mapW, y, topology, mapW, mapH);
-            float y1 = GetTerrainVertexHeight(mapW, y + 1, topology, mapW, mapH);
-
-            int b = verts.Count;
-            verts.Add(new Vector3(maxX, y0, z0));           // 0: top-south
-            verts.Add(new Vector3(maxX, y1, z1));           // 1: top-north
-            verts.Add(new Vector3(maxX, cliffBottomY, z0)); // 2: bottom-south
-            verts.Add(new Vector3(maxX, cliffBottomY, z1)); // 3: bottom-north
-
-            for (int k = 0; k < 4; k++) norms.Add(Vector3.right);
-            uvs.Add(new Vector2(z0 * uvScale, y0 * uvScale));
-            uvs.Add(new Vector2(z1 * uvScale, y1 * uvScale));
-            uvs.Add(new Vector2(z0 * uvScale, cliffBottomY * uvScale));
-            uvs.Add(new Vector2(z1 * uvScale, cliffBottomY * uvScale));
-
-            tris.Add(b + 0); tris.Add(b + 1); tris.Add(b + 3);
-            tris.Add(b + 0); tris.Add(b + 3); tris.Add(b + 2);
-        }
-
-        // 5. Bottom Base Plate (Y = cliffBottomY, facing -Y)
-        int bBot = verts.Count;
-        verts.Add(new Vector3(minX, cliffBottomY, minZ)); // 0: SW
-        verts.Add(new Vector3(maxX, cliffBottomY, minZ)); // 1: SE
-        verts.Add(new Vector3(minX, cliffBottomY, maxZ)); // 2: NW
-        verts.Add(new Vector3(maxX, cliffBottomY, maxZ)); // 3: NE
-        for (int k = 0; k < 4; k++) norms.Add(Vector3.down);
-        uvs.Add(new Vector2(minX * uvScale, minZ * uvScale));
-        uvs.Add(new Vector2(maxX * uvScale, minZ * uvScale));
-        uvs.Add(new Vector2(minX * uvScale, maxZ * uvScale));
-        uvs.Add(new Vector2(maxX * uvScale, maxZ * uvScale));
-
-        tris.Add(bBot + 0); tris.Add(bBot + 2); tris.Add(bBot + 1);
-        tris.Add(bBot + 1); tris.Add(bBot + 2); tris.Add(bBot + 3);
-
-        Mesh cliffMesh = new Mesh { name = "MapPerimeterCliffMesh" };
-        owned.Add(cliffMesh);
-        if (verts.Count > 65535) cliffMesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-        cliffMesh.SetVertices(verts);
-        cliffMesh.SetTriangles(tris, 0);
-        cliffMesh.SetNormals(norms);
-        cliffMesh.SetUVs(0, uvs);
-        cliffMesh.RecalculateBounds();
-
-        filter.sharedMesh = cliffMesh;
-        var meshCol = cliffObj.AddComponent<MeshCollider>();
-        meshCol.sharedMesh = cliffMesh;
+        var go = new GameObject("MountainRing");
+        go.transform.SetParent(parent, false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var r = go.AddComponent<MeshRenderer>();
+        r.sharedMaterial = mat;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
     private void BuildRiverMesh(MapTopologyData topology, int mapW, int mapH, float cs, Material waterMat)
