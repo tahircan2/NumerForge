@@ -271,7 +271,7 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         var img = go.GetComponent<UnityEngine.UI.Image>();
         img.raycastTarget = false;
         img.color = color;
-        Tween.Custom(rt, 0f, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiSlow * 3f, Ease.OutQuad), (t, k) =>
+        Tween.Custom(rt, new TweenSettings<float>(0f, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiSlow * 3f, Ease.OutQuad)), (t, k) =>
         {
             t.localScale = Vector3.one * (1f + 2f * k);
             img.color = new Color(color.r, color.g, color.b, color.a * (1f - k));

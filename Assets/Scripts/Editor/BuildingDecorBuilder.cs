@@ -59,7 +59,7 @@ public static class BuildingDecorBuilder
 
     // R7-04: torch pairs and chimney smoke, added to the decor prefabs. Pack textures on Built-in particle shaders
     // (the Particle Pack's own materials are URP-only and render pink here).
-    private const string Fx = "Assets/UnityTechnologies/ParticlePack/EffectExamples/";
+    private const string Fx = "Assets/Art/Source/UnityParticlePack/";
     private static readonly string[] Torched = { "TownCenter", "Barracks", "ArcheryRange", "Observatory", "Academy" };
     private static readonly string[] Chimneys = { "TownCenter", "Barracks", "SiegeWorkshop" };
 
@@ -67,8 +67,8 @@ public static class BuildingDecorBuilder
     public static void BuildLife()
     {
         Build();
-        var flame = ParticleMat("M_R7_Flame", "Legacy Shaders/Particles/Additive", Fx + "Fire & Explosion Effects/Textures/TinyFlame.tif");
-        var smoke = ParticleMat("M_R7_Smoke", "Legacy Shaders/Particles/Alpha Blended", Fx + "Smoke & Steam Effects/Textures/SmokePuff.png");
+        var flame = ParticleMat("M_R7_Flame", "Legacy Shaders/Particles/Additive", Fx + "TinyFlame.tif");
+        var smoke = ParticleMat("M_R7_Smoke", "Legacy Shaders/Particles/Alpha Blended", Fx + "SmokePuff.png");
         foreach (var type in Torched.Union(Chimneys))
         {
             string path = $"Assets/Art/Resources/Props/PF_DECOR_{type}.prefab";
@@ -116,15 +116,18 @@ public static class BuildingDecorBuilder
         torch.SetParent(root, false); torch.localPosition = new Vector3(x, 0f, z);
         var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         Object.DestroyImmediate(pole.GetComponent<Collider>());
-        pole.transform.SetParent(torch, false); pole.transform.localScale = new Vector3(0.08f, 0.45f, 0.08f); pole.transform.localPosition = Vector3.up * 0.45f;
+        pole.transform.SetParent(torch, false); pole.transform.localScale = new Vector3(0.14f, 0.45f, 0.14f); pole.transform.localPosition = Vector3.up * 0.45f;
         pole.GetComponent<Renderer>().sharedMaterial = Mat("M_KayKit_Hexagon_Atlas");
 
-        var ps = Particles(torch, "Flame", flame, Vector3.up * 0.95f);
+        var ps = Particles(torch, "Flame", flame, Vector3.up * 1.15f);
         var main = ps.main;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.6f); main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.5f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.25f, 0.4f); main.startColor = new Color(1f, 0.75f, 0.4f, 1f);
-        var em = ps.emission; em.rateOverTime = 12f;
-        var size = ps.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.2f));
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.8f); main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.25f);
+        main.startSize = new ParticleSystem.MinMaxCurve(1.0f, 1.4f); main.startColor = Color.white;
+        var em = ps.emission; em.rateOverTime = 6f;
+        // TinyFlame.tif is an 11x11 flipbook: without a sheet module the particle shows all 121 frames at once (an invisible smudge).
+        var sheet = ps.textureSheetAnimation; sheet.enabled = true; sheet.mode = ParticleSystemAnimationMode.Grid;
+        sheet.numTilesX = 11; sheet.numTilesY = 11; sheet.animation = ParticleSystemAnimationType.WholeSheet;
+        sheet.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0f, 1f, 1f)); sheet.cycleCount = 1;
 
         var lightGo = new GameObject("Light");
         lightGo.transform.SetParent(torch, false); lightGo.transform.localPosition = Vector3.up * 1.2f;

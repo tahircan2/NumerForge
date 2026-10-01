@@ -119,7 +119,7 @@ public class RTSCameraController : MonoBehaviour
         if (add <= 0.01f) return;
         trauma = Mathf.Min(1f, trauma + add);
         traumaTween.Stop();
-        traumaTween = Tween.Custom(this, trauma, 0f, PrimeTweenDefaults.World(PrimeTweenDefaults.Camera + 0.3f, Ease.Linear),
+        traumaTween = Tween.Custom(this, new TweenSettings<float>(trauma, 0f, PrimeTweenDefaults.World(PrimeTweenDefaults.Camera + 0.3f, Ease.Linear)),
             (c, v) => c.trauma = v);
     }
 
@@ -146,7 +146,7 @@ public class RTSCameraController : MonoBehaviour
         focusTween.Stop();
         if (!smooth) { transform.position = targetPos; return; }
         Vector3 from = transform.position;
-        focusTween = Tween.Custom(this, 0f, 1f, PrimeTweenDefaults.World(PrimeTweenDefaults.Camera, Ease.InOutQuad),
+        focusTween = Tween.Custom(this, new TweenSettings<float>(0f, 1f, PrimeTweenDefaults.World(PrimeTweenDefaults.Camera, Ease.InOutQuad)),
             (c, k) => c.transform.position = Vector3.Lerp(from, targetPos, k));
     }
 

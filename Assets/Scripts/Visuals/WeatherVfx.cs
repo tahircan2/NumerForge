@@ -177,9 +177,9 @@ public class WeatherVfx : MonoBehaviour
     {
         Tween.StopAll(onTarget: this);
         var settings = PrimeTweenDefaults.World(WetFadeSeconds, Ease.InOutSine);
-        Tween.Custom(this, wetness, want == WeatherType.Rain || want == WeatherType.Storm ? 1f : 0f, settings, (w, v) => w.wetness = v);
-        Tween.Custom(this, stormFog, want == WeatherType.Storm ? 1f : 0f, settings, (w, v) => w.stormFog = v);
-        Tween.Custom(this, heat, want == WeatherType.Heatwave ? 1f : 0f, settings, (w, v) => w.heat = v);
+        Tween.Custom(this, new TweenSettings<float>(wetness, want == WeatherType.Rain || want == WeatherType.Storm ? 1f : 0f, settings), (w, v) => w.wetness = v);
+        Tween.Custom(this, new TweenSettings<float>(stormFog, want == WeatherType.Storm ? 1f : 0f, settings), (w, v) => w.stormFog = v);
+        Tween.Custom(this, new TweenSettings<float>(heat, want == WeatherType.Heatwave ? 1f : 0f, settings), (w, v) => w.heat = v);
     }
 
     private void Update()

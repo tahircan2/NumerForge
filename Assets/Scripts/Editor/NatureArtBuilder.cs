@@ -64,9 +64,10 @@ public static class NatureArtBuilder
         Save("Nodes/PF_NODE_Gold_Medium", Pt("Rocks/PT_Ore_Rock_01", 1.4f, 0f, 0f, 0f, false, gold), Pt("Rocks/PT_Ore_Rock_01", 0.9f, 0.7f, 0.4f, 20f, false, gold));
         Save("Nodes/PF_NODE_Gold_Low", Pt("Rocks/PT_Ore_Rock_01", 0.9f, 0f, 0f, 70f, false, gold));
 
-        Save("Nodes/PF_NODE_Food_Full", P(Crops + "Corn_4", 0f, 0f, 0f, 0.6f), P(Crops + "Corn_4", 0.7f, 0.2f, 70f, 0.6f), P(Crops + "Corn_4", -0.3f, 0.7f, 140f, 0.6f), P(Crops + "Corn_4", -0.7f, -0.4f, 210f, 0.6f));
-        Save("Nodes/PF_NODE_Food_Medium", P(Crops + "Corn_4", 0f, 0f, 0f, 0.6f), P(Crops + "Corn_4", 0.7f, 0.2f, 70f, 0.6f), P(Crops + "Corn_2", -0.5f, 0.6f, 140f, 0.6f));
-        Save("Nodes/PF_NODE_Food_Low", P(Crops + "Corn_1", 0f, 0f, 0f, 0.6f), P(Crops + "Corn_1", 0.7f, 0.3f, 90f, 0.6f));
+        // Food = a small orchard, so it reads as fruit and not as wood.
+        Save("Nodes/PF_NODE_Food_Full", Pt("Trees/PT_Fruit_Tree_01_apples", 2.6f), Pt("Trees/PT_Fruit_Tree_01_pears", 2.2f, 0.9f, 0.6f, 60f), Pt("Trees/PT_Fruit_Tree_01_plums", 2.3f, -0.8f, 0.7f, 130f));
+        Save("Nodes/PF_NODE_Food_Medium", Pt("Trees/PT_Fruit_Tree_01_apples", 2.6f), Pt("Trees/PT_Fruit_Tree_01_green", 2.0f, 0.9f, 0.6f, 60f));
+        Save("Nodes/PF_NODE_Food_Low", Pt("Trees/PT_Fruit_Tree_01_green", 1.5f), Pt("Trees/PT_Fruit_Tree_01_stump", 0.7f, 0.8f, 0.5f, 25f));
 
         // Scatter and edge nature: Polytope pieces at the old prefab sizes.
         Save("Nature/PF_NAT_Grass_Tall", Pt("Plants/PT_Grass_02", 0.9f));

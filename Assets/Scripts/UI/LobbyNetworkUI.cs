@@ -15,8 +15,14 @@ public class LobbyNetworkUI : MonoBehaviour
 {
     public static LobbyNetworkUI Instance { get; private set; }
 
+    // Set once the player left the main menu; a scene reload (back to lobby) then opens the lobby directly.
+    private static bool menuDone;
+
     private GameObject lobbyPanel;
     private GameObject backdrop;
+    private GameObject menuRoot;
+    private Button backBtn;
+    private Canvas hudCanvas;
     private TextMeshProUGUI titleText;
     private TextMeshProUGUI subtitleText;
 
@@ -87,6 +93,13 @@ public class LobbyNetworkUI : MonoBehaviour
 
         BuildLobbyUI(canvasObj);
 
+        // The HUD is built with the scene; keep it hidden behind the menu/lobby until the match starts.
+        var hud = GameObject.Find("RTS_Canvas");
+        hudCanvas = hud != null ? hud.GetComponent<Canvas>() : null;
+        if (hudCanvas != null) hudCanvas.enabled = false;
+
+        if (menuDone || StartsWithRole()) ShowMenu(false);
+
         if (RTSNetworkManager.Instance != null)
         {
             RTSNetworkManager.Instance.OnLobbyStateChanged += RefreshUI;
@@ -108,6 +121,7 @@ public class LobbyNetworkUI : MonoBehaviour
     private void Update()
     {
         if (lobbyPanel == null || !lobbyPanel.activeInHierarchy) return;
+        if (menuRoot != null && menuRoot.activeSelf) return;
 
         // Space / Return: Quick start game in singleplayer or when host is ready
         if ((Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return)) && !SelectionManager.IsTypingInField)
@@ -153,7 +167,7 @@ public class LobbyNetworkUI : MonoBehaviour
         bRt.offsetMin = Vector2.zero;
         bRt.offsetMax = Vector2.zero;
         Image bImg = backdrop.AddComponent<Image>();
-        bImg.color = new Color(0.04f, 0.05f, 0.07f, 0.88f);
+        bImg.color = new Color(0.05f, 0.045f, 0.04f, 1f);
 
         // 2. Center Modal Card (680x680)
         lobbyPanel = CardAt(backdrop, "Lobby_CenterPanel", Vector2.zero, new Vector2(680, 680), UiTheme.Wood, false);
@@ -250,7 +264,7 @@ public class LobbyNetworkUI : MonoBehaviour
         BuildBranding(backdrop); // last: credits and loading cover the lobby card
     }
 
-    // V12: emblem above the lobby card, credits card, and the loading screen (last child, covers the lobby).
+    // V12: emblem above the lobby card, main menu, credits card, and the loading screen (last child, covers the lobby).
     private void BuildBranding(GameObject root)
     {
         var logo = UiTheme.Icon("Logo");
@@ -262,22 +276,26 @@ public class LobbyNetworkUI : MonoBehaviour
         topImg.sprite = logo;
         topImg.raycastTarget = false;
 
-        var credits = UiTheme.Panel(root, "Credits", new Vector2(0.25f, 0.1f), new Vector2(0.75f, 0.9f), UiTheme.WoodDark);
-        credits.gameObject.SetActive(false);
+        backBtn = UiTheme.Button(root, "BackBtn", new Vector2(0f, 1f), new Vector2(0f, 1f), "‹ Ana Menü", UiTheme.ButtonWood,
+            () => ShowMenu(true));
+        Place(backBtn, new Vector2(0f, 1f), new Vector2(200f, 44f), new Vector2(24f, -24f));
+
+        GameObject credits = null, settings = null;
+        BuildMainMenu(root, logo, () => credits.SetActive(true), () => settings.SetActive(true));
+
+        credits = UiTheme.Panel(root, "Credits", new Vector2(0.25f, 0.1f), new Vector2(0.75f, 0.9f), UiTheme.WoodDark).gameObject;
+        credits.SetActive(false);
         var body = Resources.Load<TextAsset>("UI/Credits");
-        var text = UiTheme.Text(credits.gameObject, "Text", Vector2.zero, Vector2.one, new Vector2(30f, 50f), new Vector2(-30f, -30f),
+        var text = UiTheme.Text(credits, "Text", Vector2.zero, Vector2.one, new Vector2(30f, 50f), new Vector2(-30f, -30f),
             15f, UiTheme.Ivory, body != null ? body.text : "", TextAlignmentOptions.TopLeft);
         text.enableAutoSizing = false;
         text.textWrappingMode = TextWrappingModes.Normal;
         text.overflowMode = TextOverflowModes.Overflow;
-        Place(UiTheme.Button(credits.gameObject, "Close", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), "Kapat", UiTheme.ButtonWood,
-            () => credits.gameObject.SetActive(false)), new Vector2(0.5f, 0f), new Vector2(160f, 38f), new Vector2(0f, 24f));
-        Place(UiTheme.Button(root, "CreditsBtn", new Vector2(1f, 0f), new Vector2(1f, 0f), "Emeği Geçenler", UiTheme.ButtonWood,
-            () => credits.gameObject.SetActive(true)), new Vector2(1f, 0f), new Vector2(180f, 38f), new Vector2(-24f, 24f));
+        var closeCredits = credits;
+        Place(UiTheme.Button(credits, "Close", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), "Kapat", UiTheme.ButtonWood,
+            () => closeCredits.SetActive(false)), new Vector2(0.5f, 0f), new Vector2(160f, 38f), new Vector2(0f, 24f));
 
-        var settings = SettingsPanel.Build(root);
-        Place(UiTheme.Button(root, "SettingsBtn", new Vector2(0f, 0f), new Vector2(0f, 0f), "Ayarlar", UiTheme.ButtonWood,
-            () => settings.SetActive(true)), new Vector2(0f, 0f), new Vector2(180f, 38f), new Vector2(24f, 24f));
+        settings = SettingsPanel.Build(root);
 
         var load = UiTheme.Panel(root, "Loading", Vector2.zero, Vector2.one, UiTheme.WoodDark);
         loadingScreen = load.gameObject;
@@ -290,6 +308,80 @@ public class LobbyNetworkUI : MonoBehaviour
         UiTheme.Text(loadingScreen, "Label", new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -170f), new Vector2(0f, -110f),
             28f, UiTheme.GoldText, "Harita hazırlanıyor...", TextAlignmentOptions.Center, true);
         loadingScreen.SetActive(false);
+    }
+
+    // Full-screen main menu: title and buttons on the left, emblem on the right. It covers the lobby card until a mode is picked.
+    private void BuildMainMenu(GameObject root, Sprite logo, Action openCredits, Action openSettings)
+    {
+        menuRoot = UiTheme.Rect(root, "MainMenu", Vector2.zero, Vector2.one).gameObject;
+        menuRoot.AddComponent<Image>().color = new Color(0.055f, 0.048f, 0.04f, 1f);
+
+        var glow = UiTheme.Rect(menuRoot, "Glow", new Vector2(0.45f, 0f), Vector2.one).gameObject.AddComponent<Image>();
+        glow.color = new Color(0.16f, 0.12f, 0.07f, 0.55f);
+        glow.raycastTarget = false;
+
+        var emblem = UiTheme.Rect(menuRoot, "Emblem", new Vector2(0.72f, 0.5f), new Vector2(0.72f, 0.5f));
+        emblem.sizeDelta = new Vector2(620f, 620f);
+        var emblemImg = emblem.gameObject.AddComponent<Image>();
+        emblemImg.sprite = logo;
+        emblemImg.preserveAspect = true;
+        emblemImg.raycastTarget = false;
+
+        UiTheme.Text(menuRoot, "Title", new Vector2(0.06f, 0.76f), new Vector2(0.44f, 0.92f), Vector2.zero, Vector2.zero,
+            96f, UiTheme.GoldText, "İKİ MASA", TextAlignmentOptions.MidlineLeft, true);
+        UiTheme.Text(menuRoot, "Tagline", new Vector2(0.06f, 0.70f), new Vector2(0.44f, 0.76f), Vector2.zero, Vector2.zero,
+            UiTheme.SizeTitle, UiTheme.Muted, "Gerçek Zamanlı Strateji", TextAlignmentOptions.MidlineLeft);
+        var rule = UiTheme.Rect(menuRoot, "Rule", new Vector2(0.06f, 0.695f), new Vector2(0.30f, 0.697f)).gameObject.AddComponent<Image>();
+        rule.color = UiTheme.Gold;
+        rule.raycastTarget = false;
+
+        var items = new (string label, Action act)[]
+        {
+            ("OYNA  (Yapay Zekâya Karşı — Yakında)", null),
+            ("OYUN KUR", () => { ShowMenu(false); OnSelectHostMode(); }),
+            ("OYUNA KATIL", () => ShowMenu(false)),
+            ("AYARLAR", openSettings),
+            ("EMEĞİ GEÇENLER", openCredits),
+            ("ÇIKIŞ", QuitGame),
+        };
+        for (int i = 0; i < items.Length; i++)
+        {
+            float yMax = 0.64f - i * 0.092f;
+            var act = items[i].act;
+            var b = UiTheme.Button(menuRoot, "Menu_" + i, new Vector2(0.06f, yMax - 0.075f), new Vector2(0.34f, yMax),
+                items[i].label, UiTheme.ButtonWood, act == null ? null : new UnityEngine.Events.UnityAction(act), 26f);
+            b.interactable = act != null;
+            if (act == null) b.GetComponentInChildren<TextMeshProUGUI>().color = UiTheme.Muted;
+        }
+
+        UiTheme.Text(menuRoot, "Version", new Vector2(0.06f, 0.02f), new Vector2(0.44f, 0.06f), Vector2.zero, Vector2.zero,
+            UiTheme.SizeSmall, UiTheme.Muted, "v" + Application.version, TextAlignmentOptions.MidlineLeft);
+    }
+
+    private void ShowMenu(bool show)
+    {
+        if (!show) menuDone = true;
+        if (menuRoot != null) menuRoot.SetActive(show);
+        if (backBtn != null) backBtn.gameObject.SetActive(!show);
+    }
+
+    private static void QuitGame()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
+
+    // Command-line role or an auto-detected second process is a test/automation start: no menu.
+    private static bool StartsWithRole()
+    {
+        foreach (var a in Environment.GetCommandLineArgs())
+            if (a.Equals("-host", StringComparison.OrdinalIgnoreCase) || a.Equals("-client", StringComparison.OrdinalIgnoreCase)
+                || a.Equals("-player1", StringComparison.OrdinalIgnoreCase) || a.Equals("-player2", StringComparison.OrdinalIgnoreCase)
+                || a.Equals("-offline", StringComparison.OrdinalIgnoreCase)) return true;
+        return RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.isHost;
     }
 
     private static void Place(Button b, Vector2 pivot, Vector2 size, Vector2 pos)
@@ -555,6 +647,7 @@ public class LobbyNetworkUI : MonoBehaviour
         {
             backdrop.SetActive(false);
         }
+        if (hudCanvas != null) hudCanvas.enabled = true;
     }
 
     // Host only: the client never builds a config, it regenerates from the host's (F7-12 handshake).

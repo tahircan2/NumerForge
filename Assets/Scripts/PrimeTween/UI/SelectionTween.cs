@@ -10,7 +10,7 @@ public class SelectionTween : MonoBehaviour
     {
         Tween.StopAll(onTarget: this);
         Scale = 1.35f;
-        Tween.Custom(this, 1.35f, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiSlow, Ease.OutBack), (s, v) => s.Scale = v);
+        Tween.Custom(this, new TweenSettings<float>(1.35f, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiSlow, Ease.OutBack)), (s, v) => s.Scale = v);
     }
 
     void OnDisable() => Tween.StopAll(onTarget: this);
