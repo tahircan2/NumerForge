@@ -76,6 +76,7 @@ public class RTSNetworkManager : MonoBehaviour
     private static string keptRoom;
     private float nextLobbyPush;
     private bool returningToLobby;
+    private bool autoReady; // test automation: ready up as soon as both players are in the room
 
     private void Awake()
     {
@@ -110,6 +111,10 @@ public class RTSNetworkManager : MonoBehaviour
                 {
                     offline = true;
                 }
+                else if (arg.Equals("-autoready", StringComparison.OrdinalIgnoreCase))
+                {
+                    autoReady = true;
+                }
                 else if (arg.Equals("-room", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                 {
                     roomName = args[i + 1];
@@ -136,6 +141,10 @@ public class RTSNetworkManager : MonoBehaviour
 
     private void Update()
     {
+        if (autoReady && !offline && lobbyState != NetworkLobbyState.InGame && isClientConnected
+            && !(isHost ? isHostReady : isClientReady))
+            SetLocalReady(true);
+
         // Host manages match countdown when both players are ready
         if (isHost && lobbyState == NetworkLobbyState.StartingCountdown && pendingMapHash == null)
         {

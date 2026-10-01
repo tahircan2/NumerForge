@@ -27,10 +27,16 @@ public class ClientNetworkSync : MonoBehaviour
     public float currentPingMs = 0f;
     public float lastPacketReceivedTime = 0f;
 
-    // Cache of target positions, rotations and states for per-frame 60fps smooth movement interpolation
-    private readonly Dictionary<string, Vector3> targetPositions = new Dictionary<string, Vector3>();
-    private readonly Dictionary<string, float> targetRotations = new Dictionary<string, float>();
-    private readonly Dictionary<string, string> targetStates = new Dictionary<string, string>();
+    // Latest host sample per unit. Between snapshots a replica keeps moving at the speed measured from the last two
+    // samples (capped extrapolation) and eases onto the new sample, so 10 Hz packets look continuous.
+    private class Track
+    {
+        public Vector3 pos, vel, smoothVel;
+        public float time, rotY;
+        public string state;
+    }
+    private readonly Dictionary<string, Track> tracks = new Dictionary<string, Track>();
+    private const float MaxExtrapolation = 0.25f, SmoothTime = 0.09f;
     private readonly Dictionary<string, float> clientSpawnedTimes = new Dictionary<string, float>();
 
     private void Awake()
@@ -62,47 +68,31 @@ public class ClientNetworkSync : MonoBehaviour
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
             if (u == null || u.IsDead) continue;
-
             string key = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
-            if (targetPositions.TryGetValue(key, out Vector3 targetPos))
+            if (!tracks.TryGetValue(key, out Track t)) continue;
+
+            Vector3 desired = t.pos + t.vel * Mathf.Min(Time.time - t.time, MaxExtrapolation);
+            Vector3 cur = u.transform.position;
+            desired.y = cur.y; // ground height is the unit's own
+            if ((desired - cur).sqrMagnitude > 6.25f)
             {
-                // Align Y to prevent vertical bouncing
-                targetPos.y = u.transform.position.y;
-
-                float dist = Vector3.Distance(u.transform.position, targetPos);
-
-                if (dist > 2.5f)
-                {
-                    // Instant snap on large discrepancy, teleport, or first appearance
-                    u.transform.position = targetPos;
-                }
-                else if (dist > 0.05f)
-                {
-                    float step = Mathf.Max(u.moveSpeed, 3.5f) * Time.deltaTime * 1.5f;
-                    u.transform.position = Vector3.MoveTowards(u.transform.position, targetPos, step);
-
-                    // Smooth rotation towards movement direction
-                    Vector3 moveDir = targetPos - u.transform.position;
-                    moveDir.y = 0;
-                    if (moveDir.sqrMagnitude > 0.001f)
-                    {
-                        u.transform.rotation = Quaternion.Slerp(u.transform.rotation, Quaternion.LookRotation(moveDir.normalized), Time.deltaTime * 12f);
-                    }
-                }
-                else if (targetRotations.TryGetValue(key, out float targetRotY))
-                {
-                    u.transform.rotation = Quaternion.Slerp(u.transform.rotation, Quaternion.Euler(0, targetRotY, 0), Time.deltaTime * 8f);
-                }
+                u.transform.position = desired; // teleport or first appearance
+                t.smoothVel = Vector3.zero;
+            }
+            else
+            {
+                Vector3 next = Vector3.SmoothDamp(cur, desired, ref t.smoothVel, SmoothTime, 40f, Time.deltaTime);
+                Vector3 step = next - cur;
+                step.y = 0f;
+                u.transform.position = new Vector3(next.x, cur.y, next.z);
+                if (step.sqrMagnitude > 1e-6f)
+                    u.transform.rotation = Quaternion.Slerp(u.transform.rotation, Quaternion.LookRotation(step.normalized), Time.deltaTime * 12f);
+                else
+                    u.transform.rotation = Quaternion.Slerp(u.transform.rotation, Quaternion.Euler(0, t.rotY, 0), Time.deltaTime * 8f);
             }
 
             // Client has no local simulation or prediction: every replica (own too) mirrors the host.
-            if (targetStates.TryGetValue(key, out string stateStr))
-            {
-                if (Enum.TryParse<UnitState>(stateStr, true, out var parsedState))
-                {
-                    u.state = parsedState;
-                }
-            }
+            if (t.state != null && Enum.TryParse<UnitState>(t.state, true, out var parsedState)) u.state = parsedState;
         }
     }
 
@@ -207,9 +197,7 @@ public class ClientNetworkSync : MonoBehaviour
                         {
                             continue;
                         }
-                        targetPositions.Remove(uid);
-                        targetRotations.Remove(uid);
-                        targetStates.Remove(uid);
+                        tracks.Remove(uid);
                         // Host sends enemies only while Visible; absence means fog, not death (deaths arrive as hp 0).
                         if (cu.teamId != localTeam) { Destroy(cu.gameObject); continue; }
                         Debug.Log($"[ClientNetworkSync] 💀 Own unit '{uid}' missing from host snapshot - destroying on client.");
@@ -333,9 +321,7 @@ public class ClientNetworkSync : MonoBehaviour
             if (hp <= 0 || targetUnit.IsDead)
             {
                 if (!targetUnit.IsDead) targetUnit.TakeDamage(9999);
-                targetPositions.Remove(unitId);
-                targetRotations.Remove(unitId);
-                targetStates.Remove(unitId);
+                tracks.Remove(unitId);
                 return;
             }
             if (hp < targetUnit.currentHealth) targetUnit.PlayHit();
@@ -355,12 +341,19 @@ public class ClientNetworkSync : MonoBehaviour
                 targetUnit.transform.position = hostPos;
             }
 
-            targetPositions[key] = hostPos;
-            targetPositions[unitId] = hostPos;
-            targetRotations[key] = rotY;
-            targetRotations[unitId] = rotY;
-            targetStates[key] = stateStr;
-            targetStates[unitId] = stateStr;
+            if (!tracks.TryGetValue(key, out Track t)) tracks[key] = t = new Track { pos = hostPos, time = Time.time };
+            float dt = Time.time - t.time;
+            if (dt > 0.02f)
+            {
+                // Speed over the last sample gap (xz only); a unit that did not move gets zero, so it stops at once.
+                Vector3 v = (hostPos - t.pos) / dt;
+                v.y = 0f;
+                t.vel = v.sqrMagnitude > 100f ? Vector3.zero : Vector3.Lerp(t.vel, v, 0.7f);
+                t.pos = hostPos;
+                t.time = Time.time;
+            }
+            t.rotY = rotY;
+            t.state = stateStr;
         }
         else if (hp > 0 && hostPos != Vector3.zero)
         {
@@ -379,9 +372,7 @@ public class ClientNetworkSync : MonoBehaviour
         unit.transform.rotation = Quaternion.Euler(0, rotY, 0);
         FogOfWarManager.RegisterUnit(unit); // Start registers a frame late; a second snapshot this frame must find it
 
-        targetPositions[unitId] = pos;
-        targetRotations[unitId] = rotY;
-        targetStates[unitId] = stateStr;
+        tracks[unitId] = new Track { pos = pos, rotY = rotY, state = stateStr, time = Time.time };
         clientSpawnedTimes[unitId] = Time.time;
         // Own units never come out of fog, so a new one was just trained; an enemy may only have been revealed.
         if (RTSNetworkManager.Instance != null && teamId == RTSNetworkManager.Instance.localPlayerId) VfxPool.Play("Unit_Spawn", pos);

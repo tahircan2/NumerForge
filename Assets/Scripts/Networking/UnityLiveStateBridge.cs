@@ -124,7 +124,9 @@ public class UnityLiveStateBridge : MonoBehaviour
         var fusion = FusionSession.Instance;
         bool consumed = (fusion != null && fusion.Runner != null && fusion.Runner.IsRunning && fusion.Runner.ActivePlayers.Count() > 1)
             || NowMs() - Interlocked.Read(ref lastHttpTick) < HttpActiveMs;
-        if (consumed && Time.time - lastSnapshotUpdateTime >= SnapshotUpdateInterval)
+        // A peer's ack means it is idle: refresh early (min 50 ms apart) so its next snapshot is not up to a tick old.
+        float since = Time.time - lastSnapshotUpdateTime;
+        if (consumed && (since >= SnapshotUpdateInterval || (since >= 0.05f && fusion != null && fusion.WantFreshSnapshot)))
         {
             lastSnapshotUpdateTime = Time.time;
             RefreshCachedSnapshots();

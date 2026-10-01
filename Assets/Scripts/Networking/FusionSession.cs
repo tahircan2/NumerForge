@@ -53,7 +53,9 @@ public class FusionSession : MonoBehaviour
         NetworkRunner old = Runner;
         Runner = null;
         if (old != null) pendingShutdown = old.Shutdown();
-        if (pendingShutdown != null) await pendingShutdown;
+        // A runner whose GameObject was destroyed with the scene may never report completion; never wait on it forever.
+        if (pendingShutdown != null) await System.Threading.Tasks.Task.WhenAny(pendingShutdown, System.Threading.Tasks.Task.Delay(3000));
+        pendingShutdown = null;
     }
 
     // patience: host = seconds to keep retrying while the old room still exists; client = seconds to wait for the room
@@ -62,7 +64,7 @@ public class FusionSession : MonoBehaviour
     {
         int generation = ++beginGeneration;
         // Shutting a runner down inside StartGame makes Fusion log a failed start; let it finish first.
-        if (starting != null) await starting;
+        if (starting != null) await System.Threading.Tasks.Task.WhenAny(starting, System.Threading.Tasks.Task.Delay(5000));
         if (generation != beginGeneration) return;
         await ShutdownRunner();
         if (generation != beginGeneration) return;
@@ -145,7 +147,7 @@ public class FusionSession : MonoBehaviour
     public async void Leave()
     {
         beginGeneration++;
-        if (starting != null) await starting;
+        if (starting != null) await System.Threading.Tasks.Task.WhenAny(starting, System.Threading.Tasks.Task.Delay(5000));
         await ShutdownRunner();
         SetLink(Link.Idle);
     }
@@ -234,15 +236,18 @@ public class FusionSession : MonoBehaviour
         return true;
     }
 
-    // Reliable data is a queue slower than 10 Hz of snapshots, so each peer has at most one in flight: stale ones are
-    // skipped rather than queued, and the next send waits for the peer's ack.
+    // Fusion reliable data replaces a transfer that is still in flight under the same key, so each peer has exactly one
+    // snapshot in flight. An ack asks the host for a fresh snapshot at once (WantFreshSnapshot) instead of waiting for
+    // the next 10 Hz tick, which cut the rate to 5 Hz once the round trip passed 100 ms: the rate becomes ~1/RTT.
     private readonly HashSet<PlayerRef> awaitingAck = new HashSet<PlayerRef>();
     private bool loggedSnapshotTarget;
+    public bool WantFreshSnapshot { get; set; }
 
     // Each peer gets the view of the team its connection maps to; the client never names the team it wants.
     public void PushSnapshots(string player1Json, string player2Json)
     {
         if (Runner == null || !Runner.IsRunning || !Runner.IsServer) return;
+        WantFreshSnapshot = false;
         foreach (PlayerRef p in Runner.ActivePlayers)
         {
             if (p == Runner.LocalPlayer || awaitingAck.Contains(p)) continue;
@@ -253,7 +258,13 @@ public class FusionSession : MonoBehaviour
         }
     }
 
-    public void SnapshotAcked(PlayerRef p) => awaitingAck.Remove(p);
+    public void SnapshotAcked(PlayerRef p)
+    {
+        awaitingAck.Remove(p);
+        WantFreshSnapshot = true;
+    }
+
+    public void ForgetPeerSnapshots(PlayerRef p) => awaitingAck.Remove(p);
 
     private void OnReliableData(NetworkRunner runner, PlayerRef sender, ReliableKey key, byte[] data)
     {
@@ -471,7 +482,7 @@ public class FusionPlayerLog : SimulationBehaviour, IPlayerJoined, IPlayerLeft
     {
         string team = FusionSession.TeamOf(Runner, player);
         Debug.Log($"[FusionSession] OnPlayerLeft {player} = {team} (players: {Count()})");
-        if (Runner.IsServer && FusionSession.Instance != null) FusionSession.Instance.SnapshotAcked(player);
+        if (Runner.IsServer && FusionSession.Instance != null) FusionSession.Instance.ForgetPeerSnapshots(player);
         if (Runner.IsServer) FusionCommands.ForgetPeer(player);
         if (Runner.IsServer && player != Runner.LocalPlayer) RTSNetworkManager.Instance?.RegisterPlayerLeave(team);
     }
