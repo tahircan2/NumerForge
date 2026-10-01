@@ -27,7 +27,11 @@ public class WeatherVfx : MonoBehaviour
     private WeatherType shown = WeatherType.Clear;
     private MapRuntimeContext placedFor;
     private Vector3 zoneCenter, zoneSize;
-    private float nextStrike, flash, stormFog;
+    private float nextStrike, flash, stormFog, heat, sunBase, dustRate;
+    private const float HeatSunBoost = 1.25f, ShimmerHeight = 1.5f;
+    private static readonly int DrynessId = Shader.PropertyToID("_Dryness");
+    private static readonly int ShimmerId = Shader.PropertyToID("_HeatShimmer");
+    private Transform shimmer;
     private Light flashLight;
     private const float SoundMetresPerSecond = 120f, MaxThunderDelay = 3f, FlashIntensity = 8f;
     private static readonly int StormFogId = Shader.PropertyToID("_StormFog");
@@ -59,6 +63,7 @@ public class WeatherVfx : MonoBehaviour
         Make(WeatherType.Storm, "Weather_Storm");
         Make(WeatherType.Heatwave, "Weather_Heat");
         MakeSky();
+        MakeShimmer();
         flashLight = new GameObject("LightningFlash").AddComponent<Light>();
         flashLight.transform.SetParent(transform, false);
         flashLight.type = LightType.Point;
@@ -66,6 +71,22 @@ public class WeatherVfx : MonoBehaviour
         flashLight.color = new Color(0.8f, 0.88f, 1f);
         flashLight.shadows = LightShadows.None;
         flashLight.enabled = false;
+    }
+
+    private void MakeShimmer()
+    {
+        var shader = Shader.Find("Custom/HeatShimmer");
+        if (shader == null) { Debug.LogWarning("[WeatherVfx] Missing Custom/HeatShimmer"); return; }
+        var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        Destroy(quad.GetComponent<Collider>());
+        quad.name = "HeatShimmer";
+        quad.transform.SetParent(transform, false);
+        quad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        var r = quad.GetComponent<MeshRenderer>();
+        r.sharedMaterial = new Material(shader);
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        shimmer = quad.transform;
     }
 
     private void MakeSky()
@@ -174,7 +195,17 @@ public class WeatherVfx : MonoBehaviour
         stormFog = Mathf.MoveTowards(stormFog, want == WeatherType.Storm ? 1f : 0f, Time.deltaTime / WetFadeSeconds);
         Shader.SetGlobalFloat(StormFogId, stormFog);
 
+        heat = Mathf.MoveTowards(heat, want == WeatherType.Heatwave ? 1f : 0f, Time.deltaTime / WetFadeSeconds);
+        Shader.SetGlobalFloat(DrynessId, heat);
+        Shader.SetGlobalFloat(ShimmerId, heat);
+        if (shimmer != null) shimmer.gameObject.SetActive(heat > 0f);
+
         UpdateSky(want);
+        if (sun != null)
+        {
+            if (sunBase == 0f) sunBase = sun.intensity;
+            sun.intensity = sunBase * Mathf.Lerp(1f, HeatSunBoost, heat);
+        }
         if (shown == WeatherType.Storm && Time.time >= nextStrike) Strike();
         Flash();
     }
@@ -204,6 +235,11 @@ public class WeatherVfx : MonoBehaviour
             sun.transform.position = zoneCenter + Vector3.up * ground;
             sun.cookieSize = Mathf.Max(zoneSize.x, zoneSize.z) * 1.6f;
         }
+        if (shimmer != null)
+        {
+            shimmer.position = zoneCenter + Vector3.up * (ground + ShimmerHeight);
+            shimmer.localScale = new Vector3(zoneSize.x, zoneSize.z, 1f);
+        }
         float rateScale = Mathf.Clamp(zoneSize.x * zoneSize.z / ReferenceArea, 0.1f, MaxRateScale);
 
         for (int i = 1; i < loops.Length; i++)
@@ -218,6 +254,16 @@ public class WeatherVfx : MonoBehaviour
             shape.scale = new Vector3(zoneSize.x, shape.scale.y, zoneSize.z);
             var em = ps.emission;
             em.rateOverTimeMultiplier = loops[i].baseRate * rateScale;
+            var dust = haze ? ps.transform.Find("Dust") : null;
+            if (dust != null)
+            {
+                var dps = dust.GetComponent<ParticleSystem>();
+                var ds = dps.shape;
+                ds.scale = new Vector3(zoneSize.x, ds.scale.y, zoneSize.z);
+                var dem = dps.emission;
+                if (dustRate == 0f) dustRate = dem.rateOverTimeMultiplier;
+                dem.rateOverTimeMultiplier = dustRate * rateScale;
+            }
         }
     }
 
@@ -255,5 +301,8 @@ public class WeatherVfx : MonoBehaviour
         Shader.SetGlobalFloat(WetnessId, 0f);
         if (sun != null) sun.cookie = null;
         Shader.SetGlobalFloat(StormFogId, 0f);
+        Shader.SetGlobalFloat(DrynessId, 0f);
+        Shader.SetGlobalFloat(ShimmerId, 0f);
+        if (sun != null && sunBase > 0f) sun.intensity = sunBase;
     }
 }
