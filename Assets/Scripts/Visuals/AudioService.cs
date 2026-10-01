@@ -331,7 +331,7 @@ public class AudioService : MonoBehaviour
         {
             var l = FindAnyObjectByType<AudioListener>();
             if (l == null) return;
-            pauseFilter = l.GetComponent<AudioLowPassFilter>() ?? l.gameObject.AddComponent<AudioLowPassFilter>();
+            if (!l.TryGetComponent(out pauseFilter)) pauseFilter = l.gameObject.AddComponent<AudioLowPassFilter>(); // not `??`: bypasses Unity's null check
         }
         float target = EscMenuUI.IsOpen ? 700f : 22000f;
         pauseFilter.cutoffFrequency = Mathf.MoveTowards(pauseFilter.cutoffFrequency, target, Time.unscaledDeltaTime * 60000f);
