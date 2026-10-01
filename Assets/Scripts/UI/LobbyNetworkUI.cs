@@ -275,6 +275,10 @@ public class LobbyNetworkUI : MonoBehaviour
         Place(UiTheme.Button(root, "CreditsBtn", new Vector2(1f, 0f), new Vector2(1f, 0f), "Emeği Geçenler", UiTheme.ButtonWood,
             () => credits.gameObject.SetActive(true)), new Vector2(1f, 0f), new Vector2(180f, 38f), new Vector2(-24f, 24f));
 
+        var settings = SettingsPanel.Build(root);
+        Place(UiTheme.Button(root, "SettingsBtn", new Vector2(0f, 0f), new Vector2(0f, 0f), "Ayarlar", UiTheme.ButtonWood,
+            () => settings.SetActive(true)), new Vector2(0f, 0f), new Vector2(180f, 38f), new Vector2(24f, 24f));
+
         var load = UiTheme.Panel(root, "Loading", Vector2.zero, Vector2.one, UiTheme.WoodDark);
         loadingScreen = load.gameObject;
         var mark = UiTheme.Rect(loadingScreen, "Logo", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));

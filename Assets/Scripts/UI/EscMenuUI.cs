@@ -13,7 +13,7 @@ public class EscMenuUI : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
 
-    private GameObject panel;
+    private GameObject panel, settings;
     private Button surrenderBtn;
     private bool leaving;
 
@@ -49,6 +49,7 @@ public class EscMenuUI : MonoBehaviour
             return;
         }
         if (leaving || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
+        if (settings.activeSelf) { settings.SetActive(false); return; }
         bool placing = BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing;
         if (!IsOpen && (placing || AoEHUDManager.OperationTargeting || SelectionManager.AttackMoveArmed)) return;
         SetOpen(!IsOpen);
@@ -58,6 +59,7 @@ public class EscMenuUI : MonoBehaviour
     {
         IsOpen = open;
         panel.SetActive(open);
+        if (!open) settings.SetActive(false);
         surrenderBtn.interactable = MatchLive;
         if (IsSolo) Time.timeScale = open ? 0f : 1f;
     }
@@ -115,10 +117,10 @@ public class EscMenuUI : MonoBehaviour
         panel = dim.gameObject;
         panel.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.6f);
 
-        var box = UiTheme.Panel(panel, "Box", new Vector2(0.38f, 0.26f), new Vector2(0.62f, 0.74f)).gameObject;
-        UiTheme.Text(box, "Title", new Vector2(0f, 0.84f), Vector2.one, new Vector2(20f, 0f), new Vector2(-20f, -14f), 30f,
+        var box = UiTheme.Panel(panel, "Box", new Vector2(0.38f, 0.22f), new Vector2(0.62f, 0.78f)).gameObject;
+        UiTheme.Text(box, "Title", new Vector2(0f, 0.86f), Vector2.one, new Vector2(20f, 0f), new Vector2(-20f, -14f), 30f,
             UiTheme.GoldText, "Duraklatıldı", TextAlignmentOptions.Center, true);
-        var col = UiTheme.Rect(box, "Buttons", Vector2.zero, new Vector2(1f, 0.84f), new Vector2(28f, 24f), new Vector2(-28f, 0f));
+        var col = UiTheme.Rect(box, "Buttons", Vector2.zero, new Vector2(1f, 0.86f), new Vector2(28f, 24f), new Vector2(-28f, 0f));
         var layout = col.gameObject.AddComponent<VerticalLayoutGroup>();
         layout.spacing = 12;
         layout.childForceExpandHeight = true;
@@ -126,10 +128,12 @@ public class EscMenuUI : MonoBehaviour
         layout.childControlWidth = true;
 
         AddButton(col.gameObject, "Devam Et", UiTheme.Approve, () => SetOpen(false));
+        AddButton(col.gameObject, "Ayarlar", UiTheme.ButtonWood, () => settings.SetActive(true));
         surrenderBtn = AddButton(col.gameObject, "Teslim Ol", UiTheme.ButtonWood, Surrender);
         AddButton(col.gameObject, "Lobiye Dön", UiTheme.Arcane, () => Leave(false));
         AddButton(col.gameObject, "Oyundan Çık", UiTheme.Reject, () => Leave(true));
 
+        settings = SettingsPanel.Build(panel);
         panel.SetActive(false);
     }
 

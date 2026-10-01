@@ -24,7 +24,7 @@ public class GameManager : MonoBehaviour
 
         // Ensure windowed 1280x720 and background execution for dual-instance multiplayer
         Application.runInBackground = true;
-        if (!Application.isEditor)
+        if (!Application.isEditor && !GameSettings.HasDisplay)
         {
             Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
         }
