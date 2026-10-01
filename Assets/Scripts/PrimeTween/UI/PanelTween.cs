@@ -7,12 +7,17 @@ public class PanelTween : MonoBehaviour
 {
     CanvasGroup group;
 
-    void OnEnable()
+    void OnEnable() => Play(0f);
+
+    // Restarts the fade; a list row calls Play(index * step) right after AddComponent to stagger.
+    public void Play(float delay)
     {
         group = GetComponent<CanvasGroup>();
         Tween.StopAll(onTarget: this);
         group.alpha = 0f;
-        Tween.Custom(this, 0f, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiNormal), (p, a) => p.group.alpha = a);
+        var settings = PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiNormal);
+        settings.startDelay = delay;
+        Tween.Custom(this, 0f, 1f, settings, (p, a) => p.group.alpha = a);
     }
 
     void OnDisable()
