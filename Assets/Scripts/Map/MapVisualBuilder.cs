@@ -34,6 +34,8 @@ public class MapVisualBuilder : MonoBehaviour
 
     // Runtime materials/textures/meshes of the current map. Destroying the GameObjects does not free them, so
     // every regeneration leaked a set (incl. a 1024² splatmap) until ClearVisuals released them.
+    public static Texture2D CurrentSplat { get; private set; }
+    public static float CurrentSplatWorldSize { get; private set; }
     private readonly List<Object> owned = new List<Object>();
 
     private void Awake()
@@ -204,6 +206,8 @@ public class MapVisualBuilder : MonoBehaviour
 
         Texture2D splatMap = TerrainPathGenerator.GenerateSplatMap(w, h, cs, tcs, bks, resPoints, bridgeSouth, bridgeNorth, riverPoints, 1024);
         terrainMat.SetTexture("_SplatTex", splatMap);
+        CurrentSplat = splatMap; // grass density reads the same dirt mask the terrain shader draws
+        CurrentSplatWorldSize = Mathf.Max(w, h) * cs;
         terrainMat.SetFloat("_MapSize", Mathf.Max(w, h) * cs);
         owned.AddRange(new Object[] { terrainMat, waterMat, cliffMat, bridgeMat, goldMat, woodMat, foodMat, obeliskMat, splatMap });
 
