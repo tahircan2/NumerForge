@@ -27,9 +27,9 @@ public static class UnitArtBuilder
         Directory.CreateDirectory(MatDir);
         Directory.CreateDirectory(UnitDir);
 
-        Save(BuildUnit("Worker", "Rogue", Weapon("axe_1handed", "r")));
+        Save(BuildUnit("Worker", "Rogue", Weapon("axe_1handed", "r", turn: Quaternion.Euler(0f, 180f, 0f))));
         Save(BuildUnit("Spearman", "Barbarian", Weapon("shield_round", "l", team: true), Spear()));
-        Save(BuildUnit("Archer", "Ranger", Weapon("bow_withString", "l")));
+        Save(BuildUnit("Archer", "Ranger", Weapon("bow_withString", "l", turn: Quaternion.Euler(0f, 0f, 180f))));
         Save(Mount(BuildUnit("Cavalry", "Knight", Weapon("sword_1handed", "r"), Weapon("shield_badge", "l", team: true))));
         Save(BuildUnit("NumericAdept", "Mage", Weapon("staff", "r")));
         Save(BuildSiege());
@@ -41,14 +41,15 @@ public static class UnitArtBuilder
 
     private readonly struct Held
     {
-        public readonly GameObject Model; public readonly string Hand; public readonly bool Team;
-        public Held(GameObject model, string hand, bool team) { Model = model; Hand = hand; Team = team; }
+        public readonly GameObject Model; public readonly string Hand; public readonly bool Team; public readonly Quaternion Turn;
+        public Held(GameObject model, string hand, bool team, Quaternion turn) { Model = model; Hand = hand; Team = team; Turn = turn; }
     }
 
-    private static Held Weapon(string file, string hand, bool team = false) =>
-        new Held(Load(Src + "Weapons/" + file + ".fbx"), hand, team);
+    // turn: extra local rotation in the hand slot (axe blade down, bow belly toward the archer).
+    private static Held Weapon(string file, string hand, bool team = false, Quaternion? turn = null) =>
+        new Held(Load(Src + "Weapons/" + file + ".fbx"), hand, team, turn ?? Quaternion.identity);
 
-    private static Held Spear() => new Held(Load(SpearFile), "r", false);
+    private static Held Spear() => new Held(Load(SpearFile), "r", false, Quaternion.identity);
 
     private static GameObject Load(string path) =>
         AssetDatabase.LoadAssetAtPath<GameObject>(path) ?? throw new FileNotFoundException(path);
@@ -71,6 +72,7 @@ public static class UnitArtBuilder
             var w = (GameObject)PrefabUtility.InstantiatePrefab(h.Model, slot);
             PrefabUtility.UnpackPrefabInstance(w, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             if (h.Model.name == "Spear") FitSpear(w);
+            w.transform.localRotation = h.Turn * w.transform.localRotation;
             if (h.Team) w.name += "_Team";
         }
 

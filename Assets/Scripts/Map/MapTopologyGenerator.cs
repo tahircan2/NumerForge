@@ -35,9 +35,10 @@ public static class MapTopologyGenerator
 
         var spawnPrng = new MapPRNG(context.SpawnSeed);
 
-        // Bounded jitter [-2, 2]
-        int jitterX = spawnPrng.NextInt(-2, 3);
-        int jitterY = spawnPrng.NextInt(-2, 3);
+        // The south TC lands anywhere along its own map edge (middle 60% of the width, 12-19% of the height); the north
+        // TC is its exact point mirror, so path parity stays fair for every roll.
+        int jitterX = spawnPrng.NextInt(-Mathf.RoundToInt(w * 0.3f), Mathf.RoundToInt(w * 0.3f) + 1);
+        int jitterY = spawnPrng.NextInt(-Mathf.RoundToInt(h * 0.03f), Mathf.RoundToInt(h * 0.04f) + 1);
 
         int baseX = w / 2;
         int baseY = Mathf.RoundToInt(h * 0.15f); // ~17 for 112

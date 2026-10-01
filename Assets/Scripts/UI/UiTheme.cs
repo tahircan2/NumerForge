@@ -12,8 +12,9 @@ public static class UiTheme
 {
     public static readonly Color Wood = new Color(0.11f, 0.085f, 0.06f, 0.95f);
     public static readonly Color WoodDark = new Color(0.06f, 0.05f, 0.04f, 0.94f);
-    public static readonly Color Gold = new Color(0.85f, 0.70f, 0.38f, 1f);
-    public static readonly Color GoldText = new Color(1f, 0.88f, 0.55f);
+    public static readonly Color Gold = new Color(0.96f, 0.74f, 0.18f, 1f);
+    public static readonly Color GoldText = new Color(1f, 0.84f, 0.32f);
+    public static readonly Color GoldGlow = new Color(1f, 0.93f, 0.45f);
     public static readonly Color Ivory = new Color(0.96f, 0.92f, 0.82f);
     public static readonly Color Muted = new Color(0.72f, 0.68f, 0.60f);
     public static readonly Color ButtonWood = new Color(0.47f, 0.36f, 0.22f);
@@ -129,12 +130,13 @@ public static class UiTheme
         b.targetGraphic = Sliced(rt.gameObject, "UI_Button", tint, true);
         var cb = b.colors;
         cb.normalColor = Color.white;
-        cb.highlightedColor = new Color(1.3f, 1.25f, 1.1f);
+        cb.highlightedColor = new Color(1.45f, 1.3f, 0.7f); // warm glow over the wood tint
         cb.pressedColor = new Color(0.7f, 0.7f, 0.7f);
         cb.selectedColor = Color.white;
         cb.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.8f);
         b.colors = cb;
         if (onClick != null) b.onClick.AddListener(onClick);
+        rt.gameObject.AddComponent<GoldHover>();
         // Bottom inset clears the button's baked depth edge.
         Text(rt.gameObject, "Label", Vector2.zero, Vector2.one, new Vector2(6f, 5f), new Vector2(-6f, -2f), size, Ivory, label,
             TextAlignmentOptions.Center);
@@ -208,5 +210,35 @@ public static class UiTheme
             }
             return sb.ToString();
         }
+    }
+}
+
+/// <summary>Button label turns glowing gold and the button swells a touch while the pointer is over it.</summary>
+public class GoldHover : MonoBehaviour, UnityEngine.EventSystems.IPointerEnterHandler, UnityEngine.EventSystems.IPointerExitHandler
+{
+    private TMP_Text label;
+    private Color rest;
+    private Button button;
+
+    private void Awake() { button = GetComponent<Button>(); }
+
+    public void OnPointerEnter(UnityEngine.EventSystems.PointerEventData e)
+    {
+        if (button != null && !button.interactable) return;
+        if (label == null) { label = GetComponentInChildren<TMP_Text>(); if (label != null) rest = label.color; }
+        if (label != null) label.color = UiTheme.GoldGlow;
+        transform.localScale = Vector3.one * 1.04f;
+    }
+
+    public void OnPointerExit(UnityEngine.EventSystems.PointerEventData e)
+    {
+        if (label != null) label.color = rest;
+        transform.localScale = Vector3.one;
+    }
+
+    private void OnDisable()
+    {
+        if (label != null) label.color = rest;
+        transform.localScale = Vector3.one;
     }
 }

@@ -219,42 +219,59 @@ public class WorldDecorator : MonoBehaviour
             return MapVisualBuilder.GetTerrainHeightAtWorld(new Vector3(x, 0, z));
         };
 
-        // ── 1. DENSE INSTANCED GRASS ACROSS ENTIRE MAP (one GPU draw per chunk, no GameObject per tuft) ──
+        // Hard no-grow areas: river water (incl. shoreline overlap) and bridge decks
+        System.Func<Vector2, bool> inWaterOrDeck = pos =>
+        {
+            if (MapVisualBuilder.TryGetRiverCenterlineWorldZ(pos.x, out float rz) && Mathf.Abs(pos.y - rz) < MapVisualBuilder.GetRiverWaterVisualHalfWidthWorld() + 0.4f) return true;
+            if (bridges != null) foreach (var br in bridges) if (Vector2.Distance(pos, new Vector2(br.x, br.z)) < 4.2f) return true;
+            return false;
+        };
+
+        // ── 1. DENSE INSTANCED GRASS: the whole map, then a thinner apron up the mountain-ring slopes ──
         var grass = GrassRenderer.Build(mainDecorRoot.transform);
         if (grass != null)
         {
-            const float step = 0.17f;
-            var dark = new Color(0.10f, 0.42f, 0.07f);
-            var light = new Color(0.30f, 0.80f, 0.14f);
-            var splat = MapVisualBuilder.CurrentSplat;
-            float splatSize = MapVisualBuilder.CurrentSplatWorldSize;
-            float gx = mapWidth * 0.5f, gz = mapHeight * 0.5f; // grass covers the whole map; the mountain ring hides the seam
-            int xSteps = Mathf.RoundToInt((gx * 2f) / step);
-            int zSteps = Mathf.RoundToInt((gz * 2f) / step);
-            for (int ix = 0; ix < xSteps; ix++)
+            var dark = new Color(0.05f, 0.20f, 0.04f);
+            var light = new Color(0.14f, 0.36f, 0.07f);
+            var dry = new Color(0.28f, 0.32f, 0.09f);
+            var footprints = new List<Bounds>();
+            foreach (var b in FogOfWarManager.RegisteredBuildings) if (b != null) footprints.Add(Building.FootprintBounds(b.buildingType, b.transform.position));
+            float halfW = mapWidth * 0.5f, halfH = mapHeight * 0.5f;
+            float apron = Mathf.Min(MapVisualBuilder.RingWidthFor(ctx.Width, ctx.Height) * 0.5f, 40f);
+            const int tuftBudget = 1300000;
+            float areaInner = mapWidth * mapHeight;
+            float stepIn = Mathf.Max(0.11f, Mathf.Sqrt(areaInner / tuftBudget));
+            float stepOut = stepIn * 2.2f;
+            float outerX = halfW + apron, outerZ = halfH + apron;
+            var rng = new System.Random((int)ctx.TerrainSeed);
+            for (float x = -outerX; x < outerX; x += stepIn)
             {
-                for (int iz = 0; iz < zSteps; iz++)
+                for (float z = -outerZ; z < outerZ; z += stepIn)
                 {
-                    float jx = (ix + Random.value) * step - gx;
-                    float jz = (iz + Random.value) * step - gz;
-
-                    // widest dirt value within a blade's reach, so tufts never lean onto a road
-                    float dirt = 0f;
-                    if (splat != null)
-                    {
-                        float u = jx / splatSize + 0.5f, v = jz / splatSize + 0.5f, d = 0.4f / splatSize;
-                        dirt = Mathf.Max(Mathf.Max(splat.GetPixelBilinear(u, v).r, splat.GetPixelBilinear(u + d, v).r),
-                                         Mathf.Max(splat.GetPixelBilinear(u - d, v).r, Mathf.Max(splat.GetPixelBilinear(u, v + d).r, splat.GetPixelBilinear(u, v - d).r)));
-                    }
-                    float keep = 1f - Mathf.SmoothStep(0.26f, 0.34f, dirt); // meadow soil mottling tops out at 0.28
+                    float jx = x + (float)rng.NextDouble() * stepIn, jz = z + (float)rng.NextDouble() * stepIn;
+                    bool inside = Mathf.Abs(jx) <= halfW && Mathf.Abs(jz) <= halfH;
+                    if (!inside && rng.NextDouble() * stepOut * stepOut > stepIn * stepIn) continue; // coarser out on the slopes
+                    if (TerrainPathGenerator.Blocks(jx, jz)) continue;
                     float clump = Mathf.PerlinNoise(jx * 0.17f + 11f, jz * 0.17f + 5f);
-                    keep *= Mathf.Lerp(0.7f, 1f, clump);
-                    if (Random.value > keep) continue;
-                    if (isExcluded(new Vector2(jx, jz), 0.2f)) continue;
+                    if (rng.NextDouble() > Mathf.Lerp(0.6f, 1f, clump)) continue;
+
+                    var pos2 = new Vector2(jx, jz);
+                    if (inside)
+                    {
+                        if (inWaterOrDeck(pos2)) continue;
+                        bool covered = false;
+                        foreach (var fb in footprints)
+                            if (Mathf.Abs(jx - fb.center.x) < fb.extents.x + 0.5f * Mathf.PerlinNoise(jx * 0.9f, jz * 0.9f) && Mathf.Abs(jz - fb.center.z) < fb.extents.z + 0.5f * Mathf.PerlinNoise(jx * 0.9f, jz * 0.9f)) { covered = true; break; }
+                        if (covered) continue;
+                    }
 
                     float patch = Mathf.PerlinNoise(jx * 0.06f + 40f, jz * 0.06f + 90f);
-                    float t = Mathf.Clamp01(patch * 0.7f + Random.value * 0.4f);
-                    grass.Add(new Vector3(jx, getGroundY(jx, jz) - 0.03f, jz), Color.Lerp(dark, light, t));
+                    float t = Mathf.Clamp01(patch * 0.7f + (float)rng.NextDouble() * 0.4f);
+                    Color col = Color.Lerp(dark, light, t);
+                    float dryness = Mathf.PerlinNoise(jx * 0.035f + 7f, jz * 0.035f + 71f);
+                    if (dryness > 0.62f) col = Color.Lerp(col, dry, (dryness - 0.62f) * 2.2f);
+                    float gy = inside ? getGroundY(jx, jz) : MapVisualBuilder.RingHeight(jx, jz, ctx.Width, ctx.Height, ctx.CellSize, ctx.Topology, ctx.TerrainSeed, out _);
+                    grass.Add(new Vector3(jx, gy - 0.03f, jz), col);
                 }
             }
             grass.Finish();
@@ -501,12 +518,12 @@ public class WorldDecorator : MonoBehaviour
             float so = (ctx.TerrainSeed % 1000u) * 0.37f;
             float outerX = mapWidth * 0.5f + ringW, outerZ = mapHeight * 0.5f + ringW;
             float perimeter = 2f * (mapWidth + mapHeight);
-            var treeGrid = new SpatialScatterGrid(3.5f);
+            var treeGrid = new SpatialScatterGrid(2.6f);
             var rockGrid = new SpatialScatterGrid(12f);
-            int treeMax = Mathf.RoundToInt(perimeter * ringW * 0.45f / 45f);
+            int treeMax = Mathf.RoundToInt(perimeter * ringW * 0.45f / 13f); // dense woodland, not a sparse belt
             int rockMax = Mathf.RoundToInt(perimeter * ringW / 400f);
             int trees = 0, rocks = 0;
-            for (int i = 0; i < (treeMax + rockMax) * 12 && (trees < treeMax || rocks < rockMax); i++)
+            for (int i = 0; i < (treeMax + rockMax) * 8 && (trees < treeMax || rocks < rockMax); i++)
             {
                 float rx = Random.Range(-outerX, outerX), rz = Random.Range(-outerZ, outerZ);
                 bool inside = Mathf.Abs(rx) <= mapWidth * 0.5f && Mathf.Abs(rz) <= mapHeight * 0.5f;
@@ -536,10 +553,10 @@ public class WorldDecorator : MonoBehaviour
                 }
                 else
                 {
-                    if (ringTrees.Count == 0 || trees >= treeMax || dn > 0.45f) continue;
-                    // Clumped forest, thinning toward the peaks.
-                    if (Mathf.PerlinNoise(rx * 0.04f + so, rz * 0.04f + so) < 0.4f || Random.value > 1f - dn * 1.5f + 0.1f) continue;
-                    if (!treeGrid.CanPlace(pos2D, 3f)) continue;
+                    if (ringTrees.Count == 0 || trees >= treeMax || dn > 0.92f) continue;
+                    // Forest all the way up the slopes, thinning only near the peaks.
+                    if (Mathf.PerlinNoise(rx * 0.04f + so, rz * 0.04f + so) < 0.12f || Random.value < dn * dn * 0.8f) continue;
+                    if (!treeGrid.CanPlace(pos2D, 2.3f)) continue;
                     prefab = ringTrees[Random.Range(0, ringTrees.Count)];
                     scale = Random.Range(1.2f, 2f);
                 }

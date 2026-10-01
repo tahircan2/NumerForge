@@ -73,17 +73,41 @@ public class GrassRenderer : MonoBehaviour
         building.Clear();
     }
 
-    /// <summary>Zero the tufts inside a building footprint (event-driven, one chunk upload per touched chunk).</summary>
+    /// <summary>Zero the tufts inside a footprint plus a ragged margin (event-driven, one chunk upload per touched chunk).</summary>
     public void ClearBounds(Bounds footprint)
     {
+        const float Margin = 1.2f;
+        var wide = footprint;
+        wide.Expand(Margin * 2f);
         foreach (var c in chunks)
         {
-            if (!c.bounds.Intersects(footprint)) continue;
+            if (!c.bounds.Intersects(wide)) continue;
             bool dirty = false;
             for (int i = 0; i < c.blades.Length; i++)
             {
                 var p = c.blades[i].pos;
-                if (c.blades[i].scale == 0f || p.x < footprint.min.x || p.x > footprint.max.x || p.z < footprint.min.z || p.z > footprint.max.z) continue;
+                if (c.blades[i].scale == 0f) continue;
+                float m = Margin * Mathf.PerlinNoise(p.x * 0.9f + 3.7f, p.z * 0.9f + 9.1f) * (Random.value < 0.15f ? 0.4f : 1f);
+                if (p.x < footprint.min.x - m || p.x > footprint.max.x + m || p.z < footprint.min.z - m || p.z > footprint.max.z + m) continue;
+                c.blades[i].scale = 0f;
+                dirty = true;
+            }
+            if (dirty) c.data.SetData(c.blades);
+        }
+    }
+
+    /// <summary>Zero the tufts that a new dirt stamp (pad or road) now covers.</summary>
+    public void ClearWhereDirt(Vector2 min, Vector2 max)
+    {
+        var region = new Bounds(new Vector3((min.x + max.x) * 0.5f, 0f, (min.y + max.y) * 0.5f), new Vector3(max.x - min.x, 400f, max.y - min.y));
+        foreach (var c in chunks)
+        {
+            if (!c.bounds.Intersects(region)) continue;
+            bool dirty = false;
+            for (int i = 0; i < c.blades.Length; i++)
+            {
+                var p = c.blades[i].pos;
+                if (c.blades[i].scale == 0f || p.x < min.x || p.x > max.x || p.z < min.y || p.z > max.y || !TerrainPathGenerator.Blocks(p.x, p.z)) continue;
                 c.blades[i].scale = 0f;
                 dirty = true;
             }

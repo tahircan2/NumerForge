@@ -165,9 +165,9 @@ public static class MapEconomyGenerator
     }
 
     /// <summary>
-    /// Section 19: the obelisk stands in the river right beside the CenterBridge, so both players reach it from
-    /// the bridge deck. Of the water tiles flanking the bridge, the one with the lowest A* distance difference
-    /// between the two Town Centers wins (then the one nearest the river centerline).
+    /// The Arithmetic Obelisk stands on dry land somewhere random in the contested band, away from both Town Centers,
+    /// at least 3 tiles clear of the river and 4 of any bridge. Candidates are drawn in random order and the first
+    /// whose A* distance from the two Town Centers differs by under 3% wins (the fairness gate allows 5%).
     /// </summary>
     private static void GenerateObelisk(MapRuntimeContext context, MapTopologyData topology, MapEconomyData data, MapPRNG prng)
     {
@@ -175,31 +175,42 @@ public static class MapEconomyGenerator
         int h = context.Height;
         Vector2Int chosenTile = new Vector2Int(w / 2, h / 2);
 
-        if (topology.bridges.Count >= 2 && topology.spawns.Count >= 2)
+        if (topology.spawns.Count >= 2)
         {
-            var bridge = topology.bridges[1];
-            int cx = bridge.bankSouth.x;
-            int half = bridge.width / 2;
-            int midY = (bridge.bankSouth.y + bridge.bankNorth.y) / 2;
-            float bestDiff = float.MaxValue;
-            int bestOff = int.MaxValue;
-            foreach (int x in new[] { cx - half - 1, cx + half + 1 })
+            int bandHalf = Mathf.RoundToInt(h * 0.2f); // the contested strip itself is all river, so the obelisk sits on the banks around it
+            var candidates = new List<Vector2Int>();
+            for (int x = Mathf.RoundToInt(w * 0.15f); x < Mathf.RoundToInt(w * 0.85f); x++)
             {
-                for (int y = bridge.bankSouth.y; y <= bridge.bankNorth.y; y++)
+                for (int y = h / 2 - bandHalf; y < h / 2 + bandHalf; y++)
                 {
-                    var tile = new Vector2Int(x, y);
-                    if (!CoordinateUtility.IsInBounds(tile, w, h) || !topology.waterMask[x, y] || topology.bridgeMask[x, y] || data.IsOccupied(x, y)) continue;
-                    float d0 = MapFairnessValidator.ComputeAStarPathDistance(topology.spawns[0].tcTile, tile, topology, w, h);
-                    float d1 = MapFairnessValidator.ComputeAStarPathDistance(topology.spawns[1].tcTile, tile, topology, w, h);
-                    if (d0 < 0f || d1 < 0f) continue;
-                    float diff = Mathf.Abs(d0 - d1);
-                    int off = Mathf.Abs(y - midY);
-                    if (diff < bestDiff - 0.01f || (Mathf.Abs(diff - bestDiff) <= 0.01f && off < bestOff))
-                    {
-                        bestDiff = diff;
-                        bestOff = off;
-                        chosenTile = tile;
-                    }
+                    var t = new Vector2Int(x, y);
+                    if (!CoordinateUtility.IsInBounds(t, w, h) || data.IsOccupied(x, y) || NearMask(topology.waterMask, x, y, 3) || NearMask(topology.bridgeMask, x, y, 4)) continue;
+                    if (CoordinateUtility.EuclideanDistance(topology.spawns[0].tcTile, t) < h * 0.18f || CoordinateUtility.EuclideanDistance(topology.spawns[1].tcTile, t) < h * 0.18f) continue;
+                    candidates.Add(t);
+                }
+            }
+            for (int i = candidates.Count - 1; i > 0; i--)
+            {
+                int j = prng.NextInt(0, i + 1);
+                (candidates[i], candidates[j]) = (candidates[j], candidates[i]);
+            }
+
+            float bestPct = float.MaxValue;
+            for (int i = 0; i < candidates.Count && i < 120; i++)
+            {
+                float d0 = MapFairnessValidator.ComputeAStarPathDistance(topology.spawns[0].tcTile, candidates[i], topology, w, h);
+                float d1 = MapFairnessValidator.ComputeAStarPathDistance(topology.spawns[1].tcTile, candidates[i], topology, w, h);
+                if (d0 < 0f || d1 < 0f) continue;
+                float pct = Mathf.Abs(d0 - d1) / Mathf.Max(d0, 1f) * 100f;
+                if (pct < bestPct) { bestPct = pct; chosenTile = candidates[i]; }
+                if (pct <= 3f) break;
+            }
+            if (bestPct == float.MaxValue) // nothing eligible: nearest dry tile to the map centre
+            {
+                for (int off = 0; off < h / 2; off++)
+                {
+                    int y = h / 2 + (off % 2 == 0 ? off / 2 : -(off / 2 + 1));
+                    if (CoordinateUtility.IsInBounds(w / 2, y, w, h) && !NearMask(topology.waterMask, w / 2, y, 2) && !NearMask(topology.bridgeMask, w / 2, y, 3)) { chosenTile = new Vector2Int(w / 2, y); break; }
                 }
             }
         }
@@ -208,6 +219,15 @@ public static class MapEconomyGenerator
         var worldPos = CoordinateUtility.GridToWorld(chosenTile, w, h, context.CellSize);
         data.obelisk = new ObeliskPlacementData(obeliskId, chosenTile, worldPos, 1);
         data.MarkOccupied(chosenTile.x, chosenTile.y, 2);
+    }
+
+    private static bool NearMask(bool[,] mask, int cx, int cy, int r)
+    {
+        int w = mask.GetLength(0), h = mask.GetLength(1);
+        for (int x = Mathf.Max(0, cx - r); x <= Mathf.Min(w - 1, cx + r); x++)
+            for (int y = Mathf.Max(0, cy - r); y <= Mathf.Min(h - 1, cy + r); y++)
+                if (mask[x, y]) return true;
+        return false;
     }
 
     private static bool IsValidResourceCandidate(Vector2Int tile, MapTopologyData topology, MapEconomyData data)
