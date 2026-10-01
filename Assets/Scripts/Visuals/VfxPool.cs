@@ -59,6 +59,7 @@ public class VfxPool : MonoBehaviour
         ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         ps.Clear(false);
         Play(impact, to);
+        if (impact == "Siege_Impact" && RTSCameraController.Instance != null && Visible(to)) RTSCameraController.Instance.Shake(to, 0.35f);
     }
 
     private ObjectPool<ParticleSystem> PoolFor(string name)
