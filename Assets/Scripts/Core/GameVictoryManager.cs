@@ -38,6 +38,45 @@ public class GameVictoryManager : MonoBehaviour
         TriggerGameOver(team == "Player1" ? "Player2" : "Player1");
     }
 
+    private float nextEliminationCheck;
+
+    // A side with no living unit that cannot train another (no queued unit, nothing affordable at a finished producer)
+    // can never act again; waiting for its Town Center to fall would leave the match hanging.
+    private void Update()
+    {
+        if (gameEnded || !CombatSystem.IsAuthority || Time.time < nextEliminationCheck) return;
+        var net = RTSNetworkManager.Instance;
+        if (net != null && net.lobbyState != NetworkLobbyState.InGame) return;
+        nextEliminationCheck = Time.time + 1f;
+        if (RTSNetworkManager.MatchElapsed < 10f) return;
+        foreach (string team in new[] { "Player1", "Player2" })
+        {
+            if (!IsEliminated(team)) continue;
+            Debug.Log($"[GameVictoryManager] {team} has no units and cannot train any: eliminated.");
+            TriggerGameOver(team == "Player1" ? "Player2" : "Player1");
+            return;
+        }
+    }
+
+    private static bool IsEliminated(string team)
+    {
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+            if (u != null && !u.IsDead && u.teamId == team) return false;
+        var economy = PlayerEconomy.Instance;
+        if (economy == null) return false;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b == null || b.teamId != team || b.IsDestroyed || b.IsUnderConstruction) continue;
+            if (b.QueueCount > 0) return false;
+            foreach (UnitType type in Enum.GetValues(typeof(UnitType)))
+            {
+                var def = GameData.GetUnit(type);
+                if (def.trainedAt == b.buildingType.ToString() && economy.CanAfford(def.cost, def.populationCost, team)) return false;
+            }
+        }
+        return true;
+    }
+
     /// <summary>Host/offline only; a client asks through <c>NetworkedActionRequest.RequestSurrender</c>.</summary>
     public void Surrender(string loserTeam)
     {
