@@ -115,7 +115,7 @@ public class HudOverlay : MonoBehaviour
         {
             float until = Time.unscaledTime + AlertSeconds;
             int i = alerts.FindIndex(a => (a.pos - pos).sqrMagnitude < AlertMergeRadius * AlertMergeRadius);
-            if (i >= 0) alerts[i] = (pos, until); else alerts.Add((pos, until));
+            if (i >= 0) alerts[i] = (pos, until); else { alerts.Add((pos, until)); MiniMapController.Current?.Ping(pos, new Color(1f, 0.2f, 0.2f, 0.9f)); }
         }
         lastHealth[o] = hp;
     }

@@ -1,3 +1,4 @@
+using PrimeTween;
 using UnityEngine;
 using UnityEngine.Rendering.PostProcessing;
 
@@ -171,6 +172,16 @@ public class WeatherVfx : MonoBehaviour
         loops[(int)type] = new Loop { ps = ps, baseRate = ps.emission.rateOverTimeMultiplier };
     }
 
+    // Eased fade of the shader parameters; a new weather retargets from the current values (latest wins).
+    private void FadeParameters(WeatherType want)
+    {
+        Tween.StopAll(onTarget: this);
+        var settings = PrimeTweenDefaults.World(WetFadeSeconds, Ease.InOutSine);
+        Tween.Custom(this, wetness, want == WeatherType.Rain || want == WeatherType.Storm ? 1f : 0f, settings, (w, v) => w.wetness = v);
+        Tween.Custom(this, stormFog, want == WeatherType.Storm ? 1f : 0f, settings, (w, v) => w.stormFog = v);
+        Tween.Custom(this, heat, want == WeatherType.Heatwave ? 1f : 0f, settings, (w, v) => w.heat = v);
+    }
+
     private void Update()
     {
         var weather = WeatherManager.Instance;
@@ -186,16 +197,11 @@ public class WeatherVfx : MonoBehaviour
             if (next != null) next.Play(true);
             shown = want;
             nextStrike = Time.time + Random.Range(1f, 3f);
+            FadeParameters(want);
         }
 
-        bool wet = want == WeatherType.Rain || want == WeatherType.Storm;
-        wetness = Mathf.MoveTowards(wetness, wet ? 1f : 0f, Time.deltaTime / WetFadeSeconds);
         Shader.SetGlobalFloat(WetnessId, wetness);
-
-        stormFog = Mathf.MoveTowards(stormFog, want == WeatherType.Storm ? 1f : 0f, Time.deltaTime / WetFadeSeconds);
         Shader.SetGlobalFloat(StormFogId, stormFog);
-
-        heat = Mathf.MoveTowards(heat, want == WeatherType.Heatwave ? 1f : 0f, Time.deltaTime / WetFadeSeconds);
         Shader.SetGlobalFloat(DrynessId, heat);
         Shader.SetGlobalFloat(ShimmerId, heat);
         if (shimmer != null) shimmer.gameObject.SetActive(heat > 0f);
@@ -298,6 +304,7 @@ public class WeatherVfx : MonoBehaviour
 
     private void OnDisable()
     {
+        Tween.StopAll(onTarget: this);
         Shader.SetGlobalFloat(WetnessId, 0f);
         if (sun != null) sun.cookie = null;
         Shader.SetGlobalFloat(StormFogId, 0f);

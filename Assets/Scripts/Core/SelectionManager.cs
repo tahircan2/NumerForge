@@ -343,7 +343,7 @@ public class SelectionManager : MonoBehaviour
             {
                 Vector3 center = Vector3.zero;
                 foreach (var u in group) center += u.transform.position;
-                RTSCameraController.Instance.FocusOnPosition(center / group.Count);
+                RTSCameraController.Instance.FocusOnPosition(center / group.Count, true);
             }
             return;
         }

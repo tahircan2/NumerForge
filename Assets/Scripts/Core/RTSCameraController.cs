@@ -1,3 +1,4 @@
+using PrimeTween;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.EventSystems;
@@ -105,7 +106,31 @@ public class RTSCameraController : MonoBehaviour
         Debug.Log($"[RTSCameraController] Map {context.Width}x{context.Height}: maxHeight={maxHeight:F1}f, moveSpeed={moveSpeed:F1}f");
     }
 
-    public void FocusOnPosition(Vector3 targetWorldPos)
+    // Aggregated shake: impacts add to one trauma value that decays, so a barrage never stacks offsets or restarts jumps.
+    private const float ShakeMaxOffset = 0.6f, ShakeRange = 60f;
+    private float trauma;
+    private Vector3 shakeApplied;
+    private Tween traumaTween, focusTween;
+
+    public void Shake(Vector3 worldPos, float strength)
+    {
+        float d = Vector3.Distance(new Vector3(worldPos.x, 0f, worldPos.z), new Vector3(transform.position.x, 0f, transform.position.z));
+        float add = strength * Mathf.Clamp01(1f - d / ShakeRange);
+        if (add <= 0.01f) return;
+        trauma = Mathf.Min(1f, trauma + add);
+        traumaTween.Stop();
+        traumaTween = Tween.Custom(this, trauma, 0f, PrimeTweenDefaults.World(PrimeTweenDefaults.Camera + 0.3f, Ease.Linear),
+            (c, v) => c.trauma = v);
+    }
+
+    private void LateUpdate()
+    {
+        if (trauma <= 0f) return;
+        shakeApplied = Random.insideUnitSphere * (trauma * trauma * ShakeMaxOffset);
+        transform.position += shakeApplied;
+    }
+
+    public void FocusOnPosition(Vector3 targetWorldPos, bool smooth = false)
     {
         if (cam == null) cam = GetComponent<Camera>();
         if (cam == null) cam = Camera.main;
@@ -117,12 +142,25 @@ public class RTSCameraController : MonoBehaviour
         targetPos.z = Mathf.Clamp(targetPos.z, minBounds.y, maxBounds.y);
         targetPos.y = Mathf.Clamp(targetPos.y, minHeight, maxHeight);
 
-        transform.position = targetPos;
         transform.rotation = Quaternion.Euler(50f, 0f, 0f);
+        focusTween.Stop();
+        if (!smooth) { transform.position = targetPos; return; }
+        Vector3 from = transform.position;
+        focusTween = Tween.Custom(this, 0f, 1f, PrimeTweenDefaults.World(PrimeTweenDefaults.Camera, Ease.InOutQuad),
+            (c, k) => c.transform.position = Vector3.Lerp(from, targetPos, k));
     }
+
+    private bool UserMoving() =>
+        IsDraggingMap || (Mouse.current != null && Mathf.Abs(Mouse.current.scroll.ReadValue().y) > 0.01f)
+        || (Keyboard.current != null && !SelectionManager.IsTypingInField &&
+            (Keyboard.current.wKey.isPressed || Keyboard.current.aKey.isPressed || Keyboard.current.sKey.isPressed || Keyboard.current.dKey.isPressed));
 
     private void Update()
     {
+        // Undo last frame's shake before input reads the position, so shake never accumulates into the camera.
+        transform.position -= shakeApplied;
+        shakeApplied = Vector3.zero;
+        if (focusTween.isAlive && UserMoving()) focusTween.Stop();
         if (EscMenuUI.IsOpen) return;
         HandleDragPanning();
         HandleKeyboardMovement();

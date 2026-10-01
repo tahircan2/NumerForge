@@ -1,3 +1,4 @@
+using PrimeTween;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -41,12 +42,14 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
 
     private void Awake()
     {
+        Current = this;
         if (miniMapRect == null) miniMapRect = GetComponent<RectTransform>();
         if (miniMapImage == null) miniMapImage = GetComponent<RawImage>();
     }
 
     private void OnDestroy()
     {
+        if (Current == this) Current = null;
         if (mapTexture != null) Destroy(mapTexture);
     }
 
@@ -252,6 +255,27 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
 
         cameraViewportBox.sizeDelta = new Vector2((maxX - minX) / worldW * mmW, (maxZ - minZ) / worldH * mmH);
         cameraViewportBox.anchoredPosition = new Vector2((minX + maxX) * 0.5f / worldW * mmW, (minZ + maxZ) * 0.5f / worldH * mmH);
+    }
+
+    public static MiniMapController Current { get; private set; }
+
+    // Expanding, fading square at the world position; presentation only.
+    public void Ping(Vector3 worldPos, Color color)
+    {
+        if (cameraViewportBox == null || worldW <= 0f || worldH <= 0f) return;
+        var go = new GameObject("MiniMapPing", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+        var rt = (RectTransform)go.transform;
+        rt.SetParent(cameraViewportBox.parent, false);
+        rt.anchoredPosition = new Vector2(worldPos.x / worldW * miniMapRect.rect.width, worldPos.z / worldH * miniMapRect.rect.height);
+        rt.sizeDelta = new Vector2(10f, 10f);
+        var img = go.GetComponent<UnityEngine.UI.Image>();
+        img.raycastTarget = false;
+        img.color = color;
+        Tween.Custom(rt, 0f, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiSlow * 3f, Ease.OutQuad), (t, k) =>
+        {
+            t.localScale = Vector3.one * (1f + 2f * k);
+            img.color = new Color(color.r, color.g, color.b, color.a * (1f - k));
+        }).OnComplete(go, g => Destroy(g));
     }
 
     public void OnPointerDown(PointerEventData eventData)
