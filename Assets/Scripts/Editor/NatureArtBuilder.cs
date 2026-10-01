@@ -16,11 +16,15 @@ public static class NatureArtBuilder
 
     private const string Forest = "KayKit_Forest/", Bits = "KayKit_ResourceBits/", Mega = "Quaternius_NatureMegaKit/", Crops = "Quaternius_Crops/";
 
+    private const string PtRoot = "Assets/Polytope Studio/Lowpoly_Environments/Prefabs/";
+    private const string PtTag = "PT/";
+
     private readonly struct Piece
     {
         public readonly string File; public readonly Vector3 Pos; public readonly float Yaw; public readonly float Scale;
-        public Piece(string file, float x = 0f, float z = 0f, float yaw = 0f, float scale = 1f)
-        { File = file; Pos = new Vector3(x, 0f, z); Yaw = yaw; Scale = scale; }
+        public readonly bool ByExtent; public readonly Material Mat;
+        public Piece(string file, float x = 0f, float z = 0f, float yaw = 0f, float scale = 1f, bool byExtent = false, Material mat = null)
+        { File = file; Pos = new Vector3(x, 0f, z); Yaw = yaw; Scale = scale; ByExtent = byExtent; Mat = mat; }
     }
 
     // MegaKit FBX material name -> texture; leaf-like sheets need alpha cutout.
@@ -49,33 +53,35 @@ public static class NatureArtBuilder
         foreach (var kv in MegaMats)
             megaMats[kv.Key] = SaveMaterial("M_Nature_" + kv.Key, Tex(Mega + "Textures/" + kv.Value.tex + ".png"), kv.Value.cutout);
 
-        // Resource nodes: ~2.2 m footprint (the gameplay box), stages by remaining share.
-        Save("Nodes/PF_NODE_Wood_Full", P(Forest + "Tree_1_A_Color1", 0f, 0f, 0f, 0.55f), P(Forest + "Tree_2_A_Color1", 0.9f, 0.6f, 60f, 0.55f), P(Forest + "Tree_3_A_Color1", -0.8f, 0.7f, 130f, 0.55f));
-        Save("Nodes/PF_NODE_Wood_Medium", P(Forest + "Tree_1_A_Color1", 0f, 0f, 0f, 0.55f), P(Forest + "Tree_2_A_Color1", 0.9f, 0.6f, 60f, 0.55f), P(Bits + "Wood_Log_A", -0.8f, 0.5f, 40f, 0.6f));
-        Save("Nodes/PF_NODE_Wood_Low", P(Forest + "Tree_3_A_Color1", 0f, 0f, 0f, 0.4f), P(Bits + "Wood_Log_Stack", 0.8f, 0.4f, 25f, 0.5f));
+        gold = GoldMaterial();
 
-        Save("Nodes/PF_NODE_Gold_Full", P(Forest + "Rock_1_E_Color1", 0f, 0f, 0f, 1.5f), P(Bits + "Gold_Nuggets", 0.8f, 0.5f, 20f, 1f), P(Bits + "Gold_Nugget_Large", -0.8f, -0.3f, 0f, 1.2f), P(Bits + "Gold_Nugget_Large", 0.1f, -0.9f, 70f, 1f));
-        Save("Nodes/PF_NODE_Gold_Medium", P(Forest + "Rock_1_E_Color1", 0f, 0f, 0f, 1.1f), P(Bits + "Gold_Nuggets", 0.7f, 0.4f, 20f, 0.8f), P(Bits + "Gold_Nugget_Medium", -0.7f, -0.2f, 0f, 1f));
-        Save("Nodes/PF_NODE_Gold_Low", P(Forest + "Rock_1_A_Color1", 0f, 0f, 0f, 1.3f), P(Bits + "Gold_Nugget_Medium", 0.6f, 0.2f, 0f, 1f));
+        // Resource nodes: ~2.2 m footprint (the gameplay box), stages by remaining share. PT pieces are sized by target metres.
+        Save("Nodes/PF_NODE_Wood_Full", Pt("Trees/PT_Pine_Tree_03_green", 2.8f), Pt("Trees/PT_Pine_Tree_03_green", 2.3f, 0.9f, 0.6f, 60f), Pt("Trees/PT_Pine_Tree_03_green", 2.5f, -0.8f, 0.7f, 130f));
+        Save("Nodes/PF_NODE_Wood_Medium", Pt("Trees/PT_Pine_Tree_03_green", 2.8f), Pt("Trees/PT_Pine_Tree_03_stump", 0.9f, 0.9f, 0.6f, 60f), Pt("Trees/PT_Pine_Tree_03_logs", 2.2f, -0.8f, 0.5f, 40f, true));
+        Save("Nodes/PF_NODE_Wood_Low", Pt("Trees/PT_Pine_Tree_03_stump", 0.9f), Pt("Trees/PT_Pine_Tree_03_logs", 2.0f, 0.8f, 0.4f, 25f, true));
+
+        Save("Nodes/PF_NODE_Gold_Full", Pt("Rocks/PT_Ore_Rock_01", 1.9f, 0f, 0f, 0f, false, gold), Pt("Rocks/PT_Ore_Rock_01", 1.1f, 0.9f, 0.5f, 20f, false, gold), Pt("Rocks/PT_Ore_Rock_01", 1.2f, -0.8f, -0.3f, 110f, false, gold));
+        Save("Nodes/PF_NODE_Gold_Medium", Pt("Rocks/PT_Ore_Rock_01", 1.4f, 0f, 0f, 0f, false, gold), Pt("Rocks/PT_Ore_Rock_01", 0.9f, 0.7f, 0.4f, 20f, false, gold));
+        Save("Nodes/PF_NODE_Gold_Low", Pt("Rocks/PT_Ore_Rock_01", 0.9f, 0f, 0f, 70f, false, gold));
 
         Save("Nodes/PF_NODE_Food_Full", P(Crops + "Corn_4", 0f, 0f, 0f, 0.6f), P(Crops + "Corn_4", 0.7f, 0.2f, 70f, 0.6f), P(Crops + "Corn_4", -0.3f, 0.7f, 140f, 0.6f), P(Crops + "Corn_4", -0.7f, -0.4f, 210f, 0.6f));
         Save("Nodes/PF_NODE_Food_Medium", P(Crops + "Corn_4", 0f, 0f, 0f, 0.6f), P(Crops + "Corn_4", 0.7f, 0.2f, 70f, 0.6f), P(Crops + "Corn_2", -0.5f, 0.6f, 140f, 0.6f));
         Save("Nodes/PF_NODE_Food_Low", P(Crops + "Corn_1", 0f, 0f, 0f, 0.6f), P(Crops + "Corn_1", 0.7f, 0.3f, 90f, 0.6f));
 
-        // Scatter and edge nature.
-        Save("Nature/PF_NAT_Grass_Tall", P(Mega + "Grass_Common_Tall", 0f, 0f, 0f, 0.5f));
-        Save("Nature/PF_NAT_Grass_Wispy", P(Mega + "Grass_Wispy_Short", 0f, 0f, 0f, 0.6f));
-        Save("Nature/PF_NAT_Grass_Blade", P(Forest + "Grass_2_A_Color1", 0f, 0f, 0f, 0.7f));
-        Save("Nature/PF_NAT_Flower_A", P(Mega + "Flower_3_Group", 0f, 0f, 0f, 0.45f));
-        Save("Nature/PF_NAT_Flower_B", P(Mega + "Flower_4_Group", 0f, 0f, 0f, 0.45f));
-        Save("Nature/PF_NAT_Bush", P(Mega + "Bush_Common", 0f, 0f, 0f, 0.6f));
-        Save("Nature/PF_NAT_Bush_Flowers", P(Mega + "Bush_Common_Flowers", 0f, 0f, 0f, 0.6f));
-        Save("Nature/PF_NAT_Pebble", P(Mega + "Pebble_Round_1", 0f, 0f, 0f, 1.6f));
-        Save("Nature/PF_NAT_RockSmall", P(Forest + "Rock_1_A_Color1", 0f, 0f, 0f, 1.2f));
-        Save("Nature/PF_NAT_TreeCommon", P(Mega + "CommonTree_1", 0f, 0f, 0f, 0.5f));
-        Save("Nature/PF_NAT_Pine", P(Mega + "Pine_2", 0f, 0f, 0f, 0.5f));
-        Save("Nature/PF_NAT_TreeStylized", P(Forest + "Tree_2_A_Color1", 0f, 0f, 0f, 0.7f));
-        Save("Nature/PF_NAT_RockMedium", P(Mega + "Rock_Medium_1", 0f, 0f, 0f, 0.6f));
+        // Scatter and edge nature: Polytope pieces at the old prefab sizes.
+        Save("Nature/PF_NAT_Grass_Tall", Pt("Plants/PT_Grass_02", 0.9f));
+        Save("Nature/PF_NAT_Grass_Wispy", Pt("Plants/PT_Grass_02", 0.55f));
+        Save("Nature/PF_NAT_Grass_Blade", Pt("Plants/PT_Grass_02", 0.7f, 0f, 0f, 90f));
+        Save("Nature/PF_NAT_Flower_A", Pt("Flowers/PT_Poppy_02", 0.8f));
+        Save("Nature/PF_NAT_Flower_B", Pt("Flowers/PT_Poppy_02", 0.55f, 0f, 0f, 140f));
+        Save("Nature/PF_NAT_Bush", Pt("Shrubs/PT_Generic_Shrub_01_green", 1.0f));
+        Save("Nature/PF_NAT_Bush_Flowers", Pt("Shrubs/PT_Generic_Shrub_01_green", 1.0f), Pt("Flowers/PT_Poppy_02", 0.5f, 0.45f, 0.2f), Pt("Flowers/PT_Poppy_02", 0.4f, -0.35f, 0.4f, 70f));
+        Save("Nature/PF_NAT_Pebble", Pt("Rocks/PT_River_Rock_Pile_02", 0.9f, 0f, 0f, 0f, true));
+        Save("Nature/PF_NAT_RockSmall", Pt("Rocks/PT_Generic_Rock_01", 0.7f, 0f, 0f, 0f, true));
+        Save("Nature/PF_NAT_TreeCommon", Pt("Trees/PT_Fruit_Tree_01_green", 3.6f));
+        Save("Nature/PF_NAT_Pine", Pt("Trees/PT_Pine_Tree_03_green", 4.4f));
+        Save("Nature/PF_NAT_TreeStylized", Pt("Trees/PT_Fruit_Tree_01_dead", 3.3f));
+        Save("Nature/PF_NAT_RockMedium", Pt("Rocks/PT_Generic_Rock_01", 1.9f, 0f, 0f, 0f, true));
 
         // Carry props on the worker's back.
         Save("Props/PF_PROP_Carry_Wood", P(Bits + "Wood_Log_Stack", 0f, 0f, 0f, 0.3f));
@@ -87,6 +93,61 @@ public static class NatureArtBuilder
     }
 
     private static Piece P(string file, float x, float z, float yaw, float scale) => new Piece(file, x, z, yaw, scale);
+
+    private static Material gold;
+
+    private static Piece Pt(string rel, float target, float x = 0f, float z = 0f, float yaw = 0f, bool byExtent = false, Material mat = null)
+        => new Piece(PtTag + rel, x, z, yaw, target, byExtent, mat);
+
+    // Gold ore: the pack's rock material with the ore tint and glow turned up and the rune decals off.
+    private static Material GoldMaterial()
+    {
+        const string path = MatDir + "M_PT_Gold.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat == null)
+        {
+            var src = AssetDatabase.LoadAssetAtPath<Material>("Assets/Polytope Studio/Lowpoly_Environments/Sources/Materials/PT_Rocks_mat.mat");
+            mat = new Material(src);
+            AssetDatabase.CreateAsset(mat, path);
+        }
+        mat.SetFloat("_DECALSONOFF", 0f); mat.DisableKeyword("_DECALSONOFF_ON");
+        mat.SetColor("_OreColor", new Color(1.9f, 1.25f, 0.18f));
+        mat.SetFloat("_OREEMISSIONONOFF", 1f); mat.EnableKeyword("_OREEMISSIONONOFF_ON");
+        mat.SetColor("_OreEmissionColor", new Color(2.5f, 1.4f, 0.1f));
+        mat.SetFloat("_OreEmissionIntensity", 1.0f);
+        mat.SetFloat("_ANIMATEOREEMISSIONONOFF", 0f);
+        mat.SetFloat("_GRADIENTONOFF", 1f); mat.EnableKeyword("_GRADIENTONOFF_ON");
+        mat.SetColor("_TopColor", new Color(1.25f, 0.9f, 0.3f)); mat.SetColor("_GroundColor", new Color(0.45f, 0.27f, 0.06f));
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    // Keeps the pack's own materials; Scale is the target height (or longest side) in metres, measured on LOD0.
+    private static void AddPt(Transform parent, Piece p)
+    {
+        string path = PtRoot + p.File.Substring(PtTag.Length) + ".prefab";
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        if (prefab == null) throw new FileNotFoundException(path);
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+        go.transform.localPosition = Vector3.zero; go.transform.localRotation = Quaternion.identity; go.transform.localScale = Vector3.one;
+        var b = new Bounds(); bool first = true;
+        foreach (var r in go.GetComponentsInChildren<Renderer>())
+        {
+            if (r.name.EndsWith("LOD1") || r.name.EndsWith("LOD2")) continue;
+            if (first) { b = r.bounds; first = false; } else b.Encapsulate(r.bounds);
+        }
+        float size = p.ByExtent ? Mathf.Max(b.size.x, b.size.z) : b.size.y;
+        go.transform.localScale = Vector3.one * (p.Scale / Mathf.Max(size, 0.001f));
+        go.transform.localRotation = Quaternion.Euler(0f, p.Yaw, 0f);
+        go.transform.localPosition = p.Pos;
+        if (p.Mat == null) return;
+        foreach (var r in go.GetComponentsInChildren<Renderer>())
+        {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++) mats[i] = p.Mat;
+            r.sharedMaterials = mats;
+        }
+    }
 
     private static Texture2D Tex(string rel) => AssetDatabase.LoadAssetAtPath<Texture2D>(Src + rel);
 
@@ -141,6 +202,7 @@ public static class NatureArtBuilder
         bool noShadow = relPath.StartsWith("Nature/PF_NAT_Grass") || relPath.StartsWith("Nature/PF_NAT_Flower") || relPath == "Nature/PF_NAT_Pebble";
         foreach (var p in pieces)
         {
+            if (p.File.StartsWith(PtTag)) { AddPt(root.transform, p); continue; }
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(Src + p.File + ".fbx");
             if (model == null) { Object.DestroyImmediate(root); throw new FileNotFoundException(Src + p.File + ".fbx"); }
             var go = (GameObject)PrefabUtility.InstantiatePrefab(model, root.transform);
@@ -156,6 +218,8 @@ public static class NatureArtBuilder
                 if (noShadow) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
         }
+        if (noShadow)
+            foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         foreach (var col in root.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
         PrefabUtility.SaveAsPrefabAsset(root, ResDir + relPath + ".prefab");
         Object.DestroyImmediate(root);
