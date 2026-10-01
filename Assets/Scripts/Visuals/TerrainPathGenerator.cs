@@ -49,56 +49,7 @@ public static class TerrainPathGenerator
             foreach (var r in resources) StampPad(r, new Vector2(1.1f, 1.1f), 1.3f);
         }
 
-        // 5. Clearings at Bridgeheads (~6m radius)
-        if (bridgeSouth != null)
-        {
-            foreach (var bs in bridgeSouth)
-            {
-                DrawClearing(splat, resolution, worldSize, new Vector2(bs.x, bs.z), 6.5f, 0.95f);
-            }
-        }
-        if (bridgeNorth != null)
-        {
-            foreach (var bn in bridgeNorth)
-            {
-                DrawClearing(splat, resolution, worldSize, new Vector2(bn.x, bn.z), 6.5f, 0.95f);
-            }
-        }
-
-        // 7. Arterial Highways: Town Centers <-> Bridgeheads (~4.0m)
-        if (townCenters != null && townCenters.Count >= 2)
-        {
-            Vector2 p1Tc = new Vector2(townCenters[0].x, townCenters[0].z);
-            Vector2 p2Tc = new Vector2(townCenters[1].x, townCenters[1].z);
-
-            if (bridgeSouth != null)
-            {
-                foreach (var bs in bridgeSouth)
-                {
-                    DrawRoad(splat, resolution, worldSize, p1Tc, new Vector2(bs.x, bs.z), 3.8f, 0.95f);
-                }
-            }
-
-            if (bridgeNorth != null)
-            {
-                foreach (var bn in bridgeNorth)
-                {
-                    DrawRoad(splat, resolution, worldSize, p2Tc, new Vector2(bn.x, bn.z), 3.8f, 0.95f);
-                }
-            }
-        }
-
-        // 8. Trails across bridges connecting South bank to North bank
-        if (bridgeSouth != null && bridgeNorth != null)
-        {
-            for (int i = 0; i < Mathf.Min(bridgeSouth.Count, bridgeNorth.Count); i++)
-            {
-                DrawRoad(splat, resolution, worldSize, 
-                    new Vector2(bridgeSouth[i].x, bridgeSouth[i].z), 
-                    new Vector2(bridgeNorth[i].x, bridgeNorth[i].z), 
-                    4.0f, 1.0f);
-            }
-        }
+        // Bridges get no dirt road or clearing; only Town Centers and resource nodes are linked.
 
         // 9. Trails from Town Centers to nearby Resource Nodes (~2.8m footpath)
         if (townCenters != null && resources != null)
