@@ -1,0 +1,92 @@
+{
+  "difficulties": [
+    {
+      "name": "Easy",
+      "label": "Kolay",
+      "decisionSeconds": 6,
+      "strategistSeconds": 45,
+      "workerTarget": 8,
+      "maxHouses": 3,
+      "waveSize": 10,
+      "waveCooldownSeconds": 150,
+      "counterComposition": false,
+      "postures": ["Boom", "Timing", "Defend"]
+    },
+    {
+      "name": "Normal",
+      "label": "Normal",
+      "decisionSeconds": 3,
+      "strategistSeconds": 40,
+      "workerTarget": 14,
+      "maxHouses": 5,
+      "waveSize": 8,
+      "waveCooldownSeconds": 75,
+      "counterComposition": true,
+      "postures": ["Boom", "Rush", "Timing", "Tech", "Defend"]
+    },
+    {
+      "name": "Hard",
+      "label": "Zor",
+      "decisionSeconds": 1.5,
+      "strategistSeconds": 30,
+      "workerTarget": 20,
+      "maxHouses": 8,
+      "waveSize": 10,
+      "waveCooldownSeconds": 50,
+      "counterComposition": true,
+      "postures": ["Boom", "Rush", "Timing", "Tech", "Defend"]
+    }
+  ],
+  "postures": [
+    {
+      "name": "Boom",
+      "label": "Ekonomi",
+      "workerDelta": 4,
+      "buildOrder": ["GatheringCamp", "Barracks", "Academy", "ArcheryRange"],
+      "unitMix": ["Spearman", "Archer"],
+      "attacks": false,
+      "advanceAge": true,
+      "research": true
+    },
+    {
+      "name": "Rush",
+      "label": "Erken baskın",
+      "workerDelta": -4,
+      "buildOrder": ["Barracks", "ArcheryRange"],
+      "unitMix": ["Spearman", "Spearman", "Archer"],
+      "attacks": true,
+      "advanceAge": false,
+      "research": false
+    },
+    {
+      "name": "Timing",
+      "label": "Zamanlama saldırısı",
+      "workerDelta": 0,
+      "buildOrder": ["Barracks", "Academy", "ArcheryRange", "Stable"],
+      "unitMix": ["Cavalry", "Archer", "Spearman"],
+      "attacks": true,
+      "advanceAge": true,
+      "research": false
+    },
+    {
+      "name": "Tech",
+      "label": "Teknoloji ve Adept",
+      "workerDelta": 2,
+      "buildOrder": ["Barracks", "Academy", "Observatory", "Stable", "SiegeWorkshop"],
+      "unitMix": ["Spearman", "Archer", "Cavalry", "Siege", "NumericAdept"],
+      "attacks": true,
+      "advanceAge": true,
+      "research": true
+    },
+    {
+      "name": "Defend",
+      "label": "Savunma",
+      "workerDelta": 0,
+      "buildOrder": ["Barracks", "ArcheryRange"],
+      "unitMix": ["Spearman", "Archer"],
+      "attacks": false,
+      "advanceAge": false,
+      "research": false
+    }
+  ]
+}

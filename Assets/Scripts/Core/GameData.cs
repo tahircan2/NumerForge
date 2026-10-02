@@ -15,6 +15,8 @@ public static class GameData
     public const string KnowledgeFolder = "ai/rag/knowledge";
     public const string ResourcesFolder = "GameData";
     public static readonly string[] FileNames = { "units", "buildings", "technologies", "operations", "game_constants" };
+    public const string BotFolder = "ai/bot";
+    public const string BotProfilesFile = "bot_profiles";
 
     [Serializable]
     public class UnitDef
@@ -184,6 +186,43 @@ public static class GameData
     }
 
     [Serializable]
+    public class BotDifficulty
+    {
+        public string name;
+        public string label;
+        public float decisionSeconds;
+        public float strategistSeconds;
+        public int workerTarget;
+        public int maxHouses;
+        public int waveSize;
+        public float waveCooldownSeconds;
+        public bool counterComposition;
+        public string[] postures;
+    }
+
+    [Serializable]
+    public class BotPosture
+    {
+        public string name;
+        public string label;
+        public int workerDelta;
+        public string[] buildOrder;
+        public string[] unitMix;
+        public bool attacks;
+        public bool advanceAge;
+        public bool research;
+        [NonSerialized] public BuildingType[] Builds;
+        [NonSerialized] public UnitType[] Units;
+    }
+
+    [Serializable]
+    public class BotProfileSet
+    {
+        public BotDifficulty[] difficulties;
+        public BotPosture[] postures;
+    }
+
+    [Serializable]
     private class ArrayWrapper<T>
     {
         public T[] items;
@@ -198,10 +237,28 @@ public static class GameData
     private static TechDef[] technologies;
     private static OperationDef[] operations;
     private static GameConstants constants;
+    private static BotProfileSet botProfiles;
 
     public static GameConstants Constants { get { EnsureLoaded(); return constants; } }
     public static IReadOnlyList<TechDef> Technologies { get { EnsureLoaded(); return technologies; } }
     public static IReadOnlyList<OperationDef> Operations { get { EnsureLoaded(); return operations; } }
+
+    /// <summary>Solo bot difficulties and postures (ai/bot/bot_profiles.json); unit/building numbers stay in the knowledge files.</summary>
+    public static BotProfileSet BotProfiles { get { EnsureLoaded(); return botProfiles; } }
+
+    public static BotDifficulty GetBotDifficulty(string name)
+    {
+        foreach (var d in BotProfiles.difficulties)
+            if (string.Equals(d.name, name, StringComparison.OrdinalIgnoreCase)) return d;
+        return null;
+    }
+
+    public static BotPosture GetBotPosture(string name)
+    {
+        foreach (var p in BotProfiles.postures)
+            if (string.Equals(p.name, name, StringComparison.OrdinalIgnoreCase)) return p;
+        return null;
+    }
 
     public static UnitDef GetUnit(UnitType type) { EnsureLoaded(); return units[type]; }
     public static BuildingDef GetBuilding(BuildingType type) { EnsureLoaded(); return buildings[type]; }
@@ -272,10 +329,12 @@ public static class GameData
         return parts.Count > 0 ? string.Join(" ", parts) : "Free";
     }
 
-    public static string ReadRawJson(string fileName)
+    public static string ReadRawJson(string fileName) => ReadRawJson(KnowledgeFolder, fileName);
+
+    public static string ReadRawJson(string folder, string fileName)
     {
 #if UNITY_EDITOR
-        string path = Path.GetFullPath(Path.Combine(Application.dataPath, "..", KnowledgeFolder, fileName + ".json"));
+        string path = Path.GetFullPath(Path.Combine(Application.dataPath, "..", folder, fileName + ".json"));
         if (!File.Exists(path)) throw new InvalidOperationException($"[GameData] Missing knowledge file: {path}");
         return File.ReadAllText(path);
 #else
@@ -307,6 +366,7 @@ public static class GameData
         technologies = ParseArray<TechDef>("technologies");
         operations = ParseArray<OperationDef>("operations");
         constants = JsonUtility.FromJson<GameConstants>(ReadRawJson("game_constants"));
+        botProfiles = LoadBotProfiles();
 
         foreach (UnitType t in Enum.GetValues(typeof(UnitType)))
             if (!units.ContainsKey(t)) throw new InvalidOperationException($"[GameData] units.json has no entry for {t}");
@@ -314,6 +374,21 @@ public static class GameData
             if (!buildings.ContainsKey(t)) throw new InvalidOperationException($"[GameData] buildings.json has no entry for {t}");
 
         loaded = true;
+    }
+
+    private static BotProfileSet LoadBotProfiles()
+    {
+        var set = JsonUtility.FromJson<BotProfileSet>(ReadRawJson(BotFolder, BotProfilesFile));
+        foreach (var p in set.postures)
+        {
+            p.Builds = Array.ConvertAll(p.buildOrder, n => ParseEnum<BuildingType>(n, BotProfilesFile));
+            p.Units = Array.ConvertAll(p.unitMix, n => ParseEnum<UnitType>(n, BotProfilesFile));
+        }
+        foreach (var d in set.difficulties)
+            foreach (var name in d.postures)
+                if (Array.Find(set.postures, p => p.name == name) == null)
+                    throw new InvalidOperationException($"[GameData] {BotProfilesFile}.json: unknown posture '{name}' in {d.name}");
+        return set;
     }
 
     private static T[] ParseArray<T>(string fileName)
