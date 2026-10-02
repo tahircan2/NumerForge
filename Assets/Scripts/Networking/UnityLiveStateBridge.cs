@@ -12,7 +12,7 @@ using UnityEngine;
 /// UnityLiveStateBridge — Phase 4 Step 4.1 Live State HTTP Server.
 /// Master Spec Section 41, 46, 47, 49:
 /// Provides lightweight, non-blocking HTTP endpoints (http://127.0.0.1:8765/snapshot)
-/// for the Python MCP server and LangGraph AI agent to read real-time, authoritative,
+/// for the Python MCP server and AI agent to read real-time, authoritative,
 /// fog-filtered game state directly from Unity Play Mode.
 /// </summary>
 public class UnityLiveStateBridge : MonoBehaviour
@@ -544,6 +544,8 @@ public class UnityLiveStateBridge : MonoBehaviour
                     value = e.value,
                     value_revealed = e.valueRevealed,
                     zone = e.zone,
+                    grid_x = e.gridPosition.x,
+                    grid_y = e.gridPosition.y,
                     pos_x = e.worldPosition.x,
                     pos_y = e.worldPosition.y,
                     pos_z = e.worldPosition.z
@@ -890,6 +892,8 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int value;
         public bool value_revealed;
         public string zone;
+        public int grid_x;
+        public int grid_y;
         public float pos_x;
         public float pos_y;
         public float pos_z;

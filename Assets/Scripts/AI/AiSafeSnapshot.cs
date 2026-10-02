@@ -83,6 +83,7 @@ public class VisibleEnemyInfo
     public bool valueRevealed;    // True if revealed via MEASURE or combat (Section 26)
     public int value;             // Only valid if valueRevealed == true
     public string zone;           // Named zone (NorthGate, CentralForest, etc.)
+    public Vector2Int gridPosition;
     public Vector3 worldPosition;
 }
 

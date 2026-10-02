@@ -22,11 +22,13 @@ copy .env.example .env
 
 Every command below runs inside this venv.
 
-## RAG index
+## Game knowledge (RAG)
+
+Nothing to build: `search_game_knowledge` reads `ai/rag/knowledge/` directly (name/alias match + BM25, Turkish and
+English). After a knowledge change, refresh the manifest:
 
 ```powershell
-python ai/rag/build_index.py
-# Writes the ChromaDB index to ai/rag/index/ from ai/rag/knowledge/. Rebuild after any knowledge change.
+python ai/rag/knowledge_base.py --manifest
 ```
 
 ## Unity project
@@ -41,7 +43,7 @@ python ai/rag/build_index.py
 1. **Unity host** — Editor Play Mode (or the build with `-host`). The host starts
    `UnityLiveStateBridge` on `http://127.0.0.1:8765` (read-only AI state + plan validation).
 2. **AI gateway** — `python ai/agent/agent_server.py` (port 8766). The HUD's AI panel posts here.
-3. **MCP server** — nothing to start: the agent spawns `ai/mcp-server/server.py` over stdio per request.
+3. **MCP server** — nothing to start: the agent gateway starts `ai/mcp-server/server.py` over stdio on the first question and keeps that one session open.
    For a standalone inspection run: `python ai/mcp-server/server.py`.
 4. **Client** — the standalone build with `-client` (see below).
 

@@ -1,12 +1,12 @@
 """
 NumerForge — Custom MCP Server
 Section 45: Python 3.10+, Official MCP Python SDK
-Section 46: 9 tools (8 live-state + 1 RAG)
+Section 46: 10 tools (9 live-state + 1 RAG)
 Section 47: Each tool has typed input, typed output, description, validation, error, logging
 Section 49: Structured logging — NO secrets, NO hidden state in logs
 
 Usage:
-    python server.py            (stdio transport; the agent spawns it per run)
+    python server.py            (stdio transport; the agent service keeps one session open)
 
 Session: the agent passes the gateway session in the request `_meta.session_id`. A stdio server is reachable only
 by the process that spawned it, so that value is trusted; without `_meta` the process session
@@ -15,11 +15,11 @@ by the process that spawned it, so that value is trusted; without `_meta` the pr
 
 import json
 import logging
-from typing import Annotated, Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional, Union
 
 from dotenv import load_dotenv
-from mcp.server.fastmcp import Context, FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, Field
 
 from tools.live_state_tools import (
@@ -31,6 +31,7 @@ from tools.live_state_tools import (
     estimate_plan_cost,
     get_recent_events,
     get_build_sites,
+    get_situation_brief,
     local_session_id,
 )
 from tools.rag_tool import search_game_knowledge
@@ -40,7 +41,7 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(message)s")  # stderr; stdout is the MCP stream
 logger = logging.getLogger(__name__)
 
-mcp = FastMCP(
+mcp = MCPServer(
     name="iki-masa-game-server",
     instructions=(
         "Read-only inspection and retrieval tools for NumerForge. "
@@ -91,6 +92,7 @@ class VisibleEnemy(BaseModel):
     unit_type: str
     zone: str
     position: list[float]
+    tile: Optional[Tile]
     health: float
     max_health: float
     value: Optional[float]
@@ -135,7 +137,9 @@ class PlanCost(BaseModel):
     total_cost: dict[str, int]
     essence_cost: int
     pop_impact: int
-    affordable: bool
+    affordable: Optional[bool]
+    live_data: bool
+    live_data_error: Optional[str] = None
     shortages: list[Shortage]
     errors: list[str]
 
@@ -152,6 +156,18 @@ class BuildSites(BaseModel):
     source: str
 
 
+class SituationBrief(BaseModel):
+    match_time_s: Optional[float]
+    economy: dict[str, Any]
+    army: dict[str, Any]
+    buildings: dict[str, Any]
+    visible_enemies: dict[str, Any]
+    weather: dict[str, Any]
+    technology: dict[str, Any]
+    alerts: Union[list[dict[str, Any]], dict[str, Any]]
+    source: str
+
+
 class KnowledgeHit(BaseModel):
     source_id: str
     score: float
@@ -159,8 +175,7 @@ class KnowledgeHit(BaseModel):
 
 
 def _session(ctx: Context) -> str:
-    meta = ctx.request_context.meta
-    sid = getattr(meta, "session_id", None) if meta is not None else None
+    sid = (ctx.request_context.meta or {}).get("session_id")  # MCP 2.x: `_meta` is a dict
     return local_session_id() if sid is None else str(sid)
 
 
@@ -191,7 +206,7 @@ def tool_get_army_status(ctx: Context) -> ArmyStatus:
 @mcp.tool(name="get_visible_enemies")
 def tool_get_visible_enemies(ctx: Context) -> list[VisibleEnemy]:
     """Get currently visible enemy units (fog-filtered by VisibilityService). Hidden enemies are never returned.
-    value is set only if revealed via MEASURE or combat."""
+    tile is the enemy's grid tile (usable as MOVE_GROUP target_tile); value is set only if revealed via MEASURE or combat."""
     return [VisibleEnemy(**e) for e in _checked(get_visible_enemies(session_id=_session(ctx)))]
 
 
@@ -211,6 +226,7 @@ def tool_get_weather_forecast(ctx: Context) -> WeatherForecast:
 def tool_estimate_plan_cost(actions: Annotated[list[PlanAction], Field(min_length=1, max_length=20)],
                             ctx: Context) -> PlanCost:
     """Estimate total resource cost and population impact of a proposed action list from the balance data.
+    affordable is null when live resources are unavailable (live_data false): affordability is then unknown.
     Does NOT execute anything."""
     plain = [a.model_dump(exclude_none=True) for a in actions]
     return PlanCost(**_checked(estimate_plan_cost(session_id=_session(ctx), actions=plain)))
@@ -231,6 +247,14 @@ def tool_get_build_sites(ctx: Context,
     return BuildSites(**_checked(get_build_sites(session_id=_session(ctx), building_type=building_type)))
 
 
+@mcp.tool(name="get_situation_brief")
+def tool_get_situation_brief(ctx: Context) -> SituationBrief:
+    """One-call overview of your own side (fog-filtered): resources, population, age, army counts, own buildings and
+    queues, visible-enemy counts by type and zone, weather, technology, last alerts, match time. A part that could not
+    be read carries {"error"}. Use the single tools for unit ids, tiles and cost estimates."""
+    return SituationBrief(**_checked(get_situation_brief(session_id=_session(ctx))))
+
+
 @mcp.tool(name="search_game_knowledge")
 def tool_search_game_knowledge(query: Annotated[str, Field(min_length=1, max_length=200)],
                                top_k: Annotated[int, Field(ge=1, le=10)] = 3) -> list[KnowledgeHit]:
@@ -240,5 +264,5 @@ def tool_search_game_knowledge(query: Annotated[str, Field(min_length=1, max_len
 
 
 if __name__ == "__main__":
-    logger.info(json.dumps({"event": "mcp_server_start", "transport": "stdio", "tools": 9}))
+    logger.info(json.dumps({"event": "mcp_server_start", "transport": "stdio", "tools": 10}))
     mcp.run()

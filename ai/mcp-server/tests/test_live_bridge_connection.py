@@ -24,8 +24,10 @@ from tools.live_state_tools import (
     estimate_plan_cost,
     get_recent_events,
     get_build_sites,
+    get_situation_brief,
     resolve_player,
     BRIDGE_UNAVAILABLE,
+    BRIDGE_SESSION_MISMATCH,
 )
 
 
@@ -40,21 +42,24 @@ def test_session_resolution():
         except ValueError:
             pass
     # A rejected session gets no data at all, not Player1's view.
-    assert "error" in get_player_resources("client") and get_visible_enemies("client") == []
+    assert "error" in get_player_resources("client") and get_visible_enemies("client") == [{"error": "unauthorized session"}]
+    assert get_recent_events("client") == [{"error": "unauthorized session"}]
     assert "error" in estimate_plan_cost("client", [])
 
 
 def test_offline_fallback():
     """Bridge offline: every live-state tool reports it explicitly and invents no state."""
     for result in (get_player_resources("player1"), get_army_status("player1"), get_technology_status("player1"),
-                   get_weather_forecast("player1"), get_build_sites("player1")):
+                   get_weather_forecast("player1"), get_build_sites("player1"), get_situation_brief("player1")):
         assert result == {"error": BRIDGE_UNAVAILABLE}, result
     for result in (get_visible_enemies("player1"), get_recent_events("player1")):
         assert result == [{"error": BRIDGE_UNAVAILABLE}], result
 
-    # Pure data tool: still works offline.
+    # Costs come from balance data; affordability is unknown, never "you have 0".
     cost = estimate_plan_cost("player1", [{"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 2}])
-    assert cost["total_cost"]["food"] == 120 and cost["total_cost"]["gold"] == 40 and "affordable" in cost
+    assert cost["total_cost"]["food"] == 120 and cost["total_cost"]["gold"] == 40
+    assert cost["affordable"] is None and cost["live_data"] is False and cost["shortages"] == []
+    assert cost["live_data_error"] == BRIDGE_UNAVAILABLE
 
 
 FIXTURE = os.path.join(os.path.dirname(__file__), "fixtures", "bridge_dto.json")
@@ -73,6 +78,10 @@ def test_mock_unity_server_integration():
             endpoint = url.path.strip("/")
             player_id = parse_qs(url.query).get("player_id", ["Player1"])[0]
             requested.append((endpoint, player_id))
+            if endpoint == "resources" and player_id == "Player2":  # real bridge serves its local team only
+                self.send_response(403)
+                self.end_headers()
+                return
             payload = dto.get(f"{endpoint}_{player_id}", dto.get(endpoint, {"status": "ok"}))
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -107,6 +116,7 @@ def test_mock_unity_server_integration():
         assert [e["unit_id"] for e in enemies] == ["P2_Archer_4", "P2_Worker_2"]
         assert enemies[0]["position"] == [4.3, -3.7] and enemies[0]["health"] == 30 and enemies[0]["value"] == 7
         assert enemies[1]["value"] is None and enemies[1]["value_revealed"] is False
+        assert enemies[0]["tile"] == {"x": 60, "y": 52}
 
         tech = get_technology_status("Player1")
         assert tech["source"] == "live_unity_bridge" and tech["current_age"] == 2
@@ -131,7 +141,21 @@ def test_mock_unity_server_integration():
             {"action_type": "BUILD", "building_type": "Barracks"},
         ]
         cost = estimate_plan_cost("Player1", actions)
-        assert cost["affordable"] is True and cost["shortages"] == []
+        assert cost["affordable"] is True and cost["live_data"] is True and cost["shortages"] == []
+
+        brief = get_situation_brief("Player1")
+        assert brief["match_time_s"] == 123.5 and brief["economy"]["food"] == 480 and brief["army"]["spearman"] == 2
+        assert "units" not in brief["army"] and brief["technology"]["current_age"] == 2
+        assert brief["visible_enemies"] == {"count": 2, "by_type": {"Archer": 1, "Worker": 1},
+                                            "by_zone": {"contested_center": 1, "p2_base": 1}}
+        # Own buildings only: the enemy's last-seen Barracks is not counted.
+        assert brief["buildings"] == {"Barracks": {"count": 1, "under_construction": 0, "queued": 2},
+                                      "House": {"count": 1, "under_construction": 1, "queued": 0}}
+        assert brief["alerts"][-1]["event_type"] == "UNDER_ATTACK" and brief["weather"]["current_weather"] == "Rain"
+
+        assert get_player_resources("Player2") == {"error": BRIDGE_SESSION_MISMATCH}
+        assert get_situation_brief("Player2") == {"error": BRIDGE_SESSION_MISMATCH}
+        assert estimate_plan_cost("Player2", actions)["live_data_error"] == BRIDGE_SESSION_MISMATCH
 
         assert ("weather", "Player2") in requested
         assert all(pid in ("Player1", "Player2") for _, pid in requested)

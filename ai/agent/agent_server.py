@@ -2,7 +2,7 @@
 NumerForge — AI Agent Gateway HTTP Server
 Section 41, 50, 64, 65, 101:
 Provides an HTTP endpoint (http://127.0.0.1:8766/query) for the Unity HUD
-AiCommanderPanel to send queries to the LangGraph AI Commander agent
+AiCommanderPanel to send queries to the AI Commander agent (Pydantic AI, agent_runner.py)
 and receive ActionPlan proposals for Human-in-the-Loop (HITL) approval.
 """
 
@@ -13,6 +13,7 @@ import time
 import logging
 import http.server
 import threading
+import re
 import uuid
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from tools.live_state_tools import resolve_player, _fetch_from_bridge
 
 PORT = int(os.getenv("AGENT_SERVER_PORT", "8766"))
 MAX_QUERY_CHARS = 500  # keep in sync with AiCommanderPanel.MaxQueryChars
+CONVERSATION_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 try:
     import jsonschema
@@ -56,161 +58,51 @@ def stamp_action_plan(response_data: dict, player: str) -> dict:
     """The gateway, not the model, sets plan metadata: live snapshot version and a fresh plan_id."""
     plan = response_data.get("action_plan")
     if isinstance(plan, dict):
-        snap = _fetch_from_bridge(f"snapshot?player_id={player}")
+        try:
+            snap = _fetch_from_bridge(f"snapshot?player_id={player}")
+        except Exception:
+            snap = None
         version = snap.get("snapshot_version") if isinstance(snap, dict) else None
         plan["snapshot_version"] = version if isinstance(version, int) and version >= 0 else 0
         plan["plan_id"] = uuid.uuid4().hex
     return response_data
 
 # Attempt to import agent runner
-HAVE_AGENT_RUNNER = False
+AGENT_IMPORT_ERROR = None
 try:
-    from agent_runner import run_agent_traced
-    HAVE_AGENT_RUNNER = True
+    from agent_runner import rejection_reasons, run_agent_traced
 except Exception as e:
-    logger.warning(f"Could not import full agent_runner ({e}). Using intelligent fallback engine.")
+    AGENT_IMPORT_ERROR = str(e)
+    logger.error(f"Could not import agent_runner ({e}); /query answers 503 until it loads.")
 
 
-def generate_fallback_response(query: str, session_id: str) -> dict:
-    data = _fallback_rules(query, session_id)
-    data["response"] = "[fallback_rules] " + data["response"]
-    return data
-
-
-def _fallback_rules(query: str, session_id: str) -> dict:
-    """
-    Static tactical fallback when full LangGraph/OpenAI pipeline is unavailable.
-    Reads no live state and calls no tools; replies are tagged so the HUD shows which engine answered.
-    """
-    q = query.lower()
-    
-    # 1. Counter queries
-    if "cavalry" in q and ("counter" in q or "kill" in q or "beat" in q or "stop" in q):
-        plan = {
-            "summary": "Train Spearmen to counter hostile Cavalry (Spearmen deal 1.5x damage against Cavalry).",
-            "confidence": 0.92,
-            "snapshot_version": 1,
-            "actions": [
-                {
-                    "action_type": "TRAIN_UNIT",
-                    "unit_type": "Spearman",
-                    "count": 2,
-                    "reason": "Spearmen possess +50% bonus damage vs Cavalry (Section 10 counters)"
-                }
-            ]
-        }
-        return {
-            "query": query,
-            "response": "Cavalry are highly vulnerable to Spearmen due to their polearm counter bonus (+50% damage). Recommend training 2 Spearmen.",
-            "action_plan": plan,
-            "confidence": 0.92,
-            "tools_called": [],
-            "status": "success",
-            "engine": "fallback_rules"
-        }
-
-    # 2. Defend queries: no live unit list here, so advice only (a plan would need invented unit ids and zones)
-    elif "defend" in q or "gate" in q or "north" in q or "attack" in q:
-        return {
-            "query": query,
-            "response": "Recommended defense: mobilize frontline units into tight formation to intercept attackers at the choke point. Live game data is temporarily unavailable, so no concrete plan was generated.",
-            "action_plan": None,
-            "confidence": 0.5,
-            "tools_called": [],
-            "status": "success",
-            "engine": "fallback_rules"
-        }
-
-    # 3. Economy / Worker queries
-    elif "worker" in q or "wood" in q or "food" in q or "gold" in q or "economy" in q:
-        plan = {
-            "summary": "Train 1 Worker to bolster resource gathering rate.",
-            "confidence": 0.90,
-            "snapshot_version": 1,
-            "actions": [
-                {
-                    "action_type": "TRAIN_UNIT",
-                    "unit_type": "Worker",
-                    "count": 1,
-                    "reason": "Continuous worker production optimizes resource income"
-                }
-            ]
-        }
-        return {
-            "query": query,
-            "response": "Economic advice: maintaining consistent worker production ensures steady supply of Food and Wood.",
-            "action_plan": plan,
-            "confidence": 0.90,
-            "tools_called": [],
-            "status": "success",
-            "engine": "fallback_rules"
-        }
-
-    # 4. Archer queries
-    elif "archer" in q or "range" in q:
-        plan = {
-            "summary": "Train 2 Archers for ranged fire support against infantry.",
-            "confidence": 0.85,
-            "snapshot_version": 1,
-            "actions": [
-                {
-                    "action_type": "TRAIN_UNIT",
-                    "unit_type": "Archer",
-                    "count": 2,
-                    "reason": "Archers outrange Spearmen and provide sustained damage"
-                }
-            ]
-        }
-        return {
-            "query": query,
-            "response": "Archers provide effective ranged suppression against slow melee units. Recommend training 2 Archers.",
-            "action_plan": plan,
-            "confidence": 0.85,
-            "tools_called": [],
-            "status": "success",
-            "engine": "fallback_rules"
-        }
-
-    # 5. Default tactical recommendation
-    else:
-        plan = {
-            "summary": "Strengthen army composition with balanced military recruitment.",
-            "confidence": 0.80,
-            "snapshot_version": 1,
-            "actions": [
-                {
-                    "action_type": "TRAIN_UNIT",
-                    "unit_type": "Spearman",
-                    "count": 1,
-                    "reason": "Bolster frontline defense"
-                }
-            ]
-        }
-        return {
-            "query": query,
-            "response": f"Strategic assessment: Maintain army readiness and expand economic collection to prepare for potential hostile incursions.",
-            "action_plan": plan,
-            "confidence": 0.80,
-            "tools_called": [],
-            "status": "success",
-            "engine": "fallback_rules"
-        }
+def not_ready():
+    """(error_code, Turkish message) when the agent cannot answer, else None. There is no stand-in engine."""
+    if AGENT_IMPORT_ERROR is not None:
+        return "agent_unavailable", f"AI ajanı yüklenemedi: {AGENT_IMPORT_ERROR}"
+    if not os.getenv("OPENAI_API_KEY"):
+        return "no_api_key", "OPENAI_API_KEY tanımlı değil; AI Komutan kapalı."
+    return None
 
 
 class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
+    def _send_json(self, code: int, payload: dict):
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(payload).encode("utf-8"))
+
     def do_GET(self):
         """Health check endpoint."""
         if self.path in ("/health", "/"):
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            payload = {
+            blocked = not_ready()
+            self._send_json(200, {
                 "status": "ok",
                 "service": "NumerForge-Agent-Gateway",
-                "have_langgraph": HAVE_AGENT_RUNNER,
+                "ready": blocked is None,
+                "reason": blocked[0] if blocked else None,
                 "port": PORT
-            }
-            self.wfile.write(json.dumps(payload).encode("utf-8"))
+            })
         else:
             self.send_response(404)
             self.end_headers()
@@ -229,6 +121,9 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
             try:
                 data = json.loads(body) if body else {}
                 query = data.get("query", "").strip()
+                conversation_id = data.get("conversation_id")
+                if not (isinstance(conversation_id, str) and CONVERSATION_ID.match(conversation_id)):
+                    conversation_id = None
                 try:
                     session_id = resolve_player(data.get("session_id"))
                 except ValueError:
@@ -254,27 +149,41 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
 
                 logger.info(f"Received query from session '{session_id}': '{query}'")
 
-                # Try full LangGraph runner if available and API key present
-                response_data = None
-                if HAVE_AGENT_RUNNER and os.getenv("OPENAI_API_KEY"):
+                blocked = not_ready()
+                if blocked is None:
                     try:
-                        logger.info("Invoking LangGraph agent runner...")
-                        traced = run_agent_traced(query, session_id)
-                        response_data = {
-                            "query": query,
-                            "response": traced["response"],
-                            "action_plan": traced.get("action_plan"),
-                            "confidence": traced.get("action_plan", {}).get("confidence", 0.85) if traced.get("action_plan") else 0.85,
-                            "tools_called": traced.get("tools_called", []),
-                            "status": "success",
-                            "engine": "langgraph"
-                        }
+                        traced = run_agent_traced(query, session_id, conversation_id)
                     except Exception as ex:
-                        logger.warning(f"LangGraph execution error: {ex}. Falling back to rule engine.")
+                        logger.error(f"Agent run failed: {ex}")
+                        blocked = "agent_error", f"AI ajanı hata verdi: {ex}"
+                if blocked is not None:
+                    self._send_json(503, {"error": blocked[1], "error_code": blocked[0]})
+                    return
 
-                if not response_data:
-                    response_data = generate_fallback_response(query, session_id)
+                response_data = {
+                    "query": query,
+                    "kind": traced["kind"],
+                    "response": traced["response"],
+                    "action_plan": traced.get("action_plan"),
+                    "evidence": traced.get("evidence", []),
+                    "assumptions": traced.get("assumptions", []),
+                    "tools_called": traced.get("tools_called", []),
+                    "tool_trace": traced.get("tool_trace", []),
+                    "model": traced.get("model"),
+                    "latency_ms": traced.get("latency_ms"),
+                    "tokens": traced.get("tokens"),
+                    "validation": traced.get("validation"),
+                    "status": "success",
+                    "engine": "pydantic_ai"
+                }
                 response_data = gate_action_plan(stamp_action_plan(response_data, session_id))
+                # A string, not an object: JsonUtility turns a null object into a default one (all_valid false).
+                verdict = response_data["validation"] if response_data["action_plan"] else None
+                response_data["validation_status"] = ("unchecked" if verdict is None else
+                                                      "valid" if verdict.get("all_valid") else "invalid")
+                response_data["validation_reasons"] = ("\n".join(rejection_reasons(verdict))
+                                                       if response_data["validation_status"] == "invalid" else "")
+                response_data["validation_results"] = verdict["results"] if verdict else []  # per action, plan order
 
                 try:
                     self.send_response(200)

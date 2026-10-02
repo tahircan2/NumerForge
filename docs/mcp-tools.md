@@ -13,8 +13,8 @@ Input schema:
 ```json
 {
   "properties": {},
-  "title": "tool_get_player_resourcesArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_player_resourcesArguments"
 }
 ```
 
@@ -66,8 +66,8 @@ Output schema:
     "current_age",
     "source"
   ],
-  "title": "PlayerResources",
-  "type": "object"
+  "type": "object",
+  "title": "PlayerResources"
 }
 ```
 
@@ -81,8 +81,8 @@ Input schema:
 ```json
 {
   "properties": {},
-  "title": "tool_get_army_statusArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_army_statusArguments"
 }
 ```
 
@@ -90,6 +90,54 @@ Output schema:
 
 ```json
 {
+  "properties": {
+    "spearman": {
+      "title": "Spearman",
+      "type": "integer"
+    },
+    "archer": {
+      "title": "Archer",
+      "type": "integer"
+    },
+    "cavalry": {
+      "title": "Cavalry",
+      "type": "integer"
+    },
+    "siege": {
+      "title": "Siege",
+      "type": "integer"
+    },
+    "numeric_adept": {
+      "title": "Numeric Adept",
+      "type": "integer"
+    },
+    "worker": {
+      "title": "Worker",
+      "type": "integer"
+    },
+    "units": {
+      "items": {
+        "$ref": "#/$defs/OwnUnit"
+      },
+      "title": "Units",
+      "type": "array"
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "spearman",
+    "archer",
+    "cavalry",
+    "siege",
+    "numeric_adept",
+    "worker",
+    "units",
+    "source"
+  ],
+  "type": "object",
   "$defs": {
     "OwnUnit": {
       "properties": {
@@ -142,70 +190,22 @@ Output schema:
       "type": "object"
     }
   },
-  "properties": {
-    "spearman": {
-      "title": "Spearman",
-      "type": "integer"
-    },
-    "archer": {
-      "title": "Archer",
-      "type": "integer"
-    },
-    "cavalry": {
-      "title": "Cavalry",
-      "type": "integer"
-    },
-    "siege": {
-      "title": "Siege",
-      "type": "integer"
-    },
-    "numeric_adept": {
-      "title": "Numeric Adept",
-      "type": "integer"
-    },
-    "worker": {
-      "title": "Worker",
-      "type": "integer"
-    },
-    "units": {
-      "items": {
-        "$ref": "#/$defs/OwnUnit"
-      },
-      "title": "Units",
-      "type": "array"
-    },
-    "source": {
-      "title": "Source",
-      "type": "string"
-    }
-  },
-  "required": [
-    "spearman",
-    "archer",
-    "cavalry",
-    "siege",
-    "numeric_adept",
-    "worker",
-    "units",
-    "source"
-  ],
-  "title": "ArmyStatus",
-  "type": "object"
+  "title": "ArmyStatus"
 }
 ```
 
 ## `get_visible_enemies`
 
 Get currently visible enemy units (fog-filtered by VisibilityService). Hidden enemies are never returned.
-value is set only if revealed via MEASURE or combat.
+tile is the enemy's grid tile (usable as MOVE_GROUP target_tile); value is set only if revealed via MEASURE or combat.
 
 Input schema:
 
 ```json
 {
   "properties": {},
-  "title": "tool_get_visible_enemiesArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_visible_enemiesArguments"
 }
 ```
 
@@ -213,7 +213,38 @@ Output schema:
 
 ```json
 {
+  "properties": {
+    "result": {
+      "items": {
+        "$ref": "#/$defs/VisibleEnemy"
+      },
+      "title": "Result",
+      "type": "array"
+    }
+  },
+  "required": [
+    "result"
+  ],
+  "type": "object",
   "$defs": {
+    "Tile": {
+      "properties": {
+        "x": {
+          "title": "X",
+          "type": "integer"
+        },
+        "y": {
+          "title": "Y",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "Tile",
+      "type": "object"
+    },
     "VisibleEnemy": {
       "properties": {
         "unit_id": {
@@ -234,6 +265,16 @@ Output schema:
           },
           "title": "Position",
           "type": "array"
+        },
+        "tile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tile"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "health": {
           "title": "Health",
@@ -264,6 +305,7 @@ Output schema:
         "unit_type",
         "zone",
         "position",
+        "tile",
         "health",
         "max_health",
         "value",
@@ -273,20 +315,7 @@ Output schema:
       "type": "object"
     }
   },
-  "properties": {
-    "result": {
-      "items": {
-        "$ref": "#/$defs/VisibleEnemy"
-      },
-      "title": "Result",
-      "type": "array"
-    }
-  },
-  "required": [
-    "result"
-  ],
-  "title": "tool_get_visible_enemiesOutput",
-  "type": "object"
+  "title": "tool_get_visible_enemiesOutput"
 }
 ```
 
@@ -299,8 +328,8 @@ Input schema:
 ```json
 {
   "properties": {},
-  "title": "tool_get_technology_statusArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_technology_statusArguments"
 }
 ```
 
@@ -343,8 +372,8 @@ Output schema:
     "population_cap",
     "source"
   ],
-  "title": "TechnologyStatus",
-  "type": "object"
+  "type": "object",
+  "title": "TechnologyStatus"
 }
 ```
 
@@ -357,8 +386,8 @@ Input schema:
 ```json
 {
   "properties": {},
-  "title": "tool_get_weather_forecastArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_weather_forecastArguments"
 }
 ```
 
@@ -383,6 +412,10 @@ Output schema:
       "title": "Next Weather",
       "type": "string"
     },
+    "after_next_weather": {
+      "title": "After Next Weather",
+      "type": "string"
+    },
     "forecast_available": {
       "title": "Forecast Available",
       "type": "boolean"
@@ -397,23 +430,40 @@ Output schema:
     "current_weather",
     "remaining_seconds",
     "next_weather",
+    "after_next_weather",
     "forecast_available",
     "source"
   ],
-  "title": "WeatherForecast",
-  "type": "object"
+  "type": "object",
+  "title": "WeatherForecast"
 }
 ```
 
 ## `estimate_plan_cost`
 
 Estimate total resource cost and population impact of a proposed action list from the balance data.
+affordable is null when live resources are unavailable (live_data false): affordability is then unknown.
 Does NOT execute anything.
 
 Input schema:
 
 ```json
 {
+  "properties": {
+    "actions": {
+      "items": {
+        "$ref": "#/$defs/PlanAction"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Actions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "actions"
+  ],
+  "type": "object",
   "$defs": {
     "PlanAction": {
       "properties": {
@@ -498,22 +548,7 @@ Input schema:
       "type": "object"
     }
   },
-  "properties": {
-    "actions": {
-      "items": {
-        "$ref": "#/$defs/PlanAction"
-      },
-      "maxItems": 20,
-      "minItems": 1,
-      "title": "Actions",
-      "type": "array"
-    }
-  },
-  "required": [
-    "actions"
-  ],
-  "title": "tool_estimate_plan_costArguments",
-  "type": "object"
+  "title": "tool_estimate_plan_costArguments"
 }
 ```
 
@@ -521,6 +556,74 @@ Output schema:
 
 ```json
 {
+  "properties": {
+    "total_cost": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Total Cost",
+      "type": "object"
+    },
+    "essence_cost": {
+      "title": "Essence Cost",
+      "type": "integer"
+    },
+    "pop_impact": {
+      "title": "Pop Impact",
+      "type": "integer"
+    },
+    "affordable": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Affordable"
+    },
+    "live_data": {
+      "title": "Live Data",
+      "type": "boolean"
+    },
+    "live_data_error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Live Data Error"
+    },
+    "shortages": {
+      "items": {
+        "$ref": "#/$defs/Shortage"
+      },
+      "title": "Shortages",
+      "type": "array"
+    },
+    "errors": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Errors",
+      "type": "array"
+    }
+  },
+  "required": [
+    "total_cost",
+    "essence_cost",
+    "pop_impact",
+    "affordable",
+    "live_data",
+    "shortages",
+    "errors"
+  ],
+  "type": "object",
   "$defs": {
     "Shortage": {
       "properties": {
@@ -551,65 +654,21 @@ Output schema:
       "type": "object"
     }
   },
-  "properties": {
-    "total_cost": {
-      "additionalProperties": {
-        "type": "integer"
-      },
-      "title": "Total Cost",
-      "type": "object"
-    },
-    "essence_cost": {
-      "title": "Essence Cost",
-      "type": "integer"
-    },
-    "pop_impact": {
-      "title": "Pop Impact",
-      "type": "integer"
-    },
-    "affordable": {
-      "title": "Affordable",
-      "type": "boolean"
-    },
-    "shortages": {
-      "items": {
-        "$ref": "#/$defs/Shortage"
-      },
-      "title": "Shortages",
-      "type": "array"
-    },
-    "errors": {
-      "items": {
-        "type": "string"
-      },
-      "title": "Errors",
-      "type": "array"
-    }
-  },
-  "required": [
-    "total_cost",
-    "essence_cost",
-    "pop_impact",
-    "affordable",
-    "shortages",
-    "errors"
-  ],
-  "title": "PlanCost",
-  "type": "object"
+  "title": "PlanCost"
 }
 ```
 
 ## `get_recent_events`
 
-Get recent visible gameplay events (fog-filtered).
+Get recent proactive alerts for this player (under attack, enemy near base, population cap near, Obelisk target, weather shift); fog-filtered.
 
 Input schema:
 
 ```json
 {
   "properties": {},
-  "title": "tool_get_recent_eventsArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_recent_eventsArguments"
 }
 ```
 
@@ -630,8 +689,8 @@ Output schema:
   "required": [
     "result"
   ],
-  "title": "tool_get_recent_eventsOutput",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_recent_eventsOutput"
 }
 ```
 
@@ -660,8 +719,8 @@ Input schema:
       "title": "Building Type"
     }
   },
-  "title": "tool_get_build_sitesArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_build_sitesArguments"
 }
 ```
 
@@ -669,6 +728,24 @@ Output schema:
 
 ```json
 {
+  "properties": {
+    "build_sites": {
+      "items": {
+        "$ref": "#/$defs/BuildSite"
+      },
+      "title": "Build Sites",
+      "type": "array"
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "build_sites",
+    "source"
+  ],
+  "type": "object",
   "$defs": {
     "BuildSite": {
       "properties": {
@@ -720,13 +797,87 @@ Output schema:
       "type": "object"
     }
   },
+  "title": "BuildSites"
+}
+```
+
+## `get_situation_brief`
+
+One-call overview of your own side (fog-filtered): resources, population, age, army counts, own buildings and
+queues, visible-enemy counts by type and zone, weather, technology, last alerts, match time. A part that could not
+be read carries {"error"}. Use the single tools for unit ids, tiles and cost estimates.
+
+Input schema:
+
+```json
+{
+  "properties": {},
+  "type": "object",
+  "title": "tool_get_situation_briefArguments"
+}
+```
+
+Output schema:
+
+```json
+{
   "properties": {
-    "build_sites": {
-      "items": {
-        "$ref": "#/$defs/BuildSite"
-      },
-      "title": "Build Sites",
-      "type": "array"
+    "match_time_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Match Time S"
+    },
+    "economy": {
+      "additionalProperties": true,
+      "title": "Economy",
+      "type": "object"
+    },
+    "army": {
+      "additionalProperties": true,
+      "title": "Army",
+      "type": "object"
+    },
+    "buildings": {
+      "additionalProperties": true,
+      "title": "Buildings",
+      "type": "object"
+    },
+    "visible_enemies": {
+      "additionalProperties": true,
+      "title": "Visible Enemies",
+      "type": "object"
+    },
+    "weather": {
+      "additionalProperties": true,
+      "title": "Weather",
+      "type": "object"
+    },
+    "technology": {
+      "additionalProperties": true,
+      "title": "Technology",
+      "type": "object"
+    },
+    "alerts": {
+      "anyOf": [
+        {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      ],
+      "title": "Alerts"
     },
     "source": {
       "title": "Source",
@@ -734,11 +885,18 @@ Output schema:
     }
   },
   "required": [
-    "build_sites",
+    "match_time_s",
+    "economy",
+    "army",
+    "buildings",
+    "visible_enemies",
+    "weather",
+    "technology",
+    "alerts",
     "source"
   ],
-  "title": "BuildSites",
-  "type": "object"
+  "type": "object",
+  "title": "SituationBrief"
 }
 ```
 
@@ -769,8 +927,8 @@ Input schema:
   "required": [
     "query"
   ],
-  "title": "tool_search_game_knowledgeArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_search_game_knowledgeArguments"
 }
 ```
 
@@ -778,6 +936,19 @@ Output schema:
 
 ```json
 {
+  "properties": {
+    "result": {
+      "items": {
+        "$ref": "#/$defs/KnowledgeHit"
+      },
+      "title": "Result",
+      "type": "array"
+    }
+  },
+  "required": [
+    "result"
+  ],
+  "type": "object",
   "$defs": {
     "KnowledgeHit": {
       "properties": {
@@ -803,19 +974,6 @@ Output schema:
       "type": "object"
     }
   },
-  "properties": {
-    "result": {
-      "items": {
-        "$ref": "#/$defs/KnowledgeHit"
-      },
-      "title": "Result",
-      "type": "array"
-    }
-  },
-  "required": [
-    "result"
-  ],
-  "title": "tool_search_game_knowledgeOutput",
-  "type": "object"
+  "title": "tool_search_game_knowledgeOutput"
 }
 ```

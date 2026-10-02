@@ -171,17 +171,13 @@ def test_estimate_plan_cost_siege_cost():
 def test_rag_tech_ids_resolve_in_estimator():
     """Plan 10.9: RAG tech records = technologies.json, and every name they carry is a validator-accepted id."""
     import json
-    import chromadb
-    from tools.rag_tool import INDEX_DIR
+    from tools.rag_tool import knowledge_base
     from tools.live_state_tools import _load_knowledge
 
     techs = {t["id"]: t for t in _load_knowledge("technologies")}
-    col = chromadb.PersistentClient(path=str(INDEX_DIR)).get_collection("iki_masa_knowledge")
-    rag = col.get(where={"source_file": "technologies.json"}, include=["documents"])
-    assert sorted(rag["ids"]) == sorted(techs), "RAG index stale: run ai/rag/build_index.py"
-    for rid, doc in zip(rag["ids"], rag["documents"]):
-        t = json.loads(doc)
-        assert t == techs[rid], f"RAG index stale for {rid}: run ai/rag/build_index.py"
+    rag = {r["id"]: json.loads(r["text"]) for r in knowledge_base.records() if r["source_file"] == "technologies.json"}
+    assert rag == techs
+    for t in techs.values():
         for name in [t["id"], t["key"], t["name"]] + t.get("aliases", []):
             result = estimate_plan_cost(TEST_SESSION, [{"action_type": "RESEARCH", "technology_id": name}])
             assert result["errors"] == [], name
@@ -232,6 +228,13 @@ def test_search_game_knowledge_valid():
         assert "source_id" in results[0]
         assert "score" in results[0]
         assert "text" in results[0]
+
+
+def test_search_game_knowledge_returns_whole_records():
+    """Y3: a record longer than 500 chars (Siege) comes back whole, prerequisites included."""
+    import json
+    hit = search_game_knowledge(query="Siege", top_k=1)[0]
+    assert hit["source_id"] == "unit_siege_v1" and len(hit["text"]) > 500 and json.loads(hit["text"])["name"] == "Siege"
 
 
 def test_search_game_knowledge_empty_query():
