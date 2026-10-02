@@ -581,7 +581,8 @@ public class UnityLiveStateBridge : MonoBehaviour
                 state = u.state.ToString(),
                 carry_amount = u is WorkerUnit cw ? cw.carriedAmount : 0,
                 carry_type = u is WorkerUnit cw2 ? cw2.carriedResourceType.ToString() : null,
-                work_kind = u is WorkerUnit cw3 ? cw3.SyncedWorkKind : -1
+                work_kind = u is WorkerUnit cw3 ? cw3.SyncedWorkKind : -1,
+                op_cd = !enemy && u.unitType == UnitType.NumericAdept ? OperationService.CooldownSnapshot(u) : null
             });
         }
 
@@ -858,6 +859,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int carry_amount;
         public string carry_type;
         public int work_kind = -1; // workers only: 0 chop, 1 mine, 2 gather, 3 build
+        public string op_cd; // Numeric Adepts only: operation cooldowns, see OperationService.CooldownSnapshot
     }
 
     [Serializable]

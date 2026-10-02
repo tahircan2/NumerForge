@@ -103,13 +103,13 @@ public class AoEHUDManager : MonoBehaviour
             CreateGridButton("Forecast\nTelemetry", "🔭", () => ShowStatusMessage($"🔭 {obs.GetWeatherForecastText()}"));
         }
 
-        // F3.7: cancel the last queued unit and refund its cost. Host-only for now — no
-        // network request type exists yet for a client to ask the host to cancel.
-        if (b.QueueCount > 0 && !IsNetworkClient)
+        if (b.QueueCount > 0)
         {
             CreateGridButton($"Cancel Last\n({b.QueueCount} queued)", "❌", () =>
             {
-                bool ok = b.CancelLastQueuedUnit();
+                bool ok = NetworkedActionRequest.Instance != null
+                    ? NetworkedActionRequest.Instance.RequestCancelTrainAuthoritative(b.teamId, b.buildingId)
+                    : b.CancelLastQueuedUnit();
                 ShowStatusMessage(ok ? "❌ Cancelled last queued unit, refunded." : "❌ Nothing to cancel.");
             });
         }
@@ -233,9 +233,8 @@ public class AoEHUDManager : MonoBehaviour
         bool ok;
         if (IsNetworkClient)
         {
-            // ponytail: client request has no caster id, host picks the team's nearest Adept (F7).
             ok = NetworkedActionRequest.Instance != null
-                && NetworkedActionRequest.Instance.RequestOperationAuthoritative(pendingCaster.teamId, op.name, target.unitId, n);
+                && NetworkedActionRequest.Instance.RequestOperationAuthoritative(pendingCaster.teamId, op.name, target.unitId, n, pendingCaster.unitId);
             if (!ok) reason = "no connection";
         }
         else ok = OperationService.TryCastOrApproach(pendingCaster, op.name, target, n, out reason);
