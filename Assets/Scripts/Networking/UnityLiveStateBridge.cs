@@ -29,6 +29,9 @@ public class UnityLiveStateBridge : MonoBehaviour
     private float lastSnapshotUpdateTime = 0f;
     private const float SnapshotUpdateInterval = 0.1f; // 10Hz snapshot refresh, only while a remote peer or the HTTP bridge is reading (a 200-unit refresh allocates ~1 MB)
     private const long HttpActiveMs = 5000;
+    // Written on the main thread, read by request threads. Identity comes from the session, never from a request.
+    private volatile string localTeam = "Player1";
+    private bool IsHostBridge => RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority;
     private long lastHttpTick = long.MinValue / 2;
     private long lastRefreshTick;
     private static long NowMs() => DateTime.UtcNow.Ticks / TimeSpan.TicksPerMillisecond;
@@ -68,10 +71,39 @@ public class UnityLiveStateBridge : MonoBehaviour
     // The bridge outlives the match scene; a ghost from the last match must not reach the next one.
     private void ForgetLastSeen(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) => lastSeenBuildings.Clear();
 
-    // Host only: a client's bridge could grab the port while the host reloads for a rematch.
+    // The host serves at Start. A client serves only after the host's first snapshot arrives (ApplyClientSnapshot), so it
+    // cannot grab the port while a host on the same machine reloads for a rematch.
     private void Start()
     {
-        if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority) StartBridgeServer();
+        if (IsHostBridge) StartBridgeServer();
+    }
+
+    private void Update()
+    {
+        if (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam)) localTeam = SelectionManager.Instance.playerTeam;
+    }
+
+    // Client (Player2 on another PC): the host's fog-filtered snapshot for this session's team is the only state it has.
+    public void ApplyClientSnapshot(string json)
+    {
+        if (IsHostBridge) return;
+        var resp = JsonUtility.FromJson<LiveStateResponse>(json);
+        if (resp == null || resp.player_id != "Player2") return;
+        localTeam = "Player2";
+        cachedSnapshotP2 = json;
+        cachedResourcesP2 = JsonUtility.ToJson(resp.resources);
+        cachedArmyP2 = JsonUtility.ToJson(ArmyWithUnits(resp));
+        cachedEnemiesP2 = JsonUtility.ToJson(new VisibleEnemyListWrapper { visible_enemies = resp.visible_enemies });
+        cachedTechP2 = JsonUtility.ToJson(resp.technologies);
+        cachedWeatherP2 = JsonUtility.ToJson(resp.weather);
+        if (Time.time - lastBuildSitesUpdateTime >= BuildSitesUpdateInterval)
+        {
+            lastBuildSitesUpdateTime = Time.time;
+            cachedBuildSitesP2 = JsonUtility.ToJson(BuildSitesFor("Player2"));
+        }
+        Interlocked.Exchange(ref lastRefreshTick, NowMs());
+        Interlocked.Exchange(ref lastHttpTick, NowMs());
+        StartBridgeServer();
     }
 
     // Evaluation: a plan validated by the real GameActionValidator on the main thread; never executed.
@@ -231,9 +263,19 @@ public class UnityLiveStateBridge : MonoBehaviour
             }
 
             string path = request.Url.AbsolutePath.ToLowerInvariant();
-            // MCP tools send player=1|2; the evaluation runner sends player_id=PlayerN.
-            string playerId = request.QueryString["player_id"] ?? (request.QueryString["player"] == "2" ? "Player2" : "Player1");
-            bool isP2 = playerId.Equals("Player2", StringComparison.OrdinalIgnoreCase);
+            // Security boundary: the bridge serves the local session's team only. The query string may name a team
+            // (MCP tools send player=1|2, the evaluation runner player_id=PlayerN) but never selects one.
+            string playerId = localTeam;
+            string requested = request.QueryString["player_id"] ?? (request.QueryString["player"] == "2" ? "Player2" : request.QueryString["player"] == "1" ? "Player1" : null);
+            if (requested != null && !requested.Equals(playerId, StringComparison.OrdinalIgnoreCase))
+            {
+                response.StatusCode = (int)HttpStatusCode.Forbidden;
+                byte[] denied = Encoding.UTF8.GetBytes("{\"error\":\"bridge serves the local player's team only\"}");
+                response.ContentLength64 = denied.Length;
+                using (Stream o = response.OutputStream) o.Write(denied, 0, denied.Length);
+                return;
+            }
+            bool isP2 = playerId == "Player2";
 
             string responseJson;
             string matchTimeStr = cachedMatchTimeStr;
@@ -281,6 +323,12 @@ public class UnityLiveStateBridge : MonoBehaviour
                     break;
 
                 case "/validate_plan":
+                    if (!IsHostBridge)
+                    {
+                        response.StatusCode = (int)HttpStatusCode.NotImplemented;
+                        responseJson = "{\"error\":\"plan validation runs on the host\"}";
+                        break;
+                    }
                     if (request.HttpMethod != "POST" || request.ContentLength64 > 16384)
                     {
                         response.StatusCode = (int)HttpStatusCode.BadRequest;

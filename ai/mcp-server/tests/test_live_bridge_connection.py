@@ -2,7 +2,7 @@
 Live State Bridge Integration Test — İki Masa
 Verifies that all 7 live state tools in live_state_tools.py:
 1. Connect smoothly to UnityLiveStateBridge HTTP Server if running.
-2. Fall back gracefully without crashing when offline.
+2. Report an explicit error (no invented state) when offline.
 3. Protect against hidden state leakage (Rule 9, Section 67-70).
 4. Correctly derive player perspective from session_id (Rule 10).
 """
@@ -25,6 +25,7 @@ from tools.live_state_tools import (
     get_recent_events,
     get_build_sites,
     resolve_player,
+    BRIDGE_UNAVAILABLE,
 )
 
 
@@ -44,42 +45,16 @@ def test_session_resolution():
 
 
 def test_offline_fallback():
-    """When Unity bridge is offline, all 7 tools must return safe fallback data and never crash."""
-    session_id = "player1"
+    """Bridge offline: every live-state tool reports it explicitly and invents no state."""
+    for result in (get_player_resources("player1"), get_army_status("player1"), get_technology_status("player1"),
+                   get_weather_forecast("player1"), get_build_sites("player1")):
+        assert result == {"error": BRIDGE_UNAVAILABLE}, result
+    for result in (get_visible_enemies("player1"), get_recent_events("player1")):
+        assert result == [{"error": BRIDGE_UNAVAILABLE}], result
 
-    # Tool 1: Resources
-    res = get_player_resources(session_id)
-    assert "wood" in res and "food" in res and "gold" in res
-    assert res.get("source") in ("live_unity_bridge", "fallback_offline")
-
-    # Tool 2: Army
-    army = get_army_status(session_id)
-    assert "spearman" in army and "worker" in army
-    assert army.get("source") in ("live_unity_bridge", "fallback_offline")
-
-    # Tool 3: Enemies
-    enemies = get_visible_enemies(session_id)
-    assert isinstance(enemies, list)
-
-    # Tool 4: Tech
-    tech = get_technology_status(session_id)
-    assert "current_age" in tech and "unlocked_operations" in tech
-
-    # Tool 5: Weather
-    weather = get_weather_forecast(session_id)
-    assert "current_weather" in weather and "zone" in weather
-
-    # Tool 6: Cost Estimation
-    actions = [{"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 2}]
-    cost = estimate_plan_cost(session_id, actions)
-    assert "total_cost" in cost
-    assert cost["total_cost"]["food"] == 120
-    assert cost["total_cost"]["gold"] == 40
-    assert "affordable" in cost
-
-    # Tool 7: Events
-    events = get_recent_events(session_id)
-    assert isinstance(events, list)
+    # Pure data tool: still works offline.
+    cost = estimate_plan_cost("player1", [{"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 2}])
+    assert cost["total_cost"]["food"] == 120 and cost["total_cost"]["gold"] == 40 and "affordable" in cost
 
 
 FIXTURE = os.path.join(os.path.dirname(__file__), "fixtures", "bridge_dto.json")
