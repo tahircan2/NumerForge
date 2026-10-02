@@ -599,7 +599,7 @@ public class GameActionValidator : MonoBehaviour
                 opDef.paramMax == 0 ? $"Operation {opType} takes no parameter" : $"Operation {opType} parameter {opVal} out of range [{opDef.paramMin}, {opDef.paramMax}]");
 
         // 5. Essence cost check
-        int essenceCost = opDef.essenceCost;
+        int essenceCost = OperationService.EffectiveCost(caster, opDef);
         if (state.numberEssence < essenceCost)
             return ValidationResult.Fail(RejectionReason.InsufficientResources, $"Insufficient essence ({state.numberEssence} < {essenceCost}) for {opType}");
 

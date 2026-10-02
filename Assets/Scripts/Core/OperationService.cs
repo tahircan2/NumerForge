@@ -16,6 +16,20 @@ public static class OperationService
     }
 
     /// <summary>"ADD=3.2;POWER=10" for casters still cooling down; empty otherwise. Carried in the snapshot so clients can show cooldowns.</summary>
+    /// <summary>Essence cost after the weather bonus at the caster's position (rules.md).</summary>
+    public static int EffectiveCost(Unit caster, GameData.OperationDef def)
+    {
+        float mult = caster != null && WeatherManager.Instance != null
+            ? WeatherManager.Instance.OperationEffectAt(caster.transform.position)?.operationCostMultiplier ?? 1f : 1f;
+        return Mathf.Max(1, Mathf.RoundToInt(def.essenceCost * mult));
+    }
+
+    private static float WeatherFactor(Unit caster, System.Func<GameData.WeatherEffect, float> pick)
+    {
+        var e = caster != null && WeatherManager.Instance != null ? WeatherManager.Instance.OperationEffectAt(caster.transform.position) : null;
+        return e != null ? pick(e) : 1f;
+    }
+
     public static string CooldownSnapshot(Unit caster)
     {
         var sb = new System.Text.StringBuilder();
@@ -69,25 +83,26 @@ public static class OperationService
             return false;
         }
 
-        PlayerEconomy.Instance.DeductEssence(def.essenceCost, caster.teamId);
+        PlayerEconomy.Instance.DeductEssence(EffectiveCost(caster, def), caster.teamId);
         PruneReadyAt();
-        readyAt[(caster, def.name)] = Time.time + def.cooldown;
+        readyAt[(caster, def.name)] = Time.time + def.cooldown * WeatherFactor(caster, e => e.operationCooldownMultiplier);
         caster.PlayCast();
 
-        ApplyTo(def, n, target);
+        float duration = def.durationSeconds * WeatherFactor(caster, e => e.operationDurationMultiplier);
+        ApplyTo(def, n, target, duration);
         if (def.radius > 0f)
             foreach (var u in Object.FindObjectsByType<Unit>())
                 if (u != target && !u.IsDead && u.teamId == target.teamId && u.unitType != UnitType.Worker
                     && (def.target == "friendly" || caster.CanSee(u))
                     && Vector3.Distance(u.transform.position, target.transform.position) <= def.radius)
-                    ApplyTo(def, n, u);
+                    ApplyTo(def, n, u, duration);
         VfxPool.Play("Op_" + char.ToUpperInvariant(def.name[0]) + def.name.Substring(1).ToLowerInvariant(), target.transform.position);
 
         Debug.Log($"[Operation PASS] {def.name}({n}) by {caster.unitId} on {target.unitId} → Value {target.unitValue}.");
         return true;
     }
 
-    private static void ApplyTo(GameData.OperationDef def, int n, Unit target)
+    private static void ApplyTo(GameData.OperationDef def, int n, Unit target, float duration)
     {
         int before = target.unitValue;
         switch (def.name)
@@ -101,7 +116,7 @@ public static class OperationService
             case "MEASURE":    target.RevealValue(def.revealSeconds); break;
         }
         int gain = target.unitValue - before;
-        if (def.durationSeconds > 0f && gain > 0) target.StartCoroutine(RemoveGain(target, gain, def.durationSeconds));
+        if (duration > 0f && gain > 0) target.StartCoroutine(RemoveGain(target, gain, duration));
     }
 
     private const float ApproachTimeout = 15f;
@@ -177,7 +192,8 @@ public static class OperationService
         var eco = PlayerEconomy.Instance.GetEconomy(caster.teamId);
         if (eco.currentAge < def.age) return $"requires Age {def.age}";
         if (CooldownRemaining(caster, def.name) > 0f) return "on cooldown";
-        if (eco.numberEssence < def.essenceCost) return $"needs {def.essenceCost} essence";
+        int cost = EffectiveCost(caster, def);
+        if (eco.numberEssence < cost) return $"needs {cost} essence";
         return null;
     }
 }

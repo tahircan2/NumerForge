@@ -110,6 +110,7 @@ class WeatherForecast(BaseModel):
     current_weather: str
     remaining_seconds: float
     next_weather: str
+    after_next_weather: str
     forecast_available: bool
     source: str
 

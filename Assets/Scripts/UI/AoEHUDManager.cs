@@ -189,7 +189,7 @@ public class AoEHUDManager : MonoBehaviour
             btn.interactable = block == null;
             int n = ParamFor(op, opParam);
             float cd = OperationService.CooldownRemaining(adept, op.name);
-            string tail = block == null ? $"{op.essenceCost}E • {op.target}" : cd > 0f ? $"cooldown {Mathf.CeilToInt(cd)}s" : block;
+            string tail = block == null ? $"{OperationService.EffectiveCost(adept, op)}E • {op.target}" : cd > 0f ? $"cooldown {Mathf.CeilToInt(cd)}s" : block;
             txt.text = $"{(n > 0 ? $"{op.name}({n})" : op.name)}\n{tail}";
         }
     }

@@ -221,8 +221,9 @@ def get_weather_forecast(session_id: str) -> dict:
             result = {
                 "zone": live_data.get("zone", "contested_center"),
                 "current_weather": live_data.get("current_weather", "Clear"),
-                "remaining_seconds": round(float(live_data.get("remaining_seconds", 30)), 1),
+                "remaining_seconds": round(float(live_data.get("remaining_seconds", 0)), 1),
                 "next_weather": live_data.get("next_weather", "Unknown") if forecast else "Unknown",
+                "after_next_weather": live_data.get("after_next_weather", "Unknown") if forecast else "Unknown",
                 "forecast_available": forecast,
                 "source": "live_unity_bridge"
             }

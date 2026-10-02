@@ -192,9 +192,14 @@ Effects apply only to units standing in the Contested Center and are neutral dur
 Ranged accuracy −10% means each ranged attack has a 10% chance to miss (no damage), rolled by a
 PRNG seeded from the match weather seed. Gathering modifiers scale the gathering rate.
 
-Duration: 30 seconds each. Forecast available 20 seconds ahead (via Observatory).
+Duration: each weather lasts 60–90 seconds (seeded per match, so both players see the same sequence) plus the 5 s
+transition. The Observatory owner sees the next two weathers (`next_weather` and `after_next_weather`) and the time left.
 
-Weather changes every 30 seconds (with 5s transition). AI should consult
+Weather also changes Mathematical Operations for a caster standing in the Contested Center (not during the transition):
+Rain — temporary operations (ADD, MULTIPLY, POWER) last 1.5× longer; Storm — operation cooldowns ×0.75;
+Heatwave — operation essence cost ×0.8. Clear has no effect. Weather lighting tints only the Contested Center.
+
+Weather changes every 60-90 seconds (with 5s transition). AI should consult
 `get_weather_forecast` before planning combat in contested zone.
 
 ---
