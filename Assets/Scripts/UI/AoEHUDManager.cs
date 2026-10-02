@@ -109,6 +109,25 @@ public class AoEHUDManager : MonoBehaviour
             });
         }
 
+        if (b is House house && !house.IsUnderConstruction)
+        {
+            var eco = PlayerEconomy.Instance.GetEconomy(LocalTeam);
+            CreateGridButton($"Housing\n(cap {eco.maxPopulation}, +{GameData.GetBuilding(BuildingType.House).populationBonus})", "🏠",
+                () => ShowStatusMessage($"🏠 Population {eco.currentPopulation}/{eco.maxPopulation}. Each House adds +{GameData.GetBuilding(BuildingType.House).populationBonus} while standing."));
+        }
+
+        if (b is GatheringCamp camp && !camp.IsUnderConstruction)
+        {
+            CreateGridButton("Select Workers\n(within 25 m)", "⛏️", () =>
+            {
+                var near = new List<Unit>();
+                foreach (var u in FindObjectsByType<WorkerUnit>())
+                    if (u.teamId == LocalTeam && !u.IsDead && (u.transform.position - camp.transform.position).sqrMagnitude <= 625f) near.Add(u);
+                SelectionManager.Instance.SelectUnits(near);
+                ShowStatusMessage(near.Count > 0 ? $"⛏️ {near.Count} workers selected — right-click a resource to gather." : "❌ No workers near this camp.");
+            });
+        }
+
         if (b is Observatory obs)
         {
             CreateGridButton("Forecast\nTelemetry", "🔭", () => ShowStatusMessage($"🔭 {obs.GetWeatherForecastText()}"));
