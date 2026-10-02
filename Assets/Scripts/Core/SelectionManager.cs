@@ -7,7 +7,9 @@ public enum FormationType
 {
     Line,
     Box,
-    None
+    None,
+    Battle, // appended: the field serialises as an int
+    Flank
 }
 
 public class SelectionManager : MonoBehaviour
@@ -129,34 +131,34 @@ public class SelectionManager : MonoBehaviour
 
     private void HandleFormationHotkeys()
     {
-        // Formation Quick Switch Hotkeys (L: Line, B: Box)
-        if (Keyboard.current != null && selectedUnits.Count > 1)
+        var kb = Keyboard.current;
+        if (kb == null || selectedUnits.Count <= 1) return;
+        if (kb.lKey.wasPressedThisFrame) SetFormation(FormationType.Line);
+        else if (kb.bKey.wasPressedThisFrame) SetFormation(FormationType.Box);
+        else if (kb.kKey.wasPressedThisFrame) SetFormation(FormationType.Battle);
+        else if (kb.fKey.wasPressedThisFrame) SetFormation(FormationType.Flank);
+    }
+
+    public static string FormationLabel(FormationType f) => f switch
+    {
+        FormationType.Line => "Line (single rank)",
+        FormationType.Box => "Box (square)",
+        FormationType.Battle => "Battle (cavalry, spears, ranged, siege)",
+        FormationType.Flank => "Flank (spear centre, cavalry wings)",
+        _ => f.ToString()
+    };
+
+    /// <summary>HUD button / hotkey: remembers the formation and re-forms the selection where it stands.</summary>
+    public void SetFormation(FormationType formation)
+    {
+        currentFormation = formation;
+        if (AoEHUDManager.Instance != null)
         {
-            if (Keyboard.current.lKey.wasPressedThisFrame)
-            {
-                currentFormation = FormationType.Line;
-                if (AoEHUDManager.Instance != null)
-                {
-                    AoEHUDManager.Instance.ShowStatusMessage("🎖️ Formation: Line (1.6m Spacing)");
-                    if (AoEHUDManager.Instance.combatStatsText != null)
-                        AoEHUDManager.Instance.combatStatsText.text = $"Battalion Size: {selectedUnits.Count} Units | Formation: Line";
-                }
-                Debug.Log("[SelectionManager] 🎖️ Switched formation to: Line (1.6m Spacing)");
-                RealignSelectedUnitsInFormation();
-            }
-            else if (Keyboard.current.bKey.wasPressedThisFrame)
-            {
-                currentFormation = FormationType.Box;
-                if (AoEHUDManager.Instance != null)
-                {
-                    AoEHUDManager.Instance.ShowStatusMessage("🎖️ Formation: Box (Square Grid)");
-                    if (AoEHUDManager.Instance.combatStatsText != null)
-                        AoEHUDManager.Instance.combatStatsText.text = $"Battalion Size: {selectedUnits.Count} Units | Formation: Box";
-                }
-                Debug.Log("[SelectionManager] 🎖️ Switched formation to: Box (Square Grid)");
-                RealignSelectedUnitsInFormation();
-            }
+            AoEHUDManager.Instance.ShowStatusMessage($"🎖️ Formation: {FormationLabel(formation)}");
+            if (AoEHUDManager.Instance.combatStatsText != null)
+                AoEHUDManager.Instance.combatStatsText.text = $"Battalion Size: {selectedUnits.Count} Units | Formation: {formation}";
         }
+        RealignSelectedUnitsInFormation();
     }
 
     /// <summary>
@@ -199,14 +201,10 @@ public class SelectionManager : MonoBehaviour
         // assigned the exact same destination tile (which caused shoving and an early "occupied" stop).
         var claimedTiles = new HashSet<Vector2Int>();
         int region = WalkableRegionAt(groupCenter);
-        var ordered = OrderForFormation(selectedUnits, currentFormation, facingDir);
-        for (int i = 0; i < ordered.Count; i++)
+        foreach (var (u, slot) in PlanFormation(selectedUnits, currentFormation, groupCenter, facingDir))
         {
-            var u = ordered[i];
-
             u.formationMoveSpeed = groupSpeed;
-            Vector3 formationOffset = GetFormationOffset(i, ordered.Count, currentFormation, facingDir);
-            Vector3 unitTargetPos = ClaimUniqueWalkableTile(groupCenter + formationOffset, claimedTiles, region);
+            Vector3 unitTargetPos = ClaimUniqueWalkableTile(slot, claimedTiles, region);
 
             if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
             {
@@ -813,22 +811,10 @@ public class SelectionManager : MonoBehaviour
         FormationType activeFormation = (selectedUnits.Count > 1 && currentFormation == FormationType.None)
             ? FormationType.Box // Default to Box if None, ensuring multiple units never share the exact same coordinate
             : currentFormation;
-        var ordered = OrderForFormation(selectedUnits, activeFormation, moveDir);
-        for (int i = 0; i < ordered.Count; i++)
+        foreach (var (u, slot) in PlanFormation(selectedUnits, activeFormation, targetPos, moveDir))
         {
-            var u = ordered[i];
-
-            if (ordered.Count > 1 && activeFormation != FormationType.None)
-            {
-                u.formationMoveSpeed = groupSpeed;
-            }
-            else
-            {
-                u.formationMoveSpeed = null;
-            }
-
-            Vector3 formationOffset = GetFormationOffset(i, ordered.Count, activeFormation, moveDir);
-            Vector3 unitTargetPos = ClaimUniqueWalkableTile(targetPos + formationOffset, claimedTiles, region);
+            u.formationMoveSpeed = activeCount > 1 && activeFormation != FormationType.None ? groupSpeed : null;
+            Vector3 unitTargetPos = ClaimUniqueWalkableTile(slot, claimedTiles, region);
 
             if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
             {
@@ -920,64 +906,114 @@ public class SelectionManager : MonoBehaviour
         return adjusted; // extremely crowded — fall back to the shared spot rather than block the command
     }
 
+    private const float FormationSpacing = 1.6f;
+
     /// <summary>
-    /// Live units in formation-slot order: slot i goes to the unit already on that slot's side of the
-    /// group (front rows to the units furthest along moveDir, left to right within a row). Assigning slots
-    /// by selection order sent units across each other's paths, so the group criss-crossed on every move.
+    /// World slot of every live unit for a group move to anchor facing moveDir (Section 22). Battle and Flank rank
+    /// units by role (units.json counters): cavalry and spears take the contact ranks, ranged units stand right
+    /// behind them inside their 4-6 m reach, slow siege and workers at the rear. Slots go to the unit already on
+    /// that side of the group so paths do not cross, then the whole layout slides inside the map.
     /// </summary>
-    public static List<Unit> OrderForFormation(List<Unit> units, FormationType formation, Vector3 moveDir)
+    public static List<(Unit unit, Vector3 pos)> PlanFormation(List<Unit> units, FormationType formation, Vector3 anchor, Vector3 moveDir)
     {
         var live = units.FindAll(u => u != null && !u.IsDead);
         Vector3 fwd = moveDir.sqrMagnitude > 0.001f ? moveDir.normalized : Vector3.forward;
         Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
-        var byRight = Comparer<Unit>.Create((a, b) =>
-            Vector3.Dot(a.transform.position, right).CompareTo(Vector3.Dot(b.transform.position, right)));
+        var slots = new List<(Unit unit, Vector2 slot)>(live.Count); // x: files right of centre, y: ranks back
 
-        if (formation == FormationType.Box && live.Count > 1)
-        {
-            live.Sort((a, b) => Vector3.Dot(b.transform.position, fwd).CompareTo(Vector3.Dot(a.transform.position, fwd)));
-            int cols = Mathf.CeilToInt(Mathf.Sqrt(live.Count));
-            for (int row = 0; row < live.Count; row += cols)
-                live.Sort(row, Mathf.Min(cols, live.Count - row), byRight);
-        }
+        if (live.Count <= 1 || formation == FormationType.None)
+            foreach (var u in live) slots.Add((u, Vector2.zero));
+        else if (formation == FormationType.Line)
+            AddBlock(slots, live, Mathf.Min(live.Count, MaxFilesOnMap()), 0f, 0, fwd, right);
+        else if (formation == FormationType.Box)
+            AddBlock(slots, live, Mathf.CeilToInt(Mathf.Sqrt(live.Count)), 0f, 0, fwd, right);
         else
         {
-            live.Sort(byRight);
+            var cav = live.FindAll(u => u.unitType == UnitType.Cavalry);
+            var spear = live.FindAll(u => u.unitType == UnitType.Spearman);
+            var ranged = live.FindAll(u => u.unitType == UnitType.Archer || u.unitType == UnitType.NumericAdept);
+            var siege = live.FindAll(u => u.unitType == UnitType.Siege);
+            var rest = live.FindAll(u => !cav.Contains(u) && !spear.Contains(u) && !ranged.Contains(u) && !siege.Contains(u));
+            int rank = 0;
+            if (formation == FormationType.Battle)
+            {
+                // Cavalry charges first, spears hold the line behind it, ranged fire over both.
+                int cols = Mathf.Max(4, Mathf.CeilToInt(Mathf.Sqrt(2f * live.Count)));
+                foreach (var g in new[] { cav, spear, ranged, siege, rest }) rank += AddBlock(slots, g, cols, 0f, rank, fwd, right);
+            }
+            else
+            {
+                // Hammer and anvil: spears pin the centre, cavalry wings hit the flanks and guard the archers' sides.
+                int centre = live.Count - cav.Count;
+                int cols = Mathf.Max(2, Mathf.CeilToInt(Mathf.Sqrt(2f * centre)));
+                foreach (var g in new[] { spear, ranged, siege, rest }) rank += AddBlock(slots, g, cols, 0f, rank, fwd, right);
+                cav.Sort((a, b) => Vector3.Dot(a.transform.position, right).CompareTo(Vector3.Dot(b.transform.position, right)));
+                int half = cav.Count / 2;
+                int wingCols = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(cav.Count - half)));
+                int centreFiles = Mathf.Min(cols, Mathf.Max(spear.Count, ranged.Count, siege.Count, rest.Count));
+                float wingX = (centreFiles - 1) * 0.5f + 1.5f + (wingCols - 1) * 0.5f;
+                AddBlock(slots, cav.GetRange(0, half), wingCols, -wingX, 0, fwd, right);
+                AddBlock(slots, cav.GetRange(half, cav.Count - half), wingCols, wingX, 0, fwd, right);
+            }
         }
-        return live;
+
+        float depth = 0f;
+        foreach (var s in slots) depth = Mathf.Max(depth, s.slot.y);
+        var result = new List<(Unit unit, Vector3 pos)>(slots.Count);
+        foreach (var s in slots)
+            result.Add((s.unit, anchor + (right * s.slot.x - fwd * (s.slot.y - depth * 0.5f)) * FormationSpacing));
+        ShiftInsideMap(result);
+        return result;
     }
 
-    /// <summary>
-    /// Master Spec Section 22: Formation Offset Calculations (LineFormation & BoxFormation)
-    /// </summary>
-    public static Vector3 GetFormationOffset(int index, int totalCount, FormationType formation, Vector3 moveDirection)
+    /// <summary>Lays group in ranks of up to cols files centred on file x0, from rank0 backwards; returns ranks used.</summary>
+    private static int AddBlock(List<(Unit unit, Vector2 slot)> slots, List<Unit> group, int cols, float x0, int rank0, Vector3 fwd, Vector3 right)
     {
-        if (totalCount <= 1 || formation == FormationType.None)
-            return Vector3.zero;
-
-        float spacing = 1.6f; // 1.6m interval per unit
-        Vector3 fwd = moveDirection != Vector3.zero ? moveDirection.normalized : Vector3.forward;
-        Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
-
-        if (formation == FormationType.Line)
+        if (group.Count == 0) return 0;
+        cols = Mathf.Clamp(cols, 1, group.Count);
+        var byRight = Comparer<Unit>.Create((a, b) =>
+            Vector3.Dot(a.transform.position, right).CompareTo(Vector3.Dot(b.transform.position, right)));
+        group.Sort((a, b) => Vector3.Dot(b.transform.position, fwd).CompareTo(Vector3.Dot(a.transform.position, fwd)));
+        int ranks = Mathf.CeilToInt(group.Count / (float)cols);
+        for (int r = 0; r < ranks; r++)
         {
-            float offset = (index - (totalCount - 1) * 0.5f) * spacing;
-            return right * offset;
+            int n = Mathf.Min(cols, group.Count - r * cols);
+            group.Sort(r * cols, n, byRight);
+            for (int c = 0; c < n; c++) slots.Add((group[r * cols + c], new Vector2(x0 + c - (n - 1) * 0.5f, rank0 + r)));
         }
-        else if (formation == FormationType.Box)
-        {
-            int cols = Mathf.CeilToInt(Mathf.Sqrt(totalCount));
-            int c = index % cols;
-            int r = index / cols;
-
-            int rows = Mathf.CeilToInt(totalCount / (float)cols);
-            float xOff = (c - (cols - 1) * 0.5f) * spacing;
-            float zOff = -(r - (rows - 1) * 0.5f) * spacing; // centred on the click, not trailing behind it
-            return right * xOff + fwd * zOff;
-        }
-
-        return Vector3.zero;
+        return ranks;
     }
+
+    // One tile of margin from the edge, where off-map slots used to pile up and break the formation.
+    private static float HalfExtent(int tiles, float cell) => tiles * cell * 0.5f - cell;
+
+    private static int MaxFilesOnMap()
+    {
+        var gm = GridManager.Instance;
+        if (gm == null) return int.MaxValue;
+        float cell = gm.nodeRadius * 2f;
+        return 1 + Mathf.FloorToInt(2f * HalfExtent(Mathf.Min(gm.gridSizeX, gm.gridSizeY), cell) / FormationSpacing);
+    }
+
+    /// <summary>Slides the whole layout inward as one piece: clamping slot by slot stacked the overflow on the edge row.</summary>
+    private static void ShiftInsideMap(List<(Unit unit, Vector3 pos)> slots)
+    {
+        var gm = GridManager.Instance;
+        if (gm == null || slots.Count == 0) return;
+        float cell = gm.nodeRadius * 2f;
+        float hx = HalfExtent(gm.gridSizeX, cell), hz = HalfExtent(gm.gridSizeY, cell);
+        float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+        foreach (var s in slots)
+        {
+            minX = Mathf.Min(minX, s.pos.x); maxX = Mathf.Max(maxX, s.pos.x);
+            minZ = Mathf.Min(minZ, s.pos.z); maxZ = Mathf.Max(maxZ, s.pos.z);
+        }
+        var shift = new Vector3(ShiftInto(minX, maxX, hx), 0f, ShiftInto(minZ, maxZ, hz));
+        for (int i = 0; i < slots.Count; i++) slots[i] = (slots[i].unit, slots[i].pos + shift);
+    }
+
+    private static float ShiftInto(float min, float max, float half) =>
+        max - min > 2f * half ? -(min + max) * 0.5f : min < -half ? -half - min : max > half ? half - max : 0f;
 
     public void DeselectAll()
     {

@@ -1178,27 +1178,10 @@ public class AoEHUDManager : MonoBehaviour
         }
 
         // Master Spec Section 22: Formation Commands
-        CreateGridButton("Line Formation\n(1.6m Line)", "➖", () =>
-        {
-            if (SelectionManager.Instance != null)
-            {
-                SelectionManager.Instance.currentFormation = FormationType.Line;
-                ShowStatusMessage("🎖️ Formation: Line (1.6m Spacing)");
-                if (combatStatsText != null) combatStatsText.text = $"Battalion Size: {units.Count} Units | Formation: Line";
-                SelectionManager.Instance.RealignSelectedUnitsInFormation();
-            }
-        });
-
-        CreateGridButton("Box Formation\n(Square Grid)", "🔲", () =>
-        {
-            if (SelectionManager.Instance != null)
-            {
-                SelectionManager.Instance.currentFormation = FormationType.Box;
-                ShowStatusMessage("🎖️ Formation: Box (Square Grid)");
-                if (combatStatsText != null) combatStatsText.text = $"Battalion Size: {units.Count} Units | Formation: Box";
-                SelectionManager.Instance.RealignSelectedUnitsInFormation();
-            }
-        });
+        foreach (var (f, label, icon) in new[] {
+            (FormationType.Line, "Line Formation\n(L)", "➖"), (FormationType.Box, "Box Formation\n(B)", "🔲"),
+            (FormationType.Battle, "Battle Order\n(K)", "🐎"), (FormationType.Flank, "Flank Wings\n(F)", "🦅") })
+            CreateGridButton(label, icon, () => SelectionManager.Instance?.SetFormation(f));
 
         CreateGridButton("Stop All\n(Halt)", "⏹️", () =>
         {
