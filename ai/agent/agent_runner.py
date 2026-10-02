@@ -28,7 +28,8 @@ os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
 
 from dotenv import load_dotenv
 _ENV_PATH = Path(__file__).parent.parent / "mcp-server" / ".env"
-load_dotenv(dotenv_path=_ENV_PATH, override=True)
+# The game passes the key/model from Ayarlar → Yapay Zekâ as environment variables (A5); .env only fills what is unset.
+load_dotenv(dotenv_path=_ENV_PATH, override=False)
 
 import jsonschema
 from fastmcp.client.transports import StdioTransport
@@ -305,6 +306,26 @@ def run_agent_traced(query: str, session_id: str | None = None, conversation_id:
                      ticket: str | None = None) -> dict:
     """One question through the shared service. Without conversation_id no memory is read or kept (benchmark)."""
     return get_service().ask(query, session_id or os.getenv("IKI_MASA_SESSION_ID", "player1"), conversation_id, ticket)
+
+
+def selftest() -> dict:
+    """One tiny model call without tools: proves the key and model before a match (Ayarlar → Yapay Zekâ → Test).
+    Returns {"ok", "model", "latency_ms"} or {"ok": False, "error_code"}; provider error text is never passed on."""
+    from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
+    start = time.time()
+    probe = Agent(f"openai:{MODEL_NAME}", instructions="Reply with the single word OK.", defer_model_check=True,
+                  model_settings={"openai_reasoning_effort": "low"})
+    try:
+        asyncio.run(asyncio.wait_for(probe.run("ping"), timeout=30))
+    except ModelHTTPError as e:
+        code = {401: "invalid_key", 403: "invalid_key", 404: "model_not_found", 429: "rate_limited"}.get(e.status_code,
+                                                                                                      "provider_error")
+        return {"ok": False, "error_code": code, "model": MODEL_NAME}
+    except (ModelAPIError, OSError, asyncio.TimeoutError):
+        return {"ok": False, "error_code": "provider_unreachable", "model": MODEL_NAME}
+    except Exception:
+        return {"ok": False, "error_code": "provider_error", "model": MODEL_NAME}
+    return {"ok": True, "model": MODEL_NAME, "latency_ms": round((time.time() - start) * 1000.0, 1)}
 
 
 if __name__ == "__main__":

@@ -37,9 +37,15 @@ and gateway log metadata (team, length, timing), not text. Host Mode trust limit
 state anyway (plan §3.2). With the gateway or Unity down, the panel shows an error and offers no plan; there is no
 stand-in rule engine.
 
+The host game owns the AI service (A5, `AiServiceHost`): it starts the gateway when it is host or offline, polls
+`/health`, restarts it after a crash (backoff, at most 5 in a row), and stops it on quit or when it becomes a client;
+the gateway also exits by itself once the game process is gone. The OpenAI key and model come from
+**Ayarlar → Yapay Zekâ** (key kept in the user profile, never in the repo, PlayerPrefs, logs or Photon); its
+"Kaydet ve test et" button restarts the service and makes one tiny model call (`POST /selftest`).
+
 ## Setup and run
 
 [docs/setup.md](docs/setup.md) covers the Python environment, RAG index, start
-order (Unity host → AI gateway → client), the Windows build
+order (Unity host, which starts the AI gateway → client), the Windows build
 (`Builds/NumerForge.exe`), the two-instance Fusion launch (`-host` / `-client`),
 tests and the evaluation run. Versions are in [VERSION_PINS.md](VERSION_PINS.md).
