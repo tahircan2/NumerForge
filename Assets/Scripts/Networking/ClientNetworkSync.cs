@@ -336,6 +336,7 @@ public class ClientNetworkSync : MonoBehaviour
                 VfxPool.Play(dto.value > targetUnit.unitValue ? "Op_Add" : "Op_Subtract", targetUnit.transform.position);
             targetUnit.unitValue = dto.value;
             targetUnit.isValueRevealed = dto.value_revealed;
+            if (targetUnit.unitType == UnitType.NumericAdept && teamId == SelectionManager.Instance?.playerTeam) OperationService.ApplyCooldownSnapshot(targetUnit, dto.op_cd);
             if (targetUnit is WorkerUnit worker)
             {
                 worker.carriedAmount = dto.carry_amount;

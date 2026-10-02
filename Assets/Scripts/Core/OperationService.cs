@@ -15,6 +15,33 @@ public static class OperationService
         return readyAt.TryGetValue((caster, op.ToUpperInvariant()), out float t) ? Mathf.Max(0f, t - Time.time) : 0f;
     }
 
+    /// <summary>"ADD=3.2;POWER=10" for casters still cooling down; empty otherwise. Carried in the snapshot so clients can show cooldowns.</summary>
+    public static string CooldownSnapshot(Unit caster)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var kv in readyAt)
+        {
+            if (kv.Key.Item1 != caster) continue;
+            float left = kv.Value - Time.time;
+            if (left > 0f) sb.Append(sb.Length > 0 ? ";" : "").Append(kv.Key.Item2).Append('=').Append(left.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>Client side: mirrors the host's cooldowns so the HUD matches.</summary>
+    public static void ApplyCooldownSnapshot(Unit caster, string snapshot)
+    {
+        PruneReadyAt();
+        foreach (var k in new List<(Unit, string)>(readyAt.Keys)) if (k.Item1 == caster) readyAt.Remove(k);
+        if (string.IsNullOrEmpty(snapshot)) return;
+        foreach (var part in snapshot.Split(';'))
+        {
+            int eq = part.IndexOf('=');
+            if (eq > 0 && float.TryParse(part.Substring(eq + 1), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float left))
+                readyAt[(caster, part.Substring(0, eq))] = Time.time + left;
+        }
+    }
+
     // ponytail: callers have no caster id, so the team's nearest Adept casts; the 5.5 panel passes its selected Adept; network caster_id is F7.
     // With op: the nearest Adept that is in range and off cooldown, so one busy Adept never blocks a ready one.
     public static Unit NearestAdept(string teamId, Vector3 pos, string op = null)

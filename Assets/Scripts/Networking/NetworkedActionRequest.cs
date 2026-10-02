@@ -221,7 +221,7 @@ public class NetworkedActionRequest : MonoBehaviour
         return ExecuteHostResearchValidation(requestingPlayerId, techName);
     }
 
-    public bool RequestOperationAuthoritative(string requestingPlayerId, string operation, string targetUnitId, int opParam = 0)
+    public bool RequestOperationAuthoritative(string requestingPlayerId, string operation, string targetUnitId, int opParam = 0, string casterId = null)
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
         {
@@ -231,13 +231,48 @@ public class NetworkedActionRequest : MonoBehaviour
                 player_id = requestingPlayerId,
                 unit_id = targetUnitId,
                 target_id = operation,
-                op_param = opParam
+                op_param = opParam,
+                caster_id = casterId
             };
             SendActionRequest(payload);
             return true;
         }
 
-        return ExecuteHostOperationValidation(requestingPlayerId, operation, targetUnitId, opParam);
+        return ExecuteHostOperationValidation(requestingPlayerId, operation, targetUnitId, opParam, casterId);
+    }
+
+    public bool RequestCancelTrainAuthoritative(string requestingPlayerId, string buildingId)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            SendActionRequest(new ActionRequestPayload { action_type = "CANCEL_TRAIN", player_id = requestingPlayerId, unit_id = buildingId });
+            return true;
+        }
+        return ExecuteHostCancelTrainValidation(requestingPlayerId, buildingId);
+    }
+
+    public bool RequestSetRallyAuthoritative(string requestingPlayerId, string buildingId, Vector3 point)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            SendActionRequest(new ActionRequestPayload
+            {
+                action_type = "SET_RALLY", player_id = requestingPlayerId, unit_id = buildingId,
+                target_x = point.x, target_y = point.y, target_z = point.z
+            });
+            return true;
+        }
+        return ExecuteHostSetRallyValidation(requestingPlayerId, buildingId, point);
+    }
+
+    public bool RequestHelpBuildAuthoritative(string requestingPlayerId, string workerUnitId, string buildingId)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            SendActionRequest(new ActionRequestPayload { action_type = "HELP_BUILD", player_id = requestingPlayerId, unit_id = workerUnitId, target_id = buildingId });
+            return true;
+        }
+        return ExecuteHostHelpBuildValidation(requestingPlayerId, workerUnitId, buildingId);
     }
 
     // ── Host Execution Authorities ───────────────────────────────────────
@@ -422,12 +457,39 @@ public class NetworkedActionRequest : MonoBehaviour
         return PlayerEconomy.Instance.Research(techName, requestingPlayerId);
     }
 
-    public bool ExecuteHostOperationValidation(string requestingPlayerId, string operation, string targetUnitId, int opParam)
+    public bool ExecuteHostCancelTrainValidation(string requestingPlayerId, string buildingId)
+    {
+        Building b = FindBuildingByName(buildingId);
+        if (b == null || b.teamId != requestingPlayerId) { HostRejectReason = "building not found"; return false; }
+        return b.CancelLastQueuedUnit();
+    }
+
+    public bool ExecuteHostSetRallyValidation(string requestingPlayerId, string buildingId, Vector3 point)
+    {
+        Building b = FindBuildingByName(buildingId);
+        if (b == null || b.teamId != requestingPlayerId || b.IsUnderConstruction || b.ProducedUnit == null) { HostRejectReason = "cannot set rally point"; return false; }
+        b.RallyPoint = point;
+        b.HasRallyPoint = true;
+        return true;
+    }
+
+    public bool ExecuteHostHelpBuildValidation(string requestingPlayerId, string workerUnitId, string buildingId)
+    {
+        var worker = FindUnitById(workerUnitId) as WorkerUnit;
+        Building site = FindBuildingByName(buildingId);
+        if (worker == null || worker.IsDead || worker.teamId != requestingPlayerId || site == null) { HostRejectReason = "worker or site not found"; return false; }
+        return worker.CommandHelpBuild(site);
+    }
+
+    public bool ExecuteHostOperationValidation(string requestingPlayerId, string operation, string targetUnitId, int opParam, string casterId = null)
     {
         Unit target = FindUnitById(targetUnitId);
         if (target == null) return false;
 
-        Unit caster = OperationService.NearestAdept(requestingPlayerId, target.transform.position, operation);
+        Unit caster = string.IsNullOrEmpty(casterId)
+            ? OperationService.NearestAdept(requestingPlayerId, target.transform.position, operation)
+            : FindUnitById(casterId);
+        if (caster != null && caster.teamId != requestingPlayerId) { HostRejectReason = "caster is not yours"; return false; }
         bool ok = OperationService.TryCast(caster, operation, target, opParam, out string reason);
         if (!ok) HostRejectReason = reason;
         return ok;
@@ -506,7 +568,10 @@ public class NetworkedActionRequest : MonoBehaviour
             case "BUILD":
                 return Enum.TryParse<BuildingType>(req.building_type, out var buildType) && ExecuteHostBuildValidation(team, req.unit_id, buildType, target);
             case "RESEARCH": return ExecuteHostResearchValidation(team, req.target_id);
-            case "CAST_OPERATION": return ExecuteHostOperationValidation(team, req.target_id, req.unit_id, req.op_param);
+            case "CAST_OPERATION": return ExecuteHostOperationValidation(team, req.target_id, req.unit_id, req.op_param, req.caster_id);
+            case "CANCEL_TRAIN": return ExecuteHostCancelTrainValidation(team, req.unit_id);
+            case "SET_RALLY": return ExecuteHostSetRallyValidation(team, req.unit_id, target);
+            case "HELP_BUILD": return ExecuteHostHelpBuildValidation(team, req.unit_id, req.target_id);
             default: return false;
         }
     }
@@ -515,7 +580,7 @@ public class NetworkedActionRequest : MonoBehaviour
 [Serializable]
 public class ActionRequestPayload
 {
-    public string action_type; // MOVE, STOP, HOLD_GROUND, SURRENDER, ATTACK_UNIT, ATTACK_BUILDING, GATHER, TRAIN, BUILD, RESEARCH, CAST_OPERATION
+    public string action_type; // MOVE, STOP, HOLD_GROUND, SURRENDER, ATTACK_UNIT, ATTACK_BUILDING, GATHER, TRAIN, BUILD, RESEARCH, CAST_OPERATION, CANCEL_TRAIN, SET_RALLY, HELP_BUILD
     public string player_id;
     public string unit_id;
     public string target_id;
@@ -524,5 +589,6 @@ public class ActionRequestPayload
     public float target_z;
     public string building_type;
     public int op_param;
+    public string caster_id;
     public int request_id;
 }
