@@ -467,3 +467,65 @@ def get_recent_events(session_id: str) -> list:
     except Exception as e:
         _log(session_id, "get_recent_events", time.time() - start, "ERROR", 0)
         return [{"error": str(e)}]
+
+
+# ── Tool 10: get_situation_brief ──────────────────────────────────────────
+
+MAX_BRIEF_ALERTS = 5
+
+
+def get_situation_brief(session_id: str) -> dict:
+    """
+    One fog-filtered overview: own economy, army counts, own buildings and queues, visible-enemy counts by type and
+    zone, weather, technology, recent alerts, match time. Built from the same bridge views as the single tools, so it
+    carries nothing they would not; without the bridge it is an error, never zeros.
+    """
+    start = time.time()
+    try:
+        player = resolve_player(session_id)
+        economy = get_player_resources(session_id)
+        if "error" in economy:
+            _log(session_id, "get_situation_brief", time.time() - start, "UNAVAILABLE", 0)
+            return {"error": economy["error"]}
+
+        def part(result):
+            return {"error": result[0]["error"]} if isinstance(result, list) and result and "error" in result[0] else result
+
+        army = get_army_status(session_id)
+        army = {k: v for k, v in army.items() if k not in ("units", "source")}
+        enemies = part(get_visible_enemies(session_id))
+        if isinstance(enemies, list):
+            by_type, by_zone = {}, {}
+            for e in enemies:
+                by_type[e["unit_type"]] = by_type.get(e["unit_type"], 0) + 1
+                by_zone[e["zone"] or "unknown"] = by_zone.get(e["zone"] or "unknown", 0) + 1
+            enemies = {"count": len(enemies), "by_type": by_type, "by_zone": by_zone}
+
+        snapshot = _fetch_from_bridge(f"snapshot?player_id={player}")
+        buildings = {}
+        for b in (snapshot or {}).get("buildings") or []:
+            if b.get("team_id") != player or b.get("is_destroyed"):
+                continue
+            entry = buildings.setdefault(b.get("building_type", "?"), {"count": 0, "under_construction": 0, "queued": 0})
+            entry["count"] += 1
+            entry["under_construction"] += int(bool(b.get("is_under_construction")))
+            entry["queued"] += int(b.get("queue_count", 0)) + int(b.get("research_queue_count", 0))
+        health = _fetch_from_bridge("health")
+        alerts = part(get_recent_events(session_id))
+
+        result = {
+            "match_time_s": round(float(health["match_time"]), 1) if isinstance(health, dict) and "match_time" in health else None,
+            "economy": {k: v for k, v in economy.items() if k != "source"},
+            "army": army,
+            "buildings": buildings if snapshot else {"error": BRIDGE_UNAVAILABLE},
+            "visible_enemies": enemies,
+            "weather": {k: v for k, v in get_weather_forecast(session_id).items() if k != "source"},
+            "technology": {k: v for k, v in get_technology_status(session_id).items() if k not in ("source", "population_cap")},
+            "alerts": alerts if isinstance(alerts, dict) else alerts[-MAX_BRIEF_ALERTS:],  # newest last
+            "source": "live_unity_bridge",
+        }
+        _log(session_id, "get_situation_brief", time.time() - start, "OK", 1)
+        return result
+    except Exception as e:
+        _log(session_id, "get_situation_brief", time.time() - start, "ERROR", 0)
+        return {"error": str(e)}

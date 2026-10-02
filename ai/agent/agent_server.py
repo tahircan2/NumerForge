@@ -70,7 +70,7 @@ def stamp_action_plan(response_data: dict, player: str) -> dict:
 # Attempt to import agent runner
 AGENT_IMPORT_ERROR = None
 try:
-    from agent_runner import run_agent_traced
+    from agent_runner import rejection_reasons, run_agent_traced
 except Exception as e:
     AGENT_IMPORT_ERROR = str(e)
     logger.error(f"Could not import agent_runner ({e}); /query answers 503 until it loads.")
@@ -172,10 +172,17 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                     "model": traced.get("model"),
                     "latency_ms": traced.get("latency_ms"),
                     "tokens": traced.get("tokens"),
+                    "validation": traced.get("validation"),
                     "status": "success",
                     "engine": "pydantic_ai"
                 }
                 response_data = gate_action_plan(stamp_action_plan(response_data, session_id))
+                # A string, not an object: JsonUtility turns a null object into a default one (all_valid false).
+                verdict = response_data["validation"] if response_data["action_plan"] else None
+                response_data["validation_status"] = ("unchecked" if verdict is None else
+                                                      "valid" if verdict.get("all_valid") else "invalid")
+                response_data["validation_reasons"] = ("\n".join(rejection_reasons(verdict))
+                                                       if response_data["validation_status"] == "invalid" else "")
 
                 try:
                     self.send_response(200)

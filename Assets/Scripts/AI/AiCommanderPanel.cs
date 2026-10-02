@@ -253,6 +253,13 @@ public class AiCommanderPanel : MonoBehaviour
             if (!string.IsNullOrEmpty(reply))
                 plan.summary = reply;
             ShowPlan(plan, _currentPlayerId);
+            if (resp.validation_status == "invalid")
+            {
+                // The host validator already rejected it: show why, leave nothing to approve.
+                _pendingPlan = null;
+                if (approveButton != null) approveButton.interactable = false;
+                SetText(evidenceText, $"Unity validator rejected this plan:\n{resp.validation_reasons}");
+            }
             return true;
         }
         if (string.IsNullOrEmpty(resp.response)) return false;
@@ -834,4 +841,6 @@ public class AgentGatewayResponse
     public float confidence;
     public string status;
     public string error;
+    public string validation_status; // valid | invalid | unchecked
+    public string validation_reasons;
 }

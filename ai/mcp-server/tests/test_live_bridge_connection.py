@@ -24,6 +24,7 @@ from tools.live_state_tools import (
     estimate_plan_cost,
     get_recent_events,
     get_build_sites,
+    get_situation_brief,
     resolve_player,
     BRIDGE_UNAVAILABLE,
     BRIDGE_SESSION_MISMATCH,
@@ -49,7 +50,7 @@ def test_session_resolution():
 def test_offline_fallback():
     """Bridge offline: every live-state tool reports it explicitly and invents no state."""
     for result in (get_player_resources("player1"), get_army_status("player1"), get_technology_status("player1"),
-                   get_weather_forecast("player1"), get_build_sites("player1")):
+                   get_weather_forecast("player1"), get_build_sites("player1"), get_situation_brief("player1")):
         assert result == {"error": BRIDGE_UNAVAILABLE}, result
     for result in (get_visible_enemies("player1"), get_recent_events("player1")):
         assert result == [{"error": BRIDGE_UNAVAILABLE}], result
@@ -142,7 +143,18 @@ def test_mock_unity_server_integration():
         cost = estimate_plan_cost("Player1", actions)
         assert cost["affordable"] is True and cost["live_data"] is True and cost["shortages"] == []
 
+        brief = get_situation_brief("Player1")
+        assert brief["match_time_s"] == 123.5 and brief["economy"]["food"] == 480 and brief["army"]["spearman"] == 2
+        assert "units" not in brief["army"] and brief["technology"]["current_age"] == 2
+        assert brief["visible_enemies"] == {"count": 2, "by_type": {"Archer": 1, "Worker": 1},
+                                            "by_zone": {"contested_center": 1, "p2_base": 1}}
+        # Own buildings only: the enemy's last-seen Barracks is not counted.
+        assert brief["buildings"] == {"Barracks": {"count": 1, "under_construction": 0, "queued": 2},
+                                      "House": {"count": 1, "under_construction": 1, "queued": 0}}
+        assert brief["alerts"][-1]["event_type"] == "UNDER_ATTACK" and brief["weather"]["current_weather"] == "Rain"
+
         assert get_player_resources("Player2") == {"error": BRIDGE_SESSION_MISMATCH}
+        assert get_situation_brief("Player2") == {"error": BRIDGE_SESSION_MISMATCH}
         assert estimate_plan_cost("Player2", actions)["live_data_error"] == BRIDGE_SESSION_MISMATCH
 
         assert ("weather", "Player2") in requested

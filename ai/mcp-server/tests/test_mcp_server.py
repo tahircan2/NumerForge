@@ -11,7 +11,7 @@ from mcp.client.stdio import stdio_client
 SERVER_DIR = Path(__file__).resolve().parent.parent
 TOOLS = {"get_player_resources", "get_army_status", "get_visible_enemies", "get_technology_status",
          "get_weather_forecast", "estimate_plan_cost", "get_recent_events", "get_build_sites",
-         "search_game_knowledge"}
+         "search_game_knowledge", "get_situation_brief"}
 
 
 async def _round_trip():
