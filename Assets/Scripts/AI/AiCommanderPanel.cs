@@ -59,6 +59,8 @@ public class AiCommanderPanel : MonoBehaviour
     private ActionPlanData _pendingPlan;  // Section 64.1: single pending plan
     private string _currentPlayerId = "Player1";
     private string _lastQuery;
+    // A new panel per match scene, so the gateway's conversation memory starts fresh each match.
+    private readonly string _conversationId = Guid.NewGuid().ToString("N");
 
     public ActionPlanData PendingPlan => _pendingPlan;
     public string CurrentPlayerId => _currentPlayerId;
@@ -197,7 +199,7 @@ public class AiCommanderPanel : MonoBehaviour
         if (panelRoot != null)
             panelRoot.SetActive(true);
 
-        string jsonPayload = $"{{\"query\":\"{EscapeJson(query)}\",\"session_id\":\"{_currentPlayerId}\"}}";
+        string jsonPayload = $"{{\"query\":\"{EscapeJson(query)}\",\"session_id\":\"{_currentPlayerId}\",\"conversation_id\":\"{_conversationId}\"}}";
         byte[] bodyRaw = System.Text.Encoding.UTF8.GetBytes(jsonPayload);
 
         using (UnityEngine.Networking.UnityWebRequest req = new UnityEngine.Networking.UnityWebRequest(gatewayUrl, "POST"))

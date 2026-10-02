@@ -6,7 +6,7 @@ Section 47: Each tool has typed input, typed output, description, validation, er
 Section 49: Structured logging — NO secrets, NO hidden state in logs
 
 Usage:
-    python server.py            (stdio transport; the agent spawns it per run)
+    python server.py            (stdio transport; the agent service keeps one session open)
 
 Session: the agent passes the gateway session in the request `_meta.session_id`. A stdio server is reachable only
 by the process that spawned it, so that value is trusted; without `_meta` the process session
@@ -18,8 +18,8 @@ import logging
 from typing import Annotated, Any, Literal, Optional
 
 from dotenv import load_dotenv
-from mcp.server.fastmcp import Context, FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, Field
 
 from tools.live_state_tools import (
@@ -40,7 +40,7 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(message)s")  # stderr; stdout is the MCP stream
 logger = logging.getLogger(__name__)
 
-mcp = FastMCP(
+mcp = MCPServer(
     name="iki-masa-game-server",
     instructions=(
         "Read-only inspection and retrieval tools for NumerForge. "
@@ -162,8 +162,7 @@ class KnowledgeHit(BaseModel):
 
 
 def _session(ctx: Context) -> str:
-    meta = ctx.request_context.meta
-    sid = getattr(meta, "session_id", None) if meta is not None else None
+    sid = (ctx.request_context.meta or {}).get("session_id")  # MCP 2.x: `_meta` is a dict
     return local_session_id() if sid is None else str(sid)
 
 

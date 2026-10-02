@@ -1,7 +1,7 @@
 # NumerForge — Agentic Multiplayer RTS
 
 Unity 6 CSE-377 project: a two-player RTS (Photon Fusion 2 Host Mode) with an AI commander
-(LangGraph agent → MCP tools → human-approved ActionPlan → host validation → execution).
+(Pydantic AI agent → MCP tools → human-approved ActionPlan → host validation → execution).
 Current implementation work follows the remediation plan, not historical completion reports.
 
 ## Start here

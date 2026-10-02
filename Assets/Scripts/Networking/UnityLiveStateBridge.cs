@@ -12,7 +12,7 @@ using UnityEngine;
 /// UnityLiveStateBridge — Phase 4 Step 4.1 Live State HTTP Server.
 /// Master Spec Section 41, 46, 47, 49:
 /// Provides lightweight, non-blocking HTTP endpoints (http://127.0.0.1:8765/snapshot)
-/// for the Python MCP server and LangGraph AI agent to read real-time, authoritative,
+/// for the Python MCP server and AI agent to read real-time, authoritative,
 /// fog-filtered game state directly from Unity Play Mode.
 /// </summary>
 public class UnityLiveStateBridge : MonoBehaviour

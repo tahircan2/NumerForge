@@ -19,9 +19,8 @@
 |---------|--------|----------|
 | Python | 3.11+ | ✅ 3.14.5 |
 | MCP Python SDK | v2 (2026-07-28 spec) | ✅ mcp 2.2.0 |
-| openai | latest stable | ✅ 3.14.1 |
-| langgraph | latest stable | ✅ 1.2.11 |
-| langchain-openai | latest stable | ✅ 1.6.2 |
+| openai | latest stable | ✅ 3.23.0 |
+| pydantic-ai-slim[openai,mcp] | 2.x | ✅ 2.53.0 (MCP client via fastmcp-slim 4.0.10) |
 | pydantic | v2 | ✅ 2.13.5 |
 | jsonschema | latest stable | ✅ 4.26.0 |
 | RAG library | ChromaDB | ✅ chromadb 1.5.9 |
@@ -31,7 +30,7 @@
 | Item | Value |
 |------|-------|
 | Provider | OpenAI |
-| Model | `gpt-4o-mini` (frozen for agent, gateway and benchmark) |
+| Model | `gpt-5.4-mini` (owner D-AI-3, 2026-10-02; frozen for agent, gateway and benchmark) |
 | Model config | `OPENAI_MODEL` in `ai/mcp-server/.env` → `agent_runner.MODEL_NAME` (single source) |
 | API Key env var | `OPENAI_API_KEY` |
 
