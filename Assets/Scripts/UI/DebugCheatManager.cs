@@ -18,8 +18,8 @@ public class DebugCheatManager : MonoBehaviour
 {
     public static DebugCheatManager Instance { get; private set; }
 
-    // Owner decision (2026-10-01): until there is a store release both players get cheats. Set false to ship without them.
-    public const bool CheatsAvailable = true;
+    /// <summary>Lobby setting "Hileler açık": the host toggles it, both players see it; off by default so a release ships without cheats.</summary>
+    public static bool CheatsAvailable { get; set; }
 
     [Header("State")]
     public bool isOpen = false;
@@ -46,6 +46,7 @@ public class DebugCheatManager : MonoBehaviour
 
     private void Update()
     {
+        if (!CheatsAvailable) { isOpen = false; return; }
         if (Keyboard.current != null && !SelectionManager.IsTypingInField && Keyboard.current.f1Key.wasPressedThisFrame)
         {
             isOpen = !isOpen;
@@ -54,7 +55,7 @@ public class DebugCheatManager : MonoBehaviour
 
     private void OnGUI()
     {
-        if (!isOpen) return;
+        if (!isOpen || !CheatsAvailable) return;
 
         // A client replica cannot be edited locally (instant desync): its window sends commands to the host instead.
         bool isAuthority = RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority;

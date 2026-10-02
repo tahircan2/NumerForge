@@ -168,7 +168,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             bpmObj.AddComponent<BuildingPlacementManager>();
         }
 
-        if (DebugCheatManager.CheatsAvailable && FindAnyObjectByType<DebugCheatManager>() == null && DebugCheatManager.Instance == null)
+        if (FindAnyObjectByType<DebugCheatManager>() == null && DebugCheatManager.Instance == null)
         {
             GameObject dcmObj = new GameObject("DebugCheatManager");
             dcmObj.AddComponent<DebugCheatManager>();
