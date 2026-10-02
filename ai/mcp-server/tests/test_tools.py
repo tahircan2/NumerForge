@@ -28,10 +28,20 @@ from tools.rag_tool import search_game_knowledge
 TEST_SESSION = "player1"
 
 
+def with_bridge(data, fn):
+    """Run fn with the live bridge replaced by a fixed reply (None = offline)."""
+    import tools.live_state_tools as lst
+    original, lst._fetch_from_bridge = lst._fetch_from_bridge, lambda endpoint, timeout=0.5: data
+    try:
+        return fn()
+    finally:
+        lst._fetch_from_bridge = original
+
+
 # ── Tool 1: get_player_resources ──────────────────────────────────────────
 
 def test_get_player_resources_valid():
-    result = get_player_resources(session_id=TEST_SESSION)
+    result = with_bridge({"wood": 1, "food": 2, "gold": 3, "number_essence": 0}, lambda: get_player_resources(session_id=TEST_SESSION))
     assert "wood" in result
     assert "food" in result
     assert "gold" in result
@@ -41,7 +51,7 @@ def test_get_player_resources_valid():
 
 def test_get_player_resources_no_opponent_data():
     """Security: result must never include opponent's hidden economy."""
-    result = get_player_resources(session_id=TEST_SESSION)
+    result = with_bridge({"wood": 1, "food": 2, "gold": 3, "number_essence": 0}, lambda: get_player_resources(session_id=TEST_SESSION))
     forbidden_keys = ["opponent_wood", "opponent_food", "hidden_gold", "enemy_resources"]
     for key in forbidden_keys:
         assert key not in result, f"Hidden data leaked: {key}"
@@ -70,7 +80,7 @@ def test_get_player_resources_reads_bridge_keys_for_session_player():
 # ── Tool 2: get_army_status ───────────────────────────────────────────────
 
 def test_get_army_status_valid():
-    result = get_army_status(session_id=TEST_SESSION)
+    result = with_bridge({"spearman": 1, "worker": 2, "units": []}, lambda: get_army_status(session_id=TEST_SESSION))
     assert isinstance(result, dict)
     assert "error" not in result
 
@@ -78,13 +88,14 @@ def test_get_army_status_valid():
 # ── Tool 3: get_visible_enemies ───────────────────────────────────────────
 
 def test_get_visible_enemies_valid():
-    result = get_visible_enemies(session_id=TEST_SESSION)
-    assert isinstance(result, list)
+    result = with_bridge({"visible_enemies": []}, lambda: get_visible_enemies(session_id=TEST_SESSION))
+    assert result == []
+    assert with_bridge(None, lambda: get_visible_enemies(session_id=TEST_SESSION))[0]["error"]
 
 
 def test_get_visible_enemies_no_hidden():
     """Security: must never return units behind fog."""
-    result = get_visible_enemies(session_id=TEST_SESSION)
+    result = with_bridge({"visible_enemies": [{"unit_id": "e1", "unit_type": "Spearman"}]}, lambda: get_visible_enemies(session_id=TEST_SESSION))
     for entry in result:
         # visibility field must be PLAYER_VISIBLE, not HIDDEN
         vis = entry.get("visibility", "PLAYER_VISIBLE")
@@ -94,7 +105,7 @@ def test_get_visible_enemies_no_hidden():
 # ── Tool 4: get_technology_status ─────────────────────────────────────────
 
 def test_get_technology_status_valid():
-    result = get_technology_status(session_id=TEST_SESSION)
+    result = with_bridge({"current_age": 2, "researched": []}, lambda: get_technology_status(session_id=TEST_SESSION))
     assert "current_age" in result
     assert result["current_age"] in [1, 2, 3]
     assert "unlocked_operations" in result
@@ -111,7 +122,7 @@ def test_unlocked_operations_follow_age():
 # ── Tool 5: get_weather_forecast ──────────────────────────────────────────
 
 def test_get_weather_forecast_valid():
-    result = get_weather_forecast(session_id=TEST_SESSION)
+    result = with_bridge({"current_weather": "Rain"}, lambda: get_weather_forecast(session_id=TEST_SESSION))
     assert "zone" in result
     assert "current_weather" in result
     assert result["current_weather"] in ["Clear", "Rain", "Storm", "Heatwave"]
@@ -180,8 +191,8 @@ def test_rag_tech_ids_resolve_in_estimator():
 # ── Tool 7: get_recent_events ─────────────────────────────────────────────
 
 def test_get_recent_events_valid():
-    result = get_recent_events(session_id=TEST_SESSION)
-    assert isinstance(result, list)
+    result = with_bridge({"events": [{"event_type": "UNDER_ATTACK", "message": "x"}]}, lambda: get_recent_events(session_id=TEST_SESSION))
+    assert result == [{"event_type": "UNDER_ATTACK", "message": "x"}]
 
 
 # ── Tool 9: get_build_sites ───────────────────────────────────────────────

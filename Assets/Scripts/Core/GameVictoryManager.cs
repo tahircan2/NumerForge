@@ -91,23 +91,32 @@ public class GameVictoryManager : MonoBehaviour
         TriggerGameOver(leaverTeam == "Player1" ? "Player2" : "Player1", opponentLeft: true);
     }
 
-    /// <summary>Client: the host snapshot carries the match result.</summary>
-    public void ApplyHostResult(string winner, bool bySurrender) => TriggerGameOver(winner, bySurrender);
+    /// <summary>Host/offline: a team completed the Obelisk Proofs (ObeliskProofManager).</summary>
+    public void ProofVictory(string winner)
+    {
+        if (!CombatSystem.IsAuthority || (winner != "Player1" && winner != "Player2")) return;
+        TriggerGameOver(winner, byProof: true);
+    }
 
-    private void TriggerGameOver(string winner, bool bySurrender = false, bool opponentLeft = false)
+    /// <summary>Client: the host snapshot carries the match result.</summary>
+    public void ApplyHostResult(string winner, bool bySurrender, bool byProof = false) => TriggerGameOver(winner, bySurrender, byProof: byProof);
+
+    private void TriggerGameOver(string winner, bool bySurrender = false, bool opponentLeft = false, bool byProof = false)
     {
         if (gameEnded) return;
         gameEnded = true;
         Winner = winner;
         EndedBySurrender = bySurrender;
-        Debug.Log($"[GameVictoryManager] 🏆 GAME OVER — Winner: {winner}{(bySurrender ? " (surrender)" : opponentLeft ? " (opponent left)" : "")}");
+        EndedByProof = byProof;
+        Debug.Log($"[GameVictoryManager] 🏆 GAME OVER — Winner: {winner}{(byProof ? " (Obelisk proof)" : bySurrender ? " (surrender)" : opponentLeft ? " (opponent left)" : "")}");
         OnGameOver?.Invoke(winner);
 
         // Pause game slightly then show screen
-        VictoryScreenUI.Show(winner, SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1", bySurrender, opponentLeft);
+        VictoryScreenUI.Show(winner, SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1", bySurrender, opponentLeft, byProof);
     }
 
     public bool IsGameEnded => gameEnded;
     public string Winner { get; private set; }
     public bool EndedBySurrender { get; private set; }
+    public bool EndedByProof { get; private set; }
 }

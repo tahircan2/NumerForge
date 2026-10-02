@@ -29,6 +29,9 @@ public class UnityLiveStateBridge : MonoBehaviour
     private float lastSnapshotUpdateTime = 0f;
     private const float SnapshotUpdateInterval = 0.1f; // 10Hz snapshot refresh, only while a remote peer or the HTTP bridge is reading (a 200-unit refresh allocates ~1 MB)
     private const long HttpActiveMs = 5000;
+    // Written on the main thread, read by request threads. Identity comes from the session, never from a request.
+    private volatile string localTeam = "Player1";
+    private bool IsHostBridge => RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority;
     private long lastHttpTick = long.MinValue / 2;
     private long lastRefreshTick;
     private static long NowMs() => DateTime.UtcNow.Ticks / TimeSpan.TicksPerMillisecond;
@@ -44,6 +47,7 @@ public class UnityLiveStateBridge : MonoBehaviour
     private string cachedEnemiesP2 = "[]";
     private string cachedTechP1 = "{}";
     private string cachedTechP2 = "{}";
+    private volatile string cachedEvents = "{\"events\":[]}"; // local team only (ProactiveAlertService)
     private string cachedWeatherP1 = "{}";
     private string cachedWeatherP2 = "{}";
     private string cachedBuildSitesP1 = "{\"build_sites\":[]}";
@@ -68,10 +72,40 @@ public class UnityLiveStateBridge : MonoBehaviour
     // The bridge outlives the match scene; a ghost from the last match must not reach the next one.
     private void ForgetLastSeen(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) => lastSeenBuildings.Clear();
 
-    // Host only: a client's bridge could grab the port while the host reloads for a rematch.
+    // The host serves at Start. A client serves only after the host's first snapshot arrives (ApplyClientSnapshot), so it
+    // cannot grab the port while a host on the same machine reloads for a rematch.
     private void Start()
     {
-        if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority) StartBridgeServer();
+        if (IsHostBridge) StartBridgeServer();
+    }
+
+    private void Update()
+    {
+        if (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam)) localTeam = SelectionManager.Instance.playerTeam;
+    }
+
+    // Client (Player2 on another PC): the host's fog-filtered snapshot for this session's team is the only state it has.
+    public void ApplyClientSnapshot(string json)
+    {
+        if (IsHostBridge) return;
+        var resp = JsonUtility.FromJson<LiveStateResponse>(json);
+        if (resp == null || resp.player_id != "Player2") return;
+        localTeam = "Player2";
+        cachedSnapshotP2 = json;
+        cachedResourcesP2 = JsonUtility.ToJson(resp.resources);
+        cachedArmyP2 = JsonUtility.ToJson(ArmyWithUnits(resp));
+        cachedEnemiesP2 = JsonUtility.ToJson(new VisibleEnemyListWrapper { visible_enemies = resp.visible_enemies });
+        cachedTechP2 = JsonUtility.ToJson(resp.technologies);
+        cachedWeatherP2 = JsonUtility.ToJson(resp.weather);
+        if (ProactiveAlertService.Instance != null) cachedEvents = ProactiveAlertService.Instance.ToJson();
+        if (Time.time - lastBuildSitesUpdateTime >= BuildSitesUpdateInterval)
+        {
+            lastBuildSitesUpdateTime = Time.time;
+            cachedBuildSitesP2 = JsonUtility.ToJson(BuildSitesFor("Player2"));
+        }
+        Interlocked.Exchange(ref lastRefreshTick, NowMs());
+        Interlocked.Exchange(ref lastHttpTick, NowMs());
+        StartBridgeServer();
     }
 
     // Evaluation: a plan validated by the real GameActionValidator on the main thread; never executed.
@@ -231,9 +265,19 @@ public class UnityLiveStateBridge : MonoBehaviour
             }
 
             string path = request.Url.AbsolutePath.ToLowerInvariant();
-            // MCP tools send player=1|2; the evaluation runner sends player_id=PlayerN.
-            string playerId = request.QueryString["player_id"] ?? (request.QueryString["player"] == "2" ? "Player2" : "Player1");
-            bool isP2 = playerId.Equals("Player2", StringComparison.OrdinalIgnoreCase);
+            // Security boundary: the bridge serves the local session's team only. The query string may name a team
+            // (MCP tools send player=1|2, the evaluation runner player_id=PlayerN) but never selects one.
+            string playerId = localTeam;
+            string requested = request.QueryString["player_id"] ?? (request.QueryString["player"] == "2" ? "Player2" : request.QueryString["player"] == "1" ? "Player1" : null);
+            if (requested != null && !requested.Equals(playerId, StringComparison.OrdinalIgnoreCase))
+            {
+                response.StatusCode = (int)HttpStatusCode.Forbidden;
+                byte[] denied = Encoding.UTF8.GetBytes("{\"error\":\"bridge serves the local player's team only\"}");
+                response.ContentLength64 = denied.Length;
+                using (Stream o = response.OutputStream) o.Write(denied, 0, denied.Length);
+                return;
+            }
+            bool isP2 = playerId == "Player2";
 
             string responseJson;
             string matchTimeStr = cachedMatchTimeStr;
@@ -276,11 +320,21 @@ public class UnityLiveStateBridge : MonoBehaviour
                     responseJson = isP2 ? cachedWeatherP2 : cachedWeatherP1;
                     break;
 
+                case "/events":
+                    responseJson = cachedEvents;
+                    break;
+
                 case "/build_sites":
                     responseJson = isP2 ? cachedBuildSitesP2 : cachedBuildSitesP1;
                     break;
 
                 case "/validate_plan":
+                    if (!IsHostBridge)
+                    {
+                        response.StatusCode = (int)HttpStatusCode.NotImplemented;
+                        responseJson = "{\"error\":\"plan validation runs on the host\"}";
+                        break;
+                    }
                     if (request.HttpMethod != "POST" || request.ContentLength64 > 16384)
                     {
                         response.StatusCode = (int)HttpStatusCode.BadRequest;
@@ -346,6 +400,7 @@ public class UnityLiveStateBridge : MonoBehaviour
 
         cachedWeatherP1 = JsonUtility.ToJson(respP1.weather);
         cachedWeatherP2 = JsonUtility.ToJson(respP2.weather);
+        if (ProactiveAlertService.Instance != null) cachedEvents = ProactiveAlertService.Instance.ToJson();
 
         // Placement scans are far heavier than the 10 Hz snapshot and change only with buildings/fog.
         if (Time.time - lastBuildSitesUpdateTime >= BuildSitesUpdateInterval)
@@ -446,10 +501,17 @@ public class UnityLiveStateBridge : MonoBehaviour
                 current_weather = snap.weather?.currentWeather ?? "Clear",
                 remaining_seconds = snap.weather?.remainingSeconds ?? 0,
                 next_weather = snap.weather?.nextWeather ?? "Clear",
+                after_next_weather = snap.weather?.afterNextWeather ?? "Unknown",
                 forecast_available = snap.weather?.forecastAvailable ?? false
             },
             match_winner = GameVictoryManager.Instance != null ? GameVictoryManager.Instance.Winner ?? "" : "",
-            match_surrender = GameVictoryManager.Instance != null && GameVictoryManager.Instance.EndedBySurrender
+            match_surrender = GameVictoryManager.Instance != null && GameVictoryManager.Instance.EndedBySurrender,
+            match_proof = GameVictoryManager.Instance != null && GameVictoryManager.Instance.EndedByProof,
+            proof_active = ObeliskProofManager.Instance != null && ObeliskProofManager.Instance.Active,
+            proof_target = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.Target : 0,
+            proof_remaining = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.Remaining : 0f,
+            proofs_p1 = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.ProofsP1 : 0,
+            proofs_p2 = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.ProofsP2 : 0
         };
 
         if (snap.ownArmy != null)
@@ -514,7 +576,7 @@ public class UnityLiveStateBridge : MonoBehaviour
 
             aliveIds.Add(uid);
             bool enemy = u.teamId != team;
-            if (enemy && !VisibilityService.IsEnemyVisible(team, u.transform.position)) continue;
+            if (enemy && (u.IsGarrisoned || !VisibilityService.IsEnemyVisible(team, u.transform.position))) continue;
             list.Add(new LiveUnitDto
             {
                 unit_id = uid,
@@ -533,7 +595,9 @@ public class UnityLiveStateBridge : MonoBehaviour
                 state = u.state.ToString(),
                 carry_amount = u is WorkerUnit cw ? cw.carriedAmount : 0,
                 carry_type = u is WorkerUnit cw2 ? cw2.carriedResourceType.ToString() : null,
-                work_kind = u is WorkerUnit cw3 ? cw3.SyncedWorkKind : -1
+                work_kind = u is WorkerUnit cw3 ? cw3.SyncedWorkKind : -1,
+                garrisoned_in = u.garrisonedIn,
+                op_cd = !enemy && u.unitType == UnitType.NumericAdept ? OperationService.CooldownSnapshot(u) : null
             });
         }
 
@@ -723,6 +787,12 @@ public class UnityLiveStateBridge : MonoBehaviour
         public LiveWeatherDto weather;
         public string match_winner;
         public bool match_surrender;
+        public bool match_proof;
+        public bool proof_active;
+        public int proof_target;
+        public float proof_remaining;
+        public int proofs_p1;
+        public int proofs_p2;
     }
 
     [Serializable]
@@ -810,6 +880,8 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int carry_amount;
         public string carry_type;
         public int work_kind = -1; // workers only: 0 chop, 1 mine, 2 gather, 3 build
+        public string garrisoned_in; // buildingId of the Town Center sheltering this unit
+        public string op_cd; // Numeric Adepts only: operation cooldowns, see OperationService.CooldownSnapshot
     }
 
     [Serializable]
@@ -843,6 +915,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public string current_weather;
         public int remaining_seconds;
         public string next_weather;
+        public string after_next_weather;
         public bool forecast_available;
     }
 

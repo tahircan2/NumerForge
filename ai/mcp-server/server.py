@@ -110,6 +110,7 @@ class WeatherForecast(BaseModel):
     current_weather: str
     remaining_seconds: float
     next_weather: str
+    after_next_weather: str
     forecast_available: bool
     source: str
 
@@ -217,7 +218,7 @@ def tool_estimate_plan_cost(actions: Annotated[list[PlanAction], Field(min_lengt
 
 @mcp.tool(name="get_recent_events")
 def tool_get_recent_events(ctx: Context) -> list[dict[str, Any]]:
-    """Get recent visible gameplay events (fog-filtered)."""
+    """Get recent proactive alerts for this player (under attack, enemy near base, population cap near, Obelisk target, weather shift); fog-filtered."""
     return _checked(get_recent_events(session_id=_session(ctx)))
 
 

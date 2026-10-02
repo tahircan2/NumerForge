@@ -15,6 +15,47 @@ public static class OperationService
         return readyAt.TryGetValue((caster, op.ToUpperInvariant()), out float t) ? Mathf.Max(0f, t - Time.time) : 0f;
     }
 
+    /// <summary>"ADD=3.2;POWER=10" for casters still cooling down; empty otherwise. Carried in the snapshot so clients can show cooldowns.</summary>
+    /// <summary>Essence cost after the weather bonus at the caster's position (rules.md).</summary>
+    public static int EffectiveCost(Unit caster, GameData.OperationDef def)
+    {
+        float mult = caster != null && WeatherManager.Instance != null
+            ? WeatherManager.Instance.OperationEffectAt(caster.transform.position)?.operationCostMultiplier ?? 1f : 1f;
+        return Mathf.Max(1, Mathf.RoundToInt(def.essenceCost * mult));
+    }
+
+    private static float WeatherFactor(Unit caster, System.Func<GameData.WeatherEffect, float> pick)
+    {
+        var e = caster != null && WeatherManager.Instance != null ? WeatherManager.Instance.OperationEffectAt(caster.transform.position) : null;
+        return e != null ? pick(e) : 1f;
+    }
+
+    public static string CooldownSnapshot(Unit caster)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var kv in readyAt)
+        {
+            if (kv.Key.Item1 != caster) continue;
+            float left = kv.Value - Time.time;
+            if (left > 0f) sb.Append(sb.Length > 0 ? ";" : "").Append(kv.Key.Item2).Append('=').Append(left.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>Client side: mirrors the host's cooldowns so the HUD matches.</summary>
+    public static void ApplyCooldownSnapshot(Unit caster, string snapshot)
+    {
+        PruneReadyAt();
+        foreach (var k in new List<(Unit, string)>(readyAt.Keys)) if (k.Item1 == caster) readyAt.Remove(k);
+        if (string.IsNullOrEmpty(snapshot)) return;
+        foreach (var part in snapshot.Split(';'))
+        {
+            int eq = part.IndexOf('=');
+            if (eq > 0 && float.TryParse(part.Substring(eq + 1), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float left))
+                readyAt[(caster, part.Substring(0, eq))] = Time.time + left;
+        }
+    }
+
     // ponytail: callers have no caster id, so the team's nearest Adept casts; the 5.5 panel passes its selected Adept; network caster_id is F7.
     // With op: the nearest Adept that is in range and off cooldown, so one busy Adept never blocks a ready one.
     public static Unit NearestAdept(string teamId, Vector3 pos, string op = null)
@@ -42,11 +83,27 @@ public static class OperationService
             return false;
         }
 
-        PlayerEconomy.Instance.DeductEssence(def.essenceCost, caster.teamId);
+        PlayerEconomy.Instance.DeductEssence(EffectiveCost(caster, def), caster.teamId);
         PruneReadyAt();
-        readyAt[(caster, def.name)] = Time.time + def.cooldown;
+        readyAt[(caster, def.name)] = Time.time + def.cooldown * WeatherFactor(caster, e => e.operationCooldownMultiplier);
         caster.PlayCast();
 
+        float duration = def.durationSeconds * WeatherFactor(caster, e => e.operationDurationMultiplier);
+        ApplyTo(def, n, target, duration);
+        if (def.radius > 0f)
+            foreach (var u in Object.FindObjectsByType<Unit>())
+                if (u != target && !u.IsDead && u.teamId == target.teamId && u.unitType != UnitType.Worker
+                    && (def.target == "friendly" || caster.CanSee(u))
+                    && Vector3.Distance(u.transform.position, target.transform.position) <= def.radius)
+                    ApplyTo(def, n, u, duration);
+        VfxPool.Play("Op_" + char.ToUpperInvariant(def.name[0]) + def.name.Substring(1).ToLowerInvariant(), target.transform.position);
+
+        Debug.Log($"[Operation PASS] {def.name}({n}) by {caster.unitId} on {target.unitId} → Value {target.unitValue}.");
+        return true;
+    }
+
+    private static void ApplyTo(GameData.OperationDef def, int n, Unit target, float duration)
+    {
         int before = target.unitValue;
         switch (def.name)
         {
@@ -58,12 +115,38 @@ public static class OperationService
             case "DERIVATIVE": target.SetValue(0); break;
             case "MEASURE":    target.RevealValue(def.revealSeconds); break;
         }
-        VfxPool.Play("Op_" + char.ToUpperInvariant(def.name[0]) + def.name.Substring(1).ToLowerInvariant(), target.transform.position);
         int gain = target.unitValue - before;
-        if (def.durationSeconds > 0f && gain > 0) target.StartCoroutine(RemoveGain(target, gain, def.durationSeconds));
+        if (duration > 0f && gain > 0) target.StartCoroutine(RemoveGain(target, gain, duration));
+    }
 
-        Debug.Log($"[Operation PASS] {def.name}({n}) by {caster.unitId} on {target.unitId} → Value {target.unitValue}.");
+    private const float ApproachTimeout = 15f;
+
+    /// <summary>Casts now; when only out of range, the Adept walks to the target and casts on arrival (host/offline only).</summary>
+    public static bool TryCastOrApproach(Unit caster, string op, Unit target, int n, out string reason)
+    {
+        reason = Check(caster, op, target, n, out var def);
+        if (reason == null) return TryCast(caster, op, target, n, out reason);
+        if (!reason.StartsWith("out of range")) return false;
+        reason = CasterBlock(caster, def);
+        if (reason != null) return false;
+        caster.StartCoroutine(ApproachAndCast(caster, op, target, n, def.range));
         return true;
+    }
+
+    private static IEnumerator ApproachAndCast(Unit caster, string op, Unit target, int n, float range)
+    {
+        float deadline = Time.time + ApproachTimeout;
+        while (Time.time < deadline && caster != null && !caster.IsDead && target != null && !target.IsDead)
+        {
+            if (Vector3.Distance(caster.transform.position, target.transform.position) <= range)
+            {
+                caster.MoveTo(caster.transform.position);
+                TryCast(caster, op, target, n, out _);
+                yield break;
+            }
+            caster.MoveTo(target.transform.position);
+            yield return new WaitForSeconds(0.25f);
+        }
     }
 
     // Removes only the gain so Value changes made during the effect persist (rules.md).
@@ -89,7 +172,7 @@ public static class OperationService
         def = string.IsNullOrEmpty(op) ? null : GameData.GetOperation(op);
         if (def == null) return $"unknown operation '{op}'";
         if (caster == null || caster.IsDead || caster.unitType != UnitType.NumericAdept) return "caster must be a living Numeric Adept";
-        if (target == null || target.IsDead) return "target not found";
+        if (target == null || target.IsDead || target.IsGarrisoned) return "target not found";
         if (target.unitType == UnitType.Worker) return "target has no Value";
 
         bool enemy = target.teamId != caster.teamId;
@@ -109,7 +192,8 @@ public static class OperationService
         var eco = PlayerEconomy.Instance.GetEconomy(caster.teamId);
         if (eco.currentAge < def.age) return $"requires Age {def.age}";
         if (CooldownRemaining(caster, def.name) > 0f) return "on cooldown";
-        if (eco.numberEssence < def.essenceCost) return $"needs {def.essenceCost} essence";
+        int cost = EffectiveCost(caster, def);
+        if (eco.numberEssence < cost) return $"needs {cost} essence";
         return null;
     }
 }

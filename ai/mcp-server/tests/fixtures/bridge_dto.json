@@ -3,7 +3,7 @@
   "army": {"worker":3,"spearman":2,"archer":1,"cavalry":0,"siege":0,"numeric_adept":0,"units":[{"unit_id":"5f0c1e2a-archer","unit_type":"Archer","team_id":"","hp":40,"max_hp":45,"value":6,"grid_x":31,"grid_y":42,"pos_x":-24.5,"pos_y":0.5,"pos_z":-13.5,"rot_y":0.0,"state":"Idle"}]},
   "enemies": {"visible_enemies":[{"unit_id":"P2_Archer_4","unit_type":"Archer","hp":30,"max_hp":45,"value":7,"value_revealed":true,"zone":"contested_center","pos_x":4.260000228881836,"pos_y":0.5,"pos_z":-3.7100000381469727},{"unit_id":"P2_Worker_2","unit_type":"Worker","hp":45,"max_hp":45,"value":3,"value_revealed":false,"zone":"p2_base","pos_x":20.0,"pos_y":0.5,"pos_z":18.0}]},
   "tech": {"current_age":2,"researched":["Forging"],"unlocked_operations":["ADD","SUBTRACT","MEASURE","MULTIPLY"],"population_cap":30},
-  "weather_Player1": {"zone":"contested_center","current_weather":"Rain","remaining_seconds":25,"next_weather":"Storm","forecast_available":true},
-  "weather_Player2": {"zone":"contested_center","current_weather":"Rain","remaining_seconds":25,"next_weather":"Storm","forecast_available":false},
+  "weather_Player1": {"zone":"contested_center","current_weather":"Rain","remaining_seconds":25,"next_weather":"Storm","after_next_weather":"Heatwave","forecast_available":true},
+  "weather_Player2": {"zone":"contested_center","current_weather":"Rain","remaining_seconds":25,"next_weather":"Storm","after_next_weather":"Heatwave","forecast_available":false},
   "build_sites": {"player_id":"Player1","build_sites":[{"building_type":"Barracks","can_start":true,"reason":"","tiles":[{"x":30,"y":40}]},{"building_type":"Observatory","can_start":false,"reason":"Requires Age II","tiles":[]}]}
 }

@@ -26,7 +26,7 @@ async def _round_trip():
         assert "session_id" not in str(specs["get_player_resources"].inputSchema)
 
         ok = await s.call_tool("get_player_resources", {}, meta={"session_id": "Player2"})
-        assert not ok.isError and ok.structuredContent["source"] == "fallback_offline"
+        assert ok.isError and "temporarily unavailable" in ok.content[0].text
 
         assert (await s.call_tool("get_player_resources", {}, meta={"session_id": "Player3"})).isError
         assert (await s.call_tool("search_game_knowledge", {"query": "x", "top_k": 11})).isError

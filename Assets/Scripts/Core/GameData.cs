@@ -50,6 +50,12 @@ public static class GameData
         public string[] prerequisites;
         public string[] produces;
         public bool isStartingBuilding;
+        public int populationBonus;
+        public int arrowDamage;
+        public float arrowRange;
+        public float arrowIntervalSeconds;
+        public int arrowsPerGarrisoned;
+        public int garrisonCapacity;
     }
 
     [Serializable]
@@ -92,6 +98,7 @@ public static class GameData
         public int paramMax;
         public float durationSeconds;
         public float revealSeconds;
+        public float radius;
     }
 
     [Serializable]
@@ -110,6 +117,7 @@ public static class GameData
         public float valueBase;
         public float valueStep;
         public int minDamage;
+        public float combatRevealSeconds;
         public float siegeVsBuildingMultiplier;
         public float siegeVsUnitMultiplier;
         public float leashRadius;
@@ -126,11 +134,28 @@ public static class GameData
         public float foodGatherMultiplier;
         public float woodGatherMultiplier;
         public float goldGatherMultiplier;
+        public float operationDurationMultiplier;
+        public float operationCooldownMultiplier;
+        public float operationCostMultiplier;
+    }
+
+    [Serializable]
+    public class ObeliskProofConstants
+    {
+        public float firstEventDelaySeconds;
+        public float eventIntervalSeconds;
+        public float eventDurationSeconds;
+        public int targetMin;
+        public int targetMax;
+        public float zoneRadius;
+        public float holdSeconds;
+        public int proofsToWin;
     }
 
     [Serializable]
     public class GameConstants
     {
+        public ObeliskProofConstants obeliskProof;
         public ResourceCost startingResources;
         public int startingEssence;
         public CarryCapacity carryCapacity;
@@ -143,7 +168,9 @@ public static class GameData
         public int obeliskEssenceAmount;
         public float obeliskEssenceIntervalSeconds;
         public int productionQueueLimit;
-        public float weatherDurationSeconds;
+        public int populationCeiling;
+        public float weatherDurationMinSeconds;
+        public float weatherDurationMaxSeconds;
         public float weatherTransitionSeconds;
         public WeatherEffect[] weatherEffects;
         public CombatConstants combat;

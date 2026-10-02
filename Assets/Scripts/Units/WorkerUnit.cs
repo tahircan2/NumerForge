@@ -14,7 +14,7 @@ public class WorkerUnit : Unit
     public int carriedAmount = 0;
 
     private ResourceNode targetResource;
-    private TownCenter targetDropOff;
+    private Building targetDropOff;
     private float nextGatherTime;
     private GameObject carryVisualObj;
 
@@ -430,7 +430,7 @@ public class WorkerUnit : Unit
 
     private void StartDropOffSequence()
     {
-        TownCenter tc = FindNearestTownCenter();
+        Building tc = FindNearestDropOff();
         if (tc != null)
         {
             targetDropOff = tc;
@@ -528,7 +528,7 @@ public class WorkerUnit : Unit
     {
         if (targetDropOff == null || targetDropOff.IsDestroyed)
         {
-            TownCenter tc = FindNearestTownCenter();
+            Building tc = FindNearestDropOff();
             if (tc != null) targetDropOff = tc;
             else { state = UnitState.Idle; return; }
         }
@@ -601,15 +601,16 @@ public class WorkerUnit : Unit
         return true;
     }
 
-    private TownCenter FindNearestTownCenter()
+    // The Town Center or a finished Gathering Camp, whichever is nearest.
+    private Building FindNearestDropOff()
     {
-        TownCenter[] tcs = FindObjectsByType<TownCenter>();
-        TownCenter nearest = null;
+        Building nearest = null;
         float minDist = float.MaxValue;
 
-        foreach (var tc in tcs)
+        foreach (var tc in FogOfWarManager.RegisteredBuildings)
         {
-            if (tc == null || tc.IsDestroyed || tc.teamId != teamId) continue;
+            if (tc == null || tc.IsDestroyed || tc.IsUnderConstruction || tc.teamId != teamId) continue;
+            if (tc.buildingType != BuildingType.TownCenter && tc.buildingType != BuildingType.GatheringCamp) continue;
             float d = Vector3.Distance(transform.position, tc.transform.position);
             if (d < minDist)
             {

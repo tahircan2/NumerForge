@@ -32,6 +32,8 @@ public class RTSNetworkManager : MonoBehaviour
     public bool isHost = true;
     [Tooltip("Solo/offline run: no Photon Cloud session.")]
     public bool offline = false;
+    /// <summary>Solo match against the built-in bot (SoloBotController plays Player2).</summary>
+    public bool soloBot;
     public string localPlayerId = "Player1";
 
     [Header("Network Players")]
@@ -170,6 +172,7 @@ public class RTSNetworkManager : MonoBehaviour
         isClientConnected = false;
         isHostReady = false;
         isClientReady = false;
+        soloBot = false;
         lobbyState = NetworkLobbyState.LobbyWaiting;
         connectedPlayers.Clear();
         connectedPlayers.Add(hostPlayerId);
@@ -190,6 +193,7 @@ public class RTSNetworkManager : MonoBehaviour
         isClientConnected = false;
         isHostReady = false;
         isClientReady = false;
+        soloBot = false;
         lobbyState = NetworkLobbyState.LobbyWaiting;
         connectedPlayers.Clear();
         connectedPlayers.Add(clientPlayerId);
@@ -210,6 +214,7 @@ public class RTSNetworkManager : MonoBehaviour
         isClientConnected = false;
         isHostReady = false;
         isClientReady = false;
+        soloBot = false;
         lobbyState = NetworkLobbyState.LobbyWaiting;
         connectedPlayers.Clear();
         if (FusionSession.Instance != null) FusionSession.Instance.Leave();
@@ -241,10 +246,11 @@ public class RTSNetworkManager : MonoBehaviour
         OnLobbyStateChanged?.Invoke();
     }
 
-    public void StartSoloMatch()
+    public void StartSoloMatch(bool withBot = false)
     {
         if (isHost)
         {
+            soloBot = withBot;
             Debug.Log("[RTSNetworkManager] 🎮 Host manually started in solo test mode.");
             if (PrepareHostMap(out _)) StartMatch();
         }
@@ -320,6 +326,7 @@ public class RTSNetworkManager : MonoBehaviour
         pendingMapHash = null;
         isHostReady = false;
         isClientReady = false;
+        soloBot = false;
         countdownTimer = 3f;
         lobbyState = isClientConnected ? NetworkLobbyState.LobbyReady : NetworkLobbyState.LobbyWaiting;
         OnLobbyStateChanged?.Invoke();
@@ -472,6 +479,7 @@ public class RTSNetworkManager : MonoBehaviour
             {
                 isClientConnected = false;
                 isClientReady = false;
+                soloBot = false;
                 CheckBothReady();
                 OnLobbyStateChanged?.Invoke();
             }

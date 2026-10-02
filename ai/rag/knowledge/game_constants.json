@@ -14,12 +14,24 @@
   "obeliskEssenceAmount": 1,
   "obeliskEssenceIntervalSeconds": 2,
   "productionQueueLimit": 5,
-  "weatherDurationSeconds": 30,
+  "obeliskProof": {
+    "firstEventDelaySeconds": 120,
+    "eventIntervalSeconds": 90,
+    "eventDurationSeconds": 60,
+    "targetMin": 8,
+    "targetMax": 24,
+    "zoneRadius": 6,
+    "holdSeconds": 3,
+    "proofsToWin": 3
+  },
+  "populationCeiling": 60,
+  "weatherDurationMinSeconds": 60,
+  "weatherDurationMaxSeconds": 90,
   "weatherTransitionSeconds": 5,
   "weatherEffects": [
-    { "weather": "Rain", "moveMultiplier": 0.9, "rangedHitChance": 0.9, "rangedRangeMultiplier": 1.0, "visionMultiplier": 1.0, "foodGatherMultiplier": 1.0, "woodGatherMultiplier": 1.15, "goldGatherMultiplier": 1.0 },
-    { "weather": "Storm", "moveMultiplier": 1.0, "rangedHitChance": 1.0, "rangedRangeMultiplier": 0.7, "visionMultiplier": 0.75, "foodGatherMultiplier": 0.8, "woodGatherMultiplier": 0.8, "goldGatherMultiplier": 0.8 },
-    { "weather": "Heatwave", "moveMultiplier": 1.0, "rangedHitChance": 1.0, "rangedRangeMultiplier": 1.0, "visionMultiplier": 1.0, "foodGatherMultiplier": 0.8, "woodGatherMultiplier": 1.0, "goldGatherMultiplier": 1.15 }
+    { "weather": "Rain", "moveMultiplier": 0.9, "rangedHitChance": 0.9, "rangedRangeMultiplier": 1.0, "visionMultiplier": 1.0, "foodGatherMultiplier": 1.0, "woodGatherMultiplier": 1.15, "goldGatherMultiplier": 1.0, "operationDurationMultiplier": 1.5, "operationCooldownMultiplier": 1.0, "operationCostMultiplier": 1.0 },
+    { "weather": "Storm", "moveMultiplier": 1.0, "rangedHitChance": 1.0, "rangedRangeMultiplier": 0.7, "visionMultiplier": 0.75, "foodGatherMultiplier": 0.8, "woodGatherMultiplier": 0.8, "goldGatherMultiplier": 0.8, "operationDurationMultiplier": 1.0, "operationCooldownMultiplier": 0.75, "operationCostMultiplier": 1.0 },
+    { "weather": "Heatwave", "moveMultiplier": 1.0, "rangedHitChance": 1.0, "rangedRangeMultiplier": 1.0, "visionMultiplier": 1.0, "foodGatherMultiplier": 0.8, "woodGatherMultiplier": 1.0, "goldGatherMultiplier": 1.15, "operationDurationMultiplier": 1.0, "operationCooldownMultiplier": 1.0, "operationCostMultiplier": 0.8 }
   ],
   "combat": {
     "counterBonus": 1.5,
@@ -27,9 +39,10 @@
     "valueBase": 0.5,
     "valueStep": 0.25,
     "minDamage": 1,
+    "combatRevealSeconds": 20,
     "siegeVsBuildingMultiplier": 3.0,
     "siegeVsUnitMultiplier": 0.5,
     "leashRadius": 10.0
   },
-  "description": "Global gameplay constants: starting economy, gathering rates, auto-switch radius to the next same-type node when one is depleted (resourceRetargetRadius, metres), Number Essence production (Observatory passive, Obelisk harvest) and cap, production queue limit, weather cycle (30 s weather + 5 s transition), Contested Center weather effects (Clear = all 1.0; gather multipliers scale gathering rate; rangedHitChance is per ranged attack), and combat formula coefficients. Damage = max(minDamage, round(baseDamage x counter x value x siege) - armor), value multiplier = valueBase + valueStep x Value. leashRadius (metres): a unit chasing an auto-acquired target (aggro, retaliation) gives up once this far from where it engaged and walks back."
+  "description": "Global gameplay constants: obeliskProof (the Arithmetic Obelisk announces a target number every eventIntervalSeconds; a team whose non-worker units within zoneRadius of the Obelisk have a total Value exactly equal to the target for holdSeconds scores a Proof; first to proofsToWin wins), starting economy, gathering rates, auto-switch radius to the next same-type node when one is depleted (resourceRetargetRadius, metres), Number Essence production (Observatory passive, Obelisk harvest) and cap, production queue limit, weather cycle (60-90 s weather per cycle, seeded per match, + 5 s transition; weather effects also scale operation duration/cooldown/essence cost for casters in the Contested Center), Contested Center weather effects (Clear = all 1.0; gather multipliers scale gathering rate; rangedHitChance is per ranged attack), and combat formula coefficients. Damage = max(minDamage, round(baseDamage x counter x value x siege) - armor), value multiplier = valueBase + valueStep x Value. leashRadius (metres): a unit chasing an auto-acquired target (aggro, retaliation) gives up once this far from where it engaged and walks back."
 }

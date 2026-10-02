@@ -52,7 +52,7 @@
           "building_type": {
             "type": "string",
             "maxLength": 64,
-            "enum": ["TownCenter", "Barracks", "ArcheryRange", "Stable", "SiegeWorkshop", "Observatory", "Academy"],
+            "enum": ["TownCenter", "Barracks", "ArcheryRange", "Stable", "SiegeWorkshop", "Observatory", "Academy", "House", "GatheringCamp"],
             "description": "Building type for BUILD."
           },
           "count": {
@@ -60,11 +60,6 @@
             "minimum": 1,
             "maximum": 20,
             "description": "Unit count for TRAIN_UNIT."
-          },
-          "building_id": {
-            "type": "string",
-            "maxLength": 64,
-            "description": "Optional production building override for TRAIN_UNIT (Section 59). If omitted, Unity auto-selects shortest queue."
           },
           "unit_ids": {
             "type": "array",

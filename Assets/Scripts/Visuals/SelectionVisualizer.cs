@@ -210,7 +210,7 @@ public class SelectionVisualizer : MonoBehaviour
     {
         var p = new Vector3(x, 0f, z);
         float y = BridgeCrossing.TryGetBridgeSurfaceY(p, out float by) ? by : MapVisualBuilder.GetTerrainHeightAtWorld(p);
-        return y + 0.1f;
+        return y + 0.4f; // above the 0.35 m grass blades
     }
 
     private void AnimateRings()

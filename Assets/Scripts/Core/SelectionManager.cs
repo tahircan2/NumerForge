@@ -542,11 +542,9 @@ public class SelectionManager : MonoBehaviour
             rightClickStartPos = Mouse.current.position.ReadValue();
         }
 
-        // ponytail: host/offline only — no SET_RALLY network request yet (F7); a client's rally would never reach the host's SpawnUnit.
         var rallyBuilding = SelectedBuilding;
         if (Mouse.current.rightButton.wasReleasedThisFrame && selectedUnits.Count == 0 && rallyBuilding != null
-            && rallyBuilding.teamId == playerTeam && !rallyBuilding.IsUnderConstruction && rallyBuilding.ProducedUnit != null
-            && (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority))
+            && rallyBuilding.teamId == playerTeam && !rallyBuilding.IsUnderConstruction && rallyBuilding.ProducedUnit != null)
         {
             if (RTSCameraController.IsDraggingMap) return;
             Vector2 mousePos = Mouse.current.position.ReadValue();
@@ -558,8 +556,8 @@ public class SelectionManager : MonoBehaviour
             else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float rallyEnter)) point = ray.GetPoint(rallyEnter);
             else return;
 
-            rallyBuilding.RallyPoint = point;
-            rallyBuilding.HasRallyPoint = true;
+            if (NetworkedActionRequest.Instance != null) NetworkedActionRequest.Instance.RequestSetRallyAuthoritative(playerTeam, rallyBuilding.buildingId, point);
+            else { rallyBuilding.RallyPoint = point; rallyBuilding.HasRallyPoint = true; }
             if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayMovePing(point);
             return;
         }
@@ -681,12 +679,10 @@ public class SelectionManager : MonoBehaviour
                         {
                             if (targetBuilding.IsUnderConstruction && u is WorkerUnit helper)
                             {
-                                // ponytail: no HELP_BUILD network request yet (F7), so a client only moves its worker;
-                                // running construction locally on a replica site would spawn a client-only building.
                                 if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
                                 {
                                     string myId = !string.IsNullOrEmpty(helper.unitId) ? helper.unitId : helper.name;
-                                    NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, myId, hit.point);
+                                    NetworkedActionRequest.Instance.RequestHelpBuildAuthoritative(playerTeam, myId, targetBuilding.buildingId);
                                 }
                                 else
                                 {
@@ -701,6 +697,13 @@ public class SelectionManager : MonoBehaviour
                                     NetworkedActionRequest.Instance.RequestDropOffAuthoritative(playerTeam, myId);
                                 }
                                 worker.CommandDropOff();
+                            }
+                            else if (targetBuilding is TownCenter shelter && u != null && u.unitType != UnitType.Siege)
+                            {
+                                if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                                    NetworkedActionRequest.Instance.RequestGarrisonAuthoritative(playerTeam, !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name, shelter.buildingId);
+                                else
+                                    shelter.CommandGarrison(u);
                             }
                             else
                             {

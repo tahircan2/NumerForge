@@ -49,6 +49,21 @@ public class Unit : MonoBehaviour
     public UnitState unitState => state;
     public Unit attackTarget;
     public Building attackTargetBuilding;
+
+    /// <summary>buildingId of the Town Center this unit shelters in; hidden, untargetable and idle while set.</summary>
+    public string garrisonedIn;
+    public bool IsGarrisoned => !string.IsNullOrEmpty(garrisonedIn);
+
+    /// <summary>Host and replicas: enter (hide) or leave (show) a garrison. <paramref name="at"/> teleports the unit.</summary>
+    public void SetGarrisoned(string buildingId, Vector3? at = null)
+    {
+        garrisonedIn = buildingId;
+        bool hidden = IsGarrisoned;
+        foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = !hidden;
+        foreach (var c in GetComponentsInChildren<Collider>(true)) c.enabled = !hidden;
+        if (at.HasValue) transform.position = at.Value;
+        if (hidden && CombatSystem.IsAuthority) { currentPath = null; attackTarget = null; attackTargetBuilding = null; attackMoveTarget = null; state = UnitState.Idle; }
+    }
     public bool holdGround;
     private bool chaseTarget = true;
     // Plan 8.6: engage enemies met on the way, then resume toward this point.
@@ -226,6 +241,8 @@ public class Unit : MonoBehaviour
             UpdateGroundAndBridgeHeight();
             return;
         }
+
+        if (IsGarrisoned) return;
 
         // M7: avoidance and ground/bridge height are common per-frame steps that must run exactly
         // once regardless of which state-specific logic runs below — WorkerUnit overrides
@@ -574,7 +591,7 @@ public class Unit : MonoBehaviour
     public virtual void MoveTo(Vector3 targetPos, bool changeState = true)
     {
         // A client replica never simulates (host position/state arrive by snapshot), so it never searches a path.
-        if (IsDead || !CombatSystem.IsAuthority) return;
+        if (IsDead || IsGarrisoned || !CombatSystem.IsAuthority) return;
         if (changeState) { attackMoveTarget = null; leashOrigin = null; }
         PlanPath(targetPos, changeState, resetStuck: true);
     }

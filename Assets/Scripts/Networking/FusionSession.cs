@@ -396,7 +396,7 @@ public class FusionCommands : SimulationBehaviour
         lastRequestId[info.Source] = req.request_id;
         bool ok = NetworkedActionRequest.Instance != null && NetworkedActionRequest.Instance.ExecuteOnHost(req, team);
         Debug.Log($"[FusionCommands] {id} from {info.Source} = {team} unit '{req.unit_id}': {(ok ? "PASS" : "REJECT")}");
-        Rpc_Result(runner, info.Source, id, ok, ok ? "" : "rejected by host");
+        Rpc_Result(runner, info.Source, id, ok, ok ? "" : NetworkedActionRequest.HostRejectReason ?? "rejected by host");
     }
 
     // The host's answer to one command or plan, sent only to the peer that asked.
@@ -460,12 +460,12 @@ public class FusionCommands : SimulationBehaviour
         NetworkRunner runner = LiveRunner();
         if (runner == null || !runner.IsServer) return;
         Rpc_LobbyState(runner, net.isHostReady, net.isClientReady, net.countdownTimer,
-            net.lobbyState == NetworkLobbyState.InGame, (int)LobbyNetworkUI.SelectedPresetId, LobbyNetworkUI.SelectedSeed);
+            net.lobbyState == NetworkLobbyState.InGame, (int)LobbyNetworkUI.SelectedPresetId, LobbyNetworkUI.SelectedSeed, DebugCheatManager.CheatsAvailable);
     }
 
     [Rpc]
     private static void Rpc_LobbyState(NetworkRunner runner, NetworkBool hostReady, NetworkBool clientReady, float countdown,
-        NetworkBool matchStarted, int preset, uint seed)
+        NetworkBool matchStarted, int preset, uint seed, NetworkBool cheats)
     {
         if (runner.IsServer || RTSNetworkManager.Instance == null) return;
         if (ClientNetworkSync.Instance != null)
@@ -475,6 +475,7 @@ public class FusionCommands : SimulationBehaviour
         }
         LobbyNetworkUI.SelectedPresetId = (MapPresetId)preset;
         LobbyNetworkUI.SelectedSeed = seed;
+        DebugCheatManager.CheatsAvailable = cheats;
         RTSNetworkManager.Instance.UpdateLobbyStatusFromHost(hostReady, clientReady, true, countdown, matchStarted);
     }
 

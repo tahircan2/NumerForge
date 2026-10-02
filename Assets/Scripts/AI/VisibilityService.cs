@@ -83,7 +83,7 @@ public static class VisibilityService
         // SECURITY: only units whose tile is currently Visible to playerSession.
         foreach (Unit u in allUnits)
         {
-            if (u.teamId == playerSession || u.IsDead) continue;
+            if (u.teamId == playerSession || u.IsDead || u.IsGarrisoned) continue;
 
             bool fogVisible = FogOfWarManager.Instance != null &&
                               FogOfWarManager.Instance.IsTileVisible(playerSession, u.transform.position);
@@ -113,6 +113,7 @@ public static class VisibilityService
                 currentWeather    = WeatherManager.Instance.currentWeather.ToString(),
                 remainingSeconds  = Mathf.RoundToInt(WeatherManager.Instance.timerRemaining),
                 nextWeather       = forecast ? WeatherManager.Instance.nextWeather.ToString() : "Unknown",
+                afterNextWeather  = forecast ? WeatherManager.Instance.afterNextWeather.ToString() : "Unknown",
                 forecastAvailable = forecast
             };
         }
@@ -124,6 +125,7 @@ public static class VisibilityService
                 currentWeather    = "Clear",
                 remainingSeconds  = 0,
                 nextWeather       = "Unknown",
+                afterNextWeather  = "Unknown",
                 forecastAvailable = false
             };
         }

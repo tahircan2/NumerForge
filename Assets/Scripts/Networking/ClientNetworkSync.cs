@@ -105,6 +105,7 @@ public class ClientNetworkSync : MonoBehaviour
         {
             var snap = JsonUtility.FromJson<UnityLiveStateBridge.LiveStateResponse>(json);
             if (snap == null) return;
+            if (UnityLiveStateBridge.Instance != null) UnityLiveStateBridge.Instance.ApplyClientSnapshot(json);
 
             // 1. Sync Economy & Resources
             if (snap.resources != null && PlayerEconomy.Instance != null)
@@ -137,12 +138,14 @@ public class ClientNetworkSync : MonoBehaviour
             // 2. Sync Weather
             if (snap.weather != null && WeatherManager.Instance != null)
             {
-                WeatherManager.Instance.SyncFromHost(snap.weather.current_weather, snap.weather.remaining_seconds, snap.weather.next_weather);
+                WeatherManager.Instance.SyncFromHost(snap.weather.current_weather, snap.weather.remaining_seconds, snap.weather.next_weather, snap.weather.after_next_weather);
             }
+
+            ObeliskProofManager.Instance?.ApplyHost(snap.proof_active, snap.proof_target, snap.proof_remaining, snap.proofs_p1, snap.proofs_p2);
 
             if (!string.IsNullOrEmpty(snap.match_winner) && GameVictoryManager.Instance != null)
             {
-                GameVictoryManager.Instance.ApplyHostResult(snap.match_winner, snap.match_surrender);
+                GameVictoryManager.Instance.ApplyHostResult(snap.match_winner, snap.match_surrender, snap.match_proof);
             }
 
             // 3. Sync Resource Nodes
@@ -327,6 +330,7 @@ public class ClientNetworkSync : MonoBehaviour
                 return;
             }
             if (hp < targetUnit.currentHealth) targetUnit.PlayHit();
+            if ((targetUnit.garrisonedIn ?? "") != (dto.garrisoned_in ?? "")) targetUnit.SetGarrisoned(dto.garrisoned_in);
             targetUnit.currentHealth = hp;
             targetUnit.maxHealth = dto.max_hp;
             // The host plays the exact operation; a client only sees the state change. Enemy Value is 0 until revealed.
@@ -335,6 +339,7 @@ public class ClientNetworkSync : MonoBehaviour
                 VfxPool.Play(dto.value > targetUnit.unitValue ? "Op_Add" : "Op_Subtract", targetUnit.transform.position);
             targetUnit.unitValue = dto.value;
             targetUnit.isValueRevealed = dto.value_revealed;
+            if (targetUnit.unitType == UnitType.NumericAdept && teamId == SelectionManager.Instance?.playerTeam) OperationService.ApplyCooldownSnapshot(targetUnit, dto.op_cd);
             if (targetUnit is WorkerUnit worker)
             {
                 worker.carriedAmount = dto.carry_amount;

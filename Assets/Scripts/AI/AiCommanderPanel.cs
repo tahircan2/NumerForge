@@ -544,7 +544,12 @@ public class AiCommanderPanel : MonoBehaviour
         }
 
         Debug.Log($"[AiCommander PASS] {team} plan '{plan.plan_id}' validated, executing: {plan.summary}");
-        ExecutePlanActionsAuthoritative(plan, team);
+        int failed = ExecutePlanActionsAuthoritative(plan, team);
+        if (failed > 0)
+        {
+            reason = $"{failed} action(s) failed after validation; plan partially executed";
+            return false;
+        }
         reason = plan.summary;
         return true;
     }
@@ -573,7 +578,10 @@ public class AiCommanderPanel : MonoBehaviour
     public void OnAskWhyClicked()
     {
         if (_pendingPlan == null) return;
-        Debug.Log($"[AiCommander] ASK WHY — Plan reasoning: {_pendingPlan.summary} (Confidence: {_pendingPlan.confidence:F2})");
+        var reasons = new System.Text.StringBuilder($"Why (confidence {_pendingPlan.confidence:F2}):");
+        foreach (var a in _pendingPlan.actions)
+            if (!string.IsNullOrEmpty(a.reason)) reasons.Append($"\n• {a.actionType}: {a.reason}");
+        SetText(evidenceText, reasons.ToString());
     }
 
     // GameActionValidator checks target_tile as a grid tile, so execution must use that same tile's world centre.
@@ -588,25 +596,34 @@ public class AiCommanderPanel : MonoBehaviour
     }
 
     // Runs only after ExecutePlanOnHost validated the plan, so every call below is a direct host call.
-    private static void ExecutePlanActionsAuthoritative(ActionPlanData plan, string team)
+    // Returns how many actions failed; validation simulates the whole plan, so any failure is a validator gap.
+    private static int ExecutePlanActionsAuthoritative(ActionPlanData plan, string team)
     {
-        if (plan?.actions == null) return;
+        if (plan?.actions == null) return 0;
         var net = NetworkedActionRequest.Instance;
-        if (net == null) return;
+        if (net == null)
+        {
+            Debug.LogError($"[AiCommander Execute FAIL] {team} plan '{plan.plan_id}': no NetworkedActionRequest on host.");
+            return plan.actions.Count;
+        }
         // A remote player's plan must not ping or flash its targets on the host's screen.
         bool local = SelectionManager.Instance == null || SelectionManager.Instance.playerTeam == team;
         WorldClickFeedback feedback = local ? WorldClickFeedback.Instance : null;
+        var planBuilders = new HashSet<WorkerUnit>();
+        int failed = 0;
 
         foreach (var action in plan.actions)
         {
+            bool ok = false;
             switch (action.actionType)
             {
                 case "TRAIN_UNIT":
                     Enum.TryParse(action.unitType, out UnitType unitType);
                     Enum.TryParse(GameData.GetUnit(unitType).trainedAt, out BuildingType bType);
                     int trainCount = Mathf.Max(1, action.count);
+                    ok = true;
                     for (int i = 0; i < trainCount; i++)
-                        net.ExecuteHostTrainValidation(team, bType);
+                        ok &= net.ExecuteHostTrainValidation(team, bType);
                     Debug.Log($"[AiCommander Execute] TRAIN_UNIT: {trainCount}x {action.unitType} queued at {bType}.");
                     break;
 
@@ -636,11 +653,12 @@ public class AiCommanderPanel : MonoBehaviour
                     moveDir = moveDir.sqrMagnitude > 0.001f ? moveDir.normalized : Vector3.forward;
 
                     int region = SelectionManager.WalkableRegionAt(targetPos);
+                    ok = true;
                     for (int i = 0; i < movers.Count; i++)
                     {
                         movers[i].formationMoveSpeed = groupSpeed;
                         Vector3 offset = SelectionManager.GetFormationOffset(i, movers.Count, formation, moveDir);
-                        net.ExecuteHostMoveValidation(team, movers[i].unitId, SelectionManager.AdjustTargetForObstacles(targetPos + offset, region));
+                        ok &= net.ExecuteHostMoveValidation(team, movers[i].unitId, SelectionManager.AdjustTargetForObstacles(targetPos + offset, region));
                     }
                     if (feedback != null) feedback.PlayMovePing(targetPos);
                     Debug.Log($"[AiCommander Execute] MOVE_GROUP: {movers.Count} units to {targetPos} in {formation} formation.");
@@ -656,7 +674,8 @@ public class AiCommanderPanel : MonoBehaviour
                     float shortestDist = float.MaxValue;
                     foreach (var w in FindObjectsByType<WorkerUnit>())
                     {
-                        if (w == null || w.teamId != team || w.IsDead) continue;
+                        // A second build order would cancel this plan's earlier site; the validator reserved one worker per BUILD.
+                        if (w == null || w.teamId != team || w.IsDead || planBuilders.Contains(w)) continue;
                         float d = Vector3.Distance(w.transform.position, buildPos);
                         if (w.state == UnitState.Idle && !w.isConstructing && d < shortestDist)
                         {
@@ -669,9 +688,9 @@ public class AiCommanderPanel : MonoBehaviour
                         }
                     }
 
-                    bool dispatched = assignedWorker != null && net.ExecuteHostBuildValidation(team, assignedWorker.unitId, buildType, buildPos);
-                    if (dispatched && feedback != null) feedback.PlayObeliskPing(buildPos);
-                    if (!dispatched) Debug.LogWarning($"[AiCommander Execute FAIL] {team} could not dispatch a worker to build {buildType} at {buildPos}.");
+                    ok = assignedWorker != null && net.ExecuteHostBuildValidation(team, assignedWorker.unitId, buildType, buildPos);
+                    if (ok) planBuilders.Add(assignedWorker);
+                    if (ok && feedback != null) feedback.PlayObeliskPing(buildPos);
                     break;
                 }
 
@@ -687,22 +706,26 @@ public class AiCommanderPanel : MonoBehaviour
                             break;
                         }
                     }
-                    if (targetUnit == null || !net.ExecuteHostOperationValidation(team, op, targetUnit.unitId, action.operationValue))
-                    {
-                        Debug.LogWarning($"[AiCommander Execute FAIL] {team} {op} on '{action.targetUnitId}' failed.");
-                        break;
-                    }
+                    ok = targetUnit != null && net.ExecuteHostOperationValidation(team, op, targetUnit.unitId, action.operationValue);
+                    if (!ok) break;
                     SpawnSpellEffect(targetUnit.transform.position, op);
                     if (feedback != null) feedback.PlayObeliskPing(targetUnit.transform.position);
                     break;
                 }
 
                 case "RESEARCH":
-                    bool techSuccess = net.ExecuteHostResearchValidation(team, action.technologyId ?? "");
-                    Debug.Log($"[AiCommander Execute] RESEARCH: '{action.technologyId}' for {team}: {(techSuccess ? "SUCCESS" : "FAILED")}");
+                    ok = net.ExecuteHostResearchValidation(team, action.technologyId ?? "");
                     break;
             }
+
+            if (!ok)
+            {
+                failed++;
+                Debug.LogError($"[AiCommander Execute FAIL] {team} plan '{plan.plan_id}': {action.actionType} failed after validation " +
+                               $"({action.unitType}{action.buildingType}{action.technologyId}{action.operationType} {action.targetUnitId}).");
+            }
         }
+        return failed;
     }
 
     private static void SpawnSpellEffect(Vector3 pos, string op)

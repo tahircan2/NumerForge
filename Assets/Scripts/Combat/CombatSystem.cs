@@ -28,8 +28,8 @@ public static class CombatSystem
         int netDamage = ComputeDamage(attacker, defender);
 
         // Section 26: Direct combat reveals enemy unit value
-        attacker.RevealValue();
-        defender.RevealValue();
+        attacker.RevealValue(GameData.Constants.combat.combatRevealSeconds);
+        defender.RevealValue(GameData.Constants.combat.combatRevealSeconds);
 
         defender.TakeDamage(netDamage, attacker);
     }

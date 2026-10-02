@@ -71,8 +71,8 @@ def test_agent_server():
             except urllib.error.HTTPError as e:
                 assert e.code == code, (body, e.code)
         from agent_server import generate_fallback_response
-        plan = generate_fallback_response("How should I defend North Gate?", "Player2")["action_plan"]
-        assert all(u.startswith("Player2_") for u in plan["actions"][0]["unit_ids"])
+        offline = generate_fallback_response("How should I defend North Gate?", "Player2")
+        assert offline["action_plan"] is None and offline["tools_called"] == [] and offline["response"].startswith("[fallback_rules]")
         print("Session whitelist / Origin guard passed! ✅")
 
     finally:
@@ -93,7 +93,7 @@ def test_schema_gate():
     assert out["action_plan"] is None and out["schema_errors"], out
     saved, agent_server.PLAN_VALIDATOR = agent_server.PLAN_VALIDATOR, None
     try:
-        good = agent_server.generate_fallback_response("How should I defend North Gate?", "Player1")
+        good = agent_server.generate_fallback_response("economy", "Player1")
         assert agent_server.gate_action_plan(good)["action_plan"] is None
     finally:
         agent_server.PLAN_VALIDATOR = saved

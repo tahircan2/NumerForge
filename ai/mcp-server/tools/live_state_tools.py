@@ -53,6 +53,8 @@ ALLOWED_UNIT_TYPES = {"Worker", "Spearman", "Archer", "Cavalry", "Siege", "Numer
 
 # ── Player & Bridge Helper (Section 67-70) ────────────────────────────────
 
+BRIDGE_UNAVAILABLE = "Live game data is temporarily unavailable"
+
 def resolve_player(session_id) -> str:
     """
     Session → "Player1" | "Player2". Anything else raises: identity is never guessed or defaulted (Rule 10).
@@ -67,7 +69,7 @@ def resolve_player(session_id) -> str:
 def _fetch_from_bridge(endpoint: str, timeout: float = BRIDGE_TIMEOUT) -> Optional[Any]:
     """
     Fetches JSON data from Unity Live State Bridge HTTP server.
-    Returns parsed dict/list on success, or None on failure (graceful fallback).
+    Returns parsed dict/list on success, or None on failure; callers report BRIDGE_UNAVAILABLE and never invent state.
     """
     url = f"{BRIDGE_BASE_URL.rstrip('/')}/{endpoint.lstrip('/')}"
     try:
@@ -77,7 +79,7 @@ def _fetch_from_bridge(endpoint: str, timeout: float = BRIDGE_TIMEOUT) -> Option
                 raw = response.read().decode("utf-8")
                 return json.loads(raw)
     except Exception:
-        # Unity bridge is offline or timed out; safe fallback will be used
+        # Unity bridge offline, timed out, or refused the identity
         return None
     return None
 
@@ -104,19 +106,8 @@ def get_player_resources(session_id: str) -> dict:
             _log(session_id, "get_player_resources", time.time() - start, "OK", 1)
             return result
 
-        # Fallback if Unity is offline
-        result = {
-            "wood": 200,
-            "food": 200,
-            "gold": 100,
-            "number_essence": 0,
-            "current_population": 1,
-            "max_population": 20,
-            "current_age": 1,
-            "source": "fallback_offline"
-        }
-        _log(session_id, "get_player_resources", time.time() - start, "FALLBACK", 1)
-        return result
+        _log(session_id, "get_player_resources", time.time() - start, "UNAVAILABLE", 0)
+        return {"error": BRIDGE_UNAVAILABLE}
     except Exception as e:
         _log(session_id, "get_player_resources", time.time() - start, "ERROR", 0)
         return {"error": str(e)}
@@ -145,19 +136,8 @@ def get_army_status(session_id: str) -> dict:
             _log(session_id, "get_army_status", time.time() - start, "OK", sum(counts[k] for k in keys))
             return counts
 
-        # Fallback
-        result = {
-            "spearman": 0,
-            "archer": 0,
-            "cavalry": 0,
-            "siege": 0,
-            "numeric_adept": 0,
-            "worker": 1,
-            "units": [],
-            "source": "fallback_offline"
-        }
-        _log(session_id, "get_army_status", time.time() - start, "FALLBACK", 1)
-        return result
+        _log(session_id, "get_army_status", time.time() - start, "UNAVAILABLE", 0)
+        return {"error": BRIDGE_UNAVAILABLE}
     except Exception as e:
         _log(session_id, "get_army_status", time.time() - start, "ERROR", 0)
         return {"error": str(e)}
@@ -192,9 +172,8 @@ def get_visible_enemies(session_id: str) -> list:
             _log(session_id, "get_visible_enemies", time.time() - start, "OK", len(visible))
             return visible
 
-        result = []  # Empty = no visible enemies
-        _log(session_id, "get_visible_enemies", time.time() - start, "FALLBACK", 0)
-        return result
+        _log(session_id, "get_visible_enemies", time.time() - start, "UNAVAILABLE", 0)
+        return [{"error": BRIDGE_UNAVAILABLE}]
     except Exception as e:
         _log(session_id, "get_visible_enemies", time.time() - start, "ERROR", 0)
         return []
@@ -219,15 +198,8 @@ def get_technology_status(session_id: str) -> dict:
             _log(session_id, "get_technology_status", time.time() - start, "OK", 1)
             return result
 
-        result = {
-            "current_age": 1,
-            "researched": [],
-            "unlocked_operations": unlocked_operations(1),
-            "population_cap": 20,
-            "source": "fallback_offline"
-        }
-        _log(session_id, "get_technology_status", time.time() - start, "FALLBACK", 1)
-        return result
+        _log(session_id, "get_technology_status", time.time() - start, "UNAVAILABLE", 0)
+        return {"error": BRIDGE_UNAVAILABLE}
     except Exception as e:
         _log(session_id, "get_technology_status", time.time() - start, "ERROR", 0)
         return {"error": str(e)}
@@ -249,24 +221,17 @@ def get_weather_forecast(session_id: str) -> dict:
             result = {
                 "zone": live_data.get("zone", "contested_center"),
                 "current_weather": live_data.get("current_weather", "Clear"),
-                "remaining_seconds": round(float(live_data.get("remaining_seconds", 30)), 1),
+                "remaining_seconds": round(float(live_data.get("remaining_seconds", 0)), 1),
                 "next_weather": live_data.get("next_weather", "Unknown") if forecast else "Unknown",
+                "after_next_weather": live_data.get("after_next_weather", "Unknown") if forecast else "Unknown",
                 "forecast_available": forecast,
                 "source": "live_unity_bridge"
             }
             _log(session_id, "get_weather_forecast", time.time() - start, "OK", 1)
             return result
 
-        result = {
-            "zone": "contested_center",
-            "current_weather": "Clear",
-            "remaining_seconds": 30,
-            "next_weather": "Unknown",
-            "forecast_available": False,
-            "source": "fallback_offline"
-        }
-        _log(session_id, "get_weather_forecast", time.time() - start, "FALLBACK", 1)
-        return result
+        _log(session_id, "get_weather_forecast", time.time() - start, "UNAVAILABLE", 0)
+        return {"error": BRIDGE_UNAVAILABLE}
     except Exception as e:
         _log(session_id, "get_weather_forecast", time.time() - start, "ERROR", 0)
         return {"error": str(e)}
@@ -448,9 +413,8 @@ def get_build_sites(session_id: str, building_type: Optional[str] = None) -> dic
             _log(session_id, "get_build_sites", time.time() - start, "OK", len(sites))
             return {"build_sites": sites, "source": "live_unity_bridge"}
 
-        # Unity offline: no tile can be known, so none is suggested.
-        _log(session_id, "get_build_sites", time.time() - start, "FALLBACK", 0)
-        return {"build_sites": [], "source": "fallback_offline"}
+        _log(session_id, "get_build_sites", time.time() - start, "UNAVAILABLE", 0)
+        return {"error": BRIDGE_UNAVAILABLE}
     except Exception as e:
         _log(session_id, "get_build_sites", time.time() - start, "ERROR", 0)
         return {"error": str(e)}
@@ -460,21 +424,20 @@ def get_build_sites(session_id: str, building_type: Optional[str] = None) -> dic
 
 def get_recent_events(session_id: str) -> list:
     """
-    Returns recent visible gameplay events. Section 93 log format.
+    Returns recent proactive alerts (under attack, enemy near base, population cap, Obelisk target, weather shift) built from the player's own visible state.
     Hidden events (enemy behind fog) are NOT returned.
     """
     start = time.time()
     try:
         player = resolve_player(session_id)
-        snapshot = _fetch_from_bridge(f"snapshot?player_id={player}")
-        if snapshot and isinstance(snapshot, dict) and "recentEvents" in snapshot:
-            events = snapshot.get("recentEvents", [])
+        data = _fetch_from_bridge(f"events?player_id={player}")
+        if data and isinstance(data, dict) and "events" in data:
+            events = data.get("events", [])
             _log(session_id, "get_recent_events", time.time() - start, "OK", len(events))
             return events
 
-        result = []  # Default empty list if no recent events
-        _log(session_id, "get_recent_events", time.time() - start, "FALLBACK", 0)
-        return result
+        _log(session_id, "get_recent_events", time.time() - start, "UNAVAILABLE", 0)
+        return [{"error": BRIDGE_UNAVAILABLE}]
     except Exception as e:
         _log(session_id, "get_recent_events", time.time() - start, "ERROR", 0)
         return []

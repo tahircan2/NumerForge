@@ -156,6 +156,15 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             vmObj.AddComponent<GameVictoryManager>();
         }
 
+        if (FindAnyObjectByType<ProactiveAlertService>() == null)
+            new GameObject("ProactiveAlertService").AddComponent<ProactiveAlertService>();
+
+        if (FindAnyObjectByType<SoloBotController>() == null)
+            new GameObject("SoloBotController").AddComponent<SoloBotController>();
+
+        if (FindAnyObjectByType<ObeliskProofManager>() == null && ObeliskProofManager.Instance == null)
+            new GameObject("ObeliskProofManager").AddComponent<ObeliskProofManager>();
+
         if (FindAnyObjectByType<EscMenuUI>() == null)
         {
             new GameObject("EscMenuUI").AddComponent<EscMenuUI>();
@@ -168,7 +177,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             bpmObj.AddComponent<BuildingPlacementManager>();
         }
 
-        if (DebugCheatManager.CheatsAvailable && FindAnyObjectByType<DebugCheatManager>() == null && DebugCheatManager.Instance == null)
+        if (FindAnyObjectByType<DebugCheatManager>() == null && DebugCheatManager.Instance == null)
         {
             GameObject dcmObj = new GameObject("DebugCheatManager");
             dcmObj.AddComponent<DebugCheatManager>();

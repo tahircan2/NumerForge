@@ -11,6 +11,8 @@ public class TeamEconomyData
     public int numberEssence;
     public int currentPopulation;
     public int maxPopulation;
+    public int agePopulationCap;   // cap granted by the highest Age reached
+    public int populationBonus;    // from standing Houses
     public int currentAge = 1;
     public List<string> researched = new List<string>();   // technology keys from technologies.json
 
@@ -27,6 +29,7 @@ public class TeamEconomyData
             numberEssence = c.startingEssence,
             currentPopulation = GameData.GetUnit(UnitType.Worker).populationCost, // the starting worker
             maxPopulation = GameData.FindTechnology("AgeI").populationCap,
+            agePopulationCap = GameData.FindTechnology("AgeI").populationCap,
             currentAge = 1
         };
     }
@@ -262,7 +265,8 @@ public class PlayerEconomy : MonoBehaviour
         if (tech.IsAge)
         {
             eco.currentAge = Mathf.Max(eco.currentAge, tech.age);
-            eco.maxPopulation = Mathf.Max(eco.maxPopulation, tech.populationCap);
+            eco.agePopulationCap = Mathf.Max(eco.agePopulationCap, tech.populationCap);
+            RecalculatePopulationCap(eco);
             if (WorldDecorator.Instance != null) WorldDecorator.Instance.RefreshAgeDressing(teamId);
         }
 
@@ -305,6 +309,18 @@ public class PlayerEconomy : MonoBehaviour
         }
         return m;
     }
+
+    /// <summary>Host only: Houses add to the Age cap, never beyond populationCeiling.</summary>
+    public void AddPopulationBonus(string teamId, int delta)
+    {
+        var eco = GetEconomy(teamId);
+        eco.populationBonus = Mathf.Max(0, eco.populationBonus + delta);
+        RecalculatePopulationCap(eco);
+        NotifyResourcesChanged();
+    }
+
+    private static void RecalculatePopulationCap(TeamEconomyData eco) =>
+        eco.maxPopulation = Mathf.Max(eco.agePopulationCap, Mathf.Min(GameData.Constants.populationCeiling, eco.agePopulationCap + eco.populationBonus));
 
     public static bool TeamHasBuilding(string teamId, BuildingType type)
     {

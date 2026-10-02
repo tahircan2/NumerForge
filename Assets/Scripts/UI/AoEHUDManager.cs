@@ -98,18 +98,29 @@ public class AoEHUDManager : MonoBehaviour
             }
         }
 
+        if (b is TownCenter townCenter && townCenter.GarrisonCount > 0)
+        {
+            CreateGridButton($"Unload\n({townCenter.GarrisonCount} inside)", "🏠", () =>
+            {
+                bool ok = NetworkedActionRequest.Instance != null
+                    ? NetworkedActionRequest.Instance.RequestUnloadAuthoritative(townCenter.teamId, townCenter.buildingId)
+                    : townCenter.Unload() > 0;
+                ShowStatusMessage(ok ? "🏠 Units leave the Town Center." : "❌ Nothing to unload.");
+            });
+        }
+
         if (b is Observatory obs)
         {
             CreateGridButton("Forecast\nTelemetry", "🔭", () => ShowStatusMessage($"🔭 {obs.GetWeatherForecastText()}"));
         }
 
-        // F3.7: cancel the last queued unit and refund its cost. Host-only for now — no
-        // network request type exists yet for a client to ask the host to cancel.
-        if (b.QueueCount > 0 && !IsNetworkClient)
+        if (b.QueueCount > 0)
         {
             CreateGridButton($"Cancel Last\n({b.QueueCount} queued)", "❌", () =>
             {
-                bool ok = b.CancelLastQueuedUnit();
+                bool ok = NetworkedActionRequest.Instance != null
+                    ? NetworkedActionRequest.Instance.RequestCancelTrainAuthoritative(b.teamId, b.buildingId)
+                    : b.CancelLastQueuedUnit();
                 ShowStatusMessage(ok ? "❌ Cancelled last queued unit, refunded." : "❌ Nothing to cancel.");
             });
         }
@@ -189,7 +200,7 @@ public class AoEHUDManager : MonoBehaviour
             btn.interactable = block == null;
             int n = ParamFor(op, opParam);
             float cd = OperationService.CooldownRemaining(adept, op.name);
-            string tail = block == null ? $"{op.essenceCost}E • {op.target}" : cd > 0f ? $"cooldown {Mathf.CeilToInt(cd)}s" : block;
+            string tail = block == null ? $"{OperationService.EffectiveCost(adept, op)}E • {op.target}" : cd > 0f ? $"cooldown {Mathf.CeilToInt(cd)}s" : block;
             txt.text = $"{(n > 0 ? $"{op.name}({n})" : op.name)}\n{tail}";
         }
     }
@@ -233,12 +244,11 @@ public class AoEHUDManager : MonoBehaviour
         bool ok;
         if (IsNetworkClient)
         {
-            // ponytail: client request has no caster id, host picks the team's nearest Adept (F7).
             ok = NetworkedActionRequest.Instance != null
-                && NetworkedActionRequest.Instance.RequestOperationAuthoritative(pendingCaster.teamId, op.name, target.unitId, n);
+                && NetworkedActionRequest.Instance.RequestOperationAuthoritative(pendingCaster.teamId, op.name, target.unitId, n, pendingCaster.unitId);
             if (!ok) reason = "no connection";
         }
-        else ok = OperationService.TryCast(pendingCaster, op.name, target, n, out reason);
+        else ok = OperationService.TryCastOrApproach(pendingCaster, op.name, target, n, out reason);
 
         EndTargeting(ok ? $"✨ {op.name} cast on {target.unitType}" : $"❌ {op.name}: {reason}");
     }
@@ -448,6 +458,7 @@ public class AoEHUDManager : MonoBehaviour
             weatherText.text = (WeatherManager.Instance != null)
                 ? WeatherManager.Instance.GetWeatherDisplayBadge()
                 : "Weather: Clear (1.0x)";
+            if (ObeliskProofManager.Instance != null) weatherText.text += "\n" + ObeliskProofManager.Instance.HudLine(LocalTeam);
         }
         if (networkStatusText != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.offline)
         {

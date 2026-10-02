@@ -527,7 +527,8 @@ public class WorldDecorator : MonoBehaviour
             {
                 float rx = Random.Range(-outerX, outerX), rz = Random.Range(-outerZ, outerZ);
                 bool inside = Mathf.Abs(rx) <= mapWidth * 0.5f && Mathf.Abs(rz) <= mapHeight * 0.5f;
-                if (inside && (Mathf.Abs(rx) < halfX && Mathf.Abs(rz) < halfZ)) continue;
+                // Playable edge band stays sparse (30% of the ring's density) so units walking there remain visible.
+                if (inside && ((Mathf.Abs(rx) < halfX && Mathf.Abs(rz) < halfZ) || Random.value < 0.7f)) continue;
                 Vector2 pos2D = new Vector2(rx, rz);
                 float gy, d = 0f;
                 if (inside)
@@ -677,7 +678,10 @@ public class WorldDecorator : MonoBehaviour
         GameObject prefab = stage <= BuildingStage.Construction3
             ? Resources.Load<GameObject>($"Buildings/PF_BLD_Construction_{(int)stage + 1}")
             : ResolveBuildingPrefab(building.buildingType, building.teamId);
+        bool placeholder = prefab == null && stage > BuildingStage.Construction3;
+        if (placeholder) prefab = PlaceholderPrefab();
         GameObject visual = SpawnVisual(building.transform, prefab, 1f);
+        if (visual != null && placeholder) visual.GetComponentInChildren<Renderer>().material.color = TeamColors.Of(building.teamId);
         if (visual == null) { Debug.LogWarning($"[WorldDecorator] No model for {building.buildingType}; body only."); return; }
         FitToFootprint(building, visual);
 
@@ -762,6 +766,20 @@ public class WorldDecorator : MonoBehaviour
             if (any) bounds.Encapsulate(r.bounds); else { bounds = r.bounds; any = true; }
         }
         return any;
+    }
+
+    // Types without a model yet (House, GatheringCamp) show a team-coloured block until art exists.
+    private GameObject placeholderPrefab;
+
+    private GameObject PlaceholderPrefab()
+    {
+        if (placeholderPrefab != null) return placeholderPrefab;
+        placeholderPrefab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        placeholderPrefab.name = "PF_BLD_Placeholder";
+        placeholderPrefab.transform.SetParent(transform, false);
+        Destroy(placeholderPrefab.GetComponent<Collider>());
+        placeholderPrefab.SetActive(false);
+        return placeholderPrefab;
     }
 
     public GameObject ResolveBuildingPrefab(BuildingType type, string teamId)
