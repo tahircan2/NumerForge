@@ -83,7 +83,7 @@ public static class VisibilityService
         // SECURITY: only units whose tile is currently Visible to playerSession.
         foreach (Unit u in allUnits)
         {
-            if (u.teamId == playerSession || u.IsDead) continue;
+            if (u.teamId == playerSession || u.IsDead || u.IsGarrisoned) continue;
 
             bool fogVisible = FogOfWarManager.Instance != null &&
                               FogOfWarManager.Instance.IsTileVisible(playerSession, u.transform.position);

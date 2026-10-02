@@ -328,6 +328,7 @@ public class ClientNetworkSync : MonoBehaviour
                 return;
             }
             if (hp < targetUnit.currentHealth) targetUnit.PlayHit();
+            if ((targetUnit.garrisonedIn ?? "") != (dto.garrisoned_in ?? "")) targetUnit.SetGarrisoned(dto.garrisoned_in);
             targetUnit.currentHealth = hp;
             targetUnit.maxHealth = dto.max_hp;
             // The host plays the exact operation; a client only sees the state change. Enemy Value is 0 until revealed.

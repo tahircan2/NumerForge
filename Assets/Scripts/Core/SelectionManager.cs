@@ -698,6 +698,13 @@ public class SelectionManager : MonoBehaviour
                                 }
                                 worker.CommandDropOff();
                             }
+                            else if (targetBuilding is TownCenter shelter && u != null && u.unitType != UnitType.Siege)
+                            {
+                                if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                                    NetworkedActionRequest.Instance.RequestGarrisonAuthoritative(playerTeam, !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name, shelter.buildingId);
+                                else
+                                    shelter.CommandGarrison(u);
+                            }
                             else
                             {
                                 if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)

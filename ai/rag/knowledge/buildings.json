@@ -20,7 +20,12 @@
       "Worker"
     ],
     "isStartingBuilding": true,
-    "description": "Main base building. Present at game start (no build cost, cannot be constructed). Resource drop-off point for Workers. Destroyed = defeat. Win condition: destroy enemy Town Center."
+    "description": "Main base building. Present at game start (no build cost, cannot be constructed). Resource drop-off point for Workers. Destroyed = defeat. Win condition: destroy enemy Town Center. Defends itself: fires 1 arrow (8 damage minus armor, range 8) every 2 s at the nearest enemy unit, +1 arrow per garrisoned unit. Shelters up to 5 own non-Siege units; garrisoned units are hidden and cannot be targeted until unloaded or the Town Center falls.",
+    "arrowDamage": 8,
+    "arrowRange": 8,
+    "arrowIntervalSeconds": 2.0,
+    "arrowsPerGarrisoned": 1,
+    "garrisonCapacity": 5
   },
   {
     "id": "building_barracks_v1",
