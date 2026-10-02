@@ -268,6 +268,10 @@ def tool_search_game_knowledge(query: Annotated[str, Field(min_length=1, max_len
     return [KnowledgeHit(**h) for h in _checked(search_game_knowledge(query=query, top_k=top_k))]
 
 
-if __name__ == "__main__":
+def main():
     logger.info(json.dumps({"event": "mcp_server_start", "transport": "stdio", "tools": 10}))
     mcp.run()
+
+
+if __name__ == "__main__":
+    main()
