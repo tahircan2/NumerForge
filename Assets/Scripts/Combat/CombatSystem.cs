@@ -26,10 +26,21 @@ public static class CombatSystem
             defender.armor + (wall ? c.shieldWallArmorBonus : 0), isBuilding: false);
     }
 
-    // From behind the defender's shoulder line; a unit faces where it walks or what it fights.
-    private static bool IsFlankHit(Unit attacker, Unit defender)
+    /// <summary>Town Center arrow from a fixed point: a shield wall facing it blocks like it does unit arrows.</summary>
+    public static int ComputeArrowDamage(Vector3 from, int arrowDamage, Unit defender)
     {
-        Vector3 toAttacker = attacker.transform.position - defender.transform.position;
+        var c = GameData.Constants.combat;
+        bool wall = !IsFlankHit(from, defender) && defender.IsShieldWall;
+        float raw = arrowDamage * (wall ? c.shieldWallRangedMultiplier : 1f);
+        return Mathf.Max(c.minDamage, Mathf.RoundToInt(raw - defender.armor - (wall ? c.shieldWallArmorBonus : 0)));
+    }
+
+    private static bool IsFlankHit(Unit attacker, Unit defender) => IsFlankHit(attacker.transform.position, defender);
+
+    // From behind the defender's shoulder line; a unit faces where it walks or what it fights.
+    private static bool IsFlankHit(Vector3 from, Unit defender)
+    {
+        Vector3 toAttacker = from - defender.transform.position;
         toAttacker.y = 0f;
         return Vector3.Dot(defender.transform.forward, toAttacker) < 0f;
     }
