@@ -223,6 +223,39 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
                 && MinZ(flank, UnitType.Archer) > MaxZ(flank, UnitType.Siege) && flank.Count == army.Count;
             if (!winged) Debug.LogError($"[FormationCheck] Flank wings wrong (left {cavLeft}, right {cavRight})");
             ok &= ranked && winged;
+
+            // P-08 formation combat: everything is placed before the first neighbour query (bucketed once per frame).
+            Unit At(UnitType type, float x, float z, float faceZ)
+            {
+                var u = Make(type, 1, new Vector3(x, 0f, z))[0];
+                u.transform.rotation = Quaternion.LookRotation(new Vector3(0f, 0f, faceZ));
+                u.attackDamage = 10; u.unitValue = 2; u.teamId = type == UnitType.Spearman ? "A" : "B";
+                FogOfWarManager.RegisterUnit(u);
+                return u;
+            }
+            var wall = new[] { At(UnitType.Spearman, -1.6f, -20f, 1f), At(UnitType.Spearman, 0f, -20f, 1f), At(UnitType.Spearman, 1.6f, -20f, 1f) };
+            var lone = At(UnitType.Spearman, 30f, -20f, 1f);
+            var archerFront = At(UnitType.Archer, 0f, -15f, -1f);
+            var archerRear = At(UnitType.Archer, 0f, -25f, 1f);
+            var cav = At(UnitType.Cavalry, 0f, -18.5f, -1f);
+            var target = At(UnitType.Archer, 40f, -20f, 1f);
+            var cavRear = At(UnitType.Cavalry, 40f, -21f, 1f);
+            var cavFront = At(UnitType.Cavalry, 40f, -19f, -1f);
+            // Edit mode never advances Time.frameCount, so the per-frame neighbour cache must be dropped by hand.
+            typeof(Unit).GetField("neighbourCellsFrame", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).SetValue(null, -1);
+            int D(Unit a, Unit d) => CombatSystem.ComputeDamage(a, d);
+            bool combat = wall[1].IsShieldWall && !wall[0].IsShieldWall && !lone.IsShieldWall
+                && D(archerFront, wall[1]) < D(archerFront, lone) && D(archerRear, wall[1]) == D(archerRear, lone);
+            int still = D(cavFront, target);
+            cavFront.chargeRun = 10f;
+            int charged = D(cavFront, target);
+            cav.chargeRun = 10f;
+            int intoWall = D(cav, wall[1]);
+            cav.chargeRun = 0f;
+            combat &= charged > still && intoWall == D(cav, wall[1]) && D(cavRear, target) > still;
+            if (!combat) Debug.LogError($"[FormationCheck] combat: wall {wall[1].IsShieldWall}/{wall[0].IsShieldWall}, arrows wall {D(archerFront, wall[1])} vs lone {D(archerFront, lone)}, charge {still}->{charged}, flank {D(cavRear, target)}");
+            foreach (var go in made) FogOfWarManager.UnregisterUnit(go.GetComponent<Unit>());
+            ok &= combat;
         }
         finally
         {
