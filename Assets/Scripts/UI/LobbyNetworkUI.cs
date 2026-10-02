@@ -56,6 +56,8 @@ public class LobbyNetworkUI : MonoBehaviour
     private TextMeshProUGUI readyBtnText;
     private Button soloStartBtn;
     private TextMeshProUGUI soloStartBtnText;
+    private Button cheatsBtn;
+    private TextMeshProUGUI cheatsBtnText;
     private Button fogToggleBtn;
     private TextMeshProUGUI fogToggleBtnText;
     private TextMeshProUGUI countdownText;
@@ -247,6 +249,9 @@ public class LobbyNetworkUI : MonoBehaviour
         soloStartBtn = CreateButton(lobbyPanel, "SoloStartBtn", new Vector2(0, -144), new Vector2(300, 30), new Color(0.18f, 0.40f, 0.28f), () => OnSoloStartClicked());
         soloStartBtnText = soloStartBtn.GetComponentInChildren<TextMeshProUGUI>();
         soloStartBtnText.text = "⚡ Tek Başına Başlat (Solo Test Modu)";
+
+        cheatsBtn = CreateButton(lobbyPanel, "CheatsBtn", new Vector2(255, -98), new Vector2(150, 42), new Color(0.3f, 0.3f, 0.35f), () => OnToggleCheats());
+        cheatsBtnText = cheatsBtn.GetComponentInChildren<TextMeshProUGUI>();
 
         // 11. Fog of War Toggle Button (For Testing / Multiplayer Verification)
         if (Debug.isDebugBuild)
@@ -517,6 +522,14 @@ public class LobbyNetworkUI : MonoBehaviour
             soloStartBtn.gameObject.SetActive(isHost && !isClientConn);
         }
 
+        if (cheatsBtn != null)
+        {
+            bool cheatsOn = DebugCheatManager.CheatsAvailable;
+            cheatsBtnText.text = cheatsOn ? "🛠️ Hileler: AÇIK" : "🛠️ Hileler: KAPALI";
+            cheatsBtn.image.color = cheatsOn ? new Color(0.65f, 0.3f, 0.2f) : new Color(0.3f, 0.3f, 0.35f);
+            cheatsBtn.interactable = isHost;
+        }
+
         // Update Fog Toggle Button
         if (fogToggleBtn != null && fogToggleBtnText != null && FogOfWarManager.Instance != null)
         {
@@ -749,6 +762,13 @@ public class LobbyNetworkUI : MonoBehaviour
         {
             RTSNetworkManager.Instance.StartSoloMatch();
         }
+    }
+
+    private void OnToggleCheats()
+    {
+        if (RTSNetworkManager.Instance == null || !RTSNetworkManager.Instance.IsHostAuthority) return;
+        DebugCheatManager.CheatsAvailable = !DebugCheatManager.CheatsAvailable;
+        RefreshUI();
     }
 
     private void OnToggleFog()
