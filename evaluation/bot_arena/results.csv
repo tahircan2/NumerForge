@@ -1,0 +1,4 @@
+date,seed,p1,p2,winner,winner_difficulty,minutes,reason,p1_score,p2_score,p1_summary,p2_summary
+2026-10-02T17:55:55,1001,Easy,Normal,Player2,Normal,25.0,timeout,1630,1980,"Bot stratejisi: Ekonomi; 0 saldırı","Bot stratejisi: Ekonomi → Teknoloji ve Adept; 0 saldırı"
+2026-10-02T18:00:05,1001,Normal,Easy,Player1,Normal,11.1,victory,1790,680,"Bot stratejisi: Ekonomi → Teknoloji ve Adept → Savunma → Teknoloji ve Adept; 4 saldırı","Bot stratejisi: Ekonomi → Savunma → Zamanlama saldırısı → Savunma; 2 saldırı"
+2026-10-02T17:49:10,1001,Normal,Hard,Player2,Hard,9.7,victory,860,2080,"Bot stratejisi: Ekonomi → Teknoloji ve Adept → Savunma; 2 saldırı","Bot stratejisi: Ekonomi → Teknoloji ve Adept; 3 saldırı"

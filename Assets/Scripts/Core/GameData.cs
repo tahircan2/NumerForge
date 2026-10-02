@@ -210,6 +210,7 @@ public static class GameData
         public string name;
         public string label;
         public int workerDelta;
+        public int[] gatherShare;     // worker split Food / Wood / Gold (relative weights)
         public string[] buildOrder;
         public string[] unitMix;
         public bool attacks;
@@ -387,6 +388,8 @@ public static class GameData
         {
             p.Builds = Array.ConvertAll(p.buildOrder, n => ParseEnum<BuildingType>(n, BotProfilesFile));
             p.Units = Array.ConvertAll(p.unitMix, n => ParseEnum<UnitType>(n, BotProfilesFile));
+            if (p.gatherShare == null || p.gatherShare.Length != 3 || p.gatherShare[0] + p.gatherShare[1] + p.gatherShare[2] <= 0)
+                throw new InvalidOperationException($"[GameData] {BotProfilesFile}.json: posture {p.name} needs gatherShare [food, wood, gold]");
         }
         foreach (var d in set.difficulties)
             foreach (var name in d.postures)
