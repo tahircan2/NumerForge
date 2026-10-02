@@ -257,10 +257,12 @@ public class GameActionValidator : MonoBehaviour
         if (!TryParseExact(def.trainedAt, out BuildingType producer) || !PlayerEconomy.TeamHasBuilding(playerId, producer))
             return ValidationResult.Fail(RejectionReason.RequiredBuildingMissing, $"Missing required building '{def.trainedAt}' for unit '{unitType}'");
 
-        int freeSlots = 0;
+        // Same producers FindBestProductionBuilding draws from, minus slots earlier actions of this plan claimed.
+        state.plannedTrainSlots.TryGetValue(producer, out int claimed);
+        int freeSlots = -claimed;
         foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
-            if (b != null && !b.IsDestroyed && b.teamId == playerId && b.buildingType == producer)
+            if (b != null && !b.IsDestroyed && !b.IsUnderConstruction && b.teamId == playerId && b.buildingType == producer)
                 freeSlots += Mathf.Max(0, GameData.Constants.productionQueueLimit - b.QueueCount);
         }
         if (count > freeSlots)
@@ -279,6 +281,7 @@ public class GameActionValidator : MonoBehaviour
         // Deduct from working state for atomic multi-action plans
         Spend(state, def.cost, count);
         state.currentPopulation += totalPop;
+        state.plannedTrainSlots[producer] = claimed + count;
 
         return ValidationResult.Ok();
     }
@@ -325,15 +328,47 @@ public class GameActionValidator : MonoBehaviour
             }
         }
 
-        // 6. Resource check
+        // 6. One distinct living worker per BUILD: the executor never reuses one, since a second order cancels the first.
+        int workers = 0;
+        foreach (var w in Object.FindObjectsByType<WorkerUnit>())
+            if (w != null && !w.IsDead && w.teamId == playerId) workers++;
+        if (state.plannedBuilders >= workers)
+            return ValidationResult.Fail(RejectionReason.TargetNotFound, $"No free living Worker to build '{btype}'");
+
+        // The live grid does not yet hold this plan's earlier sites; the executor stamps each one before the next.
+        RectInt footprint = FootprintRect(bt, tile, 0);
+        foreach (var site in state.plannedSites)
+            if (site.Overlaps(footprint))
+                return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"'{btype}' at ({tile.x}, {tile.y}) overlaps another BUILD in this plan");
+
+        // 7. Resource check
         if (!CanAfford(state, bDef.cost))
             return ValidationResult.Fail(RejectionReason.InsufficientResources,
                 $"Insufficient resources for '{btype}'. Needed: {GameData.FormatCost(bDef.cost)}, Have: ({state.food}F, {state.wood}W, {state.gold}G)");
 
         // Deduct from working state
         Spend(state, bDef.cost);
+        state.plannedBuilders++;
+        state.plannedSites.Add(FootprintRect(bt, tile, Mathf.FloorToInt(GridManager.ObstacleClearance / CellSize() + 0.5f)));
 
         return ValidationResult.Ok();
+    }
+
+    private static float CellSize() => GridManager.Instance != null ? GridManager.Instance.nodeRadius * 2f : 1f;
+
+    // Tiles CommandBuildBuilding stamps for a site at this tile (same snapped centre), grown by `ring` clearance tiles.
+    private static RectInt FootprintRect(BuildingType type, Vector2Int tile, int ring)
+    {
+        var gm = GridManager.Instance;
+        int mapW = gm != null ? gm.gridSizeX : 112;
+        int mapH = gm != null ? gm.gridSizeY : 112;
+        float cell = CellSize();
+        int size = GameData.GetBuilding(type).footprintTiles;
+        Vector3 center = BuildingPlacementManager.SnapToFootprint(type, CoordinateUtility.GridToWorld(tile, mapW, mapH, cell));
+        Vector3 origin = CoordinateUtility.GetWorldOrigin(mapW, mapH, cell);
+        int minX = Mathf.RoundToInt((center.x - origin.x) / cell - size * 0.5f);
+        int minY = Mathf.RoundToInt((center.z - origin.z) / cell - size * 0.5f);
+        return new RectInt(minX - ring, minY - ring, size + 2 * ring, size + 2 * ring);
     }
 
     // ── MOVE_GROUP ────────────────────────────────────────────────────────
@@ -446,6 +481,9 @@ public class GameActionValidator : MonoBehaviour
         if (state.researchedTechnologies.Contains(tDef.key) || (tDef.IsAge && state.currentAge >= tDef.age))
             return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Technology '{tDef.key}' is already researched");
 
+        if (state.plannedResearch.Contains(tDef.key) || IsResearchQueued(playerId, tDef.key))
+            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"'{tDef.key}' is already being researched");
+
         // 3. Age check: an age needs the previous age, a technology needs its age
         int neededAge = tDef.IsAge ? tDef.age - 1 : tDef.age;
         if (tDef.IsAge ? state.currentAge != neededAge : state.currentAge < neededAge)
@@ -462,20 +500,33 @@ public class GameActionValidator : MonoBehaviour
             }
         }
 
-        // 5. Resource check
+        // 5. A free Academy research slot (PlayerEconomy.FindResearchAcademy), minus this plan's earlier RESEARCH
+        int freeSlots = -state.plannedResearch.Count;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b is Academy a && !a.IsDestroyed && !a.IsUnderConstruction && a.teamId == playerId)
+                freeSlots += Mathf.Max(0, GameData.Constants.productionQueueLimit - a.ResearchQueueCount);
+        if (freeSlots <= 0)
+            return PlayerEconomy.TeamHasBuilding(playerId, BuildingType.Academy)
+                ? ValidationResult.Fail(RejectionReason.InvalidCount, $"Research queue full ({GameData.Constants.productionQueueLimit}) for '{tDef.key}'")
+                : ValidationResult.Fail(RejectionReason.RequiredBuildingMissing, $"'{tDef.key}' requires a completed Academy");
+
+        // 6. Resource check
         if (!CanAfford(state, tDef.cost))
             return ValidationResult.Fail(RejectionReason.InsufficientResources,
                 $"Insufficient resources to research '{tDef.key}'. Needed: {GameData.FormatCost(tDef.cost)}, Have: ({state.food}F, {state.wood}W, {state.gold}G)");
 
+        // Research is timed: it unlocks nothing (age, pop cap, prerequisites) for later actions of this plan.
         Spend(state, tDef.cost);
-        state.researchedTechnologies.Add(tDef.key);
-        if (tDef.IsAge)
-        {
-            state.currentAge = tDef.age;
-            state.populationCap = Mathf.Max(state.populationCap, tDef.populationCap);
-        }
+        state.plannedResearch.Add(tDef.key);
 
         return ValidationResult.Ok();
+    }
+
+    private static bool IsResearchQueued(string teamId, string techKey)
+    {
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b is Academy a && !a.IsDestroyed && a.teamId == teamId && a.IsResearchQueued(techKey)) return true;
+        return false;
     }
 
     // ── CAST_OPERATION ────────────────────────────────────────────────────
@@ -526,15 +577,15 @@ public class GameActionValidator : MonoBehaviour
         if (targetUnit.unitType == UnitType.Worker)
             return ValidationResult.Fail(RejectionReason.TargetNotOwned, $"Target unit '{targetId}' has no Value");
 
-        // Same caster the executor will use; cooldown comes from host state, never from the plan.
-        Unit caster = OperationService.NearestAdept(playerId, targetUnit.transform.position, opType);
+        // Same caster the executor will use; cooldown comes from host state plus this plan's earlier casts.
+        Unit caster = PlanCaster(playerId, targetUnit.transform.position, opDef, state);
         if (caster == null)
             return ValidationResult.Fail(RejectionReason.TargetNotFound, $"No Numeric Adept to cast {opType}");
 
         if (Vector3.Distance(caster.transform.position, targetUnit.transform.position) > opDef.range)
             return ValidationResult.Fail(RejectionReason.TargetOutOfRange, $"Target unit '{targetId}' is out of {opType} range ({opDef.range})");
 
-        if (OperationService.CooldownRemaining(caster, opType) > 0f)
+        if (OperationService.CooldownRemaining(caster, opType) > 0f || state.plannedCasts.Contains((caster, opDef.name)))
             return ValidationResult.Fail(RejectionReason.CooldownActive, $"Operation '{opType}' is currently on cooldown");
 
         // 4. Parameter range check (operations.json paramMin..paramMax; 0..0 = no parameter)
@@ -553,7 +604,24 @@ public class GameActionValidator : MonoBehaviour
             return ValidationResult.Fail(RejectionReason.InsufficientResources, $"Insufficient essence ({state.numberEssence} < {essenceCost}) for {opType}");
 
         state.numberEssence -= essenceCost;
+        if (opDef.cooldown > 0f) state.plannedCasts.Add((caster, opDef.name));
         return ValidationResult.Ok();
+    }
+
+    // OperationService.NearestAdept with this plan's earlier casters counted as on cooldown, as they will be at execution.
+    private static Unit PlanCaster(string teamId, Vector3 pos, GameData.OperationDef def, AuthoritativePlayerState state)
+    {
+        Unit caster = null;
+        float best = float.MaxValue;
+        bool bestReady = false;
+        foreach (var u in Object.FindObjectsByType<Unit>())
+        {
+            if (u.teamId != teamId || u.unitType != UnitType.NumericAdept || u.IsDead) continue;
+            float d = Vector3.Distance(u.transform.position, pos);
+            bool ready = d <= def.range && OperationService.CooldownRemaining(u, def.name) <= 0f && !state.plannedCasts.Contains((u, def.name));
+            if ((ready && !bestReady) || (ready == bestReady && d < best)) { best = d; caster = u; bestReady = ready; }
+        }
+        return caster;
     }
 
     // ── Coordinate & List Parsing Helpers ─────────────────────────────────
@@ -643,6 +711,13 @@ public class AuthoritativePlayerState
     public int populationCap;
     public int currentAge = 1;
     public List<string> researchedTechnologies = new List<string>();
+
+    // What earlier actions of the plan being validated already claim; Clone starts a plan with none.
+    [NonSerialized] public List<string> plannedResearch = new List<string>();
+    [NonSerialized] public Dictionary<BuildingType, int> plannedTrainSlots = new Dictionary<BuildingType, int>();
+    [NonSerialized] public List<RectInt> plannedSites = new List<RectInt>();
+    [NonSerialized] public int plannedBuilders;
+    [NonSerialized] public HashSet<(Unit, string)> plannedCasts = new HashSet<(Unit, string)>();
 
     public AuthoritativePlayerState Clone()
     {
