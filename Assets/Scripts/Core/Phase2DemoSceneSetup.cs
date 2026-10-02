@@ -215,23 +215,33 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         string text, TextAlignmentOptions align = TextAlignmentOptions.MidlineLeft, bool heading = false)
         => UiTheme.Text(parent, name, anchorMin, anchorMax, Vector2.zero, Vector2.zero, size, color, text, align, heading);
 
-    private static TMP_Text ResourcePill(GameObject parent, string name, float xMin, float xMax, Color textCol, string text)
+    private const float BarHeight = 68f;
+
+    /// <summary>Top-bar chip: dark glass pill with an accent underline. <paramref name="x"/> is the offset from the bar's left (or right) edge.</summary>
+    private static TMP_Text Chip(GameObject bar, string name, bool fromRight, float x, float width, Color accent, Color textCol, string text)
     {
-        var pill = UiTheme.Panel(parent, $"{name}_Pill", new Vector2(xMin, 0.12f), new Vector2(xMax, 0.88f), UiTheme.WoodDark,
-            card: true, raycast: false).gameObject;
-        return UiTheme.Text(pill, name, Vector2.zero, Vector2.one, new Vector2(8, 2), new Vector2(-8, -2), UiTheme.SizeHud, textCol, text,
+        var anchor = new Vector2(fromRight ? 1f : 0f, 1f);
+        var rt = UiTheme.Rect(bar, name + "_Chip", anchor, anchor);
+        UiTheme.At(rt, anchor, anchor, new Vector2(fromRight ? -x : x, -8f), new Vector2(width, 52f));
+        UiTheme.Sliced(rt.gameObject, "NF_Pill", new Color(0.035f, 0.05f, 0.085f, 0.9f), false);
+        var line = UiTheme.Rect(rt.gameObject, "Accent", new Vector2(0.1f, 0f), new Vector2(0.9f, 0f), new Vector2(0f, 3f), new Vector2(0f, 5f))
+            .gameObject.AddComponent<Image>();
+        line.color = new Color(accent.r, accent.g, accent.b, 0.85f);
+        line.raycastTarget = false;
+        return UiTheme.Text(rt.gameObject, name, Vector2.zero, Vector2.one, new Vector2(10, 5), new Vector2(-10, -2), UiTheme.SizeHud, textCol, text,
             TextAlignmentOptions.Center);
     }
 
-    /// <summary>Square icon at the left of a ribbon pill; the pill's text moves right of it.</summary>
-    private static Image PillIcon(TMP_Text text, string icon = null)
+    /// <summary>Square icon at the left of a chip; the chip's text moves right of it.</summary>
+    private static Image ChipIcon(TMP_Text text, string icon = null)
     {
-        var pill = text.transform.parent.gameObject;
-        var img = UiTheme.Rect(pill, "Icon", new Vector2(0.03f, 0.08f), new Vector2(0.22f, 0.92f)).gameObject.AddComponent<Image>();
+        var chip = text.transform.parent.gameObject;
+        var img = UiTheme.Rect(chip, "Icon", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f)).gameObject.AddComponent<Image>();
+        UiTheme.At(img.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(11f, 1f), new Vector2(28f, 28f));
         img.preserveAspect = true;
         img.raycastTarget = false;
         if (icon != null) { img.sprite = UiTheme.Icon(icon); img.color = text.color; }
-        ((RectTransform)text.transform).offsetMin = new Vector2(40, 2);
+        ((RectTransform)text.transform).offsetMin = new Vector2(44f, 4f);
         return img;
     }
 
@@ -258,36 +268,76 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         canvasObj.AddComponent<GraphicRaycaster>();
 
         AoEHUDManager aoeHud = canvasObj.AddComponent<AoEHUDManager>();
+        UiMotion.Ensure();
 
-        // 1. Top resource bar
-        GameObject top = UiTheme.Panel(canvasObj, "AoE_TopRibbon", new Vector2(0f, 0.93f), Vector2.one).gameObject;
-        aoeHud.foodText = ResourcePill(top, "FoodText", 0.006f, 0.100f, new Color(1f, 0.80f, 0.62f), "Food: 200");
-        aoeHud.woodText = ResourcePill(top, "WoodText", 0.103f, 0.197f, new Color(0.78f, 0.95f, 0.70f), "Wood: 200");
-        aoeHud.goldText = ResourcePill(top, "GoldText", 0.200f, 0.294f, UiTheme.GoldText, "Gold: 100");
-        aoeHud.essenceText = ResourcePill(top, "EssenceText", 0.297f, 0.393f, new Color(0.90f, 0.75f, 1f), "Essence: 0");
-        aoeHud.popText = ResourcePill(top, "PopText", 0.396f, 0.484f, new Color(0.80f, 0.90f, 1f), "Pop: 1/20");
-        aoeHud.ageText = ResourcePill(top, "AgeText", 0.487f, 0.614f, UiTheme.GoldText, "Age I");
-        aoeHud.weatherText = ResourcePill(top, "WeatherText", 0.617f, 0.744f, new Color(0.75f, 0.92f, 1f), "Clear (1.0x)");
-        PillIcon(aoeHud.foodText, "Res_Food");
-        PillIcon(aoeHud.woodText, "Res_Wood");
-        PillIcon(aoeHud.goldText, "Res_Gold");
-        PillIcon(aoeHud.essenceText, "Res_Essence");
-        PillIcon(aoeHud.popText, "Res_Pop");
-        aoeHud.ageIcon = PillIcon(aoeHud.ageText);
-        aoeHud.weatherIcon = PillIcon(aoeHud.weatherText);
-        aoeHud.networkStatusText = ResourcePill(top, "NetStatusText", 0.747f, 0.879f, UiTheme.Ivory, "HOST");
-        UiTheme.Button(top, "Scoreboard_TopBtn", new Vector2(0.883f, 0.10f), new Vector2(0.994f, 0.90f), "Tablo [TAB]",
-            UiTheme.ButtonWood, () =>
-            {
-                if (MatchScoreboardUI.Instance != null) MatchScoreboardUI.Instance.ToggleScoreboard();
-            });
+        // 1. Top bar: shaded glass strip with a gold hairline, resource chips left, age plaque centre, status right
+        GameObject top = UiTheme.Rect(canvasObj, "AoE_TopRibbon", new Vector2(0f, 1f), Vector2.one).gameObject;
+        var topRt = (RectTransform)top.transform;
+        topRt.anchorMin = new Vector2(0f, 1f); topRt.anchorMax = new Vector2(1f, 1f); topRt.pivot = new Vector2(0.5f, 1f);
+        topRt.sizeDelta = new Vector2(0f, BarHeight); topRt.anchoredPosition = Vector2.zero;
+        var shadow = UiTheme.Shade(top, "Shadow", new Vector2(0f, 0f), new Vector2(1f, 0f), "NF_GradV", new Color(0f, 0.01f, 0.03f, 0.55f), flipY: true).rectTransform;
+        shadow.sizeDelta = new Vector2(0f, 46f); shadow.anchoredPosition = new Vector2(0f, -23f); // flipped about its centre, so it hangs below the bar
+        var strip = UiTheme.Rect(top, "Strip", Vector2.zero, Vector2.one).gameObject.AddComponent<Image>();
+        strip.color = new Color(0.045f, 0.06f, 0.095f, 0.93f);
+        strip.material = UiTheme.Mat("M_NF_Lattice");
+        strip.raycastTarget = true;
+        var hair = UiTheme.Rect(top, "Hairline", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(0f, 2f)).gameObject.AddComponent<Image>();
+        hair.color = new Color(UiTheme.Gold.r, UiTheme.Gold.g, UiTheme.Gold.b, 0.75f);
+        hair.material = UiTheme.Mat("M_NF_Frame");
+        hair.raycastTarget = false;
 
-        // 2. Bottom command deck: minimap | selection card | command grid
-        GameObject deck = UiTheme.Panel(canvasObj, "AoE_BottomDeck", Vector2.zero, new Vector2(0.72f, 0.28f)).gameObject;
+        float cx = 14f, cw = 134f, gap = 8f;
+        var food = new Color(1f, 0.80f, 0.62f); var wood = new Color(0.78f, 0.95f, 0.70f); var gold = UiTheme.GoldText;
+        var essence = new Color(0.90f, 0.75f, 1f); var pop = new Color(0.80f, 0.90f, 1f);
+        aoeHud.foodText = Chip(top, "FoodText", false, cx, cw, food, food, "Food: 200");
+        aoeHud.woodText = Chip(top, "WoodText", false, cx + (cw + gap), cw, wood, wood, "Wood: 200");
+        aoeHud.goldText = Chip(top, "GoldText", false, cx + 2 * (cw + gap), cw, gold, gold, "Gold: 100");
+        aoeHud.essenceText = Chip(top, "EssenceText", false, cx + 3 * (cw + gap), cw + 14f, essence, essence, "Essence: 0");
+        aoeHud.popText = Chip(top, "PopText", false, cx + 4 * (cw + gap) + 14f, 200f, pop, pop, "Pop: 1/20");
+        ChipIcon(aoeHud.foodText, "Res_Food");
+        ChipIcon(aoeHud.woodText, "Res_Wood");
+        ChipIcon(aoeHud.goldText, "Res_Gold");
+        ChipIcon(aoeHud.essenceText, "Res_Essence");
+        ChipIcon(aoeHud.popText, "Res_Pop");
 
-        GameObject mmFrame = UiTheme.Panel(deck, "MiniMap_Frame", new Vector2(0.014f, 0.06f), new Vector2(0.21f, 0.94f),
-            UiTheme.WoodDark, card: true).gameObject;
-        RectTransform mmRawRT = UiTheme.Rect(mmFrame, "MiniMap_RawImage", Vector2.zero, Vector2.one, new Vector2(7, 7), new Vector2(-7, -7));
+        // age plaque hangs below the bar at the centre
+        var plaque = UiTheme.Rect(top, "Age_Plaque", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+        UiTheme.At(plaque, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(300f, 66f));
+        UiTheme.Sliced(plaque.gameObject, "NF_TitlePlate", new Color(0.42f, 0.30f, 0.12f, 0.98f), false);
+        var plaqueFrame = UiTheme.Sliced(UiTheme.Rect(plaque.gameObject, "Glow", Vector2.zero, Vector2.one).gameObject, "NF_TitlePlate", new Color(1f, 0.85f, 0.45f, 0.18f), false);
+        plaqueFrame.material = UiTheme.Mat("M_NF_Frame");
+        aoeHud.ageText = UiTheme.Text(plaque.gameObject, "AgeText", Vector2.zero, Vector2.one, new Vector2(62, 4), new Vector2(-40, -4), 21f,
+            UiTheme.GoldGlow, "Age I", TextAlignmentOptions.Center, true);
+        aoeHud.ageIcon = ChipIcon(aoeHud.ageText);
+        ((RectTransform)aoeHud.ageIcon.transform).anchoredPosition = new Vector2(44f, 0f);
+        ((RectTransform)aoeHud.ageIcon.transform).sizeDelta = new Vector2(40f, 40f);
+        ((RectTransform)aoeHud.ageText.transform).offsetMin = new Vector2(76f, 4f);
+        aoeHud.ageText.fontSizeMin = 17f;
+
+        // right group (built from the right edge): AI button, scoreboard, network, weather
+        float rx = 14f;
+        var aiTab = UiTheme.Button(top, "AICommander_Tab", new Vector2(1f, 1f), new Vector2(1f, 1f), "AI Commander [F5]", UiTheme.Arcane,
+            () => AiCommanderPanel.Instance?.TogglePanel(), UiTheme.SizeBody);
+        UiTheme.At((RectTransform)aiTab.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-rx, -8f), new Vector2(190f, 52f));
+        rx += 190f + gap;
+        var board = UiTheme.Button(top, "Scoreboard_TopBtn", new Vector2(1f, 1f), new Vector2(1f, 1f), "Tablo [TAB]", UiTheme.ButtonWood, () =>
+        {
+            if (MatchScoreboardUI.Instance != null) MatchScoreboardUI.Instance.ToggleScoreboard();
+        }, UiTheme.SizeBody);
+        UiTheme.At((RectTransform)board.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-rx, -8f), new Vector2(130f, 52f));
+        rx += 130f + gap;
+        aoeHud.networkStatusText = Chip(top, "NetStatusText", true, rx, 210f, UiTheme.ArcaneGlow, UiTheme.Ivory, "HOST");
+        rx += 210f + gap;
+        aoeHud.weatherText = Chip(top, "WeatherText", true, rx, 236f, new Color(0.75f, 0.92f, 1f), new Color(0.75f, 0.92f, 1f), "Clear (1.0x)");
+        aoeHud.weatherIcon = ChipIcon(aoeHud.weatherText);
+
+        // 2. Bottom dock: minimap | selection card | command grid, floating glass plates (pixel layout, 1920x1080 reference)
+        GameObject deck = UiTheme.Rect(canvasObj, "AoE_BottomDeck", Vector2.zero, Vector2.zero).gameObject;
+        UiTheme.At((RectTransform)deck.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(1400f, 280f));
+
+        GameObject mmFrame = UiTheme.Panel(deck, "MiniMap_Frame", Vector2.zero, Vector2.zero, UiTheme.WoodDark, pattern: "M_NF_Lattice").gameObject;
+        UiTheme.At((RectTransform)mmFrame.transform, Vector2.zero, Vector2.zero, new Vector2(14f, 14f), new Vector2(264f, 264f));
+        RectTransform mmRawRT = UiTheme.Rect(mmFrame, "MiniMap_RawImage", Vector2.zero, Vector2.one, new Vector2(12, 12), new Vector2(-12, -12));
         RawImage mmRaw = mmRawRT.gameObject.AddComponent<RawImage>();
         mmRaw.raycastTarget = true;
         // Viewport box must not block clicks on the minimap underneath.
@@ -309,35 +359,37 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         mmCtrl.miniMapImage = mmRaw;
         mmCtrl.cameraViewportBox = vpRT;
 
-        GameObject selCard = UiTheme.Panel(deck, "SelectionCard_Panel", new Vector2(0.22f, 0.06f), new Vector2(0.60f, 0.94f),
-            UiTheme.WoodDark, card: true).gameObject;
-        var portraitFrame = UiTheme.Panel(selCard, "Portrait", new Vector2(0.82f, 0.68f), new Vector2(0.96f, 0.97f), UiTheme.Wood,
+        GameObject selCard = UiTheme.Panel(deck, "SelectionCard_Panel", Vector2.zero, Vector2.zero, UiTheme.Wood, pattern: "M_NF_Lattice").gameObject;
+        UiTheme.At((RectTransform)selCard.transform, Vector2.zero, Vector2.zero, new Vector2(292f, 14f), new Vector2(560f, 264f));
+        var portraitFrame = UiTheme.Panel(selCard, "Portrait", new Vector2(0.80f, 0.64f), new Vector2(0.965f, 0.95f), UiTheme.WoodDark,
             card: true, raycast: false);
-        var portrait = UiTheme.Rect(portraitFrame.gameObject, "Image", Vector2.zero, Vector2.one, new Vector2(4, 4), new Vector2(-4, -4))
+        var portrait = UiTheme.Rect(portraitFrame.gameObject, "Image", Vector2.zero, Vector2.one, new Vector2(5, 5), new Vector2(-5, -5))
             .gameObject.AddComponent<Image>();
         portrait.preserveAspect = true;
         portrait.raycastTarget = false;
         portrait.enabled = false;
         aoeHud.portraitImage = portrait;
-        aoeHud.selectionTitleText = Label(selCard, "SelTitle", new Vector2(0.04f, 0.80f), new Vector2(0.80f, 0.96f), 19f,
+        aoeHud.selectionTitleText = Label(selCard, "SelTitle", new Vector2(0.05f, 0.81f), new Vector2(0.78f, 0.96f), 22f,
             UiTheme.GoldText, "No Unit Selected", heading: true);
-        aoeHud.selectionSubtitleText = Label(selCard, "SelSubtitle", new Vector2(0.04f, 0.67f), new Vector2(0.80f, 0.80f), 13f,
+        aoeHud.selectionSubtitleText = Label(selCard, "SelSubtitle", new Vector2(0.05f, 0.69f), new Vector2(0.78f, 0.81f), 15f,
             UiTheme.Muted, "Click or drag units to command");
-        aoeHud.healthSlider = UiTheme.Bar(selCard, "Sel_HealthBar", new Vector2(0.04f, 0.53f), new Vector2(0.68f, 0.64f),
+        aoeHud.healthSlider = UiTheme.Bar(selCard, "Sel_HealthBar", new Vector2(0.05f, 0.55f), new Vector2(0.66f, 0.65f),
             new Color(0.2f, 0.85f, 0.3f), out Image fillImg);
         aoeHud.healthFillImage = fillImg;
-        aoeHud.healthStatsText = Label(selCard, "HPText", new Vector2(0.70f, 0.52f), new Vector2(0.96f, 0.65f), 13f, UiTheme.Ivory, "");
-        aoeHud.combatStatsText = Label(selCard, "CombatStats", new Vector2(0.04f, 0.36f), new Vector2(0.96f, 0.49f), 14f,
+        aoeHud.healthStatsText = Label(selCard, "HPText", new Vector2(0.68f, 0.53f), new Vector2(0.96f, 0.66f), 14f, UiTheme.Ivory, "");
+        aoeHud.combatStatsText = Label(selCard, "CombatStats", new Vector2(0.05f, 0.38f), new Vector2(0.95f, 0.51f), 15f,
             UiTheme.Ivory, "—");
-        aoeHud.arithmeticValueText = Label(selCard, "ValueStats", new Vector2(0.04f, 0.21f), new Vector2(0.96f, 0.34f), 14f,
+        aoeHud.arithmeticValueText = Label(selCard, "ValueStats", new Vector2(0.05f, 0.23f), new Vector2(0.95f, 0.36f), 15f,
             UiTheme.GoldText, "—");
-        aoeHud.unitStatusText = Label(selCard, "UnitStatus", new Vector2(0.04f, 0.06f), new Vector2(0.96f, 0.19f), 13f,
+        aoeHud.unitStatusText = Label(selCard, "UnitStatus", new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.20f), 14f,
             new Color(0.62f, 0.92f, 0.62f), "Awaiting command");
 
-        RectTransform gridRT = UiTheme.Rect(deck, "AoE_CommandGrid", new Vector2(0.612f, 0.07f), new Vector2(0.99f, 0.93f));
+        GameObject cmdPanel = UiTheme.Panel(deck, "CommandPanel", Vector2.zero, Vector2.zero, UiTheme.Wood, pattern: "M_NF_Lattice").gameObject;
+        UiTheme.At((RectTransform)cmdPanel.transform, Vector2.zero, Vector2.zero, new Vector2(868f, 14f), new Vector2(548f, 264f));
+        RectTransform gridRT = UiTheme.Rect(cmdPanel, "AoE_CommandGrid", Vector2.zero, Vector2.one, new Vector2(16f, 14f), new Vector2(-16f, -14f));
         GridLayoutGroup glg = gridRT.gameObject.AddComponent<GridLayoutGroup>();
-        glg.cellSize = new Vector2(168, 60);
-        glg.spacing = new Vector2(6, 5);
+        glg.cellSize = new Vector2(168, 56);
+        glg.spacing = new Vector2(6, 6);
         glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
         glg.constraintCount = 3;
         aoeHud.commandGridContainer = gridRT;
@@ -354,7 +406,12 @@ public class Phase2DemoSceneSetup : MonoBehaviour
 
     private void SetupAiCommanderUI(GameObject canvasObj)
     {
-        GameObject ai = UiTheme.Panel(canvasObj, "AICommander_Panel", new Vector2(0.73f, 0.30f), new Vector2(0.99f, 0.88f)).gameObject;
+        GameObject ai = UiTheme.Panel(canvasObj, "AICommander_Panel", new Vector2(1f, 0f), new Vector2(1f, 1f), pattern: "M_NF_Lattice").gameObject;
+        var aiRt = (RectTransform)ai.transform;
+        aiRt.pivot = new Vector2(1f, 0.5f);
+        float aiTop = BarHeight + 18f, aiBottom = 300f;
+        aiRt.sizeDelta = new Vector2(500f, -(aiTop + aiBottom));
+        aiRt.anchoredPosition = new Vector2(-14f, (aiBottom - aiTop) / 2f);
 
         Label(ai, "AI_Title", new Vector2(0.06f, 0.905f), new Vector2(0.50f, 0.975f), 18f, UiTheme.GoldText, "AI Commander",
             heading: true);
@@ -417,10 +474,8 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         panel.Initialize(ai, null, confText, feasibilityText, actionsRT, approveBtn, rejectBtn, evidenceText, inputField, askBtn,
             stateText, retryBtn, chatContent, chatScroll, whyBtn, fixBtn);
 
-        // Header tab stays visible while the panel is collapsed; a new plan reopens it.
+        // Collapsed by default; the header button (top bar) and F5 toggle it, a new plan reopens it.
         ai.SetActive(false);
-        UiTheme.Button(canvasObj, "AICommander_Tab", new Vector2(0.73f, 0.885f), new Vector2(0.99f, 0.925f), "AI Commander [F5]",
-            UiTheme.Arcane, () => AiCommanderPanel.Instance?.TogglePanel(), UiTheme.SizeBody);
     }
 
     /// <summary>

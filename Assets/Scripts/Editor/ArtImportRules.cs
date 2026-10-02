@@ -45,8 +45,11 @@ public class ArtImportRules : AssetPostprocessor
             s.filterMode = FilterMode.Bilinear;
             if (assetPath.Contains("/UI/Icons/")) return; // V11 icons: plain sprites, no 9-slice border
             string n = System.IO.Path.GetFileNameWithoutExtension(assetPath);
-            float b = n is "UI_Panel" or "UI_Frame" ? 28f : n is "UI_Card" or "UI_CardFrame" ? 20f : 0f;
-            s.spriteBorder = b > 0f ? new Vector4(b, b, b, b) : new Vector4(12f, 10f, 12f, 10f);
+            if (n.StartsWith("NF_"))
+            {
+                ImportNumerForgeUi(s, n);
+                return;
+            }
             return;
         }
         if (!assetPath.StartsWith(SourceRoot) || !assetImporter.importSettingsMissing) return;
@@ -55,6 +58,41 @@ public class ArtImportRules : AssetPostprocessor
         t.textureCompression = TextureImporterCompression.CompressedHQ; // BC7 on desktop
         t.mipmapEnabled = true;
         if (assetPath.Contains("/AmbientCG/")) t.anisoLevel = 8; // ground, seen at grazing angles
+    }
+
+    // NF_* sprites come from docs/assets/build_ui_art.py (@2x, white + alpha). Borders are (left, bottom, right, top) pixels.
+    private static void ImportNumerForgeUi(TextureImporter s, string n)
+    {
+        if (n.StartsWith("NF_Tile_"))
+        {   // seamless pattern mask sampled by the UiOrnament shader (alpha channel)
+            s.textureType = TextureImporterType.Default;
+            s.wrapMode = TextureWrapMode.Repeat;
+            s.filterMode = FilterMode.Trilinear;
+            s.mipmapEnabled = true;
+            s.sRGBTexture = false;
+            s.alphaIsTransparency = false;
+            return;
+        }
+        if (n.StartsWith("NF_Bg"))
+        {   // full-screen backdrops: photo-like, no alpha, compressed
+            s.maxTextureSize = 2560;
+            s.textureCompression = TextureImporterCompression.CompressedHQ;
+            s.alphaIsTransparency = false;
+            return;
+        }
+        s.spriteBorder = n switch
+        {
+            "NF_Panel" or "NF_Frame" => new Vector4(52f, 52f, 52f, 52f),
+            "NF_Card" or "NF_CardFrame" => new Vector4(26f, 26f, 26f, 26f),
+            "NF_Button" or "NF_ButtonFrame" => new Vector4(44f, 40f, 44f, 40f),
+            "NF_Input" => new Vector4(40f, 36f, 40f, 36f),
+            "NF_Bar" or "NF_BarFill" => new Vector4(34f, 30f, 34f, 30f),
+            "NF_Pill" => new Vector4(36f, 36f, 36f, 36f),
+            "NF_MenuItem" => new Vector4(52f, 0f, 200f, 0f),
+            "NF_Divider" => new Vector4(200f, 0f, 200f, 0f),
+            "NF_TitlePlate" => new Vector4(80f, 0f, 80f, 0f),
+            _ => Vector4.zero,
+        };
     }
 
     // Runtime audio (V9): Vorbis everywhere; long beds stream, short one-shots decode on load. Mono, the 3D voices pan.

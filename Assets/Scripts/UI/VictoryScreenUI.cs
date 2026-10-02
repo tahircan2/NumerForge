@@ -82,14 +82,14 @@ public class VictoryScreenUI : MonoBehaviour
         }
         else if (iAmWinner)
         {
-            panelColor = new Color(0.10f, 0.20f, 0.10f, 0.97f);
-            glowColor  = new Color(0.25f, 1f, 0.35f, 0.35f);
+            panelColor = new Color(0.045f, 0.15f, 0.11f, 0.97f);
+            glowColor  = new Color(0.25f, 1f, 0.55f, 0.32f);
             titleStr   = "ZAFER";
             subtitleStr = byProof ? "Obelisk'in İspatını tamamladın!" : opponentLeft ? "Rakip maçtan ayrıldı." : bySurrender ? $"{loser} teslim oldu!" : $"{winner} savaş alanını fethetti!";
         }
         else
         {
-            panelColor = new Color(0.24f, 0.07f, 0.06f, 0.97f);
+            panelColor = new Color(0.17f, 0.05f, 0.07f, 0.97f);
             glowColor  = new Color(1f, 0.15f, 0.15f, 0.3f);
             titleStr   = "YENİLGİ";
             subtitleStr = byProof ? $"{winner} Obelisk'in İspatını tamamladı!" : bySurrender ? "Teslim oldun." : $"{winner} Şehir Merkezini yıktı!";
@@ -121,13 +121,10 @@ public class VictoryScreenUI : MonoBehaviour
         UiTheme.ConfigureScaler(scaler);
         canvasObj.AddComponent<GraphicRaycaster>();
 
-        var overlay = UiTheme.Rect(canvasObj, "Overlay", Vector2.zero, Vector2.one);
-        var overlayImg = overlay.gameObject.AddComponent<Image>();
-        overlayImg.color = new Color(0f, 0f, 0f, 0.55f);
+        UiTheme.ModalBackdrop(canvasObj, "Overlay", 0.5f);
 
         panel = UiTheme.Rect(canvasObj, "VictoryPanel", new Vector2(0.27f, 0.2f), new Vector2(0.73f, 0.82f)).gameObject;
-        glowImage = UiTheme.Sliced(UiTheme.Rect(panel, "GlowBG", new Vector2(-0.03f, -0.04f), new Vector2(1.03f, 1.04f)).gameObject,
-            "UI_Panel", Color.clear, false);
+        glowImage = UiTheme.Light(panel, "GlowBG", new Vector2(-0.2f, -0.3f), new Vector2(1.2f, 1.3f), Color.clear);
         bgImage = UiTheme.Panel(panel, "PanelBG", Vector2.zero, Vector2.one);
 
         titleText = UiTheme.Text(panel, "TitleText", new Vector2(0.05f, 0.72f), new Vector2(0.95f, 0.93f), Vector2.zero, Vector2.zero,
@@ -135,8 +132,7 @@ public class VictoryScreenUI : MonoBehaviour
         subtitleText = UiTheme.Text(panel, "SubtitleText", new Vector2(0.05f, 0.6f), new Vector2(0.95f, 0.72f), Vector2.zero,
             Vector2.zero, 24f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
         subtitleText.fontStyle = FontStyles.Italic;
-        UiTheme.Sliced(UiTheme.Rect(panel, "Divider", new Vector2(0.1f, 0.57f), new Vector2(0.9f, 0.585f)).gameObject, "UI_Bar",
-            new Color(UiTheme.Gold.r, UiTheme.Gold.g, UiTheme.Gold.b, 0.5f), false);
+        UiTheme.Divider(panel, "Divider", new Vector2(0.1f, 0.565f), new Vector2(0.9f, 0.595f));
         statsText = UiTheme.Text(panel, "StatsText", new Vector2(0.05f, 0.3f), new Vector2(0.95f, 0.57f), Vector2.zero, Vector2.zero,
             22f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
 

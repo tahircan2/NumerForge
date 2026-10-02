@@ -189,90 +189,98 @@ public class LobbyNetworkUI : MonoBehaviour
         bRt.offsetMin = Vector2.zero;
         bRt.offsetMax = Vector2.zero;
         Image bImg = backdrop.AddComponent<Image>();
-        bImg.color = new Color(0.05f, 0.045f, 0.04f, 1f);
+        bImg.color = new Color(0.02f, 0.03f, 0.05f, 1f);
+        BuildAtmosphere(backdrop);
 
-        // 2. Center Modal Card (680x680)
-        lobbyPanel = CardAt(backdrop, "Lobby_CenterPanel", Vector2.zero, new Vector2(680, 680), UiTheme.Wood, false);
+        // 2. Lobby card: header, room row, two columns (map | players), actions
+        lobbyPanel = CardAt(backdrop, "Lobby_CenterPanel", new Vector2(0, -20), new Vector2(1120, 740), UiTheme.Wood, false);
+        lobbyPanel.AddComponent<UiEntrance>().from = new Vector2(0f, -30f);
 
-        // 3. Header Title
-        titleText = CreateText(lobbyPanel, "Title", new Vector2(0, 295), new Vector2(640, 36), 21, FontStyle.Bold, new Color(1f, 0.85f, 0.35f), "⚔️ İKİ MASA — RTS ÇOK OYUNCULU LOBİ ⚔️", TextAnchor.MiddleCenter);
-        subtitleText = CreateText(lobbyPanel, "Subtitle", new Vector2(0, 266), new Vector2(640, 20), 12, FontStyle.Normal, new Color(0.75f, 0.78f, 0.82f), "Photon Fusion ile İnternet Üzerinden Bağlantı — Oda Kodu ile Katıl", TextAnchor.MiddleCenter);
+        titleText = CreateText(lobbyPanel, "Title", new Vector2(0, 310), new Vector2(1000, 44), 24, FontStyle.Bold, UiTheme.GoldText, "İKİ MASA — LOBİ", TextAnchor.MiddleCenter);
+        UiTheme.Spaced(titleText, 5f);
+        subtitleText = CreateText(lobbyPanel, "Subtitle", new Vector2(0, 274), new Vector2(1000, 26), 14, FontStyle.Normal, UiTheme.Muted, "Photon Fusion · oda kodu ile bağlantı", TextAnchor.MiddleCenter);
+        var rule = UiTheme.Divider(lobbyPanel, "Rule", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+        UiTheme.At(rule.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 248), new Vector2(620, 22));
 
-        // 4. Room code (copyable) and connection status
-        CreateText(lobbyPanel, "RoomLabel", new Vector2(-210, 224), new Vector2(150, 30), 15, FontStyle.Bold, Color.white, "🔑 Oda Kodu:", TextAnchor.MiddleRight);
-        roomCodeText = CreateText(lobbyPanel, "RoomCode", new Vector2(10, 224), new Vector2(190, 34), 22, FontStyle.Bold, UiTheme.GoldText, "", TextAnchor.MiddleLeft);
-        var copyBtn = CreateButton(lobbyPanel, "CopyCodeBtn", new Vector2(215, 224), new Vector2(150, 34), UiTheme.ButtonWood, CopyRoomCode);
-        copyBtn.GetComponentInChildren<TextMeshProUGUI>().text = "📋 Kopyala";
-        roomStatusText = CreateText(lobbyPanel, "RoomStatus", new Vector2(0, 176), new Vector2(630, 40), 13, FontStyle.Italic, new Color(0.9f, 0.8f, 0.3f), "", TextAnchor.MiddleCenter);
+        // 3. Room code (copyable) and connection status
+        var roomLabel = CreateText(lobbyPanel, "RoomLabel", new Vector2(-290, 206), new Vector2(190, 36), 15, FontStyle.Bold, UiTheme.Muted, "ODA KODU", TextAnchor.MiddleRight);
+        UiTheme.Spaced(roomLabel, 8f);
+        roomCodeText = CreateText(lobbyPanel, "RoomCode", new Vector2(-10, 206), new Vector2(330, 40), 22, FontStyle.Bold, UiTheme.GoldText, "", TextAnchor.MiddleLeft);
+        var copyBtn = CreateButton(lobbyPanel, "CopyCodeBtn", new Vector2(250, 206), new Vector2(190, 42), UiTheme.ButtonWood, CopyRoomCode);
+        copyBtn.GetComponentInChildren<TextMeshProUGUI>().text = "Kopyala";
+        roomStatusText = CreateText(lobbyPanel, "RoomStatus", new Vector2(0, 166), new Vector2(1000, 30), 14, FontStyle.Italic, UiTheme.Gold, "", TextAnchor.MiddleCenter);
         roomStatusText.textWrappingMode = TextWrappingModes.Normal;
 
-        // 7. Dynamic Map Preset Selection Card (1v1 Support)
-        mapPresetGroup = CardAt(lobbyPanel, "MapPresetCard", new Vector2(0, 62), new Vector2(620, 120), UiTheme.WoodDark, true);
+        // 4. Map column
+        mapPresetGroup = CardAt(lobbyPanel, "MapPresetCard", new Vector2(-275, 12), new Vector2(520, 270), UiTheme.WoodDark, true);
+        var mapTitle = CreateText(mapPresetGroup, "MapCardTitle", new Vector2(0, 110), new Vector2(480, 30), 13, FontStyle.Bold, UiTheme.ArcaneGlow, "HARİTA", TextAnchor.MiddleCenter);
+        UiTheme.Spaced(mapTitle, 10f);
 
-        CreateText(mapPresetGroup, "MapCardTitle", new Vector2(0, 42), new Vector2(600, 22), 13, FontStyle.Bold, new Color(0.35f, 0.85f, 1f), "🗺️ HARİTA BOYUTU VE ÖLÇEĞİ (1v1 DİNAMİK SEÇİM)", TextAnchor.MiddleCenter);
-
-        mapSmallBtn = CreateButton(mapPresetGroup, "PresetSmallBtn", new Vector2(-205, 12), new Vector2(195, 34), new Color(0.15f, 0.35f, 0.22f), () => OnSelectPreset(MapPresetId.Small_1v1));
+        mapSmallBtn = CreateButton(mapPresetGroup, "PresetSmallBtn", new Vector2(-165, 62), new Vector2(150, 48), new Color(0.2f, 0.24f, 0.34f), () => OnSelectPreset(MapPresetId.Small_1v1));
         mapSmallBtnText = mapSmallBtn.GetComponentInChildren<TextMeshProUGUI>();
-        mapSmallBtnText.text = "🟢 KÜÇÜK (112×112)";
-
-        mapMediumBtn = CreateButton(mapPresetGroup, "PresetMedBtn", new Vector2(0, 12), new Vector2(195, 34), new Color(0.25f, 0.25f, 0.15f), () => OnSelectPreset(MapPresetId.Medium_2v2));
+        mapMediumBtn = CreateButton(mapPresetGroup, "PresetMedBtn", new Vector2(0, 62), new Vector2(150, 48), new Color(0.2f, 0.24f, 0.34f), () => OnSelectPreset(MapPresetId.Medium_2v2));
         mapMediumBtnText = mapMediumBtn.GetComponentInChildren<TextMeshProUGUI>();
-        mapMediumBtnText.text = "🟡 ORTA (176×176)";
-
-        mapLargeBtn = CreateButton(mapPresetGroup, "PresetLargeBtn", new Vector2(205, 12), new Vector2(195, 34), new Color(0.22f, 0.15f, 0.30f), () => OnSelectPreset(MapPresetId.Large_4v4));
+        mapLargeBtn = CreateButton(mapPresetGroup, "PresetLargeBtn", new Vector2(165, 62), new Vector2(150, 48), new Color(0.2f, 0.24f, 0.34f), () => OnSelectPreset(MapPresetId.Large_4v4));
         mapLargeBtnText = mapLargeBtn.GetComponentInChildren<TextMeshProUGUI>();
-        mapLargeBtnText.text = "🟣 BÜYÜK (256×256)";
+        mapSmallBtnText.text = "KÜÇÜK 112×112";
+        mapMediumBtnText.text = "ORTA 176×176";
+        mapLargeBtnText.text = "BÜYÜK 256×256";
 
-        mapSizeInfoText = CreateText(mapPresetGroup, "MapInfoText", new Vector2(0, -20), new Vector2(600, 22), 11, FontStyle.Normal, new Color(0.4f, 0.9f, 0.6f), "📐 112×112 (12.544 Kare) | 🏰 Üs Mesafesi: ~77m | ⚔️ Erken Temas & Hızlı Akıncı Modu", TextAnchor.MiddleCenter);
+        mapSizeInfoText = CreateText(mapPresetGroup, "MapInfoText", new Vector2(0, -22), new Vector2(480, 62), 13, FontStyle.Normal, UiTheme.Ivory, "", TextAnchor.MiddleCenter);
+        mapSizeInfoText.textWrappingMode = TextWrappingModes.Normal;
+        mapSizeInfoText.enableAutoSizing = false;
+        mapSizeInfoText.overflowMode = TextOverflowModes.Overflow;
 
-        CreateText(mapPresetGroup, "SeedLabel", new Vector2(-120, -42), new Vector2(80, 22), 12, FontStyle.Bold, Color.white, "🎲 Seed:", TextAnchor.MiddleRight);
-        seedInputField = CreateInputField(mapPresetGroup, "SeedInput", new Vector2(-30, -42), new Vector2(90, 24), SelectedSeed.ToString());
+        CreateText(mapPresetGroup, "SeedLabel", new Vector2(-165, -98), new Vector2(110, 36), 13, FontStyle.Bold, UiTheme.Muted, "SEED", TextAnchor.MiddleRight);
+        seedInputField = CreateInputField(mapPresetGroup, "SeedInput", new Vector2(-40, -98), new Vector2(120, 40), SelectedSeed.ToString());
         seedInputField.onValueChanged.AddListener(OnSeedChanged);
-        CreateText(mapPresetGroup, "SeedHint", new Vector2(110, -42), new Vector2(180, 22), 11, FontStyle.Italic, new Color(0.7f, 0.75f, 0.8f), "(0 = Rastgele Harita)", TextAnchor.MiddleLeft);
+        CreateText(mapPresetGroup, "SeedHint", new Vector2(130, -98), new Vector2(190, 36), 12, FontStyle.Italic, UiTheme.Muted, "0 = rastgele harita", TextAnchor.MiddleLeft);
 
-        // 8. Player Slots Card
-        GameObject slotsCard = CardAt(lobbyPanel, "SlotsCard", new Vector2(0, -42), new Vector2(620, 72), UiTheme.WoodDark, true);
+        // 5. Players column
+        GameObject slotsCard = CardAt(lobbyPanel, "SlotsCard", new Vector2(275, 12), new Vector2(520, 270), UiTheme.WoodDark, true);
+        var slotsTitle = CreateText(slotsCard, "SlotsTitle", new Vector2(0, 110), new Vector2(480, 30), 13, FontStyle.Bold, UiTheme.ArcaneGlow, "OYUNCULAR", TextAnchor.MiddleCenter);
+        UiTheme.Spaced(slotsTitle, 10f);
+        var slotRule = UiTheme.Divider(slotsCard, "SlotRule", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+        UiTheme.At(slotRule.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(460, 20));
 
-        // Slot 1 (Player 1 - Blue)
-        p1SlotText = CreateText(slotsCard, "P1Slot", new Vector2(-90, 14), new Vector2(370, 24), 13, FontStyle.Bold, new Color(0.4f, 0.7f, 1f), "👑 Player 1 (Mavi - Host): BAĞLI", TextAnchor.MiddleLeft);
-        p1ReadyBadge = CreateText(slotsCard, "P1Badge", new Vector2(210, 14), new Vector2(120, 24), 13, FontStyle.Bold, Color.yellow, "[ BEKLİYOR ]", TextAnchor.MiddleCenter);
+        TeamBar(slotsCard, "P1Bar", new Vector2(-232, 52), new Color(0.35f, 0.65f, 1f));
+        TeamBar(slotsCard, "P2Bar", new Vector2(-232, -52), new Color(1f, 0.38f, 0.38f));
+        p1SlotText = CreateText(slotsCard, "P1Slot", new Vector2(-70, 52), new Vector2(340, 40), 15, FontStyle.Bold, new Color(0.45f, 0.72f, 1f), "Player 1 (Mavi - Host): BAĞLI", TextAnchor.MiddleLeft);
+        p1ReadyBadge = CreateText(slotsCard, "P1Badge", new Vector2(180, 52), new Vector2(140, 40), 14, FontStyle.Bold, Color.yellow, "BEKLİYOR", TextAnchor.MiddleCenter);
+        p2SlotText = CreateText(slotsCard, "P2Slot", new Vector2(-70, -52), new Vector2(340, 40), 15, FontStyle.Bold, new Color(1f, 0.5f, 0.5f), "Player 2 (Kırmızı - Client): BEKLENİYOR...", TextAnchor.MiddleLeft);
+        p2ReadyBadge = CreateText(slotsCard, "P2Badge", new Vector2(180, -52), new Vector2(140, 40), 14, FontStyle.Bold, Color.gray, "BAĞLANMADI", TextAnchor.MiddleCenter);
 
-        // Slot 2 (Player 2 - Red)
-        p2SlotText = CreateText(slotsCard, "P2Slot", new Vector2(-90, -14), new Vector2(370, 24), 13, FontStyle.Bold, new Color(1f, 0.45f, 0.45f), "⚔️ Player 2 (Kırmızı - Client): BEKLENİYOR...", TextAnchor.MiddleLeft);
-        p2ReadyBadge = CreateText(slotsCard, "P2Badge", new Vector2(210, -14), new Vector2(120, 24), 13, FontStyle.Bold, Color.gray, "[ BAĞLANMADI ]", TextAnchor.MiddleCenter);
-
-        // 9. Ready Toggle Button (Always dedicated to multiplayer ready toggle)
-        readyBtn = CreateButton(lobbyPanel, "ReadyBtn", new Vector2(0, -98), new Vector2(340, 42), new Color(0.85f, 0.45f, 0.15f), () => OnToggleReady());
+        // 6. Actions: ready is the one big button; solo/bot/cheats/fog are secondary
+        readyBtn = CreateButton(lobbyPanel, "ReadyBtn", new Vector2(0, -172), new Vector2(560, 72), UiTheme.ButtonBronze, () => OnToggleReady());
         readyBtnText = readyBtn.GetComponentInChildren<TextMeshProUGUI>();
-        readyBtnText.text = "⚔️ HAZIR OL";
+        readyBtnText.fontSize = 28f; readyBtnText.fontSizeMax = 28f; readyBtnText.fontSizeMin = 24f;
+        UiTheme.Spaced(readyBtnText, 8f);
+        readyBtnText.text = "HAZIR OL";
 
-        // 10. Solo Start Button (Dedicated separate button for Host solo testing)
-        soloStartBtn = CreateButton(lobbyPanel, "SoloStartBtn", new Vector2(0, -144), new Vector2(300, 30), new Color(0.18f, 0.40f, 0.28f), () => OnSoloStartClicked());
+        soloStartBtn = CreateButton(lobbyPanel, "SoloStartBtn", new Vector2(-250, -262), new Vector2(330, 48), UiTheme.ButtonWood, () => OnSoloStartClicked());
         soloStartBtnText = soloStartBtn.GetComponentInChildren<TextMeshProUGUI>();
-        soloStartBtnText.text = "⚡ Tek Başına Başlat (Solo Test Modu)";
+        soloStartBtnText.text = "Tek Başına Başlat (Solo Test)";
 
-        botStartBtn = CreateButton(lobbyPanel, "BotStartBtn", new Vector2(255, -144), new Vector2(150, 30), new Color(0.35f, 0.25f, 0.5f), () => OnBotStartClicked());
-        botStartBtn.GetComponentInChildren<TextMeshProUGUI>().text = "🤖 Bota Karşı";
+        botStartBtn = CreateButton(lobbyPanel, "BotStartBtn", new Vector2(0, -262), new Vector2(170, 48), UiTheme.Arcane, () => OnBotStartClicked());
+        botStartBtn.GetComponentInChildren<TextMeshProUGUI>().text = "Bota Karşı";
 
-        cheatsBtn = CreateButton(lobbyPanel, "CheatsBtn", new Vector2(255, -98), new Vector2(150, 42), new Color(0.3f, 0.3f, 0.35f), () => OnToggleCheats());
+        cheatsBtn = CreateButton(lobbyPanel, "CheatsBtn", new Vector2(250, -262), new Vector2(220, 48), UiTheme.ButtonWood, () => OnToggleCheats());
         cheatsBtnText = cheatsBtn.GetComponentInChildren<TextMeshProUGUI>();
 
-        // 11. Fog of War Toggle Button (For Testing / Multiplayer Verification)
         if (Debug.isDebugBuild)
         {
-            fogToggleBtn = CreateButton(lobbyPanel, "FogToggleBtn", new Vector2(0, -180), new Vector2(300, 26), new Color(0.22f, 0.26f, 0.35f), () => OnToggleFog());
+            fogToggleBtn = CreateButton(lobbyPanel, "FogToggleBtn", new Vector2(-250, -312), new Vector2(330, 34), UiTheme.ButtonWood, () => OnToggleFog());
             fogToggleBtnText = fogToggleBtn.GetComponentInChildren<TextMeshProUGUI>();
-            fogToggleBtnText.text = "🌫️ Savaş Sisi: NORMAL";
+            fogToggleBtnText.text = "Savaş Sisi: NORMAL";
         }
 
-        // 12. Countdown Display Banner
-        countdownText = CreateText(lobbyPanel, "CountdownText", new Vector2(0, -218), new Vector2(600, 32), 19, FontStyle.Bold, new Color(1f, 0.3f, 0.2f), "🔥 OYUN BAŞLIYOR: 3...", TextAnchor.MiddleCenter);
+        countdownText = CreateText(lobbyPanel, "CountdownText", new Vector2(250, -312), new Vector2(380, 40), 20, FontStyle.Bold, new Color(1f, 0.4f, 0.25f), "OYUN BAŞLIYOR: 3...", TextAnchor.MiddleCenter);
         countdownText.gameObject.SetActive(false);
 
-        // Footer hint
-        CreateText(lobbyPanel, "FooterHint", new Vector2(0, -260), new Vector2(640, 20), 11, FontStyle.Normal, new Color(0.5f, 0.55f, 0.6f), "İki oyuncu da hazır verdiğinde oyun başlar.", TextAnchor.MiddleCenter);
+        CreateText(lobbyPanel, "FooterHint", new Vector2(0, -352), new Vector2(900, 22), 12, FontStyle.Normal, UiTheme.Muted * 0.8f, "İki oyuncu da hazır verdiğinde oyun başlar.", TextAnchor.MiddleCenter);
 
         BuildBranding(backdrop); // last: credits and loading cover the lobby card
+        SyncScreens();
     }
 
     // V12: emblem above the lobby card, main menu, credits card, and the loading screen (last child, covers the lobby).
@@ -280,6 +288,7 @@ public class LobbyNetworkUI : MonoBehaviour
     {
         var logo = UiTheme.Icon("Logo");
         var top = UiTheme.Rect(root, "Logo", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+        topLogo = top.gameObject;
         top.pivot = new Vector2(0.5f, 1f);
         top.sizeDelta = new Vector2(120f, 120f);
         top.anchoredPosition = new Vector2(0f, -8f);
@@ -310,8 +319,12 @@ public class LobbyNetworkUI : MonoBehaviour
 
         settings = SettingsPanel.Build(root);
 
-        var load = UiTheme.Panel(root, "Loading", Vector2.zero, Vector2.one, UiTheme.WoodDark);
-        loadingScreen = load.gameObject;
+        loadingScreen = UiTheme.Rect(root, "Loading", Vector2.zero, Vector2.one).gameObject;
+        loadingScreen.AddComponent<Image>().color = new Color(0.02f, 0.03f, 0.05f, 1f);
+        var ring = UiTheme.Light(loadingScreen, "Ring", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Color(0.45f, 0.72f, 1f, 0.28f), "NF_RuneRing");
+        ring.rectTransform.sizeDelta = new Vector2(820f, 820f);
+        ring.rectTransform.anchoredPosition = new Vector2(0f, 70f);
+        ring.gameObject.AddComponent<UiSpin>().degreesPerSecond = 6f;
         var mark = UiTheme.Rect(loadingScreen, "Logo", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
         mark.sizeDelta = new Vector2(300f, 300f);
         mark.anchoredPosition = new Vector2(0f, 70f);
@@ -323,52 +336,118 @@ public class LobbyNetworkUI : MonoBehaviour
         loadingScreen.SetActive(false);
     }
 
-    // Full-screen main menu: title and buttons on the left, emblem on the right. It covers the lobby card until a mode is picked.
+    private Image leftShade, lobbyShade;
+    private GameObject topLogo;
+
+    // One live backdrop under every screen (menu, create/join, lobby): hero render with slow zoom + mouse parallax, grade
+    // shades, light shafts, a rune seal over the landscape and drifting embers.
+    private void BuildAtmosphere(GameObject root)
+    {
+        var hero = UiTheme.Rect(root, "Hero", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+        var heroImg = hero.gameObject.AddComponent<Image>();
+        heroImg.sprite = Resources.Load<Sprite>("UI/NF_BgMenu");
+        heroImg.raycastTarget = false;
+        heroImg.color = heroImg.sprite != null ? new Color(0.92f, 0.95f, 1f) : Color.clear;
+        var fit = hero.gameObject.AddComponent<AspectRatioFitter>();
+        fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+        fit.aspectRatio = 16f / 9f;
+        hero.gameObject.AddComponent<UiDrift>();
+
+        // cool grade over the whole render, then darken the left (text side), the bottom and the corners
+        UiTheme.Shade(root, "Grade", Vector2.zero, Vector2.one, "NF_Vignette", new Color(0.02f, 0.05f, 0.12f, 0.55f));
+        leftShade = UiTheme.Shade(root, "LeftShade", Vector2.zero, new Vector2(0.64f, 1f), "NF_GradH", new Color(0.015f, 0.025f, 0.055f, 0.96f), flipX: true);
+        lobbyShade = UiTheme.Rect(root, "LobbyShade", Vector2.zero, Vector2.one).gameObject.AddComponent<Image>();
+        lobbyShade.color = new Color(0.01f, 0.02f, 0.05f, 0.62f);
+        lobbyShade.raycastTarget = false;
+        UiTheme.Shade(root, "BottomShade", Vector2.zero, new Vector2(1f, 0.35f), "NF_GradV", new Color(0.01f, 0.02f, 0.04f, 0.85f));
+
+        // god rays from the upper right
+        for (int i = 0; i < 3; i++)
+        {
+            var ray = UiTheme.Light(root, "Ray" + i, new Vector2(0.55f + i * 0.12f, 1.02f), new Vector2(0.55f + i * 0.12f, 1.02f),
+                new Color(1f, 0.86f, 0.58f, 0.10f), "NF_Ray");
+            var rt = ray.rectTransform;
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.sizeDelta = new Vector2(300f + i * 80f, 1500f);
+            rt.localRotation = Quaternion.Euler(0f, 0f, 14f + i * 11f);
+            var br = ray.gameObject.AddComponent<UiBreath>();
+            br.alphaMin = 0.25f; br.alphaMax = 1f; br.period = 8f + i * 3.5f; br.phase = i * 0.33f;
+        }
+
+        // arcane seal over the landscape
+        var seal = UiTheme.Light(root, "Seal", new Vector2(0.69f, 0.46f), new Vector2(0.69f, 0.46f), new Color(0.45f, 0.72f, 1f, 0.10f), "NF_RuneRing");
+        seal.rectTransform.sizeDelta = new Vector2(1060f, 1060f);
+        seal.gameObject.AddComponent<UiSpin>().degreesPerSecond = 2.4f;
+        var seal2 = UiTheme.Light(root, "Seal2", new Vector2(0.69f, 0.46f), new Vector2(0.69f, 0.46f), new Color(0.9f, 0.75f, 0.4f, 0.08f), "NF_RuneRing");
+        seal2.rectTransform.sizeDelta = new Vector2(1500f, 1500f);
+        seal2.gameObject.AddComponent<UiSpin>().degreesPerSecond = -1.1f;
+
+        var embers = UiTheme.Rect(root, "Embers", Vector2.zero, Vector2.one);
+        embers.gameObject.AddComponent<UiEmbers>();
+    }
+
+    // Menu and create/join cover the lobby card and show the left shade; the lobby shows the centred shade instead.
+    private void SyncScreens()
+    {
+        bool front = (menuRoot != null && menuRoot.activeSelf) || (connectRoot != null && connectRoot.activeSelf);
+        if (lobbyPanel != null) lobbyPanel.SetActive(!front);
+        if (topLogo != null) topLogo.SetActive(!front);
+        if (backBtn != null) backBtn.gameObject.SetActive(!front);
+        if (leftShade != null) leftShade.enabled = front;
+        if (lobbyShade != null) lobbyShade.enabled = !front;
+    }
+
+    // Left column (emblem, title, glass menu entries) over the live hero backdrop.
     private void BuildMainMenu(GameObject root, Sprite logo, Action openCredits, Action openSettings)
     {
         menuRoot = UiTheme.Rect(root, "MainMenu", Vector2.zero, Vector2.one).gameObject;
-        menuRoot.AddComponent<Image>().color = new Color(0.055f, 0.048f, 0.04f, 1f);
 
-        var glow = UiTheme.Rect(menuRoot, "Glow", new Vector2(0.45f, 0f), Vector2.one).gameObject.AddComponent<Image>();
-        glow.color = new Color(0.16f, 0.12f, 0.07f, 0.55f);
-        glow.raycastTarget = false;
-
-        var emblem = UiTheme.Rect(menuRoot, "Emblem", new Vector2(0.72f, 0.5f), new Vector2(0.72f, 0.5f));
-        emblem.sizeDelta = new Vector2(620f, 620f);
+        var emblem = UiTheme.Rect(menuRoot, "Emblem", Vector2.up, Vector2.up);
+        UiTheme.At(emblem, Vector2.up, Vector2.up, new Vector2(150f, -44f), new Vector2(236f, 236f));
         var emblemImg = emblem.gameObject.AddComponent<Image>();
         emblemImg.sprite = logo;
         emblemImg.preserveAspect = true;
         emblemImg.raycastTarget = false;
+        var halo = UiTheme.Light(menuRoot, "EmblemHalo", Vector2.up, Vector2.up, new Color(0.35f, 0.62f, 1f, 0.28f));
+        UiTheme.At(halo.rectTransform, Vector2.up, Vector2.up, new Vector2(78f, 28f), new Vector2(380f, 380f));
+        halo.transform.SetSiblingIndex(emblem.GetSiblingIndex());
+        halo.gameObject.AddComponent<UiBreath>().period = 6f;
 
-        UiTheme.Text(menuRoot, "Title", new Vector2(0.06f, 0.76f), new Vector2(0.44f, 0.92f), Vector2.zero, Vector2.zero,
-            96f, UiTheme.GoldText, "İKİ MASA", TextAlignmentOptions.MidlineLeft, true);
-        UiTheme.Text(menuRoot, "Tagline", new Vector2(0.06f, 0.70f), new Vector2(0.44f, 0.76f), Vector2.zero, Vector2.zero,
-            UiTheme.SizeTitle, UiTheme.Muted, "Gerçek Zamanlı Strateji", TextAlignmentOptions.MidlineLeft);
-        var rule = UiTheme.Rect(menuRoot, "Rule", new Vector2(0.06f, 0.695f), new Vector2(0.30f, 0.697f)).gameObject.AddComponent<Image>();
-        rule.color = UiTheme.Gold;
-        rule.raycastTarget = false;
+        var title = UiTheme.Text(menuRoot, "Title", Vector2.up, Vector2.up, Vector2.zero, Vector2.zero, 104f, UiTheme.GoldText,
+            "İKİ MASA", TextAlignmentOptions.MidlineLeft, true);
+        UiTheme.At(title.rectTransform, Vector2.up, Vector2.up, new Vector2(144f, -270f), new Vector2(760f, 150f));
+        UiTheme.Spaced(title, 8f);
+        var tagline = UiTheme.Text(menuRoot, "Tagline", Vector2.up, Vector2.up, Vector2.zero, Vector2.zero, UiTheme.SizeBody, UiTheme.Muted,
+            "GERÇEK ZAMANLI STRATEJİ", TextAlignmentOptions.MidlineLeft);
+        UiTheme.At(tagline.rectTransform, Vector2.up, Vector2.up, new Vector2(150f, -414f), new Vector2(640f, 34f));
+        UiTheme.Spaced(tagline, 18f);
+        var rule = UiTheme.Divider(menuRoot, "Rule", Vector2.up, Vector2.up);
+        UiTheme.At(rule.rectTransform, Vector2.up, Vector2.up, new Vector2(140f, -456f), new Vector2(520f, 22f));
 
-        var items = new (string label, Action act)[]
+        var items = new (string label, Action act, bool primary)[]
         {
-            ("OYNA  (Yapay Zekâya Karşı — Yakında)", null),
-            ("OYUN KUR", () => ShowConnect(true)),
-            ("OYUNA KATIL", () => ShowConnect(false)),
-            ("AYARLAR", openSettings),
-            ("EMEĞİ GEÇENLER", openCredits),
-            ("ÇIKIŞ", QuitGame),
+            ("OYUN KUR", () => ShowConnect(true), true),
+            ("OYUNA KATIL", () => ShowConnect(false), false),
+            ("YAPAY ZEKÂYA KARŞI  ·  YAKINDA", null, false),
+            ("AYARLAR", openSettings, false),
+            ("EMEĞİ GEÇENLER", openCredits, false),
+            ("ÇIKIŞ", QuitGame, false),
         };
         for (int i = 0; i < items.Length; i++)
         {
-            float yMax = 0.64f - i * 0.092f;
             var act = items[i].act;
-            var b = UiTheme.Button(menuRoot, "Menu_" + i, new Vector2(0.06f, yMax - 0.075f), new Vector2(0.34f, yMax),
-                items[i].label, UiTheme.ButtonWood, act == null ? null : new UnityEngine.Events.UnityAction(act), 26f);
+            var b = UiTheme.MenuItem(menuRoot, "Menu_" + i, Vector2.up, Vector2.up, items[i].label,
+                act == null ? null : new UnityEngine.Events.UnityAction(act), items[i].primary, act == null ? 20f : 26f,
+                act == null ? UiTheme.Muted * 0.8f : (Color?)null);
+            UiTheme.At((RectTransform)b.transform, Vector2.up, Vector2.up, new Vector2(140f, -496f - i * 76f), new Vector2(560f, 64f));
             b.interactable = act != null;
-            if (act == null) b.GetComponentInChildren<TextMeshProUGUI>().color = UiTheme.Muted;
+            var entrance = b.gameObject.AddComponent<UiEntrance>();
+            entrance.delay = 0.15f + i * 0.07f;
         }
 
-        UiTheme.Text(menuRoot, "Version", new Vector2(0.06f, 0.02f), new Vector2(0.44f, 0.06f), Vector2.zero, Vector2.zero,
-            UiTheme.SizeSmall, UiTheme.Muted, "v" + Application.version, TextAlignmentOptions.MidlineLeft);
+        var ver = UiTheme.Text(menuRoot, "Version", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, UiTheme.SizeSmall,
+            UiTheme.Muted * 0.85f, "NumerForge  ·  v" + Application.version, TextAlignmentOptions.MidlineLeft);
+        UiTheme.At(ver.rectTransform, Vector2.zero, Vector2.zero, new Vector2(144f, 36f), new Vector2(520f, 30f));
     }
 
     private void ShowMenu(bool show)
@@ -377,6 +456,7 @@ public class LobbyNetworkUI : MonoBehaviour
         if (menuRoot != null) menuRoot.SetActive(show);
         if (show && connectRoot != null) connectRoot.SetActive(false);
         if (backBtn != null) backBtn.gameObject.SetActive(!show && !(connectRoot != null && connectRoot.activeSelf));
+        SyncScreens();
     }
 
     private static void QuitGame()
@@ -418,7 +498,7 @@ public class LobbyNetworkUI : MonoBehaviour
         // Header Title reflects process identity
         if (titleText != null)
         {
-            titleText.text = isHost ? "⚔️ İKİ MASA — HOST (Player 1 - Mavi) ⚔️" : "⚔️ İKİ MASA — İSTEMCİ (Player 2 - Kırmızı) ⚔️";
+            titleText.text = isHost ? "İKİ MASA — HOST · MAVİ" : "İKİ MASA — İSTEMCİ · KIRMIZI";
         }
 
         // Dynamic Map Preset Buttons & Telemetry
@@ -432,28 +512,28 @@ public class LobbyNetworkUI : MonoBehaviour
 
             // Small Preset
             bool isSmall = SelectedPresetId == MapPresetId.Small_1v1;
-            mapSmallBtn.image.color = isSmall ? new Color(0.18f, 0.55f, 0.32f, 1f) : new Color(0.12f, 0.15f, 0.20f, 0.95f);
+            mapSmallBtn.image.color = isSmall ? new Color(0.18f, 0.55f, 0.32f, 1f) : new Color(0.20f, 0.24f, 0.34f);
             if (mapSmallBtnText != null)
             {
-                mapSmallBtnText.text = isSmall ? "✔ KÜÇÜK (112×112)" : "🟢 KÜÇÜK (112×112)";
+                mapSmallBtnText.text = "KÜÇÜK 112×112";
                 mapSmallBtnText.color = isSmall ? Color.white : new Color(0.7f, 0.75f, 0.8f);
             }
 
             // Medium Preset
             bool isMed = SelectedPresetId == MapPresetId.Medium_2v2;
-            mapMediumBtn.image.color = isMed ? new Color(0.65f, 0.50f, 0.15f, 1f) : new Color(0.12f, 0.15f, 0.20f, 0.95f);
+            mapMediumBtn.image.color = isMed ? new Color(0.65f, 0.50f, 0.15f, 1f) : new Color(0.20f, 0.24f, 0.34f);
             if (mapMediumBtnText != null)
             {
-                mapMediumBtnText.text = isMed ? "✔ ORTA (176×176)" : "🟡 ORTA (176×176)";
+                mapMediumBtnText.text = "ORTA 176×176";
                 mapMediumBtnText.color = isMed ? Color.white : new Color(0.7f, 0.75f, 0.8f);
             }
 
             // Large Preset
             bool isLarge = SelectedPresetId == MapPresetId.Large_4v4;
-            mapLargeBtn.image.color = isLarge ? new Color(0.45f, 0.20f, 0.65f, 1f) : new Color(0.12f, 0.15f, 0.20f, 0.95f);
+            mapLargeBtn.image.color = isLarge ? new Color(0.45f, 0.20f, 0.65f, 1f) : new Color(0.20f, 0.24f, 0.34f);
             if (mapLargeBtnText != null)
             {
-                mapLargeBtnText.text = isLarge ? "✔ BÜYÜK (256×256)" : "🟣 BÜYÜK (256×256)";
+                mapLargeBtnText.text = "BÜYÜK 256×256";
                 mapLargeBtnText.color = isLarge ? Color.white : new Color(0.7f, 0.75f, 0.8f);
             }
 
@@ -641,48 +721,62 @@ public class LobbyNetworkUI : MonoBehaviour
 
     private static bool CodeValid(string code) => code.Length >= 3 && code.Length <= 24 && System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-Z0-9_-]+$");
 
+    // Create/join screen: the same live backdrop with one glass card on the left holding the form.
     private void BuildConnectScreen(GameObject root, Sprite logo)
     {
         connectRoot = UiTheme.Rect(root, "ConnectScreen", Vector2.zero, Vector2.one).gameObject;
-        connectRoot.AddComponent<Image>().color = new Color(0.055f, 0.048f, 0.04f, 1f);
-        var glow = UiTheme.Rect(connectRoot, "Glow", new Vector2(0.45f, 0f), Vector2.one).gameObject.AddComponent<Image>();
-        glow.color = new Color(0.16f, 0.12f, 0.07f, 0.55f);
-        glow.raycastTarget = false;
-        var emblem = UiTheme.Rect(connectRoot, "Emblem", new Vector2(0.78f, 0.5f), new Vector2(0.78f, 0.5f));
-        emblem.sizeDelta = new Vector2(480f, 480f);
+
+        var card = UiTheme.Panel(connectRoot, "Card", Vector2.up, Vector2.up).rectTransform;
+        UiTheme.At(card, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(120f, 0f), new Vector2(760f, 820f));
+        card.gameObject.AddComponent<UiEntrance>().from = new Vector2(-50f, 0f);
+        var cg = card.gameObject;
+
+        var emblem = UiTheme.Rect(cg, "Emblem", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+        UiTheme.At(emblem, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(150f, 150f));
         var emblemImg = emblem.gameObject.AddComponent<Image>();
         emblemImg.sprite = logo;
         emblemImg.preserveAspect = true;
         emblemImg.raycastTarget = false;
 
-        connectTitle = UiTheme.Text(connectRoot, "Title", new Vector2(0.06f, 0.78f), new Vector2(0.55f, 0.92f), Vector2.zero, Vector2.zero,
-            64f, UiTheme.GoldText, "", TextAlignmentOptions.MidlineLeft, true);
-        connectHint = UiTheme.Text(connectRoot, "Hint", new Vector2(0.06f, 0.66f), new Vector2(0.55f, 0.78f), Vector2.zero, Vector2.zero,
-            UiTheme.SizeBody, UiTheme.Muted, "", TextAlignmentOptions.TopLeft);
+        connectTitle = UiTheme.Text(cg, "Title", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(40f, -236f), new Vector2(-40f, -150f),
+            64f, UiTheme.GoldText, "", TextAlignmentOptions.Center, true);
+        UiTheme.Spaced(connectTitle, 8f);
+        var cardRule = UiTheme.Divider(cg, "Rule", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+        UiTheme.At(cardRule.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -250f), new Vector2(520f, 22f));
+
+        connectHint = UiTheme.Text(cg, "Hint", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(60f, -380f), new Vector2(-60f, -280f),
+            UiTheme.SizeBody, UiTheme.Muted, "", TextAlignmentOptions.Top);
         connectHint.textWrappingMode = TextWrappingModes.Normal;
         connectHint.enableAutoSizing = false;
 
-        UiTheme.Text(connectRoot, "CodeLabel", new Vector2(0.06f, 0.58f), new Vector2(0.30f, 0.64f), Vector2.zero, Vector2.zero,
-            UiTheme.SizeBody, UiTheme.Ivory, "ODA KODU", TextAlignmentOptions.MidlineLeft);
-        connectCodeInput = UiTheme.Input(connectRoot, "CodeInput", new Vector2(0.06f, 0.49f), new Vector2(0.30f, 0.575f), "örn. K7M2Q", 32f);
+        var codeLabel = UiTheme.Text(cg, "CodeLabel", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(70f, -430f), new Vector2(-70f, -396f),
+            UiTheme.SizeBody, UiTheme.GoldText, "ODA KODU", TextAlignmentOptions.MidlineLeft);
+        UiTheme.Spaced(codeLabel, 10f);
+        connectCodeInput = UiTheme.Input(cg, "CodeInput", new Vector2(0f, 1f), new Vector2(1f, 1f), "örn. K7M2Q", 34f);
+        var inRt = (RectTransform)connectCodeInput.transform;
+        inRt.offsetMin = new Vector2(70f, -520f); inRt.offsetMax = new Vector2(-250f, -440f);
         connectCodeInput.characterLimit = 24;
         connectCodeInput.onValidateInput = (_, __, ch) => char.IsLetterOrDigit(ch) || ch == '-' || ch == '_' ? char.ToUpperInvariant(ch) : '\0';
         connectCodeInput.onSubmit.AddListener(_ => OnConnectGo());
-        newCodeBtn = UiTheme.Button(connectRoot, "NewCodeBtn", new Vector2(0.31f, 0.49f), new Vector2(0.43f, 0.575f), "Yeni Kod", UiTheme.ButtonWood,
-            () => connectCodeInput.text = RandomCode(), UiTheme.SizeSmall);
+        newCodeBtn = UiTheme.Button(cg, "NewCodeBtn", new Vector2(1f, 1f), new Vector2(1f, 1f), "Yeni Kod", UiTheme.ButtonWood,
+            () => connectCodeInput.text = RandomCode(), UiTheme.SizeBody);
+        UiTheme.At((RectTransform)newCodeBtn.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-70f, -440f), new Vector2(160f, 80f));
 
-        connectGoBtn = UiTheme.Button(connectRoot, "GoBtn", new Vector2(0.06f, 0.37f), new Vector2(0.30f, 0.46f), "", UiTheme.Approve, OnConnectGo, 26f);
+        connectGoBtn = UiTheme.Button(cg, "GoBtn", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), "", UiTheme.ButtonBronze, OnConnectGo, 30f);
+        UiTheme.At((RectTransform)connectGoBtn.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -560f), new Vector2(620f, 92f));
         connectGoLabel = connectGoBtn.GetComponentInChildren<TextMeshProUGUI>();
+        UiTheme.Spaced(connectGoLabel, 8f);
 
-        connectStatus = UiTheme.Text(connectRoot, "Status", new Vector2(0.06f, 0.25f), new Vector2(0.55f, 0.36f), Vector2.zero, Vector2.zero,
-            UiTheme.SizeBody, UiTheme.Muted, "", TextAlignmentOptions.TopLeft);
+        connectStatus = UiTheme.Text(cg, "Status", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(70f, -730f), new Vector2(-70f, -680f),
+            UiTheme.SizeBody, UiTheme.Muted, "", TextAlignmentOptions.Top);
         connectStatus.textWrappingMode = TextWrappingModes.Normal;
         connectStatus.enableAutoSizing = false;
 
-        connectPing = UiTheme.Text(connectRoot, "Ping", new Vector2(0.06f, 0.16f), new Vector2(0.55f, 0.22f), Vector2.zero, Vector2.zero,
-            UiTheme.SizeSmall, UiTheme.Muted, "", TextAlignmentOptions.MidlineLeft);
+        connectPing = UiTheme.Text(cg, "Ping", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(70f, 90f), new Vector2(-70f, 126f),
+            UiTheme.SizeSmall, UiTheme.Muted, "", TextAlignmentOptions.Center);
 
-        UiTheme.Button(connectRoot, "BackBtn", new Vector2(0.06f, 0.05f), new Vector2(0.20f, 0.12f), "‹ Geri", UiTheme.ButtonWood, OnConnectBack, UiTheme.SizeBody);
+        var back = UiTheme.Button(cg, "BackBtn", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), "‹  GERİ", UiTheme.ButtonWood, OnConnectBack, UiTheme.SizeBody);
+        UiTheme.At((RectTransform)back.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(240f, 56f));
         connectRoot.SetActive(false);
     }
 
@@ -692,6 +786,7 @@ public class LobbyNetworkUI : MonoBehaviour
         menuDone = true;
         if (menuRoot != null) menuRoot.SetActive(false);
         connectRoot.SetActive(true);
+        SyncScreens();
         if (backBtn != null) backBtn.gameObject.SetActive(false);
         connectTitle.text = asHost ? "ODA KUR" : "ODAYA KATIL";
         connectHint.text = asHost
@@ -818,6 +913,15 @@ public class LobbyNetworkUI : MonoBehaviour
     }
 
     // ── UI Factory Helpers ────────────────────────────────────────────────
+
+    private static void TeamBar(GameObject parent, string name, Vector2 pos, Color color)
+    {
+        var c = new Vector2(0.5f, 0.5f);
+        var img = UiTheme.Rect(parent, name, c, c).gameObject.AddComponent<Image>();
+        img.color = color;
+        img.raycastTarget = false;
+        UiTheme.At(img.rectTransform, c, c, pos, new Vector2(6f, 44f));
+    }
 
     private static GameObject CardAt(GameObject parent, string name, Vector2 pos, Vector2 size, Color fill, bool card)
     {
