@@ -99,6 +99,7 @@ public static class VisibilityService
                 valueRevealed = u.isValueRevealed,          // revealed via MEASURE or combat (Section 26)
                 value         = u.isValueRevealed ? u.unitValue : 0, // not exposed unless valueRevealed
                 zone          = GetZoneName(u.transform.position),
+                gridPosition  = WorldToGrid(u.transform.position),
                 worldPosition = u.transform.position
             });
         }

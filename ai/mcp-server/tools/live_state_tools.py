@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 # ── Bridge Configuration (Section 41, 46) ──────────────────────────────────
 BRIDGE_BASE_URL = os.getenv("UNITY_BRIDGE_URL", "http://127.0.0.1:8765")
-BRIDGE_TIMEOUT = float(os.getenv("UNITY_BRIDGE_TIMEOUT", "0.5"))
+BRIDGE_TIMEOUT = float(os.getenv("UNITY_BRIDGE_TIMEOUT", "2.0"))
 
 
 def local_session_id() -> str:
@@ -54,6 +54,12 @@ ALLOWED_UNIT_TYPES = {"Worker", "Spearman", "Archer", "Cavalry", "Siege", "Numer
 # ── Player & Bridge Helper (Section 67-70) ────────────────────────────────
 
 BRIDGE_UNAVAILABLE = "Live game data is temporarily unavailable"
+BRIDGE_SESSION_MISMATCH = "Live game data refused: this AI session is not the local player in Unity"
+
+
+class BridgeSessionMismatch(Exception):
+    pass
+
 
 def resolve_player(session_id) -> str:
     """
@@ -69,7 +75,8 @@ def resolve_player(session_id) -> str:
 def _fetch_from_bridge(endpoint: str, timeout: float = BRIDGE_TIMEOUT) -> Optional[Any]:
     """
     Fetches JSON data from Unity Live State Bridge HTTP server.
-    Returns parsed dict/list on success, or None on failure; callers report BRIDGE_UNAVAILABLE and never invent state.
+    Returns parsed dict/list on success, or None when Unity is unreachable; callers report BRIDGE_UNAVAILABLE and
+    never invent state. A 403 (session is not Unity's local team) raises BridgeSessionMismatch instead.
     """
     url = f"{BRIDGE_BASE_URL.rstrip('/')}/{endpoint.lstrip('/')}"
     try:
@@ -78,8 +85,11 @@ def _fetch_from_bridge(endpoint: str, timeout: float = BRIDGE_TIMEOUT) -> Option
             if response.status == 200:
                 raw = response.read().decode("utf-8")
                 return json.loads(raw)
+    except urllib.error.HTTPError as e:
+        if e.code == 403:
+            raise BridgeSessionMismatch(BRIDGE_SESSION_MISMATCH)
+        return None
     except Exception:
-        # Unity bridge offline, timed out, or refused the identity
         return None
     return None
 
@@ -164,6 +174,7 @@ def get_visible_enemies(session_id: str) -> list:
                     "unit_type": enemy.get("unit_type", "unknown"),
                     "zone": enemy.get("zone", ""),
                     "position": [round(float(enemy.get("pos_x", 0)), 1), round(float(enemy.get("pos_z", 0)), 1)],
+                    "tile": {"x": enemy["grid_x"], "y": enemy["grid_y"]} if "grid_x" in enemy else None,
                     "health": enemy.get("hp", 0),
                     "max_health": enemy.get("max_hp", 0),
                     "value": enemy.get("value", 0) if revealed else None,
@@ -176,7 +187,7 @@ def get_visible_enemies(session_id: str) -> list:
         return [{"error": BRIDGE_UNAVAILABLE}]
     except Exception as e:
         _log(session_id, "get_visible_enemies", time.time() - start, "ERROR", 0)
-        return []
+        return [{"error": str(e)}]
 
 
 # ── Tool 4: get_technology_status ─────────────────────────────────────────
@@ -271,7 +282,7 @@ def estimate_plan_cost(session_id: str, actions: list) -> dict:
     """
     Estimates cost of a proposed action list from the authoritative balance tables.
     Section 64.3: costs are NEVER derived from LLM output.
-    affordable is computed from actual PlayerEconomy — never hardcoded.
+    affordable is computed from actual PlayerEconomy — never hardcoded; without live data it is None, not False.
     """
     start = time.time()
     try:
@@ -324,6 +335,20 @@ def estimate_plan_cost(session_id: str, actions: list) -> dict:
 
         # Dynamic affordability check against live PlayerEconomy (Rule 21)
         econ = get_player_resources(session_id)
+        if "error" in econ:
+            result = {
+                "total_cost":      total,
+                "essence_cost":    total_essence,
+                "pop_impact":      total_pop,
+                "affordable":      None,
+                "live_data":       False,
+                "live_data_error": econ["error"],
+                "shortages":       [],
+                "errors":          errors,
+            }
+            _log(session_id, "estimate_plan_cost", time.time() - start, "NO_LIVE_DATA", len(actions))
+            return result
+
         _available = {
             "food": econ.get("food", 0),
             "wood": econ.get("wood", 0),
@@ -364,6 +389,7 @@ def estimate_plan_cost(session_id: str, actions: list) -> dict:
             "essence_cost":   total_essence,
             "pop_impact":     total_pop,
             "affordable":     affordable,
+            "live_data":      True,
             "shortages":      shortages,
             "errors":         errors,
         }
@@ -440,4 +466,4 @@ def get_recent_events(session_id: str) -> list:
         return [{"error": BRIDGE_UNAVAILABLE}]
     except Exception as e:
         _log(session_id, "get_recent_events", time.time() - start, "ERROR", 0)
-        return []
+        return [{"error": str(e)}]

@@ -65,7 +65,7 @@ def load_knowledge_records() -> list[dict]:
                 "id":          f"{md_file.stem}_section_{i}",
                 "source_file": md_file.name,
                 "type":        "rule",
-                "text":        section[:2000],
+                "text":        section,
                 "metadata":    {"section_index": i},
             })
 

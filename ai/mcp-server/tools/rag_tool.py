@@ -71,7 +71,7 @@ def search_game_knowledge(query: str, top_k: int = 3) -> list:
             results.append({
                 "source_id": raw["ids"][0][i],
                 "score":     score,
-                "text":      doc[:500],
+                "text":      doc,
             })
 
         _log("search_game_knowledge", time.time() - start, "OK", len(results))
@@ -90,7 +90,7 @@ def _naive_keyword_search(query: str, top_k: int) -> list:
     Fallback keyword search used when ChromaDB index is not yet built.
     Run build_index.py to create the ChromaDB index.
     """
-    knowledge_dir = Path(__file__).parent.parent.parent / "rag" / "knowledge"
+    knowledge_dir = Path(__file__).resolve().parent.parent.parent / "rag" / "knowledge"
     results = []
     query_lower = query.lower()
 
@@ -107,7 +107,7 @@ def _naive_keyword_search(query: str, top_k: int) -> list:
                     results.append({
                         "source_id": record.get("id", json_file.stem),
                         "score":     round(score, 3),
-                        "text":      json.dumps(record, ensure_ascii=False)[:500],
+                        "text":      json.dumps(record, ensure_ascii=False),
                     })
         except Exception:
             continue
@@ -123,7 +123,7 @@ def _naive_keyword_search(query: str, top_k: int) -> list:
                     results.append({
                         "source_id": f"{md_file.stem}_p{i}",
                         "score":     round(score, 3),
-                        "text":      para[:500],
+                        "text":      para,
                     })
         except Exception:
             continue

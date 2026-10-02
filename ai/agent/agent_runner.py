@@ -69,7 +69,7 @@ SYSTEM_PROMPT = """You are the AI Strategic Commander for NumerForge, an Agentic
 8. For knowledge-only questions (e.g. 'What does DERIVATIVE do?', 'What counters Cavalry?'), call ONLY `search_game_knowledge` without calling live game state tools.
 9. For strategic, tactical, economic or defense inquiries (e.g., 'How should I defend North Gate?', 'Should I protect my workers or army?'), query the relevant tools (e.g., `get_player_resources`, `get_army_status`, `get_visible_enemies`, `get_weather_forecast`, `get_technology_status`) to assess the current game state before advising.
 10. Stop after reaching the maximum tool call limit.
-11. If a live-state tool returns an error, say exactly "Live game data is temporarily unavailable", give only knowledge-based advice, and produce no ActionPlan. Never substitute guessed resources, units or tiles.
+11. If a live-state tool returns an error, state that error to the player, give only knowledge-based advice, and produce no ActionPlan. Never substitute guessed resources, units or tiles.
 12. When the user asks what is happening or what to do next, also read `get_recent_events`: it lists the proactive alerts the player already saw (under attack, enemy near base, population cap, Obelisk target, weather shift). Mention the relevant ones.
 
 ## ActionPlan Format and Generation

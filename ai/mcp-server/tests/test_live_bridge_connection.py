@@ -26,6 +26,7 @@ from tools.live_state_tools import (
     get_build_sites,
     resolve_player,
     BRIDGE_UNAVAILABLE,
+    BRIDGE_SESSION_MISMATCH,
 )
 
 
@@ -40,7 +41,8 @@ def test_session_resolution():
         except ValueError:
             pass
     # A rejected session gets no data at all, not Player1's view.
-    assert "error" in get_player_resources("client") and get_visible_enemies("client") == []
+    assert "error" in get_player_resources("client") and get_visible_enemies("client") == [{"error": "unauthorized session"}]
+    assert get_recent_events("client") == [{"error": "unauthorized session"}]
     assert "error" in estimate_plan_cost("client", [])
 
 
@@ -52,9 +54,11 @@ def test_offline_fallback():
     for result in (get_visible_enemies("player1"), get_recent_events("player1")):
         assert result == [{"error": BRIDGE_UNAVAILABLE}], result
 
-    # Pure data tool: still works offline.
+    # Costs come from balance data; affordability is unknown, never "you have 0".
     cost = estimate_plan_cost("player1", [{"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 2}])
-    assert cost["total_cost"]["food"] == 120 and cost["total_cost"]["gold"] == 40 and "affordable" in cost
+    assert cost["total_cost"]["food"] == 120 and cost["total_cost"]["gold"] == 40
+    assert cost["affordable"] is None and cost["live_data"] is False and cost["shortages"] == []
+    assert cost["live_data_error"] == BRIDGE_UNAVAILABLE
 
 
 FIXTURE = os.path.join(os.path.dirname(__file__), "fixtures", "bridge_dto.json")
@@ -73,6 +77,10 @@ def test_mock_unity_server_integration():
             endpoint = url.path.strip("/")
             player_id = parse_qs(url.query).get("player_id", ["Player1"])[0]
             requested.append((endpoint, player_id))
+            if endpoint == "resources" and player_id == "Player2":  # real bridge serves its local team only
+                self.send_response(403)
+                self.end_headers()
+                return
             payload = dto.get(f"{endpoint}_{player_id}", dto.get(endpoint, {"status": "ok"}))
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -107,6 +115,7 @@ def test_mock_unity_server_integration():
         assert [e["unit_id"] for e in enemies] == ["P2_Archer_4", "P2_Worker_2"]
         assert enemies[0]["position"] == [4.3, -3.7] and enemies[0]["health"] == 30 and enemies[0]["value"] == 7
         assert enemies[1]["value"] is None and enemies[1]["value_revealed"] is False
+        assert enemies[0]["tile"] == {"x": 60, "y": 52}
 
         tech = get_technology_status("Player1")
         assert tech["source"] == "live_unity_bridge" and tech["current_age"] == 2
@@ -131,7 +140,10 @@ def test_mock_unity_server_integration():
             {"action_type": "BUILD", "building_type": "Barracks"},
         ]
         cost = estimate_plan_cost("Player1", actions)
-        assert cost["affordable"] is True and cost["shortages"] == []
+        assert cost["affordable"] is True and cost["live_data"] is True and cost["shortages"] == []
+
+        assert get_player_resources("Player2") == {"error": BRIDGE_SESSION_MISMATCH}
+        assert estimate_plan_cost("Player2", actions)["live_data_error"] == BRIDGE_SESSION_MISMATCH
 
         assert ("weather", "Player2") in requested
         assert all(pid in ("Player1", "Player2") for _, pid in requested)

@@ -197,7 +197,7 @@ Output schema:
 ## `get_visible_enemies`
 
 Get currently visible enemy units (fog-filtered by VisibilityService). Hidden enemies are never returned.
-value is set only if revealed via MEASURE or combat.
+tile is the enemy's grid tile (usable as MOVE_GROUP target_tile); value is set only if revealed via MEASURE or combat.
 
 Input schema:
 
@@ -214,6 +214,24 @@ Output schema:
 ```json
 {
   "$defs": {
+    "Tile": {
+      "properties": {
+        "x": {
+          "title": "X",
+          "type": "integer"
+        },
+        "y": {
+          "title": "Y",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "Tile",
+      "type": "object"
+    },
     "VisibleEnemy": {
       "properties": {
         "unit_id": {
@@ -234,6 +252,16 @@ Output schema:
           },
           "title": "Position",
           "type": "array"
+        },
+        "tile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tile"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "health": {
           "title": "Health",
@@ -264,6 +292,7 @@ Output schema:
         "unit_type",
         "zone",
         "position",
+        "tile",
         "health",
         "max_health",
         "value",
@@ -383,6 +412,10 @@ Output schema:
       "title": "Next Weather",
       "type": "string"
     },
+    "after_next_weather": {
+      "title": "After Next Weather",
+      "type": "string"
+    },
     "forecast_available": {
       "title": "Forecast Available",
       "type": "boolean"
@@ -397,6 +430,7 @@ Output schema:
     "current_weather",
     "remaining_seconds",
     "next_weather",
+    "after_next_weather",
     "forecast_available",
     "source"
   ],
@@ -408,6 +442,7 @@ Output schema:
 ## `estimate_plan_cost`
 
 Estimate total resource cost and population impact of a proposed action list from the balance data.
+affordable is null when live resources are unavailable (live_data false): affordability is then unknown.
 Does NOT execute anything.
 
 Input schema:
@@ -568,8 +603,31 @@ Output schema:
       "type": "integer"
     },
     "affordable": {
-      "title": "Affordable",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Affordable"
+    },
+    "live_data": {
+      "title": "Live Data",
       "type": "boolean"
+    },
+    "live_data_error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Live Data Error"
     },
     "shortages": {
       "items": {
@@ -591,6 +649,7 @@ Output schema:
     "essence_cost",
     "pop_impact",
     "affordable",
+    "live_data",
     "shortages",
     "errors"
   ],
@@ -601,7 +660,7 @@ Output schema:
 
 ## `get_recent_events`
 
-Get recent visible gameplay events (fog-filtered).
+Get recent proactive alerts for this player (under attack, enemy near base, population cap near, Obelisk target, weather shift); fog-filtered.
 
 Input schema:
 

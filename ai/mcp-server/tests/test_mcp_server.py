@@ -41,6 +41,7 @@ async def _round_trip():
                                  {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 2}]},
                                  meta={"session_id": "Player1"})
         assert not cost.isError and cost.structuredContent["pop_impact"] >= 2
+        assert cost.structuredContent["affordable"] is None and cost.structuredContent["live_data"] is False
 
 
 def test_mcp_server_stdio():
