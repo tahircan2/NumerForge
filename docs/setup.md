@@ -22,11 +22,13 @@ copy .env.example .env
 
 Every command below runs inside this venv.
 
-## RAG index
+## Game knowledge (RAG)
+
+Nothing to build: `search_game_knowledge` reads `ai/rag/knowledge/` directly (name/alias match + BM25, Turkish and
+English). After a knowledge change, refresh the manifest:
 
 ```powershell
-python ai/rag/build_index.py
-# Writes the ChromaDB index to ai/rag/index/ from ai/rag/knowledge/. Rebuild after any knowledge change.
+python ai/rag/knowledge_base.py --manifest
 ```
 
 ## Unity project

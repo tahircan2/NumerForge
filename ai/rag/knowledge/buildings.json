@@ -4,6 +4,7 @@
     "type": "building",
     "version": 1,
     "name": "TownCenter",
+    "aliases": ["Town Center", "Kent Merkezi", "Şehir Merkezi", "Ana Bina", "TC"],
     "cost": {
       "food": 0,
       "wood": 0,
@@ -32,6 +33,7 @@
     "type": "building",
     "version": 1,
     "name": "Barracks",
+    "aliases": ["Kışla"],
     "cost": {
       "food": 0,
       "wood": 150,
@@ -56,6 +58,7 @@
     "type": "building",
     "version": 1,
     "name": "ArcheryRange",
+    "aliases": ["Archery Range", "Okçuluk Alanı", "Okçu Alanı", "Atış Alanı"],
     "cost": {
       "food": 0,
       "wood": 150,
@@ -80,6 +83,7 @@
     "type": "building",
     "version": 1,
     "name": "Observatory",
+    "aliases": ["Gözlemevi", "Rasathane"],
     "cost": {
       "food": 0,
       "wood": 120,
@@ -109,6 +113,7 @@
     "type": "building",
     "version": 1,
     "name": "Academy",
+    "aliases": ["Akademi"],
     "cost": {
       "food": 0,
       "wood": 150,
@@ -135,6 +140,7 @@
     "type": "building",
     "version": 1,
     "name": "Stable",
+    "aliases": ["Ahır"],
     "cost": {
       "food": 0,
       "wood": 180,
@@ -159,6 +165,7 @@
     "type": "building",
     "version": 1,
     "name": "SiegeWorkshop",
+    "aliases": ["Siege Workshop", "Kuşatma Atölyesi", "Atölye", "Workshop"],
     "cost": {
       "food": 0,
       "wood": 220,
@@ -183,6 +190,7 @@
     "type": "building",
     "version": 1,
     "name": "House",
+    "aliases": ["Ev", "Houses"],
     "cost": {
       "food": 0,
       "wood": 80,
@@ -209,6 +217,7 @@
     "type": "building",
     "version": 1,
     "name": "GatheringCamp",
+    "aliases": ["Gathering Camp", "Toplama Kampı", "Kamp", "Camp"],
     "cost": {
       "food": 0,
       "wood": 100,
