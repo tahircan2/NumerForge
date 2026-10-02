@@ -41,12 +41,7 @@ public static class HovlVfxBuilder
     // sparks, dust, pings and gathering. `scale` is applied directly (Hovl authored sizes: circle 3 m, healing circle 8 m).
     private static void BuildNf04()
     {
-        var azure = new Color(0.25f, 0.65f, 1f);
-        var crimson = new Color(1f, 0.2f, 0.2f);
-        Make("Select_Friendly", azure, 1f, 1f, true, "Magic circles/Magic circle");
-        Make("Select_Enemy", crimson, 1f, 1f, true, "Magic circles/Magic circle");
-        Make("Select_Resource", Gold, 1f, 1f, true, "Magic circles/Healing circle");
-        Make("Select_Pop", null, 1f, 1f, false, "Sparks/Sparks explode white");
+        BuildSelection();
         Make("Building_Complete", null, 1.6f, 1f, false, "Hits and explosions/Holy hit", "Sparks/Sparks explode yellow");
         Make("Hit_Flash", null, 0.6f, 1f, false, "Hits and explosions/Stones hit");
         Make("Block_Spark", null, 0.6f, 1f, false, "Sparks/Sparks explode white");
@@ -63,6 +58,16 @@ public static class HovlVfxBuilder
         Make("Ping_Attack", Red, 0.5f, 1f, false, "Magic circles/Magic circle");
         Make("Ping_Gather", Gold, 0.5f, 1f, false, "Magic circles/Magic circle");
         Make("Ping_Obelisk", Cyan, 0.7f, 1f, false, "Magic circles/Magic circle 2");
+    }
+
+    [MenuItem("Tools/CSE377/Art/Rebuild Selection VFX")]
+    public static void BuildSelection()
+    {
+        Make("Select_Friendly", new Color(0.25f, 0.65f, 1f), 1f, 1f, true, "Magic circles/Magic circle");
+        Make("Select_Enemy", new Color(1f, 0.2f, 0.2f), 1f, 1f, true, "Magic circles/Magic circle");
+        Make("Select_Resource", Gold, 1f, 1f, true, "Magic circles/Healing circle");
+        Make("Select_Pop", null, 1f, 1f, false, "Sparks/Sparks explode white");
+        AssetDatabase.SaveAssets();
     }
 
     // Ground selection circle (SelectionVisualizer tints a copy per team colour).
@@ -100,6 +105,11 @@ public static class HovlVfxBuilder
             m.playOnAwake = false;
             if (!persistent) { m.duration = Mathf.Min(m.duration, MaxEmitSeconds); m.loop = false; }
             m.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            if (name.StartsWith("Select_") && ps.GetComponent<ParticleSystemRenderer>().renderMode == ParticleSystemRenderMode.Stretch)
+            {   // Hovl sparks fly 5-7 m/s and the effect scales with the unit/building: slow, short puffs that stay by the circle
+                m.startSpeedMultiplier *= 0.12f;
+                m.startLifetimeMultiplier *= 0.6f;
+            }
             var lights = ps.lights; lights.enabled = false;
             if (tint.HasValue && m.startColor.mode == ParticleSystemGradientMode.Color)
             {
