@@ -578,7 +578,10 @@ public class AiCommanderPanel : MonoBehaviour
     public void OnAskWhyClicked()
     {
         if (_pendingPlan == null) return;
-        Debug.Log($"[AiCommander] ASK WHY — Plan reasoning: {_pendingPlan.summary} (Confidence: {_pendingPlan.confidence:F2})");
+        var reasons = new System.Text.StringBuilder($"Why (confidence {_pendingPlan.confidence:F2}):");
+        foreach (var a in _pendingPlan.actions)
+            if (!string.IsNullOrEmpty(a.reason)) reasons.Append($"\n• {a.actionType}: {a.reason}");
+        SetText(evidenceText, reasons.ToString());
     }
 
     // GameActionValidator checks target_tile as a grid tile, so execution must use that same tile's world centre.

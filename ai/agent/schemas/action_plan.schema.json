@@ -61,11 +61,6 @@
             "maximum": 20,
             "description": "Unit count for TRAIN_UNIT."
           },
-          "building_id": {
-            "type": "string",
-            "maxLength": 64,
-            "description": "Optional production building override for TRAIN_UNIT (Section 59). If omitted, Unity auto-selects shortest queue."
-          },
           "unit_ids": {
             "type": "array",
             "items": { "type": "string", "maxLength": 64 },
