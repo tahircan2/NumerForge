@@ -243,12 +243,12 @@ public class LobbyNetworkUI : MonoBehaviour
         var slotRule = UiTheme.Divider(slotsCard, "SlotRule", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
         UiTheme.At(slotRule.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(460, 20));
 
-        TeamBar(slotsCard, "P1Bar", new Vector2(-232, 52), new Color(0.35f, 0.65f, 1f));
-        TeamBar(slotsCard, "P2Bar", new Vector2(-232, -52), new Color(1f, 0.38f, 0.38f));
-        p1SlotText = CreateText(slotsCard, "P1Slot", new Vector2(-70, 52), new Vector2(340, 40), 15, FontStyle.Bold, new Color(0.45f, 0.72f, 1f), "Player 1 (Mavi - Host): BAĞLI", TextAnchor.MiddleLeft);
-        p1ReadyBadge = CreateText(slotsCard, "P1Badge", new Vector2(180, 52), new Vector2(140, 40), 14, FontStyle.Bold, Color.yellow, "BEKLİYOR", TextAnchor.MiddleCenter);
-        p2SlotText = CreateText(slotsCard, "P2Slot", new Vector2(-70, -52), new Vector2(340, 40), 15, FontStyle.Bold, new Color(1f, 0.5f, 0.5f), "Player 2 (Kırmızı - Client): BEKLENİYOR...", TextAnchor.MiddleLeft);
-        p2ReadyBadge = CreateText(slotsCard, "P2Badge", new Vector2(180, -52), new Vector2(140, 40), 14, FontStyle.Bold, Color.gray, "BAĞLANMADI", TextAnchor.MiddleCenter);
+        TeamBar(slotsCard, "P1Bar", new Vector2(-228, 52), new Color(0.35f, 0.65f, 1f));
+        TeamBar(slotsCard, "P2Bar", new Vector2(-228, -52), new Color(1f, 0.38f, 0.38f));
+        p1SlotText = CreateText(slotsCard, "P1Slot", new Vector2(-53, 52), new Vector2(310, 40), 15, FontStyle.Bold, new Color(0.45f, 0.72f, 1f), "Player 1 (Mavi - Host): BAĞLI", TextAnchor.MiddleLeft);
+        p1ReadyBadge = CreateText(slotsCard, "P1Badge", new Vector2(190, 52), new Vector2(130, 40), 14, FontStyle.Bold, Color.yellow, "BEKLİYOR", TextAnchor.MiddleCenter);
+        p2SlotText = CreateText(slotsCard, "P2Slot", new Vector2(-53, -52), new Vector2(310, 40), 15, FontStyle.Bold, new Color(1f, 0.5f, 0.5f), "Player 2 (Kırmızı - Client): BEKLENİYOR...", TextAnchor.MiddleLeft);
+        p2ReadyBadge = CreateText(slotsCard, "P2Badge", new Vector2(190, -52), new Vector2(130, 40), 14, FontStyle.Bold, Color.gray, "BAĞLANMADI", TextAnchor.MiddleCenter);
 
         // 6. Actions: ready is the one big button; solo/bot/cheats/fog are secondary
         readyBtn = CreateButton(lobbyPanel, "ReadyBtn", new Vector2(0, -172), new Vector2(560, 72), UiTheme.ButtonBronze, () => OnToggleReady());
