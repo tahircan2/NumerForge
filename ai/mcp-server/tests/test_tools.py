@@ -191,8 +191,8 @@ def test_rag_tech_ids_resolve_in_estimator():
 # ── Tool 7: get_recent_events ─────────────────────────────────────────────
 
 def test_get_recent_events_valid():
-    result = with_bridge({"recentEvents": [{"t": 1}]}, lambda: get_recent_events(session_id=TEST_SESSION))
-    assert result == [{"t": 1}]
+    result = with_bridge({"events": [{"event_type": "UNDER_ATTACK", "message": "x"}]}, lambda: get_recent_events(session_id=TEST_SESSION))
+    assert result == [{"event_type": "UNDER_ATTACK", "message": "x"}]
 
 
 # ── Tool 9: get_build_sites ───────────────────────────────────────────────

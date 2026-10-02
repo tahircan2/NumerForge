@@ -70,6 +70,7 @@ SYSTEM_PROMPT = """You are the AI Strategic Commander for İki Masa, an Agentic 
 9. For strategic, tactical, economic or defense inquiries (e.g., 'How should I defend North Gate?', 'Should I protect my workers or army?'), query the relevant tools (e.g., `get_player_resources`, `get_army_status`, `get_visible_enemies`, `get_weather_forecast`, `get_technology_status`) to assess the current game state before advising.
 10. Stop after reaching the maximum tool call limit.
 11. If a live-state tool returns an error, say exactly "Live game data is temporarily unavailable", give only knowledge-based advice, and produce no ActionPlan. Never substitute guessed resources, units or tiles.
+12. When the user asks what is happening or what to do next, also read `get_recent_events`: it lists the proactive alerts the player already saw (under attack, enemy near base, population cap, Obelisk target, weather shift). Mention the relevant ones.
 
 ## ActionPlan Format and Generation
 When a tactical defense, defense strategy, or unit execution is requested (e.g., 'How should I defend North Gate?' or 'Execute my previous plan to train 5 Cavalry...'), query relevant state (`get_player_resources`, `get_army_status`, `get_visible_enemies`, `estimate_plan_cost`), formulate the tactical response, and ALWAYS embed the candidate ActionPlan JSON enclosed in ```json ``` markdown code block matching this EXACT schema:

@@ -47,6 +47,7 @@ public class UnityLiveStateBridge : MonoBehaviour
     private string cachedEnemiesP2 = "[]";
     private string cachedTechP1 = "{}";
     private string cachedTechP2 = "{}";
+    private volatile string cachedEvents = "{\"events\":[]}"; // local team only (ProactiveAlertService)
     private string cachedWeatherP1 = "{}";
     private string cachedWeatherP2 = "{}";
     private string cachedBuildSitesP1 = "{\"build_sites\":[]}";
@@ -96,6 +97,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         cachedEnemiesP2 = JsonUtility.ToJson(new VisibleEnemyListWrapper { visible_enemies = resp.visible_enemies });
         cachedTechP2 = JsonUtility.ToJson(resp.technologies);
         cachedWeatherP2 = JsonUtility.ToJson(resp.weather);
+        if (ProactiveAlertService.Instance != null) cachedEvents = ProactiveAlertService.Instance.ToJson();
         if (Time.time - lastBuildSitesUpdateTime >= BuildSitesUpdateInterval)
         {
             lastBuildSitesUpdateTime = Time.time;
@@ -318,6 +320,10 @@ public class UnityLiveStateBridge : MonoBehaviour
                     responseJson = isP2 ? cachedWeatherP2 : cachedWeatherP1;
                     break;
 
+                case "/events":
+                    responseJson = cachedEvents;
+                    break;
+
                 case "/build_sites":
                     responseJson = isP2 ? cachedBuildSitesP2 : cachedBuildSitesP1;
                     break;
@@ -394,6 +400,7 @@ public class UnityLiveStateBridge : MonoBehaviour
 
         cachedWeatherP1 = JsonUtility.ToJson(respP1.weather);
         cachedWeatherP2 = JsonUtility.ToJson(respP2.weather);
+        if (ProactiveAlertService.Instance != null) cachedEvents = ProactiveAlertService.Instance.ToJson();
 
         // Placement scans are far heavier than the 10 Hz snapshot and change only with buildings/fog.
         if (Time.time - lastBuildSitesUpdateTime >= BuildSitesUpdateInterval)
