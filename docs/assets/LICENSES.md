@@ -275,10 +275,28 @@ Notes: the raw bundle stays in _downloads/ (license forbids redistributing the r
 ### Music (self-composed)
 
 ```text
-Asset: mus_menu, mus_peace1/2, mus_battle1/2, mus_victory, mus_defeat, mus_ageup
+Asset: mus_victory, mus_defeat, mus_ageup
 Source: synthesised by docs/assets/build_v9_audio.py (numpy, seeded); no third-party material
 License: project-owned
-Where used in project: AudioService music director (menu / peace / battle / stingers)
+Where used in project: AudioService stingers
+```
+
+### Menu and in-game music (OpenGameArt, CC-BY 3.0)
+
+```text
+Asset: "Arabesque" (mus_menu.mp3)
+Creator: brainiac256
+Source: https://opengameart.org/content/arabesque
+License: CC-BY 3.0 (offered with GPL 3.0; used under CC-BY 3.0, https://creativecommons.org/licenses/by/3.0/)
+Where used in project: AudioService menu music; credit required (Credits.txt)
+```
+
+```text
+Asset: "Path Walk" (mus_game.mp3)
+Creator: HorrorPen
+Source: https://opengameart.org/content/path-walk
+License: CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+Where used in project: AudioService in-match music; credit required (Credits.txt)
 ```
 
 ### Kenney UI Pack + Fantasy UI Borders (V10)
