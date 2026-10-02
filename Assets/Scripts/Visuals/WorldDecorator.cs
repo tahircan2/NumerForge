@@ -527,7 +527,8 @@ public class WorldDecorator : MonoBehaviour
             {
                 float rx = Random.Range(-outerX, outerX), rz = Random.Range(-outerZ, outerZ);
                 bool inside = Mathf.Abs(rx) <= mapWidth * 0.5f && Mathf.Abs(rz) <= mapHeight * 0.5f;
-                if (inside && (Mathf.Abs(rx) < halfX && Mathf.Abs(rz) < halfZ)) continue;
+                // Playable edge band stays sparse (30% of the ring's density) so units walking there remain visible.
+                if (inside && ((Mathf.Abs(rx) < halfX && Mathf.Abs(rz) < halfZ) || Random.value < 0.7f)) continue;
                 Vector2 pos2D = new Vector2(rx, rz);
                 float gy, d = 0f;
                 if (inside)

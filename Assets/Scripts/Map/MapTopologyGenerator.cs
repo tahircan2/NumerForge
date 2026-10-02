@@ -156,9 +156,10 @@ public static class MapTopologyGenerator
 
                 if (maxY >= minY)
                 {
-                    // Extend 1 tile onto both banks for smooth bridge approaches
-                    int startY = Mathf.Max(0, minY - 1);
-                    int endY = Mathf.Min(h - 1, maxY + 1);
+                    // The visible water edge is wider than the blocking channel, so the bridge feet must start past it, on dry ground.
+                    int bank = Mathf.CeilToInt(topology.river.WaterVisualHalfWidthTiles + 1f) - Mathf.RoundToInt(topology.river.channelHalfWidthTiles);
+                    int startY = Mathf.Max(0, minY - bank);
+                    int endY = Mathf.Min(h - 1, maxY + bank);
 
                     for (int y = startY; y <= endY; y++)
                     {
@@ -169,8 +170,8 @@ public static class MapTopologyGenerator
 
                     if (bx == cx)
                     {
-                        bridge.bankSouth = new Vector2Int(cx, Mathf.Max(0, minY - 1));
-                        bridge.bankNorth = new Vector2Int(cx, Mathf.Min(h - 1, maxY + 1));
+                        bridge.bankSouth = new Vector2Int(cx, startY);
+                        bridge.bankNorth = new Vector2Int(cx, endY);
                     }
                 }
             }
