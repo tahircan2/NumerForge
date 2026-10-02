@@ -1,5 +1,8 @@
+using System.Collections;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
+using UnityEngine.Networking;
 
 /// <summary>
 /// Solo opponent (Player2). It plays through the same ActionPlan pipeline as the AI commander: each decision is a one-action
@@ -12,6 +15,7 @@ using UnityEngine;
 /// A6-02: a faster tactical layer (Normal/Hard) uses the same host unit commands a human click does (the schema has no
 /// ATTACK/GARRISON): low-HP fallback, focus fire, Siege on buildings, workers shelter in the Town Center during a raid,
 /// rally points; Adept operations go through CAST_OPERATION plans. Targets are fog-visible enemies only.
+/// A6-03: at "LLM Komutan" the posture comes from the AI service (gateway /strategy), rule-based on any failure.
 /// </summary>
 public class SoloBotController : MonoBehaviour
 {
@@ -40,6 +44,25 @@ public class SoloBotController : MonoBehaviour
 
     public readonly List<string> PostureHistory = new List<string>();
     public int AttackCount { get; private set; }
+    public int LlmDirectives { get; private set; }
+    public int LlmFallbacks { get; private set; }
+
+    private static readonly string StrategyUrl = new System.Uri(new System.Uri(AiRequestRouter.GatewayUrl), "/strategy").ToString();
+    private bool llmPending;
+    private bool llmFailing;
+    private int matchId;
+
+    [System.Serializable] private class PostureOption { public string name; public string label; }
+    [System.Serializable] private class StrategyRequest { public Situation situation; public PostureOption[] postures; }
+    [System.Serializable] private class StrategyReply { public bool ok; public string posture; public string reason; public string error_code; public float latency_ms; }
+    [System.Serializable]
+    private class Situation
+    {
+        public float minutes;
+        public int age, food, wood, gold, population, maxPopulation, workers, army, waveSize, attacksSoFar;
+        public string[] seenEnemies;
+        public string weather, currentPosture;
+    }
 
     private void Update()
     {
@@ -74,7 +97,9 @@ public class SoloBotController : MonoBehaviour
         retreated.Clear();
         seenEnemies.Clear();
         PostureHistory.Clear();
-        AttackCount = 0;
+        AttackCount = LlmDirectives = LlmFallbacks = 0;
+        llmFailing = false;
+        matchId++;
         Debug.Log($"[SoloBot] difficulty {difficulty.name}");
     }
 
@@ -89,7 +114,9 @@ public class SoloBotController : MonoBehaviour
         if (Time.time >= nextStrategy || (threatCount > 0 && posture?.name != "Defend"))
         {
             nextStrategy = Time.time + difficulty.strategistSeconds;
-            ChoosePosture(eco, threatCount);
+            // LLM Komutan: the opening and a base under attack stay rule-based (fast path); the model sets the rest.
+            if (posture == null || threatCount > 0 || !difficulty.llmStrategist) ChoosePosture(eco, threatCount);
+            if (difficulty.llmStrategist && threatCount == 0 && !llmPending) StartCoroutine(AskLlmStrategist(eco));
         }
         if (posture == null) return;
 
@@ -145,8 +172,91 @@ public class SoloBotController : MonoBehaviour
 
         if (best == null || best == posture || (posture != null && bestScore < currentScore * SwitchMargin)) return;
         Debug.Log($"[SoloBot] posture {posture?.name ?? "-"} → {best.name} ({difficulty.name}, army {ownArmy} vs seen {enemyArmy}, threat {threatCount})");
-        posture = best;
-        PostureHistory.Add(best.name);
+        SetPosture(best);
+    }
+
+    private void SetPosture(GameData.BotPosture p)
+    {
+        posture = p;
+        PostureHistory.Add(p.name);
+    }
+
+    // LLM Komutan (A6-03): the gateway's /strategy returns a typed StrategyDirective chosen from this difficulty's
+    // postures. The model sees only this bot's own fog-fair view; any failure falls back to the rule-based strategist.
+    private IEnumerator AskLlmStrategist(TeamEconomyData eco)
+    {
+        llmPending = true;
+        int match = matchId;
+        var postures = new List<PostureOption>();
+        foreach (var name in difficulty.postures) postures.Add(new PostureOption { name = name, label = GameData.GetBotPosture(name).label });
+        string body = JsonUtility.ToJson(new StrategyRequest { situation = BuildSituation(eco), postures = postures.ToArray() });
+
+        StrategyReply reply = null;
+        string error;
+        var service = AiServiceHost.Instance;
+        if (service == null || !service.IsReady) error = service != null ? service.StatusText : "AI servisi yok";
+        else
+        {
+            using (var req = new UnityWebRequest(StrategyUrl, "POST"))
+            {
+                req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
+                req.downloadHandler = new DownloadHandlerBuffer();
+                req.SetRequestHeader("Content-Type", "application/json");
+                req.timeout = 25;
+                yield return req.SendWebRequest();
+                try { reply = JsonUtility.FromJson<StrategyReply>(req.downloadHandler.text); }
+                catch (System.Exception) { reply = null; }
+                error = reply != null && reply.ok ? null : reply?.error_code ?? req.error ?? "bad_reply";
+            }
+        }
+        llmPending = false;
+        if (difficulty == null || match != matchId) yield break;
+
+        var chosen = error == null && System.Array.IndexOf(difficulty.postures, reply.posture) >= 0 ? GameData.GetBotPosture(reply.posture) : null;
+        if (chosen == null)
+        {
+            LlmFallbacks++;
+            Debug.Log($"[SoloBot] LLM strategist failed ({error ?? $"posture '{reply?.posture}' not allowed"}) → rule-based");
+            if (!llmFailing) HudOverlay.Toast("Bot: LLM stratejist ulaşılamadı — kural tabanlı");
+            llmFailing = true;
+            var now = PlayerEconomy.Instance?.GetEconomy(Team);
+            if (now != null) ChoosePosture(now, 0);
+            yield break;
+        }
+        LlmDirectives++;
+        llmFailing = false;
+        Debug.Log($"[SoloBot] LLM posture {posture?.name ?? "-"} → {chosen.name} ({reply.latency_ms:0} ms): {reply.reason}");
+        if (chosen != posture) SetPosture(chosen);
+    }
+
+    private Situation BuildSituation(TeamEconomyData eco)
+    {
+        var seen = new Dictionary<UnitType, int>();
+        foreach (var e in seenEnemies.Values) seen[e.type] = seen.TryGetValue(e.type, out int c) ? c + 1 : 1;
+        var seenList = new List<string>();
+        foreach (var kv in seen) seenList.Add($"{kv.Key} x{kv.Value}");
+        return new Situation
+        {
+            minutes = Mathf.Round((Time.time - matchStart) / 6f) / 10f,
+            age = eco.currentAge, food = eco.food, wood = eco.wood, gold = eco.gold,
+            population = eco.currentPopulation, maxPopulation = eco.maxPopulation,
+            workers = CountWorkers(), army = Army().Count, waveSize = difficulty.waveSize,
+            seenEnemies = seenList.ToArray(),
+            weather = WeatherManager.Instance != null ? WeatherManager.Instance.currentWeather.ToString() : "",
+            currentPosture = posture?.name ?? "", attacksSoFar = AttackCount
+        };
+    }
+
+    /// <summary>One line for the match-end screen: "Bot stratejisi: Rush → Tech; 3 saldırı".</summary>
+    public string Summary
+    {
+        get
+        {
+            int skip = Mathf.Max(0, PostureHistory.Count - 6);
+            var chain = string.Join(" → ", PostureHistory.GetRange(skip, PostureHistory.Count - skip).ConvertAll(n => GameData.GetBotPosture(n)?.label ?? n));
+            string line = $"Bot stratejisi: {(skip > 0 ? "… → " : "")}{(chain.Length > 0 ? chain : "-")}; {AttackCount} saldırı";
+            return difficulty != null && difficulty.llmStrategist ? $"{line}\nLLM: {LlmDirectives} yönerge, {LlmFallbacks} düşüş" : line;
+        }
     }
 
     // Updates enemy memory from visible units only; returns the tile of a visible enemy army unit near the base, if any.

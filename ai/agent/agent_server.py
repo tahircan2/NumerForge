@@ -72,10 +72,29 @@ def stamp_action_plan(response_data: dict, player: str) -> dict:
 AGENT_IMPORT_ERROR = None
 MODEL_NAME = None
 try:
-    from agent_runner import MODEL_NAME, rejection_reasons, run_agent_traced, selftest
+    from agent_runner import MODEL_NAME, rejection_reasons, run_agent_traced, selftest, strategy_directive
 except Exception as e:
     AGENT_IMPORT_ERROR = str(e)
     logger.error(f"Could not import agent_runner ({e}); /query answers 503 until it loads.")
+
+POSTURE_NAME = re.compile(r"^[A-Za-z]{1,32}$")
+MAX_SITUATION_CHARS = 4000
+
+
+def parse_strategy_request(data: dict) -> tuple[dict, list[dict]]:
+    """/strategy body → (situation, postures); ValueError on anything the bot would not send."""
+    situation, postures = data.get("situation"), data.get("postures")
+    if not isinstance(situation, dict) or len(json.dumps(situation)) > MAX_SITUATION_CHARS:
+        raise ValueError("situation must be an object of at most 4000 characters")
+    if not isinstance(postures, list) or not 1 <= len(postures) <= 8:
+        raise ValueError("postures must list 1-8 postures")
+    clean = []
+    for p in postures:
+        name, label = p.get("name"), p.get("label", "")
+        if not (isinstance(name, str) and POSTURE_NAME.match(name)) or not isinstance(label, str) or len(label) > 40:
+            raise ValueError("posture needs a plain name and a short label")
+        clean.append({"name": name, "label": label})
+    return situation, clean
 
 
 def not_ready():
@@ -125,6 +144,23 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 return
             result = selftest()
             logger.info(f"Selftest {'OK' if result['ok'] else result['error_code']} (model {result.get('model')})")
+            self._send_json(200 if result["ok"] else 502, result)
+            return
+        if self.path == "/strategy":
+            # LLM Komutan (A6-03): the host's solo bot asks for a posture from its own fog-fair situation.
+            try:
+                data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8") or "{}")
+                situation, postures = parse_strategy_request(data)
+            except (ValueError, TypeError, AttributeError) as e:
+                self._send_json(400, {"ok": False, "error": str(e), "error_code": "bad_request"})
+                return
+            blocked = not_ready()
+            if blocked is not None:
+                self._send_json(503, {"ok": False, "error": blocked[1], "error_code": blocked[0]})
+                return
+            result = strategy_directive(situation, postures)
+            logger.info(f"Strategy {result.get('posture') if result['ok'] else result['error_code']} "
+                        f"({result.get('latency_ms', '-')} ms)")
             self._send_json(200 if result["ok"] else 502, result)
             return
         if self.path == "/query":
