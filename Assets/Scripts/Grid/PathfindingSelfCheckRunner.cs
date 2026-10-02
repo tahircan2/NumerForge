@@ -148,6 +148,15 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
             float octile = DijkstraReference(walkable, n, new Vector2Int(20, 5), new Vector2Int(20, 32));
             Assert(result.exactTarget && segmentsClear && tilePath.Count <= 4 && result.cost <= octile + 0.01f,
                 $"Any-angle: around a building ({tilePath.Count} points, cost {result.cost:F2} vs octile {octile:F2}, clear={segmentsClear})");
+
+            // P-06: the grid blocks only footprints and placement keeps a one-tile gap, so two buildings
+            // side by side leave a lane a unit walks straight through at path clearance.
+            for (int x = 0; x < n; x++)
+                for (int y = 0; y < n; y++)
+                    walkable[x, y] = !(y >= 10 && y < 30 && x >= 15 && x < 26 && x != 20);
+            tilePath.Clear();
+            result = AStarCore.FindPathAnyAngle(buf, n, n, 20, 2, 20, 37, IsWalkable, 0.45f, n * n, tilePath);
+            Assert(result.exactTarget && tilePath.Count == 2, $"Any-angle: one-tile lane between buildings is walked straight ({tilePath.Count} points)");
         }
 
         Debug.Log($"<b><color=#00FFAA>[PathfindingSelfCheckRunner]</color> Completed: {passed} PASSED, {failed} FAILED.</b>");

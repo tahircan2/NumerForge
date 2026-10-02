@@ -373,6 +373,22 @@ public class BuildingPlacementManager : MonoBehaviour
             }
         }
 
+        // The grid blocks only footprints, so keep a free ring to the next obstacle: models never merge and
+        // units can always pass between two buildings.
+        int gap = GridManager.BuildingGapTiles;
+        for (int fx = minX - gap; fx < minX + footprint + gap; fx++)
+        {
+            for (int fy = minY - gap; fy < minY + footprint + gap; fy++)
+            {
+                Node n = gm != null ? gm.GetNode(fx, fy) : null;
+                if (n != null && !n.isWalkable && n.terrainType != TerrainType.Water)
+                {
+                    reason = $"Too close to another building or resource at ({fx}, {fy}).";
+                    return false;
+                }
+            }
+        }
+
         return true;
     }
 }
