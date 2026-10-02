@@ -349,6 +349,13 @@ public class SelectionManager : MonoBehaviour
         }
     }
 
+    public void SelectUnits(IEnumerable<Unit> units)
+    {
+        DeselectAll();
+        foreach (var u in units) if (u != null && u.teamId == playerTeam && !u.IsDead) selectedUnits.Add(u);
+        if (selectedUnits.Count > 0 && WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+    }
+
     public void SelectEntity(GameObject go)
     {
         DeselectAll();
