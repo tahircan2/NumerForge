@@ -70,6 +70,7 @@ public class Unit : MonoBehaviour
     private Vector3? attackMoveTarget;
     private Vector3? leashOrigin;
     [System.NonSerialized] public float? formationMoveSpeed; // Synchronized group speed during formation movement
+    [System.NonSerialized] public float chargeRun; // metres walked since it last stood still or struck (cavalry charge)
 
     public void Stop()
     {
@@ -279,7 +280,7 @@ public class Unit : MonoBehaviour
         // P2-1: AutoRetaliate — if Idle and an enemy enters aggro radius, automatically attack
         bool simulatesCombat = CombatSystem.IsAuthority;
         // Every arrival/give-up path ends in Idle, so Idle is where an attack-move ends.
-        if (state == UnitState.Idle) attackMoveTarget = null;
+        if (state == UnitState.Idle) { attackMoveTarget = null; chargeRun = 0f; }
         if ((state == UnitState.Idle || (state == UnitState.Moving && attackMoveTarget.HasValue)) && simulatesCombat)
         {
             CheckAggroRadius();
@@ -344,6 +345,8 @@ public class Unit : MonoBehaviour
             unitAnimator.SetFloat("Speed", isMoving ? moveSpeed : 0f);
             unitAnimator.SetBool("IsAttacking", attacking);
             unitAnimator.SetFloat("StrikeSpeed", StrikeSpeed);
+            // Raised shield; while attacking the Spearman's AttackIdle is already the block pose.
+            if (unitType == UnitType.Spearman) unitAnimator.SetBool("IsBracing", !attacking && IsShieldWall);
             // A client never runs UpdateAttacking; it swings on the same cooldown from the synced Attacking state.
             if (attacking && !CombatSystem.IsAuthority && Time.time >= nextAttackTime)
             {
@@ -356,6 +359,23 @@ public class Unit : MonoBehaviour
                     if (near != null) FireProjectile(near.transform.position);
                 }
             }
+        }
+    }
+
+    /// <summary>rules.md "Formation Combat": standing Spearman with enough standing Spearmen of its team beside it.</summary>
+    // ponytail: GatherNearbyUnits reaches >= 2 m, enough for shieldWallRadius 2; a larger radius needs a wider query.
+    public bool IsShieldWall
+    {
+        get
+        {
+            if (unitType != UnitType.Spearman || IsDead || IsWalking) return false;
+            var c = GameData.Constants.combat;
+            int n = 0;
+            foreach (var o in GatherNearbyUnits(transform.position))
+                if (o != null && o != this && o.unitType == UnitType.Spearman && o.teamId == teamId && !o.IsWalking
+                    && FlatDistance(o.transform.position, transform.position) <= c.shieldWallRadius && ++n >= c.shieldWallMinNeighbours)
+                    return true;
+            return false;
         }
     }
 
@@ -883,6 +903,7 @@ public class Unit : MonoBehaviour
         nextPos.y = BridgeCrossing.TryGetBridgeSurfaceY(nextPos, out float bridgeY)
             ? bridgeY
             : MapVisualBuilder.GetTerrainHeightAtWorld(nextPos);
+        chargeRun += FlatDistance(transform.position, nextPos);
         transform.position = nextPos;
 
         // Face where the unit actually goes, not the waypoint: pushes and arcs never twitch the body.

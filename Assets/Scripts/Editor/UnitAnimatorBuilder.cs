@@ -178,7 +178,13 @@ public static class UnitAnimatorBuilder
         var die = sm.AddState("Die"); die.motion = C("Die"); // Unit.Die plays it by name
 
         // Upper body over whatever the legs do: Hit (Spearman: Block) and the Adept operation Channel.
-        UpperLayer(ac, BuildUpperMask(), ("Hit", C("Hit"), "Hit"), ("Channel", C("Channel"), "Cast"));
+        var upper = UpperLayer(ac, BuildUpperMask(), ("Hit", C("Hit"), "Hit"), ("Channel", C("Channel"), "Cast"));
+        // Shield wall: the shield stays raised while IsBracing (only Spearman sets it); a hit still plays the block.
+        var empty = ac.layers[1].stateMachine.defaultState;
+        var brace = ac.layers[1].stateMachine.AddState("Brace"); brace.motion = clips["Melee_Blocking"];
+        Link(empty, brace, false, ("IsBracing", true));
+        Link(brace, empty, false, ("IsBracing", false));
+        Link(brace, upper[0], false, ("Hit", null));
         EditorUtility.SetDirty(ac);
         return ac;
     }
@@ -192,7 +198,7 @@ public static class UnitAnimatorBuilder
         ac.AddParameter("Speed", AnimatorControllerParameterType.Float);
         ac.AddParameter("StrikeSpeed", AnimatorControllerParameterType.Float);
         ac.parameters = ac.parameters.Select(p => { if (p.name == "StrikeSpeed") p.defaultFloat = 1f; return p; }).ToArray();
-        foreach (var b in new[] { "IsAttacking", "IsGathering", "IsCarrying" }) ac.AddParameter(b, AnimatorControllerParameterType.Bool);
+        foreach (var b in new[] { "IsAttacking", "IsGathering", "IsCarrying", "IsBracing" }) ac.AddParameter(b, AnimatorControllerParameterType.Bool);
         ac.AddParameter("WorkKind", AnimatorControllerParameterType.Int);
         foreach (var t in new[] { "Strike", "Hit", "Cast" }) ac.AddParameter(t, AnimatorControllerParameterType.Trigger);
         return ac;

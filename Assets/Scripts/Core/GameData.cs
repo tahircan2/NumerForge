@@ -121,6 +121,13 @@ public static class GameData
         public float siegeVsBuildingMultiplier;
         public float siegeVsUnitMultiplier;
         public float leashRadius;
+        public float shieldWallRadius;
+        public int shieldWallMinNeighbours;
+        public int shieldWallArmorBonus;
+        public float shieldWallRangedMultiplier;
+        public float chargeMinDistance;
+        public float chargeMultiplier;
+        public float flankMultiplier;
     }
 
     [Serializable]

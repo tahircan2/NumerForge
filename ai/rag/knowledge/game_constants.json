@@ -42,7 +42,14 @@
     "combatRevealSeconds": 20,
     "siegeVsBuildingMultiplier": 3.0,
     "siegeVsUnitMultiplier": 0.5,
-    "leashRadius": 10.0
+    "leashRadius": 10.0,
+    "shieldWallRadius": 2.0,
+    "shieldWallMinNeighbours": 2,
+    "shieldWallArmorBonus": 2,
+    "shieldWallRangedMultiplier": 0.5,
+    "chargeMinDistance": 6.0,
+    "chargeMultiplier": 1.5,
+    "flankMultiplier": 1.25
   },
-  "description": "Global gameplay constants: obeliskProof (the Arithmetic Obelisk announces a target number every eventIntervalSeconds; a team whose non-worker units within zoneRadius of the Obelisk have a total Value exactly equal to the target for holdSeconds scores a Proof; first to proofsToWin wins), starting economy, gathering rates, auto-switch radius to the next same-type node when one is depleted (resourceRetargetRadius, metres), Number Essence production (Observatory passive, Obelisk harvest) and cap, production queue limit, weather cycle (60-90 s weather per cycle, seeded per match, + 5 s transition; weather effects also scale operation duration/cooldown/essence cost for casters in the Contested Center), Contested Center weather effects (Clear = all 1.0; gather multipliers scale gathering rate; rangedHitChance is per ranged attack), and combat formula coefficients. Damage = max(minDamage, round(baseDamage x counter x value x siege) - armor), value multiplier = valueBase + valueStep x Value. leashRadius (metres): a unit chasing an auto-acquired target (aggro, retaliation) gives up once this far from where it engaged and walks back."
+  "description": "Global gameplay constants: obeliskProof (the Arithmetic Obelisk announces a target number every eventIntervalSeconds; a team whose non-worker units within zoneRadius of the Obelisk have a total Value exactly equal to the target for holdSeconds scores a Proof; first to proofsToWin wins), starting economy, gathering rates, auto-switch radius to the next same-type node when one is depleted (resourceRetargetRadius, metres), Number Essence production (Observatory passive, Obelisk harvest) and cap, production queue limit, weather cycle (60-90 s weather per cycle, seeded per match, + 5 s transition; weather effects also scale operation duration/cooldown/essence cost for casters in the Contested Center), Contested Center weather effects (Clear = all 1.0; gather multipliers scale gathering rate; rangedHitChance is per ranged attack), and combat formula coefficients. Damage = max(minDamage, round(baseDamage x counter x value x siege) - armor), value multiplier = valueBase + valueStep x Value. leashRadius (metres): a unit chasing an auto-acquired target (aggro, retaliation) gives up once this far from where it engaged and walks back. Formation combat (rules.md): a standing Spearman with at least shieldWallMinNeighbours standing friendly Spearmen within shieldWallRadius metres forms a shield wall: hits from its front get +shieldWallArmorBonus armor and ranged ones x shieldWallRangedMultiplier; Cavalry that walked at least chargeMinDistance metres since it last stood still or struck deals x chargeMultiplier on its first strike (not against a shield wall's front); a melee strike from behind the defender's shoulder line deals x flankMultiplier."
 }
