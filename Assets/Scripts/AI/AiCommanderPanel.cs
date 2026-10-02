@@ -654,11 +654,10 @@ public class AiCommanderPanel : MonoBehaviour
 
                     int region = SelectionManager.WalkableRegionAt(targetPos);
                     ok = true;
-                    for (int i = 0; i < movers.Count; i++)
+                    foreach (var (u, slot) in SelectionManager.PlanFormation(movers, formation, targetPos, moveDir))
                     {
-                        movers[i].formationMoveSpeed = groupSpeed;
-                        Vector3 offset = SelectionManager.GetFormationOffset(i, movers.Count, formation, moveDir);
-                        ok &= net.ExecuteHostMoveValidation(team, movers[i].unitId, SelectionManager.AdjustTargetForObstacles(targetPos + offset, region));
+                        u.formationMoveSpeed = groupSpeed;
+                        ok &= net.ExecuteHostMoveValidation(team, u.unitId, SelectionManager.AdjustTargetForObstacles(slot, region));
                     }
                     if (feedback != null) feedback.PlayMovePing(targetPos);
                     Debug.Log($"[AiCommander Execute] MOVE_GROUP: {movers.Count} units to {targetPos} in {formation} formation.");

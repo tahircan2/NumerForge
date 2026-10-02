@@ -467,14 +467,17 @@ public class DebugCheatManager : MonoBehaviour
         {
             ProposeAiMoveGroupPlan(new Vector2Int(-6, -6), "Tactical retreat: Fall back to home base in formation.");
         }
-        if (AutoScrollButton("🎖️ Toggle: Line / Box"))
+        if (AutoScrollButton("🎖️ Cycle: Line / Box / Battle / Flank"))
         {
             if (SelectionManager.Instance != null)
             {
-                SelectionManager.Instance.currentFormation = (SelectionManager.Instance.currentFormation == FormationType.Line)
-                    ? FormationType.Box
-                    : FormationType.Line;
-                SelectionManager.Instance.RealignSelectedUnitsInFormation();
+                SelectionManager.Instance.SetFormation(SelectionManager.Instance.currentFormation switch
+                {
+                    FormationType.Line => FormationType.Box,
+                    FormationType.Box => FormationType.Battle,
+                    FormationType.Battle => FormationType.Flank,
+                    _ => FormationType.Line
+                });
                 SetStatus($"Formation toggled to: {SelectionManager.Instance.currentFormation}");
             }
         }
@@ -745,12 +748,9 @@ public class DebugCheatManager : MonoBehaviour
         if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
         else moveDir = Vector3.forward;
 
-        for (int i = 0; i < teamUnits.Count; i++)
+        foreach (var (u, unitTarget) in SelectionManager.PlanFormation(teamUnits, formation, targetPos, moveDir))
         {
-            var u = teamUnits[i];
             u.formationMoveSpeed = groupSpeed;
-            Vector3 offset = SelectionManager.GetFormationOffset(i, teamUnits.Count, formation, moveDir);
-            Vector3 unitTarget = targetPos + offset;
             if (u is WorkerUnit worker) worker.PlayerMoveCommand(unitTarget);
             else u.MoveTo(unitTarget);
         }

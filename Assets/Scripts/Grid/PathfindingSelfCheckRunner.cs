@@ -163,6 +163,75 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
         return failed == 0;
     }
 
+    /// <summary>P-07: formations stay whole at the map edge and Battle/Flank rank units by role. Needs the scene's
+    /// GridManager; builds inactive bare units, so nothing ticks.</summary>
+    [ContextMenu("Run Formation Check")]
+    public static bool RunFormationCheck()
+    {
+        var gm = GridManager.Instance;
+        if (gm == null) { Debug.LogError("[FormationCheck] no GridManager in the open scene"); return false; }
+        float half = gm.gridSizeX * gm.nodeRadius - gm.nodeRadius * 2f;
+        var made = new List<GameObject>();
+        List<Unit> Make(UnitType type, int count, Vector3 at)
+        {
+            var list = new List<Unit>();
+            for (int i = 0; i < count; i++)
+            {
+                var go = new GameObject("FormationCheck") { hideFlags = HideFlags.HideAndDontSave };
+                go.SetActive(false);
+                made.Add(go);
+                var u = go.AddComponent<Unit>();
+                u.unitType = type;
+                u.currentHealth = 1;
+                go.transform.position = at + new Vector3(i * 0.7f, 0f, i * 0.3f);
+                list.Add(u);
+            }
+            return list;
+        }
+        bool ok = true;
+        try
+        {
+            var line = SelectionManager.PlanFormation(Make(UnitType.Spearman, Mathf.Min(30, Mathf.FloorToInt(2f * half / 1.6f)), Vector3.zero), FormationType.Line,
+                new Vector3(half - 1f, 0f, 0f), Vector3.forward);
+            line.Sort((a, b) => a.pos.x.CompareTo(b.pos.x));
+            for (int i = 0; i < line.Count; i++)
+            {
+                ok &= Mathf.Abs(line[i].pos.x) <= half + 0.01f;
+                if (i > 0) ok &= Mathf.Abs(line[i].pos.x - line[i - 1].pos.x - 1.6f) < 0.01f;
+            }
+            if (!ok) Debug.LogError("[FormationCheck] Line at the map edge left the map or lost its spacing");
+
+            float MinZ(List<(Unit unit, Vector3 pos)> s, UnitType t) { float m = float.MaxValue; foreach (var e in s) if (e.unit.unitType == t) m = Mathf.Min(m, e.pos.z); return m; }
+            float MaxZ(List<(Unit unit, Vector3 pos)> s, UnitType t) { float m = float.MinValue; foreach (var e in s) if (e.unit.unitType == t) m = Mathf.Max(m, e.pos.z); return m; }
+            var army = new List<Unit>();
+            army.AddRange(Make(UnitType.Siege, 2, new Vector3(0f, 0f, 10f)));
+            army.AddRange(Make(UnitType.Archer, 5, new Vector3(-3f, 0f, 9f)));
+            army.AddRange(Make(UnitType.Spearman, 6, new Vector3(2f, 0f, 8f)));
+            army.AddRange(Make(UnitType.Cavalry, 4, new Vector3(-1f, 0f, 7f)));
+            var battle = SelectionManager.PlanFormation(army, FormationType.Battle, Vector3.zero, Vector3.forward);
+            bool ranked = MinZ(battle, UnitType.Cavalry) > MaxZ(battle, UnitType.Spearman)
+                && MinZ(battle, UnitType.Spearman) > MaxZ(battle, UnitType.Archer)
+                && MinZ(battle, UnitType.Archer) > MaxZ(battle, UnitType.Siege);
+            if (!ranked) Debug.LogError("[FormationCheck] Battle is not cavalry > spears > ranged > siege front to back");
+
+            var flank = SelectionManager.PlanFormation(army, FormationType.Flank, Vector3.zero, Vector3.forward);
+            float spearHalf = 0f; int cavLeft = 0, cavRight = 0;
+            foreach (var e in flank) if (e.unit.unitType == UnitType.Spearman) spearHalf = Mathf.Max(spearHalf, Mathf.Abs(e.pos.x));
+            foreach (var e in flank)
+                if (e.unit.unitType == UnitType.Cavalry) { if (e.pos.x < -spearHalf) cavLeft++; else if (e.pos.x > spearHalf) cavRight++; }
+            bool winged = cavLeft == 2 && cavRight == 2 && MinZ(flank, UnitType.Spearman) > MaxZ(flank, UnitType.Archer)
+                && MinZ(flank, UnitType.Archer) > MaxZ(flank, UnitType.Siege) && flank.Count == army.Count;
+            if (!winged) Debug.LogError($"[FormationCheck] Flank wings wrong (left {cavLeft}, right {cavRight})");
+            ok &= ranked && winged;
+        }
+        finally
+        {
+            foreach (var go in made) Object.DestroyImmediate(go);
+        }
+        Debug.Log($"[FormationCheck] {(ok ? "PASSED" : "FAILED")}");
+        return ok;
+    }
+
     /// <summary>F2 acceptance test (2.3 "Performans"): 256x256 grid, 1000 random queries, average
     /// under 1ms, max under 8ms, zero GC per search. Compiled through Unity's normal pipeline (not
     /// the MCP execute_code CodeDom path, which is dramatically slower and not representative).</summary>
