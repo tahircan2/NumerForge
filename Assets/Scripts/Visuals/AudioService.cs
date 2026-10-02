@@ -166,8 +166,15 @@ public class AudioService : MonoBehaviour
         return c;
     }
 
+    private const float SfxRadius = 70f;
+
     private void Play(string[] names, Vector3 pos, float vol, float pitchOffset)
     {
+        // World sounds only count when the local player can see the spot and it is near the view; an enemy building
+        // site across the map must not be heard.
+        var sel = SelectionManager.Instance;
+        if (sel != null && LookPoint(out var look) && ((pos - look).sqrMagnitude > SfxRadius * SfxRadius
+            || !VisibilityService.IsEnemyVisible(sel.playerTeam, pos))) return;
         string name = names[Random.Range(0, names.Length)];
         // Cheap flood guard: the same sound within 60 ms is one sound (a 30-unit volley is one clash, not 30 voices).
         if (lastPlayed.TryGetValue(name, out var t) && Time.unscaledTime - t < 0.06f) return;
@@ -404,7 +411,7 @@ public class AudioService : MonoBehaviour
             s.transform.position = pos;
             s.pitch = Random.Range(0.9f, 1.1f);
             s.clip = clip;
-            s.volume = crowdVolume;
+            s.volume = crowdVolume * GameSettings.StepVolume;
             s.Play();
             return;
         }

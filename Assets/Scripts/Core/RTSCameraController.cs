@@ -22,6 +22,9 @@ public class RTSCameraController : MonoBehaviour
     public float moveSpeed = 20f;
     public float edgeScrollMargin = 10f;
 
+    [Header("Rotation")]
+    public float rotateSpeed = 90f; // Q/E, degrees per second around the ground point at screen centre; Home resets
+
     [Header("Zoom")]
     public float zoomSpeed = 45f;
     public float minHeight = 8f;
@@ -136,13 +139,14 @@ public class RTSCameraController : MonoBehaviour
         if (cam == null) cam = Camera.main;
 
         float gy = MapVisualBuilder.GetTerrainHeightAtWorld(targetWorldPos);
-        Vector3 targetPos = new Vector3(targetWorldPos.x, gy + 20f, targetWorldPos.z - 17f);
+        float yaw = transform.eulerAngles.y;
+        Vector3 targetPos = new Vector3(targetWorldPos.x, gy + 20f, targetWorldPos.z) + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, 0f, -17f);
 
         targetPos.x = Mathf.Clamp(targetPos.x, minBounds.x, maxBounds.x);
         targetPos.z = Mathf.Clamp(targetPos.z, minBounds.y, maxBounds.y);
         targetPos.y = Mathf.Clamp(targetPos.y, minHeight, maxHeight);
 
-        transform.rotation = Quaternion.Euler(50f, 0f, 0f);
+        transform.rotation = Quaternion.Euler(50f, yaw, 0f);
         focusTween.Stop();
         if (!smooth) { transform.position = targetPos; return; }
         Vector3 from = transform.position;
@@ -153,7 +157,8 @@ public class RTSCameraController : MonoBehaviour
     private bool UserMoving() =>
         IsDraggingMap || (Mouse.current != null && Mathf.Abs(Mouse.current.scroll.ReadValue().y) > 0.01f)
         || (Keyboard.current != null && !SelectionManager.IsTypingInField &&
-            (Keyboard.current.wKey.isPressed || Keyboard.current.aKey.isPressed || Keyboard.current.sKey.isPressed || Keyboard.current.dKey.isPressed));
+            (Keyboard.current.wKey.isPressed || Keyboard.current.aKey.isPressed || Keyboard.current.sKey.isPressed || Keyboard.current.dKey.isPressed
+             || Keyboard.current.qKey.isPressed || Keyboard.current.eKey.isPressed));
 
     private void Update()
     {
@@ -163,6 +168,7 @@ public class RTSCameraController : MonoBehaviour
         if (focusTween.isAlive && UserMoving()) focusTween.Stop();
         if (EscMenuUI.IsOpen) return;
         HandleDragPanning();
+        HandleRotation();
         HandleKeyboardMovement();
         HandleZoom();
     }
@@ -240,6 +246,25 @@ public class RTSCameraController : MonoBehaviour
         }
     }
 
+    private void HandleRotation()
+    {
+        var kb = Keyboard.current;
+        if (kb == null || cam == null || SelectionManager.IsTypingInField) return;
+        float delta = 0f;
+        if (kb.qKey.isPressed) delta -= rotateSpeed * Time.unscaledDeltaTime;
+        if (kb.eKey.isPressed) delta += rotateSpeed * Time.unscaledDeltaTime;
+        if (kb.homeKey.wasPressedThisFrame) delta = -Mathf.DeltaAngle(0f, transform.eulerAngles.y);
+        if (Mathf.Abs(delta) < 0.001f) return;
+
+        Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+        if (!groundPlane.Raycast(ray, out float enter)) return;
+        transform.RotateAround(ray.GetPoint(enter), Vector3.up, delta);
+        Vector3 pos = transform.position;
+        pos.x = Mathf.Clamp(pos.x, minBounds.x, maxBounds.x);
+        pos.z = Mathf.Clamp(pos.z, minBounds.y, maxBounds.y);
+        transform.position = pos;
+    }
+
     private void HandleKeyboardMovement()
     {
         Vector3 pos = transform.position;
@@ -266,7 +291,8 @@ public class RTSCameraController : MonoBehaviour
 
         if (move.sqrMagnitude > 0.01f)
         {
-            pos += move.normalized * moveSpeed * GameSettings.CameraSpeed * Time.deltaTime;
+            move = Quaternion.Euler(0f, transform.eulerAngles.y, 0f) * move.normalized;
+            pos += move * moveSpeed * GameSettings.CameraSpeed * Time.deltaTime;
             pos.x = Mathf.Clamp(pos.x, minBounds.x, maxBounds.x);
             pos.z = Mathf.Clamp(pos.z, minBounds.y, maxBounds.y);
             transform.position = pos;
