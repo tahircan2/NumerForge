@@ -458,6 +458,7 @@ public class AoEHUDManager : MonoBehaviour
             weatherText.text = (WeatherManager.Instance != null)
                 ? WeatherManager.Instance.GetWeatherDisplayBadge()
                 : "Weather: Clear (1.0x)";
+            if (ObeliskProofManager.Instance != null) weatherText.text += "\n" + ObeliskProofManager.Instance.HudLine(LocalTeam);
         }
         if (networkStatusText != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.offline)
         {

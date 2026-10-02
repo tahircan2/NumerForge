@@ -141,9 +141,11 @@ public class ClientNetworkSync : MonoBehaviour
                 WeatherManager.Instance.SyncFromHost(snap.weather.current_weather, snap.weather.remaining_seconds, snap.weather.next_weather, snap.weather.after_next_weather);
             }
 
+            ObeliskProofManager.Instance?.ApplyHost(snap.proof_active, snap.proof_target, snap.proof_remaining, snap.proofs_p1, snap.proofs_p2);
+
             if (!string.IsNullOrEmpty(snap.match_winner) && GameVictoryManager.Instance != null)
             {
-                GameVictoryManager.Instance.ApplyHostResult(snap.match_winner, snap.match_surrender);
+                GameVictoryManager.Instance.ApplyHostResult(snap.match_winner, snap.match_surrender, snap.match_proof);
             }
 
             // 3. Sync Resource Nodes

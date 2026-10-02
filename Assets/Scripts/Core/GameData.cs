@@ -140,8 +140,22 @@ public static class GameData
     }
 
     [Serializable]
+    public class ObeliskProofConstants
+    {
+        public float firstEventDelaySeconds;
+        public float eventIntervalSeconds;
+        public float eventDurationSeconds;
+        public int targetMin;
+        public int targetMax;
+        public float zoneRadius;
+        public float holdSeconds;
+        public int proofsToWin;
+    }
+
+    [Serializable]
     public class GameConstants
     {
+        public ObeliskProofConstants obeliskProof;
         public ResourceCost startingResources;
         public int startingEssence;
         public CarryCapacity carryCapacity;

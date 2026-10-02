@@ -498,7 +498,13 @@ public class UnityLiveStateBridge : MonoBehaviour
                 forecast_available = snap.weather?.forecastAvailable ?? false
             },
             match_winner = GameVictoryManager.Instance != null ? GameVictoryManager.Instance.Winner ?? "" : "",
-            match_surrender = GameVictoryManager.Instance != null && GameVictoryManager.Instance.EndedBySurrender
+            match_surrender = GameVictoryManager.Instance != null && GameVictoryManager.Instance.EndedBySurrender,
+            match_proof = GameVictoryManager.Instance != null && GameVictoryManager.Instance.EndedByProof,
+            proof_active = ObeliskProofManager.Instance != null && ObeliskProofManager.Instance.Active,
+            proof_target = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.Target : 0,
+            proof_remaining = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.Remaining : 0f,
+            proofs_p1 = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.ProofsP1 : 0,
+            proofs_p2 = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.ProofsP2 : 0
         };
 
         if (snap.ownArmy != null)
@@ -774,6 +780,12 @@ public class UnityLiveStateBridge : MonoBehaviour
         public LiveWeatherDto weather;
         public string match_winner;
         public bool match_surrender;
+        public bool match_proof;
+        public bool proof_active;
+        public int proof_target;
+        public float proof_remaining;
+        public int proofs_p1;
+        public int proofs_p2;
     }
 
     [Serializable]
