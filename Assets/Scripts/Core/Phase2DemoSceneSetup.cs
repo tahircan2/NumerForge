@@ -156,6 +156,9 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             vmObj.AddComponent<GameVictoryManager>();
         }
 
+        if (FindAnyObjectByType<ObeliskProofManager>() == null && ObeliskProofManager.Instance == null)
+            new GameObject("ObeliskProofManager").AddComponent<ObeliskProofManager>();
+
         if (FindAnyObjectByType<EscMenuUI>() == null)
         {
             new GameObject("EscMenuUI").AddComponent<EscMenuUI>();

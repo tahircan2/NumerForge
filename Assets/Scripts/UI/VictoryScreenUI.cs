@@ -29,23 +29,23 @@ public class VictoryScreenUI : MonoBehaviour
     }
 
     // ── Static entry point ───────────────────────────────────────────
-    public static void Show(string winner, string localPlayer, bool bySurrender = false, bool opponentLeft = false)
+    public static void Show(string winner, string localPlayer, bool bySurrender = false, bool opponentLeft = false, bool byProof = false)
     {
         if (Instance == null)
         {
             GameObject go = new GameObject("VictoryScreenUI");
             Instance = go.AddComponent<VictoryScreenUI>();
         }
-        Instance.StartCoroutine(Instance.ShowCoroutine(winner, localPlayer, bySurrender, opponentLeft));
+        Instance.StartCoroutine(Instance.ShowCoroutine(winner, localPlayer, bySurrender, opponentLeft, byProof));
     }
 
     // ── Coroutine: fade in then show ─────────────────────────────────
-    private IEnumerator ShowCoroutine(string winner, string localPlayer, bool bySurrender, bool opponentLeft)
+    private IEnumerator ShowCoroutine(string winner, string localPlayer, bool bySurrender, bool opponentLeft, bool byProof)
     {
 
         yield return new WaitForSeconds(0.6f); // tiny drama delay
 
-        ApplyTheme(winner, localPlayer, bySurrender, opponentLeft);
+        ApplyTheme(winner, localPlayer, bySurrender, opponentLeft, byProof);
         panel.SetActive(true);
 
         // Animate panel scale pop-in
@@ -60,7 +60,7 @@ public class VictoryScreenUI : MonoBehaviour
         panel.transform.localScale = Vector3.one;
     }
 
-    private void ApplyTheme(string winner, string localPlayer, bool bySurrender, bool opponentLeft)
+    private void ApplyTheme(string winner, string localPlayer, bool bySurrender, bool opponentLeft, bool byProof)
     {
 
         bool iAmWinner = (winner == localPlayer) || (winner == "Draw");
@@ -85,14 +85,14 @@ public class VictoryScreenUI : MonoBehaviour
             panelColor = new Color(0.10f, 0.20f, 0.10f, 0.97f);
             glowColor  = new Color(0.25f, 1f, 0.35f, 0.35f);
             titleStr   = "ZAFER";
-            subtitleStr = opponentLeft ? "Rakip maçtan ayrıldı." : bySurrender ? $"{loser} teslim oldu!" : $"{winner} savaş alanını fethetti!";
+            subtitleStr = byProof ? "Obelisk'in İspatını tamamladın!" : opponentLeft ? "Rakip maçtan ayrıldı." : bySurrender ? $"{loser} teslim oldu!" : $"{winner} savaş alanını fethetti!";
         }
         else
         {
             panelColor = new Color(0.24f, 0.07f, 0.06f, 0.97f);
             glowColor  = new Color(1f, 0.15f, 0.15f, 0.3f);
             titleStr   = "YENİLGİ";
-            subtitleStr = bySurrender ? "Teslim oldun." : $"{winner} Şehir Merkezini yıktı!";
+            subtitleStr = byProof ? $"{winner} Obelisk'in İspatını tamamladı!" : bySurrender ? "Teslim oldun." : $"{winner} Şehir Merkezini yıktı!";
         }
 
         if (bgImage != null) bgImage.color = panelColor;
@@ -105,7 +105,7 @@ public class VictoryScreenUI : MonoBehaviour
             statsText.text = $"Oyuncu: <b>{localPlayer}</b>\n" +
                              $"Süre: {minutes:00}:{seconds:00}\n" +
                              $"Kazanan: {(winner == "Draw" ? "Yok" : winner)}\n" +
-                             (opponentLeft ? $"Ayrılan: {loser}" : bySurrender ? $"Teslim olan: {loser}" : $"Yıkılan Şehir Merkezi: {(winner == "Draw" ? "İkisi" : loser)}");
+                             (byProof ? "Zafer yolu: İspat" : opponentLeft ? $"Ayrılan: {loser}" : bySurrender ? $"Teslim olan: {loser}" : $"Yıkılan Şehir Merkezi: {(winner == "Draw" ? "İkisi" : loser)}");
         }
     }
 

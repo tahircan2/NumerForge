@@ -1,0 +1,127 @@
+using UnityEngine;
+
+/// <summary>
+/// The Obelisk's "Proof" event and alternative victory (game_constants.json obeliskProof). Every few minutes the Obelisk
+/// announces a target number; a team whose non-worker units standing within zoneRadius of it have a total Value exactly equal
+/// to the target for holdSeconds scores one Proof (if both teams match at once, neither does). First to proofsToWin wins.
+/// Host/offline simulates; a client mirrors the state from the host snapshot.
+/// </summary>
+public class ObeliskProofManager : MonoBehaviour
+{
+    public static ObeliskProofManager Instance { get; private set; }
+
+    public bool Active { get; private set; }
+    public int Target { get; private set; }
+    public float Remaining { get; private set; }
+    public int ProofsP1 { get; private set; }
+    public int ProofsP2 { get; private set; }
+
+    private float countdown;
+    private int eventIndex;
+    private float hold1, hold2;
+    private bool started;
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+        Instance = this;
+    }
+
+    private static GameData.ObeliskProofConstants C => GameData.Constants.obeliskProof;
+
+    private static ArithmeticObelisk FindObelisk()
+    {
+        foreach (var o in FogOfWarManager.RegisteredObelisks) if (o != null) return o;
+        return null;
+    }
+
+    /// <summary>Total Value of the team's non-worker units inside the Obelisk zone (any peer: Values of own units are replicated).</summary>
+    public static int ValueSum(string team)
+    {
+        var obelisk = FindObelisk();
+        if (obelisk == null) return 0;
+        int sum = 0;
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+        {
+            if (u == null || u.IsDead || u.IsGarrisoned || u.teamId != team || u.unitType == UnitType.Worker) continue;
+            Vector3 d = u.transform.position - obelisk.transform.position;
+            d.y = 0f;
+            if (d.magnitude <= C.zoneRadius) sum += u.unitValue;
+        }
+        return sum;
+    }
+
+    private void Update()
+    {
+        if (!CombatSystem.IsAuthority) return;
+        var victory = GameVictoryManager.Instance;
+        var net = RTSNetworkManager.Instance;
+        if ((victory != null && victory.IsGameEnded) || (net != null && net.lobbyState != NetworkLobbyState.InGame) || FindObelisk() == null) return;
+
+        if (!started) { started = true; countdown = C.firstEventDelaySeconds; }
+
+        if (!Active)
+        {
+            countdown -= Time.deltaTime;
+            if (countdown <= 0f) StartEvent();
+            return;
+        }
+
+        Remaining -= Time.deltaTime;
+        bool m1 = ValueSum("Player1") == Target, m2 = ValueSum("Player2") == Target;
+        hold1 = m1 && !m2 ? hold1 + Time.deltaTime : 0f;
+        hold2 = m2 && !m1 ? hold2 + Time.deltaTime : 0f;
+
+        if (hold1 >= C.holdSeconds) Score("Player1");
+        else if (hold2 >= C.holdSeconds) Score("Player2");
+        else if (Remaining <= 0f) EndEvent("No proof this time.");
+    }
+
+    private void StartEvent()
+    {
+        var context = GridManager.Instance != null ? GridManager.Instance.Context : null;
+        uint seed = context != null ? context.WeatherSeed : 1u;
+        var rng = new System.Random(unchecked((int)(seed * 2654435761u) + ++eventIndex * 7919));
+        Target = rng.Next(C.targetMin, C.targetMax + 1);
+        Remaining = C.eventDurationSeconds;
+        hold1 = hold2 = 0f;
+        Active = true;
+        Announce($"🔢 The Obelisk asks for {Target}: stand units totalling Value {Target} at it for {C.holdSeconds:0}s!");
+    }
+
+    private void Score(string team)
+    {
+        if (team == "Player1") ProofsP1++; else ProofsP2++;
+        EndEvent($"✅ {team} proved {Target}! Proofs {ProofsP1}–{ProofsP2}");
+        if ((team == "Player1" ? ProofsP1 : ProofsP2) >= C.proofsToWin) GameVictoryManager.Instance?.ProofVictory(team);
+    }
+
+    private void EndEvent(string message)
+    {
+        Active = false;
+        countdown = C.eventIntervalSeconds;
+        Announce(message);
+    }
+
+    private static void Announce(string message)
+    {
+        Debug.Log($"[ObeliskProof] {message}");
+        AoEHUDManager.Instance?.ShowStatusMessage(message);
+    }
+
+    /// <summary>Client: mirror the host's event state; announce changes.</summary>
+    public void ApplyHost(bool active, int target, float remaining, int p1, int p2)
+    {
+        if (active && (!Active || target != Target)) Announce($"🔢 The Obelisk asks for {target}!");
+        else if (!active && Active) Announce($"Proofs {p1}–{p2}");
+        Active = active; Target = target; Remaining = remaining; ProofsP1 = p1; ProofsP2 = p2;
+    }
+
+    /// <summary>One HUD line for the weather badge area; empty before the Obelisk matters.</summary>
+    public string HudLine(string localTeam)
+    {
+        string proofs = $"Proofs {ProofsP1}–{ProofsP2} (first to {C.proofsToWin})";
+        if (!Active) return proofs;
+        return $"🔢 Obelisk {Target} · yours {ValueSum(localTeam)} · {Mathf.CeilToInt(Remaining)}s · {proofs}";
+    }
+}
