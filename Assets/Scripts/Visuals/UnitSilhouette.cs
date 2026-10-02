@@ -16,6 +16,7 @@ public class UnitSilhouette : MonoBehaviour
     private Material mat;
     private readonly Dictionary<Unit, Renderer[]> cache = new Dictionary<Unit, Renderer[]>();
     private readonly List<Material> slots = new List<Material>();
+    private readonly List<(Renderer, int)> drawn = new List<(Renderer, int)>();
     private readonly Plane[] planes = new Plane[6];
     private float nextCacheReset;
 
@@ -68,8 +69,12 @@ public class UnitSilhouette : MonoBehaviour
             {
                 if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || !GeometryUtility.TestPlanesAABB(planes, r.bounds)) continue;
                 r.GetSharedMaterials(slots);
-                for (int s = 0; s < slots.Count; s++) cb.DrawRenderer(r, mat, s);
+                for (int s = 0; s < slots.Count; s++) cb.DrawRenderer(r, mat, s, 0);
+                drawn.Add((r, slots.Count));
             }
         }
+        foreach (var (r, n) in drawn)
+            for (int s = 0; s < n; s++) cb.DrawRenderer(r, mat, s, 1);
+        drawn.Clear();
     }
 }
