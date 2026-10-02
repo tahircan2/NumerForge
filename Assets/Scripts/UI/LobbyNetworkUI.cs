@@ -54,6 +54,7 @@ public class LobbyNetworkUI : MonoBehaviour
     // Ready action & Countdown & Fog
     private Button readyBtn;
     private TextMeshProUGUI readyBtnText;
+    private Button botStartBtn;
     private Button soloStartBtn;
     private TextMeshProUGUI soloStartBtnText;
     private Button cheatsBtn;
@@ -249,6 +250,9 @@ public class LobbyNetworkUI : MonoBehaviour
         soloStartBtn = CreateButton(lobbyPanel, "SoloStartBtn", new Vector2(0, -144), new Vector2(300, 30), new Color(0.18f, 0.40f, 0.28f), () => OnSoloStartClicked());
         soloStartBtnText = soloStartBtn.GetComponentInChildren<TextMeshProUGUI>();
         soloStartBtnText.text = "⚡ Tek Başına Başlat (Solo Test Modu)";
+
+        botStartBtn = CreateButton(lobbyPanel, "BotStartBtn", new Vector2(255, -144), new Vector2(150, 30), new Color(0.35f, 0.25f, 0.5f), () => OnBotStartClicked());
+        botStartBtn.GetComponentInChildren<TextMeshProUGUI>().text = "🤖 Bota Karşı";
 
         cheatsBtn = CreateButton(lobbyPanel, "CheatsBtn", new Vector2(255, -98), new Vector2(150, 42), new Color(0.3f, 0.3f, 0.35f), () => OnToggleCheats());
         cheatsBtnText = cheatsBtn.GetComponentInChildren<TextMeshProUGUI>();
@@ -521,6 +525,7 @@ public class LobbyNetworkUI : MonoBehaviour
         {
             soloStartBtn.gameObject.SetActive(isHost && !isClientConn);
         }
+        if (botStartBtn != null) botStartBtn.gameObject.SetActive(isHost && !isClientConn);
 
         if (cheatsBtn != null)
         {
@@ -762,6 +767,12 @@ public class LobbyNetworkUI : MonoBehaviour
         {
             RTSNetworkManager.Instance.StartSoloMatch();
         }
+    }
+
+    private void OnBotStartClicked()
+    {
+        if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority)
+            RTSNetworkManager.Instance.StartSoloMatch(withBot: true);
     }
 
     private void OnToggleCheats()
