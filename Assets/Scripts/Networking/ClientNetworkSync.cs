@@ -105,7 +105,6 @@ public class ClientNetworkSync : MonoBehaviour
         {
             var snap = JsonUtility.FromJson<UnityLiveStateBridge.LiveStateResponse>(json);
             if (snap == null) return;
-            if (UnityLiveStateBridge.Instance != null) UnityLiveStateBridge.Instance.ApplyClientSnapshot(json);
 
             // 1. Sync Economy & Resources
             if (snap.resources != null && PlayerEconomy.Instance != null)

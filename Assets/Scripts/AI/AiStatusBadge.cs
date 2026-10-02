@@ -7,6 +7,7 @@ using UnityEngine.Networking;
 /// <summary>
 /// HUD line beside the AI tab: gateway readiness from <c>/health</c>, model and the last reply's latency (A3-02).
 /// It sits on the always-active HUD canvas, so it also runs the panel's requests: hiding the panel never drops a reply.
+/// A client has no AI service of its own (A4): it shows the host's model and latency from its replies, never polls.
 /// </summary>
 public class AiStatusBadge : MonoBehaviour
 {
@@ -20,6 +21,8 @@ public class AiStatusBadge : MonoBehaviour
     private float nextPoll;
     private bool polling;
 
+    private static bool ViaHost => RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority;
+
     public void Initialize(TMP_Text text, string queryUrl)
     {
         label = text;
@@ -29,13 +32,21 @@ public class AiStatusBadge : MonoBehaviour
     // Polled only while the panel is closed; an open panel shows the request state itself.
     private void Update()
     {
+        if (ViaHost)
+        {
+            if (model == null && label != null && label.text != ViaHostText) Show(ViaHostText, UiTheme.Muted);
+            return;
+        }
         if (polling || healthUrl == null || Time.unscaledTime < nextPoll) return;
         if (AiCommanderPanel.Instance != null && AiCommanderPanel.Instance.IsOpen) return;
         Refresh();
     }
 
+    private const string ViaHostText = "AI: host üzerinden";
+
     public void Refresh()
     {
+        if (ViaHost) return;
         if (!polling && healthUrl != null && isActiveAndEnabled) StartCoroutine(Poll());
     }
 

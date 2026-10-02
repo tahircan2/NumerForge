@@ -14,6 +14,7 @@ using UnityEngine;
 /// Provides lightweight, non-blocking HTTP endpoints (http://127.0.0.1:8765/snapshot)
 /// for the Python MCP server and AI agent to read real-time, authoritative,
 /// fog-filtered game state directly from Unity Play Mode.
+/// Host only (A4): a client PC runs no bridge; its AI questions reach the host's AI service over Fusion.
 /// </summary>
 public class UnityLiveStateBridge : MonoBehaviour
 {
@@ -47,7 +48,8 @@ public class UnityLiveStateBridge : MonoBehaviour
     private string cachedEnemiesP2 = "[]";
     private string cachedTechP1 = "{}";
     private string cachedTechP2 = "{}";
-    private volatile string cachedEvents = "{\"events\":[]}"; // local team only (ProactiveAlertService)
+    private volatile string cachedEventsP1 = "{\"events\":[]}";
+    private volatile string cachedEventsP2 = "{\"events\":[]}";
     private string cachedWeatherP1 = "{}";
     private string cachedWeatherP2 = "{}";
     private string cachedBuildSitesP1 = "{\"build_sites\":[]}";
@@ -72,35 +74,41 @@ public class UnityLiveStateBridge : MonoBehaviour
     // The bridge outlives the match scene; a ghost from the last match must not reach the next one.
     private void ForgetLastSeen(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) => lastSeenBuildings.Clear();
 
-    // The host serves at Start. A client serves only after the host's first snapshot arrives (ApplyClientSnapshot), so it
-    // cannot grab the port while a host on the same machine reloads for a rematch.
+    // Only the host (or an offline match) serves; a client never opens the port.
     private void Start()
     {
         if (IsHostBridge) StartBridgeServer();
     }
 
-    // Client (Player2 on another PC): the host's fog-filtered snapshot for this session's team is the only state it has.
-    public void ApplyClientSnapshot(string json)
+    // ── Request tickets (A4, plan §3.3) ──────────────────────────────────
+    // Security boundary: the host's AiRequestRouter issues one ticket per AI question for the asking connection's team.
+    // A request carrying a valid ticket reads that team's fog-filtered view; no ticket → the local team only.
+    public const string TicketHeader = "X-NumerForge-Ticket";
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string team, long expiresMs)> tickets =
+        new System.Collections.Concurrent.ConcurrentDictionary<string, (string, long)>();
+
+    public static string IssueTicket(string team, float seconds)
     {
-        if (IsHostBridge) return;
-        var resp = JsonUtility.FromJson<LiveStateResponse>(json);
-        if (resp == null || resp.player_id != "Player2") return;
-        localTeam = "Player2";
-        cachedSnapshotP2 = json;
-        cachedResourcesP2 = JsonUtility.ToJson(resp.resources);
-        cachedArmyP2 = JsonUtility.ToJson(ArmyWithUnits(resp));
-        cachedEnemiesP2 = JsonUtility.ToJson(new VisibleEnemyListWrapper { visible_enemies = resp.visible_enemies });
-        cachedTechP2 = JsonUtility.ToJson(resp.technologies);
-        cachedWeatherP2 = JsonUtility.ToJson(resp.weather);
-        if (ProactiveAlertService.Instance != null) cachedEvents = ProactiveAlertService.Instance.ToJson();
-        if (Time.time - lastBuildSitesUpdateTime >= BuildSitesUpdateInterval)
-        {
-            lastBuildSitesUpdateTime = Time.time;
-            cachedBuildSitesP2 = JsonUtility.ToJson(BuildSitesFor("Player2"));
-        }
-        Interlocked.Exchange(ref lastRefreshTick, NowMs());
-        Interlocked.Exchange(ref lastHttpTick, NowMs());
-        StartBridgeServer();
+        var bytes = new byte[16];
+        using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create()) rng.GetBytes(bytes);
+        string ticket = BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
+        long now = NowMs();
+        foreach (var kv in tickets) if (kv.Value.expiresMs < now) tickets.TryRemove(kv.Key, out _);
+        tickets[ticket] = (team, now + (long)(seconds * 1000f));
+        return ticket;
+    }
+
+    public static void RevokeTicket(string ticket)
+    {
+        if (ticket != null) tickets.TryRemove(ticket, out _);
+    }
+
+    private static bool TryResolveTicket(string ticket, out string team)
+    {
+        team = null;
+        if (!tickets.TryGetValue(ticket, out var entry) || entry.expiresMs < NowMs()) return false;
+        team = entry.team;
+        return true;
     }
 
     // Evaluation: a plan validated by the real GameActionValidator on the main thread; never executed.
@@ -261,9 +269,19 @@ public class UnityLiveStateBridge : MonoBehaviour
             }
 
             string path = request.Url.AbsolutePath.ToLowerInvariant();
-            // Security boundary: the bridge serves the local session's team only. The query string may name a team
-            // (MCP tools send player=1|2, the evaluation runner player_id=PlayerN) but never selects one.
+            // Security boundary: the team comes from the router's ticket, else it is the local session's team. The query
+            // string may name a team (MCP tools send player=1|2, the evaluation runner player_id=PlayerN) but never
+            // selects one.
             string playerId = localTeam;
+            string ticket = request.Headers[TicketHeader];
+            if (!string.IsNullOrEmpty(ticket) && !TryResolveTicket(ticket, out playerId))
+            {
+                response.StatusCode = (int)HttpStatusCode.Forbidden;
+                byte[] expired = Encoding.UTF8.GetBytes("{\"error\":\"unknown or expired AI request ticket\"}");
+                response.ContentLength64 = expired.Length;
+                using (Stream o = response.OutputStream) o.Write(expired, 0, expired.Length);
+                return;
+            }
             string requested = request.QueryString["player_id"] ?? (request.QueryString["player"] == "2" ? "Player2" : request.QueryString["player"] == "1" ? "Player1" : null);
             if (requested != null && !requested.Equals(playerId, StringComparison.OrdinalIgnoreCase))
             {
@@ -317,7 +335,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                     break;
 
                 case "/events":
-                    responseJson = cachedEvents;
+                    responseJson = isP2 ? cachedEventsP2 : cachedEventsP1;
                     break;
 
                 case "/build_sites":
@@ -396,7 +414,11 @@ public class UnityLiveStateBridge : MonoBehaviour
 
         cachedWeatherP1 = JsonUtility.ToJson(respP1.weather);
         cachedWeatherP2 = JsonUtility.ToJson(respP2.weather);
-        if (ProactiveAlertService.Instance != null) cachedEvents = ProactiveAlertService.Instance.ToJson();
+        if (ProactiveAlertService.Instance != null)
+        {
+            cachedEventsP1 = ProactiveAlertService.Instance.ToJson("Player1");
+            cachedEventsP2 = ProactiveAlertService.Instance.ToJson("Player2");
+        }
 
         // Placement scans are far heavier than the 10 Hz snapshot and change only with buildings/fog.
         if (Time.time - lastBuildSitesUpdateTime >= BuildSitesUpdateInterval)

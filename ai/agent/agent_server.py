@@ -24,11 +24,12 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "mcp-server"))
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("agent_server")
 
-from tools.live_state_tools import resolve_player, _fetch_from_bridge
+from tools.live_state_tools import resolve_player, _fetch_from_bridge, bridge_ticket
 
 PORT = int(os.getenv("AGENT_SERVER_PORT", "8766"))
 MAX_QUERY_CHARS = 500  # keep in sync with AiCommanderPanel.MaxQueryChars
 CONVERSATION_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+TICKET = re.compile(r"^[A-Za-z0-9]{16,64}$")
 
 try:
     import jsonschema
@@ -126,6 +127,11 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 conversation_id = data.get("conversation_id")
                 if not (isinstance(conversation_id, str) and CONVERSATION_ID.match(conversation_id)):
                     conversation_id = None
+                # The host router's ticket (A4): the bridge maps it to the asking team. The gateway only forwards it.
+                ticket = data.get("ticket")
+                if not (isinstance(ticket, str) and TICKET.match(ticket)):
+                    ticket = None
+                bridge_ticket.set(ticket)  # this request's thread only (stamp_action_plan reads the bridge)
                 try:
                     session_id = resolve_player(data.get("session_id"))
                 except ValueError:
@@ -149,12 +155,13 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                     self.wfile.write(json.dumps({"error": f"Query exceeds {MAX_QUERY_CHARS} characters"}).encode("utf-8"))
                     return
 
-                logger.info(f"Received query from session '{session_id}': '{query}'")
+                # Metadata only: on the host this may be the other player's question (plan §7).
+                logger.info(f"Query from session '{session_id}' ({len(query)} chars, ticket={'yes' if ticket else 'no'})")
 
                 blocked = not_ready()
                 if blocked is None:
                     try:
-                        traced = run_agent_traced(query, session_id, conversation_id)
+                        traced = run_agent_traced(query, session_id, conversation_id, ticket)
                     except Exception as ex:
                         logger.error(f"Agent run failed: {ex}")
                         blocked = "agent_error", f"AI ajanı hata verdi: {ex}"

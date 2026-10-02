@@ -20,11 +20,22 @@ holds the 14 benchmark prompts and the raw results. Historical reports live in
 
 ## AI topology
 
-Each player runs their own AI stack on their own PC: Unity's loopback bridge (`127.0.0.1:8765`) → MCP server →
-agent gateway → HUD. The bridge serves only the local session's team and ignores any team named in the query
-(a mismatch gets 403). The host bridge reads Unity state directly; a client's bridge is fed by the fog-filtered
-Player2 snapshot the host sends over Fusion (`ClientNetworkSync`). With no bridge, live-state tools return
-"Live game data is temporarily unavailable" and the offline rule engine is tagged `[fallback_rules]`.
+The AI runs only on the host PC (owner decision D-AI-2). Every AI panel asks through `AiRequestRouter`: on the
+host it calls the local agent gateway (`127.0.0.1:8766`) directly; on the client it sends the question to the host
+over Photon Fusion (reliable data `AiQuery`) and gets `AiProgress` / `AiReply` back. The client runs no Python, holds
+no API key and opens no port.
+
+On the host, the router takes the asking team from the Fusion connection (`FusionSession.TeamOf`), never from the
+message; allows one pending question per team, at least 2 s apart and at most 20 a minute; and issues a random
+ticket for that team (60 s, revoked with the reply). The ticket travels gateway → agent → MCP `_meta` → the
+`X-NumerForge-Ticket` header of every bridge read and of the `/validate_plan` dry-run. Unity's loopback bridge
+(`127.0.0.1:8765`) serves the ticket's team, fog-filtered by `VisibilityService`; a request without a ticket gets
+the host's own team, and an unknown or expired ticket gets 403. A team named in the query string never selects a team.
+
+The host never shows the client's question or reply: the reply goes only to the asking connection, and the router
+and gateway log metadata (team, length, timing), not text. Host Mode trust limit: the host process holds all game
+state anyway (plan §3.2). With the gateway or Unity down, the panel shows an error and offers no plan; there is no
+stand-in rule engine.
 
 ## Setup and run
 

@@ -478,7 +478,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         AiCommanderPanel panel = ai.AddComponent<AiCommanderPanel>();
         panel.Initialize(ai, null, confText, feasibilityText, actionsRT, approveBtn, rejectBtn, evidenceText, inputField, askBtn,
             stateText, retryBtn, chatContent, chatScroll, whyBtn, fixBtn, badge);
-        badge.Initialize(badgeText, panel.gatewayUrl);
+        badge.Initialize(badgeText, AiRequestRouter.GatewayUrl);
 
         // Collapsed by default; the header button (top bar) and F5 toggle it, a new plan reopens it.
         ai.SetActive(false);
