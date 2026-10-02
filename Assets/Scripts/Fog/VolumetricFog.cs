@@ -12,6 +12,7 @@ public class VolumetricFog : MonoBehaviour
     public static bool Active { get; private set; }
 
     private const int NoiseSize = 64;
+    public static float BaseHaze = 0.03f; // share of full fog density laid over the whole map: aerial depth + light shafts
     private static readonly int RtId = Shader.PropertyToID("_VolFogRT");
 
     private Camera cam;
@@ -29,6 +30,7 @@ public class VolumetricFog : MonoBehaviour
         mat = new Material(sh) { hideFlags = HideFlags.HideAndDontSave };
         noise = BuildNoise();
         mat.SetTexture("_FogNoise", noise);
+        Shader.SetGlobalTexture("_NfCloudTex", Texture2D.whiteTexture); // WorldLighting replaces it with the cloud map once it exists
         cmd = new CommandBuffer { name = "VolumetricFog" };
         cam.AddCommandBuffer(CameraEvent.AfterForwardAlpha, cmd);
         cam.depthTextureMode |= DepthTextureMode.Depth;
@@ -69,7 +71,7 @@ public class VolumetricFog : MonoBehaviour
         mat.SetColor("_FogAmbient", ambient[0] * RenderSettings.ambientIntensity);
         mat.SetColor("_FogAlbedo", new Color(0.62f, 0.68f, 0.78f));
         mat.SetVector("_FogParams", new Vector4(0.3f, 16f, 8f, 250f));
-        mat.SetVector("_FogParams2", new Vector4(0.045f, 0.12f, mode == 2 ? 24 : 12, 0));
+        mat.SetVector("_FogParams2", new Vector4(0.045f, 0.12f, mode == 2 ? 24 : 12, BaseHaze));
         mat.SetVector("_FogWind", new Vector3(1.5f, 0f, 0.6f));
 
         int div = mode == 2 ? 2 : 4;

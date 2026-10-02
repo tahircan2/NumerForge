@@ -58,6 +58,17 @@ public class AudioService : MonoBehaviour
     };
     private static readonly HashSet<string> CombatVfx = new HashSet<string>
         { "Hit_Flash", "Block_Spark", "Arrow_Impact", "Bolt_Impact", "Siege_Impact", "Death_Dust" };
+    // Workers' hammering/chopping/mining is background texture: heard only when the view is close on the people doing it.
+    private static readonly HashSet<string> WorkVfx = new HashSet<string>
+        { "Gather_Wood", "Gather_Gold", "Gather_Food", "Hammer_Spark", "Construction_Dust", "Deposit_Gold", "Deposit_Food", "Deposit_Wood" };
+    // Player feedback (commands, spawns, ages, weather) is never attenuated by where the camera looks.
+    private static readonly HashSet<string> FeedbackVfx = new HashSet<string>
+        { "Building_Complete", "Unit_Spawn", "Age_Up", "Tech_Done", "Thunder", "Ping_Move", "Ping_Attack", "Ping_Gather", "Ping_Obelisk",
+          "Op_Add", "Op_Subtract", "Op_Multiply", "Op_Divide", "Op_Power", "Op_Derivative", "Op_Measure" };
+
+    private const float WorkZoomStart = 0.3f;    // below this much zoom-in, work sounds are silent (default view is ~0.5: a faint hint)
+    private const float WorkMinGap = 0.22f;      // seconds between any two work sounds (5 per second at most)
+    private const float WorldMinZoomGain = 0.45f; // combat/world sounds at full zoom-out, relative to full zoom-in
 
     private static AudioService instance;
     private readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
@@ -79,7 +90,7 @@ public class AudioService : MonoBehaviour
     private float nextStepTick, crowdVolume = 0.4f;
     private string bedState = "";
     private string bedClip = "";
-    private float lastCombat = -100f;
+    private float lastCombat = -100f, lastWork = -100f;
     private bool ended;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -96,7 +107,7 @@ public class AudioService : MonoBehaviour
         if (instance == null) return;
         if (CombatVfx.Contains(vfxName)) instance.lastCombat = Time.time;
         if (vfxName == "Age_Up") instance.PlayStinger("mus_ageup");
-        if (Map.TryGetValue(vfxName, out var e)) instance.Play(e.clips, pos, e.vol, e.pitch);
+        if (Map.TryGetValue(vfxName, out var e)) instance.Play(vfxName, e.clips, pos, e.vol, e.pitch);
     }
 
     public static void PlayUi(string clip, float vol, float pitch = 1f)
@@ -168,17 +179,51 @@ public class AudioService : MonoBehaviour
 
     private const float SfxRadius = 70f;
 
-    private void Play(string[] names, Vector3 pos, float vol, float pitchOffset)
+    // 0 = camera at its highest, 1 = at its closest. Sound follows attention: the closer the view, the more of the world is heard.
+    private static float ZoomIn()
+    {
+        var rig = RTSCameraController.Instance;
+        var cam = Camera.main;
+        if (rig == null || cam == null) return 1f;
+        return 1f - Mathf.InverseLerp(rig.minHeight, rig.maxHeight, cam.transform.position.y);
+    }
+
+    private static float Flat(Vector3 a, Vector3 b) => Mathf.Sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
+
+    private void Play(string vfxName, string[] names, Vector3 pos, float vol, float pitchOffset)
     {
         // World sounds only count when the local player can see the spot and it is near the view; an enemy building
         // site across the map must not be heard.
         var sel = SelectionManager.Instance;
-        if (sel != null && LookPoint(out var look) && ((pos - look).sqrMagnitude > SfxRadius * SfxRadius
-            || !VisibilityService.IsEnemyVisible(sel.playerTeam, pos))) return;
+        float gain = 1f;
+        bool work = WorkVfx.Contains(vfxName);
+        if (sel != null && LookPoint(out var look))
+        {
+            if ((pos - look).sqrMagnitude > SfxRadius * SfxRadius || !VisibilityService.IsEnemyVisible(sel.playerTeam, pos)) return;
+            if (!FeedbackVfx.Contains(vfxName))
+            {
+                float zoom = ZoomIn(), d = Flat(pos, look);
+                if (work)
+                {
+                    // Silent when zoomed out, swelling as the view closes in on the worker; only the middle of the view is heard.
+                    float r = Mathf.Lerp(12f, 24f, zoom);
+                    gain = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(WorkZoomStart, 1f, zoom)) * (1f - Mathf.SmoothStep(r * 0.3f, r, d));
+                    if (gain < 0.04f) return;
+                }
+                else
+                {
+                    gain = Mathf.Lerp(WorldMinZoomGain, 1f, zoom) * Mathf.Lerp(1f, 0.4f, Mathf.SmoothStep(SfxRadius * 0.2f, SfxRadius, d));
+                }
+            }
+        }
         string name = names[Random.Range(0, names.Length)];
         // Cheap flood guard: the same sound within 60 ms is one sound (a 30-unit volley is one clash, not 30 voices).
+        // Work sounds additionally share one gap so a crowd of workers is a few taps, not a wall.
         if (lastPlayed.TryGetValue(name, out var t) && Time.unscaledTime - t < 0.06f) return;
+        if (work && Time.unscaledTime - lastWork < WorkMinGap) return;
         lastPlayed[name] = Time.unscaledTime;
+        if (work) lastWork = Time.unscaledTime;
+        vol *= gain;
         var clip = Clip("SFX/" + name);
         if (clip == null) return;
         var s = voices[voice];
@@ -323,7 +368,7 @@ public class AudioService : MonoBehaviour
             var s = fires[i];
             if (s == null) continue; // source destroyed or never built (Awake aborted / hot reload)
             if (t != null) s.transform.position = t.transform.position;
-            s.volume = Mathf.MoveTowards(s.volume, t != null ? 0.4f * quiet : 0f, Time.unscaledDeltaTime / 1f);
+            s.volume = Mathf.MoveTowards(s.volume, t != null ? 0.4f * quiet * Mathf.Lerp(0.45f, 1f, ZoomIn()) : 0f, Time.unscaledDeltaTime / 1f);
             if (s.volume > 0f && !s.isPlaying) s.Play();
             else if (s.volume == 0f && s.isPlaying) s.Stop();
         }
@@ -370,6 +415,7 @@ public class AudioService : MonoBehaviour
         // A marching group would otherwise fire in unison and clip: stagger each unit's stride, cap the steps per tick,
         // and lower the volume as more units walk near the view.
         int walkers = 0, played = 0;
+        float stepRadius = Mathf.Lerp(StepRadius * 0.45f, StepRadius, ZoomIn()); // zoomed out, only the middle of the view is heard
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
             if (u == null || u.IsDead) continue;
@@ -377,7 +423,7 @@ public class AudioService : MonoBehaviour
             strides.TryGetValue(u, out var st);
             float moved = st.pos == default ? 0f : Vector3.Distance(new Vector3(pos.x, 0f, pos.z), new Vector3(st.pos.x, 0f, st.pos.z));
             float d = st.pos == default ? Random.Range(0f, StepStride) : st.dist + moved;
-            bool near = (pos - look).sqrMagnitude < StepRadius * StepRadius;
+            bool near = (pos - look).sqrMagnitude < stepRadius * stepRadius;
             if (near && moved > 0.001f) walkers++;
             if (near && d >= StepStride && played < StepsPerTick && (u.teamId == sel.playerTeam || VisibilityService.IsEnemyVisible(sel.playerTeam, pos)))
             {
@@ -391,7 +437,7 @@ public class AudioService : MonoBehaviour
             strides[u] = (pos, near ? d : 0f);
         }
 
-        crowdVolume = 0.4f / Mathf.Sqrt(Mathf.Max(1f, walkers / 3f));
+        crowdVolume = 0.4f / Mathf.Sqrt(Mathf.Max(1f, walkers / 3f)) * Mathf.Lerp(0.3f, 1f, ZoomIn());
 
         if (strides.Count > FogOfWarManager.RegisteredUnits.Count + 16)
         {

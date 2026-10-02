@@ -67,17 +67,20 @@ public static class BuildingDecorBuilder
     public static void BuildLife()
     {
         Build();
-        var flame = ParticleMat("M_R7_Flame", "Legacy Shaders/Particles/Additive", Fx + "TinyFlame.tif");
         var smoke = ParticleMat("M_R7_Smoke", "Legacy Shaders/Particles/Alpha Blended", Fx + "SmokePuff.png");
+        var glow = ParticleMat("M_W1_Ember", "Legacy Shaders/Particles/Additive", "Assets/Art/Resources/UI/NF_Glow.png");
+        var flames = ParticleMat("M_W1_Flame", "Legacy Shaders/Particles/Additive", "Assets/Art/Resources/VFX/T_W1_FlameSheet.png");
+        var torch = BuildTorchPrefab(flames, glow, smoke);
         foreach (var type in Torched.Union(Chimneys))
         {
             string path = $"Assets/Art/Resources/Props/PF_DECOR_{type}.prefab";
             var root = PrefabUtility.LoadPrefabContents(path);
-            if (Torched.Contains(type)) { Torch(root.transform, flame, 2.3f, 2.3f); Torch(root.transform, flame, -2.3f, 2.3f); }
+            if (Torched.Contains(type)) { AddTorch(root.transform, torch, 2.3f, 2.3f); AddTorch(root.transform, torch, -2.3f, 2.3f); }
             if (Chimneys.Contains(type)) Chimney(root.transform, smoke, type);
             PrefabUtility.SaveAsPrefabAsset(root, path);
             PrefabUtility.UnloadPrefabContents(root);
         }
+        BuildFirePrefab();
         AssetDatabase.SaveAssets();
     }
 
@@ -110,32 +113,146 @@ public static class BuildingDecorBuilder
         return ps;
     }
 
-    private static void Torch(Transform root, Material flame, float x, float z)
+    // W-01: a brazier fire: hot coals, a flame flipbook, a soft halo, rising embers and thin smoke, plus a flickering warm
+    // light. The flame sheet is procedural (docs/assets/build_fire_art.py): 8x8 frames, flame sits on the bottom edge.
+    private static Material Solid(string name, Color albedo, float metallic, float smooth, Color emission)
     {
-        var torch = new GameObject("Torch").transform;
-        torch.SetParent(root, false); torch.localPosition = new Vector3(x, 0f, z);
-        var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        Object.DestroyImmediate(pole.GetComponent<Collider>());
-        pole.transform.SetParent(torch, false); pole.transform.localScale = new Vector3(0.14f, 0.45f, 0.14f); pole.transform.localPosition = Vector3.up * 0.45f;
-        pole.GetComponent<Renderer>().sharedMaterial = Mat("M_KayKit_Hexagon_Atlas");
+        string path = "Assets/Art/Materials/" + name + ".mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null) AssetDatabase.CreateAsset(m = new Material(Shader.Find("Standard")), path);
+        m.color = albedo; m.SetFloat("_Metallic", metallic); m.SetFloat("_Glossiness", smooth);
+        m.SetColor("_EmissionColor", emission);
+        if (emission.maxColorComponent > 0f) m.EnableKeyword("_EMISSION"); else m.DisableKeyword("_EMISSION");
+        m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        EditorUtility.SetDirty(m);
+        return m;
+    }
 
-        var ps = Particles(torch, "Flame", flame, Vector3.up * 1.15f);
-        var main = ps.main;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.8f); main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.25f);
-        main.startSize = new ParticleSystem.MinMaxCurve(1.0f, 1.4f); main.startColor = Color.white;
-        var em = ps.emission; em.rateOverTime = 6f;
-        // TinyFlame.tif is an 11x11 flipbook: without a sheet module the particle shows all 121 frames at once (an invisible smudge).
-        var sheet = ps.textureSheetAnimation; sheet.enabled = true; sheet.mode = ParticleSystemAnimationMode.Grid;
-        sheet.numTilesX = 11; sheet.numTilesY = 11; sheet.animation = ParticleSystemAnimationType.WholeSheet;
-        sheet.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0f, 1f, 1f)); sheet.cycleCount = 1;
+    // The torch is one prefab, nested into every decor cluster (the particle YAML is large, and one source keeps the look in sync).
+    private static GameObject BuildTorchPrefab(Material flame, Material glow, Material smoke)
+    {
+        var iron = Solid("M_W1_Iron", new Color(0.13f, 0.12f, 0.12f), 0.7f, 0.35f, Color.black);
+        var coals = Solid("M_W1_Coals", new Color(0.12f, 0.04f, 0.02f), 0f, 0.1f, new Color(1f, 0.3f, 0.06f) * 1.1f);
+        var rootGo = new GameObject("PF_PROP_Torch");
+        var torch = rootGo.transform;
+        Part(torch, PrimitiveType.Cylinder, new Vector3(0.12f, 0.45f, 0.12f), Vector3.up * 0.45f, iron);
+        Part(torch, PrimitiveType.Cylinder, new Vector3(0.36f, 0.05f, 0.36f), Vector3.up * 0.93f, iron);
+        Part(torch, PrimitiveType.Cylinder, new Vector3(0.3f, 0.02f, 0.3f), Vector3.up * 0.965f, coals);
+
+        var fire = Fire(torch, Vector3.up * 0.97f, 1f, 0.34f, flame, glow, smoke);
 
         var lightGo = new GameObject("Light");
-        lightGo.transform.SetParent(torch, false); lightGo.transform.localPosition = Vector3.up * 1.2f;
+        lightGo.transform.SetParent(torch, false); lightGo.transform.localPosition = Vector3.up * 1.3f;
         var l = lightGo.AddComponent<Light>();
-        l.type = LightType.Point; l.range = 5f; l.color = new Color(1f, 0.62f, 0.28f); l.shadows = LightShadows.None;
+        l.type = LightType.Point; l.range = 7f; l.color = new Color(1f, 0.6f, 0.26f); l.shadows = LightShadows.None;
         var so = new SerializedObject(lightGo.AddComponent<TorchLight>());
-        so.FindProperty("flame").objectReferenceValue = ps.GetComponent<Renderer>();
+        so.FindProperty("flame").objectReferenceValue = fire.GetComponent<Renderer>();
         so.ApplyModifiedPropertiesWithoutUndo();
+
+        var prefab = PrefabUtility.SaveAsPrefabAsset(rootGo, "Assets/Art/Resources/Props/PF_PROP_Torch.prefab");
+        Object.DestroyImmediate(rootGo);
+        return prefab;
+    }
+
+    private static void AddTorch(Transform root, GameObject torchPrefab, float x, float z)
+    {
+        var t = (GameObject)PrefabUtility.InstantiatePrefab(torchPrefab, root);
+        t.transform.localPosition = new Vector3(x, 0f, z);
+    }
+
+    // One fire: flame flipbook standing on `at`, soft halo, rising embers, thin smoke. `k` scales sizes and heights.
+    private static ParticleSystem Fire(Transform parent, Vector3 at, float k, float haloAlpha, Material flame, Material glow, Material smoke)
+    {
+        var fire = Particles(parent, "Flame", flame, at);
+        var main = fire.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, 1.4f); main.startSpeed = 0f;
+        main.startSize3D = true; // the flame fills about half of its frame's width, so the card is wider than tall
+        main.startSizeX = new ParticleSystem.MinMaxCurve(1.5f * k, 1.95f * k);
+        main.startSizeY = new ParticleSystem.MinMaxCurve(1.15f * k, 1.5f * k);
+        main.startSizeZ = new ParticleSystem.MinMaxCurve(1f);
+        main.startColor = Color.white;
+        var em = fire.emission; em.rateOverTime = 4.2f;
+        var fshape = fire.shape; fshape.enabled = false;
+        fire.GetComponent<ParticleSystemRenderer>().pivot = new Vector3(0f, 0.46f, 0f); // flame stands on its base, not centred on it
+        var sheet = fire.textureSheetAnimation; sheet.enabled = true; sheet.mode = ParticleSystemAnimationMode.Grid;
+        sheet.numTilesX = 8; sheet.numTilesY = 8; sheet.animation = ParticleSystemAnimationType.WholeSheet;
+        sheet.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0f, 1f, 1f)); sheet.cycleCount = 1;
+        sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, 1f);
+        Fade(fire, Color.white, Color.white, new Color(1f, 0.85f, 0.7f), 0.9f);
+        Size(fire, 0.9f, 1.05f, 0.8f);
+
+        var halo = Particles(parent, "Halo", glow, at + Vector3.up * 0.45f * k);
+        main = halo.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 2.4f); main.startSpeed = 0f;
+        main.startSize = new ParticleSystem.MinMaxCurve(2.4f * k, 3.2f * k); main.startColor = Color.white;
+        em = halo.emission; em.rateOverTime = 1.4f;
+        var hshape = halo.shape; hshape.enabled = false;
+        Fade(halo, new Color(1f, 0.6f, 0.25f), new Color(1f, 0.55f, 0.2f), new Color(1f, 0.4f, 0.12f), haloAlpha);
+        Size(halo, 0.8f, 1f, 0.85f);
+
+        var embers = Particles(parent, "Embers", glow, at + Vector3.up * 0.1f * k);
+        main = embers.main;
+        main.maxParticles = 30; main.gravityModifier = -0.1f;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.4f); main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f * k, 1.4f * k);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.07f * k, 0.15f * k); main.startColor = Color.white;
+        em = embers.emission; em.rateOverTime = 6f;
+        var eshape = embers.shape; eshape.angle = 22f; eshape.radius = 0.1f * k;
+        Fade(embers, new Color(1f, 0.85f, 0.45f), new Color(1f, 0.45f, 0.1f), new Color(0.4f, 0.05f, 0f), 1f);
+        Size(embers, 1f, 0.8f, 0.2f);
+        Sway(embers, 0.55f);
+
+        var wisp = Particles(parent, "Smoke", smoke, at + Vector3.up * 0.55f * k);
+        main = wisp.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(2.4f, 3.4f); main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f * k, 0.8f * k);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.45f * k, 0.75f * k); main.startColor = new Color(0.36f, 0.34f, 0.33f, 0.22f);
+        em = wisp.emission; em.rateOverTime = 1.6f;
+        Fade(wisp, Color.white, Color.white, Color.white, 1f);
+        Size(wisp, 0.6f, 1.2f, 2.1f);
+        Sway(wisp, 0.3f);
+        return fire;
+    }
+
+    // Burning-building flame (WorldDecorator, heavy damage): the same fire, about twice the size, no pole.
+    [MenuItem("Tools/CSE377/Art/Build W-01 Fire Prefab")]
+    public static void BuildFirePrefab()
+    {
+        var root = new GameObject("PF_VFX_Fire_Flame");
+        Fire(root.transform, Vector3.zero, 2f, 0.16f, ParticleMat("M_W1_Flame", "Legacy Shaders/Particles/Additive", "Assets/Art/Resources/VFX/T_W1_FlameSheet.png"),
+            ParticleMat("M_W1_Ember", "Legacy Shaders/Particles/Additive", "Assets/Art/Resources/UI/NF_Glow.png"),
+            ParticleMat("M_R7_Smoke", "Legacy Shaders/Particles/Alpha Blended", Fx + "SmokePuff.png"));
+        PrefabUtility.SaveAsPrefabAsset(root, "Assets/Art/Resources/VFX/PF_VFX_Fire_Flame.prefab");
+        Object.DestroyImmediate(root);
+        AssetDatabase.SaveAssets();
+    }
+
+    private static void Part(Transform parent, PrimitiveType type, Vector3 scale, Vector3 pos, Material m)
+    {
+        var go = GameObject.CreatePrimitive(type);
+        Object.DestroyImmediate(go.GetComponent<Collider>());
+        go.transform.SetParent(parent, false); go.transform.localScale = scale; go.transform.localPosition = pos;
+        var r = go.GetComponent<Renderer>();
+        r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
+    // Colour over life: a, b, c across the lifetime; alpha ramps in fast and out to nothing.
+    private static void Fade(ParticleSystem ps, Color a, Color b, Color c, float peak)
+    {
+        var col = ps.colorOverLifetime; col.enabled = true;
+        var g = new Gradient();
+        g.SetKeys(new[] { new GradientColorKey(a, 0f), new GradientColorKey(b, 0.45f), new GradientColorKey(c, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(peak, 0.12f), new GradientAlphaKey(peak * 0.7f, 0.6f), new GradientAlphaKey(0f, 1f) });
+        col.color = g;
+    }
+
+    private static void Size(ParticleSystem ps, float start, float mid, float end)
+    {
+        var size = ps.sizeOverLifetime; size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, start), new Keyframe(0.3f, mid), new Keyframe(1f, end)));
+    }
+
+    private static void Sway(ParticleSystem ps, float strength)
+    {
+        var n = ps.noise; n.enabled = true; n.strength = strength; n.frequency = 1.2f; n.scrollSpeed = 0.8f; n.quality = ParticleSystemNoiseQuality.Low;
     }
 
     private static void Chimney(Transform root, Material smoke, string type)

@@ -321,6 +321,15 @@ Where used in project: UiTheme (panels, frames, buttons, bars, menu, HUD, modals
 Replaces: the V10 Kenney UI Pack / Fantasy UI Borders sprites (deleted)
 ```
 
+### NumerForge flame sheet (T_W1_FlameSheet)
+
+```text
+Asset: T_W1_FlameSheet.png (8x8 flame flipbook) and the W-01 torch / blaze particle prefabs built from it
+Source: original, generated procedurally by docs/assets/build_fire_art.py (no third-party art)
+License: project-owned
+Where used in project: torch fires (PF_DECOR_*), PF_VFX_Fire_Flame (heavily damaged buildings)
+```
+
 ### Menu backdrop render (NF_BgMenu)
 
 ```text
@@ -380,7 +389,7 @@ License: Unity Asset Store EULA (free asset)
 Commercial use allowed?: yes
 Attribution required?: no
 Used files: Art/Source/UnityParticlePack/ Explosion, SmokePuff, SmokePuff01, SmokePuff02, TinyFlame, TinyStones
-Where used in project: PF_VFX_Siege_Impact, Building_Collapse, Death_Dust (prefab structure), M_R7_Flame, M_R7_Smoke
+Where used in project: PF_VFX_Siege_Impact, Building_Collapse, Death_Dust (prefab structure), M_R7_Smoke
 Notes: rest of the pack deleted
 ```
 

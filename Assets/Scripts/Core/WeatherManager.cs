@@ -56,6 +56,8 @@ public class WeatherManager : MonoBehaviour
     {
         gameObject.AddComponent<WeatherVfx>();
         gameObject.AddComponent<WindController>();
+        gameObject.AddComponent<WorldLighting>();
+        gameObject.AddComponent<LightShafts>();
     }
 
     private void Update()
