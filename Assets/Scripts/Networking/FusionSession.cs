@@ -274,8 +274,8 @@ public class FusionSession : MonoBehaviour
             if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame) return;
             ActionPlanData plan = JsonUtility.FromJson<ActionPlanData>(Encoding.UTF8.GetString(data));
             plan?.Normalize();
-            bool ok = AiCommanderPanel.ExecutePlanOnHost(plan, TeamOf(runner, sender), out string reason);
-            FusionCommands.Rpc_Result(runner, sender, "plan " + plan?.plan_id, ok, reason);
+            bool ok = AiCommanderPanel.ExecutePlanOnHost(plan, TeamOf(runner, sender), out string reason, out string report);
+            FusionCommands.Rpc_Result(runner, sender, "plan " + plan?.plan_id, ok, string.IsNullOrEmpty(report) ? reason : report);
             return;
         }
         if (key == MapKey)
@@ -415,8 +415,10 @@ public class FusionCommands : SimulationBehaviour
         bool cheat = id.StartsWith("cheat ");
         if (AoEHUDManager.Instance != null && (plan || cheat || !ok))
             AoEHUDManager.Instance.ShowStatusMessage(cheat ? (ok ? $"✅ {message}" : $"❌ {message}")
-                : ok ? $"✅ AI plan accepted: {message}" : $"❌ Host rejected {id}: {message}");
+                : plan ? (ok ? "✅ AI plan accepted (details in the AI chat)" : "❌ Host rejected the AI plan (details in the AI chat)")
+                : $"❌ Host rejected {id}: {message}");
         if (cheat) DebugCheatManager.LastClientMessage = message;
+        if (plan && AiCommanderPanel.Instance != null) AiCommanderPanel.Instance.OnHostPlanResult(id.Substring(5), ok, message);
     }
 
     // A client's cheat goes to the host, which applies it to the team of the sending connection.

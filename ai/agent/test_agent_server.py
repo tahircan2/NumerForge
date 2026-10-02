@@ -45,6 +45,7 @@ def test_agent_server():
             assert resp.status == 200
             data = json.loads(resp.read().decode("utf-8"))
             assert data["status"] == "ok" and data["ready"] is False and data["reason"] == "no_api_key", data
+            assert data["model"], data
             print("Health check passed! ✅")
 
         # 2. No key → 503 with a reason, never a stand-in answer
