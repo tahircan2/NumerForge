@@ -128,6 +128,9 @@ public static class GameData
         public float foodGatherMultiplier;
         public float woodGatherMultiplier;
         public float goldGatherMultiplier;
+        public float operationDurationMultiplier;
+        public float operationCooldownMultiplier;
+        public float operationCostMultiplier;
     }
 
     [Serializable]
@@ -145,7 +148,8 @@ public static class GameData
         public int obeliskEssenceAmount;
         public float obeliskEssenceIntervalSeconds;
         public int productionQueueLimit;
-        public float weatherDurationSeconds;
+        public float weatherDurationMinSeconds;
+        public float weatherDurationMaxSeconds;
         public float weatherTransitionSeconds;
         public WeatherEffect[] weatherEffects;
         public CombatConstants combat;

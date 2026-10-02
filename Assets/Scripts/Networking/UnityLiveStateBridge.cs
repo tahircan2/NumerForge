@@ -494,6 +494,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                 current_weather = snap.weather?.currentWeather ?? "Clear",
                 remaining_seconds = snap.weather?.remainingSeconds ?? 0,
                 next_weather = snap.weather?.nextWeather ?? "Clear",
+                after_next_weather = snap.weather?.afterNextWeather ?? "Unknown",
                 forecast_available = snap.weather?.forecastAvailable ?? false
             },
             match_winner = GameVictoryManager.Instance != null ? GameVictoryManager.Instance.Winner ?? "" : "",
@@ -893,6 +894,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public string current_weather;
         public int remaining_seconds;
         public string next_weather;
+        public string after_next_weather;
         public bool forecast_available;
     }
 

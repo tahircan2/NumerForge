@@ -102,5 +102,6 @@ public class WeatherInfo
     public string currentWeather; // Clear, Rain, Storm, Heatwave
     public int remainingSeconds;
     public string nextWeather;    // Forecast (if Observatory built)
+    public string afterNextWeather; // Second forecast cycle (if Observatory built)
     public bool forecastAvailable;
 }

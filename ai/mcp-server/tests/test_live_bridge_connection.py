@@ -116,8 +116,9 @@ def test_mock_unity_server_integration():
         assert weather["source"] == "live_unity_bridge" and weather["current_weather"] == "Rain"
         assert weather["remaining_seconds"] == 25.0
         assert weather["forecast_available"] is True and weather["next_weather"] == "Storm"
+        assert weather["after_next_weather"] == "Heatwave"
         weather_p2 = get_weather_forecast("Player2")
-        assert weather_p2["forecast_available"] is False and weather_p2["next_weather"] == "Unknown"
+        assert weather_p2["forecast_available"] is False and weather_p2["next_weather"] == "Unknown" and weather_p2["after_next_weather"] == "Unknown"
 
         sites = get_build_sites("Player1")
         assert sites["source"] == "live_unity_bridge"

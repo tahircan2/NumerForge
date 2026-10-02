@@ -29,19 +29,18 @@ public class WeatherManager : MonoBehaviour
     [Header("Current State")]
     public WeatherType currentWeather = WeatherType.Clear;
     public WeatherType nextWeather = WeatherType.Rain;
+    public WeatherType afterNextWeather = WeatherType.Rain; // two-cycle forecast (Observatory)
     // False on a client whose host snapshot withholds the forecast ("Unknown": no Observatory).
     public bool NextWeatherKnown { get; private set; } = true;
     public float timerRemaining;
 
     private float elapsed;
     private int cycleIndex = -1;
+    private float cycleStart;
+    private float cycleLength;
     private System.Random accuracyRng;
 
     public event Action<WeatherType> OnWeatherChanged;
-
-    private Light sunLight;
-    private Color defaultSunColor = Color.white;
-    private float defaultSunIntensity = 1.2f;
 
     private void Awake()
     {
@@ -55,13 +54,6 @@ public class WeatherManager : MonoBehaviour
 
     private void Start()
     {
-        sunLight = FindAnyObjectByType<Light>();
-        if (sunLight != null)
-        {
-            defaultSunColor = sunLight.color;
-            defaultSunIntensity = sunLight.intensity;
-        }
-        ApplyWeatherAmbiance();
         gameObject.AddComponent<WeatherVfx>();
         gameObject.AddComponent<WindController>();
     }
@@ -75,37 +67,51 @@ public class WeatherManager : MonoBehaviour
         if (context == null) return;
 
         elapsed += Time.deltaTime;
-        float cycle = CycleSeconds;
-        int index = Mathf.FloorToInt(elapsed / cycle);
-        timerRemaining = cycle * (index + 1) - elapsed;
-        if (index == cycleIndex) return;
+        bool advanced = false;
+        while (cycleIndex < 0 || elapsed >= cycleStart + cycleLength)
+        {
+            if (cycleIndex >= 0) cycleStart += cycleLength;
+            cycleIndex++;
+            cycleLength = CycleSeconds(context.WeatherSeed, cycleIndex);
+            advanced = true;
+        }
+        timerRemaining = cycleStart + cycleLength - elapsed;
+        if (!advanced) return;
 
-        cycleIndex = index;
         accuracyRng ??= new System.Random((int)context.WeatherSeed);
-        currentWeather = WeatherForCycle(context.WeatherSeed, index);
-        nextWeather = WeatherForCycle(context.WeatherSeed, index + 1);
+        currentWeather = WeatherForCycle(context.WeatherSeed, cycleIndex);
+        nextWeather = WeatherForCycle(context.WeatherSeed, cycleIndex + 1);
+        afterNextWeather = WeatherForCycle(context.WeatherSeed, cycleIndex + 2);
         ApplyWeatherAmbiance();
         OnWeatherChanged?.Invoke(currentWeather);
-        Debug.Log($"[WeatherManager] Cycle {index}: {currentWeather}, next {nextWeather}");
+        Debug.Log($"[WeatherManager] Cycle {cycleIndex} ({cycleLength:F0}s): {currentWeather}, next {nextWeather}, then {afterNextWeather}");
     }
 
-    private static float CycleSeconds =>
-        GameData.Constants.weatherDurationSeconds + GameData.Constants.weatherTransitionSeconds;
+    /// <summary>Weather part of the cycle, seeded per match: min..max seconds, plus the fixed transition.</summary>
+    public static float CycleSeconds(uint weatherSeed, int index)
+    {
+        var c = GameData.Constants;
+        int span = Mathf.Max(1, Mathf.RoundToInt(c.weatherDurationMaxSeconds - c.weatherDurationMinSeconds) + 1);
+        float duration = c.weatherDurationMinSeconds + Mix(weatherSeed ^ 0xA5A5A5A5u, index) % (uint)span;
+        return duration + c.weatherTransitionSeconds;
+    }
 
     /// <summary>Last weatherTransitionSeconds of a cycle (and before the first): the zone behaves as Clear.</summary>
     public bool IsTransitioning => timerRemaining <= GameData.Constants.weatherTransitionSeconds;
 
     // murmur3 finalizer: FNV over "Cycle"+index barely mixes a trailing digit and yields a fixed rotation.
-    public static WeatherType WeatherForCycle(uint weatherSeed, int index)
+    private static uint Mix(uint weatherSeed, int index)
     {
         uint h = weatherSeed ^ ((uint)index * 0x9E3779B9u);
         h ^= h >> 16; h *= 0x85EBCA6Bu;
         h ^= h >> 13; h *= 0xC2B2AE35u;
         h ^= h >> 16;
-        return (WeatherType)(h % 4);
+        return h;
     }
 
-    public void SyncFromHost(string hostWeather, float remaining, string hostNextWeather)
+    public static WeatherType WeatherForCycle(uint weatherSeed, int index) => (WeatherType)(Mix(weatherSeed, index) % 4);
+
+    public void SyncFromHost(string hostWeather, float remaining, string hostNextWeather, string hostAfterNextWeather)
     {
         if (Enum.TryParse<WeatherType>(hostWeather, true, out var curW))
         {
@@ -117,7 +123,11 @@ public class WeatherManager : MonoBehaviour
             }
         }
         NextWeatherKnown = Enum.TryParse<WeatherType>(hostNextWeather, true, out var nextW);
-        if (NextWeatherKnown) nextWeather = nextW;
+        if (NextWeatherKnown)
+        {
+            nextWeather = nextW;
+            if (Enum.TryParse<WeatherType>(hostAfterNextWeather, true, out var afterW)) afterNextWeather = afterW;
+        }
         timerRemaining = remaining;
     }
 
@@ -143,6 +153,9 @@ public class WeatherManager : MonoBehaviour
         string name = currentWeather.ToString();
         return Array.Find(GameData.Constants.weatherEffects, e => e.weather == name);
     }
+
+    /// <summary>Weather effect on a caster standing in the zone; null = neutral (Clear, transition, outside).</summary>
+    public GameData.WeatherEffect OperationEffectAt(Vector3 casterPosition) => EffectAt(casterPosition);
 
     public float GetSpeedMultiplier(Vector3 position) => EffectAt(position)?.moveMultiplier ?? 1f;
 
@@ -186,29 +199,36 @@ public class WeatherManager : MonoBehaviour
         }
     }
 
+    // Weather tints only the Contested Center: the sun stays untouched and a point light over the zone carries the mood.
+    private Light centerLight;
+
     private void ApplyWeatherAmbiance()
     {
-        if (sunLight == null) sunLight = FindAnyObjectByType<Light>();
-        if (sunLight == null) return;
+        var context = GridManager.Instance != null ? GridManager.Instance.Context : null;
+        if (context == null) return;
+
+        if (centerLight == null)
+        {
+            var go = new GameObject("WeatherCenterLight");
+            go.transform.SetParent(transform, false);
+            centerLight = go.AddComponent<Light>();
+            centerLight.type = LightType.Point;
+            centerLight.shadows = LightShadows.None;
+        }
+
+        var b = context.ContestedCenterBounds;
+        Vector3 center = CoordinateUtility.GridToWorld(new Vector2Int(b.x + b.width / 2, b.y + b.height / 2), context.Width, context.Height, context.CellSize);
+        center.y = MapVisualBuilder.GetTerrainHeightAtWorld(center) + 18f;
+        centerLight.transform.position = center;
+        centerLight.range = b.width * context.CellSize * 0.8f;
 
         switch (currentWeather)
         {
-            case WeatherType.Clear:
-                sunLight.color = new Color(1f, 0.96f, 0.88f);
-                sunLight.intensity = defaultSunIntensity;
-                break;
-            case WeatherType.Rain:
-                sunLight.color = new Color(0.7f, 0.8f, 0.95f);
-                sunLight.intensity = 0.85f;
-                break;
-            case WeatherType.Storm:
-                sunLight.color = new Color(0.45f, 0.5f, 0.7f);
-                sunLight.intensity = 0.55f;
-                break;
-            case WeatherType.Heatwave:
-                sunLight.color = new Color(1.0f, 0.82f, 0.55f);
-                sunLight.intensity = 1.35f;
-                break;
+            case WeatherType.Rain:     centerLight.color = new Color(0.55f, 0.7f, 0.95f); centerLight.intensity = 1.2f; break;
+            case WeatherType.Storm:    centerLight.color = new Color(0.4f, 0.45f, 0.75f); centerLight.intensity = 1.6f; break;
+            case WeatherType.Heatwave: centerLight.color = new Color(1f, 0.7f, 0.3f);     centerLight.intensity = 1.8f; break;
+            default:                   centerLight.intensity = 0f; break;
         }
+        centerLight.enabled = centerLight.intensity > 0f;
     }
 }
