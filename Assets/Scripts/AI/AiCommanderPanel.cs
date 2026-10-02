@@ -52,6 +52,7 @@ public class AiCommanderPanel : MonoBehaviour
     [SerializeField] private ScrollRect chatScroll;
     [SerializeField] private Button fixButton;
     private const int MaxChatLines = 40;
+    private AiStatusBadge _badge;
 
     [Header("Interactive Query (Adım 4.3)")]
     [SerializeField] private TMP_InputField queryInputField;
@@ -67,11 +68,16 @@ public class AiCommanderPanel : MonoBehaviour
     private AgentGatewayResponse _lastReply;
     private string _currentPlayerId = "Player1";
     private string _lastQuery;
+    private ActionPlanData _sentPlan;     // client: approved plan awaiting the host's per-action result
     // A new panel per match scene, so the gateway's conversation memory starts fresh each match.
     private readonly string _conversationId = Guid.NewGuid().ToString("N");
 
     public ActionPlanData PendingPlan => _pendingPlan;
     public string CurrentPlayerId => _currentPlayerId;
+    public bool IsOpen => panelRoot != null && panelRoot.activeSelf;
+
+    // The panel object is hidden with the panel, which would stop its coroutines; the badge stays active.
+    private MonoBehaviour Runner => _badge != null && _badge.isActiveAndEnabled ? _badge : this;
 
     // ── Events ────────────────────────────────────────────────────────────
     public event Action<ActionPlanData> OnPlanApproved;
@@ -124,8 +130,10 @@ public class AiCommanderPanel : MonoBehaviour
         RectTransform chat = null,
         ScrollRect scroll = null,
         Button why = null,
-        Button fix = null)
+        Button fix = null,
+        AiStatusBadge badge = null)
     {
+        _badge = badge;
         panelRoot = root;
         if (panelRoot != null && panelRoot.GetComponent<PanelTween>() == null) panelRoot.AddComponent<PanelTween>();
         summaryText = summary;
@@ -210,12 +218,13 @@ public class AiCommanderPanel : MonoBehaviour
         else if (string.IsNullOrEmpty(_currentPlayerId))
             _currentPlayerId = "Player1";
 
-        StartCoroutine(SendQueryCoroutine(query));
+        Runner.StartCoroutine(SendQueryCoroutine(query));
     }
 
     private System.Collections.IEnumerator SendQueryCoroutine(string query)
     {
         _lastQuery = query;
+        string questionId = Guid.NewGuid().ToString("N");
         if (retryButton != null) retryButton.gameObject.SetActive(false);
         AddChat($"<b>Sen:</b> {Plain(query)}", UiTheme.GoldText);
         SetText(summaryText, "Düşünüyor…");
@@ -245,7 +254,7 @@ public class AiCommanderPanel : MonoBehaviour
             switch (req.result)
             {
                 case UnityEngine.Networking.UnityWebRequest.Result.Success:
-                    error = ProcessGatewayResponse(req.downloadHandler.text) ? null : "The AI reply could not be read.";
+                    error = ProcessGatewayResponse(req.downloadHandler.text, questionId) ? null : "The AI reply could not be read.";
                     break;
                 case UnityEngine.Networking.UnityWebRequest.Result.ProtocolError:
                     string message = GatewayErrorMessage(req.downloadHandler.text);
@@ -261,12 +270,16 @@ public class AiCommanderPanel : MonoBehaviour
                     break;
             }
 
-            if (error != null) ShowError(error);
+            if (error != null)
+            {
+                ShowError(error);
+                if (_badge != null) _badge.Refresh();
+            }
         }
     }
 
     // False when the body is not JSON or carries neither a plan nor an answer.
-    private bool ProcessGatewayResponse(string jsonResponse)
+    private bool ProcessGatewayResponse(string jsonResponse, string questionId)
     {
         AgentGatewayResponse resp;
         try { resp = JsonUtility.FromJson<AgentGatewayResponse>(jsonResponse); }
@@ -280,6 +293,15 @@ public class AiCommanderPanel : MonoBehaviour
         _lastReply = resp;
 
         AddChat($"<b>AI:</b> {Plain(reply)}", resp.kind == "refuse" ? new Color(1f, 0.6f, 0.55f) : UiTheme.Ivory);
+        AddFeedbackRow(new AiFeedbackLog
+        {
+            question_id = questionId,
+            kind = hasPlan ? "plan" : resp.kind,
+            plan_id = hasPlan ? plan.plan_id : "",
+            latency_ms = resp.latency_ms,
+            model = resp.model,
+        });
+        if (_badge != null) _badge.ReportReply(resp.model, resp.latency_ms);
         if (hasPlan)
         {
             plan.Normalize();
@@ -338,10 +360,44 @@ public class AiCommanderPanel : MonoBehaviour
         if (chatScroll != null && isActiveAndEnabled) StartCoroutine(ScrollChatToEnd());
     }
 
+    // Replies that arrived while the panel was hidden could not scroll it.
+    private void OnEnable()
+    {
+        if (chatScroll != null) StartCoroutine(ScrollChatToEnd());
+    }
+
     private System.Collections.IEnumerator ScrollChatToEnd()
     {
         yield return null; // after the layout pass sized the new line
         if (chatScroll != null) chatScroll.verticalNormalizedPosition = 0f;
+    }
+
+    // One rating per reply; the log carries ids, kind, model and latency, never player or model text.
+    private void AddFeedbackRow(AiFeedbackLog entry)
+    {
+        if (chatContent == null) return;
+        var row = UiTheme.Rect(chatContent.gameObject, "Feedback", Vector2.zero, Vector2.one);
+        row.gameObject.AddComponent<LayoutElement>().minHeight = 22f;
+        Button up = null, down = null;
+        void Rate(string rating, Button chosen)
+        {
+            up.interactable = down.interactable = false;
+            (chosen == up ? down : up).gameObject.SetActive(false);
+            entry.rating = rating;
+            WriteFeedback(entry);
+        }
+        up = UiTheme.Button(row.gameObject, "Up", new Vector2(0f, 0f), new Vector2(0.12f, 1f), "+1", UiTheme.ButtonWood,
+            () => Rate("up", up));
+        down = UiTheme.Button(row.gameObject, "Down", new Vector2(0.13f, 0f), new Vector2(0.25f, 1f), "-1", UiTheme.ButtonWood,
+            () => Rate("down", down));
+    }
+
+    private static void WriteFeedback(AiFeedbackLog entry)
+    {
+        entry.timestamp = DateTime.UtcNow.ToString("o");
+        string path = System.IO.Path.Combine(Application.persistentDataPath, "ai_feedback.jsonl");
+        try { System.IO.File.AppendAllText(path, JsonUtility.ToJson(entry) + "\n"); }
+        catch (Exception e) { Debug.LogWarning($"[AiCommanderPanel] Feedback not saved ({path}): {e.Message}"); }
     }
 
     // The model often repeats its ActionPlan as a fenced JSON block; an unclosed fence runs to the end.
@@ -567,37 +623,171 @@ public class AiCommanderPanel : MonoBehaviour
         ActionPlanData planToExecute = _pendingPlan;
         _pendingPlan = null; // Clear immediately to block duplicate approvals!
 
+        // The panel stays open: the chat shows each action's result (A3-02).
+        ShowMessage("", "", retry: false);
+        SetState("Onaylandı");
+
         // A client's plan is validated and executed by the host only; the host answers with FusionCommands.Rpc_Result.
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
         {
             bool sent = FusionSession.Instance != null && FusionSession.Instance.SendPlan(JsonUtility.ToJson(planToExecute));
             LogDecision(sent ? "APPROVE_SENT_TO_HOST" : "REJECT_NO_HOST", planToExecute, executed: false);
-            if (sent) OnPlanApproved?.Invoke(planToExecute);
-            HidePanel();
+            if (sent)
+            {
+                _sentPlan = planToExecute;
+                AddChat("<b>Sonuç:</b> plan hosta gönderildi…", UiTheme.Muted);
+                OnPlanApproved?.Invoke(planToExecute);
+            }
+            else AddChat("<b>Sonuç:</b> host bağlantısı yok; plan gönderilmedi.", new Color(1f, 0.55f, 0.5f));
             return;
         }
 
-        bool executed = ExecutePlanOnHost(planToExecute, _currentPlayerId, out string failReason);
+        bool executed = ExecutePlanOnHost(planToExecute, _currentPlayerId, out string failReason, out string report);
         HudOverlay.Toast(executed ? "Plan approved" : $"Plan rejected: {failReason}");
         LogDecision(executed ? "APPROVE" : "REJECT_VALIDATION_FAILED", planToExecute, executed);
+        ShowPlanResult(planToExecute, executed, string.IsNullOrEmpty(report) ? failReason : report);
         if (executed) OnPlanApproved?.Invoke(planToExecute);
-        HidePanel();
+    }
+
+    // Client: the host's answer to the plan this player sent (FusionCommands.Rpc_ResultTo).
+    public void OnHostPlanResult(string planId, bool ok, string message)
+    {
+        if (_sentPlan == null || _sentPlan.plan_id != planId) return;
+        ActionPlanData plan = _sentPlan;
+        _sentPlan = null;
+        ShowPlanResult(plan, ok, message);
+    }
+
+    // `message`: a per-action report (FormatReport) or, for a plan refused as a whole, its reason.
+    private void ShowPlanResult(ActionPlanData plan, bool ok, string message)
+    {
+        string[] entries = ParseReport(message, plan.actions?.Count ?? 0);
+        if (entries == null)
+        {
+            AddChat(ok ? "<b>Sonuç:</b> plan uygulandı." : $"<b>Sonuç:</b> plan reddedildi: {Plain(message)}",
+                ok ? UiTheme.Ivory : new Color(1f, 0.55f, 0.5f));
+            return;
+        }
+        var sb = new System.Text.StringBuilder("<b>Sonuç:</b>");
+        for (int i = 0; i < entries.Length; i++)
+        {
+            ActionData a = plan.actions[i];
+            char status = entries[i][0];
+            string what = Plain(string.IsNullOrEmpty(a.description) ? a.actionType : a.description);
+            if (status == 'Q' || status == 'S')
+            {
+                sb.Append($"\n<color=#7CD67C>[OK]</color> {what}: {(status == 'Q' ? "kuyruğa alındı" : "başladı")}");
+                WatchOutcome(a);
+            }
+            else if (status == 'X')
+                sb.Append($"\n<color=#FF7A6E>[X]</color> {what}: reddedildi: {Plain(entries[i].Length > 2 ? entries[i].Substring(2) : "?")}");
+            else
+                sb.Append($"\n<color=#B8AE99>[-]</color> {what}: uygulanmadı (plan bütünüyle reddedildi)");
+        }
+        AddChat(sb.ToString(), UiTheme.Ivory);
+    }
+
+    // Report entries: Q queued, S started, X:reason rejected, - skipped because another action was rejected.
+    // Rpc_Result carries at most 200 characters, so rejection reasons share what the status codes leave.
+    private static string FormatReport(List<string> entries)
+    {
+        int rejected = entries.FindAll(x => x.StartsWith("X:")).Count;
+        int budget = rejected == 0 ? 0 : Mathf.Max(8, (190 - 2 * entries.Count) / rejected);
+        for (int i = 0; i < entries.Count; i++)
+        {
+            string e = entries[i].Replace('|', '/');
+            entries[i] = e.Length > budget + 2 && e.StartsWith("X:") ? e.Substring(0, budget + 2) : e;
+        }
+        return string.Join("|", entries);
+    }
+
+    private static string[] ParseReport(string report, int actionCount)
+    {
+        if (string.IsNullOrEmpty(report) || actionCount == 0) return null;
+        string[] entries = report.Split('|');
+        if (entries.Length != actionCount) return null;
+        foreach (string e in entries)
+            if (e.Length == 0 || "QSX-".IndexOf(e[0]) < 0 || (e.Length > 1 && e[1] != ':')) return null;
+        return entries;
+    }
+
+    // Outcome lines once the trained units appear or the building completes ("2 Spearman eğitildi").
+    private void WatchOutcome(ActionData a)
+    {
+        string team = _currentPlayerId;
+        if (a.actionType == "TRAIN_UNIT" && Enum.TryParse(a.unitType, out UnitType ut))
+        {
+            var known = new HashSet<Unit>(TeamUnits(team, ut));
+            int need = Mathf.Max(1, a.count);
+            Runner.StartCoroutine(WatchUntil(() =>
+            {
+                int fresh = 0;
+                foreach (var u in TeamUnits(team, ut)) if (!known.Contains(u)) fresh++;
+                return fresh >= need;
+            }, $"{need} {ut} eğitildi"));
+        }
+        else if (a.actionType == "BUILD" && Enum.TryParse(a.buildingType, out BuildingType bt))
+        {
+            var known = new HashSet<Building>(TeamBuildings(team, bt));
+            Runner.StartCoroutine(WatchUntil(() =>
+            {
+                foreach (var b in TeamBuildings(team, bt)) if (!known.Contains(b)) return true;
+                return false;
+            }, $"{bt} tamamlandı"));
+        }
+    }
+
+    private static IEnumerable<Unit> TeamUnits(string team, UnitType type)
+    {
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+            if (u != null && !u.IsDead && u.teamId == team && u.unitType == type) yield return u;
+    }
+
+    private static IEnumerable<Building> TeamBuildings(string team, BuildingType type)
+    {
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b != null && !b.IsUnderConstruction && b.teamId == team && b.buildingType == type) yield return b;
+    }
+
+    private const float OutcomeTimeoutSeconds = 600f;
+
+    private System.Collections.IEnumerator WatchUntil(Func<bool> done, string line)
+    {
+        var wait = new WaitForSecondsRealtime(1f);
+        float until = Time.unscaledTime + OutcomeTimeoutSeconds;
+        while (Time.unscaledTime < until)
+        {
+            yield return wait;
+            if (!done()) continue;
+            AddChat($"<b>Sonuç:</b> {Plain(line)}", UiTheme.GoldText);
+            yield break;
+        }
     }
 
     // Host/offline only. `team` comes from the session or the sending connection, never from the plan.
     // Section 64.2: validate every action against current host state, then execute all or nothing.
-    public static bool ExecutePlanOnHost(ActionPlanData plan, string team, out string reason)
+    public static bool ExecutePlanOnHost(ActionPlanData plan, string team, out string reason) =>
+        ExecutePlanOnHost(plan, team, out reason, out _);
+
+    // `report`: per-action results (FormatReport) for the asking player's chat; empty when the plan is refused as a whole.
+    public static bool ExecutePlanOnHost(ActionPlanData plan, string team, out string reason, out string report)
     {
         reason = "invalid plan";
+        report = "";
         if (plan == null) return false;
         var (allValid, results) = GameActionValidator.ValidatePlan(plan.actions, null, team);
         if (!allValid)
         {
             string failures = "";
+            var entries = new List<string>();
             foreach (var r in results)
+            {
                 if (!r.IsValid) failures += $"[{r.RejectionCode}: {r.Message}] ";
+                entries.Add(r.IsValid ? "-" : $"X:{r.Message}");
+            }
             Debug.LogWarning($"[AiCommander FAIL] {team} plan '{plan.plan_id}' rejected atomically: {failures}");
             reason = failures;
+            if (entries.Count == (plan.actions?.Count ?? 0)) report = FormatReport(entries);
             return false;
         }
 
@@ -610,7 +800,9 @@ public class AiCommanderPanel : MonoBehaviour
         }
 
         Debug.Log($"[AiCommander PASS] {team} plan '{plan.plan_id}' validated, executing: {plan.summary}");
-        int failed = ExecutePlanActionsAuthoritative(plan, team);
+        var executed = new List<string>();
+        int failed = ExecutePlanActionsAuthoritative(plan, team, executed);
+        report = FormatReport(executed);
         if (failed > 0)
         {
             reason = $"{failed} action(s) failed after validation; plan partially executed";
@@ -674,13 +866,15 @@ public class AiCommanderPanel : MonoBehaviour
 
     // Runs only after ExecutePlanOnHost validated the plan, so every call below is a direct host call.
     // Returns how many actions failed; validation simulates the whole plan, so any failure is a validator gap.
-    private static int ExecutePlanActionsAuthoritative(ActionPlanData plan, string team)
+    // `report` gets one FormatReport entry per action.
+    private static int ExecutePlanActionsAuthoritative(ActionPlanData plan, string team, List<string> report)
     {
         if (plan?.actions == null) return 0;
         var net = NetworkedActionRequest.Instance;
         if (net == null)
         {
             Debug.LogError($"[AiCommander Execute FAIL] {team} plan '{plan.plan_id}': no NetworkedActionRequest on host.");
+            foreach (var _ in plan.actions) report.Add("X:no host executor");
             return plan.actions.Count;
         }
         // A remote player's plan must not ping or flash its targets on the host's screen.
@@ -692,6 +886,7 @@ public class AiCommanderPanel : MonoBehaviour
         foreach (var action in plan.actions)
         {
             bool ok = false;
+            NetworkedActionRequest.HostRejectReason = null;
             switch (action.actionType)
             {
                 case "TRAIN_UNIT":
@@ -794,6 +989,8 @@ public class AiCommanderPanel : MonoBehaviour
                     break;
             }
 
+            report.Add(ok ? (action.actionType == "TRAIN_UNIT" ? "Q" : "S")
+                          : $"X:{NetworkedActionRequest.HostRejectReason ?? "failed after validation"}");
             if (!ok)
             {
                 failed++;
@@ -845,6 +1042,19 @@ public class AiCommanderPanel : MonoBehaviour
         };
         Debug.Log($"[AiCommanderLog] {JsonUtility.ToJson(log)}");
     }
+}
+
+// One line of ai_feedback.jsonl (A3-02); no question or reply text.
+[Serializable]
+public class AiFeedbackLog
+{
+    public string timestamp;
+    public string question_id;
+    public string kind;
+    public string plan_id;
+    public string rating;
+    public float latency_ms;
+    public string model;
 }
 
 [Serializable]

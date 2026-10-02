@@ -69,8 +69,9 @@ def stamp_action_plan(response_data: dict, player: str) -> dict:
 
 # Attempt to import agent runner
 AGENT_IMPORT_ERROR = None
+MODEL_NAME = None
 try:
-    from agent_runner import rejection_reasons, run_agent_traced
+    from agent_runner import MODEL_NAME, rejection_reasons, run_agent_traced
 except Exception as e:
     AGENT_IMPORT_ERROR = str(e)
     logger.error(f"Could not import agent_runner ({e}); /query answers 503 until it loads.")
@@ -101,6 +102,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 "service": "NumerForge-Agent-Gateway",
                 "ready": blocked is None,
                 "reason": blocked[0] if blocked else None,
+                "model": MODEL_NAME,
                 "port": PORT
             })
         else:

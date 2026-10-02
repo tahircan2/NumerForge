@@ -1,0 +1,95 @@
+using System;
+using System.Collections;
+using TMPro;
+using UnityEngine;
+using UnityEngine.Networking;
+
+/// <summary>
+/// HUD line beside the AI tab: gateway readiness from <c>/health</c>, model and the last reply's latency (A3-02).
+/// It sits on the always-active HUD canvas, so it also runs the panel's requests: hiding the panel never drops a reply.
+/// </summary>
+public class AiStatusBadge : MonoBehaviour
+{
+    private const float PollSeconds = 10f;
+    private static readonly Color Down = new Color(1f, 0.6f, 0.55f);
+
+    private TMP_Text label;
+    private string healthUrl;
+    private string model;
+    private float lastLatencyMs = -1f;
+    private float nextPoll;
+    private bool polling;
+
+    public void Initialize(TMP_Text text, string queryUrl)
+    {
+        label = text;
+        healthUrl = new Uri(new Uri(queryUrl), "/health").ToString();
+    }
+
+    // Polled only while the panel is closed; an open panel shows the request state itself.
+    private void Update()
+    {
+        if (polling || healthUrl == null || Time.unscaledTime < nextPoll) return;
+        if (AiCommanderPanel.Instance != null && AiCommanderPanel.Instance.IsOpen) return;
+        Refresh();
+    }
+
+    public void Refresh()
+    {
+        if (!polling && healthUrl != null && isActiveAndEnabled) StartCoroutine(Poll());
+    }
+
+    public void ReportReply(string replyModel, float latencyMs)
+    {
+        if (!string.IsNullOrEmpty(replyModel)) model = replyModel;
+        lastLatencyMs = latencyMs;
+        ShowReady();
+    }
+
+    private IEnumerator Poll()
+    {
+        polling = true;
+        nextPoll = Time.unscaledTime + PollSeconds;
+        using (var req = UnityWebRequest.Get(healthUrl))
+        {
+            req.timeout = 3;
+            yield return req.SendWebRequest();
+            polling = false;
+            GatewayHealth health = req.result == UnityWebRequest.Result.Success ? Parse(req.downloadHandler.text) : null;
+            if (health == null) Show("AI kapalı", Down);
+            else if (!health.ready) Show($"AI kapalı ({ReasonLabel(health.reason)})", Down);
+            else
+            {
+                if (!string.IsNullOrEmpty(health.model)) model = health.model;
+                ShowReady();
+            }
+        }
+    }
+
+    private static GatewayHealth Parse(string json)
+    {
+        try { return JsonUtility.FromJson<GatewayHealth>(json); }
+        catch (Exception) { return null; }
+    }
+
+    private static string ReasonLabel(string reason) =>
+        reason == "no_api_key" ? "API anahtarı yok" : reason == "agent_unavailable" ? "ajan yüklenemedi" : reason;
+
+    private void ShowReady() =>
+        Show(lastLatencyMs < 0f ? $"AI: hazır · {model}" : $"AI: hazır · {model} · {lastLatencyMs / 1000f:0.0} sn", UiTheme.Muted);
+
+    private void Show(string text, Color color)
+    {
+        if (label == null) return;
+        label.text = text;
+        label.color = color;
+    }
+
+    [Serializable]
+    private class GatewayHealth
+    {
+        public bool ready;
+        public string reason;
+        public string model;
+    }
+}
