@@ -820,6 +820,11 @@ public class DebugCheatManager : MonoBehaviour
         if (GUILayout.Button("Siege Workshop\n(Siege - Age II)")) SpawnBuilding(spawnTeam, BuildingType.SiegeWorkshop);
         if (GUILayout.Button("Observatory\n(Numeric Adept)")) SpawnBuilding(spawnTeam, BuildingType.Observatory);
         GUILayout.EndHorizontal();
+
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("House\n(+5 pop cap)")) SpawnBuilding(spawnTeam, BuildingType.House);
+        if (GUILayout.Button("Gathering Camp\n(drop-off)")) SpawnBuilding(spawnTeam, BuildingType.GatheringCamp);
+        GUILayout.EndHorizontal();
     }
 
     private bool SpawnBuilding(string team, BuildingType type)
@@ -1094,7 +1099,7 @@ public class DebugCheatManager : MonoBehaviour
         GUILayout.Label("<b>Bina kur</b>");
         GUILayout.BeginHorizontal();
         column = 0;
-        foreach (BuildingType type in new[] { BuildingType.Barracks, BuildingType.ArcheryRange, BuildingType.Academy, BuildingType.Stable, BuildingType.SiegeWorkshop, BuildingType.Observatory })
+        foreach (BuildingType type in new[] { BuildingType.Barracks, BuildingType.ArcheryRange, BuildingType.Academy, BuildingType.Stable, BuildingType.SiegeWorkshop, BuildingType.Observatory, BuildingType.House, BuildingType.GatheringCamp })
         {
             if (GUILayout.Button(type.ToString())) SendCheat("building", type.ToString());
             if (++column % 3 == 0) { GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }

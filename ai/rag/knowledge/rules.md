@@ -59,6 +59,9 @@ Production queue: at most 5 units per building (cost and population are paid whe
 | II | 30 |
 | III | 40 |
 
+Each completed House adds +5 to the cap while it stands; the total never exceeds 60.
+A Gathering Camp is an extra drop-off point: workers deliver to the nearest Town Center or finished camp.
+
 Population costs:
 - Worker, Spearman, Archer: 1 pop each
 - Cavalry, NumericAdept: 2 pop each
@@ -75,6 +78,8 @@ Town Center (start)
   ├── Barracks           → Spearman          (Age I)
   ├── Archery Range      → Archer            (Age I)
   ├── Observatory        → NumericAdept, NE  (Age I)
+  ├── House              → +5 population cap (Age I)
+  ├── Gathering Camp     → extra drop-off    (Age I)
   ├── Academy            → Age II/III        (Age I)
   │     ├── Stable       → Cavalry           (Age II required)
   │     └── SiegeWorkshop → Siege           (Age II required)

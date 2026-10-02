@@ -14,6 +14,7 @@
   "obeliskEssenceAmount": 1,
   "obeliskEssenceIntervalSeconds": 2,
   "productionQueueLimit": 5,
+  "populationCeiling": 60,
   "weatherDurationMinSeconds": 60,
   "weatherDurationMaxSeconds": 90,
   "weatherTransitionSeconds": 5,

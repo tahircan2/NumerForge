@@ -37,7 +37,9 @@ public enum BuildingType
     Stable,
     SiegeWorkshop,
     Observatory,
-    Academy
+    Academy,
+    House,
+    GatheringCamp
 }
 
 public enum UnitState

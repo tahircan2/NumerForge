@@ -677,7 +677,10 @@ public class WorldDecorator : MonoBehaviour
         GameObject prefab = stage <= BuildingStage.Construction3
             ? Resources.Load<GameObject>($"Buildings/PF_BLD_Construction_{(int)stage + 1}")
             : ResolveBuildingPrefab(building.buildingType, building.teamId);
+        bool placeholder = prefab == null && stage > BuildingStage.Construction3;
+        if (placeholder) prefab = PlaceholderPrefab();
         GameObject visual = SpawnVisual(building.transform, prefab, 1f);
+        if (visual != null && placeholder) visual.GetComponentInChildren<Renderer>().material.color = TeamColors.Of(building.teamId);
         if (visual == null) { Debug.LogWarning($"[WorldDecorator] No model for {building.buildingType}; body only."); return; }
         FitToFootprint(building, visual);
 
@@ -762,6 +765,20 @@ public class WorldDecorator : MonoBehaviour
             if (any) bounds.Encapsulate(r.bounds); else { bounds = r.bounds; any = true; }
         }
         return any;
+    }
+
+    // Types without a model yet (House, GatheringCamp) show a team-coloured block until art exists.
+    private GameObject placeholderPrefab;
+
+    private GameObject PlaceholderPrefab()
+    {
+        if (placeholderPrefab != null) return placeholderPrefab;
+        placeholderPrefab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        placeholderPrefab.name = "PF_BLD_Placeholder";
+        placeholderPrefab.transform.SetParent(transform, false);
+        Destroy(placeholderPrefab.GetComponent<Collider>());
+        placeholderPrefab.SetActive(false);
+        return placeholderPrefab;
     }
 
     public GameObject ResolveBuildingPrefab(BuildingType type, string teamId)

@@ -50,6 +50,7 @@ public static class GameData
         public string[] prerequisites;
         public string[] produces;
         public bool isStartingBuilding;
+        public int populationBonus;
     }
 
     [Serializable]
@@ -148,6 +149,7 @@ public static class GameData
         public int obeliskEssenceAmount;
         public float obeliskEssenceIntervalSeconds;
         public int productionQueueLimit;
+        public int populationCeiling;
         public float weatherDurationMinSeconds;
         public float weatherDurationMaxSeconds;
         public float weatherTransitionSeconds;

@@ -4,7 +4,11 @@
     "type": "building",
     "version": 1,
     "name": "TownCenter",
-    "cost": { "food": 0, "wood": 0, "gold": 0 },
+    "cost": {
+      "food": 0,
+      "wood": 0,
+      "gold": 0
+    },
     "hp": 1000,
     "armor": 3,
     "buildTime": 0,
@@ -12,7 +16,9 @@
     "footprintTiles": 5,
     "minAge": 1,
     "prerequisites": [],
-    "produces": ["Worker"],
+    "produces": [
+      "Worker"
+    ],
     "isStartingBuilding": true,
     "description": "Main base building. Present at game start (no build cost, cannot be constructed). Resource drop-off point for Workers. Destroyed = defeat. Win condition: destroy enemy Town Center."
   },
@@ -21,15 +27,23 @@
     "type": "building",
     "version": 1,
     "name": "Barracks",
-    "cost": { "food": 0, "wood": 150, "gold": 0 },
+    "cost": {
+      "food": 0,
+      "wood": 150,
+      "gold": 0
+    },
     "hp": 400,
     "armor": 2,
     "buildTime": 40,
     "visionRadius": 4,
     "footprintTiles": 4,
     "minAge": 1,
-    "prerequisites": ["TownCenter"],
-    "produces": ["Spearman"],
+    "prerequisites": [
+      "TownCenter"
+    ],
+    "produces": [
+      "Spearman"
+    ],
     "description": "Trains Spearman units. Available from Age I. Requires Town Center."
   },
   {
@@ -37,15 +51,23 @@
     "type": "building",
     "version": 1,
     "name": "ArcheryRange",
-    "cost": { "food": 0, "wood": 150, "gold": 0 },
+    "cost": {
+      "food": 0,
+      "wood": 150,
+      "gold": 0
+    },
     "hp": 400,
     "armor": 2,
     "buildTime": 40,
     "visionRadius": 4,
     "footprintTiles": 4,
     "minAge": 1,
-    "prerequisites": ["TownCenter"],
-    "produces": ["Archer"],
+    "prerequisites": [
+      "TownCenter"
+    ],
+    "produces": [
+      "Archer"
+    ],
     "description": "Trains Archer units. Available from Age I. Requires Town Center."
   },
   {
@@ -53,16 +75,28 @@
     "type": "building",
     "version": 1,
     "name": "Observatory",
-    "cost": { "food": 0, "wood": 120, "gold": 60 },
+    "cost": {
+      "food": 0,
+      "wood": 120,
+      "gold": 60
+    },
     "hp": 350,
     "armor": 2,
     "buildTime": 45,
     "visionRadius": 9,
     "footprintTiles": 3,
     "minAge": 1,
-    "prerequisites": ["TownCenter"],
-    "produces": ["NumericAdept"],
-    "specialEffects": ["NumberEssencePassiveProduction", "WeatherForecast", "VisionBonus"],
+    "prerequisites": [
+      "TownCenter"
+    ],
+    "produces": [
+      "NumericAdept"
+    ],
+    "specialEffects": [
+      "NumberEssencePassiveProduction",
+      "WeatherForecast",
+      "VisionBonus"
+    ],
     "description": "Passively generates Number Essence. Unlocks weather forecast (20s ahead). Trains NumericAdept. Larger vision radius than other buildings. Available from Age I."
   },
   {
@@ -70,16 +104,25 @@
     "type": "building",
     "version": 1,
     "name": "Academy",
-    "cost": { "food": 0, "wood": 150, "gold": 50 },
+    "cost": {
+      "food": 0,
+      "wood": 150,
+      "gold": 50
+    },
     "hp": 400,
     "armor": 2,
     "buildTime": 45,
     "visionRadius": 5,
     "footprintTiles": 4,
     "minAge": 1,
-    "prerequisites": ["TownCenter"],
+    "prerequisites": [
+      "TownCenter"
+    ],
     "produces": [],
-    "specialEffects": ["AgeProgression", "TechnologyResearch"],
+    "specialEffects": [
+      "AgeProgression",
+      "TechnologyResearch"
+    ],
     "description": "Required for Age II and Age III progression. Researches all technologies. Available from Age I."
   },
   {
@@ -87,15 +130,23 @@
     "type": "building",
     "version": 1,
     "name": "Stable",
-    "cost": { "food": 0, "wood": 180, "gold": 60 },
+    "cost": {
+      "food": 0,
+      "wood": 180,
+      "gold": 60
+    },
     "hp": 450,
     "armor": 2,
     "buildTime": 45,
     "visionRadius": 4,
     "footprintTiles": 4,
     "minAge": 2,
-    "prerequisites": ["Academy"],
-    "produces": ["Cavalry"],
+    "prerequisites": [
+      "Academy"
+    ],
+    "produces": [
+      "Cavalry"
+    ],
     "description": "Trains Cavalry units. Requires Age II AND Academy. Cannot be built in Age I."
   },
   {
@@ -103,15 +154,74 @@
     "type": "building",
     "version": 1,
     "name": "SiegeWorkshop",
-    "cost": { "food": 0, "wood": 220, "gold": 100 },
+    "cost": {
+      "food": 0,
+      "wood": 220,
+      "gold": 100
+    },
     "hp": 450,
     "armor": 2,
     "buildTime": 55,
     "visionRadius": 4,
     "footprintTiles": 4,
     "minAge": 2,
-    "prerequisites": ["Academy"],
-    "produces": ["Siege"],
+    "prerequisites": [
+      "Academy"
+    ],
+    "produces": [
+      "Siege"
+    ],
     "description": "Trains Siege units. Requires Age II AND Academy. High Wood and Gold cost. Cannot be built in Age I."
+  },
+  {
+    "id": "building_house_v1",
+    "type": "building",
+    "version": 1,
+    "name": "House",
+    "cost": {
+      "food": 0,
+      "wood": 80,
+      "gold": 0
+    },
+    "hp": 250,
+    "armor": 1,
+    "buildTime": 25,
+    "visionRadius": 3,
+    "footprintTiles": 2,
+    "minAge": 1,
+    "prerequisites": [
+      "TownCenter"
+    ],
+    "produces": [],
+    "populationBonus": 5,
+    "specialEffects": [
+      "PopulationCap"
+    ],
+    "description": "Raises the population cap by 5 while standing (total cap never exceeds populationCeiling in game_constants.json). Available from Age I. Requires Town Center."
+  },
+  {
+    "id": "building_gathering_camp_v1",
+    "type": "building",
+    "version": 1,
+    "name": "GatheringCamp",
+    "cost": {
+      "food": 0,
+      "wood": 100,
+      "gold": 0
+    },
+    "hp": 300,
+    "armor": 1,
+    "buildTime": 30,
+    "visionRadius": 5,
+    "footprintTiles": 3,
+    "minAge": 1,
+    "prerequisites": [
+      "TownCenter"
+    ],
+    "produces": [],
+    "specialEffects": [
+      "ResourceDropOff"
+    ],
+    "description": "Extra drop-off point: workers deliver food, wood and gold here instead of walking back to the Town Center. Available from Age I. Requires Town Center."
   }
 ]
