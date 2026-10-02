@@ -197,6 +197,9 @@ public static class GameData
         public int waveSize;
         public float waveCooldownSeconds;
         public bool counterComposition;
+        public float tacticSeconds;   // 0 = no tactical layer (no micro)
+        public float retreatHealth;   // HP fraction below which an army unit falls back
+        public float scoutSeconds;    // match time of the early scout; 0 = none
         public string[] postures;
     }
 

@@ -10,6 +10,9 @@
       "waveSize": 10,
       "waveCooldownSeconds": 150,
       "counterComposition": false,
+      "tacticSeconds": 0,
+      "retreatHealth": 0,
+      "scoutSeconds": 0,
       "postures": ["Boom", "Timing", "Defend"]
     },
     {
@@ -22,6 +25,9 @@
       "waveSize": 8,
       "waveCooldownSeconds": 75,
       "counterComposition": true,
+      "tacticSeconds": 0.5,
+      "retreatHealth": 0.3,
+      "scoutSeconds": 90,
       "postures": ["Boom", "Rush", "Timing", "Tech", "Defend"]
     },
     {
@@ -34,6 +40,9 @@
       "waveSize": 10,
       "waveCooldownSeconds": 50,
       "counterComposition": true,
+      "tacticSeconds": 0.25,
+      "retreatHealth": 0.35,
+      "scoutSeconds": 45,
       "postures": ["Boom", "Rush", "Timing", "Tech", "Defend"]
     }
   ],
