@@ -126,11 +126,25 @@ public class Unit : MonoBehaviour
     private int stuckRepathAttempts;
     private const float StuckCheckInterval = 1.0f;
     private const float StuckMinProgress = 0.3f;
-    private const int MaxStuckRepathAttempts = 2;
+    private const int MaxStuckRepathAttempts = 5;
     private float nextShortcutCheckTime;
-    private const float ShortcutCheckInterval = 0.2f;
+    private const float ShortcutCheckInterval = 0.1f;
     private int queueWaitChecks;
     private const int MaxQueueWaitChecks = 10;
+
+    // Steering: velocity eases toward the desired one, so a turn is an arc and pushes never snap the heading.
+    private Vector3 velocity;
+    private int lastSteerFrame = -1;
+    private const float AccelerationPerSpeed = 5f; // full speed in 0.2 s; a 90° turn bends over ~0.3 s
+    private const float ArriveSlowdown = 3f;       // speed cap = distance × this on the last leg, so no overshoot
+    private const float MaxTurnDegPerSec = 480f;   // body turn-rate cap: an about-face takes ~0.4 s, never a snap
+    // A stuck plain move this close to its goal has arrived: the crowd already holds the spot.
+    private const float CrowdArriveRadius = 2.5f;
+    private float sidestepUntil;
+    private float sidestepSign = 1f;
+
+    /// <summary>Idle friendly units step aside for traffic instead of blocking it.</summary>
+    private bool YieldsToTraffic => state == UnitState.Idle && !holdGround;
 
     protected static int CurrentNavigationRevision()
     {
@@ -406,8 +420,9 @@ public class Unit : MonoBehaviour
     private const float UnitSeparation = 1.15f; // 1.0m capsule diameter + 0.15m comfort radius
     // Separation holds units >= UnitSeparation apart, so a shorter melee reach could never land a hit.
     private const float MinUnitReach = UnitSeparation + 0.25f;
-    // The walkable tile nearest a footprint sits 1.5 m off a face and ~2.1 m off a corner (ObstacleClearance).
-    private const float MinBuildingReach = 2.5f;
+    // The walkable tile nearest a footprint sits 0.5 m off a face and ~0.7 m off a corner (the grid blocks
+    // only the footprint), so a melee unit strikes from right against the wall.
+    private const float MinBuildingReach = 1.2f;
     private float nextAggroCheckTime = 0f;
 
     // M6 (partial): shared NonAlloc buffer for all per-unit overlap checks — removes the per-call
@@ -537,8 +552,7 @@ public class Unit : MonoBehaviour
                         pushDir = new Vector3(UnityEngine.Random.Range(-0.5f, 0.5f), 0, UnityEngine.Random.Range(-0.5f, 0.5f));
                     }
 
-                    float pushFactor = (minSafeDist - d) * 0.6f;
-                    transform.position += pushDir.normalized * pushFactor;
+                    transform.position += pushDir.normalized * ((minSafeDist - d) * PushShare(otherUnit));
                 }
             }
         }
@@ -586,6 +600,14 @@ public class Unit : MonoBehaviour
                 transform.position = keepObstaclePush ? positionAfterObstaclePush : positionBeforePush;
             }
         }
+    }
+
+    // Each unit of an overlapping pair applies its own share of the separation (shares sum to 1). An idle
+    // friendly takes most of it, so a walking unit shoulders through a resting crowd instead of stalling.
+    private float PushShare(Unit other)
+    {
+        if (other.teamId != teamId || YieldsToTraffic == other.YieldsToTraffic) return 0.5f;
+        return YieldsToTraffic ? 0.85f : 0.15f;
     }
 
     public virtual void MoveTo(Vector3 targetPos, bool changeState = true)
@@ -694,36 +716,34 @@ public class Unit : MonoBehaviour
             }
         }
 
-        // M2: stuck detection — if barely moving for a full second while trying to, repath a couple
-        // of times before giving up in place (instead of pushing against the same obstacle forever).
+        // M2: stuck detection — barely moving for a full second while trying to. A unit queued behind a
+        // walking comrade waits; otherwise it sidesteps and repaths. A plain move already close to its goal
+        // has arrived (the crowd holds the spot); only a far move with no progress gives up, after several tries.
         if (Time.time >= stuckCheckTime)
         {
-            float progressed = Vector3.Distance(transform.position, stuckCheckPos);
+            float progressed = FlatDistance(transform.position, stuckCheckPos);
             stuckCheckPos = transform.position;
             stuckCheckTime = Time.time + StuckCheckInterval;
 
-            // A unit waiting behind a comrade (single-file bridge queue, crowded gate) is not stuck: it
-            // neither repaths nor counts toward giving up, for up to MaxQueueWaitChecks seconds.
             if (progressed < StuckMinProgress && queueWaitChecks < MaxQueueWaitChecks && IsQueuedBehindUnit())
             {
                 queueWaitChecks++;
             }
             else if (progressed < StuckMinProgress)
             {
-                if (stuckRepathAttempts >= MaxStuckRepathAttempts)
+                bool closeEnough = state == UnitState.Moving &&
+                    FlatDistance(transform.position, currentPath[currentPath.Count - 1]) <= CrowdArriveRadius;
+                if (closeEnough || stuckRepathAttempts >= MaxStuckRepathAttempts)
                 {
                     // Only a plain move ends here; a gather/carry/attack/build order keeps its state and
                     // re-plans its own approach instead of silently dropping the job.
-                    currentPath = null;
-                    if (state == UnitState.Moving)
-                    {
-                        state = UnitState.Idle;
-                        formationMoveSpeed = null;
-                    }
+                    StopWalking();
                     return;
                 }
                 // A stuck repath keeps counting toward the give-up (a fresh order resets the counters).
                 stuckRepathAttempts++;
+                sidestepSign = -sidestepSign;
+                sidestepUntil = Time.time + 0.75f;
                 PlanPath(lastPathTargetPos, changeState: false, resetStuck: false);
                 if (currentPath == null || currentPathIndex >= currentPath.Count) return;
             }
@@ -734,8 +754,8 @@ public class Unit : MonoBehaviour
             }
         }
 
-        // Once a turn or a separation push lets the unit see past its waypoint, it heads straight for the
-        // next one instead of walking back onto the planned line first.
+        // Once a turn or a push lets the unit see past its waypoint, it heads straight for the next one; near a
+        // corner this switches early, and the eased velocity below rounds the turn into an arc.
         if (Time.time >= nextShortcutCheckTime && currentPathIndex + 1 < currentPath.Count && Pathfinding.Instance != null)
         {
             nextShortcutCheckTime = Time.time + ShortcutCheckInterval;
@@ -745,11 +765,11 @@ public class Unit : MonoBehaviour
         Vector3 targetNodePos = currentPath[currentPathIndex];
         targetNodePos.y = transform.position.y;
 
-        float distToWaypoint = Vector3.Distance(transform.position, targetNodePos);
+        float distToWaypoint = FlatDistance(transform.position, targetNodePos);
         bool isFinalWaypoint = (currentPathIndex == currentPath.Count - 1);
         float threshold = isFinalWaypoint ? 0.35f : 0.6f;
 
-        // A plain move stops cleanly if its target spot is already occupied by a comrade. Gather, carry,
+        // A plain move stops cleanly if a resting comrade already stands on its target spot. Gather, carry,
         // attack and build approaches share this path but end by their own range checks, so they walk on.
         if (isFinalWaypoint && state == UnitState.Moving && distToWaypoint <= 1.2f)
         {
@@ -758,8 +778,8 @@ public class Unit : MonoBehaviour
             {
                 foreach (var other in GatherNearbyUnits(targetNodePos))
                 {
-                    if (other == null || other == this || other.IsDead) continue;
-                    if (Vector3.Distance(other.transform.position, targetNodePos) < 0.85f)
+                    if (other == null || other == this || other.IsDead || other.IsWalking) continue;
+                    if (FlatDistance(other.transform.position, targetNodePos) < 0.85f)
                     {
                         occupied = true;
                         break;
@@ -768,9 +788,7 @@ public class Unit : MonoBehaviour
             }
             if (occupied)
             {
-                state = UnitState.Idle;
-                currentPath = null;
-                formationMoveSpeed = null;
+                StopWalking();
                 return;
             }
         }
@@ -780,24 +798,22 @@ public class Unit : MonoBehaviour
             currentPathIndex++;
             if (currentPathIndex >= currentPath.Count)
             {
-                if (state == UnitState.Moving)
-                {
-                    state = UnitState.Idle;
-                    formationMoveSpeed = null;
-                }
+                StopWalking();
                 return;
             }
             targetNodePos = currentPath[currentPathIndex];
             targetNodePos.y = transform.position.y;
+            distToWaypoint = FlatDistance(transform.position, targetNodePos);
+            isFinalWaypoint = (currentPathIndex == currentPath.Count - 1);
         }
 
         float baseSpeed = formationMoveSpeed.HasValue ? formationMoveSpeed.Value : moveSpeed;
         float actualSpeed = baseSpeed * (WeatherManager.Instance != null ? WeatherManager.Instance.GetSpeedMultiplier(transform.position) : 1.0f);
+        if (isFinalWaypoint) actualSpeed = Mathf.Min(actualSpeed, Mathf.Max(0.5f, distToWaypoint * ArriveSlowdown));
 
-        // Dynamic Separation Steering: Blend avoidance vector into movement direction so units don't walk into each other
         Vector3 moveDir = (targetNodePos - transform.position);
         moveDir.y = 0;
-        if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
+        moveDir = moveDir.sqrMagnitude > 0.001f ? moveDir.normalized : Vector3.zero;
 
         Vector3 separation = Vector3.zero;
         if (FogOfWarManager.RegisteredUnits != null)
@@ -805,7 +821,7 @@ public class Unit : MonoBehaviour
             foreach (var other in GatherNearbyUnits(transform.position))
             {
                 if (other == null || other == this || other.IsDead) continue;
-                float d = Vector3.Distance(transform.position, other.transform.position);
+                float d = FlatDistance(transform.position, other.transform.position);
                 float comfortDist = 1.3f;
                 if (d < comfortDist && d > 0.001f)
                 {
@@ -821,26 +837,81 @@ public class Unit : MonoBehaviour
         // (and, once clamped, into each other's way) instead of letting them pass. Restrict the
         // push to the bridge's own lengthwise axis there, so units too wide to fit side by side
         // naturally fall in line and cross single-file instead of squeezing onto the railings.
-        if (BridgeCrossing.TryGetBridgeSpanAxis(transform.position, out Vector3 bridgeAxis))
-        {
-            separation = Vector3.Project(separation, bridgeAxis);
-        }
+        bool onBridge = BridgeCrossing.TryGetBridgeSpanAxis(transform.position, out Vector3 bridgeAxis);
+        if (onBridge) separation = Vector3.Project(separation, bridgeAxis);
 
-        Vector3 desiredVelocity = (moveDir + separation * 1.2f + BridgeCrossing.InwardPush(transform.position) * 1.8f).normalized * actualSpeed;
-        Vector3 nextPos = transform.position + desiredVelocity * Time.deltaTime;
-        // The path itself never enters water; only the blended separation push can. Drop the push then.
-        Node nextNode = GridManager.Instance != null ? GridManager.Instance.NodeFromWorldPoint(nextPos) : null;
-        if (nextNode != null && nextNode.terrainType == TerrainType.Water)
-            nextPos = transform.position + moveDir * actualSpeed * Time.deltaTime;
+        // A push straight against the walking direction used to cancel it, leaving a near-zero vector that
+        // normalized into a random full-speed twitch. Its backward part now only slows the unit, and off a
+        // bridge it becomes a sideways slip (right-hand rule when dead ahead), so units flow around each other.
+        float brake = 1f;
+        float back = Vector3.Dot(separation, moveDir);
+        if (back < 0f)
+        {
+            separation -= moveDir * back;
+            brake = 1f - Mathf.Clamp01(-back) * 0.6f;
+            if (!onBridge)
+            {
+                Vector3 side = separation.sqrMagnitude > 1e-4f ? separation.normalized : Vector3.Cross(Vector3.up, moveDir) * sidestepSign;
+                separation += side * -back;
+            }
+        }
+        if (!onBridge && Time.time < sidestepUntil) separation += Vector3.Cross(Vector3.up, moveDir) * (sidestepSign * 0.8f);
+
+        Vector3 steer = moveDir + separation * 1.2f + BridgeCrossing.InwardPush(transform.position) * 1.8f;
+        // Turning round on the spot (a fresh order behind the unit) starts slowly while the body comes about.
+        Vector3 forward = transform.forward;
+        forward.y = 0f;
+        float align = moveDir == Vector3.zero ? 1f : Vector3.Dot(forward.normalized, moveDir);
+        Vector3 desiredVelocity = Vector3.ClampMagnitude(steer, 1f) * (actualSpeed * brake * Mathf.Lerp(0.35f, 1f, Mathf.Clamp01(align)));
+
+        if (Time.frameCount - lastSteerFrame > 3) velocity = Vector3.zero; // a fresh walk starts from rest
+        lastSteerFrame = Time.frameCount;
+        velocity = Vector3.MoveTowards(velocity, desiredVelocity, AccelerationPerSpeed * Mathf.Max(1f, baseSpeed) * Time.deltaTime);
+
+        Vector3 step = velocity * Time.deltaTime;
+        Vector3 nextPos = transform.position + step;
+        // Never step onto a blocked tile (water, a footprint): slide along its edge instead of stopping dead.
+        if (!IsWalkableAt(nextPos) && IsWalkableAt(transform.position))
+        {
+            Vector3 alongX = transform.position + new Vector3(step.x, 0f, 0f);
+            Vector3 alongZ = transform.position + new Vector3(0f, 0f, step.z);
+            bool xOk = IsWalkableAt(alongX), zOk = IsWalkableAt(alongZ);
+            if (xOk && (!zOk || step.x * moveDir.x >= step.z * moveDir.z)) { nextPos = alongX; velocity.z = 0f; }
+            else if (zOk) { nextPos = alongZ; velocity.x = 0f; }
+            else { nextPos = transform.position; velocity = Vector3.zero; }
+        }
         nextPos.y = BridgeCrossing.TryGetBridgeSurfaceY(nextPos, out float bridgeY)
             ? bridgeY
             : MapVisualBuilder.GetTerrainHeightAtWorld(nextPos);
         transform.position = nextPos;
 
-        Vector3 faceDir = (targetNodePos - transform.position);
+        // Face where the unit actually goes, not the waypoint: pushes and arcs never twitch the body.
+        Vector3 faceDir = velocity.sqrMagnitude > 0.04f ? velocity : moveDir;
         faceDir.y = 0;
         if (faceDir.sqrMagnitude > 0.001f)
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(faceDir.normalized), Time.deltaTime * 10f);
+        {
+            Quaternion eased = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(faceDir.normalized), Time.deltaTime * 8f);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, eased, MaxTurnDegPerSec * Time.deltaTime);
+        }
+    }
+
+    private void StopWalking()
+    {
+        currentPath = null;
+        velocity = Vector3.zero;
+        if (state == UnitState.Moving)
+        {
+            state = UnitState.Idle;
+            formationMoveSpeed = null;
+        }
+    }
+
+    private static bool IsWalkableAt(Vector3 p)
+    {
+        var gm = GridManager.Instance;
+        if (gm == null) return true;
+        Node n = gm.NodeFromWorldPoint(p);
+        return n != null && n.isWalkable;
     }
 
     private bool IsQueuedBehindUnit()
@@ -851,7 +922,8 @@ public class Unit : MonoBehaviour
         toWaypoint.Normalize();
         foreach (var other in GatherNearbyUnits(transform.position))
         {
-            if (other == null || other == this || other.IsDead || other.teamId != teamId) continue;
+            // Only a walking comrade forms a queue that will clear; a resting one yields instead.
+            if (other == null || other == this || other.IsDead || other.teamId != teamId || !other.IsWalking) continue;
             Vector3 toOther = other.transform.position - transform.position;
             toOther.y = 0f;
             float d = toOther.magnitude;

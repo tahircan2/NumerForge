@@ -349,7 +349,7 @@ public class GameActionValidator : MonoBehaviour
         // Deduct from working state
         Spend(state, bDef.cost);
         state.plannedBuilders++;
-        state.plannedSites.Add(FootprintRect(bt, tile, Mathf.FloorToInt(GridManager.ObstacleClearance / CellSize() + 0.5f)));
+        state.plannedSites.Add(FootprintRect(bt, tile, GridManager.BuildingGapTiles));
 
         return ValidationResult.Ok();
     }

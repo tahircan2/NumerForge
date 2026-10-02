@@ -71,7 +71,7 @@ public class GridManager : MonoBehaviour
         FogOfWarManager.RegisterBuilding(building); // RefreshArea re-stamps only registered buildings; Start registers a frame late
         int footprint = GameData.GetBuilding(building.buildingType).footprintTiles;
         float halfExtent = footprint * nodeDiameter * 0.5f;
-        MarkBoxWithClearanceUnwalkable(building.transform.position, new Vector3(halfExtent, 0f, halfExtent), ObstacleClearance);
+        MarkFootprintUnwalkable(building.transform.position, new Vector3(halfExtent, 0f, halfExtent));
         RecomputeRegions();
         Context?.IncrementNavigationRevision();
         Debug.Log($"[GridManager] 🏗️ Stamped obstacle footprint for {building.buildingType} ({building.teamId}) at {building.transform.position:F1}");
@@ -114,22 +114,28 @@ public class GridManager : MonoBehaviour
             if (b == null || b.IsDestroyed || b.ObstacleCleared) continue;
             float half = GameData.GetBuilding(b.buildingType).footprintTiles * nodeDiameter * 0.5f;
             var fb = new Bounds(b.transform.position, new Vector3(half * 2f, 1000f, half * 2f));
-            if (box.Intersects(fb)) MarkBoxWithClearanceUnwalkable(fb.center, new Vector3(half, 0f, half), ObstacleClearance);
+            if (box.Intersects(fb)) MarkFootprintUnwalkable(fb.center, new Vector3(half, 0f, half));
         }
         foreach (var kv in _stampedObstacles)
         {
             Bounds ob = kv.Value;
             if (box.Intersects(new Bounds(ob.center, new Vector3(ob.size.x, 1000f, ob.size.z))))
-                MarkRoundedBoxUnwalkable(ob, ObstacleClearance);
+                MarkFootprintUnwalkable(ob.center, ob.extents);
         }
 
         RecomputeRegions();
         Context?.IncrementNavigationRevision();
     }
 
-    /// <summary>Gap kept between an obstacle's surface and any walkable tile centre. Unit pushes units out
-    /// to the same distance, so a unit walking a path is never shoved sideways by an obstacle.</summary>
-    public const float ObstacleClearance = 0.6f;
+    /// <summary>Closest a unit centre gets to an obstacle surface: the obstacle push distance and the path
+    /// strip half-width (Pathfinding.PathClearance) are the same, so a unit on its path is never shoved.
+    /// Only tiles the obstacle itself overlaps are blocked; this clearance lives in the path, not the grid,
+    /// so units walk tight along building walls instead of a tile and a half away.</summary>
+    public const float ObstacleClearance = 0.45f;
+
+    /// <summary>Free tiles kept between two building footprints (placement), so models never merge and a
+    /// unit can always walk between them.</summary>
+    public const int BuildingGapTiles = 1;
 
     /// <summary>
     /// The area the grid blocks for an obstacle: buildings.json footprint for a building, live collider
@@ -267,10 +273,10 @@ public class GridManager : MonoBehaviour
         {
             if (b == null || b.IsDestroyed) continue;
             float halfExtent = GameData.GetBuilding(b.buildingType).footprintTiles * nodeDiameter * 0.5f;
-            MarkBoxWithClearanceUnwalkable(b.transform.position, new Vector3(halfExtent, 0f, halfExtent), ObstacleClearance);
+            MarkFootprintUnwalkable(b.transform.position, new Vector3(halfExtent, 0f, halfExtent));
         }
 
-        // 4. Resource nodes and obelisks: live collider bounds + clearance, tracked for later changes.
+        // 4. Resource nodes and obelisks: live collider bounds, tracked for later changes.
         _stampedObstacles.Clear();
         foreach (var r in resources) StampTrackedObstacle(r);
         foreach (var o in FindObjectsByType<ArithmeticObelisk>()) StampTrackedObstacle(o);
@@ -285,7 +291,7 @@ public class GridManager : MonoBehaviour
     {
         if (!TryGetObstacleBounds(c, out Bounds b)) return;
         _stampedObstacles[c] = b;
-        MarkRoundedBoxUnwalkable(b, ObstacleClearance);
+        MarkFootprintUnwalkable(b.center, b.extents);
     }
 
     /// <summary>
@@ -347,39 +353,21 @@ public class GridManager : MonoBehaviour
         }
     }
 
-    private void MarkBoxWithClearanceUnwalkable(Vector3 center, Vector3 halfExtents, float clearance)
-    {
-        GetBoundingTileRange(center, halfExtents.x + clearance, halfExtents.z + clearance, out int minX, out int maxX, out int minY, out int maxY);
-        for (int x = minX; x <= maxX; x++)
-        {
-            for (int y = minY; y <= maxY; y++)
-            {
-                Vector3 nodePos = grid[x, y].worldPosition;
-                float dx = Mathf.Max(0, Mathf.Abs(nodePos.x - center.x) - halfExtents.x);
-                float dz = Mathf.Max(0, Mathf.Abs(nodePos.z - center.z) - halfExtents.z);
-                // Square, not Euclidean: the diagonal corner tile (0.71 away) must be blocked too, or two
-                // validated buildings can touch corner to corner and their models visibly merge.
-                if (Mathf.Max(dx, dz) <= clearance)
-                {
-                    grid[x, y].isWalkable = false;
-                }
-            }
-        }
-    }
+    // A tile is blocked when the obstacle covers more than a sliver of it. Tile-aligned building footprints
+    // block exactly their own tiles; a resource blocks the tiles its collider bounds actually overlap.
+    private const float OverlapSlack = 0.05f;
 
-    // Euclidean clearance around the box: the same shape Unit's ClosestPoint push keeps units out of.
-    private void MarkRoundedBoxUnwalkable(Bounds b, float clearance)
+    private void MarkFootprintUnwalkable(Vector3 center, Vector3 halfExtents)
     {
-        GetBoundingTileRange(b.center, b.extents.x + clearance, b.extents.z + clearance, out int minX, out int maxX, out int minY, out int maxY);
-        float cSq = clearance * clearance;
+        GetBoundingTileRange(center, halfExtents.x, halfExtents.z, out int minX, out int maxX, out int minY, out int maxY);
+        float reach = nodeRadius - OverlapSlack;
         for (int x = minX; x <= maxX; x++)
         {
             for (int y = minY; y <= maxY; y++)
             {
                 Vector3 p = grid[x, y].worldPosition;
-                float dx = Mathf.Max(0f, Mathf.Abs(p.x - b.center.x) - b.extents.x);
-                float dz = Mathf.Max(0f, Mathf.Abs(p.z - b.center.z) - b.extents.z);
-                if (dx * dx + dz * dz <= cSq) grid[x, y].isWalkable = false;
+                if (Mathf.Abs(p.x - center.x) - halfExtents.x < reach && Mathf.Abs(p.z - center.z) - halfExtents.z < reach)
+                    grid[x, y].isWalkable = false;
             }
         }
     }

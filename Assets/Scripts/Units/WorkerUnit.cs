@@ -318,14 +318,14 @@ public class WorkerUnit : Unit
         // Test 8 compass points around the footprint perimeter
         Vector3[] candidates = new Vector3[]
         {
-            center + new Vector3( halfExtents.x + 1.2f, 0,  0),
-            center + new Vector3(-halfExtents.x - 1.2f, 0,  0),
-            center + new Vector3( 0, 0,  halfExtents.z + 1.2f),
-            center + new Vector3( 0, 0, -halfExtents.z - 1.2f),
-            center + new Vector3( halfExtents.x + 1.0f, 0,  halfExtents.z + 1.0f),
-            center + new Vector3(-halfExtents.x - 1.0f, 0,  halfExtents.z + 1.0f),
-            center + new Vector3( halfExtents.x + 1.0f, 0, -halfExtents.z - 1.0f),
-            center + new Vector3(-halfExtents.x - 1.0f, 0, -halfExtents.z - 1.0f),
+            center + new Vector3( halfExtents.x + 0.8f, 0,  0),
+            center + new Vector3(-halfExtents.x - 0.8f, 0,  0),
+            center + new Vector3( 0, 0,  halfExtents.z + 0.8f),
+            center + new Vector3( 0, 0, -halfExtents.z - 0.8f),
+            center + new Vector3( halfExtents.x + 0.7f, 0,  halfExtents.z + 0.7f),
+            center + new Vector3(-halfExtents.x - 0.7f, 0,  halfExtents.z + 0.7f),
+            center + new Vector3( halfExtents.x + 0.7f, 0, -halfExtents.z - 0.7f),
+            center + new Vector3(-halfExtents.x - 0.7f, 0, -halfExtents.z - 0.7f),
         };
 
         Vector3 closest = center;

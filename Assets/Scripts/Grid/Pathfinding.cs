@@ -27,9 +27,9 @@ public class Pathfinding : MonoBehaviour
     private readonly List<Vector2Int> _tilePath = new List<Vector2Int>(64);
     private readonly List<Vector3> _resultPath = new List<Vector3>(64);
 
-    /// <summary>Half-width (m) of the strip a straight path segment keeps on walkable tiles. With the
-    /// grid's ObstacleClearance this keeps a walking unit clear of the obstacle push radius.</summary>
-    public const float PathClearance = 0.45f;
+    /// <summary>Half-width (m) of the strip a straight path segment keeps on walkable tiles: the same
+    /// distance the obstacle push keeps, so a walking unit hugs a wall without being shoved by it.</summary>
+    public const float PathClearance = GridManager.ObstacleClearance;
 
     // Reused BFS scratch for FindClosestWalkableNode — avoids a fresh Queue/HashSet per call.
     private readonly Queue<Node> _bfsQueue = new Queue<Node>(64);
@@ -233,7 +233,7 @@ public class Pathfinding : MonoBehaviour
         {
             int last = _resultPath.Count - 1;
             if (last > 0 && HasClearLine(_resultPath[last - 1], targetPos)) _resultPath[last] = targetPos;
-            else _resultPath.Add(targetPos);
+            else if (HasClearLine(_resultPath[last], targetPos)) _resultPath.Add(targetPos);
         }
 
         return Prune(_resultPath);
