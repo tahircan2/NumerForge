@@ -80,7 +80,6 @@ public static class BuildingDecorBuilder
             PrefabUtility.SaveAsPrefabAsset(root, path);
             PrefabUtility.UnloadPrefabContents(root);
         }
-        BuildFirePrefab();
         AssetDatabase.SaveAssets();
     }
 
@@ -167,8 +166,8 @@ public static class BuildingDecorBuilder
         var main = fire.main;
         main.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, 1.4f); main.startSpeed = 0f;
         main.startSize3D = true; // the flame fills about half of its frame's width, so the card is wider than tall
-        main.startSizeX = new ParticleSystem.MinMaxCurve(1.5f * k, 1.95f * k);
-        main.startSizeY = new ParticleSystem.MinMaxCurve(1.15f * k, 1.5f * k);
+        main.startSizeX = new ParticleSystem.MinMaxCurve(1.3f * k, 1.7f * k);
+        main.startSizeY = new ParticleSystem.MinMaxCurve(0.78f * k, 1.02f * k);
         main.startSizeZ = new ParticleSystem.MinMaxCurve(1f);
         main.startColor = Color.white;
         var em = fire.emission; em.rateOverTime = 4.2f;
@@ -210,19 +209,6 @@ public static class BuildingDecorBuilder
         Size(wisp, 0.6f, 1.2f, 2.1f);
         Sway(wisp, 0.3f);
         return fire;
-    }
-
-    // Burning-building flame (WorldDecorator, heavy damage): the same fire, about twice the size, no pole.
-    [MenuItem("Tools/CSE377/Art/Build W-01 Fire Prefab")]
-    public static void BuildFirePrefab()
-    {
-        var root = new GameObject("PF_VFX_Fire_Flame");
-        Fire(root.transform, Vector3.zero, 2f, 0.16f, ParticleMat("M_W1_Flame", "Legacy Shaders/Particles/Additive", "Assets/Art/Resources/VFX/T_W1_FlameSheet.png"),
-            ParticleMat("M_W1_Ember", "Legacy Shaders/Particles/Additive", "Assets/Art/Resources/UI/NF_Glow.png"),
-            ParticleMat("M_R7_Smoke", "Legacy Shaders/Particles/Alpha Blended", Fx + "SmokePuff.png"));
-        PrefabUtility.SaveAsPrefabAsset(root, "Assets/Art/Resources/VFX/PF_VFX_Fire_Flame.prefab");
-        Object.DestroyImmediate(root);
-        AssetDatabase.SaveAssets();
     }
 
     private static void Part(Transform parent, PrimitiveType type, Vector3 scale, Vector3 pos, Material m)

@@ -672,27 +672,14 @@ public class WorldDecorator : MonoBehaviour
                 DecorateBuilding(b);
     }
 
-    // W-01: a heavily damaged building burns at three points on its roofline (the pack effect above is the centre), and a
-    // flickering orange light makes the walls and ground around it flare and die with the fire.
-    private static void AddBlaze(Building building, Transform visual, float footprint, float top)
+    // W-01: the building's own fire gets a flickering orange light, so walls and ground around it flare and die with the flames.
+    private static void AddBlazeLight(Building building, Transform visual, float footprint, float top, GameObject fire)
     {
-        var flame = Resources.Load<GameObject>("VFX/PF_VFX_Fire_Flame");
-        if (flame == null) return;
-        float s = footprint / 4f / visual.lossyScale.x;
-        Renderer lead = null;
-        for (int i = 0; i < 3; i++)
-        {
-            float a = (i * 120f + 40f) * Mathf.Deg2Rad;
-            var f = Instantiate(flame, visual);
-            f.transform.SetPositionAndRotation(building.transform.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * footprint * 0.32f + Vector3.up * (top * (0.8f + 0.15f * i)), Quaternion.identity);
-            f.transform.localScale = Vector3.one * s;
-            if (lead == null) lead = f.GetComponentInChildren<ParticleSystemRenderer>();
-        }
         var lamp = new GameObject("BlazeLight").AddComponent<Light>();
         lamp.transform.SetParent(visual, false);
         lamp.transform.position = building.transform.position + Vector3.up * top;
         lamp.type = LightType.Point; lamp.range = footprint * 2.2f; lamp.color = new Color(1f, 0.5f, 0.2f); lamp.shadows = LightShadows.None;
-        lamp.gameObject.AddComponent<TorchLight>().Bind(lead, 4.5f);
+        lamp.gameObject.AddComponent<TorchLight>().Bind(fire.GetComponentInChildren<ParticleSystemRenderer>(), 4.5f);
     }
 
     /// <summary>Stage visual (asset plan §6): construction step, normal model, or model + damage overlay.</summary>
@@ -723,7 +710,7 @@ public class WorldDecorator : MonoBehaviour
             float top = building.TryGetComponent(out BoxCollider box) ? box.size.y * 0.7f : 1.5f;
             fx.transform.SetPositionAndRotation(building.transform.position + Vector3.up * top, Quaternion.identity);
             fx.transform.localScale = Vector3.one * (footprint / 3f / visual.transform.lossyScale.x);
-            if (stage == BuildingStage.Heavy) AddBlaze(building, visual.transform, footprint, top);
+            if (stage == BuildingStage.Heavy) AddBlazeLight(building, visual.transform, footprint, top, fx);
         }
 
         if (stage > BuildingStage.Construction3 && Resources.Load<GameObject>($"Props/PF_DECOR_{building.buildingType}") is GameObject decor)
