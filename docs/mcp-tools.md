@@ -13,8 +13,8 @@ Input schema:
 ```json
 {
   "properties": {},
-  "title": "tool_get_player_resourcesArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_player_resourcesArguments"
 }
 ```
 
@@ -66,8 +66,8 @@ Output schema:
     "current_age",
     "source"
   ],
-  "title": "PlayerResources",
-  "type": "object"
+  "type": "object",
+  "title": "PlayerResources"
 }
 ```
 
@@ -81,8 +81,8 @@ Input schema:
 ```json
 {
   "properties": {},
-  "title": "tool_get_army_statusArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_army_statusArguments"
 }
 ```
 
@@ -90,6 +90,54 @@ Output schema:
 
 ```json
 {
+  "properties": {
+    "spearman": {
+      "title": "Spearman",
+      "type": "integer"
+    },
+    "archer": {
+      "title": "Archer",
+      "type": "integer"
+    },
+    "cavalry": {
+      "title": "Cavalry",
+      "type": "integer"
+    },
+    "siege": {
+      "title": "Siege",
+      "type": "integer"
+    },
+    "numeric_adept": {
+      "title": "Numeric Adept",
+      "type": "integer"
+    },
+    "worker": {
+      "title": "Worker",
+      "type": "integer"
+    },
+    "units": {
+      "items": {
+        "$ref": "#/$defs/OwnUnit"
+      },
+      "title": "Units",
+      "type": "array"
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "spearman",
+    "archer",
+    "cavalry",
+    "siege",
+    "numeric_adept",
+    "worker",
+    "units",
+    "source"
+  ],
+  "type": "object",
   "$defs": {
     "OwnUnit": {
       "properties": {
@@ -142,55 +190,7 @@ Output schema:
       "type": "object"
     }
   },
-  "properties": {
-    "spearman": {
-      "title": "Spearman",
-      "type": "integer"
-    },
-    "archer": {
-      "title": "Archer",
-      "type": "integer"
-    },
-    "cavalry": {
-      "title": "Cavalry",
-      "type": "integer"
-    },
-    "siege": {
-      "title": "Siege",
-      "type": "integer"
-    },
-    "numeric_adept": {
-      "title": "Numeric Adept",
-      "type": "integer"
-    },
-    "worker": {
-      "title": "Worker",
-      "type": "integer"
-    },
-    "units": {
-      "items": {
-        "$ref": "#/$defs/OwnUnit"
-      },
-      "title": "Units",
-      "type": "array"
-    },
-    "source": {
-      "title": "Source",
-      "type": "string"
-    }
-  },
-  "required": [
-    "spearman",
-    "archer",
-    "cavalry",
-    "siege",
-    "numeric_adept",
-    "worker",
-    "units",
-    "source"
-  ],
-  "title": "ArmyStatus",
-  "type": "object"
+  "title": "ArmyStatus"
 }
 ```
 
@@ -204,8 +204,8 @@ Input schema:
 ```json
 {
   "properties": {},
-  "title": "tool_get_visible_enemiesArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_visible_enemiesArguments"
 }
 ```
 
@@ -213,6 +213,19 @@ Output schema:
 
 ```json
 {
+  "properties": {
+    "result": {
+      "items": {
+        "$ref": "#/$defs/VisibleEnemy"
+      },
+      "title": "Result",
+      "type": "array"
+    }
+  },
+  "required": [
+    "result"
+  ],
+  "type": "object",
   "$defs": {
     "Tile": {
       "properties": {
@@ -302,20 +315,7 @@ Output schema:
       "type": "object"
     }
   },
-  "properties": {
-    "result": {
-      "items": {
-        "$ref": "#/$defs/VisibleEnemy"
-      },
-      "title": "Result",
-      "type": "array"
-    }
-  },
-  "required": [
-    "result"
-  ],
-  "title": "tool_get_visible_enemiesOutput",
-  "type": "object"
+  "title": "tool_get_visible_enemiesOutput"
 }
 ```
 
@@ -328,8 +328,8 @@ Input schema:
 ```json
 {
   "properties": {},
-  "title": "tool_get_technology_statusArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_technology_statusArguments"
 }
 ```
 
@@ -372,8 +372,8 @@ Output schema:
     "population_cap",
     "source"
   ],
-  "title": "TechnologyStatus",
-  "type": "object"
+  "type": "object",
+  "title": "TechnologyStatus"
 }
 ```
 
@@ -386,8 +386,8 @@ Input schema:
 ```json
 {
   "properties": {},
-  "title": "tool_get_weather_forecastArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_weather_forecastArguments"
 }
 ```
 
@@ -434,8 +434,8 @@ Output schema:
     "forecast_available",
     "source"
   ],
-  "title": "WeatherForecast",
-  "type": "object"
+  "type": "object",
+  "title": "WeatherForecast"
 }
 ```
 
@@ -449,6 +449,21 @@ Input schema:
 
 ```json
 {
+  "properties": {
+    "actions": {
+      "items": {
+        "$ref": "#/$defs/PlanAction"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Actions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "actions"
+  ],
+  "type": "object",
   "$defs": {
     "PlanAction": {
       "properties": {
@@ -533,22 +548,7 @@ Input schema:
       "type": "object"
     }
   },
-  "properties": {
-    "actions": {
-      "items": {
-        "$ref": "#/$defs/PlanAction"
-      },
-      "maxItems": 20,
-      "minItems": 1,
-      "title": "Actions",
-      "type": "array"
-    }
-  },
-  "required": [
-    "actions"
-  ],
-  "title": "tool_estimate_plan_costArguments",
-  "type": "object"
+  "title": "tool_estimate_plan_costArguments"
 }
 ```
 
@@ -556,36 +556,6 @@ Output schema:
 
 ```json
 {
-  "$defs": {
-    "Shortage": {
-      "properties": {
-        "resource": {
-          "title": "Resource",
-          "type": "string"
-        },
-        "have": {
-          "title": "Have",
-          "type": "integer"
-        },
-        "need": {
-          "title": "Need",
-          "type": "integer"
-        },
-        "shortage": {
-          "title": "Shortage",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "resource",
-        "have",
-        "need",
-        "shortage"
-      ],
-      "title": "Shortage",
-      "type": "object"
-    }
-  },
   "properties": {
     "total_cost": {
       "additionalProperties": {
@@ -653,8 +623,38 @@ Output schema:
     "shortages",
     "errors"
   ],
-  "title": "PlanCost",
-  "type": "object"
+  "type": "object",
+  "$defs": {
+    "Shortage": {
+      "properties": {
+        "resource": {
+          "title": "Resource",
+          "type": "string"
+        },
+        "have": {
+          "title": "Have",
+          "type": "integer"
+        },
+        "need": {
+          "title": "Need",
+          "type": "integer"
+        },
+        "shortage": {
+          "title": "Shortage",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "resource",
+        "have",
+        "need",
+        "shortage"
+      ],
+      "title": "Shortage",
+      "type": "object"
+    }
+  },
+  "title": "PlanCost"
 }
 ```
 
@@ -667,8 +667,8 @@ Input schema:
 ```json
 {
   "properties": {},
-  "title": "tool_get_recent_eventsArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_recent_eventsArguments"
 }
 ```
 
@@ -689,8 +689,8 @@ Output schema:
   "required": [
     "result"
   ],
-  "title": "tool_get_recent_eventsOutput",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_recent_eventsOutput"
 }
 ```
 
@@ -719,8 +719,8 @@ Input schema:
       "title": "Building Type"
     }
   },
-  "title": "tool_get_build_sitesArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_get_build_sitesArguments"
 }
 ```
 
@@ -728,6 +728,24 @@ Output schema:
 
 ```json
 {
+  "properties": {
+    "build_sites": {
+      "items": {
+        "$ref": "#/$defs/BuildSite"
+      },
+      "title": "Build Sites",
+      "type": "array"
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "build_sites",
+    "source"
+  ],
+  "type": "object",
   "$defs": {
     "BuildSite": {
       "properties": {
@@ -779,13 +797,87 @@ Output schema:
       "type": "object"
     }
   },
+  "title": "BuildSites"
+}
+```
+
+## `get_situation_brief`
+
+One-call overview of your own side (fog-filtered): resources, population, age, army counts, own buildings and
+queues, visible-enemy counts by type and zone, weather, technology, last alerts, match time. A part that could not
+be read carries {"error"}. Use the single tools for unit ids, tiles and cost estimates.
+
+Input schema:
+
+```json
+{
+  "properties": {},
+  "type": "object",
+  "title": "tool_get_situation_briefArguments"
+}
+```
+
+Output schema:
+
+```json
+{
   "properties": {
-    "build_sites": {
-      "items": {
-        "$ref": "#/$defs/BuildSite"
-      },
-      "title": "Build Sites",
-      "type": "array"
+    "match_time_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Match Time S"
+    },
+    "economy": {
+      "additionalProperties": true,
+      "title": "Economy",
+      "type": "object"
+    },
+    "army": {
+      "additionalProperties": true,
+      "title": "Army",
+      "type": "object"
+    },
+    "buildings": {
+      "additionalProperties": true,
+      "title": "Buildings",
+      "type": "object"
+    },
+    "visible_enemies": {
+      "additionalProperties": true,
+      "title": "Visible Enemies",
+      "type": "object"
+    },
+    "weather": {
+      "additionalProperties": true,
+      "title": "Weather",
+      "type": "object"
+    },
+    "technology": {
+      "additionalProperties": true,
+      "title": "Technology",
+      "type": "object"
+    },
+    "alerts": {
+      "anyOf": [
+        {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      ],
+      "title": "Alerts"
     },
     "source": {
       "title": "Source",
@@ -793,11 +885,18 @@ Output schema:
     }
   },
   "required": [
-    "build_sites",
+    "match_time_s",
+    "economy",
+    "army",
+    "buildings",
+    "visible_enemies",
+    "weather",
+    "technology",
+    "alerts",
     "source"
   ],
-  "title": "BuildSites",
-  "type": "object"
+  "type": "object",
+  "title": "SituationBrief"
 }
 ```
 
@@ -828,8 +927,8 @@ Input schema:
   "required": [
     "query"
   ],
-  "title": "tool_search_game_knowledgeArguments",
-  "type": "object"
+  "type": "object",
+  "title": "tool_search_game_knowledgeArguments"
 }
 ```
 
@@ -837,6 +936,19 @@ Output schema:
 
 ```json
 {
+  "properties": {
+    "result": {
+      "items": {
+        "$ref": "#/$defs/KnowledgeHit"
+      },
+      "title": "Result",
+      "type": "array"
+    }
+  },
+  "required": [
+    "result"
+  ],
+  "type": "object",
   "$defs": {
     "KnowledgeHit": {
       "properties": {
@@ -862,19 +974,6 @@ Output schema:
       "type": "object"
     }
   },
-  "properties": {
-    "result": {
-      "items": {
-        "$ref": "#/$defs/KnowledgeHit"
-      },
-      "title": "Result",
-      "type": "array"
-    }
-  },
-  "required": [
-    "result"
-  ],
-  "title": "tool_search_game_knowledgeOutput",
-  "type": "object"
+  "title": "tool_search_game_knowledgeOutput"
 }
 ```

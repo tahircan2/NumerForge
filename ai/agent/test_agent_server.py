@@ -134,6 +134,15 @@ def _post(url, query, session_id):
 
 class _FakeBridge(http.server.BaseHTTPRequestHandler):
     seen = []
+    verdict = None  # plan -> /validate_plan reply; None = endpoint missing (like a client bridge)
+    def do_POST(self):
+        plan = json.loads(self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8"))
+        _FakeBridge.seen.append(self.path.lstrip("/"))
+        reply = _FakeBridge.verdict(plan) if _FakeBridge.verdict else None
+        self.send_response(200 if reply else 501)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(reply or {"error": "plan validation runs on the host"}).encode("utf-8"))
     def do_GET(self):
         _FakeBridge.seen.append(self.path.lstrip("/"))
         body = json.dumps({"wood": 1, "food": 2, "gold": 3, "number_essence": 0}).encode("utf-8")
@@ -160,7 +169,7 @@ def _scripted_service(reply_for):
 
 def _with_bridge_and_gateway(service, body):
     import agent_runner
-    _FakeBridge.seen = []
+    _FakeBridge.seen, _FakeBridge.verdict = [], None
     bridge = http.server.HTTPServer(("127.0.0.1", 0), _FakeBridge)
     threading.Thread(target=bridge.serve_forever, daemon=True).start()
     saved = (agent_runner._service, os.environ.get("OPENAI_API_KEY"), os.environ.get("UNITY_BRIDGE_URL"))
@@ -187,11 +196,16 @@ def test_two_players_one_gateway_isolated():
     def body(url, svc):
         first = _post(url, "status?", "Player1")
         assert first["engine"] == "pydantic_ai" and first["kind"] == "answer" and first["action_plan"] is None, first
-        assert "confidence" not in first and first["tool_trace"][0]["tool"] == "get_player_resources", first
+        assert "confidence" not in first and first["tools_called"] == ["get_player_resources"], first
+        assert first["tool_trace"][0] == dict(first["tool_trace"][0], tool="get_situation_brief", auto=True), first
+        assert first["validation_status"] == "unchecked", first
+        p1_calls = len(_FakeBridge.seen)
         mcp_session = svc._toolset.client.transport._session
         assert _post(url, "status?", "Player2")["response"] == "ok"
         assert svc._toolset.client.transport._session is mcp_session  # no MCP server restart per question
-        assert _FakeBridge.seen == ["resources?player_id=Player1", "resources?player_id=Player2"], _FakeBridge.seen
+        p1, p2 = _FakeBridge.seen[:p1_calls], _FakeBridge.seen[p1_calls:]
+        assert "resources?player_id=Player1" in p1 and "resources?player_id=Player2" in p2, _FakeBridge.seen
+        assert all("Player1" in e for e in p1 if e != "health") and all("Player2" in e for e in p2 if e != "health")
     _with_bridge_and_gateway(lambda: _scripted_service(lambda prompts: {"kind": "answer", "message": "ok"}), body)
     print("Two players on one gateway isolated! ✅")
 
@@ -225,6 +239,46 @@ def test_typed_plan_and_memory():
     print("Typed plan + conversation memory passed! ✅")
 
 
+def _plan(count):
+    return {"summary": "s", "confidence": 0.4,
+            "actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": count, "reason": "defence"}]}
+
+
+def _verdict(plan):
+    ok = plan["actions"][0]["count"] <= 2
+    return {"player_id": "Player1", "all_valid": ok, "results": [
+        {"action_type": "TRAIN_UNIT", "valid": ok, "code": "" if ok else "INSUFFICIENT_RESOURCES",
+         "message": "" if ok else "Need 600 food, have 120"}]}
+
+
+def test_validator_rejection_is_fixed_by_the_model():
+    """The host validator's rejection goes back to the model; the corrected plan arrives validated."""
+    retries = []
+    def reply_for(prompts):
+        retries.append(1)
+        return {"kind": "plan", "message": "Mızrakçı eğit.", "plan": _plan(10 if len(retries) == 1 else 2)}
+    def body(url, svc):
+        _FakeBridge.verdict = _verdict
+        r = _post(url, "10 mızrakçı eğit", "Player1")
+        assert r["action_plan"]["actions"][0]["count"] == 2 and r["validation_status"] == "valid", r
+        assert len(retries) == 2 and "validate_plan?player_id=Player1" in _FakeBridge.seen, _FakeBridge.seen
+    _with_bridge_and_gateway(lambda: _scripted_service(reply_for), body)
+    print("Validator rejection fixed by the model! ✅")
+
+
+def test_validator_rejection_kept_visible():
+    """Still rejected after the retries → plan shown with reasons and status invalid; no host → unchecked."""
+    def body(url, svc):
+        _FakeBridge.verdict = _verdict
+        r = _post(url, "20 mızrakçı eğit", "Player1")
+        assert r["action_plan"] and r["validation_status"] == "invalid", r
+        assert r["validation_reasons"] == "action 1 (TRAIN_UNIT): INSUFFICIENT_RESOURCES Need 600 food, have 120", r
+        _FakeBridge.verdict = None
+        assert _post(url, "20 mızrakçı eğit", "Player1")["validation_status"] == "unchecked"
+    _with_bridge_and_gateway(lambda: _scripted_service(lambda prompts: {"kind": "plan", "message": "x", "plan": _plan(20)}), body)
+    print("Validator rejection kept visible! ✅")
+
+
 def test_invalid_plan_retried_then_withheld():
     """A schema-invalid plan goes back to the model; still invalid after the retries → withheld with schema_errors."""
     bad = {"summary": "s", "confidence": 0.4, "actions": [{"action_type": "NUKE", "reason": "r"}]}
@@ -245,6 +299,8 @@ if __name__ == "__main__":
     test_two_players_one_gateway_isolated()
     test_typed_plan_and_memory()
     test_invalid_plan_retried_then_withheld()
+    test_validator_rejection_is_fixed_by_the_model()
+    test_validator_rejection_kept_visible()
     test_schema_gate()
     test_stamp_plan_metadata()
     print("ALL AGENT SERVER TESTS PASSED! 🎉")

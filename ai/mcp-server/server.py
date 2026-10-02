@@ -1,7 +1,7 @@
 """
 NumerForge — Custom MCP Server
 Section 45: Python 3.10+, Official MCP Python SDK
-Section 46: 9 tools (8 live-state + 1 RAG)
+Section 46: 10 tools (9 live-state + 1 RAG)
 Section 47: Each tool has typed input, typed output, description, validation, error, logging
 Section 49: Structured logging — NO secrets, NO hidden state in logs
 
@@ -15,7 +15,7 @@ by the process that spawned it, so that value is trusted; without `_meta` the pr
 
 import json
 import logging
-from typing import Annotated, Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional, Union
 
 from dotenv import load_dotenv
 from mcp.server.mcpserver import Context, MCPServer
@@ -31,6 +31,7 @@ from tools.live_state_tools import (
     estimate_plan_cost,
     get_recent_events,
     get_build_sites,
+    get_situation_brief,
     local_session_id,
 )
 from tools.rag_tool import search_game_knowledge
@@ -155,6 +156,18 @@ class BuildSites(BaseModel):
     source: str
 
 
+class SituationBrief(BaseModel):
+    match_time_s: Optional[float]
+    economy: dict[str, Any]
+    army: dict[str, Any]
+    buildings: dict[str, Any]
+    visible_enemies: dict[str, Any]
+    weather: dict[str, Any]
+    technology: dict[str, Any]
+    alerts: Union[list[dict[str, Any]], dict[str, Any]]
+    source: str
+
+
 class KnowledgeHit(BaseModel):
     source_id: str
     score: float
@@ -234,6 +247,14 @@ def tool_get_build_sites(ctx: Context,
     return BuildSites(**_checked(get_build_sites(session_id=_session(ctx), building_type=building_type)))
 
 
+@mcp.tool(name="get_situation_brief")
+def tool_get_situation_brief(ctx: Context) -> SituationBrief:
+    """One-call overview of your own side (fog-filtered): resources, population, age, army counts, own buildings and
+    queues, visible-enemy counts by type and zone, weather, technology, last alerts, match time. A part that could not
+    be read carries {"error"}. Use the single tools for unit ids, tiles and cost estimates."""
+    return SituationBrief(**_checked(get_situation_brief(session_id=_session(ctx))))
+
+
 @mcp.tool(name="search_game_knowledge")
 def tool_search_game_knowledge(query: Annotated[str, Field(min_length=1, max_length=200)],
                                top_k: Annotated[int, Field(ge=1, le=10)] = 3) -> list[KnowledgeHit]:
@@ -243,5 +264,5 @@ def tool_search_game_knowledge(query: Annotated[str, Field(min_length=1, max_len
 
 
 if __name__ == "__main__":
-    logger.info(json.dumps({"event": "mcp_server_start", "transport": "stdio", "tools": 9}))
+    logger.info(json.dumps({"event": "mcp_server_start", "transport": "stdio", "tools": 10}))
     mcp.run()
