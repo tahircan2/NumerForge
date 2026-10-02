@@ -470,9 +470,15 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         Button retryBtn = UiTheme.Button(ai, "Retry_Button", new Vector2(0.28f, 0.31f), new Vector2(0.72f, 0.41f), "Tekrar dene",
             UiTheme.Arcane, null, UiTheme.SizeBody);
 
+        // Readiness badge left of the tab; it lives on the canvas, so it also runs the panel's requests (A3-02).
+        TMP_Text badgeText = Label(canvasObj, "AI_StatusBadge", new Vector2(0.52f, 0.885f), new Vector2(0.725f, 0.925f), 12f,
+            UiTheme.Muted, "AI: kontrol ediliyor…", TextAlignmentOptions.MidlineRight);
+        AiStatusBadge badge = badgeText.gameObject.AddComponent<AiStatusBadge>();
+
         AiCommanderPanel panel = ai.AddComponent<AiCommanderPanel>();
         panel.Initialize(ai, null, confText, feasibilityText, actionsRT, approveBtn, rejectBtn, evidenceText, inputField, askBtn,
-            stateText, retryBtn, chatContent, chatScroll, whyBtn, fixBtn);
+            stateText, retryBtn, chatContent, chatScroll, whyBtn, fixBtn, badge);
+        badge.Initialize(badgeText, AiRequestRouter.GatewayUrl);
 
         // Collapsed by default; the header button (top bar) and F5 toggle it, a new plan reopens it.
         ai.SetActive(false);

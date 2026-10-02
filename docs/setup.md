@@ -22,6 +22,9 @@ copy .env.example .env
 
 Every command below runs inside this venv.
 
+Or with [uv](https://docs.astral.sh/uv/) (same pins, locked in `ai/uv.lock`): `uv sync --project ai` creates
+`ai/.venv`, which the game's AI launcher also finds. Run commands with `uv run --project ai python …`.
+
 ## Game knowledge (RAG)
 
 Nothing to build: `search_game_knowledge` reads `ai/rag/knowledge/` directly (name/alias match + BM25, Turkish and
@@ -42,10 +45,15 @@ python ai/rag/knowledge_base.py --manifest
 
 1. **Unity host** — Editor Play Mode (or the build with `-host`). The host starts
    `UnityLiveStateBridge` on `http://127.0.0.1:8765` (read-only AI state + plan validation).
-2. **AI gateway** — `python ai/agent/agent_server.py` (port 8766). The HUD's AI panel posts here.
+2. **AI gateway** — nothing to start (A5): the host game starts `ai/agent/agent_server.py` (port 8766) with the venv
+   Python (`ai/mcp-server/.venv`, repo-root `.venv`, `NUMERFORGE_PYTHON`, else `python` on PATH), restarts it after a
+   crash and stops it on quit; output goes to `ai_service.log` in the game's persistent data folder. A gateway you start
+   yourself (`python ai/agent/agent_server.py`) is used as is ("harici servis"). Key and model: **Ayarlar → Yapay Zekâ**
+   (key stored in the user profile, passed as `OPENAI_API_KEY`; `.env` only fills unset variables) → "Kaydet ve test et".
 3. **MCP server** — nothing to start: the agent gateway starts `ai/mcp-server/server.py` over stdio on the first question and keeps that one session open.
    For a standalone inspection run: `python ai/mcp-server/server.py`.
-4. **Client** — the standalone build with `-client` (see below).
+4. **Client** — the standalone build with `-client` (see below). The client needs no Python, key or gateway: its
+   AI panel asks the host's AI service over Photon.
 
 CLI agent check: `python ai/agent/agent_runner.py "What counters Cavalry?"`.
 
@@ -53,6 +61,12 @@ CLI agent check: `python ai/agent/agent_runner.py "What counters Cavalry?"`.
 
 Unity menu **Build → Build Windows Standalone (1920x1080)** (`Assets/Scripts/Editor/BuildScript.cs`) writes
 `Builds/NumerForge.exe`. `Builds/` is local output and is not committed.
+
+AI service package (host needs no Python): build it first on Windows with
+`uv run --project ai --group package python ai/build_package.py` → `ai/dist/AiService/numerforge-ai.exe`
+(PyInstaller one folder; knowledge + ActionPlan schema inside, no `.env` or key — the script fails if it finds one).
+The build menu copies it to `Builds/AiService/`, where the game starts it first; without it the build logs a warning
+and falls back to the repo's Python. `numerforge-ai mcp` is the MCP server sub-command the gateway uses itself.
 
 ## Two-instance launch (Fusion Host Mode)
 

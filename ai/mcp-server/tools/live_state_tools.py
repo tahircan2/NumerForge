@@ -8,11 +8,13 @@ Section 41: Real-time telemetry connection to UnityLiveStateBridge HTTP Server (
 """
 
 import os
+import sys
 import time
 import json
 import logging
 import urllib.request
 import urllib.error
+from contextvars import ContextVar
 from typing import TypedDict, List, Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
@@ -20,6 +22,10 @@ logger = logging.getLogger(__name__)
 # ── Bridge Configuration (Section 41, 46) ──────────────────────────────────
 BRIDGE_BASE_URL = os.getenv("UNITY_BRIDGE_URL", "http://127.0.0.1:8765")
 BRIDGE_TIMEOUT = float(os.getenv("UNITY_BRIDGE_TIMEOUT", "2.0"))
+TICKET_HEADER = "X-NumerForge-Ticket"
+# The host router's per-request ticket (A4): the bridge serves the ticket's team; without one, the local team.
+# Set by whoever handles the request (gateway thread, MCP tool call) before any bridge read; the model never sees it.
+bridge_ticket: ContextVar[Optional[str]] = ContextVar("bridge_ticket", default=None)
 
 
 def local_session_id() -> str:
@@ -54,7 +60,7 @@ ALLOWED_UNIT_TYPES = {"Worker", "Spearman", "Archer", "Cavalry", "Siege", "Numer
 # ── Player & Bridge Helper (Section 67-70) ────────────────────────────────
 
 BRIDGE_UNAVAILABLE = "Live game data is temporarily unavailable"
-BRIDGE_SESSION_MISMATCH = "Live game data refused: this AI session is not the local player in Unity"
+BRIDGE_SESSION_MISMATCH = "Live game data refused: this AI session is not authorized for that team in Unity (or its request ticket expired)"
 
 
 class BridgeSessionMismatch(Exception):
@@ -76,11 +82,15 @@ def _fetch_from_bridge(endpoint: str, timeout: float = BRIDGE_TIMEOUT) -> Option
     """
     Fetches JSON data from Unity Live State Bridge HTTP server.
     Returns parsed dict/list on success, or None when Unity is unreachable; callers report BRIDGE_UNAVAILABLE and
-    never invent state. A 403 (session is not Unity's local team) raises BridgeSessionMismatch instead.
+    never invent state. A 403 (session is not the bridge's team, or the ticket is unknown/expired) raises
+    BridgeSessionMismatch instead.
     """
     url = f"{BRIDGE_BASE_URL.rstrip('/')}/{endpoint.lstrip('/')}"
+    headers = {"User-Agent": "NumerForge-MCP/1.0"}
+    if bridge_ticket.get():
+        headers[TICKET_HEADER] = bridge_ticket.get()
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "NumerForge-MCP/1.0"})
+        req = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(req, timeout=timeout) as response:
             if response.status == 200:
                 raw = response.read().decode("utf-8")
@@ -251,7 +261,8 @@ def get_weather_forecast(session_id: str) -> dict:
 # ── Tool 6: estimate_plan_cost ────────────────────────────────────────────
 
 # Balance data loaded from ai/rag/knowledge/*.json — the same files Unity's GameData reads (AGENTS.md §1).
-_KNOWLEDGE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "rag", "knowledge")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "rag"))
+from knowledge_base import KNOWLEDGE_DIR as _KNOWLEDGE_DIR  # noqa: E402  (also right inside the frozen package)
 
 
 def _load_knowledge(name: str):

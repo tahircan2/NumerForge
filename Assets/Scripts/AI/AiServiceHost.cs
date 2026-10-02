@@ -1,0 +1,301 @@
+using System;
+using System.Collections;
+using System.IO;
+using UnityEngine;
+using UnityEngine.Networking;
+using Debug = UnityEngine.Debug;
+using Process = System.Diagnostics.Process;
+using ProcessStartInfo = System.Diagnostics.ProcessStartInfo;
+
+/// <summary>
+/// A5: the game owns the host's AI service (gateway + agent + MCP). Host/offline only: starts it, polls /health,
+/// restarts it after a crash (backoff, at most MaxCrashes in a row), stops it on quit or when this process becomes a
+/// client (D-AI-2: a client runs no AI). A service someone already started on the port is used as is ("external").
+/// Launcher order: packaged AiService/numerforge-ai next to the build (A5-02), else the repo's
+/// ai/agent/agent_server.py with NUMERFORGE_PYTHON, the ai/, ai/mcp-server or repo-root .venv, or python on PATH.
+/// </summary>
+public class AiServiceHost : MonoBehaviour
+{
+    public enum State { Off, Starting, Ready, NotReady, External, Restarting, Failed }
+
+    private const float PollSeconds = 3f;
+    private const int MaxCrashes = 5;
+    private const float StableSeconds = 60f;
+
+    public static AiServiceHost Instance { get; private set; }
+    public static event Action Changed;
+
+    public State Current { get; private set; } = State.Off;
+    public string Reason { get; private set; } = "";
+    public string Model { get; private set; } = "";
+    public static string LogPath => Path.Combine(Application.persistentDataPath, "ai_service.log");
+
+    private Process process;
+    private StreamWriter log;
+    private readonly object logLock = new object();
+    private int crashes;
+    private float restartAt;
+    private float readySince = -1f;
+    private float nextPoll;
+    private bool polling;
+    private string healthUrl;
+    private string selftestUrl;
+    private int port;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Boot()
+    {
+        if (Instance != null) return;
+        var go = new GameObject("AiServiceHost");
+        DontDestroyOnLoad(go);
+        Instance = go.AddComponent<AiServiceHost>();
+    }
+
+    private void Awake()
+    {
+        var query = new Uri(AiRequestRouter.GatewayUrl);
+        port = query.Port;
+        healthUrl = new Uri(query, "/health").ToString();
+        selftestUrl = new Uri(query, "/selftest").ToString();
+        nextPoll = Time.unscaledTime + 1f; // let RTSNetworkManager read -client before deciding
+    }
+
+    private static bool ShouldRun => RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority;
+    private bool Owned => process != null && !process.HasExited;
+
+    /// <summary>One line for the lobby, the settings panel and the HUD badge.</summary>
+    public string StatusText => Current switch
+    {
+        State.Off => "AI: kapalı (istemci — AI host'ta çalışır)",
+        State.Starting => "AI: başlatılıyor…",
+        State.Ready => string.IsNullOrEmpty(Model) ? "AI: hazır" : $"AI: hazır · {Model}",
+        State.NotReady => $"AI: hazır değil ({Reason})",
+        State.External => string.IsNullOrEmpty(Model) ? "AI: hazır (harici servis)" : $"AI: hazır · {Model} (harici servis)",
+        State.Restarting => "AI: çöktü, yeniden başlatılıyor…",
+        _ => $"AI: kapalı ({Reason})",
+    };
+
+    public bool IsReady => Current == State.Ready || Current == State.External;
+
+    private void Update()
+    {
+        if (!ShouldRun)
+        {
+            if (process != null) Stop();
+            Set(State.Off, "");
+            return;
+        }
+
+        if (process != null && process.HasExited) OnCrash();
+        if (Current == State.Failed) return;
+        if (Current == State.Restarting && Time.unscaledTime < restartAt) return;
+        if (readySince >= 0f && Time.unscaledTime - readySince > StableSeconds) crashes = 0;
+        if (!polling && Time.unscaledTime >= nextPoll) StartCoroutine(Poll());
+    }
+
+    private IEnumerator Poll()
+    {
+        polling = true;
+        nextPoll = Time.unscaledTime + (Current == State.Ready || Current == State.External ? PollSeconds : 1f);
+        Health health = null;
+        using (var req = UnityWebRequest.Get(healthUrl))
+        {
+            req.timeout = 2;
+            yield return req.SendWebRequest();
+            if (req.result == UnityWebRequest.Result.Success) health = Parse<Health>(req.downloadHandler.text);
+        }
+        polling = false;
+        if (!ShouldRun) yield break;
+
+        if (health != null)
+        {
+            if (!string.IsNullOrEmpty(health.model)) Model = health.model;
+            if (!Owned) { Set(health.ready ? State.External : State.NotReady, ReasonLabel(health.reason)); yield break; }
+            if (health.ready) { if (Current != State.Ready) readySince = Time.unscaledTime; Set(State.Ready, ""); }
+            else Set(State.NotReady, ReasonLabel(health.reason));
+            yield break;
+        }
+
+        // Nothing answers the port: start ours, unless ours is still booting.
+        if (Owned) { if (Current != State.Starting) Set(State.Starting, ""); yield break; }
+        Launch();
+    }
+
+    private void Launch()
+    {
+        if (!TryResolveLauncher(out var psi, out string why)) { Set(State.Failed, why); return; }
+        psi.UseShellExecute = false;
+        psi.CreateNoWindow = true;
+        psi.RedirectStandardOutput = true;
+        psi.RedirectStandardError = true;
+        psi.EnvironmentVariables["AGENT_SERVER_PORT"] = port.ToString();
+        psi.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
+        psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+        psi.EnvironmentVariables["NUMERFORGE_PARENT_PID"] = Process.GetCurrentProcess().Id.ToString();
+        if (AiSettings.HasKey) psi.EnvironmentVariables["OPENAI_API_KEY"] = AiSettings.ApiKey;
+        if (AiSettings.Model.Length > 0) psi.EnvironmentVariables["OPENAI_MODEL"] = AiSettings.Model;
+
+        OpenLog();
+        try
+        {
+            process = new Process { StartInfo = psi };
+            process.OutputDataReceived += (_, e) => WriteLog(e.Data);
+            process.ErrorDataReceived += (_, e) => WriteLog(e.Data);
+            process.Start();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+        }
+        catch (Exception e)
+        {
+            process = null;
+            Set(State.Failed, $"başlatılamadı: {psi.FileName} ({e.GetType().Name})");
+            return;
+        }
+        readySince = -1f;
+        Debug.Log($"[AiServiceHost] Started AI service pid {process.Id} on port {port} (log: {LogPath}).");
+        Set(State.Starting, "");
+    }
+
+    private void OnCrash()
+    {
+        int code = process.ExitCode;
+        process.Dispose();
+        process = null;
+        readySince = -1f;
+        crashes++;
+        Debug.LogWarning($"[AiServiceHost] AI service exited (code {code}), crash {crashes}/{MaxCrashes}. Log: {LogPath}");
+        if (crashes >= MaxCrashes) { Set(State.Failed, $"{MaxCrashes} kez çöktü, günlük: ai_service.log"); return; }
+        restartAt = Time.unscaledTime + Mathf.Min(30f, Mathf.Pow(2f, crashes));
+        nextPoll = restartAt;
+        Set(State.Restarting, "");
+    }
+
+    /// <summary>Applies new settings: stops our service; the next poll starts it with them. False for an external one.</summary>
+    public bool Restart()
+    {
+        if (!ShouldRun || (!Owned && (Current == State.External || Current == State.NotReady))) return false;
+        Stop();
+        crashes = 0;
+        nextPoll = Time.unscaledTime;
+        Set(State.Starting, "");
+        return true;
+    }
+
+    /// <summary>Waits until the service is ready, then makes one tiny model call (gateway /selftest).</summary>
+    public IEnumerator SelfTest(Action<bool, string> done)
+    {
+        float giveUp = Time.unscaledTime + 30f;
+        while (!IsReady && Current != State.NotReady && Current != State.Failed && Time.unscaledTime < giveUp)
+            yield return null;
+        if (!IsReady) { done(false, StatusText); yield break; }
+
+        using (var req = new UnityWebRequest(selftestUrl, "POST"))
+        {
+            req.uploadHandler = new UploadHandlerRaw(new byte[] { (byte)'{', (byte)'}' });
+            req.downloadHandler = new DownloadHandlerBuffer();
+            req.SetRequestHeader("Content-Type", "application/json");
+            req.timeout = 40;
+            yield return req.SendWebRequest();
+            var r = Parse<SelfTestReply>(req.downloadHandler?.text);
+            if (r == null) done(false, "AI servisine ulaşılamadı");
+            else if (r.ok) done(true, $"Bağlantı tamam · {r.model} · {r.latency_ms / 1000f:0.0} sn");
+            else done(false, ErrorLabel(r.error_code, r.error));
+        }
+    }
+
+    private void Stop()
+    {
+        if (process == null) return;
+        try { if (!process.HasExited) process.Kill(); }
+        catch (Exception) { }
+        process.Dispose();
+        process = null;
+        readySince = -1f;
+        CloseLog();
+    }
+
+    private void OnApplicationQuit() => Stop();
+    private void OnDestroy() { Stop(); if (Instance == this) Instance = null; }
+
+    private void Set(State s, string reason)
+    {
+        if (Current == s && Reason == reason) return;
+        Current = s;
+        Reason = reason;
+        Changed?.Invoke();
+    }
+
+    private static bool TryResolveLauncher(out ProcessStartInfo psi, out string why)
+    {
+        psi = null;
+        why = "";
+        bool win = Application.platform == RuntimePlatform.WindowsPlayer || Application.platform == RuntimePlatform.WindowsEditor;
+        string build = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+        string packaged = Path.Combine(build, "AiService", win ? "numerforge-ai.exe" : "numerforge-ai");
+        if (File.Exists(packaged))
+        {
+            psi = new ProcessStartInfo(packaged) { WorkingDirectory = Path.GetDirectoryName(packaged) };
+            return true;
+        }
+
+        string root = build;
+        for (int i = 0; i < 4 && root != null && !File.Exists(Path.Combine(root, "ai", "agent", "agent_server.py")); i++)
+            root = Path.GetDirectoryName(root);
+        string script = root == null ? null : Path.Combine(root, "ai", "agent", "agent_server.py");
+        if (script == null || !File.Exists(script)) { why = "AI servisi bulunamadı (AiService klasörü yok)"; return false; }
+
+        string python = Environment.GetEnvironmentVariable("NUMERFORGE_PYTHON");
+        // docs/setup.md: `uv sync` creates ai/.venv, the pip path ai/mcp-server/.venv.
+        foreach (string dir in new[] { Path.Combine(root, "ai", ".venv"), Path.Combine(root, "ai", "mcp-server", ".venv"), Path.Combine(root, ".venv") })
+            foreach (string venv in new[] { Path.Combine(dir, "Scripts", "python.exe"), Path.Combine(dir, "bin", "python") })
+                if (string.IsNullOrEmpty(python) && File.Exists(venv)) python = venv;
+        if (string.IsNullOrEmpty(python)) python = win ? "python" : "python3";
+
+        psi = new ProcessStartInfo(python, "\"" + script + "\"") { WorkingDirectory = root };
+        return true;
+    }
+
+    private void OpenLog()
+    {
+        CloseLog();
+        // A relaunch after a crash appends, so the crash output survives.
+        try { lock (logLock) log = new StreamWriter(LogPath, crashes > 0) { AutoFlush = true }; }
+        catch (Exception) { log = null; }
+    }
+
+    private void CloseLog()
+    {
+        lock (logLock) { log?.Dispose(); log = null; }
+    }
+
+    // Output threads. The gateway logs metadata only: no question text, no key (plan §7).
+    private void WriteLog(string line)
+    {
+        if (line == null) return;
+        lock (logLock) { try { log?.WriteLine(line); } catch (Exception) { } }
+    }
+
+    private static T Parse<T>(string json) where T : class
+    {
+        if (string.IsNullOrEmpty(json)) return null;
+        try { return JsonUtility.FromJson<T>(json); }
+        catch (Exception) { return null; }
+    }
+
+    public static string ReasonLabel(string reason) =>
+        reason == "no_api_key" ? "API anahtarı yok" : reason == "agent_unavailable" ? "ajan yüklenemedi" : reason ?? "";
+
+    private static string ErrorLabel(string code, string fallback) => code switch
+    {
+        "no_api_key" => "API anahtarı yok",
+        "invalid_key" => "API anahtarı geçersiz",
+        "model_not_found" => "Model bulunamadı (adını kontrol et)",
+        "rate_limited" => "Sağlayıcı limiti/kotası doldu",
+        "provider_unreachable" => "Sağlayıcıya ulaşılamadı (internet?)",
+        "agent_unavailable" => "AI ajanı yüklenemedi",
+        _ => string.IsNullOrEmpty(fallback) ? "Sağlayıcı hatası" : fallback,
+    };
+
+    [Serializable] private class Health { public bool ready; public string reason; public string model; }
+    [Serializable] private class SelfTestReply { public bool ok; public string model; public float latency_ms; public string error_code; public string error; }
+}

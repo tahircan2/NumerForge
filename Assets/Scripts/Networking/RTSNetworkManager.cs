@@ -34,6 +34,8 @@ public class RTSNetworkManager : MonoBehaviour
     public bool offline = false;
     /// <summary>Solo match against the built-in bot (SoloBotController plays Player2).</summary>
     public bool soloBot;
+    /// <summary>Host-only bot difficulty name from ai/bot/bot_profiles.json.</summary>
+    public string botDifficulty = "Normal";
     public string localPlayerId = "Player1";
 
     [Header("Network Players")]

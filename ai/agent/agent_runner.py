@@ -4,8 +4,8 @@ Section 50: dynamic tool calling over MCP, no hard-coded tool order
 Section 51: at most MAX_AGENT_STEPS model requests per question
 Section 101: system-level AI prompt rules
 
-One MCP stdio session to ai/mcp-server/server.py stays open for the whole service run; the player session rides in
-the MCP request `_meta`, never in model-visible arguments. Each question starts with `get_situation_brief` (over MCP),
+One MCP stdio session to ai/mcp-server/server.py stays open for the whole service run; the player session and the
+host router's ticket ride in the MCP request `_meta`, never in model-visible arguments. Each question starts with `get_situation_brief` (over MCP),
 and every proposed plan is checked by the host's GameActionValidator before the player sees it.
 
 Usage:
@@ -28,7 +28,8 @@ os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
 
 from dotenv import load_dotenv
 _ENV_PATH = Path(__file__).parent.parent / "mcp-server" / ".env"
-load_dotenv(dotenv_path=_ENV_PATH, override=True)
+# The game passes the key/model from Ayarlar → Yapay Zekâ as environment variables (A5); .env only fills what is unset.
+load_dotenv(dotenv_path=_ENV_PATH, override=False)
 
 import jsonschema
 from fastmcp.client.transports import StdioTransport
@@ -51,6 +52,8 @@ REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "low")
 _MCP_SERVER_DIR = Path(__file__).parent.parent / "mcp-server"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "rag"))
 import knowledge_base  # noqa: E402
+sys.path.insert(0, str(_MCP_SERVER_DIR))
+from tools.live_state_tools import TICKET_HEADER  # noqa: E402
 
 # Fixed and identical for every request, so it sits in the provider's cached prompt prefix.
 RULE_SUMMARY = knowledge_base.rule_summary()
@@ -139,6 +142,7 @@ def plan_schema_errors(plan: dict) -> list[str]:
 @dataclass
 class Deps:
     session_id: str
+    ticket: Optional[str] = None
     tool_trace: list = field(default_factory=list)
     brief: Any = None
     validation: Optional[dict] = None
@@ -149,16 +153,19 @@ def _brief_instructions(ctx: RunContext[Deps]) -> str:
             + json.dumps(ctx.deps.brief, ensure_ascii=False))
 
 
-def validate_on_host(plan: dict, team: str) -> Optional[dict]:
+def validate_on_host(plan: dict, team: str, ticket: Optional[str] = None) -> Optional[dict]:
     """Unity GameActionValidator verdict for `team` (validation only, nothing executes); None if no host bridge answers."""
     url = os.getenv("UNITY_BRIDGE_URL", "http://127.0.0.1:8765").rstrip("/") + f"/validate_plan?player_id={team}"
     body = json.dumps(dict(plan, snapshot_version=plan.get("snapshot_version", 0))).encode("utf-8")
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+    headers = {"Content-Type": "application/json"}
+    if ticket:
+        headers[TICKET_HEADER] = ticket
+    req = urllib.request.Request(url, data=body, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=4) as r:
             verdict = json.loads(r.read().decode("utf-8"))
     except Exception:
-        return None  # client bridge (501), Unity closed or busy: the host revalidates on approval anyway
+        return None  # Unity closed or busy, ticket expired: the host revalidates on approval anyway
     return verdict if isinstance(verdict, dict) and isinstance(verdict.get("results"), list) else None
 
 
@@ -168,10 +175,14 @@ def rejection_reasons(verdict: dict) -> list[str]:
     return reasons or ["Unity could not read the plan"]
 
 
+def _meta(deps: Deps) -> dict:
+    return {"session_id": deps.session_id, "ticket": deps.ticket} if deps.ticket else {"session_id": deps.session_id}
+
+
 async def _call_with_session(ctx: RunContext[Deps], call_tool, name: str, args: dict[str, Any]):
     start = time.perf_counter()
     try:
-        return await call_tool(name, args, metadata={"session_id": ctx.deps.session_id})
+        return await call_tool(name, args, metadata=_meta(ctx.deps))
     finally:
         ctx.deps.tool_trace.append({"tool": name, "ms": round((time.perf_counter() - start) * 1000)})
 
@@ -188,7 +199,8 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
     else:
         problem = "; ".join(plan_schema_errors(reply.plan)[:5])
         if not problem:
-            ctx.deps.validation = await asyncio.to_thread(validate_on_host, reply.plan, ctx.deps.session_id)
+            ctx.deps.validation = await asyncio.to_thread(validate_on_host, reply.plan, ctx.deps.session_id,
+                                                           ctx.deps.ticket)
             if ctx.deps.validation is not None and not ctx.deps.validation.get("all_valid"):
                 problem = "Unity validator rejected it: " + "; ".join(rejection_reasons(ctx.deps.validation))
     if problem and ctx.retry < ctx.max_retries:
@@ -203,14 +215,22 @@ def _last_turns(messages: list, turns: int) -> list:
     return messages[starts[-turns]:] if len(starts) > turns else messages
 
 
+def _mcp_launch() -> dict:
+    """Source: python server.py. Frozen (A5-02): the package itself is the interpreter, so `numerforge-ai mcp`."""
+    if getattr(sys, "frozen", False):
+        # A fresh instance, not a PyInstaller child: the bootloader would otherwise reuse the parent's runtime state.
+        return {"args": ["mcp"], "cwd": str(Path(sys.executable).parent),
+                "env": dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")}
+    return {"args": [str(_MCP_SERVER_DIR / "server.py")], "cwd": str(_MCP_SERVER_DIR), "env": dict(os.environ)}
+
+
 class AgentService:
     """Long-lived agent: one event loop thread, one MCP stdio session, per-team conversation memory."""
 
     def __init__(self, model=None):
         self.model_name = MODEL_NAME if model is None else getattr(model, "model_name", "custom")
         self._toolset = MCPToolset(
-            StdioTransport(command=sys.executable, args=[str(_MCP_SERVER_DIR / "server.py")],
-                           env=dict(os.environ), cwd=str(_MCP_SERVER_DIR), keep_alive=True),
+            StdioTransport(command=sys.executable, keep_alive=True, **_mcp_launch()),
             process_tool_call=_call_with_session, tool_error_behavior="failed")
         self._agent = Agent(model or f"openai:{MODEL_NAME}", output_type=AiReply,
                             instructions=[SYSTEM_PROMPT, RULE_SUMMARY, _brief_instructions],
@@ -222,7 +242,7 @@ class AgentService:
         self._loop = asyncio.new_event_loop()
         threading.Thread(target=self._loop.run_forever, name="agent-loop", daemon=True).start()
 
-    async def _ask(self, query: str, session_id: str, conversation_id: Optional[str]) -> dict:
+    async def _ask(self, query: str, session_id: str, conversation_id: Optional[str], ticket: Optional[str]) -> dict:
         if not self._opened:
             await self._toolset.__aenter__()  # held open for the service run
             self._opened = True
@@ -230,11 +250,10 @@ class AgentService:
         if conversation_id:
             remembered = self._memory.get(session_id)
             history = remembered[1] if remembered and remembered[0] == conversation_id else []
-        deps = Deps(session_id=session_id)
+        deps = Deps(session_id=session_id, ticket=ticket)
         start = time.perf_counter()
         try:
-            deps.brief = await self._toolset.direct_call_tool("get_situation_brief", {},
-                                                              metadata={"session_id": session_id})
+            deps.brief = await self._toolset.direct_call_tool("get_situation_brief", {}, metadata=_meta(deps))
         except Exception as e:  # tool error (bridge down, wrong session): the model sees why, invents nothing
             deps.brief = {"error": str(e)}
         deps.tool_trace.append({"tool": "get_situation_brief", "ms": round((time.perf_counter() - start) * 1000),
@@ -270,8 +289,8 @@ class AgentService:
             "validation": deps.validation,
         }
 
-    def ask(self, query: str, session_id: str, conversation_id: Optional[str] = None) -> dict:
-        future = asyncio.run_coroutine_threadsafe(self._ask(query, session_id, conversation_id), self._loop)
+    def ask(self, query: str, session_id: str, conversation_id: Optional[str] = None, ticket: Optional[str] = None) -> dict:
+        future = asyncio.run_coroutine_threadsafe(self._ask(query, session_id, conversation_id, ticket), self._loop)
         try:
             return future.result(timeout=REQUEST_TIMEOUT_S)
         except TimeoutError:
@@ -291,9 +310,30 @@ def get_service() -> AgentService:
         return _service
 
 
-def run_agent_traced(query: str, session_id: str | None = None, conversation_id: str | None = None) -> dict:
+def run_agent_traced(query: str, session_id: str | None = None, conversation_id: str | None = None,
+                     ticket: str | None = None) -> dict:
     """One question through the shared service. Without conversation_id no memory is read or kept (benchmark)."""
-    return get_service().ask(query, session_id or os.getenv("IKI_MASA_SESSION_ID", "player1"), conversation_id)
+    return get_service().ask(query, session_id or os.getenv("IKI_MASA_SESSION_ID", "player1"), conversation_id, ticket)
+
+
+def selftest() -> dict:
+    """One tiny model call without tools: proves the key and model before a match (Ayarlar → Yapay Zekâ → Test).
+    Returns {"ok", "model", "latency_ms"} or {"ok": False, "error_code"}; provider error text is never passed on."""
+    from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
+    start = time.time()
+    probe = Agent(f"openai:{MODEL_NAME}", instructions="Reply with the single word OK.", defer_model_check=True,
+                  model_settings={"openai_reasoning_effort": "low"})
+    try:
+        asyncio.run(asyncio.wait_for(probe.run("ping"), timeout=30))
+    except ModelHTTPError as e:
+        code = {401: "invalid_key", 403: "invalid_key", 404: "model_not_found", 429: "rate_limited"}.get(e.status_code,
+                                                                                                      "provider_error")
+        return {"ok": False, "error_code": code, "model": MODEL_NAME}
+    except (ModelAPIError, OSError, asyncio.TimeoutError):
+        return {"ok": False, "error_code": "provider_unreachable", "model": MODEL_NAME}
+    except Exception:
+        return {"ok": False, "error_code": "provider_error", "model": MODEL_NAME}
+    return {"ok": True, "model": MODEL_NAME, "latency_ms": round((time.time() - start) * 1000.0, 1)}
 
 
 if __name__ == "__main__":

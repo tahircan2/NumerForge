@@ -8,9 +8,10 @@ Section 49: Structured logging — NO secrets, NO hidden state in logs
 Usage:
     python server.py            (stdio transport; the agent service keeps one session open)
 
-Session: the agent passes the gateway session in the request `_meta.session_id`. A stdio server is reachable only
-by the process that spawned it, so that value is trusted; without `_meta` the process session
-(`IKI_MASA_SESSION_ID`) is used, e.g. for MCP Inspector.
+Session: the agent passes the gateway session in the request `_meta.session_id` and the host router's ticket in
+`_meta.ticket`. A stdio server is reachable only by the process that spawned it, so those values are trusted; without
+`_meta` the process session (`IKI_MASA_SESSION_ID`) is used, e.g. for MCP Inspector. The bridge, not this server,
+decides which team a ticket may read.
 """
 
 import json
@@ -33,6 +34,7 @@ from tools.live_state_tools import (
     get_build_sites,
     get_situation_brief,
     local_session_id,
+    bridge_ticket,
 )
 from tools.rag_tool import search_game_knowledge
 
@@ -175,7 +177,10 @@ class KnowledgeHit(BaseModel):
 
 
 def _session(ctx: Context) -> str:
-    sid = (ctx.request_context.meta or {}).get("session_id")  # MCP 2.x: `_meta` is a dict
+    meta = ctx.request_context.meta or {}  # MCP 2.x: `_meta` is a dict
+    ticket = meta.get("ticket")
+    bridge_ticket.set(str(ticket) if ticket else None)  # every call sets it, so no ticket outlives its request
+    sid = meta.get("session_id")
     return local_session_id() if sid is None else str(sid)
 
 
@@ -263,6 +268,10 @@ def tool_search_game_knowledge(query: Annotated[str, Field(min_length=1, max_len
     return [KnowledgeHit(**h) for h in _checked(search_game_knowledge(query=query, top_k=top_k))]
 
 
-if __name__ == "__main__":
+def main():
     logger.info(json.dumps({"event": "mcp_server_start", "transport": "stdio", "tools": 10}))
     mcp.run()
+
+
+if __name__ == "__main__":
+    main()

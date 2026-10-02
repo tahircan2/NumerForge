@@ -24,11 +24,12 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "mcp-server"))
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("agent_server")
 
-from tools.live_state_tools import resolve_player, _fetch_from_bridge
+from tools.live_state_tools import resolve_player, _fetch_from_bridge, bridge_ticket
 
 PORT = int(os.getenv("AGENT_SERVER_PORT", "8766"))
 MAX_QUERY_CHARS = 500  # keep in sync with AiCommanderPanel.MaxQueryChars
 CONVERSATION_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+TICKET = re.compile(r"^[A-Za-z0-9]{16,64}$")
 
 try:
     import jsonschema
@@ -69,8 +70,9 @@ def stamp_action_plan(response_data: dict, player: str) -> dict:
 
 # Attempt to import agent runner
 AGENT_IMPORT_ERROR = None
+MODEL_NAME = None
 try:
-    from agent_runner import rejection_reasons, run_agent_traced
+    from agent_runner import MODEL_NAME, rejection_reasons, run_agent_traced, selftest
 except Exception as e:
     AGENT_IMPORT_ERROR = str(e)
     logger.error(f"Could not import agent_runner ({e}); /query answers 503 until it loads.")
@@ -101,6 +103,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 "service": "NumerForge-Agent-Gateway",
                 "ready": blocked is None,
                 "reason": blocked[0] if blocked else None,
+                "model": MODEL_NAME,
                 "port": PORT
             })
         else:
@@ -114,6 +117,16 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(403)
             self.end_headers()
             return
+        if self.path == "/selftest":
+            # Ayarlar → Yapay Zekâ → Test (A5): one tiny model call proves key + model. Codes only, no provider text.
+            blocked = not_ready()
+            if blocked is not None:
+                self._send_json(503, {"ok": False, "error": blocked[1], "error_code": blocked[0]})
+                return
+            result = selftest()
+            logger.info(f"Selftest {'OK' if result['ok'] else result['error_code']} (model {result.get('model')})")
+            self._send_json(200 if result["ok"] else 502, result)
+            return
         if self.path == "/query":
             content_length = int(self.headers.get("Content-Length", 0))
             body = self.rfile.read(content_length).decode("utf-8")
@@ -124,6 +137,11 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 conversation_id = data.get("conversation_id")
                 if not (isinstance(conversation_id, str) and CONVERSATION_ID.match(conversation_id)):
                     conversation_id = None
+                # The host router's ticket (A4): the bridge maps it to the asking team. The gateway only forwards it.
+                ticket = data.get("ticket")
+                if not (isinstance(ticket, str) and TICKET.match(ticket)):
+                    ticket = None
+                bridge_ticket.set(ticket)  # this request's thread only (stamp_action_plan reads the bridge)
                 try:
                     session_id = resolve_player(data.get("session_id"))
                 except ValueError:
@@ -147,12 +165,13 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                     self.wfile.write(json.dumps({"error": f"Query exceeds {MAX_QUERY_CHARS} characters"}).encode("utf-8"))
                     return
 
-                logger.info(f"Received query from session '{session_id}': '{query}'")
+                # Metadata only: on the host this may be the other player's question (plan §7).
+                logger.info(f"Query from session '{session_id}' ({len(query)} chars, ticket={'yes' if ticket else 'no'})")
 
                 blocked = not_ready()
                 if blocked is None:
                     try:
-                        traced = run_agent_traced(query, session_id, conversation_id)
+                        traced = run_agent_traced(query, session_id, conversation_id, ticket)
                     except Exception as ex:
                         logger.error(f"Agent run failed: {ex}")
                         blocked = "agent_error", f"AI ajanı hata verdi: {ex}"
@@ -207,7 +226,43 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
 
 
+def _parent_alive(pid: int) -> bool:
+    if os.name == "nt":
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if not handle:
+            return False
+        try:
+            return kernel32.WaitForSingleObject(handle, 0) == 0x102  # WAIT_TIMEOUT: still running
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)  # POSIX only: signal 0 tests existence (on Windows os.kill would terminate)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def watch_parent():
+    """A5: started by the game (NUMERFORGE_PARENT_PID) → exit when the game is gone, so no orphan keeps the port."""
+    pid = os.getenv("NUMERFORGE_PARENT_PID", "")
+    if not pid.isdigit():
+        return
+
+    def loop():
+        while _parent_alive(int(pid)):
+            time.sleep(2)
+        logger.info("Game process gone; AI service exiting.")
+        os._exit(0)
+
+    threading.Thread(target=loop, name="parent-watch", daemon=True).start()
+
+
 def run_server():
+    watch_parent()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), AgentGatewayHandler)
     logger.info(f"🌐 AI Agent Gateway Server running at http://127.0.0.1:{PORT}/")
     try:

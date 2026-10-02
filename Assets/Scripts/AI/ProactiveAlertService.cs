@@ -6,7 +6,7 @@ using UnityEngine;
 /// Proactive warnings for the local player: derived each second from the player's own state, fog-visible enemies and the
 /// public Obelisk/weather state, so it never reads anything the player (or the AI) could not see. New alerts are toasted on the
 /// HUD and kept in a short buffer that the bridge serves at /events, where the agent's get_recent_events tool reads them.
-/// Runs on every peer for its own team; no host involvement.
+/// Every peer toasts its own team's alerts; the host also tracks the remote team, whose AI runs on the host (A4).
 /// </summary>
 public class ProactiveAlertService : MonoBehaviour
 {
@@ -31,12 +31,18 @@ public class ProactiveAlertService : MonoBehaviour
     private const float NearBaseRange = 18f;
     private const float WeatherWarnSeconds = 10f;
 
-    private readonly List<AlertDto> alerts = new List<AlertDto>();
-    private readonly Dictionary<string, int> lastHp = new Dictionary<string, int>();
-    private readonly Dictionary<string, float> lastRaised = new Dictionary<string, float>();
+    private class TeamAlerts
+    {
+        public readonly List<AlertDto> alerts = new List<AlertDto>();
+        public readonly Dictionary<string, int> lastHp = new Dictionary<string, int>();
+        public readonly Dictionary<string, float> lastRaised = new Dictionary<string, float>();
+        public int lastObeliskTarget;
+        public int lastWeatherWarnCycleKey = -1;
+    }
+
+    private static readonly string[] BothTeams = { "Player1", "Player2" };
+    private readonly Dictionary<string, TeamAlerts> teams = new Dictionary<string, TeamAlerts>();
     private float nextCheck;
-    private int lastObeliskTarget;
-    private int lastWeatherWarnCycleKey = -1;
 
     private void Awake()
     {
@@ -53,7 +59,12 @@ public class ProactiveAlertService : MonoBehaviour
         if (Time.time < nextCheck || (net != null && net.lobbyState != NetworkLobbyState.InGame)) return;
         if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded) return;
         nextCheck = Time.time + CheckSeconds;
-        string team = LocalTeam;
+        if (!CombatSystem.IsAuthority) { Check(LocalTeam); return; }
+        foreach (string team in BothTeams) Check(team);
+    }
+
+    private void Check(string team)
+    {
         CheckUnderAttack(team);
         CheckEnemyNearBase(team);
         CheckPopulation(team);
@@ -61,22 +72,29 @@ public class ProactiveAlertService : MonoBehaviour
         CheckWeather(team);
     }
 
+    private TeamAlerts For(string team)
+    {
+        if (!teams.TryGetValue(team, out var t)) teams[team] = t = new TeamAlerts();
+        return t;
+    }
+
     private void CheckUnderAttack(string team)
     {
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
             if (u == null || u.IsDead || u.teamId != team) continue;
-            if (Dropped(u.unitId, u.currentHealth)) Raise("UNDER_ATTACK", u.transform.position, 15f, $"Your {u.unitType} is under attack");
+            if (Dropped(team, u.unitId, u.currentHealth)) Raise(team, "UNDER_ATTACK", u.transform.position, 15f, $"Your {u.unitType} is under attack");
         }
         foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
             if (b == null || b.IsDestroyed || b.teamId != team) continue;
-            if (Dropped(b.buildingId, b.currentHealth)) Raise("BUILDING_DAMAGED", b.transform.position, 15f, $"Your {b.buildingType} is being attacked");
+            if (Dropped(team, b.buildingId, b.currentHealth)) Raise(team, "BUILDING_DAMAGED", b.transform.position, 15f, $"Your {b.buildingType} is being attacked");
         }
     }
 
-    private bool Dropped(string id, int hp)
+    private bool Dropped(string team, string id, int hp)
     {
+        var lastHp = For(team).lastHp;
         bool dropped = lastHp.TryGetValue(id, out int prev) && hp < prev;
         lastHp[id] = hp;
         return dropped;
@@ -100,7 +118,7 @@ public class ProactiveAlertService : MonoBehaviour
             count++;
             first ??= u;
         }
-        if (count > 0) Raise("ENEMY_NEAR_BASE", first.transform.position, 30f, $"{count} enemy unit(s) near your base ({first.unitType} spotted)");
+        if (count > 0) Raise(team, "ENEMY_NEAR_BASE", first.transform.position, 30f, $"{count} enemy unit(s) near your base ({first.unitType} spotted)");
     }
 
     private void CheckPopulation(string team)
@@ -108,16 +126,17 @@ public class ProactiveAlertService : MonoBehaviour
         var eco = PlayerEconomy.Instance?.GetEconomy(team);
         if (eco == null || eco.maxPopulation >= GameData.Constants.populationCeiling) return;
         if (eco.currentPopulation >= eco.maxPopulation - 2)
-            Raise("POPULATION_CAP_NEAR", null, 60f, $"Population {eco.currentPopulation}/{eco.maxPopulation}: build a House or advance an Age");
+            Raise(team, "POPULATION_CAP_NEAR", null, 60f, $"Population {eco.currentPopulation}/{eco.maxPopulation}: build a House or advance an Age");
     }
 
     private void CheckObelisk(string team)
     {
         var proof = ObeliskProofManager.Instance;
-        if (proof == null || !proof.Active) { lastObeliskTarget = 0; return; }
-        if (proof.Target == lastObeliskTarget) return;
-        lastObeliskTarget = proof.Target;
-        Raise("OBELISK_TARGET", null, 0f, $"The Obelisk asks for {proof.Target}; your units there total {ObeliskProofManager.ValueSum(team)}");
+        var t = For(team);
+        if (proof == null || !proof.Active) { t.lastObeliskTarget = 0; return; }
+        if (proof.Target == t.lastObeliskTarget) return;
+        t.lastObeliskTarget = proof.Target;
+        Raise(team, "OBELISK_TARGET", null, 0f, $"The Obelisk asks for {proof.Target}; your units there total {ObeliskProofManager.ValueSum(team)}");
     }
 
     private void CheckWeather(string team)
@@ -126,26 +145,30 @@ public class ProactiveAlertService : MonoBehaviour
         if (w == null || !w.NextWeatherKnown || !PlayerEconomy.TeamHasBuilding(team, BuildingType.Observatory)) return;
         if (w.timerRemaining > WeatherWarnSeconds || w.nextWeather == w.currentWeather) return;
         int key = Mathf.RoundToInt(Time.time / 30f); // one warning per ~cycle phase
-        if (key == lastWeatherWarnCycleKey) return;
-        lastWeatherWarnCycleKey = key;
-        Raise("WEATHER_SHIFT", null, 0f, $"Weather turns to {w.nextWeather} in {Mathf.CeilToInt(w.timerRemaining)}s");
+        var t = For(team);
+        if (key == t.lastWeatherWarnCycleKey) return;
+        t.lastWeatherWarnCycleKey = key;
+        Raise(team, "WEATHER_SHIFT", null, 0f, $"Weather turns to {w.nextWeather} in {Mathf.CeilToInt(w.timerRemaining)}s");
     }
 
-    private void Raise(string type, Vector3? at, float cooldown, string message)
+    private void Raise(string team, string type, Vector3? at, float cooldown, string message)
     {
-        if (cooldown > 0f && lastRaised.TryGetValue(type, out float t) && Time.time - t < cooldown) return;
-        lastRaised[type] = Time.time;
-        alerts.Add(new AlertDto { event_type = type, zone = at.HasValue ? VisibilityService.GetZoneName(at.Value) : "", message = message, time = Time.time });
-        if (alerts.Count > MaxAlerts) alerts.RemoveAt(0);
+        var state = For(team);
+        if (cooldown > 0f && state.lastRaised.TryGetValue(type, out float t) && Time.time - t < cooldown) return;
+        state.lastRaised[type] = Time.time;
+        state.alerts.Add(new AlertDto { event_type = type, zone = at.HasValue ? VisibilityService.GetZoneName(at.Value) : "", message = message, time = Time.time });
+        if (state.alerts.Count > MaxAlerts) state.alerts.RemoveAt(0);
+        // The remote team's alerts only feed its AI on the host; they never show on the host's screen.
+        if (team != LocalTeam) return;
         HudOverlay.Toast("⚠ " + message);
         Debug.Log($"[Alert] {type}: {message}");
     }
 
-    /// <summary>JSON {"events":[...]} for the bridge; main-thread only.</summary>
-    public string ToJson()
+    /// <summary>JSON {"events":[...]} of `team` for the bridge; main-thread only.</summary>
+    public string ToJson(string team)
     {
         var list = new AlertListDto();
-        foreach (var a in alerts)
+        foreach (var a in For(team).alerts)
             list.events.Add(new AlertDto { event_type = a.event_type, zone = a.zone, message = a.message, seconds_ago = Mathf.RoundToInt(Time.time - a.time) });
         return JsonUtility.ToJson(list);
     }

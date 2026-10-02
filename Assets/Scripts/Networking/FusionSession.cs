@@ -214,6 +214,30 @@ public class FusionSession : MonoBehaviour
     private static readonly ReliableKey SnapshotKey = ReliableKey.FromInts(1, 0, 0, 0);
     private static readonly ReliableKey PlanKey = ReliableKey.FromInts(2, 0, 0, 0);
     private static readonly ReliableKey MapKey = ReliableKey.FromInts(3, 0, 0, 0);
+    private static readonly ReliableKey AiQueryKey = ReliableKey.FromInts(4, 0, 0, 0);
+    private static readonly ReliableKey AiReplyKey = ReliableKey.FromInts(5, 0, 0, 0);
+    private static readonly ReliableKey AiProgressKey = ReliableKey.FromInts(6, 0, 0, 0);
+    private const int MaxAiQueryBytes = 4096;
+
+    // Client → host: one AI question (AiRequestRouter); the host answers only the sending connection.
+    public bool SendAiQuery(string json)
+    {
+        if (Runner == null || !Runner.IsRunning || Runner.IsServer) return false;
+        Runner.SendReliableDataToServer(AiQueryKey, Encoding.UTF8.GetBytes(json));
+        return true;
+    }
+
+    public void SendAiToPeer(PlayerRef peer, bool final, string json)
+    {
+        if (Runner == null || !Runner.IsRunning || !Runner.IsServer || peer == Runner.LocalPlayer) return;
+        // The reply can outlive the asker's connection (LLM calls take seconds).
+        foreach (PlayerRef p in Runner.ActivePlayers)
+        {
+            if (p != peer) continue;
+            Runner.SendReliableDataToPlayer(peer, final ? AiReplyKey : AiProgressKey, Encoding.UTF8.GetBytes(json));
+            return;
+        }
+    }
 
     public bool SendMapConfig(string configJson)
     {
@@ -270,17 +294,28 @@ public class FusionSession : MonoBehaviour
     {
         if (runner.IsServer)
         {
-            if (key != PlanKey || sender == runner.LocalPlayer) return;
+            if (sender == runner.LocalPlayer) return;
+            if (key == AiQueryKey)
+            {
+                if (data.Length <= MaxAiQueryBytes) AiRequestRouter.OnPeerQuery(sender, TeamOf(runner, sender), Encoding.UTF8.GetString(data));
+                return;
+            }
+            if (key != PlanKey) return;
             if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame) return;
             ActionPlanData plan = JsonUtility.FromJson<ActionPlanData>(Encoding.UTF8.GetString(data));
             plan?.Normalize();
-            bool ok = AiCommanderPanel.ExecutePlanOnHost(plan, TeamOf(runner, sender), out string reason);
-            FusionCommands.Rpc_Result(runner, sender, "plan " + plan?.plan_id, ok, reason);
+            bool ok = AiCommanderPanel.ExecutePlanOnHost(plan, TeamOf(runner, sender), out string reason, out string report);
+            FusionCommands.Rpc_Result(runner, sender, "plan " + plan?.plan_id, ok, string.IsNullOrEmpty(report) ? reason : report);
             return;
         }
         if (key == MapKey)
         {
             ApplyHostMap(runner, Encoding.UTF8.GetString(data));
+            return;
+        }
+        if (key == AiReplyKey || key == AiProgressKey)
+        {
+            AiRequestRouter.OnHostMessage(key == AiReplyKey, Encoding.UTF8.GetString(data));
             return;
         }
         if (key != SnapshotKey) return;
@@ -415,8 +450,10 @@ public class FusionCommands : SimulationBehaviour
         bool cheat = id.StartsWith("cheat ");
         if (AoEHUDManager.Instance != null && (plan || cheat || !ok))
             AoEHUDManager.Instance.ShowStatusMessage(cheat ? (ok ? $"✅ {message}" : $"❌ {message}")
-                : ok ? $"✅ AI plan accepted: {message}" : $"❌ Host rejected {id}: {message}");
+                : plan ? (ok ? "✅ AI plan accepted (details in the AI chat)" : "❌ Host rejected the AI plan (details in the AI chat)")
+                : $"❌ Host rejected {id}: {message}");
         if (cheat) DebugCheatManager.LastClientMessage = message;
+        if (plan && AiCommanderPanel.Instance != null) AiCommanderPanel.Instance.OnHostPlanResult(id.Substring(5), ok, message);
     }
 
     // A client's cheat goes to the host, which applies it to the team of the sending connection.

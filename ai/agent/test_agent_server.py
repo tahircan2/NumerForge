@@ -45,6 +45,7 @@ def test_agent_server():
             assert resp.status == 200
             data = json.loads(resp.read().decode("utf-8"))
             assert data["status"] == "ok" and data["ready"] is False and data["reason"] == "no_api_key", data
+            assert data["model"], data
             print("Health check passed! ✅")
 
         # 2. No key → 503 with a reason, never a stand-in answer
@@ -53,7 +54,7 @@ def test_agent_server():
 
         # 3. Agent exception → 503 agent_error
         import agent_server
-        def boom(query, session_id, conversation_id=None): raise RuntimeError("model down")
+        def boom(query, session_id, conversation_id=None, ticket=None): raise RuntimeError("model down")
         saved_run, agent_server.run_agent_traced = agent_server.run_agent_traced, boom
         os.environ["OPENAI_API_KEY"] = "test"
         try:
@@ -125,8 +126,8 @@ def test_stamp_plan_metadata():
     print("Plan metadata stamping passed! ✅")
 
 
-def _post(url, query, session_id):
-    payload = json.dumps({"query": query, "session_id": session_id}).encode("utf-8")
+def _post(url, query, session_id, **extra):
+    payload = json.dumps({"query": query, "session_id": session_id, **extra}).encode("utf-8")
     req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=15) as resp:
         return json.loads(resp.read().decode("utf-8"))
@@ -134,10 +135,12 @@ def _post(url, query, session_id):
 
 class _FakeBridge(http.server.BaseHTTPRequestHandler):
     seen = []
-    verdict = None  # plan -> /validate_plan reply; None = endpoint missing (like a client bridge)
+    tickets = []  # X-NumerForge-Ticket of each request, same order as seen
+    verdict = None  # plan -> /validate_plan reply; None = endpoint missing or Unity busy
     def do_POST(self):
         plan = json.loads(self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8"))
         _FakeBridge.seen.append(self.path.lstrip("/"))
+        _FakeBridge.tickets.append(self.headers.get("X-NumerForge-Ticket"))
         reply = _FakeBridge.verdict(plan) if _FakeBridge.verdict else None
         self.send_response(200 if reply else 501)
         self.send_header("Content-Type", "application/json")
@@ -145,6 +148,7 @@ class _FakeBridge(http.server.BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(reply or {"error": "plan validation runs on the host"}).encode("utf-8"))
     def do_GET(self):
         _FakeBridge.seen.append(self.path.lstrip("/"))
+        _FakeBridge.tickets.append(self.headers.get("X-NumerForge-Ticket"))
         body = json.dumps({"wood": 1, "food": 2, "gold": 3, "number_essence": 0}).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -169,7 +173,7 @@ def _scripted_service(reply_for):
 
 def _with_bridge_and_gateway(service, body):
     import agent_runner
-    _FakeBridge.seen, _FakeBridge.verdict = [], None
+    _FakeBridge.seen, _FakeBridge.tickets, _FakeBridge.verdict = [], [], None
     bridge = http.server.HTTPServer(("127.0.0.1", 0), _FakeBridge)
     threading.Thread(target=bridge.serve_forever, daemon=True).start()
     saved = (agent_runner._service, os.environ.get("OPENAI_API_KEY"), os.environ.get("UNITY_BRIDGE_URL"))
@@ -281,6 +285,24 @@ def test_validator_rejection_kept_visible():
     print("Validator rejection kept visible! ✅")
 
 
+def test_router_ticket_reaches_every_bridge_read():
+    """The host router's ticket rides on every bridge request of that question (tools over MCP, dry-run, plan stamp)
+    and on none of the next question's; a malformed ticket is dropped."""
+    ticket = "a" * 32
+    def body(url, svc):
+        _FakeBridge.verdict = _verdict
+        r = _post(url, "2 mızrakçı eğit", "Player2", ticket=ticket)
+        assert r["validation_status"] == "valid", r
+        seen = list(_FakeBridge.seen)
+        assert {"resources?player_id=Player2", "validate_plan?player_id=Player2", "snapshot?player_id=Player2"} <= set(seen), seen
+        assert _FakeBridge.tickets == [ticket] * len(seen), list(zip(seen, _FakeBridge.tickets))
+        _post(url, "2 mızrakçı eğit", "Player1")
+        _post(url, "2 mızrakçı eğit", "Player1", ticket="bad ticket!")
+        assert _FakeBridge.tickets[len(seen):] == [None] * (len(_FakeBridge.tickets) - len(seen)), _FakeBridge.tickets
+    _with_bridge_and_gateway(lambda: _scripted_service(lambda prompts: {"kind": "plan", "message": "x", "plan": _plan(2)}), body)
+    print("Router ticket reaches every bridge read! ✅")
+
+
 def test_invalid_plan_retried_then_withheld():
     """A schema-invalid plan goes back to the model; still invalid after the retries → withheld with schema_errors."""
     bad = {"summary": "s", "confidence": 0.4, "actions": [{"action_type": "NUKE", "reason": "r"}]}
@@ -303,6 +325,45 @@ if __name__ == "__main__":
     test_invalid_plan_retried_then_withheld()
     test_validator_rejection_is_fixed_by_the_model()
     test_validator_rejection_kept_visible()
+    test_router_ticket_reaches_every_bridge_read()
     test_schema_gate()
     test_stamp_plan_metadata()
     print("ALL AGENT SERVER TESTS PASSED! 🎉")
+
+
+def test_selftest_endpoint():
+    """A5: /selftest answers 503 without a key, 502 with the error code on a provider failure, 200 when the call works."""
+    import agent_server
+    server = http.server.HTTPServer(("127.0.0.1", TEST_PORT + 2), AgentGatewayHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{TEST_PORT + 2}/selftest"
+    saved_key, saved_test = os.environ.pop("OPENAI_API_KEY", None), agent_server.selftest
+    try:
+        assert _post_error(url, {}) == (503, "no_api_key")
+        os.environ["OPENAI_API_KEY"] = "test"
+        agent_server.selftest = lambda: {"ok": False, "error_code": "invalid_key", "model": "m"}
+        assert _post_error(url, {}) == (502, "invalid_key")
+        agent_server.selftest = lambda: {"ok": True, "model": "m", "latency_ms": 12.0}
+        with urllib.request.urlopen(urllib.request.Request(url, data=b"{}", method="POST"), timeout=5) as resp:
+            assert resp.status == 200 and json.loads(resp.read().decode("utf-8"))["ok"] is True
+    finally:
+        agent_server.selftest = saved_test
+        os.environ.pop("OPENAI_API_KEY", None)
+        if saved_key is not None:
+            os.environ["OPENAI_API_KEY"] = saved_key
+        server.shutdown()
+
+
+def test_service_exits_with_its_game():
+    """A5: a gateway started by the game (NUMERFORGE_PARENT_PID) exits once that process is gone."""
+    import subprocess
+    parent = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(2)"])
+    env = dict(os.environ, NUMERFORGE_PARENT_PID=str(parent.pid), AGENT_SERVER_PORT=str(TEST_PORT + 3))
+    gateway = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(__file__), "agent_server.py")], env=env,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        parent.wait()
+        assert gateway.wait(timeout=30) == 0
+    finally:
+        if gateway.poll() is None:
+            gateway.kill()

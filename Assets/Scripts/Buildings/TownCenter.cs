@@ -117,7 +117,7 @@ public class TownCenter : Building
             Unit t = targets[i % targets.Count].u;
             if (t == null || t.IsDead) continue;
             VfxPool.Fly("Arrow", transform.position + Vector3.up * 3f, t.transform.position + Vector3.up * 0.8f, 24f, 0.4f, "Arrow_Impact");
-            t.TakeDamage(Mathf.Max(GameData.Constants.combat.minDamage, def.arrowDamage - t.armor));
+            t.TakeDamage(CombatSystem.ComputeArrowDamage(transform.position, def.arrowDamage, t));
         }
     }
 }

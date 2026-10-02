@@ -73,8 +73,13 @@ public static class SettingsPanel
             v => v.ToString("0.0") + "×", false);
         Cycle(list, refresher, "Kenardan kaydırma", () => GameSettings.EdgeScroll ? "Açık" : "Kapalı", _ => GameSettings.EdgeScroll = !GameSettings.EdgeScroll);
 
+        var ai = AiSettingsPanel.Build(parent);
+        var aiRow = Row(list, "Yapay Zekâ").gameObject;
+        UiTheme.Button(aiRow, "Open", new Vector2(0.43f, 0.08f), new Vector2(0.99f, 0.92f), "Ayarla…", UiTheme.ButtonWood,
+            () => ai.SetActive(true), UiTheme.SizeBody);
+
         var close = UiTheme.Button(root, "Close", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), "Kapat", UiTheme.ButtonWood,
-            () => { PlayerPrefs.Save(); root.SetActive(false); }, UiTheme.SizeBody);
+            () => { PlayerPrefs.Save(); root.SetActive(false); ai.SetActive(false); }, UiTheme.SizeBody);
         var rt = (RectTransform)close.transform;
         rt.pivot = new Vector2(0.5f, 0f);
         rt.sizeDelta = new Vector2(220f, 46f);
