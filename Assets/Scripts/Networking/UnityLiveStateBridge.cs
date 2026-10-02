@@ -79,11 +79,6 @@ public class UnityLiveStateBridge : MonoBehaviour
         if (IsHostBridge) StartBridgeServer();
     }
 
-    private void Update()
-    {
-        if (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam)) localTeam = SelectionManager.Instance.playerTeam;
-    }
-
     // Client (Player2 on another PC): the host's fog-filtered snapshot for this session's team is the only state it has.
     public void ApplyClientSnapshot(string json)
     {
@@ -141,6 +136,7 @@ public class UnityLiveStateBridge : MonoBehaviour
     // Security/stability boundary: ProcessHttpRequest runs on a pool thread and reads only these main-thread caches.
     private void Update()
     {
+        if (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam)) localTeam = SelectionManager.Instance.playerTeam;
         cachedMatchTimeStr = Time.time.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
 
         while (pendingValidations.TryDequeue(out var v))
