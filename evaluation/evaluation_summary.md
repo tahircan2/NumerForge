@@ -1,4 +1,4 @@
-# İki Masa — 14-Prompt Evaluation
+# NumerForge — 14-Prompt Evaluation
 
 Date: 2026-09-29 19:57:08 · Model: `gpt-4o-mini` · Validator: Unity `GameActionValidator` via bridge `/validate_plan`
 

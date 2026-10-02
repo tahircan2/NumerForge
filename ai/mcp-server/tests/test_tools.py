@@ -1,5 +1,5 @@
 """
-MCP Server Tests — İki Masa
+MCP Server Tests — NumerForge
 Section 48: Each tool must have at least one VALID + one INVALID test.
 """
 

@@ -1,4 +1,4 @@
-# MCP Tool Schemas — İki Masa
+# MCP Tool Schemas — NumerForge
 
 Generated from the running server's `list_tools` (`ai/mcp-server/server.py`, MCP stdio). Tools only inspect,
 retrieve or estimate; none executes gameplay. The session (Player1/Player2) comes from the gateway request

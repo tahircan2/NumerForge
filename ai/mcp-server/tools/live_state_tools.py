@@ -1,5 +1,5 @@
 """
-Live state tools for İki Masa MCP server.
+Live state tools for NumerForge MCP server.
 Section 46: Tools 1-7 (non-RAG tools)
 Section 47: typed input/output, description, validation, error response, logging
 Section 49: Structured log format
@@ -73,7 +73,7 @@ def _fetch_from_bridge(endpoint: str, timeout: float = BRIDGE_TIMEOUT) -> Option
     """
     url = f"{BRIDGE_BASE_URL.rstrip('/')}/{endpoint.lstrip('/')}"
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "IkiMasa-MCP/1.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": "NumerForge-MCP/1.0"})
         with urllib.request.urlopen(req, timeout=timeout) as response:
             if response.status == 200:
                 raw = response.read().decode("utf-8")

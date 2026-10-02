@@ -1,5 +1,5 @@
 """
-RAG Index Builder — İki Masa
+RAG Index Builder — NumerForge
 Section 55: Knowledge files → Normalize → Chunk → ChromaDB vector index → Search
 
 Usage:

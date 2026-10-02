@@ -1,4 +1,4 @@
-# VERSION PINS — İki Masa / CSE-377
+# VERSION PINS — NumerForge / CSE-377
 
 > Section 95 + Section 120 of the master design doc require all versions to be
 > pinned here. AI coding assistants must NOT treat these as fixed until verified.

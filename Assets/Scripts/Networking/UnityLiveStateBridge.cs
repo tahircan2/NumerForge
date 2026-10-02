@@ -372,7 +372,7 @@ public class UnityLiveStateBridge : MonoBehaviour
 
     private void RefreshCachedSnapshots()
     {
-        string matchId = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.roomName : "IkiMasa_Room_1";
+        string matchId = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.roomName : "NumerForge_Room_1";
 
         // Build Player1 Snapshot
         var snapP1 = VisibilityService.FilterFor("Player1", matchId);

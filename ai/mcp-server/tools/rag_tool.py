@@ -1,5 +1,5 @@
 """
-RAG tool for İki Masa MCP server — Tool 8: search_game_knowledge
+RAG tool for NumerForge MCP server — Tool 8: search_game_knowledge
 Section 53-56: RAG for static game knowledge only
 Section 56: RAG ≠ live state (live state goes through tools 1-7)
 """

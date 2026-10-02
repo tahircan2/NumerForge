@@ -1,4 +1,4 @@
-# Security Tests — İki Masa
+# Security Tests — NumerForge
 
 Security scenarios use `SEC-xx` ids. Evaluation prompts keep their own ids (`evaluation/prompts.jsonl`);
 the table maps one to the other. The older `S01`–`S05` list (`docs/archive/pre-remediation/security-tests.md`)

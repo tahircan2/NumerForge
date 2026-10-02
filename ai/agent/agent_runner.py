@@ -1,5 +1,5 @@
 """
-İki Masa — LangGraph AI Agent Runner
+NumerForge — LangGraph AI Agent Runner
 Section 50: Dynamic tool calling, no hard-coded tool order
 Section 50.1: LangGraph recommended for state machine / HITL (Section 64)
 Section 51: MAX_AGENT_STEPS = 8
@@ -51,7 +51,7 @@ MAX_AGENT_STEPS = 8  # Section 51
 MODEL_NAME = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 
 # ── System Prompt (Section 101) ───────────────────────────────────────────
-SYSTEM_PROMPT = """You are the AI Strategic Commander for İki Masa, an Agentic Multiplayer RTS game.
+SYSTEM_PROMPT = """You are the AI Strategic Commander for NumerForge, an Agentic Multiplayer RTS game.
 
 ## Your Role
 - You are an ADVISOR and PLANNER. You are NOT a game authority.
