@@ -156,6 +156,9 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             vmObj.AddComponent<GameVictoryManager>();
         }
 
+        if (FindAnyObjectByType<SoloBotController>() == null)
+            new GameObject("SoloBotController").AddComponent<SoloBotController>();
+
         if (FindAnyObjectByType<ObeliskProofManager>() == null && ObeliskProofManager.Instance == null)
             new GameObject("ObeliskProofManager").AddComponent<ObeliskProofManager>();
 
