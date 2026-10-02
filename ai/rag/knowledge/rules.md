@@ -271,3 +271,11 @@ The Arithmetic Obelisk also runs a number puzzle. 120 s into the match, then eve
 have a total Value exactly equal to the target for 3 s in a row (if both teams match at once, neither scores). Use ADD,
 SUBTRACT, MULTIPLY, DIVIDE to tune Values. The first team with 3 Proofs wins the match, besides the usual Town Center
 destruction, elimination and surrender wins. Garrisoned units do not count.
+
+## PROACTIVE ALERTS
+
+The game warns the player without being asked: your unit or building takes damage (UNDER_ATTACK / BUILDING_DAMAGED),
+a visible enemy comes within 18 m of the Town Center (ENEMY_NEAR_BASE), population is within 2 of the cap and below 60
+(POPULATION_CAP_NEAR), the Obelisk announces a target number (OBELISK_TARGET), and, with an Observatory, the weather is about
+to change (WEATHER_SHIFT). Alerts use only what the player can see; `get_recent_events` returns them.
+

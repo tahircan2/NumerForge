@@ -156,6 +156,9 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             vmObj.AddComponent<GameVictoryManager>();
         }
 
+        if (FindAnyObjectByType<ProactiveAlertService>() == null)
+            new GameObject("ProactiveAlertService").AddComponent<ProactiveAlertService>();
+
         if (FindAnyObjectByType<SoloBotController>() == null)
             new GameObject("SoloBotController").AddComponent<SoloBotController>();
 

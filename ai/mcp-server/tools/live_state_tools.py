@@ -424,15 +424,15 @@ def get_build_sites(session_id: str, building_type: Optional[str] = None) -> dic
 
 def get_recent_events(session_id: str) -> list:
     """
-    Returns recent visible gameplay events. Section 93 log format.
+    Returns recent proactive alerts (under attack, enemy near base, population cap, Obelisk target, weather shift) built from the player's own visible state.
     Hidden events (enemy behind fog) are NOT returned.
     """
     start = time.time()
     try:
         player = resolve_player(session_id)
-        snapshot = _fetch_from_bridge(f"snapshot?player_id={player}")
-        if snapshot and isinstance(snapshot, dict) and "recentEvents" in snapshot:
-            events = snapshot.get("recentEvents", [])
+        data = _fetch_from_bridge(f"events?player_id={player}")
+        if data and isinstance(data, dict) and "events" in data:
+            events = data.get("events", [])
             _log(session_id, "get_recent_events", time.time() - start, "OK", len(events))
             return events
 
