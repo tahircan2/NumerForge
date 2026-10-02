@@ -13,7 +13,7 @@ using UnityEngine.InputSystem;
 public class AudioService : MonoBehaviour
 {
     private const int Voices = 20;
-    private const float CombatMemory = 12f, Crossfade = 2f;
+    private const float Crossfade = 2f;
     private const int StepVoices = 8;
     private const float StepStride = 1.4f, StepRadius = 45f;
 
@@ -202,7 +202,7 @@ public class AudioService : MonoBehaviour
         if (!inGame) lastCombat = -100f;
         ended = over;
 
-        string state = over ? "" : !inGame ? "menu" : Time.time - lastCombat < CombatMemory ? "battle" : "peace";
+        string state = over ? "" : !inGame ? "menu" : "game";
         UpdateMusic(state);
         UpdateAmbience(inGame && !over);
         UpdateRiver(inGame && !over);
@@ -245,11 +245,7 @@ public class AudioService : MonoBehaviour
 
     private string Pick(string state)
     {
-        string[] pool = state == "menu" ? new[] { "mus_menu" }
-            : state == "battle" ? new[] { "mus_battle1", "mus_battle2" }
-            : new[] { "mus_peace1", "mus_peace2" };
-        string pick = pool[Random.Range(0, pool.Length)];
-        return pool.Length > 1 && pick == bedClip ? pool[(System.Array.IndexOf(pool, pick) + 1) % pool.Length] : pick;
+        return state == "menu" ? "mus_menu" : "mus_game";
     }
 
     private void UpdateAmbience(bool inMatch)
