@@ -26,7 +26,10 @@ public class RTSCameraController : MonoBehaviour
     public float rotateSpeed = 90f; // Q/E, degrees per second around the ground point at screen centre; Home resets
 
     [Header("Zoom")]
-    public float zoomSpeed = 45f;
+    public float zoomStep = 4f; // metres along the view ray per wheel notch
+    private const float ZoomSmoothing = 14f;
+    private float zoomRemaining;
+    private Vector3 zoomDir;
     public float minHeight = 8f;
     public float maxHeight = 26f;
 
@@ -148,6 +151,7 @@ public class RTSCameraController : MonoBehaviour
 
         transform.rotation = Quaternion.Euler(50f, yaw, 0f);
         focusTween.Stop();
+        zoomRemaining = 0f;
         if (!smooth) { transform.position = targetPos; return; }
         Vector3 from = transform.position;
         focusTween = Tween.Custom(this, new TweenSettings<float>(0f, 1f, PrimeTweenDefaults.World(PrimeTweenDefaults.Camera, Ease.InOutQuad)),
@@ -304,29 +308,32 @@ public class RTSCameraController : MonoBehaviour
         if (Mouse.current == null) return;
         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
 
+        // Windows reports 120 per wheel notch, other platforms ~1: one notch = one zoom step either way.
         float scrollY = Mouse.current.scroll.ReadValue().y;
-        if (Mathf.Abs(scrollY) > 0.01f)
+        if (Mathf.Abs(scrollY) > 0.01f && cam != null)
         {
-            float scroll = scrollY * 0.01f;
-            Vector3 forward = transform.forward;
-
-            Vector3 newPos = transform.position + forward * (scroll * zoomSpeed);
-
-            // Clamp height strictly between minHeight and maxHeight
-            if (newPos.y < minHeight)
-            {
-                float factor = (minHeight - transform.position.y) / forward.y;
-                newPos = transform.position + forward * factor;
-            }
-            else if (newPos.y > maxHeight)
-            {
-                float factor = (maxHeight - transform.position.y) / forward.y;
-                newPos = transform.position + forward * factor;
-            }
-
-            newPos.x = Mathf.Clamp(newPos.x, minBounds.x, maxBounds.x);
-            newPos.z = Mathf.Clamp(newPos.z, minBounds.y, maxBounds.y);
-            transform.position = newPos;
+            float notches = Mathf.Abs(scrollY) >= 10f ? scrollY / 120f : Mathf.Sign(scrollY) * Mathf.Min(Mathf.Abs(scrollY), 1f);
+            // Zoom along the cursor ray so the ground point under the cursor stays put.
+            zoomDir = cam.ScreenPointToRay(Mouse.current.position.ReadValue()).direction;
+            zoomRemaining += notches * zoomStep;
         }
+
+        if (Mathf.Abs(zoomRemaining) < 0.01f) { zoomRemaining = 0f; return; }
+
+        float move = zoomRemaining * (1f - Mathf.Exp(-ZoomSmoothing * Time.unscaledDeltaTime));
+        zoomRemaining -= move;
+        Vector3 newPos = transform.position + zoomDir * move;
+
+        // Clamp height strictly between minHeight and maxHeight
+        if (newPos.y < minHeight || newPos.y > maxHeight)
+        {
+            float clamped = Mathf.Clamp(newPos.y, minHeight, maxHeight);
+            newPos = transform.position + zoomDir * ((clamped - transform.position.y) / zoomDir.y);
+            zoomRemaining = 0f;
+        }
+
+        newPos.x = Mathf.Clamp(newPos.x, minBounds.x, maxBounds.x);
+        newPos.z = Mathf.Clamp(newPos.z, minBounds.y, maxBounds.y);
+        transform.position = newPos;
     }
 }
