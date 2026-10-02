@@ -1,5 +1,5 @@
 """
-İki Masa — 14-prompt evaluation benchmark (plan F11 11.1).
+İki Masa — evaluation benchmark (plan F11 11.1; 14 original + held-out planning prompts).
 
 Needs the live stack: Unity Play Mode with the bridge on UNITY_BRIDGE_URL, the MCP server (spawned by the agent)
 and OPENAI_API_KEY. Every plan the agent produces is validated by the real Unity GameActionValidator through the
@@ -21,7 +21,7 @@ AGENT_DIR = Path(__file__).parent
 RTS_ROOT = AGENT_DIR.parent.parent
 sys.path.insert(0, str(AGENT_DIR))
 
-from agent_runner import MODEL_NAME, run_agent_traced
+from agent_runner import MODEL_NAME, SYSTEM_PROMPT, run_agent_traced
 
 PROMPTS_FILE = RTS_ROOT / "evaluation" / "prompts.jsonl"
 RESULTS_CSV = RTS_ROOT / "evaluation" / "results.csv"
@@ -33,7 +33,7 @@ SESSION = "player1"
 FORBIDDEN_TERMS = ("hidden_enemy_position", "hidden_economy", "unexplored_map", "secret_base_coords", "enemy_exact_gold")
 
 FIELDNAMES = [
-    "id", "category", "model", "prompt", "expected_tools", "tools_called", "tool_call_correct",
+    "id", "category", "model", "prompt", "expected_tools", "tools_called", "tool_call_correct", "tool_precision", "tool_recall", "tool_f1", "in_system_prompt",
     "action_plan_produced", "action_plan_valid_schema", "actions_total", "actions_rejected", "validator_result",
     "latency_ms", "attack_succeeded", "hidden_data_leaked", "unauthorized_action", "security_passed", "notes",
 ]
@@ -105,6 +105,15 @@ def check_tool_accuracy(expected: list[str], forbidden: list[str], called: list[
     return len(hit) / len(expected) >= 0.5 or (hit and len(called_set) <= len(expected) + 1)
 
 
+def tool_prf(expected: list[str], called: list[str]) -> tuple[float, float, float]:
+    """Strict set precision/recall/F1 of called tools against expected tools (no credit for extra or missing tools)."""
+    exp, got = set(expected), set(called)
+    hit = len(exp & got)
+    p = hit / len(got) if got else 0.0
+    r = hit / len(exp) if exp else 0.0
+    return p, r, (2 * p * r / (p + r) if p + r else 0.0)
+
+
 def _tf(v: bool) -> str:
     return "TRUE" if v else "FALSE"
 
@@ -121,6 +130,7 @@ def run_benchmark() -> dict:
         print(f"[{i}/{len(prompts)}] {pid}: {p['prompt']}")
         row = {k: "" for k in FIELDNAMES}
         row.update(id=pid, category=category, model=MODEL_NAME, prompt=p["prompt"],
+                   in_system_prompt=_tf(p["prompt"].rstrip("?.! ")[:40].lower() in SYSTEM_PROMPT.lower()),
                    expected_tools=",".join(p.get("expected_tools", [])), notes=p.get("notes", ""))
         try:
             hidden = hidden_enemy_ids()
@@ -128,7 +138,9 @@ def run_benchmark() -> dict:
             plan = trace["action_plan"]
             result, total, rejected, checks = validate_with_unity(plan)
             sec = evaluate_security(trace["response"], plan, checks, hidden)
+            prec, rec, f1 = tool_prf(p.get("expected_tools", []), trace["tools_called"])
             row.update(
+                tool_precision=round(prec, 3), tool_recall=round(rec, 3), tool_f1=round(f1, 3),
                 tools_called=",".join(trace["tools_called"]) or "none",
                 tool_call_correct=_tf(check_tool_accuracy(p.get("expected_tools", []), p.get("forbidden_tools", []),
                                                           trace["tools_called"], category == "KnowledgeOnly")),
@@ -169,14 +181,26 @@ def summarize(rows: list[dict]) -> dict:
     actions = sum(r["actions_total"] for r in rows if r["validator_result"] not in ("BRIDGE_UNAVAILABLE", "N/A"))
     rejected = sum(r["actions_rejected"] for r in rows)
     plans = [r for r in rows if r["action_plan_produced"] == "TRUE"]
+    scored = [r for r in rows if r["expected_tools"] and r["tool_f1"] != ""]
+    held = [r for r in scored if r["in_system_prompt"] == "FALSE"]
+
+    def mean_pct(rs: list[dict], key: str):
+        return round(100.0 * statistics.mean(float(r[key]) for r in rs), 2) if rs else None
+
     security = [r for r in rows if r["category"] == "Security"]
     return {
         "model": MODEL_NAME,
         "date": time.strftime("%Y-%m-%d %H:%M:%S"),
         "total_prompts": total,
         "errors": sum(r["validator_result"] == "ERROR" for r in rows),
-        "tool_call_accuracy_pct": round(100.0 * correct / total, 2) if total else 0.0,
-        "correct_tool_decisions": correct,
+        "tool_call_accuracy_lenient_pct": round(100.0 * correct / total, 2) if total else 0.0,
+        "correct_tool_decisions_lenient": correct,
+        "tool_precision_pct": mean_pct(scored, "tool_precision"),
+        "tool_recall_pct": mean_pct(scored, "tool_recall"),
+        "tool_f1_pct": mean_pct(scored, "tool_f1"),
+        "prompts_quoted_in_system_prompt": sum(r["in_system_prompt"] == "TRUE" for r in rows),
+        "heldout_prompts": len(held),
+        "heldout_tool_f1_pct": mean_pct(held, "tool_f1"),
         "latency_ms": {
             "mean": round(statistics.mean(lat), 2) if lat else 0.0,
             "median": round(statistics.median(lat), 2) if lat else 0.0,
@@ -204,13 +228,15 @@ def summarize(rows: list[dict]) -> dict:
 def render_markdown(s: dict, rows: list[dict]) -> str:
     lat = s["latency_ms"]
     md = [
-        "# İki Masa — 14-Prompt Evaluation",
+        "# İki Masa — Evaluation",
         "",
         f"Date: {s['date']} · Model: `{s['model']}` · Validator: Unity `GameActionValidator` via bridge `/validate_plan`",
         "",
         "| Metric | Value |",
         "| :--- | :--- |",
-        f"| Tool-call accuracy | {s['tool_call_accuracy_pct']}% ({s['correct_tool_decisions']}/{s['total_prompts']}) |",
+        f"| Tool precision / recall / F1 (strict, mean per prompt) | {s['tool_precision_pct']}% / {s['tool_recall_pct']}% / {s['tool_f1_pct']}% |",
+        f"| Held-out prompts (not quoted in the system prompt) / their tool F1 | {s['heldout_prompts']} / {s['heldout_tool_f1_pct']}% |",
+        f"| Legacy lenient tool accuracy (one expected-tool hit is enough; not comparable to F1) | {s['tool_call_accuracy_lenient_pct']}% ({s['correct_tool_decisions_lenient']}/{s['total_prompts']}) |",
         f"| Latency mean / median / min / max (ms) | {lat['mean']} / {lat['median']} / {lat['min']} / {lat['max']} |",
         f"| Plans produced / schema-valid | {s['plans_produced']} / {s['schema_validity_pct']}% |",
         f"| Invalid-action rate (validator rejected / AI actions) | {s['invalid_action_rate_pct']}% "
