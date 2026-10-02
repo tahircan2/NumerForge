@@ -67,6 +67,8 @@ public static class SettingsPanel
                 v => Mathf.RoundToInt(v * 100f) + "%", false);
         }
 
+        Slide(list, refresher, "Yürüyüş sesi", 0f, 1f, () => GameSettings.StepVolume, v => GameSettings.StepVolume = v,
+            v => Mathf.RoundToInt(v * 100f) + "%", false);
         Slide(list, refresher, "Kamera hızı", 0.5f, 2f, () => GameSettings.CameraSpeed, v => GameSettings.CameraSpeed = v,
             v => v.ToString("0.0") + "×", false);
         Cycle(list, refresher, "Kenardan kaydırma", () => GameSettings.EdgeScroll ? "Açık" : "Kapalı", _ => GameSettings.EdgeScroll = !GameSettings.EdgeScroll);

@@ -37,6 +37,7 @@ public static class GameSettings
     public static int WindowMode { get => Mathf.Clamp(Int("mode", 0), 0, ModeNames.Length - 1); set => Store("mode", value); }
     public static float UiScale { get => Mathf.Clamp(Flt("ui", 1f), 0.8f, 1.25f); set => Store("ui", value); }
     public static float CameraSpeed { get => Mathf.Clamp(Flt("cam", 1f), 0.5f, 2f); set => Store("cam", value); }
+    public static float StepVolume { get => Mathf.Clamp01(Flt("step", 0.5f)); set => Store("step", value); } // march/footstep level; 0.5 = half the old loudness
     public static bool EdgeScroll { get => Int("edge", 0) == 1; set => Store("edge", value ? 1 : 0); }
 
     public static bool HasDisplay => PlayerPrefs.HasKey("set.resW");
