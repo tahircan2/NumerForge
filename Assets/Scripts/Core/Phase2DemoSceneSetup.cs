@@ -356,40 +356,66 @@ public class Phase2DemoSceneSetup : MonoBehaviour
     {
         GameObject ai = UiTheme.Panel(canvasObj, "AICommander_Panel", new Vector2(0.73f, 0.30f), new Vector2(0.99f, 0.88f)).gameObject;
 
-        Label(ai, "AI_Title", new Vector2(0.06f, 0.905f), new Vector2(0.94f, 0.975f), 18f, UiTheme.GoldText, "AI Commander",
+        Label(ai, "AI_Title", new Vector2(0.06f, 0.905f), new Vector2(0.50f, 0.975f), 18f, UiTheme.GoldText, "AI Commander",
             heading: true);
-        TMP_InputField inputField = UiTheme.Input(ai, "AI_QueryInput", new Vector2(0.06f, 0.81f), new Vector2(0.72f, 0.89f),
+        TMP_Text stateText = Label(ai, "AI_State", new Vector2(0.50f, 0.905f), new Vector2(0.94f, 0.975f), 13f, UiTheme.Muted,
+            "Hazır", TextAlignmentOptions.MidlineRight);
+        TMP_InputField inputField = UiTheme.Input(ai, "AI_QueryInput", new Vector2(0.06f, 0.83f), new Vector2(0.72f, 0.895f),
             "Ask the AI Commander...");
-        Button askBtn = UiTheme.Button(ai, "Ask_Button", new Vector2(0.74f, 0.81f), new Vector2(0.94f, 0.89f), "Ask", UiTheme.Arcane);
+        Button askBtn = UiTheme.Button(ai, "Ask_Button", new Vector2(0.74f, 0.83f), new Vector2(0.94f, 0.895f), "Ask", UiTheme.Arcane);
 
-        GameObject sumCard = UiTheme.Panel(ai, "AI_SummaryCard", new Vector2(0.06f, 0.65f), new Vector2(0.94f, 0.79f),
-            UiTheme.WoodDark, card: true, raycast: false).gameObject;
-        TMP_Text summaryText = UiTheme.Text(sumCard, "AI_Summary", Vector2.zero, Vector2.one, new Vector2(10, 4), new Vector2(-10, -4),
-            13f, UiTheme.Ivory, "Ask the AI Commander a tactical question above.");
+        // Scrollable chat history for this match (question echoes, replies, errors).
+        GameObject chatCard = UiTheme.Panel(ai, "AI_ChatCard", new Vector2(0.06f, 0.57f), new Vector2(0.94f, 0.82f),
+            UiTheme.WoodDark, card: true).gameObject;
+        RectTransform viewport = UiTheme.Rect(chatCard, "Viewport", Vector2.zero, Vector2.one, new Vector2(8, 6), new Vector2(-8, -6));
+        viewport.gameObject.AddComponent<RectMask2D>();
+        RectTransform chatContent = UiTheme.Rect(viewport.gameObject, "Content", new Vector2(0f, 1f), new Vector2(1f, 1f));
+        chatContent.pivot = new Vector2(0.5f, 1f);
+        chatContent.sizeDelta = Vector2.zero;
+        VerticalLayoutGroup chatLayout = chatContent.gameObject.AddComponent<VerticalLayoutGroup>();
+        chatLayout.spacing = 4f;
+        chatLayout.childControlWidth = true;
+        chatLayout.childControlHeight = true;
+        chatLayout.childForceExpandWidth = true;
+        chatLayout.childForceExpandHeight = false;
+        chatContent.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        ScrollRect chatScroll = chatCard.AddComponent<ScrollRect>();
+        chatScroll.viewport = viewport;
+        chatScroll.content = chatContent;
+        chatScroll.horizontal = false;
+        chatScroll.movementType = ScrollRect.MovementType.Clamped;
+        chatScroll.scrollSensitivity = 20f;
 
-        TMP_Text confText = Label(ai, "AI_Confidence", new Vector2(0.06f, 0.58f), new Vector2(0.49f, 0.64f), 13f, UiTheme.GoldText,
-            "Confidence: --");
-        TMP_Text threatText = Label(ai, "AI_Threat", new Vector2(0.51f, 0.58f), new Vector2(0.94f, 0.64f), 13f,
-            new Color(1f, 0.55f, 0.5f), "Threat: --");
+        // Applicability (host validator) is the main measure; the model's own estimate is the small label (D-AI-6).
+        TMP_Text feasibilityText = Label(ai, "AI_Applicability", new Vector2(0.06f, 0.51f), new Vector2(0.62f, 0.565f), 13f,
+            UiTheme.GoldText, "");
+        TMP_Text confText = Label(ai, "AI_ModelEstimate", new Vector2(0.62f, 0.51f), new Vector2(0.94f, 0.565f), 12f, UiTheme.Muted,
+            "", TextAlignmentOptions.MidlineRight);
 
-        RectTransform actionsRT = UiTheme.Rect(ai, "AI_ActionsContainer", new Vector2(0.06f, 0.17f), new Vector2(0.94f, 0.56f));
+        RectTransform actionsRT = UiTheme.Rect(ai, "AI_ActionsContainer", new Vector2(0.06f, 0.22f), new Vector2(0.94f, 0.50f));
         VerticalLayoutGroup layout = actionsRT.gameObject.AddComponent<VerticalLayoutGroup>();
         layout.spacing = 6f;
         layout.childControlHeight = true;
         layout.childForceExpandHeight = false;
         layout.childForceExpandWidth = true;
 
-        Button approveBtn = UiTheme.Button(ai, "Approve_Button", new Vector2(0.06f, 0.04f), new Vector2(0.49f, 0.14f), "Approve",
-            UiTheme.Approve, null, 16f);
-        Button rejectBtn = UiTheme.Button(ai, "Reject_Button", new Vector2(0.51f, 0.04f), new Vector2(0.94f, 0.14f), "Reject",
-            UiTheme.Reject, null, 16f);
+        TMP_Text evidenceText = Label(ai, "AI_Evidence", new Vector2(0.06f, 0.145f), new Vector2(0.94f, 0.215f), 12f, UiTheme.Muted, "");
+
+        Button approveBtn = UiTheme.Button(ai, "Approve_Button", new Vector2(0.04f, 0.03f), new Vector2(0.30f, 0.13f), "Onayla",
+            UiTheme.Approve, null, 15f);
+        Button rejectBtn = UiTheme.Button(ai, "Reject_Button", new Vector2(0.31f, 0.03f), new Vector2(0.53f, 0.13f), "Reddet",
+            UiTheme.Reject, null, 15f);
+        Button whyBtn = UiTheme.Button(ai, "Why_Button", new Vector2(0.54f, 0.03f), new Vector2(0.75f, 0.13f), "Neden?",
+            UiTheme.ButtonWood, null, 15f);
+        Button fixBtn = UiTheme.Button(ai, "Fix_Button", new Vector2(0.76f, 0.03f), new Vector2(0.96f, 0.13f), "Düzelt",
+            UiTheme.Arcane, null, 15f);
         // Shown only in the error state, over the then-empty actions list.
-        Button retryBtn = UiTheme.Button(ai, "Retry_Button", new Vector2(0.28f, 0.44f), new Vector2(0.72f, 0.54f), "Tekrar dene",
+        Button retryBtn = UiTheme.Button(ai, "Retry_Button", new Vector2(0.28f, 0.31f), new Vector2(0.72f, 0.41f), "Tekrar dene",
             UiTheme.Arcane, null, UiTheme.SizeBody);
 
         AiCommanderPanel panel = ai.AddComponent<AiCommanderPanel>();
-        panel.Initialize(ai, summaryText, confText, threatText, actionsRT, approveBtn, rejectBtn, null, inputField, askBtn, null,
-            retryBtn);
+        panel.Initialize(ai, null, confText, feasibilityText, actionsRT, approveBtn, rejectBtn, evidenceText, inputField, askBtn,
+            stateText, retryBtn, chatContent, chatScroll, whyBtn, fixBtn);
 
         // Header tab stays visible while the panel is collapsed; a new plan reopens it.
         ai.SetActive(false);
