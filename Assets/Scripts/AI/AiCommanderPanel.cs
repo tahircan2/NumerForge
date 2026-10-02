@@ -51,12 +51,14 @@ public class AiCommanderPanel : MonoBehaviour
     [SerializeField] private TMP_InputField queryInputField;
     [SerializeField] private Button askButton;
     [SerializeField] private TMP_Text queryStatusText;
+    [SerializeField] private Button retryButton;
     public string gatewayUrl = "http://127.0.0.1:8766/query";
     public const int MaxQueryChars = 500; // gateway MAX_QUERY_CHARS rejects longer queries
 
     // ── Runtime state ─────────────────────────────────────────────────────
     private ActionPlanData _pendingPlan;  // Section 64.1: single pending plan
     private string _currentPlayerId = "Player1";
+    private string _lastQuery;
 
     public ActionPlanData PendingPlan => _pendingPlan;
     public string CurrentPlayerId => _currentPlayerId;
@@ -83,6 +85,11 @@ public class AiCommanderPanel : MonoBehaviour
             askWhyButton.onClick.AddListener(OnAskWhyClicked);
         if (askButton != null)
             askButton.onClick.AddListener(OnAskClicked);
+        if (retryButton != null)
+        {
+            retryButton.onClick.AddListener(OnRetryClicked);
+            retryButton.gameObject.SetActive(false);
+        }
 
         if (panelRoot != null && panelRoot.GetComponent<PanelTween>() == null) panelRoot.AddComponent<PanelTween>();
         HidePanel();
@@ -102,7 +109,8 @@ public class AiCommanderPanel : MonoBehaviour
         TMP_Text evidence = null,
         TMP_InputField inputField = null,
         Button ask = null,
-        TMP_Text status = null)
+        TMP_Text status = null,
+        Button retry = null)
     {
         panelRoot = root;
         if (panelRoot != null && panelRoot.GetComponent<PanelTween>() == null) panelRoot.AddComponent<PanelTween>();
@@ -116,6 +124,7 @@ public class AiCommanderPanel : MonoBehaviour
         queryInputField = inputField;
         askButton = ask;
         queryStatusText = status;
+        retryButton = retry;
 
         if (approveButton != null)
         {
@@ -131,6 +140,12 @@ public class AiCommanderPanel : MonoBehaviour
         {
             askButton.onClick.RemoveAllListeners();
             askButton.onClick.AddListener(OnAskClicked);
+        }
+        if (retryButton != null)
+        {
+            retryButton.onClick.RemoveAllListeners();
+            retryButton.onClick.AddListener(OnRetryClicked);
+            retryButton.gameObject.SetActive(false);
         }
         if (queryInputField != null)
         {
@@ -155,6 +170,11 @@ public class AiCommanderPanel : MonoBehaviour
         AskCommander(query);
     }
 
+    public void OnRetryClicked()
+    {
+        if (!string.IsNullOrEmpty(_lastQuery)) AskCommander(_lastQuery);
+    }
+
     public void AskCommander(string query)
     {
         if (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam))
@@ -167,6 +187,8 @@ public class AiCommanderPanel : MonoBehaviour
 
     private System.Collections.IEnumerator SendQueryCoroutine(string query)
     {
+        _lastQuery = query;
+        if (retryButton != null) retryButton.gameObject.SetActive(false);
         if (queryStatusText != null)
             queryStatusText.text = "Thinking... (Querying AI Commander)";
 
@@ -185,148 +207,95 @@ public class AiCommanderPanel : MonoBehaviour
             req.SetRequestHeader("Content-Type", "application/json");
             req.timeout = 60; // agent spawns the MCP stdio server + up to 8 LLM steps; 10 s cut real plans off
 
+            float sentAt = Time.realtimeSinceStartup;
             yield return req.SendWebRequest();
 
-            if (req.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+            string error;
+            switch (req.result)
             {
-                try
-                {
-                    string jsonResponse = req.downloadHandler.text;
-                    ProcessGatewayResponse(jsonResponse, query);
-                    if (queryStatusText != null) queryStatusText.text = "Response received.";
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogWarning($"[AiCommanderPanel] Failed to parse gateway response: {ex.Message}. Falling back to rule engine.");
-                    UseFallbackAdvisor(query);
-                }
+                case UnityEngine.Networking.UnityWebRequest.Result.Success:
+                    error = ProcessGatewayResponse(req.downloadHandler.text) ? null : "The AI reply could not be read.";
+                    break;
+                case UnityEngine.Networking.UnityWebRequest.Result.ProtocolError:
+                    string message = GatewayErrorMessage(req.downloadHandler.text);
+                    error = $"AI server error ({req.responseCode}): {(string.IsNullOrEmpty(message) ? req.error : message)}";
+                    break;
+                case UnityEngine.Networking.UnityWebRequest.Result.ConnectionError:
+                    error = Time.realtimeSinceStartup - sentAt >= req.timeout - 1f
+                        ? $"The AI did not answer within {req.timeout} s."
+                        : $"AI server unreachable ({req.error}). Is the agent server running?";
+                    break;
+                default:
+                    error = $"The AI reply could not be read ({req.error}).";
+                    break;
             }
-            else
-            {
-                Debug.Log($"[AiCommanderPanel] AI Gateway not reachable ({req.error}). Using smart local advisor.");
-                UseFallbackAdvisor(query);
-            }
+
+            if (error != null) ShowError(error);
+            else if (queryStatusText != null) queryStatusText.text = "Response received.";
         }
     }
 
-    private void ProcessGatewayResponse(string jsonResponse, string originalQuery)
+    // False when the body is not JSON or carries neither a plan nor an answer.
+    private bool ProcessGatewayResponse(string jsonResponse)
     {
-        var resp = JsonUtility.FromJson<AgentGatewayResponse>(jsonResponse);
-        if (resp != null)
+        AgentGatewayResponse resp;
+        try { resp = JsonUtility.FromJson<AgentGatewayResponse>(jsonResponse); }
+        catch (Exception) { return false; }
+        if (resp == null) return false;
+
+        ActionPlanData plan = resp.action_plan ?? resp.actionPlan;
+        if (plan != null && plan.actions != null && plan.actions.Count > 0)
         {
-            ActionPlanData plan = resp.action_plan ?? resp.actionPlan;
-            if (plan != null && plan.actions != null && plan.actions.Count > 0)
-            {
-                plan.Normalize();
-
-                if (!string.IsNullOrEmpty(resp.response))
-                    plan.summary = resp.response;
-
-                ShowPlan(plan, _currentPlayerId);
-                return;
-            }
-            else if (!string.IsNullOrEmpty(resp.response))
-            {
-                SetText(summaryText, resp.response);
-                SetText(confidenceText, $"Confidence: {resp.confidence:F2}");
-                SetText(threatText, "Threat Level: Informational Advice");
-                if (actionsContainer != null)
-                {
-                    foreach (Transform child in actionsContainer)
-                        Destroy(child.gameObject);
-                }
-                return;
-            }
+            plan.Normalize();
+            string reply = StripCodeBlocks(resp.response);
+            if (!string.IsNullOrEmpty(reply))
+                plan.summary = reply;
+            ShowPlan(plan, _currentPlayerId);
+            return true;
         }
-        UseFallbackAdvisor(originalQuery);
+        if (string.IsNullOrEmpty(resp.response)) return false;
+
+        ShowMessage(resp.response, "Threat Level: Informational Advice", retry: false);
+        return true;
     }
 
-    private void UseFallbackAdvisor(string query)
+    // The model often repeats its ActionPlan as a fenced JSON block; an unclosed fence runs to the end.
+    private static string StripCodeBlocks(string text) =>
+        string.IsNullOrEmpty(text) ? text : System.Text.RegularExpressions.Regex.Replace(text, "```[\\s\\S]*?(```|$)", "").Trim();
+
+    private static string GatewayErrorMessage(string body)
     {
-        string q = query.ToLower();
-        ActionPlanData plan = new ActionPlanData();
-        plan.snapshotVersion = 1;
+        if (string.IsNullOrEmpty(body)) return null;
+        try { return JsonUtility.FromJson<AgentGatewayResponse>(body)?.error; }
+        catch (Exception) { return null; }
+    }
 
-        if (q.Contains("cavalry") && (q.Contains("counter") || q.Contains("kill") || q.Contains("beat") || q.Contains("stop")))
-        {
-            plan.summary = "Train Spearmen to counter hostile Cavalry. Spearmen deal 1.5x counter damage against mounted units (Section 10).";
-            plan.confidence = 0.92f;
-            plan.actions = new List<ActionData>
-            {
-                new ActionData
-                {
-                    actionType = "TRAIN_UNIT",
-                    unitType = "Spearman",
-                    count = 2,
-                    description = "Train 2 Spearmen (60F, 20G each) — Anti-Cavalry bonus"
-                }
-            };
-        }
-        else if (q.Contains("defend") || q.Contains("gate") || q.Contains("north") || q.Contains("attack"))
-        {
-            plan.summary = "Deploy defensive units in Box Formation at North Gate to hold the choke point.";
-            plan.confidence = 0.88f;
-            plan.actions = new List<ActionData>
-            {
-                new ActionData
-                {
-                    actionType = "MOVE_GROUP",
-                    targetZone = "NorthGate",
-                    description = "Move group to North Gate in defensive formation"
-                }
-            };
-        }
-        else if (q.Contains("worker") || q.Contains("economy") || q.Contains("wood") || q.Contains("food"))
-        {
-            plan.summary = "Train 1 Worker to accelerate resource collection and economy growth.";
-            plan.confidence = 0.90f;
-            plan.actions = new List<ActionData>
-            {
-                new ActionData
-                {
-                    actionType = "TRAIN_UNIT",
-                    unitType = "Worker",
-                    count = 1,
-                    description = "Train 1 Worker (50 Food, 1 Pop)"
-                }
-            };
-        }
-        else if (q.Contains("archer") || q.Contains("range"))
-        {
-            plan.summary = "Train 2 Archers for ranged support against infantry.";
-            plan.confidence = 0.85f;
-            plan.actions = new List<ActionData>
-            {
-                new ActionData
-                {
-                    actionType = "TRAIN_UNIT",
-                    unitType = "Archer",
-                    count = 2,
-                    description = "Train 2 Archers (40F, 40G each)"
-                }
-            };
-        }
-        else
-        {
-            plan.summary = $"Strategic advice for \"{query}\": Maintain continuous unit production and scout contested zones.";
-            plan.confidence = 0.80f;
-            plan.actions = new List<ActionData>
-            {
-                new ActionData
-                {
-                    actionType = "TRAIN_UNIT",
-                    unitType = "Spearman",
-                    count = 1,
-                    description = "Train 1 Spearman to reinforce defense"
-                }
-            };
-        }
+    private void ShowError(string reason)
+    {
+        Debug.LogWarning($"[AiCommanderPanel] AI query failed: {reason}");
+        ShowMessage(reason, "", retry: !string.IsNullOrEmpty(_lastQuery));
+        if (queryStatusText != null) queryStatusText.text = reason;
+    }
 
-        plan.Normalize();
+    // Answers without a plan and failures leave nothing to approve, so an older pending plan is dropped with its cards.
+    private void ShowMessage(string text, string threat, bool retry)
+    {
+        _pendingPlan = null;
+        SetText(summaryText, text);
+        SetText(confidenceText, "");
+        SetText(threatText, threat);
+        SetText(evidenceText, "");
+        ClearActions();
+        if (approveButton != null) approveButton.interactable = false;
+        if (retryButton != null) retryButton.gameObject.SetActive(retry);
+        if (panelRoot != null) panelRoot.SetActive(true);
+    }
 
-        ShowPlan(plan, _currentPlayerId);
-        if (queryStatusText != null)
-            queryStatusText.text = "Plan proposed! Click [✔ APPROVE] below to execute in-game.";
+    private void ClearActions()
+    {
+        if (actionsContainer == null) return;
+        foreach (Transform child in actionsContainer)
+            Destroy(child.gameObject);
     }
 
     private string EscapeJson(string s)
@@ -343,11 +312,13 @@ public class AiCommanderPanel : MonoBehaviour
     /// </summary>
     public void ShowPlan(ActionPlanData plan, string playerId)
     {
-        // Gateway plans arrive stamped; locally built ones (fallback advisor, cheat menu) get their id here.
+        // Gateway plans arrive stamped; locally built ones (cheat menu) get their id here.
         if (string.IsNullOrEmpty(plan.plan_id)) plan.plan_id = Guid.NewGuid().ToString("N");
         _pendingPlan = plan;   // Overwrites previous (Section 64.1)
         _currentPlayerId = playerId;
         PopulateUI(plan);
+        if (approveButton != null) approveButton.interactable = true;
+        if (retryButton != null) retryButton.gameObject.SetActive(false);
         if (panelRoot != null)
             panelRoot.SetActive(true);
     }
@@ -390,11 +361,9 @@ public class AiCommanderPanel : MonoBehaviour
         SetText(evidenceText, $"Snapshot v{plan.snapshotVersion} | Actions: {plan.actions?.Count ?? 0}");
 
         // Populate action items
+        ClearActions();
         if (actionsContainer != null)
         {
-            foreach (Transform child in actionsContainer)
-                Destroy(child.gameObject);
-
             if (plan.actions != null)
             {
                 int row = 0;
@@ -862,4 +831,5 @@ public class AgentGatewayResponse
     public ActionPlanData actionPlan;
     public float confidence;
     public string status;
+    public string error;
 }
