@@ -383,9 +383,13 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             UiTheme.Approve, null, 16f);
         Button rejectBtn = UiTheme.Button(ai, "Reject_Button", new Vector2(0.51f, 0.04f), new Vector2(0.94f, 0.14f), "Reject",
             UiTheme.Reject, null, 16f);
+        // Shown only in the error state, over the then-empty actions list.
+        Button retryBtn = UiTheme.Button(ai, "Retry_Button", new Vector2(0.28f, 0.44f), new Vector2(0.72f, 0.54f), "Tekrar dene",
+            UiTheme.Arcane, null, UiTheme.SizeBody);
 
         AiCommanderPanel panel = ai.AddComponent<AiCommanderPanel>();
-        panel.Initialize(ai, summaryText, confText, threatText, actionsRT, approveBtn, rejectBtn, null, inputField, askBtn, null);
+        panel.Initialize(ai, summaryText, confText, threatText, actionsRT, approveBtn, rejectBtn, null, inputField, askBtn, null,
+            retryBtn);
 
         // Header tab stays visible while the panel is collapsed; a new plan reopens it.
         ai.SetActive(false);
