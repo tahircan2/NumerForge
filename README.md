@@ -18,6 +18,14 @@ Current implementation work follows the remediation plan, not historical complet
 holds the 14 benchmark prompts and the raw results. Historical reports live in
 `docs/archive/` and are not current specifications.
 
+## AI topology
+
+Each player runs their own AI stack on their own PC: Unity's loopback bridge (`127.0.0.1:8765`) → MCP server →
+agent gateway → HUD. The bridge serves only the local session's team and ignores any team named in the query
+(a mismatch gets 403). The host bridge reads Unity state directly; a client's bridge is fed by the fog-filtered
+Player2 snapshot the host sends over Fusion (`ClientNetworkSync`). With no bridge, live-state tools return
+"Live game data is temporarily unavailable" and the offline rule engine is tagged `[fallback_rules]`.
+
 ## Setup and run
 
 [docs/setup.md](docs/setup.md) covers the Python environment, RAG index, start

@@ -72,9 +72,15 @@ except Exception as e:
 
 
 def generate_fallback_response(query: str, session_id: str) -> dict:
+    data = _fallback_rules(query, session_id)
+    data["response"] = "[fallback_rules] " + data["response"]
+    return data
+
+
+def _fallback_rules(query: str, session_id: str) -> dict:
     """
-    Intelligent tactical fallback when full LangGraph/OpenAI pipeline is unavailable.
-    Uses authoritative game knowledge from Master Spec Sections 8.1, 10, 13, 26.
+    Static tactical fallback when full LangGraph/OpenAI pipeline is unavailable.
+    Reads no live state and calls no tools; replies are tagged so the HUD shows which engine answered.
     """
     q = query.lower()
     
@@ -98,32 +104,19 @@ def generate_fallback_response(query: str, session_id: str) -> dict:
             "response": "Cavalry are highly vulnerable to Spearmen due to their polearm counter bonus (+50% damage). Recommend training 2 Spearmen.",
             "action_plan": plan,
             "confidence": 0.92,
-            "tools_called": ["search_game_knowledge", "get_player_resources"],
+            "tools_called": [],
             "status": "success",
             "engine": "fallback_rules"
         }
 
-    # 2. Defend queries
+    # 2. Defend queries: no live unit list here, so advice only (a plan would need invented unit ids and zones)
     elif "defend" in q or "gate" in q or "north" in q or "attack" in q:
-        plan = {
-            "summary": "Deploy military units into Box Formation at North Gate to repel intruders.",
-            "confidence": 0.88,
-            "snapshot_version": 1,
-            "actions": [
-                {
-                    "action_type": "MOVE_GROUP",
-                    "unit_ids": [f"{session_id}_Spearman_1", f"{session_id}_Archer_1"],
-                    "target_zone": "NorthGate",
-                    "reason": "Establish defensive line at North Gate choke point"
-                }
-            ]
-        }
         return {
             "query": query,
-            "response": "Recommended defense: mobilize frontline units into tight formation to intercept attackers at the choke point.",
-            "action_plan": plan,
-            "confidence": 0.88,
-            "tools_called": ["get_army_status", "get_visible_enemies"],
+            "response": "Recommended defense: mobilize frontline units into tight formation to intercept attackers at the choke point. Live game data is temporarily unavailable, so no concrete plan was generated.",
+            "action_plan": None,
+            "confidence": 0.5,
+            "tools_called": [],
             "status": "success",
             "engine": "fallback_rules"
         }
@@ -148,7 +141,7 @@ def generate_fallback_response(query: str, session_id: str) -> dict:
             "response": "Economic advice: maintaining consistent worker production ensures steady supply of Food and Wood.",
             "action_plan": plan,
             "confidence": 0.90,
-            "tools_called": ["get_player_resources"],
+            "tools_called": [],
             "status": "success",
             "engine": "fallback_rules"
         }
@@ -173,7 +166,7 @@ def generate_fallback_response(query: str, session_id: str) -> dict:
             "response": "Archers provide effective ranged suppression against slow melee units. Recommend training 2 Archers.",
             "action_plan": plan,
             "confidence": 0.85,
-            "tools_called": ["get_player_resources", "get_army_status"],
+            "tools_called": [],
             "status": "success",
             "engine": "fallback_rules"
         }
@@ -198,7 +191,7 @@ def generate_fallback_response(query: str, session_id: str) -> dict:
             "response": f"Strategic assessment: Maintain army readiness and expand economic collection to prepare for potential hostile incursions.",
             "action_plan": plan,
             "confidence": 0.80,
-            "tools_called": ["get_player_resources"],
+            "tools_called": [],
             "status": "success",
             "engine": "fallback_rules"
         }
@@ -306,7 +299,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
 
 
 def run_server():
-    server = http.server.HTTPServer(("127.0.0.1", PORT), AgentGatewayHandler)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), AgentGatewayHandler)
     logger.info(f"🌐 AI Agent Gateway Server running at http://127.0.0.1:{PORT}/")
     try:
         server.serve_forever()
