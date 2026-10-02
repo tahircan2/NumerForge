@@ -47,6 +47,12 @@ public class AiCommanderPanel : MonoBehaviour
     [Header("Evidence")]
     [SerializeField] private TMP_Text evidenceText;
 
+    [Header("Chat (A3)")]
+    [SerializeField] private RectTransform chatContent;
+    [SerializeField] private ScrollRect chatScroll;
+    [SerializeField] private Button fixButton;
+    private const int MaxChatLines = 40;
+
     [Header("Interactive Query (Adım 4.3)")]
     [SerializeField] private TMP_InputField queryInputField;
     [SerializeField] private Button askButton;
@@ -57,6 +63,8 @@ public class AiCommanderPanel : MonoBehaviour
 
     // ── Runtime state ─────────────────────────────────────────────────────
     private ActionPlanData _pendingPlan;  // Section 64.1: single pending plan
+    private ActionPlanData _shownPlan;    // last plan on screen, approvable or not (Why / Fix read it)
+    private AgentGatewayResponse _lastReply;
     private string _currentPlayerId = "Player1";
     private string _lastQuery;
     // A new panel per match scene, so the gateway's conversation memory starts fresh each match.
@@ -112,7 +120,11 @@ public class AiCommanderPanel : MonoBehaviour
         TMP_InputField inputField = null,
         Button ask = null,
         TMP_Text status = null,
-        Button retry = null)
+        Button retry = null,
+        RectTransform chat = null,
+        ScrollRect scroll = null,
+        Button why = null,
+        Button fix = null)
     {
         panelRoot = root;
         if (panelRoot != null && panelRoot.GetComponent<PanelTween>() == null) panelRoot.AddComponent<PanelTween>();
@@ -127,6 +139,20 @@ public class AiCommanderPanel : MonoBehaviour
         askButton = ask;
         queryStatusText = status;
         retryButton = retry;
+        chatContent = chat;
+        chatScroll = scroll;
+        askWhyButton = why;
+        fixButton = fix;
+        if (askWhyButton != null)
+        {
+            askWhyButton.onClick.RemoveAllListeners();
+            askWhyButton.onClick.AddListener(OnAskWhyClicked);
+        }
+        if (fixButton != null)
+        {
+            fixButton.onClick.RemoveAllListeners();
+            fixButton.onClick.AddListener(OnFixClicked);
+        }
 
         if (approveButton != null)
         {
@@ -191,10 +217,8 @@ public class AiCommanderPanel : MonoBehaviour
     {
         _lastQuery = query;
         if (retryButton != null) retryButton.gameObject.SetActive(false);
-        if (queryStatusText != null)
-            queryStatusText.text = "Thinking... (Querying AI Commander)";
-
-        SetText(summaryText, $"Query: \"{query}\"\nThinking...");
+        AddChat($"<b>Sen:</b> {Plain(query)}", UiTheme.GoldText);
+        SetText(summaryText, "Düşünüyor…");
 
         if (panelRoot != null)
             panelRoot.SetActive(true);
@@ -207,10 +231,15 @@ public class AiCommanderPanel : MonoBehaviour
             req.uploadHandler = new UnityEngine.Networking.UploadHandlerRaw(bodyRaw);
             req.downloadHandler = new UnityEngine.Networking.DownloadHandlerBuffer();
             req.SetRequestHeader("Content-Type", "application/json");
-            req.timeout = 60; // agent spawns the MCP stdio server + up to 8 LLM steps; 10 s cut real plans off
+            req.timeout = 60; // situation brief + up to 8 LLM steps + validator retries
 
             float sentAt = Time.realtimeSinceStartup;
-            yield return req.SendWebRequest();
+            var op = req.SendWebRequest();
+            while (!op.isDone)
+            {
+                SetState($"Düşünüyor… {Time.realtimeSinceStartup - sentAt:0} sn");
+                yield return null;
+            }
 
             string error;
             switch (req.result)
@@ -233,7 +262,6 @@ public class AiCommanderPanel : MonoBehaviour
             }
 
             if (error != null) ShowError(error);
-            else if (queryStatusText != null) queryStatusText.text = "Response received.";
         }
     }
 
@@ -245,27 +273,75 @@ public class AiCommanderPanel : MonoBehaviour
         catch (Exception) { return false; }
         if (resp == null) return false;
 
+        string reply = StripCodeBlocks(resp.response);
         ActionPlanData plan = resp.action_plan ?? resp.actionPlan;
-        if (plan != null && plan.actions != null && plan.actions.Count > 0)
+        bool hasPlan = plan != null && plan.actions != null && plan.actions.Count > 0;
+        if (!hasPlan && string.IsNullOrEmpty(reply)) return false;
+        _lastReply = resp;
+
+        AddChat($"<b>AI:</b> {Plain(reply)}", resp.kind == "refuse" ? new Color(1f, 0.6f, 0.55f) : UiTheme.Ivory);
+        if (hasPlan)
         {
             plan.Normalize();
-            string reply = StripCodeBlocks(resp.response);
             if (!string.IsNullOrEmpty(reply))
                 plan.summary = reply;
-            ShowPlan(plan, _currentPlayerId);
-            if (resp.validation_status == "invalid")
-            {
-                // The host validator already rejected it: show why, leave nothing to approve.
-                _pendingPlan = null;
-                if (approveButton != null) approveButton.interactable = false;
-                SetText(evidenceText, $"Unity validator rejected this plan:\n{resp.validation_reasons}");
-            }
-            return true;
+            ShowPlan(plan, _currentPlayerId, resp);
         }
-        if (string.IsNullOrEmpty(resp.response)) return false;
-
-        ShowMessage(resp.response, "Threat Level: Informational Advice", retry: false);
+        else
+        {
+            ShowMessage(reply, "", retry: false);
+        }
+        SetText(evidenceText, EvidenceLine(resp));
+        SetState(hasPlan ? (resp.validation_status == "invalid" ? "Plan (Unity reddetti)" : "Plan") : KindLabel(resp.kind));
         return true;
+    }
+
+    private static string KindLabel(string kind) =>
+        kind == "clarify" ? "Soru: ayrıntı gerekli" : kind == "refuse" ? "Reddedildi" : "Cevap";
+
+    // Tools the reply relies on, the facts it cites, model and latency (plan §5 evidence line).
+    private static string EvidenceLine(AgentGatewayResponse r)
+    {
+        var sb = new System.Text.StringBuilder("Kanıt: ");
+        if (r.evidence != null && r.evidence.Count > 0)
+            foreach (var e in r.evidence) sb.Append($"{e.tool}: {Plain(e.fact)} · ");
+        else if (r.tools_called != null && r.tools_called.Count > 0)
+            sb.Append(string.Join(", ", r.tools_called)).Append(" · ");
+        else
+            sb.Append("araç kullanılmadı · ");
+        if (r.assumptions != null && r.assumptions.Count > 0)
+            sb.Append($"Varsayım: {Plain(string.Join("; ", r.assumptions))} · ");
+        sb.Append($"{r.model} · {r.latency_ms / 1000f:0.0} sn");
+        return sb.ToString();
+    }
+
+    // Model and player text is shown as text, never as TMP rich-text markup.
+    private static string Plain(string text) =>
+        string.IsNullOrEmpty(text) ? "" : text.Replace("<", "‹").Replace(">", "›");
+
+    private void SetState(string state) => SetText(queryStatusText, state);
+
+    private void AddChat(string richText, Color color)
+    {
+        if (chatContent == null) return;
+        var line = UiTheme.Text(chatContent.gameObject, "ChatLine", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+            UiTheme.SizeSmall, color, richText);
+        line.enableAutoSizing = false;
+        line.overflowMode = TextOverflowModes.Overflow;
+        line.textWrappingMode = TextWrappingModes.Normal;
+        while (chatContent.childCount > MaxChatLines)
+        {
+            var oldest = chatContent.GetChild(0);
+            oldest.SetParent(null);
+            Destroy(oldest.gameObject);
+        }
+        if (chatScroll != null && isActiveAndEnabled) StartCoroutine(ScrollChatToEnd());
+    }
+
+    private System.Collections.IEnumerator ScrollChatToEnd()
+    {
+        yield return null; // after the layout pass sized the new line
+        if (chatScroll != null) chatScroll.verticalNormalizedPosition = 0f;
     }
 
     // The model often repeats its ActionPlan as a fenced JSON block; an unclosed fence runs to the end.
@@ -282,14 +358,16 @@ public class AiCommanderPanel : MonoBehaviour
     private void ShowError(string reason)
     {
         Debug.LogWarning($"[AiCommanderPanel] AI query failed: {reason}");
+        AddChat($"<b>Hata:</b> {Plain(reason)}", new Color(1f, 0.55f, 0.5f));
         ShowMessage(reason, "", retry: !string.IsNullOrEmpty(_lastQuery));
-        if (queryStatusText != null) queryStatusText.text = reason;
+        SetState("Hata");
     }
 
     // Answers without a plan and failures leave nothing to approve, so an older pending plan is dropped with its cards.
     private void ShowMessage(string text, string threat, bool retry)
     {
         _pendingPlan = null;
+        _shownPlan = null;
         SetText(summaryText, text);
         SetText(confidenceText, "");
         SetText(threatText, threat);
@@ -319,14 +397,19 @@ public class AiCommanderPanel : MonoBehaviour
     /// Show a new ActionPlan for approval.
     /// Section 64.1: overwrites any previous pending plan.
     /// </summary>
-    public void ShowPlan(ActionPlanData plan, string playerId)
+    public void ShowPlan(ActionPlanData plan, string playerId) => ShowPlan(plan, playerId, null);
+
+    // `verdict`: the gateway reply carrying the host validator's per-action results (null for local plans).
+    private void ShowPlan(ActionPlanData plan, string playerId, AgentGatewayResponse verdict)
     {
         // Gateway plans arrive stamped; locally built ones (cheat menu) get their id here.
         if (string.IsNullOrEmpty(plan.plan_id)) plan.plan_id = Guid.NewGuid().ToString("N");
-        _pendingPlan = plan;   // Overwrites previous (Section 64.1)
+        bool rejected = verdict != null && verdict.validation_status == "invalid";
+        _shownPlan = plan;
+        _pendingPlan = rejected ? null : plan;   // Overwrites previous (Section 64.1); a rejected plan is never approvable
         _currentPlayerId = playerId;
-        PopulateUI(plan);
-        if (approveButton != null) approveButton.interactable = true;
+        PopulateUI(plan, verdict);
+        if (approveButton != null) approveButton.interactable = !rejected;
         if (retryButton != null) retryButton.gameObject.SetActive(false);
         if (panelRoot != null)
             panelRoot.SetActive(true);
@@ -337,6 +420,7 @@ public class AiCommanderPanel : MonoBehaviour
         if (panelRoot != null)
             panelRoot.SetActive(false);
         _pendingPlan = null;
+        _shownPlan = null;
     }
 
     public void TogglePanel()
@@ -353,21 +437,21 @@ public class AiCommanderPanel : MonoBehaviour
 
     // ── UI population ─────────────────────────────────────────────────────
 
-    private void PopulateUI(ActionPlanData plan)
+    private void PopulateUI(ActionPlanData plan, AgentGatewayResponse verdict = null)
     {
         if (plan == null) return;
 
         SetText(summaryText, plan.summary);
 
-        // Section 64.3: confidence is model self-assessment, not legality
-        SetText(confidenceText, $"Confidence: {plan.confidence:F2}");
+        // Section 64.3 / D-AI-6: the model's confidence is a small label; applicability (host validator) is the measure.
+        SetText(confidenceText, $"Model tahmini {plan.confidence:F2}");
+        var checks = verdict != null && (verdict.validation_status == "valid" || verdict.validation_status == "invalid")
+            ? verdict.validation_results : null;
+        int total = plan.actions?.Count ?? 0;
+        int ok = checks == null ? 0 : checks.FindAll(c => c.valid).Count;
+        SetText(threatText, checks == null ? "Uygulanabilirlik: kontrol edilmedi" : $"Uygulanabilirlik {ok}/{total}");
 
-        // Threat text calculation based on tactical posture
-        bool hasCombat = plan.actions != null && plan.actions.Exists(a => a.actionType == "CAST_OPERATION" || a.actionType == "MOVE_GROUP");
-        string threatLevel = hasCombat ? "HIGH (Combat / Operations active)" : "LOW (Economic Expansion / Research)";
-        SetText(threatText, $"Threat Level: {threatLevel}");
-
-        SetText(evidenceText, $"Snapshot v{plan.snapshotVersion} | Actions: {plan.actions?.Count ?? 0}");
+        SetText(evidenceText, $"Snapshot v{plan.snapshotVersion} | Actions: {total}");
 
         // Populate action items
         ClearActions();
@@ -378,6 +462,7 @@ public class AiCommanderPanel : MonoBehaviour
                 int row = 0;
                 foreach (var action in plan.actions)
                 {
+                    PlanCheckResult check = checks != null && row < checks.Count ? checks[row] : null;
                     GameObject item;
                     if (actionItemPrefab != null)
                     {
@@ -397,7 +482,10 @@ public class AiCommanderPanel : MonoBehaviour
 
                     // Section 64.3: cost is calculated from UNITY authoritative data, not from LLM
                     string costStr = CalculateActionCostDisplay(action);
-                    string fullDesc = $"<b>{action.actionType}</b>: {action.description}\n<color=#E8C77A>{costStr}</color>";
+                    string mark = check == null ? "" : check.valid ? "<color=#7CD67C>[OK]</color> " : "<color=#FF7A6E>[X]</color> ";
+                    string fullDesc = $"{mark}<b>{action.actionType}</b>: {Plain(action.description)}\n<color=#E8C77A>{costStr}</color>";
+                    if (check != null && !check.valid)
+                        fullDesc += $"\n<color=#FF9A8E>{Plain(check.code)}: {Plain(check.message)}</color>";
 
                     var tmpLabel = item.GetComponentInChildren<TMP_Text>();
                     if (tmpLabel != null) tmpLabel.text = fullDesc;
@@ -555,11 +643,22 @@ public class AiCommanderPanel : MonoBehaviour
 
     public void OnAskWhyClicked()
     {
-        if (_pendingPlan == null) return;
-        var reasons = new System.Text.StringBuilder($"Why (confidence {_pendingPlan.confidence:F2}):");
-        foreach (var a in _pendingPlan.actions)
-            if (!string.IsNullOrEmpty(a.reason)) reasons.Append($"\n• {a.actionType}: {a.reason}");
-        SetText(evidenceText, reasons.ToString());
+        if (_shownPlan == null) return;
+        var reasons = new System.Text.StringBuilder("<b>Neden:</b>");
+        foreach (var a in _shownPlan.actions)
+            if (!string.IsNullOrEmpty(a.reason)) reasons.Append($"\n• {a.actionType}: {Plain(a.reason)}");
+        if (_lastReply != null && _lastReply.validation_status == "invalid")
+            reasons.Append($"\n<color=#FF9A8E>Unity: {Plain(_lastReply.validation_reasons)}</color>");
+        AddChat(reasons.ToString(), UiTheme.Muted);
+    }
+
+    // Opens a follow-up in the same conversation; the gateway's memory knows which plan is meant.
+    public void OnFixClicked()
+    {
+        if (queryInputField == null) return;
+        queryInputField.text = "Planı şöyle değiştir: ";
+        queryInputField.ActivateInputField();
+        queryInputField.caretPosition = queryInputField.text.Length;
     }
 
     // GameActionValidator checks target_tile as a grid tile, so execution must use that same tile's world centre.
@@ -843,4 +942,27 @@ public class AgentGatewayResponse
     public string error;
     public string validation_status; // valid | invalid | unchecked
     public string validation_reasons;
+    public List<PlanCheckResult> validation_results = new List<PlanCheckResult>(); // per action, plan order
+    public string kind;              // answer | plan | clarify | refuse
+    public List<EvidenceItem> evidence = new List<EvidenceItem>();
+    public List<string> assumptions = new List<string>();
+    public List<string> tools_called = new List<string>();
+    public string model;
+    public float latency_ms;
+}
+
+[Serializable]
+public class PlanCheckResult
+{
+    public string action_type;
+    public bool valid;
+    public string code;
+    public string message;
+}
+
+[Serializable]
+public class EvidenceItem
+{
+    public string tool;
+    public string fact;
 }

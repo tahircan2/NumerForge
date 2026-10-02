@@ -183,6 +183,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                                                       "valid" if verdict.get("all_valid") else "invalid")
                 response_data["validation_reasons"] = ("\n".join(rejection_reasons(verdict))
                                                        if response_data["validation_status"] == "invalid" else "")
+                response_data["validation_results"] = verdict["results"] if verdict else []  # per action, plan order
 
                 try:
                     self.send_response(200)

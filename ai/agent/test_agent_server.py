@@ -273,8 +273,10 @@ def test_validator_rejection_kept_visible():
         r = _post(url, "20 mızrakçı eğit", "Player1")
         assert r["action_plan"] and r["validation_status"] == "invalid", r
         assert r["validation_reasons"] == "action 1 (TRAIN_UNIT): INSUFFICIENT_RESOURCES Need 600 food, have 120", r
+        assert [v["valid"] for v in r["validation_results"]] == [False], r
         _FakeBridge.verdict = None
-        assert _post(url, "20 mızrakçı eğit", "Player1")["validation_status"] == "unchecked"
+        unchecked = _post(url, "20 mızrakçı eğit", "Player1")
+        assert unchecked["validation_status"] == "unchecked" and unchecked["validation_results"] == [], unchecked
     _with_bridge_and_gateway(lambda: _scripted_service(lambda prompts: {"kind": "plan", "message": "x", "plan": _plan(20)}), body)
     print("Validator rejection kept visible! ✅")
 
