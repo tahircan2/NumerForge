@@ -127,6 +127,18 @@ Effects apply to existing and newly trained units of the researching player.
 - ValueMultiplier: `0.5 + 0.25 × value` (capped at v=10 → 3.0x). Workers have no Value and always use 1.0
 - Coefficients live in game_constants.json (`combat`)
 
+### Formation Combat
+Formations (Line, Box, Battle, Flank) only place units; these battlefield rules reward the shapes they make:
+- **Shield wall:** a Spearman that is standing (not walking) with at least 2 standing friendly Spearmen within
+  2 m raises its shield. Hits from its front get +2 armor, and ranged hits from its front deal x0.5. The ends of a
+  single line have only one neighbour and stay open; a hit from behind ignores the wall.
+- **Cavalry charge:** Cavalry that walked at least 6 m since it last stood still or struck deals x1.5 on its next
+  strike. A shield wall's front stops the charge (no bonus).
+- **Flank attack:** a melee strike from behind the defender's shoulder line (it faces where it walks or fights)
+  deals x1.25. Cavalry wings of the Flank formation exist to land these.
+- Order in the formula: Counter x Charge x Flank x (ranged vs shield wall) multiply BaseDamage; the wall armor
+  adds to TargetArmor.
+
 ### Value System (Section 27)
 - Every military unit has an integer Value ∈ [0, 10]
 - Value 0: unit still alive, functions normally, just deals 0.5× damage

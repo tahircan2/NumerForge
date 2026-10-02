@@ -2,12 +2,37 @@ using UnityEngine;
 
 /// <summary>
 /// Single damage formula (rules.md → Combat; coefficients in game_constants.json):
-/// Damage = max(minDamage, round(baseDamage × counter × value × siege) − armor)
+/// Damage = max(minDamage, round(baseDamage × counter × value × siege) − armor); against a unit, rules.md
+/// "Formation Combat" (shield wall, charge, flank) also scales the multiplier and armor.
 /// </summary>
 public static class CombatSystem
 {
-    public static int ComputeDamage(Unit attacker, Unit defender) =>
-        ComputeDamage(attacker, GameData.CounterMultiplier(attacker.unitType, defender.unitType), defender.armor, isBuilding: false);
+    public static int ComputeDamage(Unit attacker, Unit defender)
+    {
+        var c = GameData.Constants.combat;
+        bool flank = IsFlankHit(attacker, defender);
+        bool wall = !flank && defender.IsShieldWall; // the shield faces front only
+        float formation = 1f;
+        if (attacker.IsRanged)
+        {
+            if (wall) formation *= c.shieldWallRangedMultiplier;
+        }
+        else
+        {
+            if (attacker.unitType == UnitType.Cavalry && attacker.chargeRun >= c.chargeMinDistance && !wall) formation *= c.chargeMultiplier;
+            if (flank) formation *= c.flankMultiplier;
+        }
+        return ComputeDamage(attacker, GameData.CounterMultiplier(attacker.unitType, defender.unitType) * formation,
+            defender.armor + (wall ? c.shieldWallArmorBonus : 0), isBuilding: false);
+    }
+
+    // From behind the defender's shoulder line; a unit faces where it walks or what it fights.
+    private static bool IsFlankHit(Unit attacker, Unit defender)
+    {
+        Vector3 toAttacker = attacker.transform.position - defender.transform.position;
+        toAttacker.y = 0f;
+        return Vector3.Dot(defender.transform.forward, toAttacker) < 0f;
+    }
 
     public static int ComputeDamage(Unit attacker, Building target) =>
         ComputeDamage(attacker, 1f, target.armor, isBuilding: true);
@@ -32,6 +57,7 @@ public static class CombatSystem
         defender.RevealValue(GameData.Constants.combat.combatRevealSeconds);
 
         defender.TakeDamage(netDamage, attacker);
+        attacker.chargeRun = 0f; // a charge lands once
     }
 
     public static void ExecuteAttackOnBuilding(Unit attacker, Building target)
