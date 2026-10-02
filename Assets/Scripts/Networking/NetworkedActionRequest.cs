@@ -241,6 +241,26 @@ public class NetworkedActionRequest : MonoBehaviour
         return ExecuteHostOperationValidation(requestingPlayerId, operation, targetUnitId, opParam, casterId);
     }
 
+    public bool RequestGarrisonAuthoritative(string requestingPlayerId, string unitId, string buildingId)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            SendActionRequest(new ActionRequestPayload { action_type = "GARRISON", player_id = requestingPlayerId, unit_id = unitId, target_id = buildingId });
+            return true;
+        }
+        return ExecuteHostGarrisonValidation(requestingPlayerId, unitId, buildingId);
+    }
+
+    public bool RequestUnloadAuthoritative(string requestingPlayerId, string buildingId)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            SendActionRequest(new ActionRequestPayload { action_type = "UNLOAD", player_id = requestingPlayerId, unit_id = buildingId });
+            return true;
+        }
+        return ExecuteHostUnloadValidation(requestingPlayerId, buildingId);
+    }
+
     public bool RequestCancelTrainAuthoritative(string requestingPlayerId, string buildingId)
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
@@ -457,6 +477,23 @@ public class NetworkedActionRequest : MonoBehaviour
         return PlayerEconomy.Instance.Research(techName, requestingPlayerId);
     }
 
+    public bool ExecuteHostGarrisonValidation(string requestingPlayerId, string unitId, string buildingId)
+    {
+        var tc = FindBuildingByName(buildingId) as TownCenter;
+        Unit unit = FindUnitById(unitId);
+        if (tc == null || unit == null || tc.teamId != requestingPlayerId || unit.teamId != requestingPlayerId) { HostRejectReason = "unit or Town Center not found"; return false; }
+        if (!tc.CommandGarrison(unit)) { HostRejectReason = "cannot garrison (full, Siege, or under construction)"; return false; }
+        return true;
+    }
+
+    public bool ExecuteHostUnloadValidation(string requestingPlayerId, string buildingId)
+    {
+        var tc = FindBuildingByName(buildingId) as TownCenter;
+        if (tc == null || tc.teamId != requestingPlayerId) { HostRejectReason = "Town Center not found"; return false; }
+        tc.Unload();
+        return true;
+    }
+
     public bool ExecuteHostCancelTrainValidation(string requestingPlayerId, string buildingId)
     {
         Building b = FindBuildingByName(buildingId);
@@ -569,6 +606,8 @@ public class NetworkedActionRequest : MonoBehaviour
                 return Enum.TryParse<BuildingType>(req.building_type, out var buildType) && ExecuteHostBuildValidation(team, req.unit_id, buildType, target);
             case "RESEARCH": return ExecuteHostResearchValidation(team, req.target_id);
             case "CAST_OPERATION": return ExecuteHostOperationValidation(team, req.target_id, req.unit_id, req.op_param, req.caster_id);
+            case "GARRISON": return ExecuteHostGarrisonValidation(team, req.unit_id, req.target_id);
+            case "UNLOAD": return ExecuteHostUnloadValidation(team, req.unit_id);
             case "CANCEL_TRAIN": return ExecuteHostCancelTrainValidation(team, req.unit_id);
             case "SET_RALLY": return ExecuteHostSetRallyValidation(team, req.unit_id, target);
             case "HELP_BUILD": return ExecuteHostHelpBuildValidation(team, req.unit_id, req.target_id);
@@ -580,7 +619,7 @@ public class NetworkedActionRequest : MonoBehaviour
 [Serializable]
 public class ActionRequestPayload
 {
-    public string action_type; // MOVE, STOP, HOLD_GROUND, SURRENDER, ATTACK_UNIT, ATTACK_BUILDING, GATHER, TRAIN, BUILD, RESEARCH, CAST_OPERATION, CANCEL_TRAIN, SET_RALLY, HELP_BUILD
+    public string action_type; // MOVE, STOP, HOLD_GROUND, SURRENDER, ATTACK_UNIT, ATTACK_BUILDING, GATHER, TRAIN, BUILD, RESEARCH, CAST_OPERATION, CANCEL_TRAIN, SET_RALLY, HELP_BUILD, GARRISON, UNLOAD
     public string player_id;
     public string unit_id;
     public string target_id;

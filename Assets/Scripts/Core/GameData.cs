@@ -51,6 +51,11 @@ public static class GameData
         public string[] produces;
         public bool isStartingBuilding;
         public int populationBonus;
+        public int arrowDamage;
+        public float arrowRange;
+        public float arrowIntervalSeconds;
+        public int arrowsPerGarrisoned;
+        public int garrisonCapacity;
     }
 
     [Serializable]

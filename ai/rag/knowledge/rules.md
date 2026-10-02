@@ -62,6 +62,13 @@ Production queue: at most 5 units per building (cost and population are paid whe
 Each completed House adds +5 to the cap while it stands; the total never exceeds 60.
 A Gathering Camp is an extra drop-off point: workers deliver to the nearest Town Center or finished camp.
 
+## TOWN CENTER DEFENSE
+
+The Town Center fires 1 arrow every 2 s at the nearest enemy unit within 8 m (8 damage minus the target's armor, min 1).
+It shelters up to 5 own non-Siege units (right-click the Town Center): garrisoned units are hidden, cannot be targeted
+(including by operations), and each adds +1 arrow per volley. "Unload" brings them out; if the Town Center is destroyed
+they are released around it.
+
 Population costs:
 - Worker, Spearman, Archer: 1 pop each
 - Cavalry, NumericAdept: 2 pop each

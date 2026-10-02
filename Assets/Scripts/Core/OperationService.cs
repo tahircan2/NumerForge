@@ -172,7 +172,7 @@ public static class OperationService
         def = string.IsNullOrEmpty(op) ? null : GameData.GetOperation(op);
         if (def == null) return $"unknown operation '{op}'";
         if (caster == null || caster.IsDead || caster.unitType != UnitType.NumericAdept) return "caster must be a living Numeric Adept";
-        if (target == null || target.IsDead) return "target not found";
+        if (target == null || target.IsDead || target.IsGarrisoned) return "target not found";
         if (target.unitType == UnitType.Worker) return "target has no Value";
 
         bool enemy = target.teamId != caster.teamId;

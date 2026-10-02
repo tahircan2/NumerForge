@@ -98,6 +98,17 @@ public class AoEHUDManager : MonoBehaviour
             }
         }
 
+        if (b is TownCenter townCenter && townCenter.GarrisonCount > 0)
+        {
+            CreateGridButton($"Unload\n({townCenter.GarrisonCount} inside)", "🏠", () =>
+            {
+                bool ok = NetworkedActionRequest.Instance != null
+                    ? NetworkedActionRequest.Instance.RequestUnloadAuthoritative(townCenter.teamId, townCenter.buildingId)
+                    : townCenter.Unload() > 0;
+                ShowStatusMessage(ok ? "🏠 Units leave the Town Center." : "❌ Nothing to unload.");
+            });
+        }
+
         if (b is Observatory obs)
         {
             CreateGridButton("Forecast\nTelemetry", "🔭", () => ShowStatusMessage($"🔭 {obs.GetWeatherForecastText()}"));
