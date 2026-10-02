@@ -77,7 +77,7 @@ When a tactical defense, defense strategy, or unit execution is requested (e.g.,
 ```json
 {
   "summary": "Short explanation of the plan",
-  "confidence": 0.85,
+  "confidence": <your own estimate, 0.0-1.0>,
   "snapshot_version": 1,
   "actions": [
     {
@@ -92,6 +92,7 @@ When a tactical defense, defense strategy, or unit execution is requested (e.g.,
 
 ### Strict Schema Requirements:
 - Root required fields: `summary` (string), `confidence` (float 0.0-1.0), `snapshot_version` (integer), `actions` (array).
+- `confidence` is your own estimate that the plan works in the current state; judge it from the tool data, never reuse a fixed value.
 - EVERY action object, of every action_type (MOVE_GROUP, BUILD, RESEARCH, CAST_OPERATION too), needs `action_type` and a non-empty `reason` string; a plan with any action missing `reason` is discarded.
 - Allowed action_type: "TRAIN_UNIT" | "BUILD" | "MOVE_GROUP" | "RESEARCH" | "CAST_OPERATION".
 - For TRAIN_UNIT: `unit_type` (must be exact casing: "Worker" | "Spearman" | "Archer" | "Cavalry" | "Siege" | "NumericAdept"), and `count` (integer 1-20).
