@@ -13,9 +13,11 @@ public class WindController : MonoBehaviour
 
     private static readonly int DirId = Shader.PropertyToID("_WindDir");
     private static readonly int StrengthId = Shader.PropertyToID("_WindStrength");
+    private static readonly int PhaseId = Shader.PropertyToID("_NfWindPhase");
 
     private WindZone zone;
     private float strength = CalmStrength;
+    private float phase;
 
     private void Start()
     {
@@ -32,13 +34,15 @@ public class WindController : MonoBehaviour
 
         float yaw = 40f + Time.time * TurnDegreesPerSecond + Mathf.Sin(Time.time * 0.13f) * 25f;
         zone.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-        float gust = (strength - CalmStrength) * 0.35f * (Mathf.PerlinNoise(Time.time * 0.6f, 3.7f) - 0.5f) * 2f;
+        float gust = (strength - CalmStrength) * 0.35f * (Mathf.PerlinNoise(Time.time * 0.35f, 3.7f) - 0.5f) * 2f;
         zone.windMain = strength + gust;
         zone.windTurbulence = strength * 0.5f;
 
         Vector3 dir = zone.transform.forward;
         Shader.SetGlobalVector(DirId, new Vector4(dir.x, dir.z, 0f, 0f));
         Shader.SetGlobalFloat(StrengthId, strength + gust);
+        phase += Time.deltaTime * (0.6f + strength + gust);
+        Shader.SetGlobalFloat(PhaseId, phase);
     }
 
     private void OnDisable() => Shader.SetGlobalFloat(StrengthId, CalmStrength);

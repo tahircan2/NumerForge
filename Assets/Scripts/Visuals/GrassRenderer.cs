@@ -3,7 +3,8 @@ using UnityEngine;
 
 /// <summary>
 /// Dense GPU-instanced grass for one map. Tufts live in ~16 m chunks (one ComputeBuffer + indirect draw each);
-/// per frame only a frustum and distance cull of chunks. Visual only.
+/// per frame only a frustum and distance cull of chunks. Far chunks draw a lighter tuft (fewer, broader blades) and only
+/// a leading share of their shuffled instances, so the cost of wide views follows what can be seen. Visual only.
 /// </summary>
 public class GrassRenderer : MonoBehaviour
 {
@@ -14,19 +15,29 @@ public class GrassRenderer : MonoBehaviour
     private const float TuftHeight = 0.35f;
     private const int BladeStride = 8 * sizeof(float);
 
+    // LOD 0 / 1 / 2: blades per tuft (LOD 0 curved, 3 triangles each; far levels one triangle each), share of the chunk's
+    // tufts drawn, xz widening (in the shader) that keeps ground coverage, and the camera distance (m) where the level
+    // starts. Tufts are shuffled once per chunk, so a leading share is an even thinning.
+    private static readonly int[] LodBlades = { 7, 6, 3 };
+    private static readonly float[] LodShare = { 1f, 0.7f, 0.42f };
+    private static readonly float[] LodWiden = { 1f, 1.4f, 1.9f };
+    private static readonly float[] LodStart = { 0f, 30f, 54f };
+    private static readonly int LodScaleId = Shader.PropertyToID("_LodScale");
+
     private struct Blade { public Vector3 pos; public float yaw; public float scale; public Vector3 color; }
 
     private class Chunk
     {
         public Bounds bounds;
         public Blade[] blades;
-        public ComputeBuffer data, args;
+        public ComputeBuffer data;
+        public ComputeBuffer[] args = new ComputeBuffer[3];
         public MaterialPropertyBlock props = new MaterialPropertyBlock();
     }
 
     private readonly List<Chunk> chunks = new List<Chunk>();
     private readonly Dictionary<Vector2Int, List<Blade>> building = new Dictionary<Vector2Int, List<Blade>>();
-    private Mesh mesh;
+    private readonly Mesh[] meshes = new Mesh[3];
     private Material material;
     private readonly Plane[] frustum = new Plane[6];
     private static readonly int BladesId = Shader.PropertyToID("_Blades");
@@ -40,7 +51,7 @@ public class GrassRenderer : MonoBehaviour
         var shader = Shader.Find("Custom/GrassBlade");
         if (shader == null || !SystemInfo.supportsComputeShaders) { Destroy(go); return null; }
         g.material = new Material(shader);
-        g.mesh = MakeTuftMesh();
+        for (int i = 0; i < g.meshes.Length; i++) g.meshes[i] = MakeTuftMesh(LodBlades[i], i > 0);
         Instance = g;
         return g;
     }
@@ -61,12 +72,21 @@ public class GrassRenderer : MonoBehaviour
         foreach (var kv in building)
         {
             var c = new Chunk { blades = kv.Value.ToArray() };
+            var rng = new System.Random(kv.Key.x * 73856093 ^ kv.Key.y * 19349663);
+            for (int i = c.blades.Length - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (c.blades[i], c.blades[j]) = (c.blades[j], c.blades[i]);
+            }
             var min = new Vector3(kv.Key.x * ChunkSize, -5f, kv.Key.y * ChunkSize);
             c.bounds = new Bounds(min + new Vector3(ChunkSize, 20f, ChunkSize) * 0.5f, new Vector3(ChunkSize, 20f, ChunkSize));
             c.data = new ComputeBuffer(c.blades.Length, BladeStride);
             c.data.SetData(c.blades);
-            c.args = new ComputeBuffer(1, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
-            c.args.SetData(new uint[] { mesh.GetIndexCount(0), (uint)c.blades.Length, 0, 0, 0 });
+            for (int l = 0; l < c.args.Length; l++)
+            {
+                c.args[l] = new ComputeBuffer(1, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
+                c.args[l].SetData(new uint[] { meshes[l].GetIndexCount(0), (uint)Mathf.Max(1, Mathf.CeilToInt(c.blades.Length * LodShare[l])), 0, 0, 0 });
+            }
             c.props.SetBuffer(BladesId, c.data);
             chunks.Add(c);
         }
@@ -125,25 +145,30 @@ public class GrassRenderer : MonoBehaviour
         foreach (var c in chunks)
         {
             if (c.bounds.SqrDistance(cp) > maxSqr || !GeometryUtility.TestPlanesAABB(frustum, c.bounds)) continue;
-            Graphics.DrawMeshInstancedIndirect(mesh, 0, material, c.bounds, c.args, 0, c.props, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+            // Distance to the chunk's footprint at camera height, so a camera high above a chunk still counts as near.
+            var b = c.bounds;
+            float dx = Mathf.Max(b.min.x - cp.x, 0f, cp.x - b.max.x), dz = Mathf.Max(b.min.z - cp.z, 0f, cp.z - b.max.z);
+            float d = Mathf.Sqrt(dx * dx + dz * dz + cp.y * cp.y);
+            int lod = d >= LodStart[2] ? 2 : d >= LodStart[1] ? 1 : 0;
+            c.props.SetFloat(LodScaleId, LodWiden[lod]);
+            Graphics.DrawMeshInstancedIndirect(meshes[lod], 0, material, c.bounds, c.args[lod], 0, c.props, UnityEngine.Rendering.ShadowCastingMode.Off, false);
         }
     }
 
     private void OnDestroy()
     {
-        foreach (var c in chunks) { c.data?.Release(); c.args?.Release(); }
+        foreach (var c in chunks) { c.data?.Release(); foreach (var a in c.args) a?.Release(); }
         chunks.Clear();
-        if (mesh != null) Destroy(mesh);
+        foreach (var m in meshes) if (m != null) Destroy(m);
         if (material != null) Destroy(material);
         if (Instance == this) Instance = null;
     }
 
-    private static Mesh MakeTuftMesh()
+    private static Mesh MakeTuftMesh(int blades, bool flat)
     {
         var verts = new List<Vector3>();
         var tris = new List<int>();
         var rng = new System.Random(7);
-        const int blades = 7;
         for (int b = 0; b < blades; b++)
         {
             float a = (b / (float)blades) * Mathf.PI * 2f + (float)rng.NextDouble();
@@ -155,6 +180,15 @@ public class GrassRenderer : MonoBehaviour
             Vector3 side = new Vector3(-dz, 0f, dx);
             Vector3 outward = new Vector3(dx, 0f, dz);
             int o = verts.Count;
+            if (flat)
+            {
+                // far tuft: one tapered triangle per blade, leaning out like the curved blade's chord
+                verts.Add(root - side * 0.05f);
+                verts.Add(root + side * 0.05f);
+                verts.Add(root + outward * lean + Vector3.up * h);
+                tris.AddRange(new[] { o, o + 2, o + 1 });
+                continue;
+            }
             verts.Add(root - side * 0.045f);
             verts.Add(root + side * 0.045f);
             verts.Add(root + outward * lean * 0.4f + Vector3.up * h * 0.5f - side * 0.032f);
