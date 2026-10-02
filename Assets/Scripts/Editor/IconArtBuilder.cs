@@ -28,6 +28,12 @@ public static class IconArtBuilder
         Debug.Log("[IconArtBuilder] V11 icons built");
     }
 
+    public static void BuildBuildingIcon(string type)
+    {
+        Save("Bld_" + type, Render($"Assets/Art/Resources/Buildings/PF_BLD_{type}_Blue.prefab", bust: false, pitch: 28f, yaw: 150f));
+        AssetDatabase.Refresh();
+    }
+
     private static Texture2D Render(string prefab, bool bust, float pitch, float yaw)
     {
         var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(prefab));

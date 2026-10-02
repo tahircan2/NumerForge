@@ -92,6 +92,20 @@ public static class BuildingArtBuilder
                 new Piece("Props/bucket_water", 0.4f, -0.4f, 0f, 2.2f),
                 new Piece("Props/sack", 0.55f, 0.35f, 40f, 2f),
                 new Piece("Props/crate_A_big", 0.55f, 0.05f, 15f, 1.4f));
+            SaveBuilding($"PF_BLD_House_{team}", atlas,
+                new Piece($"Buildings/building_home_B_{c}"),
+                new Piece("Props/sack", 0.55f, -0.5f, 30f, 1.6f),
+                new Piece("Props/bucket_water", -0.55f, -0.5f, 0f, 1.6f));
+            // Open drop-off yard: stacked crates, sacks, timber and stone around a wheelbarrow; the team flag marks it.
+            SaveBuilding($"PF_BLD_GatheringCamp_{team}", atlas,
+                new Piece($"Buildings/building_lumbermill_{c}", 0f, 0.55f, 0f, 0.8f),
+                new Piece("Props/crate_A_big", -0.75f, -0.5f, 15f, 2.2f),
+                new Piece("Props/crate_open", -0.15f, -0.65f, -20f, 1.8f),
+                new Piece("Props/sack", 0.5f, -0.5f, 40f, 2.2f),
+                new Piece("Props/sack", 0.7f, -0.8f, 80f, 2f),
+                new Piece("Props/resource_lumber", 1.0f, -0.35f, 100f, 1.8f),
+                new Piece("Props/resource_stone", -1.05f, 0.2f, 20f, 1.8f),
+                new Piece("Props/wheelbarrow", 0.2f, -1.0f, 160f, 1.5f));
             SavePrefab(PropDir + $"PF_PROP_Flag_{team}", flagMat, false, new Piece($"Props/flag_{c}", 0f, 0f, 0f, 4f));
         }
 
