@@ -23,7 +23,7 @@
 | pydantic-ai-slim[openai,mcp] | 2.x | ✅ 2.53.0 (MCP client via fastmcp-slim 4.0.10) |
 | pydantic | v2 | ✅ 2.13.5 |
 | jsonschema | latest stable | ✅ 4.26.0 |
-| RAG library | ChromaDB | ✅ chromadb 1.5.9 |
+| RAG library | none (owner D-AI-4): `ai/rag/knowledge_base.py`, alias match + BM25, stdlib only | ✅ |
 
 ## LLM
 

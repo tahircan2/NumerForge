@@ -34,7 +34,6 @@ async def _round_trip():
         assert (await s.call_tool("search_game_knowledge", {"query": "x" * 201})).is_error
         assert (await s.call_tool("estimate_plan_cost", {"actions": [{"action_type": "NUKE"}]})).is_error
 
-        # A chromadb import inside the call used to stall ~40 s behind the stdin read on Windows.
         rag = await asyncio.wait_for(s.call_tool("search_game_knowledge", {"query": "What counters Cavalry?"}), 15)
         assert not rag.is_error and rag.structured_content["result"][0]["source_id"]
 

@@ -49,6 +49,11 @@ MODEL_NAME = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")
 REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "low")
 
 _MCP_SERVER_DIR = Path(__file__).parent.parent / "mcp-server"
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "rag"))
+import knowledge_base  # noqa: E402
+
+# Fixed and identical for every request, so it sits in the provider's cached prompt prefix.
+RULE_SUMMARY = knowledge_base.rule_summary()
 ACTION_PLAN_SCHEMA = json.loads((Path(__file__).parent / "schemas" / "action_plan.schema.json").read_text(encoding="utf-8"))
 _PLAN_VALIDATOR = jsonschema.validators.validator_for(ACTION_PLAN_SCHEMA)(ACTION_PLAN_SCHEMA)
 # What the model fills in: plan_id and snapshot_version are stamped by the gateway, never the model.
@@ -83,6 +88,8 @@ the host executes it.
 - An explicit request to act ("train", "build", "attack", "prepare", "make a plan", "what should I do") → "plan".
   Read the state you need first (`get_player_resources`, `get_army_status`, `get_visible_enemies`, `get_build_sites`,
   `estimate_plan_cost`). Propose the plan even if it looks unaffordable; the Unity validator decides.
+- The rule summary below the rules has the numbers (costs, counters, prerequisites); for descriptions and rule text
+  call `search_game_knowledge`.
 - Ambiguous request (missing what, how many or where) → "clarify" with one short question.
 - A follow-up ("yes, do it", "make it 4") refers to the previous turns of this conversation.
 
@@ -206,7 +213,7 @@ class AgentService:
                            env=dict(os.environ), cwd=str(_MCP_SERVER_DIR), keep_alive=True),
             process_tool_call=_call_with_session, tool_error_behavior="failed")
         self._agent = Agent(model or f"openai:{MODEL_NAME}", output_type=AiReply,
-                            instructions=[SYSTEM_PROMPT, _brief_instructions],
+                            instructions=[SYSTEM_PROMPT, RULE_SUMMARY, _brief_instructions],
                             deps_type=Deps, toolsets=[self._toolset], retries=2, defer_model_check=True,
                             model_settings={"openai_reasoning_effort": REASONING_EFFORT})
         self._agent.output_validator(_check_reply)
