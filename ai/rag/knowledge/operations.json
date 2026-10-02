@@ -11,9 +11,10 @@
     "target": "friendly",
     "paramMin": 1,
     "paramMax": 3,
-    "durationSeconds": 0,
+    "durationSeconds": 60,
     "revealSeconds": 0,
-    "description": "Value += N (max 10). Target: friendly military unit. N in {1, 2, 3}."
+    "description": "Value += N (max 10) for 60 seconds, then the gain is removed. Target: friendly military unit. N in {1, 2, 3}.",
+    "radius": 0
   },
   {
     "id": "operation_subtract_v1",
@@ -29,7 +30,8 @@
     "paramMax": 3,
     "durationSeconds": 0,
     "revealSeconds": 0,
-    "description": "Value -= N (min 0). Target: currently visible enemy unit. N in {1, 2, 3}."
+    "description": "Value -= N (min 0). Target: currently visible enemy unit. N in {1, 2, 3}.",
+    "radius": 0
   },
   {
     "id": "operation_measure_v1",
@@ -45,7 +47,8 @@
     "paramMax": 0,
     "durationSeconds": 0,
     "revealSeconds": 30,
-    "description": "Reveals the enemy unit's hidden Value for 30 seconds. Target: currently visible enemy unit. No parameter."
+    "description": "Reveals the enemy unit's hidden Value for 30 seconds. Target: currently visible enemy unit. No parameter.",
+    "radius": 0
   },
   {
     "id": "operation_multiply_v1",
@@ -61,7 +64,8 @@
     "paramMax": 3,
     "durationSeconds": 20,
     "revealSeconds": 0,
-    "description": "Value = min(10, Value x N) for 20 seconds, then the previous Value returns. Target: friendly military unit. N in {2, 3}."
+    "description": "Value = min(10, Value x N) for 20 seconds, then the previous Value returns. Target: friendly military unit. N in {2, 3}.",
+    "radius": 0
   },
   {
     "id": "operation_divide_v1",
@@ -77,7 +81,8 @@
     "paramMax": 3,
     "durationSeconds": 0,
     "revealSeconds": 0,
-    "description": "Value = floor(Value / N). Target: currently visible enemy unit. N in {2, 3}."
+    "description": "Value = floor(Value / N). Target: currently visible enemy unit. N in {2, 3}.",
+    "radius": 0
   },
   {
     "id": "operation_power_v1",
@@ -93,7 +98,8 @@
     "paramMax": 2,
     "durationSeconds": 20,
     "revealSeconds": 0,
-    "description": "Value = min(10, Value^2) for 20 seconds, then the previous Value returns. Target: friendly military unit. N = 2 (fixed)."
+    "description": "Value = min(10, Value^2) for 20 seconds, then the previous Value returns. Area effect: applies to every friendly military unit within 3 m of the target. N = 2 (fixed).",
+    "radius": 3
   },
   {
     "id": "operation_derivative_v1",
@@ -103,12 +109,13 @@
     "age": 3,
     "essenceCost": 60,
     "cooldown": 45,
-    "range": 3,
+    "range": 6,
     "target": "enemy",
     "paramMin": 0,
     "paramMax": 0,
     "durationSeconds": 0,
     "revealSeconds": 0,
-    "description": "Value = 0 (derivative-inspired reset). Target: currently visible enemy unit. No parameter."
+    "description": "Value = 0 (derivative-inspired reset). Area effect: applies to every visible enemy military unit within 3 m of the target. No parameter.",
+    "radius": 3
   }
 ]

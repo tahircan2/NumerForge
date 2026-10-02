@@ -47,6 +47,21 @@ public static class OperationService
         readyAt[(caster, def.name)] = Time.time + def.cooldown;
         caster.PlayCast();
 
+        ApplyTo(def, n, target);
+        if (def.radius > 0f)
+            foreach (var u in Object.FindObjectsByType<Unit>())
+                if (u != target && !u.IsDead && u.teamId == target.teamId && u.unitType != UnitType.Worker
+                    && (def.target == "friendly" || caster.CanSee(u))
+                    && Vector3.Distance(u.transform.position, target.transform.position) <= def.radius)
+                    ApplyTo(def, n, u);
+        VfxPool.Play("Op_" + char.ToUpperInvariant(def.name[0]) + def.name.Substring(1).ToLowerInvariant(), target.transform.position);
+
+        Debug.Log($"[Operation PASS] {def.name}({n}) by {caster.unitId} on {target.unitId} → Value {target.unitValue}.");
+        return true;
+    }
+
+    private static void ApplyTo(GameData.OperationDef def, int n, Unit target)
+    {
         int before = target.unitValue;
         switch (def.name)
         {
@@ -58,12 +73,38 @@ public static class OperationService
             case "DERIVATIVE": target.SetValue(0); break;
             case "MEASURE":    target.RevealValue(def.revealSeconds); break;
         }
-        VfxPool.Play("Op_" + char.ToUpperInvariant(def.name[0]) + def.name.Substring(1).ToLowerInvariant(), target.transform.position);
         int gain = target.unitValue - before;
         if (def.durationSeconds > 0f && gain > 0) target.StartCoroutine(RemoveGain(target, gain, def.durationSeconds));
+    }
 
-        Debug.Log($"[Operation PASS] {def.name}({n}) by {caster.unitId} on {target.unitId} → Value {target.unitValue}.");
+    private const float ApproachTimeout = 15f;
+
+    /// <summary>Casts now; when only out of range, the Adept walks to the target and casts on arrival (host/offline only).</summary>
+    public static bool TryCastOrApproach(Unit caster, string op, Unit target, int n, out string reason)
+    {
+        reason = Check(caster, op, target, n, out var def);
+        if (reason == null) return TryCast(caster, op, target, n, out reason);
+        if (!reason.StartsWith("out of range")) return false;
+        reason = CasterBlock(caster, def);
+        if (reason != null) return false;
+        caster.StartCoroutine(ApproachAndCast(caster, op, target, n, def.range));
         return true;
+    }
+
+    private static IEnumerator ApproachAndCast(Unit caster, string op, Unit target, int n, float range)
+    {
+        float deadline = Time.time + ApproachTimeout;
+        while (Time.time < deadline && caster != null && !caster.IsDead && target != null && !target.IsDead)
+        {
+            if (Vector3.Distance(caster.transform.position, target.transform.position) <= range)
+            {
+                caster.MoveTo(caster.transform.position);
+                TryCast(caster, op, target, n, out _);
+                yield break;
+            }
+            caster.MoveTo(target.transform.position);
+            yield return new WaitForSeconds(0.25f);
+        }
     }
 
     // Removes only the gain so Value changes made during the effect persist (rules.md).

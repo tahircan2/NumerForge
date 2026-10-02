@@ -238,7 +238,7 @@ public class AoEHUDManager : MonoBehaviour
                 && NetworkedActionRequest.Instance.RequestOperationAuthoritative(pendingCaster.teamId, op.name, target.unitId, n);
             if (!ok) reason = "no connection";
         }
-        else ok = OperationService.TryCast(pendingCaster, op.name, target, n, out reason);
+        else ok = OperationService.TryCastOrApproach(pendingCaster, op.name, target, n, out reason);
 
         EndTargeting(ok ? $"✨ {op.name} cast on {target.unitType}" : $"❌ {op.name}: {reason}");
     }
