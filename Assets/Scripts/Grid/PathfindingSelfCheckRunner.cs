@@ -253,6 +253,8 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
             int intoWall = D(cav, wall[1]);
             cav.chargeRun = 0f;
             combat &= charged > still && intoWall == D(cav, wall[1]) && D(cavRear, target) > still;
+            int Tc(float z, Unit d) => CombatSystem.ComputeArrowDamage(new Vector3(0f, 0f, z), 20, d);
+            combat &= Tc(-10f, wall[1]) < Tc(-10f, lone) && Tc(-30f, wall[1]) == Tc(-30f, lone);
             if (!combat) Debug.LogError($"[FormationCheck] combat: wall {wall[1].IsShieldWall}/{wall[0].IsShieldWall}, arrows wall {D(archerFront, wall[1])} vs lone {D(archerFront, lone)}, charge {still}->{charged}, flank {D(cavRear, target)}");
             foreach (var go in made) FogOfWarManager.UnregisterUnit(go.GetComponent<Unit>());
             ok &= combat;

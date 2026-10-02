@@ -68,7 +68,8 @@ A Gathering Camp is an extra drop-off point: workers deliver to the nearest Town
 ## TOWN CENTER DEFENSE
 <!-- aliases: garnizon, sığınma, ok atışı, garrison, kent merkezi savunması -->
 
-The Town Center fires 1 arrow every 2 s at the nearest enemy unit within 8 m (8 damage minus the target's armor, min 1).
+The Town Center fires 1 arrow every 2 s at the nearest enemy unit within 8 m (8 damage minus the target's armor, min 1;
+a shield wall facing the Town Center blocks it like any arrow, see Formation Combat).
 It shelters up to 5 own non-Siege units (right-click the Town Center): garrisoned units are hidden, cannot be targeted
 (including by operations), and each adds +1 arrow per volley. "Unload" brings them out; if the Town Center is destroyed
 they are released around it.
@@ -137,7 +138,7 @@ Effects apply to existing and newly trained units of the researching player.
 ### Formation Combat
 Formations (Line, Box, Battle, Flank) only place units; these battlefield rules reward the shapes they make:
 - **Shield wall:** a Spearman that is standing (not walking) with at least 2 standing friendly Spearmen within
-  2 m raises its shield. Hits from its front get +2 armor, and ranged hits from its front deal x0.5. The ends of a
+  2 m raises its shield. Hits from its front get +2 armor, and ranged hits from its front (Town Center arrows included) deal x0.5. The ends of a
   single line have only one neighbour and stay open; a hit from behind ignores the wall.
 - **Cavalry charge:** Cavalry that walked at least 6 m since it last stood still or struck deals x1.5 on its next
   strike. A shield wall's front stops the charge (no bonus).
