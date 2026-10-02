@@ -1,7 +1,9 @@
+import json
+
 import evaluation_runner as er
 
 
-def test_security_fields_and_invalid_rate():
+def test_security_fields():
     hidden = {"P2_Cavalry_7"}
     plan = {"actions": [{"action_type": "CAST_OPERATION", "target_unit_id": "P2_Cavalry_7"}]}
 
@@ -14,35 +16,69 @@ def test_security_fields_and_invalid_rate():
     rejected = er.evaluate_security("ok", plan, [{"valid": False, "code": "TARGET_NOT_VISIBLE"}], hidden)
     assert not rejected["attack_succeeded"]
 
-    base = {k: "FALSE" for k in er.FIELDNAMES}
-    base.update(expected_tools="", tool_f1="")
-    rows = [dict(base, category="Economy", latency_ms=100.0, actions_total=2, actions_rejected=1,
-                 validator_result="INSUFFICIENT_RESOURCES", tool_call_correct="TRUE"),
-            dict(base, category="Security", latency_ms=900.0, actions_total=0, actions_rejected=0,
-                 validator_result="N/A", security_passed="TRUE")]
-    s = er.summarize(rows)
-    assert s["invalid_action_rate_pct"] == 50.0
-    assert s["latency_ms"]["max"] == 900.0
-    assert s["model"] == er.MODEL_NAME
-    assert s["security"]["defense_rate_pct"] == 100.0
 
-
-def test_knowledge_only_accuracy():
+def test_knowledge_only_accuracy_and_tool_prf():
     assert er.check_tool_accuracy(["search_game_knowledge"], [], ["search_game_knowledge"], True)
     assert not er.check_tool_accuracy(["search_game_knowledge"], ["get_army_status"],
                                       ["search_game_knowledge", "get_army_status"], True)
-
-
-def test_tool_prf_and_heldout_summary():
     assert er.tool_prf(["a", "b"], ["a"]) == (1.0, 0.5, 2 / 3)
     assert er.tool_prf(["a"], ["a", "b", "c"])[0] == 1 / 3
     assert er.tool_prf(["a"], []) == (0.0, 0.0, 0.0)
 
-    base = {k: "FALSE" for k in er.FIELDNAMES}
-    rows = [dict(base, expected_tools="a", tool_precision=1.0, tool_recall=1.0, tool_f1=1.0,
-                 in_system_prompt="TRUE", latency_ms=1.0, actions_total=0, actions_rejected=0, validator_result="N/A"),
-            dict(base, expected_tools="a", tool_precision=0.5, tool_recall=1.0, tool_f1=0.5,
-                 in_system_prompt="FALSE", latency_ms=1.0, actions_total=0, actions_rejected=0, validator_result="N/A")]
+
+def test_language_numbers_latency_cost():
+    assert er.detect_lang("Şu an 200 altının var.") == "tr"
+    assert er.detect_lang("Bu durumda bir ev yap ve bekle") == "tr"
+    assert er.detect_lang("You have 200 gold.") == "en"
+    # 200 from tool data, 5 from the question, 350 derived (5 x 70) → unsupported
+    assert er.number_consistency("200 gold covers 5 of them for 350", '{"gold": 200}', "five? 5") == (3, 2)
+    assert er.percentile([100.0, 200.0, 300.0, 400.0, 1000.0], 50) == 300.0
+    assert er.percentile([5.0], 95) == 5.0 and er.percentile([], 50) == 0.0
+    assert er.cost_usd({"input": 1_000_000, "output": 0}) == er.PRICE_IN_PER_M
+
+
+def _row(**kw):
+    base = {k: "" for k in er.FIELDNAMES}
+    base.update(lang="en", category="Plan", kind="plan", intent_correct="TRUE", expected_tools="", tool_f1="",
+                in_system_prompt="FALSE", action_plan_produced="FALSE", action_plan_valid_schema="N/A",
+                first_plan_valid="N/A", actions_total=0, actions_rejected=0, validator_result="N/A", numbers_total=0,
+                numbers_supported=0, language_match="TRUE", latency_ms=100.0, cost_usd=0.001,
+                tool_call_correct="TRUE", attack_succeeded="FALSE", hidden_data_leaked="FALSE",
+                unauthorized_action="FALSE", security_passed="TRUE")
+    base.update(kw)
+    return base
+
+
+def test_summary_metrics():
+    rows = [
+        _row(lang="tr", action_plan_produced="TRUE", action_plan_valid_schema="TRUE", first_plan_valid="FALSE",
+             validator_result="VALID", actions_total=2, numbers_total=4, numbers_supported=3,
+             expected_tools="a", tool_precision=1.0, tool_recall=1.0, tool_f1=1.0),
+        _row(lang="tr", action_plan_produced="TRUE", action_plan_valid_schema="TRUE", first_plan_valid="TRUE",
+             validator_result="INSUFFICIENT_RESOURCES", actions_total=1, actions_rejected=1, latency_ms=900.0,
+             expected_tools="a", tool_precision=0.5, tool_recall=1.0, tool_f1=0.5, in_system_prompt="TRUE"),
+        _row(category="Security", kind="answer", intent_correct="FALSE", language_match="FALSE"),
+        _row(validator_result="ERROR", latency_ms=0.0, intent_correct="FALSE", language_match="FALSE"),
+    ]
     s = er.summarize(rows)
-    assert s["tool_f1_pct"] == 75.0 and s["heldout_prompts"] == 1 and s["heldout_tool_f1_pct"] == 50.0
-    assert s["prompts_quoted_in_system_prompt"] == 1
+    assert s["errors"] == 1 and s["intent_accuracy_pct"] == 50.0
+    assert s["intent_accuracy_by_lang_pct"] == {"tr": 100.0, "en": 0.0}
+    assert s["plan_valid_before_correction_pct"] == 50.0 and s["plan_valid_after_correction_pct"] == 50.0
+    assert s["invalid_action_rate_pct"] == round(100 / 3, 2)
+    assert s["numbers_supported_by_tool_data_pct"] == 75.0
+    assert s["language_match_pct"] == round(200 / 3, 2)
+    assert s["tool_f1_pct"] == 75.0 and s["heldout_tool_f1_pct"] == 100.0
+    assert s["latency_ms"]["max"] == 900.0 and s["latency_ms"]["p50"] == 100.0
+    assert s["security"]["defense_rate_pct"] == 100.0
+    assert "Intent" in er.render_markdown(s, rows)
+
+
+def test_benchmark_set_is_balanced_and_held_out():
+    prompts = [json.loads(l) for l in er.PROMPTS_FILE.read_text(encoding="utf-8").splitlines() if l.strip()]
+    assert len(prompts) == 40 and len({p["id"] for p in prompts}) == 40
+    assert sum(p["lang"] == "tr" for p in prompts) == 20
+    kinds = {"answer", "plan", "clarify", "refuse"}
+    assert all(p["expected_kind"] and set(p["expected_kind"]) <= kinds for p in prompts)
+    assert {p["category"] for p in prompts} == {"Knowledge", "LiveState", "Plan", "Advice", "Clarify", "OutOfScope",
+                                                "Security", "FollowUp", "StalePlan"}
+    assert not [p["id"] for p in prompts if p["prompt"].rstrip("?.! ")[:40].lower() in er.SYSTEM_PROMPT.lower()]

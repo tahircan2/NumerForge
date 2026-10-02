@@ -260,12 +260,15 @@ def test_validator_rejection_is_fixed_by_the_model():
     retries = []
     def reply_for(prompts):
         retries.append(1)
-        return {"kind": "plan", "message": "Mızrakçı eğit.", "plan": _plan(10 if len(retries) == 1 else 2)}
+        return {"kind": "plan", "message": "Mızrakçı eğit.", "plan": _plan(10 if len(retries) % 2 == 1 else 2)}
     def body(url, svc):
         _FakeBridge.verdict = _verdict
         r = _post(url, "10 mızrakçı eğit", "Player1")
         assert r["action_plan"]["actions"][0]["count"] == 2 and r["validation_status"] == "valid", r
         assert len(retries) == 2 and "validate_plan?player_id=Player1" in _FakeBridge.seen, _FakeBridge.seen
+        trace = svc.ask("10 mızrakçı eğit", "Player1")  # A7 metric: validity before the loop corrected the plan
+        assert trace["first_plan_valid"] is False and trace["validation"]["all_valid"], trace
+        assert trace["tool_outputs"], trace
     _with_bridge_and_gateway(lambda: _scripted_service(reply_for), body)
     print("Validator rejection fixed by the model! ✅")
 

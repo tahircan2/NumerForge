@@ -93,16 +93,20 @@ plays every difficulty pair on shared seeds with sides swapped (one Play Mode se
 cap) and appends to `evaluation/bot_arena/results.csv`; `…BotArenaRunner.Summary();` writes `evaluation/bot_arena/summary.md`
 (win rate per difficulty + regression check Easy < Normal < Hard); `…BotArenaRunner.Stop();` cancels the queue.
 
-## Evaluation (14 prompts)
+## Evaluation (40 prompts, TR + EN)
 
-With the Unity host in a match and `.env` set:
+With the Unity host in a match and the key set (`OPENAI_API_KEY` or `.env`):
 
 ```powershell
-python ai/agent/evaluation_runner.py
+uv run --project ai python ai/agent/evaluation_runner.py
 ```
 
-Writes `evaluation/results.csv` (raw rows, model per row), `evaluation/evaluation_report.json` and
-`evaluation/evaluation_summary.md`. Plans are validated by the real Unity `GameActionValidator`
-through the bridge `/validate_plan` endpoint (validation only, never executed).
+Runs `evaluation/prompts.jsonl` (20 Turkish + 20 English: knowledge, live state, plan, advice, clarify, out of scope,
+security, follow-up, stale plan) and writes `evaluation/results.csv` (one row per prompt), `evaluation/evaluation_report.json`
+and `evaluation/evaluation_summary.md`: intent accuracy, strict tool P/R/F1, plan validity before/after the validator
+loop, numbers grounded in tool data, reply language, P50/P95 latency, cost per question and the security fields. Plans
+are validated by the real Unity `GameActionValidator` through the bridge `/validate_plan` endpoint (validation only,
+never executed). Cost uses `EVAL_PRICE_IN_PER_M` / `EVAL_PRICE_OUT_PER_M` (USD per 1M tokens; defaults are the
+`gpt-5.4-mini` list prices) — set them when you change `OPENAI_MODEL`.
 
 Never commit `.env` files, `Library/` or `Builds/`.

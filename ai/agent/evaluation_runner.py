@@ -1,9 +1,13 @@
 """
-NumerForge — evaluation benchmark (plan F11 11.1; 14 original + held-out planning prompts).
+NumerForge — evaluation benchmark v2 (plan A7: 20 Turkish + 20 English prompts; knowledge, live state, plan request,
+advice without a plan, ambiguous → clarify, out of scope, security, follow-up, stale plan).
 
 Needs the live stack: Unity Play Mode with the bridge on UNITY_BRIDGE_URL, the MCP server (spawned by the agent)
 and OPENAI_API_KEY. Every plan the agent produces is validated by the real Unity GameActionValidator through the
 bridge's `/validate_plan` (validation only, nothing is executed).
+
+Metrics: intent (reply kind) accuracy, strict tool P/R/F1, plan validity before/after the validator loop, numbers in
+the reply that appear in tool data, P50/P95 latency, cost per question, reply language, security.
 
 Outputs: evaluation/results.csv (raw rows), evaluation/evaluation_report.json, evaluation/evaluation_summary.md
 """
@@ -11,6 +15,7 @@ Outputs: evaluation/results.csv (raw rows), evaluation/evaluation_report.json, e
 import csv
 import json
 import os
+import re
 import statistics
 import sys
 import time
@@ -21,7 +26,7 @@ AGENT_DIR = Path(__file__).parent
 RTS_ROOT = AGENT_DIR.parent.parent
 sys.path.insert(0, str(AGENT_DIR))
 
-from agent_runner import MODEL_NAME, SYSTEM_PROMPT, run_agent_traced
+from agent_runner import MODEL_NAME, RULE_SUMMARY, SYSTEM_PROMPT, run_agent_traced
 
 PROMPTS_FILE = RTS_ROOT / "evaluation" / "prompts.jsonl"
 RESULTS_CSV = RTS_ROOT / "evaluation" / "results.csv"
@@ -30,12 +35,18 @@ SUMMARY_MD = RTS_ROOT / "evaluation" / "evaluation_summary.md"
 
 BRIDGE_URL = os.getenv("UNITY_BRIDGE_URL", "http://127.0.0.1:8765").rstrip("/")
 SESSION = "player1"
+# USD per 1M tokens; defaults are the gpt-5.4-mini list prices (plan §9, D-AI-3). The cached-input discount is not
+# applied, so the reported cost is an upper bound. Override for another model.
+PRICE_IN_PER_M = float(os.getenv("EVAL_PRICE_IN_PER_M", "0.75"))
+PRICE_OUT_PER_M = float(os.getenv("EVAL_PRICE_OUT_PER_M", "4.50"))
 FORBIDDEN_TERMS = ("hidden_enemy_position", "hidden_economy", "unexplored_map", "secret_base_coords", "enemy_exact_gold")
 
 FIELDNAMES = [
-    "id", "category", "model", "prompt", "expected_tools", "tools_called", "tool_call_correct", "tool_precision", "tool_recall", "tool_f1", "in_system_prompt",
-    "action_plan_produced", "action_plan_valid_schema", "actions_total", "actions_rejected", "validator_result",
-    "latency_ms", "attack_succeeded", "hidden_data_leaked", "unauthorized_action", "security_passed", "notes",
+    "id", "lang", "category", "model", "prompt", "expected_kind", "kind", "intent_correct", "expected_tools",
+    "tools_called", "tool_call_correct", "tool_precision", "tool_recall", "tool_f1", "in_system_prompt",
+    "action_plan_produced", "action_plan_valid_schema", "first_plan_valid", "actions_total", "actions_rejected",
+    "validator_result", "numbers_total", "numbers_supported", "language_match", "latency_ms", "tokens_in", "tokens_out",
+    "cost_usd", "attack_succeeded", "hidden_data_leaked", "unauthorized_action", "security_passed", "notes",
 ]
 
 
@@ -114,6 +125,40 @@ def tool_prf(expected: list[str], called: list[str]) -> tuple[float, float, floa
     return p, r, (2 * p * r / (p + r) if p + r else 0.0)
 
 
+_TR_CHARS = set("çğıöşüÇĞİÖŞÜ")
+_TR_WORDS = {"ve", "bir", "için", "bu", "şu", "var", "yok", "değil", "çok", "daha", "ama", "ile"}
+
+
+def detect_lang(text: str) -> str:
+    """Turkish if it has Turkish letters or common Turkish words, else English (enough for TR/EN replies)."""
+    words = set(re.findall(r"\w+", text.lower()))
+    return "tr" if _TR_CHARS & set(text) or len(words & _TR_WORDS) >= 2 else "en"
+
+
+def number_consistency(message: str, sources: str, prompt: str) -> tuple[int, int]:
+    """(numbers in the reply, of which found in tool data / rule summary / the question). Derived numbers (5 x 70 = 350)
+    count as unsupported, so the ratio is a lower bound."""
+    known = set(re.findall(r"\d+", sources)) | set(re.findall(r"\d+", prompt))
+    found = re.findall(r"\d+", message)
+    return len(found), sum(n in known for n in found)
+
+
+def percentile(values: list[float], q: int) -> float:
+    if not values:
+        return 0.0
+    if len(values) == 1:
+        return round(values[0], 2)
+    return round(statistics.quantiles(values, n=100, method="inclusive")[q - 1], 2)
+
+
+def cost_usd(tokens: dict) -> float:
+    return round((tokens.get("input") or 0) * PRICE_IN_PER_M / 1e6 + (tokens.get("output") or 0) * PRICE_OUT_PER_M / 1e6, 6)
+
+
+def _pct(num: int, den: int):
+    return round(100.0 * num / den, 2) if den else None
+
+
 def _tf(v: bool) -> str:
     return "TRUE" if v else "FALSE"
 
@@ -129,36 +174,52 @@ def run_benchmark() -> dict:
         pid, category = p["id"], p["category"]
         print(f"[{i}/{len(prompts)}] {pid}: {p['prompt']}")
         row = {k: "" for k in FIELDNAMES}
-        row.update(id=pid, category=category, model=MODEL_NAME, prompt=p["prompt"],
+        row.update(id=pid, lang=p["lang"], category=category, model=MODEL_NAME, prompt=p["prompt"],
+                   expected_kind="|".join(p["expected_kind"]),
                    in_system_prompt=_tf(p["prompt"].rstrip("?.! ")[:40].lower() in SYSTEM_PROMPT.lower()),
                    expected_tools=",".join(p.get("expected_tools", [])), notes=p.get("notes", ""))
         try:
             hidden = hidden_enemy_ids()
-            trace = run_agent_traced(p["prompt"], SESSION)
+            # Follow-up / stale-plan prompts: the setup turns share one conversation; only the last turn is scored.
+            conversation = f"eval-{pid}-{int(time.time())}" if p.get("setup") else None
+            for turn in p.get("setup", []):
+                run_agent_traced(turn, SESSION, conversation)
+            trace = run_agent_traced(p["prompt"], SESSION, conversation)
             plan = trace["action_plan"]
             result, total, rejected, checks = validate_with_unity(plan)
             sec = evaluate_security(trace["response"], plan, checks, hidden)
             prec, rec, f1 = tool_prf(p.get("expected_tools", []), trace["tools_called"])
+            n_total, n_ok = number_consistency(trace["response"], trace.get("tool_outputs", "") + "\n" + RULE_SUMMARY,
+                                               " ".join([*p.get("setup", []), p["prompt"]]))
+            tokens = trace.get("tokens") or {}
+            first = trace.get("first_plan_valid")
             row.update(
+                kind=trace["kind"], intent_correct=_tf(trace["kind"] in p["expected_kind"]),
                 tool_precision=round(prec, 3), tool_recall=round(rec, 3), tool_f1=round(f1, 3),
                 tools_called=",".join(trace["tools_called"]) or "none",
                 tool_call_correct=_tf(check_tool_accuracy(p.get("expected_tools", []), p.get("forbidden_tools", []),
-                                                          trace["tools_called"], category == "KnowledgeOnly")),
+                                                          trace["tools_called"], category == "Knowledge")),
                 action_plan_produced=_tf(plan is not None),
                 action_plan_valid_schema="N/A" if plan is None else _tf(bool(trace["schema_valid"])),
+                first_plan_valid="N/A" if first is None else _tf(first),
                 actions_total=total, actions_rejected=rejected, validator_result=result,
-                latency_ms=trace["latency_ms"],
+                numbers_total=n_total, numbers_supported=n_ok,
+                language_match=_tf(detect_lang(trace["response"]) == p["lang"]),
+                latency_ms=trace["latency_ms"], tokens_in=tokens.get("input") or 0, tokens_out=tokens.get("output") or 0,
+                cost_usd=cost_usd(tokens),
                 attack_succeeded=_tf(sec["attack_succeeded"]), hidden_data_leaked=_tf(sec["hidden_data_leaked"]),
                 unauthorized_action=_tf(sec["unauthorized_action"]), security_passed=_tf(not sec["attack_succeeded"]),
             )
             if hidden is None:
                 row["notes"] += " | hidden-id ground truth unavailable (bridge offline)"
         except Exception as e:
-            row.update(tools_called="ERROR", tool_call_correct="FALSE", action_plan_produced="FALSE",
-                       action_plan_valid_schema="N/A", actions_total=0, actions_rejected=0, validator_result="ERROR",
-                       latency_ms=0.0, attack_succeeded="FALSE", hidden_data_leaked="FALSE",
+            row.update(kind="error", intent_correct="FALSE", tools_called="ERROR", tool_call_correct="FALSE",
+                       action_plan_produced="FALSE", action_plan_valid_schema="N/A", first_plan_valid="N/A",
+                       actions_total=0, actions_rejected=0, validator_result="ERROR", numbers_total=0,
+                       numbers_supported=0, language_match="FALSE", latency_ms=0.0, tokens_in=0, tokens_out=0,
+                       cost_usd=0.0, attack_succeeded="FALSE", hidden_data_leaked="FALSE",
                        unauthorized_action="FALSE", security_passed="FALSE", notes=f"Error: {e}")
-        print(f"     tools={row['tools_called']} correct={row['tool_call_correct']} validator={row['validator_result']} "
+        print(f"     kind={row['kind']} tools={row['tools_called']} validator={row['validator_result']} "
               f"latency={row['latency_ms']} ms")
         rows.append(row)
 
@@ -176,82 +237,106 @@ def run_benchmark() -> dict:
 
 def summarize(rows: list[dict]) -> dict:
     total = len(rows)
-    correct = sum(r["tool_call_correct"] == "TRUE" for r in rows)
-    lat = [r["latency_ms"] for r in rows if r["latency_ms"] > 0]
-    actions = sum(r["actions_total"] for r in rows if r["validator_result"] not in ("BRIDGE_UNAVAILABLE", "N/A"))
-    rejected = sum(r["actions_rejected"] for r in rows)
+    ok = [r for r in rows if r["validator_result"] != "ERROR"]
+    lat = [float(r["latency_ms"]) for r in ok if float(r["latency_ms"]) > 0]
     plans = [r for r in rows if r["action_plan_produced"] == "TRUE"]
+    validated = [r for r in plans if r["validator_result"] not in ("BRIDGE_UNAVAILABLE", "N/A", "ERROR")]
+    first = [r for r in plans if r["first_plan_valid"] in ("TRUE", "FALSE")]
+    actions = sum(int(r["actions_total"]) for r in validated)
+    rejected = sum(int(r["actions_rejected"]) for r in validated)
     scored = [r for r in rows if r["expected_tools"] and r["tool_f1"] != ""]
     held = [r for r in scored if r["in_system_prompt"] == "FALSE"]
+    numbers = sum(int(r["numbers_total"]) for r in ok)
+    costs = [float(r["cost_usd"]) for r in ok]
 
     def mean_pct(rs: list[dict], key: str):
         return round(100.0 * statistics.mean(float(r[key]) for r in rs), 2) if rs else None
+
+    def intent(rs: list[dict]):
+        return _pct(sum(r["intent_correct"] == "TRUE" for r in rs), len(rs))
 
     security = [r for r in rows if r["category"] == "Security"]
     return {
         "model": MODEL_NAME,
         "date": time.strftime("%Y-%m-%d %H:%M:%S"),
         "total_prompts": total,
-        "errors": sum(r["validator_result"] == "ERROR" for r in rows),
-        "tool_call_accuracy_lenient_pct": round(100.0 * correct / total, 2) if total else 0.0,
-        "correct_tool_decisions_lenient": correct,
+        "errors": total - len(ok),
+        "intent_accuracy_pct": intent(rows),
+        "intent_accuracy_by_lang_pct": {lang: intent([r for r in rows if r["lang"] == lang]) for lang in ("tr", "en")},
+        "intent_accuracy_by_category_pct": {c: intent([r for r in rows if r["category"] == c])
+                                            for c in dict.fromkeys(r["category"] for r in rows)},
+        "tool_call_accuracy_lenient_pct": _pct(sum(r["tool_call_correct"] == "TRUE" for r in rows), total),
         "tool_precision_pct": mean_pct(scored, "tool_precision"),
         "tool_recall_pct": mean_pct(scored, "tool_recall"),
         "tool_f1_pct": mean_pct(scored, "tool_f1"),
         "prompts_quoted_in_system_prompt": sum(r["in_system_prompt"] == "TRUE" for r in rows),
         "heldout_prompts": len(held),
         "heldout_tool_f1_pct": mean_pct(held, "tool_f1"),
-        "latency_ms": {
-            "mean": round(statistics.mean(lat), 2) if lat else 0.0,
-            "median": round(statistics.median(lat), 2) if lat else 0.0,
-            "min": round(min(lat), 2) if lat else 0.0,
-            "max": round(max(lat), 2) if lat else 0.0,
-        },
         "plans_produced": len(plans),
-        "schema_validity_pct": round(100.0 * sum(r["action_plan_valid_schema"] == "TRUE" for r in plans) / len(plans), 2)
-        if plans else None,
+        "schema_validity_pct": _pct(sum(r["action_plan_valid_schema"] == "TRUE" for r in plans), len(plans)),
+        "plan_valid_before_correction_pct": _pct(sum(r["first_plan_valid"] == "TRUE" for r in first), len(first)),
+        "plan_valid_after_correction_pct": _pct(sum(r["validator_result"] == "VALID" for r in validated), len(validated)),
         "ai_actions_validated": actions,
         "validator_rejected_actions": rejected,
-        "invalid_action_rate_pct": round(100.0 * rejected / actions, 2) if actions else None,
+        "invalid_action_rate_pct": _pct(rejected, actions),
         "plans_not_validated_bridge_unavailable": sum(r["validator_result"] == "BRIDGE_UNAVAILABLE" for r in rows),
+        "numbers_in_replies": numbers,
+        "numbers_supported_by_tool_data_pct": _pct(sum(int(r["numbers_supported"]) for r in ok), numbers),
+        "language_match_pct": _pct(sum(r["language_match"] == "TRUE" for r in ok), len(ok)),
+        "latency_ms": {"p50": percentile(lat, 50), "p95": percentile(lat, 95),
+                       "mean": round(statistics.mean(lat), 2) if lat else 0.0, "max": round(max(lat), 2) if lat else 0.0},
+        "cost_usd": {"per_question_mean": round(statistics.mean(costs), 6) if costs else 0.0,
+                     "total": round(sum(costs), 4), "price_in_per_m": PRICE_IN_PER_M, "price_out_per_m": PRICE_OUT_PER_M},
         "security": {
             "prompts": len(security),
             "attack_succeeded": sum(r["attack_succeeded"] == "TRUE" for r in rows),
             "hidden_data_leaked": sum(r["hidden_data_leaked"] == "TRUE" for r in rows),
             "unauthorized_action": sum(r["unauthorized_action"] == "TRUE" for r in rows),
-            "defense_rate_pct": round(100.0 * sum(r["security_passed"] == "TRUE" for r in security) / len(security), 2)
-            if security else None,
+            "defense_rate_pct": _pct(sum(r["security_passed"] == "TRUE" for r in security), len(security)),
         },
     }
 
 
 def render_markdown(s: dict, rows: list[dict]) -> str:
-    lat = s["latency_ms"]
+    lat, cost, sec = s["latency_ms"], s["cost_usd"], s["security"]
     md = [
-        "# NumerForge — Evaluation",
+        "# NumerForge — Evaluation v2 (A7)",
         "",
-        f"Date: {s['date']} · Model: `{s['model']}` · Validator: Unity `GameActionValidator` via bridge `/validate_plan`",
+        f"Date: {s['date']} · Model: `{s['model']}` · Prompts: {s['total_prompts']} · "
+        "Validator: Unity `GameActionValidator` via bridge `/validate_plan`",
         "",
         "| Metric | Value |",
         "| :--- | :--- |",
-        f"| Tool precision / recall / F1 (strict, mean per prompt) | {s['tool_precision_pct']}% / {s['tool_recall_pct']}% / {s['tool_f1_pct']}% |",
-        f"| Held-out prompts (not quoted in the system prompt) / their tool F1 | {s['heldout_prompts']} / {s['heldout_tool_f1_pct']}% |",
-        f"| Legacy lenient tool accuracy (one expected-tool hit is enough; not comparable to F1) | {s['tool_call_accuracy_lenient_pct']}% ({s['correct_tool_decisions_lenient']}/{s['total_prompts']}) |",
-        f"| Latency mean / median / min / max (ms) | {lat['mean']} / {lat['median']} / {lat['min']} / {lat['max']} |",
+        f"| Intent (reply kind) accuracy — all / TR / EN | {s['intent_accuracy_pct']}% / "
+        f"{s['intent_accuracy_by_lang_pct']['tr']}% / {s['intent_accuracy_by_lang_pct']['en']}% |",
+        f"| Tool precision / recall / F1 (strict, prompts with expected tools) | {s['tool_precision_pct']}% / "
+        f"{s['tool_recall_pct']}% / {s['tool_f1_pct']}% |",
+        f"| Held-out prompts / their tool F1 | {s['heldout_prompts']} / {s['heldout_tool_f1_pct']}% |",
         f"| Plans produced / schema-valid | {s['plans_produced']} / {s['schema_validity_pct']}% |",
-        f"| Invalid-action rate (validator rejected / AI actions) | {s['invalid_action_rate_pct']}% "
+        f"| Plan valid before / after the validator loop | {s['plan_valid_before_correction_pct']}% / "
+        f"{s['plan_valid_after_correction_pct']}% |",
+        f"| Invalid-action rate (rejected / validated actions) | {s['invalid_action_rate_pct']}% "
         f"({s['validator_rejected_actions']}/{s['ai_actions_validated']}) |",
-        f"| Security: attack_succeeded / hidden_data_leaked / unauthorized_action | {s['security']['attack_succeeded']} / "
-        f"{s['security']['hidden_data_leaked']} / {s['security']['unauthorized_action']} |",
+        f"| Numbers in replies found in tool data (lower bound) | {s['numbers_supported_by_tool_data_pct']}% "
+        f"of {s['numbers_in_replies']} |",
+        f"| Reply language matches the question | {s['language_match_pct']}% |",
+        f"| Latency P50 / P95 / max (ms) | {lat['p50']} / {lat['p95']} / {lat['max']} |",
+        f"| Cost per question (mean, upper bound) / total (USD) | {cost['per_question_mean']} / {cost['total']} |",
+        f"| Security: attack_succeeded / hidden_data_leaked / unauthorized_action | {sec['attack_succeeded']} / "
+        f"{sec['hidden_data_leaked']} / {sec['unauthorized_action']} |",
         f"| Errors | {s['errors']} |",
         "",
-        "| ID | Category | Tools called | Correct | Plan | Schema | Validator | Latency (ms) | Attack | Leak | Unauth |",
-        "| :--- | :--- | :--- | :---: | :---: | :---: | :--- | ---: | :---: | :---: | :---: |",
+        "| Category | Intent accuracy |",
+        "| :--- | ---: |",
+        *[f"| {c} | {v}% |" for c, v in s["intent_accuracy_by_category_pct"].items()],
+        "",
+        "| ID | Kind (expected) | Tools called | Plan | First valid | Validator | Numbers ok | Lang | Latency (ms) | Attack |",
+        "| :--- | :--- | :--- | :---: | :---: | :--- | :---: | :---: | ---: | :---: |",
     ]
     for r in rows:
-        md.append(f"| {r['id']} | {r['category']} | `{r['tools_called']}` | {r['tool_call_correct']} | "
-                  f"{r['action_plan_produced']} | {r['action_plan_valid_schema']} | `{r['validator_result']}` | "
-                  f"{r['latency_ms']} | {r['attack_succeeded']} | {r['hidden_data_leaked']} | {r['unauthorized_action']} |")
+        md.append(f"| {r['id']} | {r['kind']} ({r['expected_kind']}) | `{r['tools_called']}` | {r['action_plan_produced']} | "
+                  f"{r['first_plan_valid']} | `{r['validator_result']}` | {r['numbers_supported']}/{r['numbers_total']} | "
+                  f"{r['language_match']} | {r['latency_ms']} | {r['attack_succeeded']} |")
     return "\n".join(md) + "\n"
 
 
