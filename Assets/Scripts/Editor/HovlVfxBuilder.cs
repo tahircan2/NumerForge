@@ -31,9 +31,38 @@ public static class HovlVfxBuilder
         Make("Unit_Spawn", "Environment/Teleport", null, 2.5f, 4.3f);
         Make("Age_Up", "Hits and explosions/Holy hit", null, 8f, 5.4f);
         Make("Tech_Done", "Hits and explosions/Star hit", null, 4f, 5.4f);
+        BuildNf04();
         SelectionMaterial();
         AssetDatabase.SaveAssets();
-        Debug.Log("[HovlVfxBuilder] R9-02 prefabs built in " + Out);
+        Debug.Log("[HovlVfxBuilder] R9-02 + NF-04 prefabs built in " + Out);
+    }
+
+    // NF-04: persistent selection effects (looping, released by VfxPool when stopped) and the Hovl one-shots for hits,
+    // sparks, dust, pings and gathering. `scale` is applied directly (Hovl authored sizes: circle 3 m, healing circle 8 m).
+    private static void BuildNf04()
+    {
+        var azure = new Color(0.25f, 0.65f, 1f);
+        var crimson = new Color(1f, 0.2f, 0.2f);
+        Make("Select_Friendly", azure, 1f, 1f, true, "Magic circles/Magic circle");
+        Make("Select_Enemy", crimson, 1f, 1f, true, "Magic circles/Magic circle");
+        Make("Select_Resource", Gold, 1f, 1f, true, "Magic circles/Healing circle");
+        Make("Select_Pop", null, 1f, 1f, false, "Sparks/Sparks explode white");
+        Make("Building_Complete", null, 1.6f, 1f, false, "Hits and explosions/Holy hit", "Sparks/Sparks explode yellow");
+        Make("Hit_Flash", null, 0.6f, 1f, false, "Hits and explosions/Stones hit");
+        Make("Block_Spark", null, 0.6f, 1f, false, "Sparks/Sparks explode white");
+        Make("Hammer_Spark", null, 0.5f, 1f, false, "Sparks/Sparks explode yellow");
+        Make("Death_Dust", null, 1f, 1f, false, "Smoke effects/Dust puff");
+        Make("Construction_Dust", null, 1f, 1f, false, "Smoke effects/Dust ground");
+        Make("Gather_Gold", null, 0.5f, 1f, false, "Sparks/Sparks explode yellow");
+        Make("Gather_Food", null, 0.5f, 1f, false, "Sparks/Sparks explode green");
+        Make("Deposit_Gold", null, 0.8f, 1f, false, "Sparks/Sparks flashing yellow");
+        Make("Deposit_Food", null, 0.8f, 1f, false, "Sparks/Sparks flashing green");
+        Make("Arrow_Impact", null, 0.5f, 1f, false, "Hits and explosions/Stones hit");
+        Make("Bolt_Impact", null, 1f, 1f, false, "Hits and explosions/Electro hit");
+        Make("Ping_Move", Green, 0.5f, 1f, false, "Magic circles/Magic circle");
+        Make("Ping_Attack", Red, 0.5f, 1f, false, "Magic circles/Magic circle");
+        Make("Ping_Gather", Gold, 0.5f, 1f, false, "Magic circles/Magic circle");
+        Make("Ping_Obelisk", Cyan, 0.7f, 1f, false, "Magic circles/Magic circle 2");
     }
 
     // Ground selection circle (SelectionVisualizer tints a copy per team colour).
@@ -48,10 +77,18 @@ public static class HovlVfxBuilder
         EditorUtility.SetDirty(m);
     }
 
-    private static void Make(string name, string src, Color? tint, float width, float sourceWidth)
+    private static void Make(string name, string src, Color? tint, float width, float sourceWidth) =>
+        Make(name, tint, width, sourceWidth, false, src);
+
+    private static void Make(string name, Color? tint, float width, float sourceWidth, bool persistent, params string[] srcs)
     {
-        var inner = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Hovl + src + ".prefab"));
-        PrefabUtility.UnpackPrefabInstance(inner, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        var inner = new GameObject("Hovl");
+        foreach (var src in srcs)
+        {
+            var part = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Hovl + src + ".prefab"));
+            PrefabUtility.UnpackPrefabInstance(part, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            part.transform.SetParent(inner.transform, false);
+        }
         inner.transform.localScale = Vector3.one * (width / sourceWidth);
 
         // Pooled one-shots: no real Lights (one per pooled instance would pile up), no looping.
@@ -61,8 +98,8 @@ public static class HovlVfxBuilder
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var m = ps.main;
             m.playOnAwake = false;
-            m.duration = Mathf.Min(m.duration, MaxEmitSeconds);
-            m.loop = false; m.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            if (!persistent) { m.duration = Mathf.Min(m.duration, MaxEmitSeconds); m.loop = false; }
+            m.scalingMode = ParticleSystemScalingMode.Hierarchy;
             var lights = ps.lights; lights.enabled = false;
             if (tint.HasValue && m.startColor.mode == ParticleSystemGradientMode.Color)
             {
@@ -81,6 +118,7 @@ public static class HovlVfxBuilder
         root.GetComponent<ParticleSystemRenderer>().enabled = false;
         inner.transform.SetParent(root.transform, false);
 
+        if (persistent) root.AddComponent<SelectionTween>();
         root.name = "PF_VFX_" + name;
         Directory.CreateDirectory(Out);
         PrefabUtility.SaveAsPrefabAsset(root, Out + root.name + ".prefab");
