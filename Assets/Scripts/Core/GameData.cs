@@ -92,6 +92,7 @@ public static class GameData
         public int paramMax;
         public float durationSeconds;
         public float revealSeconds;
+        public float radius;
     }
 
     [Serializable]
@@ -110,6 +111,7 @@ public static class GameData
         public float valueBase;
         public float valueStep;
         public int minDamage;
+        public float combatRevealSeconds;
         public float siegeVsBuildingMultiplier;
         public float siegeVsUnitMultiplier;
         public float leashRadius;

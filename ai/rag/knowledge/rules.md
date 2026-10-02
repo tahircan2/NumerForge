@@ -138,7 +138,7 @@ Three tile states:
 
 Value visibility: Enemy Value is hidden by default. Revealed by:
 1. MEASURE operation (NumericAdept)
-2. Direct combat (combat reveal)
+2. Direct combat (combat reveal, lasts 20 s)
 
 ---
 
@@ -146,19 +146,21 @@ Value visibility: Enemy Value is hidden by default. Revealed by:
 
 | Operation | Effect | Target | Age | Essence | Cooldown | Range |
 |-----------|--------|--------|-----|---------|----------|-------|
-| ADD N | Value += N | Friendly | I | 10 | 8s | 4 |
+| ADD N | Value += N for 60s | Friendly | I | 10 | 8s | 4 |
 | SUBTRACT N | Value -= N (min 0) | Visible enemy | I | 15 | 10s | 5 |
 | MEASURE | Reveal enemy Value for 30s | Visible enemy | I | 5 | 6s | 6 |
 | MULTIPLY N | Value = min(10, Value × N) for 20s | Friendly | II | 25 | 20s | 4 |
 | DIVIDE N | Value = floor(Value / N) | Visible enemy | II | 25 | 20s | 5 |
-| POWER | Value = min(10, Value²) for 20s | Friendly | III | 40 | 30s | 4 |
-| DERIVATIVE | Value = 0 (derivative-inspired reset) | Visible enemy | III | 60 | 45s | 3 |
+| POWER | Value = min(10, Value²) for 20s, area (3 m) | Friendly | III | 40 | 30s | 4 |
+| DERIVATIVE | Value = 0, area (3 m) | Visible enemy | III | 60 | 45s | 6 |
 
-Operations are cast by a Numeric Adept. Cooldown is per caster. MULTIPLY and POWER are
-temporary: after 20 seconds the Value they added is removed again (min 0). Value changes
+Operations are cast by a Numeric Adept. Cooldown is per caster. ADD (60 s), MULTIPLY and POWER (20 s)
+are temporary: after that the Value they added is removed again (min 0).
+POWER and DERIVATIVE hit every eligible military unit within 3 m of the target. A player-cast operation
+out of range makes the Adept walk to the target and cast on arrival. Value changes
 made by other operations in the meantime persist; each boost expires on its own timer.
 MEASURE reveals the target's Value for 30 seconds, then it is hidden again; re-casting
-MEASURE extends the reveal. A combat reveal is permanent.
+MEASURE extends the reveal. A combat reveal lasts 20 seconds.
 
 Parameter limits:
 - ADD/SUBTRACT: N ∈ {1, 2, 3}

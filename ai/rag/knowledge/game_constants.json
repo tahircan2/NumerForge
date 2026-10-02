@@ -27,6 +27,7 @@
     "valueBase": 0.5,
     "valueStep": 0.25,
     "minDamage": 1,
+    "combatRevealSeconds": 20,
     "siegeVsBuildingMultiplier": 3.0,
     "siegeVsUnitMultiplier": 0.5,
     "leashRadius": 10.0
