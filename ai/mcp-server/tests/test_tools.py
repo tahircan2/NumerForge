@@ -234,6 +234,14 @@ def test_search_game_knowledge_valid():
         assert "text" in results[0]
 
 
+def test_search_game_knowledge_returns_whole_records():
+    """Y3: a record longer than 500 chars (Siege, 631) comes back whole, prerequisites included."""
+    import json
+    from tools.rag_tool import _naive_keyword_search
+    hit = next(r for r in _naive_keyword_search("Siege", 100) if r["source_id"] == "unit_siege_v1")
+    assert len(hit["text"]) > 500 and json.loads(hit["text"])["name"] == "Siege"
+
+
 def test_search_game_knowledge_empty_query():
     """Section 48: INVALID — empty query."""
     results = search_game_knowledge(query="", top_k=3)

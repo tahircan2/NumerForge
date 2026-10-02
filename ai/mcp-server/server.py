@@ -91,6 +91,7 @@ class VisibleEnemy(BaseModel):
     unit_type: str
     zone: str
     position: list[float]
+    tile: Optional[Tile]
     health: float
     max_health: float
     value: Optional[float]
@@ -135,7 +136,9 @@ class PlanCost(BaseModel):
     total_cost: dict[str, int]
     essence_cost: int
     pop_impact: int
-    affordable: bool
+    affordable: Optional[bool]
+    live_data: bool
+    live_data_error: Optional[str] = None
     shortages: list[Shortage]
     errors: list[str]
 
@@ -191,7 +194,7 @@ def tool_get_army_status(ctx: Context) -> ArmyStatus:
 @mcp.tool(name="get_visible_enemies")
 def tool_get_visible_enemies(ctx: Context) -> list[VisibleEnemy]:
     """Get currently visible enemy units (fog-filtered by VisibilityService). Hidden enemies are never returned.
-    value is set only if revealed via MEASURE or combat."""
+    tile is the enemy's grid tile (usable as MOVE_GROUP target_tile); value is set only if revealed via MEASURE or combat."""
     return [VisibleEnemy(**e) for e in _checked(get_visible_enemies(session_id=_session(ctx)))]
 
 
@@ -211,6 +214,7 @@ def tool_get_weather_forecast(ctx: Context) -> WeatherForecast:
 def tool_estimate_plan_cost(actions: Annotated[list[PlanAction], Field(min_length=1, max_length=20)],
                             ctx: Context) -> PlanCost:
     """Estimate total resource cost and population impact of a proposed action list from the balance data.
+    affordable is null when live resources are unavailable (live_data false): affordability is then unknown.
     Does NOT execute anything."""
     plain = [a.model_dump(exclude_none=True) for a in actions]
     return PlanCost(**_checked(estimate_plan_cost(session_id=_session(ctx), actions=plain)))
