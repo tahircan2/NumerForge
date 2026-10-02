@@ -116,14 +116,12 @@ public class EscMenuUI : MonoBehaviour
         canvasObj.AddComponent<GraphicRaycaster>();
 
         // Full-screen overlay also swallows world clicks for code that checks IsPointerOverGameObject.
-        var dim = UiTheme.Rect(canvasObj, "EscMenuPanel", Vector2.zero, Vector2.one);
-        panel = dim.gameObject;
+        panel = UiTheme.ModalBackdrop(canvasObj, "EscMenuPanel", 0.55f);
         panel.AddComponent<PanelTween>();
-        panel.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.6f);
 
         var box = UiTheme.Panel(panel, "Box", new Vector2(0.38f, 0.22f), new Vector2(0.62f, 0.78f)).gameObject;
         UiTheme.Text(box, "Title", new Vector2(0f, 0.86f), Vector2.one, new Vector2(20f, 0f), new Vector2(-20f, -14f), 30f,
-            UiTheme.GoldText, "Duraklatıldı", TextAlignmentOptions.Center, true);
+            UiTheme.GoldText, "DURAKLATILDI", TextAlignmentOptions.Center, true);
         var col = UiTheme.Rect(box, "Buttons", Vector2.zero, new Vector2(1f, 0.86f), new Vector2(28f, 24f), new Vector2(-28f, 0f));
         var layout = col.gameObject.AddComponent<VerticalLayoutGroup>();
         layout.spacing = 12;

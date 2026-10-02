@@ -308,13 +308,25 @@ License: CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
 Where used in project: AudioService in-match music; credit required (Credits.txt)
 ```
 
-### Kenney UI Pack + Fantasy UI Borders (V10)
+### NumerForge UI art (NF_*, UI overhaul)
 
 ```text
-Asset: UI_Button, UI_Bar, UI_Input (UI Pack Grey/Extra @2x); UI_Panel, UI_Frame, UI_Card, UI_CardFrame (Fantasy UI Borders panel/border 006, 001 @2x)
-Source: https://kenney.nl/assets/ui-pack, https://kenney.nl/assets/fantasy-ui-borders
-License: CC0 1.0
-Where used in project: UiTheme panels, buttons, input fields and bars (HUD, AI Commander)
+Asset: NumerForge UI art (NF_* sprites and UiOrnament shader)
+Creator: NumerForge team
+Files: NF_Panel, NF_Frame, NF_Card, NF_CardFrame, NF_Button, NF_ButtonFrame, NF_Input, NF_Bar, NF_BarFill, NF_MenuItem, NF_Pill,
+       NF_Divider, NF_TitlePlate, NF_Glow, NF_Vignette, NF_GradH, NF_GradV, NF_Ray, NF_Tile_Rune, NF_Tile_Lattice, NF_RuneRing
+Source: original, generated procedurally by docs/assets/build_ui_art.py (no third-party art); UiOrnament shader is original
+License: project-owned
+Where used in project: UiTheme (panels, frames, buttons, bars, menu, HUD, modals)
+Replaces: the V10 Kenney UI Pack / Fantasy UI Borders sprites (deleted)
+```
+
+### Menu backdrop render (NF_BgMenu)
+
+```text
+Asset: Menu backdrop (NF_BgMenu.jpg), a 4K render of the game's own map from the game camera
+License: derived from the project's licensed packs listed in this file (KayKit, Quaternius, Polytope Studio, AmbientCG)
+Where used in project: main menu, create/join, lobby backdrop
 ```
 
 ### Cinzel, Noto Sans (V10)

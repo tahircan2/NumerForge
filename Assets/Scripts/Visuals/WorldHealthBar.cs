@@ -127,8 +127,8 @@ public class WorldHealthBar : MonoBehaviour
         badgeRT.anchoredPosition = new Vector2(0, 11);
         badgeRT.sizeDelta = new Vector2(58, 16);
 
-        valueBadgeBg = UiTheme.Sliced(valueBadgeObj, "UI_Card", new Color(0.11f, 0.085f, 0.06f, 0.95f), false);
-        UiTheme.Sliced(UiTheme.Rect(valueBadgeObj, "Frame", Vector2.zero, Vector2.one).gameObject, "UI_CardFrame", UiTheme.Gold, false);
+        valueBadgeBg = UiTheme.Sliced(valueBadgeObj, "NF_Card", new Color(0.035f, 0.05f, 0.082f, 0.94f), false);
+        UiTheme.Sliced(UiTheme.Rect(valueBadgeObj, "Frame", Vector2.zero, Vector2.one).gameObject, "NF_CardFrame", UiTheme.Gold, false);
 
         valueText = UiTheme.Text(valueBadgeObj, "ValueText", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, 12f,
             new Color(1f, 0.88f, 0.25f), "[V: 2]", TMPro.TextAlignmentOptions.Center);

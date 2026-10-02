@@ -5,22 +5,26 @@ using UnityEngine.Events;
 using UnityEngine.UI;
 
 /// <summary>
-/// V10 UI theme for the code-built uGUI screens: Kenney fantasy frames and UI Pack buttons (white, tinted here) in dark
-/// wood + gold, Cinzel headings, Noto Sans body. Sprites and fonts load from Resources/UI (UiArtBuilder, ArtImportRules).
+/// NumerForge UI theme for the code-built uGUI screens: "arcane obsidian" glass plates with antique-gold frames, a drifting
+/// rune pattern and a screen-wide light sweep (NF_* sprites from docs/assets/build_ui_art.py, UiOrnament shader), Cinzel
+/// headings, Noto Sans body. Sprites, materials and fonts load from Resources/UI.
 /// </summary>
 public static class UiTheme
 {
-    public static readonly Color Wood = new Color(0.11f, 0.085f, 0.06f, 0.95f);
-    public static readonly Color WoodDark = new Color(0.06f, 0.05f, 0.04f, 0.94f);
-    public static readonly Color Gold = new Color(0.96f, 0.74f, 0.18f, 1f);
-    public static readonly Color GoldText = new Color(1f, 0.84f, 0.32f);
-    public static readonly Color GoldGlow = new Color(1f, 0.93f, 0.45f);
-    public static readonly Color Ivory = new Color(0.96f, 0.92f, 0.82f);
-    public static readonly Color Muted = new Color(0.72f, 0.68f, 0.60f);
-    public static readonly Color ButtonWood = new Color(0.47f, 0.36f, 0.22f);
-    public static readonly Color Approve = new Color(0.17f, 0.44f, 0.20f);
-    public static readonly Color Reject = new Color(0.68f, 0.21f, 0.18f);
-    public static readonly Color Arcane = new Color(0.20f, 0.38f, 0.62f);
+    // Names kept from the wood theme so every call site follows the new palette.
+    public static readonly Color Wood = new Color(0.070f, 0.092f, 0.140f, 0.96f);       // panel glass
+    public static readonly Color WoodDark = new Color(0.035f, 0.050f, 0.082f, 0.90f);   // inset cards
+    public static readonly Color Gold = new Color(0.90f, 0.72f, 0.34f, 1f);
+    public static readonly Color GoldText = new Color(1f, 0.86f, 0.48f);
+    public static readonly Color GoldGlow = new Color(1f, 0.95f, 0.66f);
+    public static readonly Color Ivory = new Color(0.95f, 0.93f, 0.88f);
+    public static readonly Color Muted = new Color(0.60f, 0.66f, 0.76f);
+    public static readonly Color ButtonWood = new Color(0.27f, 0.31f, 0.43f);           // iron plate (secondary)
+    public static readonly Color ButtonBronze = new Color(0.62f, 0.44f, 0.19f);         // forged bronze (primary)
+    public static readonly Color Approve = new Color(0.16f, 0.55f, 0.32f);
+    public static readonly Color Reject = new Color(0.74f, 0.22f, 0.22f);
+    public static readonly Color Arcane = new Color(0.20f, 0.46f, 0.86f);
+    public static readonly Color ArcaneGlow = new Color(0.45f, 0.72f, 1f);
 
     // Type scale at the 1920x1080 reference; SizeSmall is the floor for any screen-space text.
     public const float SizeSmall = 16f, SizeBody = 18f, SizeHud = 20f, SizeTitle = 28f;
@@ -30,8 +34,8 @@ public static class UiTheme
     public static void ConfigureScaler(CanvasScaler scaler)
     {
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-        scaler.matchWidthOrHeight = 0.5f;
+        // Expand: the 1920x1080 reference always fits; ultrawide gets extra width, 16:10 and 4:3 extra height.
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         scalers.Add(scaler);
         RefreshScalers();
     }
@@ -81,6 +85,27 @@ public static class UiTheme
         return rt;
     }
 
+    private static readonly System.Collections.Generic.Dictionary<string, Material> materials = new System.Collections.Generic.Dictionary<string, Material>();
+
+    /// <summary>UiOrnament material from Resources/UI (UiMaterialBuilder); null falls back to the default UI shader.</summary>
+    public static Material Mat(string name)
+    {
+        if (materials.TryGetValue(name, out var m) && m != null) return m;
+        m = Resources.Load<Material>("UI/" + name);
+        materials[name] = m;
+        return m;
+    }
+
+    /// <summary>Pixel layout: anchor + pivot + position/size in canvas units (1920x1080 reference).</summary>
+    public static RectTransform At(RectTransform rt, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size)
+    {
+        rt.anchorMin = rt.anchorMax = anchor;
+        rt.pivot = pivot;
+        rt.sizeDelta = size;
+        rt.anchoredPosition = position;
+        return rt;
+    }
+
     public static Image Sliced(GameObject go, string sprite, Color color, bool raycast)
     {
         var img = go.AddComponent<Image>();
@@ -92,14 +117,78 @@ public static class UiTheme
         return img;
     }
 
-    /// <summary>Tinted fill under a gold ornament frame; <paramref name="card"/> uses the plainer frame for small plates.</summary>
+    /// <summary>
+    /// Glass plate under an ornament frame. Big panels carry the drifting rune pattern; <paramref name="card"/> is the plain
+    /// small plate (chips, inset cards).
+    /// </summary>
     public static Image Panel(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, Color? fill = null,
-        bool card = false, bool raycast = true)
+        bool card = false, bool raycast = true, string pattern = "M_NF_Panel")
+    {
+        UiMotion.Ensure();
+        var rt = Rect(parent, name, anchorMin, anchorMax);
+        var img = Sliced(rt.gameObject, card ? "NF_Card" : "NF_Panel", fill ?? Wood, raycast);
+        if (!card) img.material = Mat(pattern);
+        var frame = Sliced(Rect(rt.gameObject, "Frame", Vector2.zero, Vector2.one).gameObject, card ? "NF_CardFrame" : "NF_Frame", Gold, false);
+        frame.material = Mat("M_NF_Frame");
+        return img;
+    }
+
+    /// <summary>
+    /// Full-screen dim for modals (ESC, victory): flat dim, soft vignette and a slowly turning rune seal behind the box.
+    /// Returns the root; the caller adds the box as the next child.
+    /// </summary>
+    public static GameObject ModalBackdrop(GameObject parent, string name, float dim = 0.6f)
+    {
+        var root = Rect(parent, name, Vector2.zero, Vector2.one).gameObject;
+        var flat = root.AddComponent<Image>();
+        flat.color = new Color(0.01f, 0.02f, 0.05f, dim);
+        Shade(root, "Vignette", Vector2.zero, Vector2.one, "NF_Vignette", new Color(0f, 0.01f, 0.03f, 0.8f));
+        var seal = Light(root, "Seal", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Color(0.45f, 0.72f, 1f, 0.14f), "NF_RuneRing");
+        seal.rectTransform.sizeDelta = new Vector2(1000f, 1000f);
+        seal.gameObject.AddComponent<UiSpin>().degreesPerSecond = 3f;
+        return root;
+    }
+
+    /// <summary>Hairline divider with a centre diamond.</summary>
+    public static Image Divider(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin = default,
+        Vector2 offsetMax = default)
+    {
+        var rt = Rect(parent, name, anchorMin, anchorMax, offsetMin, offsetMax);
+        var img = Sliced(rt.gameObject, "NF_Divider", new Color(Gold.r, Gold.g, Gold.b, 0.85f), false);
+        img.pixelsPerUnitMultiplier = SpriteScale;
+        return img;
+    }
+
+    /// <summary>Additive soft light (embers, halos, rays); <paramref name="sprite"/> is NF_Glow, NF_Ray or NF_RuneRing.</summary>
+    public static Image Light(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, Color color, string sprite = "NF_Glow")
     {
         var rt = Rect(parent, name, anchorMin, anchorMax);
-        var img = Sliced(rt.gameObject, card ? "UI_Card" : "UI_Panel", fill ?? Wood, raycast);
-        Sliced(Rect(rt.gameObject, "Frame", Vector2.zero, Vector2.one).gameObject, card ? "UI_CardFrame" : "UI_Frame", Gold, false);
+        var img = rt.gameObject.AddComponent<Image>();
+        img.sprite = Resources.Load<Sprite>("UI/" + sprite);
+        img.material = Mat("M_NF_Glow");
+        img.color = color;
+        img.raycastTarget = false;
         return img;
+    }
+
+    /// <summary>Flat tinted gradient/vignette image from an NF_* sprite (NF_GradH, NF_GradV, NF_Vignette).</summary>
+    public static Image Shade(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, string sprite, Color color,
+        bool flipX = false, bool flipY = false)
+    {
+        var rt = Rect(parent, name, anchorMin, anchorMax);
+        var img = rt.gameObject.AddComponent<Image>();
+        img.sprite = Resources.Load<Sprite>("UI/" + sprite);
+        img.color = color;
+        img.raycastTarget = false;
+        rt.localScale = new Vector3(flipX ? -1f : 1f, flipY ? -1f : 1f, 1f);
+        return img;
+    }
+
+    /// <summary>Letter-spaced text (menu labels, headings): TMP character spacing in 1/100 em.</summary>
+    public static TextMeshProUGUI Spaced(TextMeshProUGUI t, float spacing)
+    {
+        t.characterSpacing = spacing;
+        return t;
     }
 
     public static TextMeshProUGUI Text(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin,
@@ -125,21 +214,52 @@ public static class UiTheme
     public static Button Button(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, string label, Color tint,
         UnityAction onClick = null, float size = SizeSmall)
     {
+        UiMotion.Ensure();
         var rt = Rect(parent, name, anchorMin, anchorMax);
-        var b = rt.gameObject.AddComponent<Button>();
-        b.targetGraphic = Sliced(rt.gameObject, "UI_Button", tint, true);
+        var b = rt.gameObject.AddComponent<NfButton>();
+        b.targetGraphic = Sliced(rt.gameObject, "NF_Button", tint, true);
         var cb = b.colors;
         cb.normalColor = Color.white;
-        cb.highlightedColor = new Color(1.45f, 1.3f, 0.7f); // warm glow over the wood tint
-        cb.pressedColor = new Color(0.7f, 0.7f, 0.7f);
+        cb.highlightedColor = new Color(1.3f, 1.25f, 1.15f);
+        cb.pressedColor = new Color(0.72f, 0.72f, 0.78f);
         cb.selectedColor = Color.white;
-        cb.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.8f);
+        cb.disabledColor = new Color(0.45f, 0.45f, 0.5f, 0.75f);
+        cb.fadeDuration = 0.08f;
         b.colors = cb;
         if (onClick != null) b.onClick.AddListener(onClick);
-        rt.gameObject.AddComponent<GoldHover>();
-        // Bottom inset clears the button's baked depth edge.
-        Text(rt.gameObject, "Label", Vector2.zero, Vector2.one, new Vector2(6f, 5f), new Vector2(-6f, -2f), size, Ivory, label,
+        var frame = Sliced(Rect(rt.gameObject, "Frame", Vector2.zero, Vector2.one).gameObject, "NF_ButtonFrame", Gold, false);
+        frame.material = Mat("M_NF_Frame");
+        var text = Text(rt.gameObject, "Label", Vector2.zero, Vector2.one, new Vector2(6f, 3f), new Vector2(-6f, -3f), size, Ivory, label,
             TextAlignmentOptions.Center);
+        b.Bind(frame, text);
+        return b;
+    }
+
+    /// <summary>
+    /// Main-menu entry (glass strip + gold spine + chevron). <paramref name="primary"/> lights the label gold at rest.
+    /// </summary>
+    public static Button MenuItem(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, string label,
+        UnityAction onClick, bool primary = false, float size = 26f, Color? labelColor = null)
+    {
+        UiMotion.Ensure();
+        var rt = Rect(parent, name, anchorMin, anchorMax);
+        var b = rt.gameObject.AddComponent<NfMenuItem>();
+        b.transition = Selectable.Transition.None;
+        var stripNormal = new Color(0.07f, 0.10f, 0.16f, primary ? 0.78f : 0.55f);
+        var stripLit = new Color(0.16f, 0.22f, 0.36f, 0.92f);
+        var strip = Sliced(rt.gameObject, "NF_MenuItem", stripNormal, true);
+        b.targetGraphic = strip;
+        var spine = Rect(rt.gameObject, "Spine", new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 6f), new Vector2(4f, -6f))
+            .gameObject.AddComponent<Image>();
+        spine.raycastTarget = false;
+        var chevron = Text(rt.gameObject, "Chevron", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-60f, 0f), Vector2.zero,
+            34f, GoldGlow, "›", TextAlignmentOptions.MidlineRight);
+        ((RectTransform)chevron.transform).anchoredPosition = new Vector2(-30f, 0f);
+        var text = Text(rt.gameObject, "Label", Vector2.zero, Vector2.one, new Vector2(34f, 0f), new Vector2(-70f, 0f), size,
+            labelColor ?? (primary ? GoldText : Ivory), label, TextAlignmentOptions.MidlineLeft);
+        Spaced(text, 6f);
+        if (onClick != null) b.onClick.AddListener(onClick);
+        b.Bind(strip, spine, chevron, text, stripNormal, stripLit);
         return b;
     }
 
@@ -148,15 +268,15 @@ public static class UiTheme
     {
         var rt = Rect(parent, name, anchorMin, anchorMax);
         rt.gameObject.SetActive(false);
-        Sliced(rt.gameObject, "UI_Input", new Color(0.92f, 0.87f, 0.76f), true);
+        Sliced(rt.gameObject, "NF_Input", new Color(0.07f, 0.095f, 0.145f, 0.96f), true);
         var area = Rect(rt.gameObject, "Text Area", Vector2.zero, Vector2.one, new Vector2(10f, 4f), new Vector2(-10f, -4f));
         area.gameObject.AddComponent<RectMask2D>();
         var ph = Text(area.gameObject, "Placeholder", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, size,
-            new Color(0.38f, 0.32f, 0.25f, 0.85f), placeholder);
+            new Color(0.52f, 0.58f, 0.68f, 0.8f), placeholder);
         ph.enableAutoSizing = false;
         ph.fontStyle = FontStyles.Italic;
         var txt = Text(area.gameObject, "Text", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, size,
-            new Color(0.16f, 0.11f, 0.07f), "");
+            Ivory, "");
         txt.enableAutoSizing = false;
         txt.textPreprocessor = null; // the input field owns caret indices; typed text must reach it unchanged
         var f = rt.gameObject.AddComponent<TMP_InputField>();
@@ -173,10 +293,10 @@ public static class UiTheme
     public static Slider Bar(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, Color fill, out Image fillImage)
     {
         var rt = Rect(parent, name, anchorMin, anchorMax);
-        Sliced(rt.gameObject, "UI_Bar", WoodDark, false);
+        Sliced(rt.gameObject, "NF_Bar", new Color(0.03f, 0.04f, 0.07f, 0.92f), false);
         var area = Rect(rt.gameObject, "FillArea", Vector2.zero, Vector2.one, new Vector2(2f, 2f), new Vector2(-2f, -2f));
         var f = Rect(area.gameObject, "Fill", Vector2.zero, Vector2.one);
-        fillImage = Sliced(f.gameObject, "UI_Bar", fill, false);
+        fillImage = Sliced(f.gameObject, "NF_BarFill", fill, false);
         var s = rt.gameObject.AddComponent<Slider>();
         s.transition = Selectable.Transition.None;
         s.interactable = false;
@@ -190,7 +310,14 @@ public static class UiTheme
         public static readonly GlyphFilter Instance = new GlyphFilter();
         private readonly StringBuilder sb = new StringBuilder();
 
-        private static bool Drawable(char c) => c < 0x80 || (!char.IsSurrogate(c) && Body != null && Body.HasCharacter(c));
+        private static bool Drawable(char c)
+        {
+            if (c < 0x80) return true;
+            // technical/symbol/dingbat blocks, variation selectors and the joiner are emoji parts: never drawn
+            if ((c >= 0x2300 && c <= 0x23FF) || (c >= 0x2600 && c <= 0x27BF) || (c >= 0x2B00 && c <= 0x2BFF) || (c >= 0xFE00 && c <= 0xFE0F) || c == 0x200D)
+                return false;
+            return !char.IsSurrogate(c) && Body != null && Body.HasCharacter(c);
+        }
 
         public string PreprocessText(string text)
         {
@@ -210,35 +337,5 @@ public static class UiTheme
             }
             return sb.ToString();
         }
-    }
-}
-
-/// <summary>Button label turns glowing gold and the button swells a touch while the pointer is over it.</summary>
-public class GoldHover : MonoBehaviour, UnityEngine.EventSystems.IPointerEnterHandler, UnityEngine.EventSystems.IPointerExitHandler
-{
-    private TMP_Text label;
-    private Color rest;
-    private Button button;
-
-    private void Awake() { button = GetComponent<Button>(); }
-
-    public void OnPointerEnter(UnityEngine.EventSystems.PointerEventData e)
-    {
-        if (button != null && !button.interactable) return;
-        if (label == null) { label = GetComponentInChildren<TMP_Text>(); if (label != null) rest = label.color; }
-        if (label != null) label.color = UiTheme.GoldGlow;
-        transform.localScale = Vector3.one * 1.04f;
-    }
-
-    public void OnPointerExit(UnityEngine.EventSystems.PointerEventData e)
-    {
-        if (label != null) label.color = rest;
-        transform.localScale = Vector3.one;
-    }
-
-    private void OnDisable()
-    {
-        if (label != null) label.color = rest;
-        transform.localScale = Vector3.one;
     }
 }

@@ -23,7 +23,7 @@ public static class SettingsPanel
     /// <summary>Builds the panel under <paramref name="parent"/>, inactive; the caller toggles it.</summary>
     public static GameObject Build(GameObject parent)
     {
-        var box = UiTheme.Panel(parent, "SettingsPanel", new Vector2(0.27f, 0.05f), new Vector2(0.73f, 0.95f), new Color(0.06f, 0.05f, 0.04f, 1f));
+        var box = UiTheme.Panel(parent, "SettingsPanel", new Vector2(0.27f, 0.05f), new Vector2(0.73f, 0.95f), UiTheme.Wood);
         var root = box.gameObject;
         root.AddComponent<PanelTween>();
         var refresher = root.AddComponent<Refresher>();
@@ -113,12 +113,12 @@ public static class SettingsPanel
         var value = UiTheme.Text(row, "Value", new Vector2(0.86f, 0f), Vector2.one, Vector2.zero, Vector2.zero, UiTheme.SizeBody,
             UiTheme.GoldText, "", TextAlignmentOptions.Right);
 
-        var s = UiTheme.Bar(row, "Slider", new Vector2(0.43f, 0.3f), new Vector2(0.84f, 0.7f), UiTheme.Approve, out _);
+        var s = UiTheme.Bar(row, "Slider", new Vector2(0.43f, 0.3f), new Vector2(0.84f, 0.7f), UiTheme.Arcane, out _);
         s.GetComponent<Image>().raycastTarget = true;
         var area = UiTheme.Rect(s.gameObject, "HandleArea", Vector2.zero, Vector2.one, new Vector2(7f, 0f), new Vector2(-7f, 0f));
         var handle = UiTheme.Rect(area.gameObject, "Handle", new Vector2(0f, -0.2f), new Vector2(0f, 1.2f));
         handle.sizeDelta = new Vector2(14f, 0f);
-        var hImg = UiTheme.Sliced(handle.gameObject, "UI_Button", UiTheme.Gold, true);
+        var hImg = UiTheme.Sliced(handle.gameObject, "NF_Button", UiTheme.Gold, true);
         s.handleRect = handle;
         s.targetGraphic = hImg;
         s.minValue = min;

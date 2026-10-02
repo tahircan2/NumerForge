@@ -71,7 +71,7 @@ public class AoEHUDManager : MonoBehaviour
         {
             UnitType type = produced.Value;
             var d = GameData.GetUnit(type);
-            CreateGridButton($"Train {type}\n({GameData.FormatCost(d.cost)}, {d.populationCost}P)", "⚔️", () =>
+            CreateGridButton($"Train {Nice(type)}\n({GameData.FormatCost(d.cost)}, {d.populationCost}P)", "⚔️", () =>
             {
                 if (IsNetworkClient)
                 {
@@ -457,14 +457,14 @@ public class AoEHUDManager : MonoBehaviour
             int idle = 0;
             foreach (var u in FogOfWarManager.RegisteredUnits) if (IsIdleWorker(u, LocalTeam)) idle++;
             popText.text = idle > 0
-                ? $"{eco.currentPopulation}/{eco.maxPopulation}\nIdle: {idle} [F3]"
+                ? $"{eco.currentPopulation}/{eco.maxPopulation}  <size=72%><color=#9FB4D6>Idle {idle} [F3]</color></size>"
                 : $"{eco.currentPopulation}/{eco.maxPopulation}";
         }
         if (ageText != null)
         {
             ageText.text = $"Age {eco.currentAge}";
             foreach (var t in GameData.Technologies)
-                if (t.IsAge && t.age == eco.currentAge) ageText.text = t.name;
+                if (t.IsAge && t.age == eco.currentAge) ageText.text = t.name.Replace(" — ", "\n");
         }
         if (ageIcon != null) ageIcon.sprite = UiTheme.Icon("Age_" + eco.currentAge);
         if (weatherIcon != null)
@@ -942,7 +942,7 @@ public class AoEHUDManager : MonoBehaviour
                 if (d.isStartingBuilding) continue;
                 var type = bt;
                 string lockTag = PlayerEconomy.Instance.GetEconomy(worker.teamId).currentAge < d.minAge ? $" [Age {d.minAge}]" : "";
-                CreateGridButton($"Build {type}{lockTag}\n({GameData.FormatCost(d.cost)})", "🏗️", () =>
+                CreateGridButton($"Build {Nice(type)}\n{(lockTag != "" ? lockTag.Trim() + " " : "")}({GameData.FormatCost(d.cost)})", "🏗️", () =>
                 {
                     if (BuildingPlacementManager.Instance != null) BuildingPlacementManager.Instance.StartPlacement(type, worker);
                 }, () => BuildingPlacementManager.CanStartBuilding(type, worker.teamId, out string why) ? null : why, "Bld_" + type);
@@ -1240,6 +1240,9 @@ public class AoEHUDManager : MonoBehaviour
         commandButtons.Add(btnObj);
         return btn;
     }
+
+    /// <summary>"SiegeWorkshop" -> "Siege Workshop" so long names wrap instead of truncating.</summary>
+    private static string Nice(object e) => System.Text.RegularExpressions.Regex.Replace(e.ToString(), "(?<=[a-z])(?=[A-Z])", " ");
 
     private float statusHoldUntil;
 
