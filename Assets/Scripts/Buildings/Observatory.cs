@@ -18,7 +18,7 @@ public class Observatory : Building
     protected override void Update()
     {
         base.Update();
-        if (IsDestroyed) return;
+        if (IsDestroyed || IsUnderConstruction || !CombatSystem.IsAuthority) return;
 
         nextEssenceTick -= Time.deltaTime;
         if (nextEssenceTick <= 0f)

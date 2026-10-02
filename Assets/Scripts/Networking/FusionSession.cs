@@ -396,7 +396,7 @@ public class FusionCommands : SimulationBehaviour
         lastRequestId[info.Source] = req.request_id;
         bool ok = NetworkedActionRequest.Instance != null && NetworkedActionRequest.Instance.ExecuteOnHost(req, team);
         Debug.Log($"[FusionCommands] {id} from {info.Source} = {team} unit '{req.unit_id}': {(ok ? "PASS" : "REJECT")}");
-        Rpc_Result(runner, info.Source, id, ok, ok ? "" : "rejected by host");
+        Rpc_Result(runner, info.Source, id, ok, ok ? "" : NetworkedActionRequest.HostRejectReason ?? "rejected by host");
     }
 
     // The host's answer to one command or plan, sent only to the peer that asked.

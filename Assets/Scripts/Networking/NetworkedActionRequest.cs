@@ -418,6 +418,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostResearchValidation(string requestingPlayerId, string techName)
     {
+        if (!PlayerEconomy.Instance.CanResearch(techName, requestingPlayerId, out string reason)) { HostRejectReason = reason; return false; }
         return PlayerEconomy.Instance.Research(techName, requestingPlayerId);
     }
 
@@ -427,7 +428,9 @@ public class NetworkedActionRequest : MonoBehaviour
         if (target == null) return false;
 
         Unit caster = OperationService.NearestAdept(requestingPlayerId, target.transform.position, operation);
-        return OperationService.TryCast(caster, operation, target, opParam, out _);
+        bool ok = OperationService.TryCast(caster, operation, target, opParam, out string reason);
+        if (!ok) HostRejectReason = reason;
+        return ok;
     }
 
     // ── Helper Finders ───────────────────────────────────────────────────
@@ -476,8 +479,12 @@ public class NetworkedActionRequest : MonoBehaviour
     }
 
     // Host side of a remote command; `team` comes from the connection (FusionCommands), never from the payload.
+    /// <summary>Why the last host-side command was refused; sent back to the asking client.</summary>
+    public static string HostRejectReason;
+
     public bool ExecuteOnHost(ActionRequestPayload req, string team)
     {
+        HostRejectReason = null;
         Vector3 target = new Vector3(req.target_x, req.target_y, req.target_z);
         switch (req.action_type)
         {
