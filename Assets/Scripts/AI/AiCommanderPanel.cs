@@ -9,7 +9,7 @@ using TMPro;
 /// Section 64–65: Player approves or rejects AI-proposed ActionPlan.
 ///
 /// Flow:
-///   AI Gateway → ActionPlan JSON → Schema Validation → THIS PANEL
+///   AiRequestRouter (host AI service) → ActionPlan JSON → Schema Validation → THIS PANEL
 ///   → Player APPROVE/REJECT → Current-State Validation → Photon Execute
 ///
 /// UI Cost Display Rule (Section 64.3):
@@ -59,8 +59,6 @@ public class AiCommanderPanel : MonoBehaviour
     [SerializeField] private Button askButton;
     [SerializeField] private TMP_Text queryStatusText;
     [SerializeField] private Button retryButton;
-    public string gatewayUrl = "http://127.0.0.1:8766/query";
-    public const int MaxQueryChars = 500; // gateway MAX_QUERY_CHARS rejects longer queries
 
     // ── Runtime state ─────────────────────────────────────────────────────
     private ActionPlanData _pendingPlan;  // Section 64.1: single pending plan
@@ -185,7 +183,7 @@ public class AiCommanderPanel : MonoBehaviour
         }
         if (queryInputField != null)
         {
-            queryInputField.characterLimit = MaxQueryChars;
+            queryInputField.characterLimit = AiRequestRouter.MaxQueryChars;
             queryInputField.onEndEdit.RemoveAllListeners();
             queryInputField.onEndEdit.AddListener(val => {
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
@@ -232,49 +230,23 @@ public class AiCommanderPanel : MonoBehaviour
         if (panelRoot != null)
             panelRoot.SetActive(true);
 
-        string jsonPayload = $"{{\"query\":\"{EscapeJson(query)}\",\"session_id\":\"{_currentPlayerId}\",\"conversation_id\":\"{_conversationId}\"}}";
-        byte[] bodyRaw = System.Text.Encoding.UTF8.GetBytes(jsonPayload);
-
-        using (UnityEngine.Networking.UnityWebRequest req = new UnityEngine.Networking.UnityWebRequest(gatewayUrl, "POST"))
+        // The router asks the host's AI service: directly on the host, over Fusion on a client (A4).
+        AiRequestRouter.Reply reply = null;
+        bool accepted = false;
+        float sentAt = Time.realtimeSinceStartup;
+        AiRequestRouter.Ask(query, _conversationId, r => reply = r, () => accepted = true);
+        while (reply == null)
         {
-            req.uploadHandler = new UnityEngine.Networking.UploadHandlerRaw(bodyRaw);
-            req.downloadHandler = new UnityEngine.Networking.DownloadHandlerBuffer();
-            req.SetRequestHeader("Content-Type", "application/json");
-            req.timeout = 60; // situation brief + up to 8 LLM steps + validator retries
+            SetState(accepted ? $"Düşünüyor… {Time.realtimeSinceStartup - sentAt:0} sn" : "Hosta gönderildi…");
+            yield return null;
+        }
 
-            float sentAt = Time.realtimeSinceStartup;
-            var op = req.SendWebRequest();
-            while (!op.isDone)
-            {
-                SetState($"Düşünüyor… {Time.realtimeSinceStartup - sentAt:0} sn");
-                yield return null;
-            }
-
-            string error;
-            switch (req.result)
-            {
-                case UnityEngine.Networking.UnityWebRequest.Result.Success:
-                    error = ProcessGatewayResponse(req.downloadHandler.text, questionId) ? null : "The AI reply could not be read.";
-                    break;
-                case UnityEngine.Networking.UnityWebRequest.Result.ProtocolError:
-                    string message = GatewayErrorMessage(req.downloadHandler.text);
-                    error = $"AI server error ({req.responseCode}): {(string.IsNullOrEmpty(message) ? req.error : message)}";
-                    break;
-                case UnityEngine.Networking.UnityWebRequest.Result.ConnectionError:
-                    error = Time.realtimeSinceStartup - sentAt >= req.timeout - 1f
-                        ? $"The AI did not answer within {req.timeout} s."
-                        : $"AI server unreachable ({req.error}). Is the agent server running?";
-                    break;
-                default:
-                    error = $"The AI reply could not be read ({req.error}).";
-                    break;
-            }
-
-            if (error != null)
-            {
-                ShowError(error);
-                if (_badge != null) _badge.Refresh();
-            }
+        string error = !string.IsNullOrEmpty(reply.error) ? reply.error
+            : ProcessGatewayResponse(reply.body, questionId) ? null : "The AI reply could not be read.";
+        if (error != null)
+        {
+            ShowError(error);
+            if (_badge != null) _badge.Refresh();
         }
     }
 
@@ -404,13 +376,6 @@ public class AiCommanderPanel : MonoBehaviour
     private static string StripCodeBlocks(string text) =>
         string.IsNullOrEmpty(text) ? text : System.Text.RegularExpressions.Regex.Replace(text, "```[\\s\\S]*?(```|$)", "").Trim();
 
-    private static string GatewayErrorMessage(string body)
-    {
-        if (string.IsNullOrEmpty(body)) return null;
-        try { return JsonUtility.FromJson<AgentGatewayResponse>(body)?.error; }
-        catch (Exception) { return null; }
-    }
-
     private void ShowError(string reason)
     {
         Debug.LogWarning($"[AiCommanderPanel] AI query failed: {reason}");
@@ -439,12 +404,6 @@ public class AiCommanderPanel : MonoBehaviour
         if (actionsContainer == null) return;
         foreach (Transform child in actionsContainer)
             Destroy(child.gameObject);
-    }
-
-    private string EscapeJson(string s)
-    {
-        if (string.IsNullOrEmpty(s)) return "";
-        return s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r");
     }
 
     // ── Public API ────────────────────────────────────────────────────────

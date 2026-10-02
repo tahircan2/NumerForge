@@ -45,7 +45,8 @@ python ai/rag/knowledge_base.py --manifest
 2. **AI gateway** — `python ai/agent/agent_server.py` (port 8766). The HUD's AI panel posts here.
 3. **MCP server** — nothing to start: the agent gateway starts `ai/mcp-server/server.py` over stdio on the first question and keeps that one session open.
    For a standalone inspection run: `python ai/mcp-server/server.py`.
-4. **Client** — the standalone build with `-client` (see below).
+4. **Client** — the standalone build with `-client` (see below). The client needs no Python, key or gateway: its
+   AI panel asks the host's AI service over Photon.
 
 CLI agent check: `python ai/agent/agent_runner.py "What counters Cavalry?"`.
 
