@@ -329,3 +329,41 @@ if __name__ == "__main__":
     test_schema_gate()
     test_stamp_plan_metadata()
     print("ALL AGENT SERVER TESTS PASSED! 🎉")
+
+
+def test_selftest_endpoint():
+    """A5: /selftest answers 503 without a key, 502 with the error code on a provider failure, 200 when the call works."""
+    import agent_server
+    server = http.server.HTTPServer(("127.0.0.1", TEST_PORT + 2), AgentGatewayHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{TEST_PORT + 2}/selftest"
+    saved_key, saved_test = os.environ.pop("OPENAI_API_KEY", None), agent_server.selftest
+    try:
+        assert _post_error(url, {}) == (503, "no_api_key")
+        os.environ["OPENAI_API_KEY"] = "test"
+        agent_server.selftest = lambda: {"ok": False, "error_code": "invalid_key", "model": "m"}
+        assert _post_error(url, {}) == (502, "invalid_key")
+        agent_server.selftest = lambda: {"ok": True, "model": "m", "latency_ms": 12.0}
+        with urllib.request.urlopen(urllib.request.Request(url, data=b"{}", method="POST"), timeout=5) as resp:
+            assert resp.status == 200 and json.loads(resp.read().decode("utf-8"))["ok"] is True
+    finally:
+        agent_server.selftest = saved_test
+        os.environ.pop("OPENAI_API_KEY", None)
+        if saved_key is not None:
+            os.environ["OPENAI_API_KEY"] = saved_key
+        server.shutdown()
+
+
+def test_service_exits_with_its_game():
+    """A5: a gateway started by the game (NUMERFORGE_PARENT_PID) exits once that process is gone."""
+    import subprocess
+    parent = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(2)"])
+    env = dict(os.environ, NUMERFORGE_PARENT_PID=str(parent.pid), AGENT_SERVER_PORT=str(TEST_PORT + 3))
+    gateway = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(__file__), "agent_server.py")], env=env,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        parent.wait()
+        assert gateway.wait(timeout=30) == 0
+    finally:
+        if gateway.poll() is None:
+            gateway.kill()

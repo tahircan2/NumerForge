@@ -37,6 +37,13 @@ public class AiStatusBadge : MonoBehaviour
             if (model == null && label != null && label.text != ViaHostText) Show(ViaHostText, UiTheme.Muted);
             return;
         }
+        // The service host (A5) already polls /health; while it is not ready its line says why (starting, crashed, no key).
+        var host = AiServiceHost.Instance;
+        if (host != null && !host.IsReady)
+        {
+            Show(host.StatusText, host.Current == AiServiceHost.State.Starting ? UiTheme.Muted : Down);
+            return;
+        }
         if (polling || healthUrl == null || Time.unscaledTime < nextPoll) return;
         if (AiCommanderPanel.Instance != null && AiCommanderPanel.Instance.IsOpen) return;
         Refresh();

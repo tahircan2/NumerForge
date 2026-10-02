@@ -42,7 +42,11 @@ python ai/rag/knowledge_base.py --manifest
 
 1. **Unity host** — Editor Play Mode (or the build with `-host`). The host starts
    `UnityLiveStateBridge` on `http://127.0.0.1:8765` (read-only AI state + plan validation).
-2. **AI gateway** — `python ai/agent/agent_server.py` (port 8766). The HUD's AI panel posts here.
+2. **AI gateway** — nothing to start (A5): the host game starts `ai/agent/agent_server.py` (port 8766) with the venv
+   Python (`ai/mcp-server/.venv`, repo-root `.venv`, `NUMERFORGE_PYTHON`, else `python` on PATH), restarts it after a
+   crash and stops it on quit; output goes to `ai_service.log` in the game's persistent data folder. A gateway you start
+   yourself (`python ai/agent/agent_server.py`) is used as is ("harici servis"). Key and model: **Ayarlar → Yapay Zekâ**
+   (key stored in the user profile, passed as `OPENAI_API_KEY`; `.env` only fills unset variables) → "Kaydet ve test et".
 3. **MCP server** — nothing to start: the agent gateway starts `ai/mcp-server/server.py` over stdio on the first question and keeps that one session open.
    For a standalone inspection run: `python ai/mcp-server/server.py`.
 4. **Client** — the standalone build with `-client` (see below). The client needs no Python, key or gateway: its

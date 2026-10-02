@@ -141,6 +141,7 @@ public class LobbyNetworkUI : MonoBehaviour
         {
             nextLobbyRefresh = Time.unscaledTime + 1f; // pings move without any lobby event
             RefreshUI();
+            if (aiStatusText != null && AiServiceHost.Instance != null) aiStatusText.text = AiServiceHost.Instance.StatusText;
         }
         if (lobbyPanel == null || !lobbyPanel.activeInHierarchy) return;
         if (menuRoot != null && menuRoot.activeSelf) return;
@@ -277,6 +278,7 @@ public class LobbyNetworkUI : MonoBehaviour
         countdownText = CreateText(lobbyPanel, "CountdownText", new Vector2(250, -312), new Vector2(380, 40), 20, FontStyle.Bold, new Color(1f, 0.4f, 0.25f), "OYUN BAŞLIYOR: 3...", TextAnchor.MiddleCenter);
         countdownText.gameObject.SetActive(false);
 
+        aiStatusText = CreateText(lobbyPanel, "AiStatus", new Vector2(-300, -312), new Vector2(460, 30), 14, FontStyle.Normal, UiTheme.Muted, "", TextAnchor.MiddleLeft);
         CreateText(lobbyPanel, "FooterHint", new Vector2(0, -352), new Vector2(900, 22), 12, FontStyle.Normal, UiTheme.Muted * 0.8f, "İki oyuncu da hazır verdiğinde oyun başlar.", TextAnchor.MiddleCenter);
 
         BuildBranding(backdrop); // last: credits and loading cover the lobby card
@@ -336,6 +338,7 @@ public class LobbyNetworkUI : MonoBehaviour
         loadingScreen.SetActive(false);
     }
 
+    private TextMeshProUGUI aiStatusText;
     private Image leftShade, lobbyShade;
     private GameObject topLogo;
 
