@@ -1,8 +1,6 @@
-mcp>=1.28,<2  # server.py uses mcp.server.fastmcp (renamed in 2.x)
+mcp>=2.2,<3  # server.py uses mcp.server.mcpserver (2.x)
 pydantic>=2.0.0
-openai>=1.0.0
-langgraph>=0.2.0
-langchain-openai>=0.2.0
+pydantic-ai-slim[openai,mcp]>=2.53,<3  # ai/agent: agent, MCP client (needs mcp 2.x), OpenAI
 jsonschema>=4.20.0
 python-dotenv>=1.0.0
 chromadb>=0.5.0

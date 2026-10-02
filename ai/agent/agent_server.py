@@ -2,7 +2,7 @@
 NumerForge — AI Agent Gateway HTTP Server
 Section 41, 50, 64, 65, 101:
 Provides an HTTP endpoint (http://127.0.0.1:8766/query) for the Unity HUD
-AiCommanderPanel to send queries to the LangGraph AI Commander agent
+AiCommanderPanel to send queries to the AI Commander agent (Pydantic AI, agent_runner.py)
 and receive ActionPlan proposals for Human-in-the-Loop (HITL) approval.
 """
 
@@ -13,6 +13,7 @@ import time
 import logging
 import http.server
 import threading
+import re
 import uuid
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from tools.live_state_tools import resolve_player, _fetch_from_bridge
 
 PORT = int(os.getenv("AGENT_SERVER_PORT", "8766"))
 MAX_QUERY_CHARS = 500  # keep in sync with AiCommanderPanel.MaxQueryChars
+CONVERSATION_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 try:
     import jsonschema
@@ -56,7 +58,10 @@ def stamp_action_plan(response_data: dict, player: str) -> dict:
     """The gateway, not the model, sets plan metadata: live snapshot version and a fresh plan_id."""
     plan = response_data.get("action_plan")
     if isinstance(plan, dict):
-        snap = _fetch_from_bridge(f"snapshot?player_id={player}")
+        try:
+            snap = _fetch_from_bridge(f"snapshot?player_id={player}")
+        except Exception:
+            snap = None
         version = snap.get("snapshot_version") if isinstance(snap, dict) else None
         plan["snapshot_version"] = version if isinstance(version, int) and version >= 0 else 0
         plan["plan_id"] = uuid.uuid4().hex
@@ -116,6 +121,9 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
             try:
                 data = json.loads(body) if body else {}
                 query = data.get("query", "").strip()
+                conversation_id = data.get("conversation_id")
+                if not (isinstance(conversation_id, str) and CONVERSATION_ID.match(conversation_id)):
+                    conversation_id = None
                 try:
                     session_id = resolve_player(data.get("session_id"))
                 except ValueError:
@@ -144,7 +152,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 blocked = not_ready()
                 if blocked is None:
                     try:
-                        traced = run_agent_traced(query, session_id)
+                        traced = run_agent_traced(query, session_id, conversation_id)
                     except Exception as ex:
                         logger.error(f"Agent run failed: {ex}")
                         blocked = "agent_error", f"AI ajanı hata verdi: {ex}"
@@ -154,11 +162,18 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
 
                 response_data = {
                     "query": query,
+                    "kind": traced["kind"],
                     "response": traced["response"],
                     "action_plan": traced.get("action_plan"),
+                    "evidence": traced.get("evidence", []),
+                    "assumptions": traced.get("assumptions", []),
                     "tools_called": traced.get("tools_called", []),
+                    "tool_trace": traced.get("tool_trace", []),
+                    "model": traced.get("model"),
+                    "latency_ms": traced.get("latency_ms"),
+                    "tokens": traced.get("tokens"),
                     "status": "success",
-                    "engine": "langgraph"
+                    "engine": "pydantic_ai"
                 }
                 response_data = gate_action_plan(stamp_action_plan(response_data, session_id))
 

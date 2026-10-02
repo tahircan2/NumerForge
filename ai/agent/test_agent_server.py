@@ -53,7 +53,7 @@ def test_agent_server():
 
         # 3. Agent exception → 503 agent_error
         import agent_server
-        def boom(query, session_id): raise RuntimeError("model down")
+        def boom(query, session_id, conversation_id=None): raise RuntimeError("model down")
         saved_run, agent_server.run_agent_traced = agent_server.run_agent_traced, boom
         os.environ["OPENAI_API_KEY"] = "test"
         try:
@@ -132,59 +132,119 @@ def _post(url, query, session_id):
         return json.loads(resp.read().decode("utf-8"))
 
 
-def test_two_players_one_gateway_isolated():
-    """Each HUD's session reaches the bridge as its own player_id through the MCP server (stdio)."""
-    import agent_runner
-    from langchain_core.messages import AIMessage, ToolMessage
-
-    class ScriptedLLM:
-        def __init__(self, *a, **k): pass
-        def bind_tools(self, tools): return self
-        def invoke(self, messages):
-            if any(isinstance(m, ToolMessage) for m in messages):
-                return AIMessage(content="ok")
-            return AIMessage(content="", tool_calls=[{"name": "get_player_resources", "args": {}, "id": "c1"}])
-
+class _FakeBridge(http.server.BaseHTTPRequestHandler):
     seen = []
-    class FakeBridge(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            seen.append(self.path.lstrip("/"))
-            body = json.dumps({"wood": 1}).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(body)
-        def log_message(self, *a): pass
+    def do_GET(self):
+        _FakeBridge.seen.append(self.path.lstrip("/"))
+        body = json.dumps({"wood": 1, "food": 2, "gold": 3, "number_essence": 0}).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(body)
+    def log_message(self, *a): pass
 
-    bridge = http.server.HTTPServer(("127.0.0.1", 0), FakeBridge)
+
+def _scripted_service(reply_for):
+    """AgentService on a scripted model: first call reads resources over MCP, then answers reply_for(prompts)."""
+    import agent_runner
+    from pydantic_ai.models.function import FunctionModel
+    from pydantic_ai.messages import ModelResponse, ToolCallPart, ToolReturnPart, UserPromptPart
+
+    def fn(messages, info):
+        prompts = [p.content for m in messages for p in m.parts if isinstance(p, UserPromptPart)]
+        if not any(isinstance(p, ToolReturnPart) and p.tool_name == "get_player_resources" for p in messages[-1].parts):
+            return ModelResponse(parts=[ToolCallPart("get_player_resources", {})])
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, reply_for(prompts))])
+    return agent_runner.AgentService(model=FunctionModel(fn))
+
+
+def _with_bridge_and_gateway(service, body):
+    import agent_runner
+    _FakeBridge.seen = []
+    bridge = http.server.HTTPServer(("127.0.0.1", 0), _FakeBridge)
     threading.Thread(target=bridge.serve_forever, daemon=True).start()
-    saved = (agent_runner.ChatOpenAI, os.environ.get("OPENAI_API_KEY"), os.environ.get("UNITY_BRIDGE_URL"))
-    agent_runner.ChatOpenAI = ScriptedLLM
+    saved = (agent_runner._service, os.environ.get("OPENAI_API_KEY"), os.environ.get("UNITY_BRIDGE_URL"))
     os.environ["OPENAI_API_KEY"] = "test"
     os.environ["UNITY_BRIDGE_URL"] = f"http://127.0.0.1:{bridge.server_port}"
     server = http.server.HTTPServer(("127.0.0.1", TEST_PORT), AgentGatewayHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        url = f"http://127.0.0.1:{TEST_PORT}/query"
-        first = _post(url, "status?", "Player1")
-        assert first["engine"] == "langgraph" and first["action_plan"] is None and "confidence" not in first, first
-        assert _post(url, "status?", "Player2")["engine"] == "langgraph"
-        assert seen == ["resources?player_id=Player1", "resources?player_id=Player2"], seen
-        print("Two players on one gateway isolated! ✅")
+        agent_runner._service = service()
+        body(f"http://127.0.0.1:{TEST_PORT}/query", agent_runner._service)
     finally:
         server.shutdown()
         server.server_close()
         bridge.shutdown()
         bridge.server_close()
-        agent_runner.ChatOpenAI = saved[0]
+        agent_runner._service = saved[0]
         for name, value in (("OPENAI_API_KEY", saved[1]), ("UNITY_BRIDGE_URL", saved[2])):
             if value is None: os.environ.pop(name, None)
             else: os.environ[name] = value
 
 
+def test_two_players_one_gateway_isolated():
+    """Each HUD's session reaches the bridge as its own player_id through one persistent MCP session."""
+    def body(url, svc):
+        first = _post(url, "status?", "Player1")
+        assert first["engine"] == "pydantic_ai" and first["kind"] == "answer" and first["action_plan"] is None, first
+        assert "confidence" not in first and first["tool_trace"][0]["tool"] == "get_player_resources", first
+        mcp_session = svc._toolset.client.transport._session
+        assert _post(url, "status?", "Player2")["response"] == "ok"
+        assert svc._toolset.client.transport._session is mcp_session  # no MCP server restart per question
+        assert _FakeBridge.seen == ["resources?player_id=Player1", "resources?player_id=Player2"], _FakeBridge.seen
+    _with_bridge_and_gateway(lambda: _scripted_service(lambda prompts: {"kind": "answer", "message": "ok"}), body)
+    print("Two players on one gateway isolated! ✅")
+
+
+def test_typed_plan_and_memory():
+    """A plan arrives typed (no text parsing) and stamped; memory follows conversation_id per team."""
+    plan = {"summary": "s", "confidence": 0.4,
+            "actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Worker", "count": 1, "reason": "economy"}]}
+    def reply_for(prompts):
+        if prompts[-1] == "train a worker":
+            return {"kind": "plan", "message": "Bir işçi eğit.", "plan": plan,
+                    "evidence": [{"tool": "get_player_resources", "fact": "Food 2"}]}
+        return {"kind": "answer", "message": f"turns={len(prompts)}"}
+
+    def body(url, svc):
+        def post(query, conversation_id, session="Player1"):
+            payload = {"query": query, "session_id": session, "conversation_id": conversation_id}
+            req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
+                                         headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+
+        r = post("train a worker", "m1")
+        assert r["kind"] == "plan" and r["response"] == "Bir işçi eğit." and r["evidence"][0]["fact"] == "Food 2", r
+        assert r["action_plan"]["actions"] == plan["actions"] and r["action_plan"]["plan_id"], r
+        assert post("make it 4", "m1")["response"] == "turns=2"          # sees the previous turn
+        assert post("hello", "m2")["response"] == "turns=1"              # new match: fresh
+        assert post("hello", "m2", "Player2")["response"] == "turns=1"   # other team: own memory
+        assert post("hello", None)["response"] == "turns=1"              # no id: no memory
+    _with_bridge_and_gateway(lambda: _scripted_service(reply_for), body)
+    print("Typed plan + conversation memory passed! ✅")
+
+
+def test_invalid_plan_retried_then_withheld():
+    """A schema-invalid plan goes back to the model; still invalid after the retries → withheld with schema_errors."""
+    bad = {"summary": "s", "confidence": 0.4, "actions": [{"action_type": "NUKE", "reason": "r"}]}
+    calls = []
+    def reply_for(prompts):
+        calls.append(1)
+        return {"kind": "plan", "message": "x", "plan": bad}
+    def body(url, svc):
+        r = _post(url, "attack", "Player1")
+        assert r["action_plan"] is None and r["schema_errors"], r
+        assert len(calls) == 3, calls  # first answer + 2 retries
+    _with_bridge_and_gateway(lambda: _scripted_service(reply_for), body)
+    print("Invalid plan retried then withheld! ✅")
+
+
 if __name__ == "__main__":
     test_agent_server()
     test_two_players_one_gateway_isolated()
+    test_typed_plan_and_memory()
+    test_invalid_plan_retried_then_withheld()
     test_schema_gate()
     test_stamp_plan_metadata()
     print("ALL AGENT SERVER TESTS PASSED! 🎉")
