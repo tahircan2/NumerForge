@@ -19,7 +19,9 @@ using UnityEngine.Networking;
 /// </summary>
 public class SoloBotController : MonoBehaviour
 {
-    public const string Team = "Player2";
+    // A6-04: the bot-vs-bot arena runs a second controller as Player1 with its own difficulty.
+    public string Team = "Player2";
+    public string DifficultyOverride;
     private const int BuildSearchRadius = 14;
     private const float EnemyMemorySeconds = 90f;
     private const float SwitchMargin = 1.15f;
@@ -73,7 +75,7 @@ public class SoloBotController : MonoBehaviour
             return;
         }
         if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded) return;
-        if (difficulty == null) Begin(net.botDifficulty);
+        if (difficulty == null) Begin(string.IsNullOrEmpty(DifficultyOverride) ? net.botDifficulty : DifficultyOverride);
         if (difficulty.tacticSeconds > 0f && Time.time >= nextTactic)
         {
             nextTactic = Time.time + difficulty.tacticSeconds;
@@ -100,7 +102,7 @@ public class SoloBotController : MonoBehaviour
         AttackCount = LlmDirectives = LlmFallbacks = 0;
         llmFailing = false;
         matchId++;
-        Debug.Log($"[SoloBot] difficulty {difficulty.name}");
+        Debug.Log($"[SoloBot] {Team} difficulty {difficulty.name}");
     }
 
     private void Tick()
@@ -120,7 +122,7 @@ public class SoloBotController : MonoBehaviour
         }
         if (posture == null) return;
 
-        AssignIdleWorkers(tc, eco);
+        AssignIdleWorkers(tc);
 
         if (eco.maxPopulation - eco.currentPopulation <= 3 && Count(BuildingType.House) < difficulty.maxHouses) TryBuild(BuildingType.House, tc);
         if (CountWorkers() < Mathf.Max(4, difficulty.workerTarget + posture.workerDelta)) TryTrain(UnitType.Worker, 1);
@@ -138,8 +140,20 @@ public class SoloBotController : MonoBehaviour
         var army = Army();
         if (threat.HasValue && army.Count > 0)
             TryPlan("Defend base", new ActionData { actionType = "MOVE_GROUP", unitIds = army, targetTile = threat.Value });
+        else if (Time.time >= nextWave && army.Count > 0 && Starved(tc, eco))
+            TryAttackWave(tc, army, 1);
         else if (posture.attacks && Time.time >= nextWave && army.Count >= difficulty.waveSize)
-            TryAttackWave(tc, army);
+            TryAttackWave(tc, army, difficulty.waveSize);
+    }
+
+    // Map resources are finite and every unit costs food: with no food node left and no military unit affordable,
+    // waiting can only end in a time-out, so whatever army exists attacks regardless of posture and wave size.
+    private static bool Starved(TownCenter tc, TeamEconomyData eco)
+    {
+        if (NearestNode(tc.transform.position, ResourceType.Food) != null) return false;
+        foreach (UnitType u in System.Enum.GetValues(typeof(UnitType)))
+            if (u != UnitType.Worker && GameData.GetUnit(u).cost.food <= eco.food) return false;
+        return true;
     }
 
     // Strategist: utility per allowed posture from what the bot itself has seen; switches only on a clear margin.
@@ -171,7 +185,7 @@ public class SoloBotController : MonoBehaviour
         }
 
         if (best == null || best == posture || (posture != null && bestScore < currentScore * SwitchMargin)) return;
-        Debug.Log($"[SoloBot] posture {posture?.name ?? "-"} → {best.name} ({difficulty.name}, army {ownArmy} vs seen {enemyArmy}, threat {threatCount})");
+        Debug.Log($"[SoloBot] {Team} posture {posture?.name ?? "-"} → {best.name} ({difficulty.name}, army {ownArmy} vs seen {enemyArmy}, threat {threatCount})");
         SetPosture(best);
     }
 
@@ -323,16 +337,28 @@ public class SoloBotController : MonoBehaviour
         }
     }
 
-    private void AssignIdleWorkers(TownCenter tc, TeamEconomyData eco)
+    private void AssignIdleWorkers(TownCenter tc)
     {
         var net = NetworkedActionRequest.Instance;
         if (net == null) return;
+        // Split by the posture's gatherShare, not by the lowest stockpile: food is spent on workers first, so "lowest"
+        // sent every worker to food and the bot never had wood to build.
+        var types = new[] { ResourceType.Food, ResourceType.Wood, ResourceType.Gold };
+        var gatherers = new int[types.Length];
+        var idle = new List<WorkerUnit>();
         foreach (var w in FindObjectsByType<WorkerUnit>())
         {
-            if (w == null || w.teamId != Team || w.IsDead || w.IsGarrisoned || w.isConstructing || w.state != UnitState.Idle) continue;
-            ResourceType want = eco.food <= eco.wood && eco.food <= eco.gold ? ResourceType.Food : eco.wood <= eco.gold ? ResourceType.Wood : ResourceType.Gold;
-            ResourceNode node = NearestNode(tc.transform.position, want) ?? NearestNode(tc.transform.position, null);
-            if (node != null) net.ExecuteHostGatherValidation(Team, w.unitId, node.name);
+            if (w == null || w.teamId != Team || w.IsDead || w.IsGarrisoned || w.isConstructing) continue;
+            if (w.state == UnitState.Idle) idle.Add(w);
+            else if ((w.state == UnitState.Gathering || w.state == UnitState.Carrying) && System.Array.IndexOf(types, w.carriedResourceType) is int k && k >= 0) gatherers[k]++;
+        }
+        foreach (var w in idle)
+        {
+            int pick = 0;
+            for (int i = 1; i < types.Length; i++)
+                if (gatherers[i] * posture.gatherShare[pick] < gatherers[pick] * posture.gatherShare[i]) pick = i;
+            ResourceNode node = NearestNode(tc.transform.position, types[pick]) ?? NearestNode(tc.transform.position, null);
+            if (node != null && net.ExecuteHostGatherValidation(Team, w.unitId, node.name) && System.Array.IndexOf(types, node.resourceType) is int k && k >= 0) gatherers[k]++;
         }
     }
 
@@ -362,13 +388,13 @@ public class SoloBotController : MonoBehaviour
         return false;
     }
 
-    private void TryAttackWave(TownCenter tc, List<string> army)
+    private void TryAttackWave(TownCenter tc, List<string> army, int minSize)
     {
         var gm = GridManager.Instance;
         if (gm == null) return;
         Vector2Int target = VisibleEnemyTile() ?? Mirror(tc, gm);
-        army.RemoveAll(retreated.Contains);
-        if (army.Count < difficulty.waveSize) return;
+        if (minSize > 1) army.RemoveAll(retreated.Contains);
+        if (army.Count < minSize) return;
         army.AddRange(Adepts());
         if (TryPlan("Attack wave", new ActionData { actionType = "MOVE_GROUP", unitIds = army, targetTile = target }))
         {
@@ -377,7 +403,7 @@ public class SoloBotController : MonoBehaviour
         }
     }
 
-    private static List<string> Adepts()
+    private List<string> Adepts()
     {
         var ids = new List<string>();
         foreach (var u in FogOfWarManager.RegisteredUnits)
@@ -385,7 +411,7 @@ public class SoloBotController : MonoBehaviour
         return ids;
     }
 
-    private static List<string> Army()
+    private List<string> Army()
     {
         var army = new List<string>();
         foreach (var u in FogOfWarManager.RegisteredUnits)
@@ -395,7 +421,7 @@ public class SoloBotController : MonoBehaviour
     }
 
     // Fog-fair target: the nearest enemy unit this team can currently see.
-    private static Vector2Int? VisibleEnemyTile()
+    private Vector2Int? VisibleEnemyTile()
     {
         var gm = GridManager.Instance;
         foreach (var u in FogOfWarManager.RegisteredUnits)
@@ -487,7 +513,7 @@ public class SoloBotController : MonoBehaviour
     private static float Score(Unit u, Unit e) =>
         e.currentHealth + (GameData.Counters(u.unitType, e.unitType.ToString()) ? 0f : 1000f) + (e.unitType == UnitType.Worker ? 2000f : 0f);
 
-    private static void TargetBuilding(NetworkedActionRequest net, Unit siege)
+    private void TargetBuilding(NetworkedActionRequest net, Unit siege)
     {
         if (siege.attackTargetBuilding != null && !siege.attackTargetBuilding.IsDestroyed) return;
         Building best = null;
@@ -520,7 +546,7 @@ public class SoloBotController : MonoBehaviour
     }
 
     // Toplanma: new units gather in front of the base, toward the map centre.
-    private static void SetRallyPoints(NetworkedActionRequest net, TownCenter tc, float baseRadius)
+    private void SetRallyPoints(NetworkedActionRequest net, TownCenter tc, float baseRadius)
     {
         var gm = GridManager.Instance;
         Node centre = gm != null ? gm.GetNode(gm.gridSizeX / 2, gm.gridSizeY / 2) : null;
@@ -568,14 +594,14 @@ public class SoloBotController : MonoBehaviour
         return AiCommanderPanel.ExecutePlanOnHost(plan, Team, out _);
     }
 
-    private static T OwnBuilding<T>() where T : Building
+    private T OwnBuilding<T>() where T : Building
     {
         foreach (var b in FogOfWarManager.RegisteredBuildings)
             if (b is T t && t.teamId == Team && !t.IsDestroyed && !t.IsUnderConstruction) return t;
         return null;
     }
 
-    private static int Count(BuildingType type)
+    private int Count(BuildingType type)
     {
         int n = 0;
         foreach (var b in FogOfWarManager.RegisteredBuildings)
@@ -583,14 +609,14 @@ public class SoloBotController : MonoBehaviour
         return n;
     }
 
-    private static bool AnySiteUnderConstruction()
+    private bool AnySiteUnderConstruction()
     {
         foreach (var b in FogOfWarManager.RegisteredBuildings)
             if (b != null && b.teamId == Team && !b.IsDestroyed && b.IsUnderConstruction) return true;
         return false;
     }
 
-    private static int CountWorkers()
+    private int CountWorkers()
     {
         int n = 0;
         foreach (var u in FogOfWarManager.RegisteredUnits)

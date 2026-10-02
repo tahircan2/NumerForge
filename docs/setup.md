@@ -88,6 +88,11 @@ pytest ai/agent
 Unity self-checks run through the Unity CLI, e.g.
 `unity command eval 'return PathfindingSelfCheckRunner.RunAllTests();'`.
 
+Bot-vs-bot arena (A6-04; Editor open, not in Play Mode): `unity command eval 'return BotArenaRunner.Run("Easy,Normal,Hard", 4);'`
+plays every difficulty pair on shared seeds with sides swapped (one Play Mode session per match, 4× time scale, 25-minute
+cap) and appends to `evaluation/bot_arena/results.csv`; `…BotArenaRunner.Summary();` writes `evaluation/bot_arena/summary.md`
+(win rate per difficulty + regression check Easy < Normal < Hard); `…BotArenaRunner.Stop();` cancels the queue.
+
 ## Evaluation (14 prompts)
 
 With the Unity host in a match and `.env` set:
