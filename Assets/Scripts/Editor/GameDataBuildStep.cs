@@ -5,7 +5,7 @@ using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 
 /// <summary>
-/// Copies ai/rag/knowledge/*.json into Assets/Resources/GameData for the duration of a player build,
+/// Copies ai/rag/knowledge/*.json and ai/bot/bot_profiles.json into Assets/Resources/GameData for the duration of a player build,
 /// then deletes the copies, so the knowledge folder stays the only checked-in source (AGENTS.md §1).
 /// </summary>
 public class GameDataBuildStep : IPreprocessBuildWithReport, IPostprocessBuildWithReport
@@ -21,6 +21,7 @@ public class GameDataBuildStep : IPreprocessBuildWithReport, IPostprocessBuildWi
         {
             File.WriteAllText(Path.Combine(TargetFolder, file + ".json"), GameData.ReadRawJson(file));
         }
+        File.WriteAllText(Path.Combine(TargetFolder, GameData.BotProfilesFile + ".json"), GameData.ReadRawJson(GameData.BotFolder, GameData.BotProfilesFile));
         AssetDatabase.Refresh();
     }
 

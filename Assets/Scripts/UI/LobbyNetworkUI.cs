@@ -55,6 +55,8 @@ public class LobbyNetworkUI : MonoBehaviour
     private Button readyBtn;
     private TextMeshProUGUI readyBtnText;
     private Button botStartBtn;
+    private Button botDifficultyBtn;
+    private TextMeshProUGUI botDifficultyBtnText;
     private Button soloStartBtn;
     private TextMeshProUGUI soloStartBtnText;
     private Button cheatsBtn;
@@ -258,14 +260,17 @@ public class LobbyNetworkUI : MonoBehaviour
         UiTheme.Spaced(readyBtnText, 8f);
         readyBtnText.text = "HAZIR OL";
 
-        soloStartBtn = CreateButton(lobbyPanel, "SoloStartBtn", new Vector2(-250, -262), new Vector2(330, 48), UiTheme.ButtonWood, () => OnSoloStartClicked());
+        soloStartBtn = CreateButton(lobbyPanel, "SoloStartBtn", new Vector2(-285, -262), new Vector2(260, 48), UiTheme.ButtonWood, () => OnSoloStartClicked());
         soloStartBtnText = soloStartBtn.GetComponentInChildren<TextMeshProUGUI>();
         soloStartBtnText.text = "Tek Başına Başlat (Solo Test)";
 
-        botStartBtn = CreateButton(lobbyPanel, "BotStartBtn", new Vector2(0, -262), new Vector2(170, 48), UiTheme.Arcane, () => OnBotStartClicked());
+        botStartBtn = CreateButton(lobbyPanel, "BotStartBtn", new Vector2(-65, -262), new Vector2(160, 48), UiTheme.Arcane, () => OnBotStartClicked());
         botStartBtn.GetComponentInChildren<TextMeshProUGUI>().text = "Bota Karşı";
 
-        cheatsBtn = CreateButton(lobbyPanel, "CheatsBtn", new Vector2(250, -262), new Vector2(220, 48), UiTheme.ButtonWood, () => OnToggleCheats());
+        botDifficultyBtn = CreateButton(lobbyPanel, "BotDifficultyBtn", new Vector2(100, -262), new Vector2(150, 48), UiTheme.ButtonWood, () => OnCycleBotDifficulty());
+        botDifficultyBtnText = botDifficultyBtn.GetComponentInChildren<TextMeshProUGUI>();
+
+        cheatsBtn = CreateButton(lobbyPanel, "CheatsBtn", new Vector2(285, -262), new Vector2(200, 48), UiTheme.ButtonWood, () => OnToggleCheats());
         cheatsBtnText = cheatsBtn.GetComponentInChildren<TextMeshProUGUI>();
 
         if (Debug.isDebugBuild)
@@ -609,6 +614,12 @@ public class LobbyNetworkUI : MonoBehaviour
             soloStartBtn.gameObject.SetActive(isHost && !isClientConn);
         }
         if (botStartBtn != null) botStartBtn.gameObject.SetActive(isHost && !isClientConn);
+        if (botDifficultyBtn != null)
+        {
+            botDifficultyBtn.gameObject.SetActive(isHost && !isClientConn);
+            var d = GameData.GetBotDifficulty(RTSNetworkManager.Instance.botDifficulty);
+            botDifficultyBtnText.text = $"Zorluk: {(d != null ? d.label : RTSNetworkManager.Instance.botDifficulty)}";
+        }
 
         if (cheatsBtn != null)
         {
@@ -871,6 +882,16 @@ public class LobbyNetworkUI : MonoBehaviour
     {
         if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority)
             RTSNetworkManager.Instance.StartSoloMatch(withBot: true);
+    }
+
+    private void OnCycleBotDifficulty()
+    {
+        var net = RTSNetworkManager.Instance;
+        if (net == null || !net.IsHostAuthority) return;
+        var list = GameData.BotProfiles.difficulties;
+        int i = System.Array.FindIndex(list, d => d.name == net.botDifficulty);
+        net.botDifficulty = list[(i + 1) % list.Length].name;
+        RefreshUI();
     }
 
     private void OnToggleCheats()
