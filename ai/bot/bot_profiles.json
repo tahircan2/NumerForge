@@ -44,6 +44,22 @@
       "retreatHealth": 0.35,
       "scoutSeconds": 45,
       "postures": ["Boom", "Rush", "Timing", "Tech", "Defend"]
+    },
+    {
+      "name": "LLM",
+      "label": "LLM Komutan",
+      "decisionSeconds": 1.5,
+      "strategistSeconds": 30,
+      "workerTarget": 20,
+      "maxHouses": 8,
+      "waveSize": 10,
+      "waveCooldownSeconds": 50,
+      "counterComposition": true,
+      "tacticSeconds": 0.25,
+      "retreatHealth": 0.35,
+      "scoutSeconds": 45,
+      "llmStrategist": true,
+      "postures": ["Boom", "Rush", "Timing", "Tech", "Defend"]
     }
   ],
   "postures": [

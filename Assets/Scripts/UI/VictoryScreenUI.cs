@@ -106,6 +106,8 @@ public class VictoryScreenUI : MonoBehaviour
                              $"Süre: {minutes:00}:{seconds:00}\n" +
                              $"Kazanan: {(winner == "Draw" ? "Yok" : winner)}\n" +
                              (byProof ? "Zafer yolu: İspat" : opponentLeft ? $"Ayrılan: {loser}" : bySurrender ? $"Teslim olan: {loser}" : $"Yıkılan Şehir Merkezi: {(winner == "Draw" ? "İkisi" : loser)}");
+            var bot = RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.soloBot ? FindAnyObjectByType<SoloBotController>() : null;
+            if (bot != null) statsText.text += "\n" + bot.Summary;
         }
     }
 
@@ -135,6 +137,9 @@ public class VictoryScreenUI : MonoBehaviour
         UiTheme.Divider(panel, "Divider", new Vector2(0.1f, 0.565f), new Vector2(0.9f, 0.595f));
         statsText = UiTheme.Text(panel, "StatsText", new Vector2(0.05f, 0.3f), new Vector2(0.95f, 0.57f), Vector2.zero, Vector2.zero,
             22f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
+        statsText.enableAutoSizing = true; // bot matches add up to two summary lines
+        statsText.fontSizeMin = 14f;
+        statsText.fontSizeMax = 22f;
 
         UiTheme.Button(panel, "RestartBtn", new Vector2(0.1f, 0.08f), new Vector2(0.48f, 0.25f), "Rövanş", UiTheme.Approve, () =>
         {

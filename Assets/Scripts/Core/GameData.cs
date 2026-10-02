@@ -200,6 +200,7 @@ public static class GameData
         public float tacticSeconds;   // 0 = no tactical layer (no micro)
         public float retreatHealth;   // HP fraction below which an army unit falls back
         public float scoutSeconds;    // match time of the early scout; 0 = none
+        public bool llmStrategist;    // LLM Komutan: the AI service picks the posture, rule-based on failure
         public string[] postures;
     }
 
