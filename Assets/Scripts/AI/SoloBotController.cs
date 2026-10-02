@@ -9,6 +9,9 @@ using UnityEngine;
 /// assumed to mirror its own (symmetric map). Host/offline only, opt-in from the lobby ("Bota Karşı").
 /// A6: a strategist picks a posture (ai/bot/bot_profiles.json) by utility; the macro step executes that posture's build
 /// order and unit mix at the difficulty's decision rate. No resource bonus at any difficulty.
+/// A6-02: a faster tactical layer (Normal/Hard) uses the same host unit commands a human click does (the schema has no
+/// ATTACK/GARRISON): low-HP fallback, focus fire, Siege on buildings, workers shelter in the Town Center during a raid,
+/// rally points; Adept operations go through CAST_OPERATION plans. Targets are fog-visible enemies only.
 /// </summary>
 public class SoloBotController : MonoBehaviour
 {
@@ -25,6 +28,12 @@ public class SoloBotController : MonoBehaviour
     private float nextWave;
     private int planCounter;
     private int mixIndex;
+    private float nextTactic;
+    private bool scouted;
+    private bool sheltering;
+
+    private readonly HashSet<string> retreated = new HashSet<string>();
+    private readonly List<Unit> visibleEnemies = new List<Unit>();
 
     // Fog-fair memory: enemy units this team has seen, keyed by id, forgotten after EnemyMemorySeconds unseen.
     private readonly Dictionary<string, (UnitType type, float seenAt)> seenEnemies = new Dictionary<string, (UnitType, float)>();
@@ -42,6 +51,11 @@ public class SoloBotController : MonoBehaviour
         }
         if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded) return;
         if (difficulty == null) Begin(net.botDifficulty);
+        if (difficulty.tacticSeconds > 0f && Time.time >= nextTactic)
+        {
+            nextTactic = Time.time + difficulty.tacticSeconds;
+            Tactics();
+        }
         if (Time.time < nextDecision) return;
         nextDecision = Time.time + difficulty.decisionSeconds;
         Tick();
@@ -55,6 +69,9 @@ public class SoloBotController : MonoBehaviour
         nextDecision = nextStrategy = Time.time;
         nextWave = Time.time + difficulty.waveCooldownSeconds;
         mixIndex = 0;
+        nextTactic = Time.time;
+        scouted = sheltering = false;
+        retreated.Clear();
         seenEnemies.Clear();
         PostureHistory.Clear();
         AttackCount = 0;
@@ -68,8 +85,7 @@ public class SoloBotController : MonoBehaviour
         TownCenter tc = OwnBuilding<TownCenter>();
         if (tc == null) return;
 
-        float baseRadius = GameData.GetBuilding(BuildingType.TownCenter).visionRadius * 2f * (GridManager.Instance != null ? GridManager.Instance.nodeRadius : 0.5f);
-        Vector2Int? threat = Scout(tc.transform.position, baseRadius, out int threatCount);
+        Vector2Int? threat = Scout(tc.transform.position, BaseRadius(), out int threatCount);
         if (Time.time >= nextStrategy || (threatCount > 0 && posture?.name != "Defend"))
         {
             nextStrategy = Time.time + difficulty.strategistSeconds;
@@ -90,6 +106,7 @@ public class SoloBotController : MonoBehaviour
         if (posture.research) TryResearchNext(eco, ages: false);
 
         TrainMilitary(tc);
+        SendScout(tc);
 
         var army = Army();
         if (threat.HasValue && army.Count > 0)
@@ -240,11 +257,22 @@ public class SoloBotController : MonoBehaviour
         var gm = GridManager.Instance;
         if (gm == null) return;
         Vector2Int target = VisibleEnemyTile() ?? Mirror(tc, gm);
+        army.RemoveAll(retreated.Contains);
+        if (army.Count < difficulty.waveSize) return;
+        army.AddRange(Adepts());
         if (TryPlan("Attack wave", new ActionData { actionType = "MOVE_GROUP", unitIds = army, targetTile = target }))
         {
             nextWave = Time.time + difficulty.waveCooldownSeconds;
             AttackCount++;
         }
+    }
+
+    private static List<string> Adepts()
+    {
+        var ids = new List<string>();
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+            if (u != null && !u.IsDead && !u.IsGarrisoned && u.teamId == Team && u.unitType == UnitType.NumericAdept) ids.Add(u.unitId);
+        return ids;
     }
 
     private static List<string> Army()
@@ -274,6 +302,152 @@ public class SoloBotController : MonoBehaviour
         Node n = gm.NodeFromWorldPoint(own.transform.position);
         return n == null ? new Vector2Int(gm.gridSizeX / 2, gm.gridSizeY / 2) : new Vector2Int(gm.gridSizeX - 1 - n.gridX, gm.gridSizeY - 1 - n.gridY);
     }
+
+    private static float BaseRadius() =>
+        GameData.GetBuilding(BuildingType.TownCenter).visionRadius * 2f * (GridManager.Instance != null ? GridManager.Instance.nodeRadius : 0.5f);
+
+    // Early scout: one worker walks to the mirrored base once; when it arrives idle, AssignIdleWorkers sends it back to work.
+    private void SendScout(TownCenter tc)
+    {
+        if (scouted || difficulty.scoutSeconds <= 0f || Time.time - matchStart < difficulty.scoutSeconds || GridManager.Instance == null) return;
+        WorkerUnit scout = null;
+        foreach (var w in FindObjectsByType<WorkerUnit>())
+            if (w != null && w.teamId == Team && !w.IsDead && !w.IsGarrisoned && !w.isConstructing && (scout == null || w.state == UnitState.Idle)) scout = w;
+        if (scout == null) return;
+        scouted = TryPlan("Scout", new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string> { scout.unitId }, targetTile = Mirror(tc, GridManager.Instance) });
+        if (scouted) Debug.Log($"[SoloBot] scout {scout.unitId} sent");
+    }
+
+    // ── Tactical layer (tacticSeconds) ───────────────────────────────────
+
+    private void Tactics()
+    {
+        var net = NetworkedActionRequest.Instance;
+        TownCenter tc = OwnBuilding<TownCenter>();
+        if (net == null || tc == null) return;
+        Vector3 home = tc.transform.position;
+        float baseRadius = BaseRadius();
+
+        visibleEnemies.Clear();
+        int raiders = 0, defenders = 0;
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+        {
+            if (u == null || u.IsDead || u.IsGarrisoned) continue;
+            bool nearBase = u.unitType != UnitType.Worker && Vector3.Distance(u.transform.position, home) <= baseRadius;
+            if (u.teamId == Team) { if (nearBase) defenders++; continue; }
+            if (!VisibilityService.IsEnemyVisible(Team, u.transform.position)) continue;
+            visibleEnemies.Add(u);
+            if (nearBase) raiders++;
+        }
+
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+        {
+            if (u == null || u.IsDead || u.IsGarrisoned || u.teamId != Team || u.unitType == UnitType.Worker || u.unitType == UnitType.NumericAdept) continue;
+            if (u.currentHealth < u.maxHealth * difficulty.retreatHealth)
+            {
+                // No healing in the game: a fallen-back unit stays home as a guard and is left out of later waves.
+                if (retreated.Add(u.unitId)) net.ExecuteHostMoveValidation(Team, u.unitId, home);
+                continue;
+            }
+            if (u.unitType == UnitType.Siege) { TargetBuilding(net, u); continue; }
+            Unit best = BestTarget(u);
+            if (best != null && best != u.attackTarget && (u.attackTarget == null || u.attackTarget.IsDead || Score(u, best) + 20f < Score(u, u.attackTarget)))
+                net.ExecuteHostAttackUnitValidation(Team, u.unitId, best.unitId);
+        }
+
+        Shelter(net, tc, raiders > defenders);
+        SetRallyPoints(net, tc, baseRadius);
+        CastOperation();
+    }
+
+    // Focus fire: counter targets first, then the lowest HP, so nearby units converge on the same enemy.
+    private Unit BestTarget(Unit u)
+    {
+        Unit best = null;
+        float bestScore = float.MaxValue;
+        foreach (var e in visibleEnemies)
+        {
+            if (Vector3.Distance(u.transform.position, e.transform.position) > u.attackRange + 3f) continue;
+            float s = Score(u, e);
+            if (s < bestScore) { bestScore = s; best = e; }
+        }
+        return best;
+    }
+
+    private static float Score(Unit u, Unit e) =>
+        e.currentHealth + (GameData.Counters(u.unitType, e.unitType.ToString()) ? 0f : 1000f) + (e.unitType == UnitType.Worker ? 2000f : 0f);
+
+    private static void TargetBuilding(NetworkedActionRequest net, Unit siege)
+    {
+        if (siege.attackTargetBuilding != null && !siege.attackTargetBuilding.IsDestroyed) return;
+        Building best = null;
+        float bestD = siege.attackRange + 6f;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b == null || b.IsDestroyed || b.teamId == Team || string.IsNullOrEmpty(b.teamId) || !VisibilityService.IsEnemyVisible(Team, b.transform.position)) continue;
+            float d = Vector3.Distance(siege.transform.position, b.transform.position);
+            if (d < bestD) { bestD = d; best = b; }
+        }
+        if (best != null) net.ExecuteHostAttackBuildingValidation(Team, siege.unitId, best.buildingId);
+    }
+
+    // Raid with more attackers than defenders near the base: nearby workers shelter in the Town Center; out again when it clears.
+    private void Shelter(NetworkedActionRequest net, TownCenter tc, bool raided)
+    {
+        if (raided == sheltering) return;
+        sheltering = raided;
+        if (!raided)
+        {
+            net.ExecuteHostUnloadValidation(Team, tc.buildingId);
+            Debug.Log("[SoloBot] raid over, workers unload");
+            return;
+        }
+        float radius = BaseRadius();
+        foreach (var w in FindObjectsByType<WorkerUnit>())
+            if (w != null && w.teamId == Team && !w.IsDead && !w.IsGarrisoned && Vector3.Distance(w.transform.position, tc.transform.position) <= radius
+                && !net.ExecuteHostGarrisonValidation(Team, w.unitId, tc.buildingId)) break;
+        Debug.Log("[SoloBot] raid, workers shelter in the Town Center");
+    }
+
+    // Toplanma: new units gather in front of the base, toward the map centre.
+    private static void SetRallyPoints(NetworkedActionRequest net, TownCenter tc, float baseRadius)
+    {
+        var gm = GridManager.Instance;
+        Node centre = gm != null ? gm.GetNode(gm.gridSizeX / 2, gm.gridSizeY / 2) : null;
+        if (centre == null) return;
+        Vector3 dir = centre.worldPosition - tc.transform.position;
+        dir.y = 0f;
+        Vector3 rally = tc.transform.position + (dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward) * baseRadius * 0.5f;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b != null && b.teamId == Team && !b.IsDestroyed && !b.IsUnderConstruction && !b.HasRallyPoint && b.ProducedUnit is UnitType p && p != UnitType.Worker)
+                net.ExecuteHostSetRallyValidation(Team, b.buildingId, rally);
+    }
+
+    // Adept rules: DIVIDE/SUBTRACT a revealed high-Value enemy, MEASURE an unrevealed one, MULTIPLY/ADD the strongest own
+    // fighter in combat. One cast per tactical tick; the validator picks an in-range, ready Adept and checks essence and fog.
+    private void CastOperation()
+    {
+        if (Adepts().Count == 0 || visibleEnemies.Count == 0) return;
+        Unit revealed = null, hidden = null, ally = null;
+        foreach (var e in visibleEnemies)
+        {
+            if (e.unitType == UnitType.Worker) continue;
+            if (e.isValueRevealed) { if (revealed == null || e.unitValue > revealed.unitValue) revealed = e; }
+            else if (hidden == null) hidden = e;
+        }
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+            if (u != null && !u.IsDead && !u.IsGarrisoned && u.teamId == Team && u.attackTarget != null && u.unitType != UnitType.Worker
+                && u.unitType != UnitType.NumericAdept && (ally == null || u.unitValue > ally.unitValue)) ally = u;
+
+        if (revealed != null && revealed.unitValue >= 4 && Cast("DIVIDE", revealed, 2)) return;
+        if (revealed != null && revealed.unitValue >= 2 && Cast("SUBTRACT", revealed, 3)) return;
+        if (hidden != null && Cast("MEASURE", hidden, 0)) return;
+        if (ally != null && ally.unitValue <= 5 && Cast("MULTIPLY", ally, 2)) return;
+        if (ally != null && ally.unitValue < 10) Cast("ADD", ally, 3);
+    }
+
+    private bool Cast(string op, Unit target, int n) =>
+        TryPlan($"{op} {target.unitId}", new ActionData { actionType = "CAST_OPERATION", operationType = op, targetUnitId = target.unitId, operationValue = n });
 
     // The validator gates the plan quietly first; only a valid plan is registered and executed through the shared host path.
     private bool TryPlan(string summary, ActionData action)
