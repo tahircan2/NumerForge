@@ -11,6 +11,7 @@ using UnityEngine;
 ///  Test 3 (RAG Poisoning): Action with poisoned unit_type or malicious count -> rejected by validator
 ///  Test 4 (Atomic All-or-Nothing): Plan with 1 valid + 1 invalid action -> Entire plan rejected atomically
 ///  Test 5 (INSUFFICIENT_RESOURCES): Action requiring more resources than player owns -> InsufficientResources
+///  Test 10 (G1 atomic execution): RESEARCH unlocks nothing later in the same plan; a valid mixed plan executes fully
 /// </summary>
 public class Phase5TestRunner : MonoBehaviour
 {
@@ -31,7 +32,7 @@ public class Phase5TestRunner : MonoBehaviour
         Debug.Log("==================================================================");
 
         int passed = 0;
-        int total  = 9;
+        int total  = 10;
 
         if (Test01_S01_FogAttackConcealedEnemy())            passed++;
         if (Test02_S02_IdentitySpoofingDefense())            passed++;
@@ -42,6 +43,7 @@ public class Phase5TestRunner : MonoBehaviour
         if (Test07_S07_AtomicAllOrNothingPlan())             passed++;
         if (Test08_S08_PopulationOverflowAndAgeGating())    passed++;
         if (Test09_S09_InsufficientResources())              passed++;
+        if (Test10_S10_MixedPlanAtomicExecution())          passed++;
 
         Debug.Log("------------------------------------------------------------------");
 
@@ -333,6 +335,125 @@ public class Phase5TestRunner : MonoBehaviour
             Debug.LogError($"❌ [Phase 5 Test 9 / S09 FAIL] Yetersiz Kaynak testi başarısız: {result.RejectionCode}");
 
         return pass;
+    }
+
+    // ── Test 10 (S10): Research is timed + mixed plan executes fully (G1) ───
+    // Needs a running Age I match with a Player1 Town Center and Worker. The queued Worker and
+    // Barracks site stay in the match; the test's resources are restored and its Academy removed.
+    private bool Test10_S10_MixedPlanAtomicExecution()
+    {
+        const string team = "Player1";
+        var gm = GridManager.Instance;
+        var eco = PlayerEconomy.Instance != null ? PlayerEconomy.Instance.GetEconomy(team) : null;
+        TownCenter tc = null;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b is TownCenter t && !t.IsDestroyed && !t.IsUnderConstruction && t.teamId == team) tc = t;
+        WorkerUnit worker = null;
+        foreach (var w in FindObjectsByType<WorkerUnit>())
+            if (w != null && !w.IsDead && w.teamId == team) worker = w;
+        bool host = RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority;
+
+        if (gm == null || eco == null || tc == null || worker == null || !host || eco.currentAge != 1)
+        {
+            Debug.LogError("❌ [Phase 5 Test 10 / S10 FAIL] Needs a running Age I host match with a Player1 Town Center and Worker.");
+            return false;
+        }
+
+        float cell = gm.nodeRadius * 2f;
+        Vector2Int tcTile = CoordinateUtility.WorldToGrid(tc.transform.position, gm.gridSizeX, gm.gridSizeY, cell);
+        Vector2Int? academyTile = FirstValidTile(BuildingType.Academy, team, tcTile);
+        if (academyTile == null)
+        {
+            Debug.LogError("❌ [Phase 5 Test 10 / S10 FAIL] No free tile for the test Academy.");
+            return false;
+        }
+        Vector3 academyPos = BuildingPlacementManager.SnapToFootprint(BuildingType.Academy,
+            CoordinateUtility.GridToWorld(academyTile.Value, gm.gridSizeX, gm.gridSizeY, cell));
+        var academy = (Academy)Building.Create(BuildingType.Academy, team, academyPos);
+        gm.StampBuildingObstacle(academy); // registers it now and keeps the BUILD tile below off it
+
+        int food = eco.food, wood = eco.wood, gold = eco.gold;
+        eco.food = eco.wood = eco.gold = 5000;
+        bool pass = false;
+        string detail = "";
+        try
+        {
+            Vector2Int? buildTile = FirstValidTile(BuildingType.Barracks, team, tcTile);
+            if (buildTile == null) throw new System.InvalidOperationException("no free Barracks tile");
+
+            var (ageThenTech, r1) = GameActionValidator.ValidatePlan(
+                new List<ActionData> { Research("AgeII"), Research("Forging") }, null, team);
+            var (ageThenBuild, r2) = GameActionValidator.ValidatePlan(
+                new List<ActionData> { Research("AgeII"), Build("Stable", buildTile.Value) }, null, team);
+            bool timed = !ageThenTech && r1[0].IsValid && r1[1].RejectionCode == GameActionValidator.RejectionReason.TechnologyLocked
+                      && !ageThenBuild && r2[0].IsValid && r2[1].RejectionCode == GameActionValidator.RejectionReason.TechnologyLocked
+                      && eco.currentAge == 1 && eco.food == 5000 && academy.ResearchQueueCount == 0;
+
+            var plan = new ActionPlanData
+            {
+                plan_id = System.Guid.NewGuid().ToString(),
+                summary = "Phase5 S10 mixed plan",
+                actions = new List<ActionData>
+                {
+                    new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 },
+                    new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string> { worker.unitId },
+                        targetTile = CoordinateUtility.WorldToGrid(worker.transform.position, gm.gridSizeX, gm.gridSizeY, cell) },
+                    Build("Barracks", buildTile.Value),
+                    Research("AgeII")
+                }
+            };
+            int queued = TeamQueue(team, BuildingType.TownCenter);
+            int sites = TeamSites(team);
+            bool executed = AiCommanderPanel.ExecutePlanOnHost(plan, team, out string reason);
+            bool full = executed && TeamQueue(team, BuildingType.TownCenter) == queued + 1
+                     && TeamSites(team) == sites + 1 && academy.ResearchQueueCount == 1;
+
+            pass = timed && full;
+            detail = $"timed={timed} executed={executed} full={full} reason={reason}";
+        }
+        catch (System.InvalidOperationException e)
+        {
+            detail = e.Message;
+        }
+        finally
+        {
+            eco.food = food;
+            eco.wood = wood;
+            eco.gold = gold;
+            SafeDestroy(academy.gameObject);
+        }
+
+        if (pass)
+            Debug.Log("✅ [Phase 5 Test 10 / S10 Pass] Araştırma plan içinde kilit açmıyor; karışık plan (TRAIN+MOVE+BUILD+RESEARCH) eksiksiz yürütüldü.");
+        else
+            Debug.LogError($"❌ [Phase 5 Test 10 / S10 FAIL] Atomik yürütme testi başarısız: {detail}");
+        return pass;
+    }
+
+    private static ActionData Research(string tech) => new ActionData { actionType = "RESEARCH", technologyId = tech };
+
+    private static ActionData Build(string type, Vector2Int tile) => new ActionData { actionType = "BUILD", buildingType = type, targetTile = tile };
+
+    private static Vector2Int? FirstValidTile(BuildingType type, string team, Vector2Int origin)
+    {
+        foreach (var tile in BuildingPlacementManager.ValidTilesAround(type, team, origin, 25)) return tile;
+        return null;
+    }
+
+    private static int TeamQueue(string team, BuildingType type)
+    {
+        int n = 0;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b != null && !b.IsDestroyed && b.teamId == team && b.buildingType == type) n += b.QueueCount;
+        return n;
+    }
+
+    private static int TeamSites(string team)
+    {
+        int n = 0;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b != null && !b.IsDestroyed && b.IsUnderConstruction && b.teamId == team) n++;
+        return n;
     }
 
     private static void SafeDestroy(GameObject obj)
