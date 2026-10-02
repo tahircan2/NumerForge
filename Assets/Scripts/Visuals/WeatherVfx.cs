@@ -37,9 +37,9 @@ public class WeatherVfx : MonoBehaviour
     private const float SoundMetresPerSecond = 120f, MaxThunderDelay = 3f, FlashIntensity = 8f;
     private static readonly int StormFogId = Shader.PropertyToID("_StormFog");
 
-    // Local sky: a box PostProcessVolume (grade) + a directional-light cookie (cloud shadows) over the zone, both fading
-    // with `sky`. The volume trigger is the ground point the camera looks at, not the camera body.
-    private const float SkyFadeSeconds = 3f, SkyBlendMetres = 12f, CookieRes = 32, CloudDarkness = 0.55f;
+    // Local sky: a box PostProcessVolume (grade) over the zone, fading with `sky`; the cloud cover it asks for goes to
+    // WorldLighting (cloud shadows are map-wide now). The volume trigger is the ground point the camera looks at, not the camera body.
+    private const float SkyFadeSeconds = 3f, SkyBlendMetres = 12f;
     private struct Grade { public float exposure, saturation, cloud; public Color filter; }
     private static readonly Grade[] Grades =
     {
@@ -53,8 +53,6 @@ public class WeatherVfx : MonoBehaviour
     private BoxCollider skyBox;
     private Transform skyTrigger;
     private Light sun;
-    private Texture2D cookie;
-    private float[] cloudNoise;
     private float sky, zoneGround;
     private WeatherType skyType = WeatherType.Rain;
 
@@ -114,11 +112,6 @@ public class WeatherVfx : MonoBehaviour
         if (layer != null) layer.volumeTrigger = skyTrigger;
 
         sun = RenderSettings.sun;
-        cloudNoise = new float[(int)(CookieRes * CookieRes)];
-        for (int y = 0; y < CookieRes; y++)
-            for (int x = 0; x < CookieRes; x++)
-                cloudNoise[y * (int)CookieRes + x] = Mathf.PerlinNoise(x * 0.17f + 7.3f, y * 0.17f + 2.1f);
-        cookie = new Texture2D((int)CookieRes, (int)CookieRes, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
     }
 
     private void UpdateSky(WeatherType want)
@@ -140,27 +133,7 @@ public class WeatherVfx : MonoBehaviour
             var ray = new Ray(cam.transform.position, cam.transform.forward);
             skyTrigger.position = ground.Raycast(ray, out float t) ? ray.GetPoint(t) : cam.transform.position;
         }
-        ApplyCookie(g.cloud * sky);
-    }
-
-    // Cloud shadow blobs fade to white (no shadow) at the cookie edge, so the Clamp border never shows.
-    private void ApplyCookie(float strength)
-    {
-        if (sun == null) return;
-        if (strength <= 0f) { sun.cookie = null; return; }
-        int n = (int)CookieRes;
-        var px = new Color32[n * n];
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                float edge = Mathf.Clamp01(Mathf.Min(Mathf.Min(x, n - 1 - x), Mathf.Min(y, n - 1 - y)) / (n * 0.25f));
-                float cloud = Mathf.SmoothStep(0.35f, 0.75f, cloudNoise[y * n + x]) * strength * edge;
-                byte v = (byte)(255f * (1f - cloud * (1f - CloudDarkness)));
-                px[y * n + x] = new Color32(v, v, v, v);
-            }
-        cookie.SetPixels32(px);
-        cookie.Apply(false);
-        sun.cookie = cookie;
+        WorldLighting.WeatherCloud = g.cloud * sky;
     }
 
     private void Make(WeatherType type, string prefabName)
@@ -236,11 +209,6 @@ public class WeatherVfx : MonoBehaviour
             skyBox.size = new Vector3(zoneSize.x, 400f, zoneSize.z);
             skyVolume.blendDistance = SkyBlendMetres;
         }
-        if (sun != null)
-        {
-            sun.transform.position = zoneCenter + Vector3.up * ground;
-            sun.cookieSize2D = Vector2.one * (Mathf.Max(zoneSize.x, zoneSize.z) * 1.6f);
-        }
         if (shimmer != null)
         {
             shimmer.position = zoneCenter + Vector3.up * (ground + ShimmerHeight);
@@ -306,7 +274,7 @@ public class WeatherVfx : MonoBehaviour
     {
         Tween.StopAll(onTarget: this);
         Shader.SetGlobalFloat(WetnessId, 0f);
-        if (sun != null) sun.cookie = null;
+        WorldLighting.WeatherCloud = 0f;
         Shader.SetGlobalFloat(StormFogId, 0f);
         Shader.SetGlobalFloat(DrynessId, 0f);
         Shader.SetGlobalFloat(ShimmerId, 0f);
