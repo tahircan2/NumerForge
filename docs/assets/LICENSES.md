@@ -281,6 +281,15 @@ License: project-owned
 Where used in project: AudioService stingers
 ```
 
+### Footstep (Snow and Grass)
+
+```text
+Asset: Footstep(Snow and Grass) — 6 single grass steps used as step_grass1-6
+Creator: UNVERIFIED (owner to confirm author and licence; no readme in the pack)
+License: UNVERIFIED
+Where used in project: AudioService unit footsteps on grass
+```
+
 ### Menu and in-game music (OpenGameArt, CC-BY 3.0)
 
 ```text

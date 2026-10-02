@@ -16,6 +16,7 @@ public class AudioService : MonoBehaviour
     private const float Crossfade = 2f;
     private const int StepVoices = 8;
     private const float StepStride = 1.4f, StepRadius = 45f;
+    private const int StepsPerTick = 3, GrassVariants = 6;
 
     // vfx name -> (clips picked at random, volume, pitch spread). Pitch spread keeps repeats from sounding machine-gunned.
     private static readonly Dictionary<string, (string[] clips, float vol, float pitch)> Map = new Dictionary<string, (string[], float, float)>
@@ -75,7 +76,7 @@ public class AudioService : MonoBehaviour
     private readonly AudioSource[] fires = new AudioSource[2];
     private AudioLowPassFilter pauseFilter;
     private float quiet = 1f;
-    private float nextStepTick;
+    private float nextStepTick, crowdVolume = 0.4f;
     private string bedState = "";
     private string bedClip = "";
     private float lastCombat = -100f;
@@ -359,22 +360,31 @@ public class AudioService : MonoBehaviour
         var w = WeatherManager.Instance;
         bool wet = w != null && !w.IsTransitioning && (w.currentWeather == WeatherType.Rain || w.currentWeather == WeatherType.Storm);
 
+        // A marching group would otherwise fire in unison and clip: stagger each unit's stride, cap the steps per tick,
+        // and lower the volume as more units walk near the view.
+        int walkers = 0, played = 0;
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
             if (u == null || u.IsDead) continue;
             Vector3 pos = u.transform.position;
             strides.TryGetValue(u, out var st);
-            float d = st.pos == default ? 0f : st.dist + Vector3.Distance(new Vector3(pos.x, 0f, pos.z), new Vector3(st.pos.x, 0f, st.pos.z));
+            float moved = st.pos == default ? 0f : Vector3.Distance(new Vector3(pos.x, 0f, pos.z), new Vector3(st.pos.x, 0f, st.pos.z));
+            float d = st.pos == default ? Random.Range(0f, StepStride) : st.dist + moved;
             bool near = (pos - look).sqrMagnitude < StepRadius * StepRadius;
-            if (near && d >= StepStride && (u.teamId == sel.playerTeam || VisibilityService.IsEnemyVisible(sel.playerTeam, pos)))
+            if (near && moved > 0.001f) walkers++;
+            if (near && d >= StepStride && played < StepsPerTick && (u.teamId == sel.playerTeam || VisibilityService.IsEnemyVisible(sel.playerTeam, pos)))
             {
-                d = 0f;
+                played++;
+                d = -Random.Range(0f, 0.4f);
                 string surface = BridgeCrossing.TryGetBridgeSurfaceY(pos, out _) ? "wood"
                     : w != null && w.IsInWeatherZone(pos) ? (wet ? "mud" : "dirt") : "grass";
-                PlayStep($"SFX/step_{(u.unitType == UnitType.Cavalry ? "hoof" : surface)}{Random.Range(1, 4)}", pos);
+                bool hoof = u.unitType == UnitType.Cavalry;
+                PlayStep($"SFX/step_{(hoof ? "hoof" : surface)}{Random.Range(1, !hoof && surface == "grass" ? GrassVariants + 1 : 4)}", pos);
             }
             strides[u] = (pos, near ? d : 0f);
         }
+
+        crowdVolume = 0.4f / Mathf.Sqrt(Mathf.Max(1f, walkers / 3f));
 
         if (strides.Count > FogOfWarManager.RegisteredUnits.Count + 16)
         {
@@ -394,7 +404,7 @@ public class AudioService : MonoBehaviour
             s.transform.position = pos;
             s.pitch = Random.Range(0.9f, 1.1f);
             s.clip = clip;
-            s.volume = 0.35f;
+            s.volume = crowdVolume;
             s.Play();
             return;
         }
