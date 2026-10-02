@@ -1,5 +1,5 @@
 """
-İki Masa — AI Agent Gateway HTTP Server
+NumerForge — AI Agent Gateway HTTP Server
 Section 41, 50, 64, 65, 101:
 Provides an HTTP endpoint (http://127.0.0.1:8766/query) for the Unity HUD
 AiCommanderPanel to send queries to the LangGraph AI Commander agent
@@ -206,7 +206,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             payload = {
                 "status": "ok",
-                "service": "IkiMasa-Agent-Gateway",
+                "service": "NumerForge-Agent-Gateway",
                 "have_langgraph": HAVE_AGENT_RUNNER,
                 "port": PORT
             }

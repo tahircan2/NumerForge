@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://iki-masa/schemas/action_plan.schema.json",
   "title": "RTSActionPlan",
-  "description": "İki Masa — AI Strategic Commander ActionPlan schema. See Section 60 of CSE377_Iki_Masa_MASTER_v1_2.md.",
+  "description": "NumerForge — AI Strategic Commander ActionPlan schema. See Section 60 of CSE377_Iki_Masa_MASTER_v1_2.md.",
   "type": "object",
   "required": ["summary", "confidence", "snapshot_version", "actions"],
   "additionalProperties": false,

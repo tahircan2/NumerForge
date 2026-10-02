@@ -13,7 +13,7 @@ public static class BuildScript
     };
 
     private const string BuildDirectory = "Builds";
-    private const string ExecutableName = "IkiMasa_RTS.exe";
+    private const string ExecutableName = "NumerForge.exe";
 
     [MenuItem("Build/Build Windows Standalone (1920x1080)")]
     public static void BuildWindows()
@@ -30,7 +30,7 @@ public static class BuildScript
         string buildPath = Path.Combine(buildDir, ExecutableName);
 
         // 2. Configure PlayerSettings
-        PlayerSettings.productName = "IkiMasa_RTS";
+        PlayerSettings.productName = "NumerForge";
         PlayerSettings.companyName = "CSE377";
         PlayerSettings.defaultScreenWidth = 1920;
         PlayerSettings.defaultScreenHeight = 1080;

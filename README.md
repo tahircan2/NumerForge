@@ -1,4 +1,4 @@
-# İki Masa — Agentic Multiplayer RTS
+# NumerForge — Agentic Multiplayer RTS
 
 Unity 6 CSE-377 project: a two-player RTS (Photon Fusion 2 Host Mode) with an AI commander
 (LangGraph agent → MCP tools → human-approved ActionPlan → host validation → execution).
@@ -30,5 +30,5 @@ Player2 snapshot the host sends over Fusion (`ClientNetworkSync`). With no bridg
 
 [docs/setup.md](docs/setup.md) covers the Python environment, RAG index, start
 order (Unity host → AI gateway → client), the Windows build
-(`Builds/IkiMasa_RTS.exe`), the two-instance Fusion launch (`-host` / `-client`),
+(`Builds/NumerForge.exe`), the two-instance Fusion launch (`-host` / `-client`),
 tests and the evaluation run. Versions are in [VERSION_PINS.md](VERSION_PINS.md).

@@ -1,4 +1,4 @@
-# RAG Manifest — İki Masa
+# RAG Manifest — NumerForge
 
 Generated from the ChromaDB index `ai/rag/index` (collection `iki_masa_knowledge`, 43 records), built by
 `ai/rag/build_index.py` from `ai/rag/knowledge/`. Audit minimum: ≥6 units, ≥4 technologies, ≥5 rules.

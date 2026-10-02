@@ -1,5 +1,5 @@
 """
-İki Masa — Custom MCP Server
+NumerForge — Custom MCP Server
 Section 45: Python 3.10+, Official MCP Python SDK
 Section 46: 9 tools (8 live-state + 1 RAG)
 Section 47: Each tool has typed input, typed output, description, validation, error, logging
@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 mcp = FastMCP(
     name="iki-masa-game-server",
     instructions=(
-        "Read-only inspection and retrieval tools for İki Masa. "
+        "Read-only inspection and retrieval tools for NumerForge. "
         "NO gameplay execution — all actions go through ActionPlan → Unity Validator → host."
     ),
 )

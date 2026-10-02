@@ -1,5 +1,5 @@
 """
-Live State Bridge Integration Test — İki Masa
+Live State Bridge Integration Test — NumerForge
 Verifies that all 7 live state tools in live_state_tools.py:
 1. Connect smoothly to UnityLiveStateBridge HTTP Server if running.
 2. Report an explicit error (no invented state) when offline.

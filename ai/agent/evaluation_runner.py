@@ -1,5 +1,5 @@
 """
-İki Masa — evaluation benchmark (plan F11 11.1; 14 original + held-out planning prompts).
+NumerForge — evaluation benchmark (plan F11 11.1; 14 original + held-out planning prompts).
 
 Needs the live stack: Unity Play Mode with the bridge on UNITY_BRIDGE_URL, the MCP server (spawned by the agent)
 and OPENAI_API_KEY. Every plan the agent produces is validated by the real Unity GameActionValidator through the
@@ -228,7 +228,7 @@ def summarize(rows: list[dict]) -> dict:
 def render_markdown(s: dict, rows: list[dict]) -> str:
     lat = s["latency_ms"]
     md = [
-        "# İki Masa — Evaluation",
+        "# NumerForge — Evaluation",
         "",
         f"Date: {s['date']} · Model: `{s['model']}` · Validator: Unity `GameActionValidator` via bridge `/validate_plan`",
         "",

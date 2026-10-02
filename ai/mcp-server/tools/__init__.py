@@ -1,1 +1,1 @@
-"""MCP tools package for İki Masa."""
+"""MCP tools package for NumerForge."""

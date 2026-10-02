@@ -535,7 +535,7 @@ public class AiCommanderPanel : MonoBehaviour
             return false;
         }
 
-        string matchId = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.roomName : "IkiMasa_Room_1";
+        string matchId = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.roomName : "NumerForge_Room_1";
         if (!GameActionValidator.TryRegisterPlanExecution(plan.plan_id, matchId, team))
         {
             Debug.LogWarning($"[AiCommander FAIL] {team} plan '{plan.plan_id}' rejected: missing or already executed plan_id.");

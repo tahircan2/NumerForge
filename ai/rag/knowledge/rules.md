@@ -1,4 +1,4 @@
-# Game Rules — İki Masa Knowledge Base
+# Game Rules — NumerForge Knowledge Base
 
 > Version: v1.3 | Source of numbers: units.json, buildings.json, technologies.json,
 > operations.json, game_constants.json (same folder). Unity (GameData) and the MCP server

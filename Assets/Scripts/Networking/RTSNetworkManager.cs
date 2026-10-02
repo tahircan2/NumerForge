@@ -28,7 +28,7 @@ public class RTSNetworkManager : MonoBehaviour
     }
 
     [Header("Network Session Settings")]
-    public string roomName = "IkiMasa_Room_1";
+    public string roomName = "NumerForge_Room_1";
     public bool isHost = true;
     [Tooltip("Solo/offline run: no Photon Cloud session.")]
     public bool offline = false;
