@@ -215,14 +215,22 @@ def _last_turns(messages: list, turns: int) -> list:
     return messages[starts[-turns]:] if len(starts) > turns else messages
 
 
+def _mcp_launch() -> dict:
+    """Source: python server.py. Frozen (A5-02): the package itself is the interpreter, so `numerforge-ai mcp`."""
+    if getattr(sys, "frozen", False):
+        # A fresh instance, not a PyInstaller child: the bootloader would otherwise reuse the parent's runtime state.
+        return {"args": ["mcp"], "cwd": str(Path(sys.executable).parent),
+                "env": dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")}
+    return {"args": [str(_MCP_SERVER_DIR / "server.py")], "cwd": str(_MCP_SERVER_DIR), "env": dict(os.environ)}
+
+
 class AgentService:
     """Long-lived agent: one event loop thread, one MCP stdio session, per-team conversation memory."""
 
     def __init__(self, model=None):
         self.model_name = MODEL_NAME if model is None else getattr(model, "model_name", "custom")
         self._toolset = MCPToolset(
-            StdioTransport(command=sys.executable, args=[str(_MCP_SERVER_DIR / "server.py")],
-                           env=dict(os.environ), cwd=str(_MCP_SERVER_DIR), keep_alive=True),
+            StdioTransport(command=sys.executable, keep_alive=True, **_mcp_launch()),
             process_tool_call=_call_with_session, tool_error_behavior="failed")
         self._agent = Agent(model or f"openai:{MODEL_NAME}", output_type=AiReply,
                             instructions=[SYSTEM_PROMPT, RULE_SUMMARY, _brief_instructions],

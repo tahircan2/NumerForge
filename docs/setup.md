@@ -22,6 +22,9 @@ copy .env.example .env
 
 Every command below runs inside this venv.
 
+Or with [uv](https://docs.astral.sh/uv/) (same pins, locked in `ai/uv.lock`): `uv sync --project ai` creates
+`ai/.venv`, which the game's AI launcher also finds. Run commands with `uv run --project ai python …`.
+
 ## Game knowledge (RAG)
 
 Nothing to build: `search_game_knowledge` reads `ai/rag/knowledge/` directly (name/alias match + BM25, Turkish and
@@ -58,6 +61,12 @@ CLI agent check: `python ai/agent/agent_runner.py "What counters Cavalry?"`.
 
 Unity menu **Build → Build Windows Standalone (1920x1080)** (`Assets/Scripts/Editor/BuildScript.cs`) writes
 `Builds/NumerForge.exe`. `Builds/` is local output and is not committed.
+
+AI service package (host needs no Python): build it first on Windows with
+`uv run --project ai --group package python ai/build_package.py` → `ai/dist/AiService/numerforge-ai.exe`
+(PyInstaller one folder; knowledge + ActionPlan schema inside, no `.env` or key — the script fails if it finds one).
+The build menu copies it to `Builds/AiService/`, where the game starts it first; without it the build logs a warning
+and falls back to the repo's Python. `numerforge-ai mcp` is the MCP server sub-command the gateway uses itself.
 
 ## Two-instance launch (Fusion Host Mode)
 

@@ -8,6 +8,7 @@ Section 41: Real-time telemetry connection to UnityLiveStateBridge HTTP Server (
 """
 
 import os
+import sys
 import time
 import json
 import logging
@@ -260,7 +261,8 @@ def get_weather_forecast(session_id: str) -> dict:
 # ── Tool 6: estimate_plan_cost ────────────────────────────────────────────
 
 # Balance data loaded from ai/rag/knowledge/*.json — the same files Unity's GameData reads (AGENTS.md §1).
-_KNOWLEDGE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "rag", "knowledge")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "rag"))
+from knowledge_base import KNOWLEDGE_DIR as _KNOWLEDGE_DIR  # noqa: E402  (also right inside the frozen package)
 
 
 def _load_knowledge(name: str):

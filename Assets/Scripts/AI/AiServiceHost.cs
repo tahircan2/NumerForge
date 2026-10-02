@@ -12,7 +12,7 @@ using ProcessStartInfo = System.Diagnostics.ProcessStartInfo;
 /// restarts it after a crash (backoff, at most MaxCrashes in a row), stops it on quit or when this process becomes a
 /// client (D-AI-2: a client runs no AI). A service someone already started on the port is used as is ("external").
 /// Launcher order: packaged AiService/numerforge-ai next to the build (A5-02), else the repo's
-/// ai/agent/agent_server.py with NUMERFORGE_PYTHON, the ai/mcp-server or repo-root .venv, or python on PATH.
+/// ai/agent/agent_server.py with NUMERFORGE_PYTHON, the ai/, ai/mcp-server or repo-root .venv, or python on PATH.
 /// </summary>
 public class AiServiceHost : MonoBehaviour
 {
@@ -245,10 +245,10 @@ public class AiServiceHost : MonoBehaviour
         if (script == null || !File.Exists(script)) { why = "AI servisi bulunamadı (AiService klasörü yok)"; return false; }
 
         string python = Environment.GetEnvironmentVariable("NUMERFORGE_PYTHON");
-        string mcpVenv = Path.Combine(root, "ai", "mcp-server", ".venv"); // docs/setup.md creates the venv here
-        foreach (string venv in new[] { Path.Combine(mcpVenv, "Scripts", "python.exe"), Path.Combine(mcpVenv, "bin", "python"),
-                     Path.Combine(root, ".venv", "Scripts", "python.exe"), Path.Combine(root, ".venv", "bin", "python") })
-            if (string.IsNullOrEmpty(python) && File.Exists(venv)) python = venv;
+        // docs/setup.md: `uv sync` creates ai/.venv, the pip path ai/mcp-server/.venv.
+        foreach (string dir in new[] { Path.Combine(root, "ai", ".venv"), Path.Combine(root, "ai", "mcp-server", ".venv"), Path.Combine(root, ".venv") })
+            foreach (string venv in new[] { Path.Combine(dir, "Scripts", "python.exe"), Path.Combine(dir, "bin", "python") })
+                if (string.IsNullOrEmpty(python) && File.Exists(venv)) python = venv;
         if (string.IsNullOrEmpty(python)) python = win ? "python" : "python3";
 
         psi = new ProcessStartInfo(python, "\"" + script + "\"") { WorkingDirectory = root };
