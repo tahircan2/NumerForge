@@ -36,7 +36,7 @@ from fastmcp.client.transports import StdioTransport
 from pydantic import BaseModel, Field, WithJsonSchema
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.mcp import MCPToolset
-from pydantic_ai.messages import ModelRequest, ModelResponse, ToolCallPart, UserPromptPart
+from pydantic_ai.messages import ModelRequest, ModelResponse, ToolCallPart, ToolReturnPart, UserPromptPart
 from pydantic_ai.usage import UsageLimits
 
 logger = logging.getLogger(__name__)
@@ -146,6 +146,7 @@ class Deps:
     tool_trace: list = field(default_factory=list)
     brief: Any = None
     validation: Optional[dict] = None
+    first_plan_valid: Optional[bool] = None  # A7: plan validity before the validator loop corrected it
 
 
 def _brief_instructions(ctx: RunContext[Deps]) -> str:
@@ -203,6 +204,8 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
                                                            ctx.deps.ticket)
             if ctx.deps.validation is not None and not ctx.deps.validation.get("all_valid"):
                 problem = "Unity validator rejected it: " + "; ".join(rejection_reasons(ctx.deps.validation))
+    if ctx.deps.first_plan_valid is None:
+        ctx.deps.first_plan_valid = not problem
     if problem and ctx.retry < ctx.max_retries:
         raise ModelRetry("The ActionPlan is not valid: " + problem)
     return reply
@@ -267,6 +270,8 @@ class AgentService:
         calls = [p for m in result.new_messages() if isinstance(m, ModelResponse)
                  for p in m.parts if isinstance(p, ToolCallPart) and p.tool_name in {t["tool"] for t in deps.tool_trace}]
         chosen = [t["tool"] for t in deps.tool_trace if not t.get("auto")]
+        returns = [p.model_response_str() for m in result.new_messages() if isinstance(m, ModelRequest)
+                   for p in m.parts if isinstance(p, ToolReturnPart)]
         reply: AiReply = result.output
         schema_errors = plan_schema_errors(reply.plan) if reply.plan else []
         usage = result.usage
@@ -287,6 +292,9 @@ class AgentService:
             "schema_valid": None if reply.plan is None else not schema_errors,
             "schema_errors": schema_errors,
             "validation": deps.validation,
+            "first_plan_valid": deps.first_plan_valid,
+            # A7 number-consistency source: everything the model was shown as data this turn.
+            "tool_outputs": "\n".join([json.dumps(deps.brief, ensure_ascii=False, default=str), *returns]),
         }
 
     def ask(self, query: str, session_id: str, conversation_id: Optional[str] = None, ticket: Optional[str] = None) -> dict:
