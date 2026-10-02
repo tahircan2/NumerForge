@@ -62,6 +62,6 @@ public class BuildingStageView : MonoBehaviour
         else if (stage <= BuildingStage.Construction3) BuildingFeedbackTween.ConstructionStep(visual);
         else if (hit) BuildingFeedbackTween.Damage(visual);
         if (completed) VfxPool.Play("Building_Complete", pos, size / 3f);
-        else if (stage <= BuildingStage.Construction3) VfxPool.Play("Construction_Dust", pos, size / 3f);
+        else if (stage <= BuildingStage.Construction3) VfxPool.Play("Construction_Dust", pos, size / 3f * 0.4f);
     }
 }

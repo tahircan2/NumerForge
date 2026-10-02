@@ -9,7 +9,7 @@ using UnityEngine;
 public class LightShafts : MonoBehaviour
 {
     private const int MinQuality = 2;
-    private const float Length = 26f, Spacing = 15f, EdgeInset = 3f;
+    private const float Length = 30f, Spacing = 8f, EdgeInset = 2f;
     private const float Intensity = 0.3f;
 
     private static readonly int IntensityId = Shader.PropertyToID("_Intensity");
@@ -67,14 +67,14 @@ public class LightShafts : MonoBehaviour
         {
             // along the map edge, a few metres in: that is where the forest belt stands
             Vector3 p;
-            float t = (float)rng.NextDouble() * perimeter, inset = EdgeInset + Rand(rng, 0f, 8f);
+            float t = (float)rng.NextDouble() * perimeter, inset = EdgeInset + Rand(rng, 0f, 16f);
             float w = 2f * halfX, h = 2f * halfZ;
             if (t < w) p = new Vector3(-halfX + t, 0f, -halfZ + inset);
             else if ((t -= w) < h) p = new Vector3(halfX - inset, 0f, -halfZ + t);
             else if ((t -= h) < w) p = new Vector3(halfX - t, 0f, halfZ - inset);
             else p = new Vector3(-halfX + inset, 0f, halfZ - (t - w - h));
             p.y = MapVisualBuilder.GetTerrainHeightAtWorld(p);
-            float width = Rand(rng, 4.5f, 9f);
+            float width = Rand(rng, 10f, 20f);
             var go = new GameObject("Shaft");
             go.transform.SetParent(transform, false);
             go.transform.position = p;

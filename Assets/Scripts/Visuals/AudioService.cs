@@ -66,8 +66,9 @@ public class AudioService : MonoBehaviour
         { "Building_Complete", "Unit_Spawn", "Age_Up", "Tech_Done", "Thunder", "Ping_Move", "Ping_Attack", "Ping_Gather", "Ping_Obelisk",
           "Op_Add", "Op_Subtract", "Op_Multiply", "Op_Divide", "Op_Power", "Op_Derivative", "Op_Measure" };
 
-    private const float WorkZoomStart = 0.3f;    // below this much zoom-in, work sounds are silent (default view is ~0.5: a faint hint)
-    private const float WorkMinGap = 0.22f;      // seconds between any two work sounds (5 per second at most)
+    private const float WorkZoomStart = 0.15f;   // zoom-in below this gets only the faint floor gain
+    private const float WorkMinGain = 0.18f;     // work sounds at full zoom-out, relative to full zoom-in
+    private const float WorkMinGap = 0.15f;      // seconds between any two work sounds
     private const float WorldMinZoomGain = 0.45f; // combat/world sounds at full zoom-out, relative to full zoom-in
 
     private static AudioService instance;
@@ -205,10 +206,11 @@ public class AudioService : MonoBehaviour
                 float zoom = ZoomIn(), d = Flat(pos, look);
                 if (work)
                 {
-                    // Silent when zoomed out, swelling as the view closes in on the worker; only the middle of the view is heard.
-                    float r = Mathf.Lerp(12f, 24f, zoom);
-                    gain = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(WorkZoomStart, 1f, zoom)) * (1f - Mathf.SmoothStep(r * 0.3f, r, d));
-                    if (gain < 0.04f) return;
+                    // Faint when zoomed out, swelling as the view closes in on the worker; only the middle of the view is heard.
+                    float r = Mathf.Lerp(24f, 44f, zoom);
+                    gain = Mathf.Lerp(WorkMinGain, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(WorkZoomStart, 1f, zoom)))
+                        * (1f - Mathf.SmoothStep(r * 0.4f, r, d));
+                    if (gain < 0.03f) return;
                 }
                 else
                 {
