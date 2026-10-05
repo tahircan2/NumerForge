@@ -744,6 +744,7 @@ public class AiCommanderPanel : MonoBehaviour
         reason = "invalid plan";
         report = "";
         if (plan == null) return false;
+        if (NetworkedActionRequest.Instance == null) { reason = "no host executor"; return false; }
         var (allValid, results) = GameActionValidator.ValidatePlan(plan.actions, null, team);
         if (!allValid)
         {

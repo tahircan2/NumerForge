@@ -213,6 +213,7 @@ public class GameActionValidator : MonoBehaviour
 
     public static Dictionary<string, object> ActionDataToDictionary(ActionData a)
     {
+        if (a == null) return null;
         var d = new Dictionary<string, object>
         {
             ["action_type"] = a.actionType
@@ -390,7 +391,7 @@ public class GameActionValidator : MonoBehaviour
             {
                 foreach (var u in allUnits)
                 {
-                    if (u.unitId == id || u.name == id)
+                    if (u.unitId == id)
                     {
                         foundUnit = u;
                         break;
@@ -567,6 +568,9 @@ public class GameActionValidator : MonoBehaviour
         if (targetUnit.IsDead)
             return ValidationResult.Fail(RejectionReason.StalePlan, $"Target unit '{targetId}' is already dead (stale target)");
 
+        if (targetUnit.IsGarrisoned)
+            return ValidationResult.Fail(RejectionReason.StalePlan, $"Target unit '{targetId}' is garrisoned");
+
         bool isEnemy = targetUnit.teamId != playerId;
         if (isEnemy != (opDef.target == "enemy"))
             return ValidationResult.Fail(RejectionReason.TargetNotOwned, $"Operation '{opType}' must target a {opDef.target} unit");
@@ -598,6 +602,10 @@ public class GameActionValidator : MonoBehaviour
             return ValidationResult.Fail(RejectionReason.InvalidOperationParam,
                 opDef.paramMax == 0 ? $"Operation {opType} takes no parameter" : $"Operation {opType} parameter {opVal} out of range [{opDef.paramMin}, {opDef.paramMax}]");
 
+        string targetBlock = OperationService.TargetBlock(caster, opDef, targetUnit, opVal);
+        if (targetBlock != null)
+            return ValidationResult.Fail(RejectionReason.StalePlan, targetBlock);
+
         // 5. Essence cost check
         int essenceCost = OperationService.EffectiveCost(caster, opDef);
         if (state.numberEssence < essenceCost)
@@ -616,7 +624,7 @@ public class GameActionValidator : MonoBehaviour
         bool bestReady = false;
         foreach (var u in Object.FindObjectsByType<Unit>())
         {
-            if (u.teamId != teamId || u.unitType != UnitType.NumericAdept || u.IsDead) continue;
+            if (u.teamId != teamId || u.unitType != UnitType.NumericAdept || u.IsDead || u.IsGarrisoned) continue;
             float d = Vector3.Distance(u.transform.position, pos);
             bool ready = d <= def.range && OperationService.CooldownRemaining(u, def.name) <= 0f && !state.plannedCasts.Contains((u, def.name));
             if ((ready && !bestReady) || (ready == bestReady && d < best)) { best = d; caster = u; bestReady = ready; }

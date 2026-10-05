@@ -66,7 +66,7 @@ public static class OperationService
         bool bestReady = false;
         foreach (var u in Object.FindObjectsByType<Unit>())
         {
-            if (u.teamId != teamId || u.unitType != UnitType.NumericAdept || u.IsDead) continue;
+            if (u.teamId != teamId || u.unitType != UnitType.NumericAdept || u.IsDead || u.IsGarrisoned) continue;
             float d = Vector3.Distance(u.transform.position, pos);
             bool ready = def != null && d <= def.range && CooldownRemaining(u, def.name) <= 0f;
             if ((ready && !bestReady) || (ready == bestReady && d < best)) { best = d; caster = u; bestReady = ready; }
@@ -92,7 +92,7 @@ public static class OperationService
         ApplyTo(def, n, target, duration);
         if (def.radius > 0f)
             foreach (var u in Object.FindObjectsByType<Unit>())
-                if (u != target && !u.IsDead && u.teamId == target.teamId && u.unitType != UnitType.Worker
+                if (u != target && !u.IsDead && !u.IsGarrisoned && u.teamId == target.teamId && u.unitType != UnitType.Worker
                     && (def.target == "friendly" || caster.CanSee(u))
                     && Vector3.Distance(u.transform.position, target.transform.position) <= def.radius)
                     ApplyTo(def, n, u, duration);
@@ -171,7 +171,15 @@ public static class OperationService
     {
         def = string.IsNullOrEmpty(op) ? null : GameData.GetOperation(op);
         if (def == null) return $"unknown operation '{op}'";
-        if (caster == null || caster.IsDead || caster.unitType != UnitType.NumericAdept) return "caster must be a living Numeric Adept";
+        string block = TargetBlock(caster, def, target, n);
+        return block ?? CasterBlock(caster, def);
+    }
+
+    /// <summary>Shared, side-effect-free target rules for dry-run, manual casts and targeting previews.</summary>
+    public static string TargetBlock(Unit caster, GameData.OperationDef def, Unit target, int n)
+    {
+        if (def == null) return "unknown operation";
+        if (caster == null || caster.IsDead || caster.IsGarrisoned || caster.unitType != UnitType.NumericAdept) return "caster must be an available Numeric Adept";
         if (target == null || target.IsDead || target.IsGarrisoned) return "target not found";
         if (target.unitType == UnitType.Worker) return "target has no Value";
 
@@ -183,12 +191,14 @@ public static class OperationService
         bool paramOk = def.paramMax == 0 ? n == 0 : n >= def.paramMin && n <= def.paramMax;
         if (!paramOk) return def.paramMax == 0 ? "takes no parameter" : $"parameter must be {def.paramMin}..{def.paramMax}";
 
-        return CasterBlock(caster, def);
+        return null;
     }
 
     /// <summary>Target-independent gate (age, cooldown, essence); null when the caster may cast now.</summary>
     public static string CasterBlock(Unit caster, GameData.OperationDef def)
     {
+        if (def == null || caster == null || caster.IsDead || caster.IsGarrisoned || caster.unitType != UnitType.NumericAdept)
+            return "caster unavailable";
         var eco = PlayerEconomy.Instance.GetEconomy(caster.teamId);
         if (eco.currentAge < def.age) return $"requires Age {def.age}";
         if (CooldownRemaining(caster, def.name) > 0f) return "on cooldown";

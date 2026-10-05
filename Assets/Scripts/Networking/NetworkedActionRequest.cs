@@ -394,6 +394,8 @@ public class NetworkedActionRequest : MonoBehaviour
             if (b == null || b.IsDestroyed || b.IsUnderConstruction || b.teamId != requestingPlayerId || b.buildingType != buildingType)
                 continue;
 
+            if (!b.ProducedUnit.HasValue || !b.CanTrain(b.ProducedUnit.Value, out _)) continue;
+
             int q = b.QueueCount + (b.IsTraining ? 1 : 0);
             if (q < lowestQueue)
             {
