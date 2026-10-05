@@ -46,6 +46,7 @@ public static class LanguageChecks
             GameSettings.Language=1;
             Check(UiText.Reason("requires Age 3")=="Requires Age 3","English gate");
             Check(UiText.Reason("needs 17 essence")=="Needs 17 Essence","English live cost");
+            Check(UiText.Reason("needs essence")=="needs essence" && UiText.Reason("must target a unit")=="must target a unit","Malformed prose remains safe");
             GameSettings.Language=0;
             Check(UiText.Entries.Count>100,"Menu catalog loaded");
             foreach(var entry in UiText.Entries)

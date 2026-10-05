@@ -50,11 +50,11 @@ public static class UiText
     {
         if(string.IsNullOrEmpty(source)) return source;
         if(source.StartsWith("requires Age ",StringComparison.Ordinal)) return Format("reason.age",source.Substring("requires Age ".Length));
-        if(source.StartsWith("needs ",StringComparison.Ordinal) && source.EndsWith(" essence",StringComparison.Ordinal))
+        if(source.Length>=14 && source.StartsWith("needs ",StringComparison.Ordinal) && source.EndsWith(" essence",StringComparison.Ordinal))
             return Format("reason.essence",source.Substring(6,source.Length-6-8));
         if(source.StartsWith("out of range (",StringComparison.Ordinal) && source.EndsWith(")",StringComparison.Ordinal))
             return Format("reason.range",source.Substring("out of range (".Length,source.Length-"out of range (".Length-1));
-        if(source.StartsWith("must target a ",StringComparison.Ordinal) && source.EndsWith(" unit",StringComparison.Ordinal))
+        if(source.Length>=19 && source.StartsWith("must target a ",StringComparison.Ordinal) && source.EndsWith(" unit",StringComparison.Ordinal))
             return Format("reason.target",Translate(source.Substring("must target a ".Length,source.Length-"must target a ".Length-5)));
         return Translate(source);
     }
