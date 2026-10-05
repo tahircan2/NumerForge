@@ -30,6 +30,15 @@ public class WorkerUnit : Unit
         if (e.target == "Worker" && e.stat == "carryCapacity") carryBonus += Mathf.RoundToInt(e.add);
     }
 
+    public override void Stop()
+    {
+        CancelConstruction();
+        targetResource = null;
+        targetDropOff = null;
+        targetObelisk = null;
+        base.Stop();
+    }
+
     protected override void Update()
     {
         if (IsDead) return;
@@ -313,36 +322,6 @@ public class WorkerUnit : Unit
         return col != null && Vector3.Distance(col.ClosestPoint(transform.position), transform.position) <= 1.3f;
     }
 
-    private Vector3 GetPerimeterApproachPoint(Vector3 center, Vector3 halfExtents)
-    {
-        // Test 8 compass points around the footprint perimeter
-        Vector3[] candidates = new Vector3[]
-        {
-            center + new Vector3( halfExtents.x + 0.8f, 0,  0),
-            center + new Vector3(-halfExtents.x - 0.8f, 0,  0),
-            center + new Vector3( 0, 0,  halfExtents.z + 0.8f),
-            center + new Vector3( 0, 0, -halfExtents.z - 0.8f),
-            center + new Vector3( halfExtents.x + 0.7f, 0,  halfExtents.z + 0.7f),
-            center + new Vector3(-halfExtents.x - 0.7f, 0,  halfExtents.z + 0.7f),
-            center + new Vector3( halfExtents.x + 0.7f, 0, -halfExtents.z - 0.7f),
-            center + new Vector3(-halfExtents.x - 0.7f, 0, -halfExtents.z - 0.7f),
-        };
-
-        Vector3 closest = center;
-        float minDist = float.MaxValue;
-        foreach (var pt in candidates)
-        {
-            float d = Vector3.Distance(transform.position, pt);
-            if (d < minDist)
-            {
-                Node n = GridManager.Instance != null ? GridManager.Instance.NodeFromWorldPoint(pt) : null;
-                if (n != null && n.isWalkable) { minDist = d; closest = pt; }
-                else if (n == null) { minDist = d; closest = pt; } // fallback if no grid
-            }
-        }
-        closest.y = transform.position.y;
-        return closest;
-    }
 
     public void CommandDropOff()
     {

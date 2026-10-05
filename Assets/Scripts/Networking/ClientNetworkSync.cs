@@ -33,10 +33,10 @@ public class ClientNetworkSync : MonoBehaviour
     {
         public Vector3 pos, vel, smoothVel;
         public double receivedAt, simulationTime;
-        public float rotY;
+        public float rotY, sampleInterval;
     }
     private readonly Dictionary<string, Track> tracks = new Dictionary<string, Track>();
-    private const float MaxExtrapolation = 0.25f, SmoothTime = 0.09f;
+    private const float SmoothTime = 0.09f;
     private readonly Dictionary<string, float> clientSpawnedTimes = new Dictionary<string, float>();
 
     private void Awake()
@@ -60,10 +60,10 @@ public class ClientNetworkSync : MonoBehaviour
 
         // Snapshots arrive over Fusion (FusionSession.OnSnapshotData); only interpolation runs per frame.
         // 2. Smoothly interpolate unit positions towards authoritative Host positions (60+ FPS)
-        InterpolatePositions();
+        InterpolatePositions(Time.deltaTime);
     }
 
-    private void InterpolatePositions()
+    private void InterpolatePositions(float frameDelta)
     {
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
@@ -71,7 +71,9 @@ public class ClientNetworkSync : MonoBehaviour
             string key = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
             if (!tracks.TryGetValue(key, out Track t)) continue;
 
-            Vector3 desired = t.pos + t.vel * Mathf.Clamp((float)(Time.timeAsDouble - t.receivedAt), 0f, MaxExtrapolation);
+            // Match the measured host cadence; a fixed 250 ms ceiling froze replicas between 300 ms samples.
+            float predictionWindow = Mathf.Clamp(t.sampleInterval * 2f, 0.25f, 0.75f);
+            Vector3 desired = t.pos + t.vel * Mathf.Clamp((float)(Time.timeAsDouble - t.receivedAt), 0f, predictionWindow);
             Vector3 cur = u.transform.position;
             desired.y = cur.y; // ground height is the unit's own
             if ((desired - cur).sqrMagnitude > 6.25f)
@@ -81,14 +83,14 @@ public class ClientNetworkSync : MonoBehaviour
             }
             else
             {
-                Vector3 next = Vector3.SmoothDamp(cur, desired, ref t.smoothVel, SmoothTime, 40f, Time.deltaTime);
+                Vector3 next = Vector3.SmoothDamp(cur, desired, ref t.smoothVel, SmoothTime, 40f, frameDelta);
                 Vector3 step = next - cur;
                 step.y = 0f;
                 u.transform.position = new Vector3(next.x, cur.y, next.z);
                 if (step.sqrMagnitude > 1e-6f)
-                    u.transform.rotation = Quaternion.Slerp(u.transform.rotation, Quaternion.LookRotation(step.normalized), Time.deltaTime * 12f);
+                    u.transform.rotation = Quaternion.Slerp(u.transform.rotation, Quaternion.LookRotation(step.normalized), frameDelta * 12f);
                 else
-                    u.transform.rotation = Quaternion.Slerp(u.transform.rotation, Quaternion.Euler(0, t.rotY, 0), Time.deltaTime * 8f);
+                    u.transform.rotation = Quaternion.Slerp(u.transform.rotation, Quaternion.Euler(0, t.rotY, 0), frameDelta * 8f);
             }
 
             if (FusionSession.DiagnosticsEnabled)
@@ -98,7 +100,7 @@ public class ClientNetworkSync : MonoBehaviour
                 {
                     FusionSession.ClientMovingFrames++;
                     Vector3 moved = u.transform.position - cur;
-                    if (new Vector2(moved.x, moved.z).magnitude < 0.25f * speed * Time.deltaTime) FusionSession.ClientStallFrames++;
+                    if (new Vector2(moved.x, moved.z).magnitude < 0.25f * speed * frameDelta) FusionSession.ClientStallFrames++;
                 }
             }
         }
@@ -264,6 +266,19 @@ public class ClientNetworkSync : MonoBehaviour
                         allBuildings.Add(found);
                     }
 
+                    // A construction replica is a plain Building. Completion must instantiate its real behaviour.
+                    if (found != null && found.IsUnderConstruction && !bDto.is_under_construction && !bDto.is_destroyed && bDto.hp > 0)
+                    {
+                        found.ObstacleCleared = true; // Keep the shared footprint blocked for its replacement.
+                        FogOfWarManager.UnregisterBuilding(found);
+                        allBuildings.Remove(found);
+                        found.gameObject.SetActive(false);
+                        if (Application.isPlaying) Destroy(found.gameObject);
+                        else DestroyImmediate(found.gameObject);
+                        found = SpawnClientReplicatedBuilding(bDto.building_id, bDto.building_name, bDto.building_type, bDto.team_id, dtoPos, bDto.hp, bDto.max_hp, false);
+                        allBuildings.Add(found);
+                    }
+
                     if (found != null)
                     {
                         // A position match carries a locally made id; commands only reach the host under the host's id.
@@ -344,6 +359,13 @@ public class ClientNetworkSync : MonoBehaviour
             if ((targetUnit.garrisonedIn ?? "") != (dto.garrisoned_in ?? "")) targetUnit.SetGarrisoned(dto.garrisoned_in);
             targetUnit.currentHealth = hp;
             targetUnit.maxHealth = dto.max_hp;
+            targetUnit.attackDamage = dto.attack_damage;
+            targetUnit.armor = dto.armor;
+            targetUnit.attackRange = dto.attack_range;
+            targetUnit.attackCooldown = dto.attack_cooldown;
+            targetUnit.moveSpeed = dto.move_speed;
+            targetUnit.formationMoveSpeed = dto.formation_speed > 0f ? dto.formation_speed : (float?)null;
+            targetUnit.visionRange = dto.vision_range;
             targetUnit.holdGround = dto.hold_ground;
             // The host plays the exact operation; a client only sees the state change. Enemy Value is 0 until revealed.
             if (!spawned && dto.value_revealed && !targetUnit.isValueRevealed) VfxPool.Play("Op_Measure", targetUnit.transform.position);
@@ -355,6 +377,7 @@ public class ClientNetworkSync : MonoBehaviour
             if (targetUnit is WorkerUnit worker)
             {
                 worker.carriedAmount = dto.carry_amount;
+                worker.carryBonus = dto.carry_bonus;
                 if (Enum.TryParse<ResourceType>(dto.carry_type, out var carried)) worker.carriedResourceType = carried;
                 worker.HostWorkKind = dto.work_kind;
             }
@@ -371,6 +394,7 @@ public class ClientNetworkSync : MonoBehaviour
             double dt = simulationTime - t.simulationTime;
             if (dt > 0)
             {
+                t.sampleInterval = (float)dt;
                 // Speed over the last sample gap (xz only); a unit that did not move gets zero, so it stops at once.
                 Vector3 v = (hostPos - t.pos) / (float)dt;
                 v.y = 0f;

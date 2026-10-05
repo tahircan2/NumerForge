@@ -1,0 +1,208 @@
+using System;
+using System.Collections;
+using System.Linq;
+using UnityEngine;
+
+// Standalone opt-in: -host/-client -autoready -room UNIQUE -netparity -fps N.
+// Only the host creates test fixtures. Every tested client action uses the ordinary command path.
+public class NetworkCommandChecks : MonoBehaviour
+{
+    private static bool started;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Boot()
+    {
+        if (started || Array.IndexOf(Environment.GetCommandLineArgs(), "-netparity") < 0) return;
+        started = true;
+        var go = new GameObject("NetworkCommandChecks");
+        DontDestroyOnLoad(go);
+        go.AddComponent<NetworkCommandChecks>();
+    }
+
+    private static Unit UnitById(string id) => FogOfWarManager.RegisteredUnits.FirstOrDefault(u => u != null && u.unitId == id);
+    private static Building BuildingById(string id) => FogOfWarManager.RegisteredBuildings.FirstOrDefault(b => b != null && b.buildingId == id);
+    private static readonly string Team = "Player2";
+
+    private IEnumerator Check(string name, Action command, Func<bool> result, float timeout = 30f, bool allowEndedMatch = false)
+    {
+        command?.Invoke();
+        float end = Time.realtimeSinceStartup + timeout;
+        while (!result() && Time.realtimeSinceStartup < end)
+        {
+            if (!allowEndedMatch && RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority
+                && GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded) break;
+            yield return null;
+        }
+        if (!result())
+        {
+            Debug.LogError("[NetParity] FAIL " + name);
+            var helper = UnitById("ParityHelper");
+            if (helper != null) Debug.LogError($"[NetParity] helper state={helper.state} hp={helper.currentHealth} hold={helper.holdGround} pos={helper.transform.position} garrison={helper.garrisonedIn}");
+            Application.Quit(1);
+            throw new InvalidOperationException("Network parity failed: " + name);
+        }
+        Debug.Log("[NetParity] PASS " + name);
+    }
+
+    private static Vector3 BuildSpot(BuildingType type, Vector3 origin)
+    {
+        var gm = GridManager.Instance;
+        var node = gm.NodeFromWorldPoint(origin);
+        var tile = BuildingPlacementManager.ValidTilesAround(type, Team, new Vector2Int(node.gridX, node.gridY), 30).First();
+        var ctx = gm.Context;
+        return BuildingPlacementManager.SnapToFootprint(type, CoordinateUtility.GridToWorld(tile, ctx.Width, ctx.Height, ctx.CellSize));
+    }
+
+    private static void FixtureBuilding(BuildingType type, Vector3 origin, string id)
+    {
+        var b = Building.Create(type, Team, BuildSpot(type, origin), id);
+        GridManager.Instance.StampBuildingObstacle(b);
+    }
+
+    private static Unit FixtureUnit(UnitType type, string team, Vector3 pos, string id, bool passive = false)
+    {
+        var unit = Unit.Create(type, team, pos);
+        unit.unitId = id;
+        unit.holdGround = true;
+        FogOfWarManager.RegisterUnit(unit);
+        if (passive)
+        {
+            unit.maxHealth *= 100; // Keep the combat target alive until later operation checks.
+            unit.currentHealth = unit.maxHealth;
+            unit.enabled = false;
+        }
+        return unit;
+    }
+
+    private IEnumerator WeatherTransition()
+    {
+        while (PlayerEconomy.Instance.GetEconomy(Team).currentAge < 2) yield return null;
+        WeatherManager.Instance.SetWeather(WeatherType.Storm);
+        Debug.Log("[NetParity] host weather transition Storm");
+    }
+
+
+    private IEnumerator Start()
+    {
+        yield return Check("match start", null, () => RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame, 120f);
+        yield return new WaitForSecondsRealtime(3f);
+        var commands = NetworkedActionRequest.Instance;
+        var tc = BuildingById("Player2_TownCenter_0");
+        var worker = (WorkerUnit)UnitById("Player2_Worker");
+        if (RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            GameData.DevProductionSpeed = 10f; // Existing development acceleration, confined to this opt-in test process.
+            var eco = PlayerEconomy.Instance.GetEconomy(Team);
+            eco.food = eco.wood = eco.gold = 10000; // Fixture funds, never written to game data or saved settings.
+            eco.numberEssence = 1000;
+            FixtureBuilding(BuildingType.TownCenter, tc.transform.position, "ParityTC");
+            FixtureBuilding(BuildingType.Academy, tc.transform.position, "ParityAcademy");
+            FixtureBuilding(BuildingType.Observatory, tc.transform.position, "ParityObservatory");
+            WeatherManager.Instance.SetWeather(WeatherType.Clear);
+            StartCoroutine(WeatherTransition());
+            var hostile = Building.Create(BuildingType.House, "Player1", BuildSpot(BuildingType.House, worker.transform.position), "ParityEnemyHouse");
+            GridManager.Instance.StampBuildingObstacle(hostile);
+            FixtureUnit(UnitType.Worker, Team, worker.transform.position + Vector3.forward * 2, "ParityHelper");
+            FixtureUnit(UnitType.Spearman, Team, worker.transform.position + Vector3.right * 2, "ParitySoldier");
+            FixtureUnit(UnitType.NumericAdept, Team, worker.transform.position - Vector3.right * 2, "ParityAdept");
+            FixtureUnit(UnitType.Spearman, "Player1", worker.transform.position + Vector3.forward * 5, "ParityEnemy", true);
+            yield return Check("client surrender on host", null, () => GameVictoryManager.Instance.IsGameEnded && GameVictoryManager.Instance.EndedBySurrender && GameVictoryManager.Instance.Winner == "Player1", 300f);
+            yield return Check("host lobby return", null, () => RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame && GameVictoryManager.Instance != null && !GameVictoryManager.Instance.IsGameEnded, allowEndedMatch: true);
+            yield return Check("host second match", null, () => RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame && UnitById("Player2_Worker") != null, 120f);
+            yield return new WaitForSecondsRealtime(5f); // Keep authority alive until the client receives the new match's first state.
+            Debug.Log("[NetParity] COMPLETE host");
+            Application.Quit();
+            yield break;
+        }
+
+        yield return Check("fixture replication", null, () => BuildingById("ParityTC") != null && UnitById("ParityAdept") != null && UnitById("ParityEnemy") != null && BuildingById("ParityEnemyHouse") != null);
+        var selected = BuildingById("ParityTC");
+        var helper = (WorkerUnit)UnitById("ParityHelper");
+        var soldier = UnitById("ParitySoldier");
+        var adept = UnitById("ParityAdept");
+        var enemy = UnitById("ParityEnemy");
+        var ecoClient = PlayerEconomy.Instance.GetEconomy(Team);
+
+        Vector3 rally = worker.transform.position + Vector3.right * 3;
+        yield return Check("rally", () => commands.RequestSetRallyAuthoritative(Team, selected.buildingId, rally), () => selected.HasRallyPoint && (selected.RallyPoint - rally).sqrMagnitude < 0.01f);
+        int initialFood = ecoClient.food;
+        yield return Check("selected training", () => commands.RequestTrainUnitAuthoritative(Team, BuildingType.TownCenter, selected.buildingId), () => selected.QueueCount == 1 && tc.QueueCount == 0);
+        yield return Check("cancel/refund", () => commands.RequestCancelTrainAuthoritative(Team, selected.buildingId), () => selected.QueueCount == 0 && ecoClient.food == initialFood);
+        int workers = FogOfWarManager.RegisteredUnits.Count(u => u != null && u.teamId == Team && u.unitType == UnitType.Worker);
+        yield return Check("training completion/spawn", () => commands.RequestTrainUnitAuthoritative(Team, BuildingType.TownCenter, selected.buildingId),
+            () => selected.QueueCount == 0 && FogOfWarManager.RegisteredUnits.Count(u => u != null && u.teamId == Team && u.unitType == UnitType.Worker) > workers);
+        yield return Check("garrison", () => commands.RequestGarrisonAuthoritative(Team, worker.unitId, tc.buildingId), () => worker.IsGarrisoned);
+        yield return Check("unload", () => commands.RequestUnloadAuthoritative(Team, tc.buildingId), () => !worker.IsGarrisoned);
+
+        Vector3 before = helper.transform.position;
+        float formationSpeed = helper.moveSpeed * 0.5f;
+        yield return Check("formation move", () => commands.RequestMoveAuthoritative(Team, helper.unitId, before + Vector3.right * 4, formationSpeed: formationSpeed),
+            () => helper.formationMoveSpeed == formationSpeed && Vector3.Distance(before, helper.transform.position) > 1f);
+        yield return Check("stop", () => commands.RequestStopAuthoritative(Team, helper.unitId), () => helper.formationMoveSpeed == null && helper.state != UnitState.Moving);
+        yield return Check("hold", () => commands.RequestStopAuthoritative(Team, soldier.unitId, true), () => soldier.holdGround && soldier.state != UnitState.Moving);
+        yield return Check("release", () => commands.RequestStopAuthoritative(Team, soldier.unitId, false), () => !soldier.holdGround);
+        yield return Check("attack-move", () => commands.RequestMoveAuthoritative(Team, soldier.unitId, enemy.transform.position, true), () => soldier.state == UnitState.Moving || soldier.state == UnitState.Attacking);
+        yield return Check("attack", () => commands.RequestAttackUnitAuthoritative(Team, soldier.unitId, enemy.unitId), () => soldier.state == UnitState.Attacking);
+        yield return Check("stop attack", () => commands.RequestStopAuthoritative(Team, soldier.unitId, true), () => soldier.holdGround && soldier.state != UnitState.Moving);
+        var enemyHouse = BuildingById("ParityEnemyHouse");
+        int houseHp = enemyHouse.currentHealth;
+        yield return Check("attack building/damage", () => commands.RequestAttackBuildingAuthoritative(Team, soldier.unitId, enemyHouse.buildingId), () => enemyHouse.currentHealth < houseHp);
+        yield return Check("stop building attack", () => commands.RequestStopAuthoritative(Team, soldier.unitId, true), () => soldier.holdGround && soldier.state != UnitState.Moving);
+
+        var resource = FogOfWarManager.RegisteredResources.Where(n => n != null && !n.IsDepleted && n.resourceType == ResourceType.Food)
+            .OrderBy(n => (n.transform.position - worker.transform.position).sqrMagnitude).First();
+        yield return Check("gather/cargo", () => commands.RequestGatherAuthoritative(Team, worker.unitId, resource.name), () => worker.carriedAmount > 0, 60f);
+        int food = ecoClient.food;
+        yield return Check("dropoff/resources", () => commands.RequestDropOffAuthoritative(Team, worker.unitId), () => worker.carriedAmount == 0 && ecoClient.food > food, 60f);
+        yield return Check("stop gathering", () => commands.RequestStopAuthoritative(Team, worker.unitId), () => worker.state != UnitState.Gathering && worker.state != UnitState.Carrying);
+
+        Vector3 sitePos = BuildSpot(BuildingType.House, tc.transform.position);
+        Building site = null;
+        yield return Check("construction start", () => commands.RequestBuildAuthoritative(Team, worker.unitId, BuildingType.House, sitePos), () =>
+        {
+            site = FogOfWarManager.RegisteredBuildings.FirstOrDefault(b => b != null && b.teamId == Team && b.IsUnderConstruction && b.buildingType == BuildingType.House);
+            return site != null;
+        });
+        yield return Check("help build", () => commands.RequestHelpBuildAuthoritative(Team, helper.unitId, site.buildingId), () => helper.state == UnitState.Moving || helper.state == UnitState.Constructing);
+        yield return Check("construction completion/type", null, () => FogOfWarManager.RegisteredBuildings.Any(b => b is House && b.teamId == Team && !b.IsUnderConstruction && (b.transform.position - sitePos).sqrMagnitude < 0.1f), 60f);
+
+        yield return Check("research/worker upgrades", () => commands.RequestResearchAuthoritative(Team, "Wheelbarrow"), () => ecoClient.HasResearched("Wheelbarrow") && worker.carryBonus > 0);
+        yield return Check("Age II", () => commands.RequestResearchAuthoritative(Team, "AgeII"), () => ecoClient.currentAge == 2 && ecoClient.maxPopulation >= GameData.FindTechnology("AgeII").populationCap);
+        yield return Check("weather transition", null, () => WeatherManager.Instance.currentWeather == WeatherType.Storm && WeatherManager.Instance.NextWeatherKnown);
+        yield return Check("Age III", () => commands.RequestResearchAuthoritative(Team, "AgeIII"), () => ecoClient.currentAge == 3);
+
+        int value = soldier.unitValue, essence = ecoClient.numberEssence;
+        yield return Check("ADD/value/essence/cooldown", () => commands.RequestOperationAuthoritative(Team, "ADD", soldier.unitId, 1, adept.unitId),
+            () => soldier.unitValue > value && ecoClient.numberEssence < essence && OperationService.CooldownRemaining(adept, "ADD") > 0);
+        yield return Check("MEASURE/reveal", () => commands.RequestOperationAuthoritative(Team, "MEASURE", enemy.unitId, 0, adept.unitId),
+            () => enemy.isValueRevealed && OperationService.CooldownRemaining(adept, "MEASURE") > 0);
+        value = enemy.unitValue;
+        yield return Check("SUBTRACT/value", () => commands.RequestOperationAuthoritative(Team, "SUBTRACT", enemy.unitId, 1, adept.unitId),
+            () => enemy.unitValue < value && OperationService.CooldownRemaining(adept, "SUBTRACT") > 0);
+        value = soldier.unitValue;
+        yield return Check("MULTIPLY/value", () => commands.RequestOperationAuthoritative(Team, "MULTIPLY", soldier.unitId, 2, adept.unitId),
+            () => soldier.unitValue > value && OperationService.CooldownRemaining(adept, "MULTIPLY") > 0);
+        value = enemy.unitValue;
+        yield return Check("DIVIDE/value", () => commands.RequestOperationAuthoritative(Team, "DIVIDE", enemy.unitId, 2, adept.unitId),
+            () => enemy.unitValue < value && OperationService.CooldownRemaining(adept, "DIVIDE") > 0);
+        value = soldier.unitValue;
+        yield return Check("POWER/value", () => commands.RequestOperationAuthoritative(Team, "POWER", soldier.unitId, 2, adept.unitId),
+            () => soldier.unitValue > value && OperationService.CooldownRemaining(adept, "POWER") > 0);
+        yield return Check("DERIVATIVE/value", () => commands.RequestOperationAuthoritative(Team, "DERIVATIVE", enemy.unitId, 0, adept.unitId),
+            () => enemy.unitValue == 0 && OperationService.CooldownRemaining(adept, "DERIVATIVE") > 0);
+        yield return Check("weather forecast", null, () => WeatherManager.Instance.NextWeatherKnown && WeatherManager.Instance.timerRemaining > 0f);
+        var obelisk = FindObjectsByType<ArithmeticObelisk>().OrderBy(o => (o.transform.position - worker.transform.position).sqrMagnitude).First();
+        essence = ecoClient.numberEssence;
+        yield return Check("obelisk harvest/essence", () => commands.RequestHarvestObeliskAuthoritative(Team, worker.unitId, obelisk.name),
+            () => worker.state == UnitState.Gathering && ecoClient.numberEssence > essence, 90f);
+        yield return Check("stop obelisk harvest", () => commands.RequestStopAuthoritative(Team, worker.unitId), () => worker.state != UnitState.Gathering);
+        yield return Check("surrender/victory", () => commands.RequestSurrender(Team), () => GameVictoryManager.Instance.IsGameEnded && GameVictoryManager.Instance.Winner == "Player1");
+        yield return Check("client lobby return", () => RTSNetworkManager.Instance.ReturnToLobby(),
+            () => RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame && GameVictoryManager.Instance != null && !GameVictoryManager.Instance.IsGameEnded);
+        yield return Check("second match/reset", null, () => RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame
+            && ClientNetworkSync.Instance != null && ClientNetworkSync.Instance.isConnectedToHost
+            && UnitById("Player2_Worker") != null && UnitById("ParityAdept") == null
+            && PlayerEconomy.Instance.GetEconomy(Team).currentAge == 1 && !PlayerEconomy.Instance.GetEconomy(Team).HasResearched("Wheelbarrow"), 120f);
+        Debug.Log("[NetParity] COMPLETE client");
+        Application.Quit();
+    }
+}

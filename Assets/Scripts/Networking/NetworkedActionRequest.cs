@@ -30,7 +30,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     // ── Client Request Senders ───────────────────────────────────────────
 
-    public bool RequestMoveAuthoritative(string requestingPlayerId, string unitNetworkId, Vector3 targetPos, bool attackMove = false)
+    public bool RequestMoveAuthoritative(string requestingPlayerId, string unitNetworkId, Vector3 targetPos, bool attackMove = false, float? formationSpeed = null)
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
         {
@@ -39,6 +39,7 @@ public class NetworkedActionRequest : MonoBehaviour
                 action_type = attackMove ? "ATTACK_MOVE" : "MOVE",
                 player_id = requestingPlayerId,
                 unit_id = unitNetworkId,
+                formation_speed = formationSpeed ?? 0f,
                 target_x = targetPos.x,
                 target_y = targetPos.y,
                 target_z = targetPos.z
@@ -47,7 +48,7 @@ public class NetworkedActionRequest : MonoBehaviour
             return true;
         }
 
-        return ExecuteHostMoveValidation(requestingPlayerId, unitNetworkId, targetPos, attackMove);
+        return ExecuteHostMoveValidation(requestingPlayerId, unitNetworkId, targetPos, attackMove, formationSpeed);
     }
 
     public bool RequestStopAuthoritative(string requestingPlayerId, string unitNetworkId, bool? holdGround = null)
@@ -239,7 +240,7 @@ public class NetworkedActionRequest : MonoBehaviour
             return true;
         }
 
-        return ExecuteHostOperationValidation(requestingPlayerId, operation, targetUnitId, opParam, casterId);
+        return ExecuteHostOperationValidation(requestingPlayerId, operation, targetUnitId, opParam, casterId, allowApproach: true);
     }
 
     public bool RequestGarrisonAuthoritative(string requestingPlayerId, string unitId, string buildingId)
@@ -298,7 +299,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     // ── Host Execution Authorities ───────────────────────────────────────
 
-    public bool ExecuteHostMoveValidation(string requestingPlayerId, string unitNetworkId, Vector3 targetPos, bool attackMove = false)
+    public bool ExecuteHostMoveValidation(string requestingPlayerId, string unitNetworkId, Vector3 targetPos, bool attackMove = false, float? formationSpeed = null)
     {
         Unit u = FindUnitById(unitNetworkId);
         if (u != null)
@@ -309,6 +310,8 @@ public class NetworkedActionRequest : MonoBehaviour
                 return false;
             }
 
+            u.formationMoveSpeed = formationSpeed.HasValue && formationSpeed.Value > 0f
+                ? Mathf.Min(formationSpeed.Value, u.moveSpeed) : (float?)null;
             if (u is WorkerUnit worker) worker.PlayerMoveCommand(targetPos); // workers just move (plan 8.6)
             else if (attackMove) u.AttackMove(targetPos);
             else u.MoveTo(targetPos);
@@ -517,7 +520,7 @@ public class NetworkedActionRequest : MonoBehaviour
         return worker.CommandHelpBuild(site);
     }
 
-    public bool ExecuteHostOperationValidation(string requestingPlayerId, string operation, string targetUnitId, int opParam, string casterId = null)
+    public bool ExecuteHostOperationValidation(string requestingPlayerId, string operation, string targetUnitId, int opParam, string casterId = null, bool allowApproach = false)
     {
         Unit target = FindUnitById(targetUnitId);
         if (target == null) return false;
@@ -526,7 +529,11 @@ public class NetworkedActionRequest : MonoBehaviour
             ? OperationService.NearestAdept(requestingPlayerId, target.transform.position, operation)
             : FindUnitById(casterId);
         if (caster != null && caster.teamId != requestingPlayerId) { HostRejectReason = "caster is not yours"; return false; }
-        bool ok = OperationService.TryCast(caster, operation, target, opParam, out string reason);
+        // Manual orders approach like the host HUD; validated atomic AI plans retain the strict cast boundary.
+        string reason;
+        bool ok = allowApproach
+            ? OperationService.TryCastOrApproach(caster, operation, target, opParam, out reason)
+            : OperationService.TryCast(caster, operation, target, opParam, out reason);
         if (!ok) HostRejectReason = reason;
         return ok;
     }
@@ -583,8 +590,8 @@ public class NetworkedActionRequest : MonoBehaviour
         Vector3 target = new Vector3(req.target_x, req.target_y, req.target_z);
         switch (req.action_type)
         {
-            case "MOVE": return ExecuteHostMoveValidation(team, req.unit_id, target);
-            case "ATTACK_MOVE": return ExecuteHostMoveValidation(team, req.unit_id, target, attackMove: true);
+            case "MOVE": return ExecuteHostMoveValidation(team, req.unit_id, target, formationSpeed: req.formation_speed);
+            case "ATTACK_MOVE": return ExecuteHostMoveValidation(team, req.unit_id, target, attackMove: true, formationSpeed: req.formation_speed);
             case "STOP": return ExecuteHostStopValidation(team, req.unit_id, null);
             case "HOLD_GROUND": return ExecuteHostStopValidation(team, req.unit_id, req.op_param != 0);
             case "SURRENDER":
@@ -601,7 +608,7 @@ public class NetworkedActionRequest : MonoBehaviour
             case "BUILD":
                 return Enum.TryParse<BuildingType>(req.building_type, out var buildType) && ExecuteHostBuildValidation(team, req.unit_id, buildType, target);
             case "RESEARCH": return ExecuteHostResearchValidation(team, req.target_id);
-            case "CAST_OPERATION": return ExecuteHostOperationValidation(team, req.target_id, req.unit_id, req.op_param, req.caster_id);
+            case "CAST_OPERATION": return ExecuteHostOperationValidation(team, req.target_id, req.unit_id, req.op_param, req.caster_id, allowApproach: true);
             case "GARRISON": return ExecuteHostGarrisonValidation(team, req.unit_id, req.target_id);
             case "UNLOAD": return ExecuteHostUnloadValidation(team, req.unit_id);
             case "CANCEL_TRAIN": return ExecuteHostCancelTrainValidation(team, req.unit_id);
@@ -622,6 +629,7 @@ public class ActionRequestPayload
     public float target_x;
     public float target_y;
     public float target_z;
+    public float formation_speed; // 0 clears formation; positive values are capped to the host unit's speed.
     public string building_type;
     public int op_param;
     public string caster_id;

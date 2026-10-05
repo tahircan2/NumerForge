@@ -208,7 +208,7 @@ public class SelectionManager : MonoBehaviour
 
             if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
             {
-                NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, u.unitId, unitTargetPos);
+                NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, u.unitId, unitTargetPos, formationSpeed: u.formationMoveSpeed);
             }
             else if (u is WorkerUnit worker)
             {
@@ -820,7 +820,7 @@ public class SelectionManager : MonoBehaviour
             if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
             {
                 string idToSend = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
-                NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, unitTargetPos, attackMove);
+                NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, unitTargetPos, attackMove, u.formationMoveSpeed);
             }
             else if (u is WorkerUnit worker)
             {

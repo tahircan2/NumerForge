@@ -621,6 +621,13 @@ public class UnityLiveStateBridge : MonoBehaviour
                 team_id = u.teamId,
                 hp = u.currentHealth,
                 max_hp = u.maxHealth,
+                attack_damage = u.attackDamage,
+                armor = u.armor,
+                attack_range = u.attackRange,
+                attack_cooldown = u.attackCooldown,
+                move_speed = u.moveSpeed,
+                formation_speed = u.teamId == team ? u.formationMoveSpeed ?? 0f : 0f,
+                vision_range = u.visionRange,
                 value = enemy && !u.isValueRevealed ? 0 : u.unitValue,
                 value_revealed = u.isValueRevealed,
                 grid_x = 0,
@@ -632,6 +639,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                 state = u.state.ToString(),
                 hold_ground = !enemy && u.holdGround,
                 carry_amount = u is WorkerUnit cw ? cw.carriedAmount : 0,
+                carry_bonus = u is WorkerUnit capacityWorker ? capacityWorker.carryBonus : 0,
                 carry_type = u is WorkerUnit cw2 ? cw2.carriedResourceType.ToString() : null,
                 work_kind = u is WorkerUnit cw3 ? cw3.SyncedWorkKind : -1,
                 garrisoned_in = u.garrisonedIn,
@@ -912,6 +920,13 @@ public class UnityLiveStateBridge : MonoBehaviour
         public string team_id;
         public int hp;
         public int max_hp;
+        public int attack_damage;
+        public int armor;
+        public float attack_range;
+        public float attack_cooldown;
+        public float move_speed;
+        public float formation_speed;
+        public int vision_range;
         public int value;
         public bool value_revealed;
         public int grid_x;
@@ -923,6 +938,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public string state;
         public bool hold_ground;             // own units only
         public int carry_amount;
+        public int carry_bonus;
         public string carry_type;
         public int work_kind = -1; // workers only: 0 chop, 1 mine, 2 gather, 3 build
         public string garrisoned_in; // buildingId of the Town Center sheltering this unit
