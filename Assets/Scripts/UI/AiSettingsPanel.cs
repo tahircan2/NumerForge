@@ -28,9 +28,9 @@ public static class AiSettingsPanel
 
         public void Refresh()
         {
-            KeyHint.text = AiSettings.HasKey ? $"Kayıtlı anahtar: {AiSettings.MaskedKey}" : "Kayıtlı anahtar yok";
+            KeyHint.text = AiSettings.HasKey ? UiText.Format("ai.key.saved",AiSettings.MaskedKey) : UiText.Translate("Kayıtlı anahtar yok");
             string service = AiServiceHost.Instance != null ? AiServiceHost.Instance.StatusText : "AI: kapalı";
-            Status.text = TestLine.Length > 0 ? service + "\n" + TestLine : service;
+            Status.text = TestLine.Length > 0 ? service + "\n" + UiText.Translate(TestLine) : service;
         }
 
         public void SaveAndTest()

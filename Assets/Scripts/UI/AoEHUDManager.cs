@@ -76,11 +76,11 @@ public class AoEHUDManager : MonoBehaviour
                 if (IsNetworkClient)
                 {
                     NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(LocalTeam, b.buildingType, b.buildingId);
-                    ShowStatusMessage($"Training {type} (request sent to host)...");
+                    ShowStatusMessage(UiText.Format("feedback.train.request",GetUnitTitle(type)));
                     return;
                 }
                 bool ok = b.CanTrain(type, out string reason) && b.TrainUnit(type);
-                ShowStatusMessage(ok ? $"Training {type} ({d.trainTime / GameData.DevProductionSpeed:F0}s)..." : $"❌ Cannot train {type}: {reason}");
+                ShowStatusMessage(ok ? UiText.Format("feedback.train",GetUnitTitle(type),d.trainTime/GameData.DevProductionSpeed) : UiText.Format("feedback.train.block",GetUnitTitle(type),UiText.Reason(reason)));
             }, () => b.CanTrain(type, out string why) ? null : why, "Unit_" + type);
         }
 
@@ -113,8 +113,8 @@ public class AoEHUDManager : MonoBehaviour
         if (b is House house && !house.IsUnderConstruction)
         {
             var eco = PlayerEconomy.Instance.GetEconomy(LocalTeam);
-            CreateGridButton($"Housing\n(cap {eco.maxPopulation}, +{GameData.GetBuilding(BuildingType.House).populationBonus})", "🏠",
-                () => ShowStatusMessage($"🏠 Population {eco.currentPopulation}/{eco.maxPopulation}. Each House adds +{GameData.GetBuilding(BuildingType.House).populationBonus} while standing."));
+            CreateGridButton(UiText.Format("command.housing",eco.maxPopulation,GameData.GetBuilding(BuildingType.House).populationBonus), "🏠",
+                () => ShowStatusMessage(UiText.Format("feedback.housing",eco.currentPopulation,eco.maxPopulation,GameData.GetBuilding(BuildingType.House).populationBonus)));
         }
 
         if (b is GatheringCamp camp && !camp.IsUnderConstruction)
@@ -125,7 +125,7 @@ public class AoEHUDManager : MonoBehaviour
                 foreach (var u in FindObjectsByType<WorkerUnit>())
                     if (u.teamId == LocalTeam && !u.IsDead && (u.transform.position - camp.transform.position).sqrMagnitude <= 625f) near.Add(u);
                 SelectionManager.Instance.SelectUnits(near);
-                ShowStatusMessage(near.Count > 0 ? $"⛏️ {near.Count} workers selected — right-click a resource to gather." : "❌ No workers near this camp.");
+                ShowStatusMessage(near.Count > 0 ? UiText.Format("feedback.workers.selected",near.Count) : "❌ No workers near this camp.");
             });
         }
 
@@ -136,7 +136,7 @@ public class AoEHUDManager : MonoBehaviour
 
         if (b.QueueCount > 0)
         {
-            CreateGridButton($"Cancel Last\n({b.QueueCount} queued)", "❌", () =>
+            CreateGridButton(UiText.Format("command.queue.cancel",b.QueueCount), "❌", () =>
             {
                 bool ok = NetworkedActionRequest.Instance != null
                     ? NetworkedActionRequest.Instance.RequestCancelTrainAuthoritative(b.teamId, b.buildingId)
@@ -151,11 +151,11 @@ public class AoEHUDManager : MonoBehaviour
         if (IsNetworkClient)
         {
             NetworkedActionRequest.Instance?.RequestResearchAuthoritative(LocalTeam, tech.key);
-            ShowStatusMessage($"Researching {tech.name} (request sent to host)...");
+            ShowStatusMessage(UiText.Format("feedback.research.request",UiText.Translate(tech.name)));
             return;
         }
         bool ok = PlayerEconomy.Instance.CanResearch(tech.key, LocalTeam, out string reason) && PlayerEconomy.Instance.Research(tech.key, LocalTeam);
-        ShowStatusMessage(ok ? $"🔬 Researching {tech.name} ({tech.researchTime:F0}s)" : $"❌ {reason}");
+        ShowStatusMessage(ok ? UiText.Format("feedback.research",UiText.Translate(tech.name),tech.researchTime) : UiText.Reason(reason));
     }
 
     private void Awake()
@@ -400,7 +400,7 @@ public class AoEHUDManager : MonoBehaviour
                 if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(targetBuilding.transform.position, true);
 
                 string bName = targetBuilding.GetType().Name;
-                ShowStatusMessage($"⚔️ Focused {bName} ({lastMilitaryBuildingIndex + 1}/{militaryList.Count}) (F2)");
+                ShowStatusMessage(UiText.Format("feedback.focus.building",UiText.Translate(bName),lastMilitaryBuildingIndex+1,militaryList.Count));
             }
         }
         // F3: Cycle Idle Workers
@@ -425,7 +425,7 @@ public class AoEHUDManager : MonoBehaviour
                 if (SelectionManager.Instance != null) SelectionManager.Instance.SelectEntity(targetWorker.gameObject);
                 if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(targetWorker.transform.position, true);
 
-                ShowStatusMessage($"👷 Focused Idle Worker ({lastIdleWorkerIndex + 1}/{idleWorkers.Count}) (F3)");
+                ShowStatusMessage(UiText.Format("feedback.focus.worker",lastIdleWorkerIndex+1,idleWorkers.Count));
             }
         }
         // F4: Cycle Camera Overview / Map Center
@@ -485,7 +485,7 @@ public class AoEHUDManager : MonoBehaviour
 
         if (toastAge >= 0)
         {
-            if (eco.currentAge > toastAge) HudOverlay.Toast($"Age {eco.currentAge} reached");
+            if (eco.currentAge > toastAge) HudOverlay.Toast(UiText.Format("feedback.age",eco.currentAge));
             if (techs > toastTechs) HudOverlay.Toast("Technology researched");
             if (buildings > toastBuildings) HudOverlay.Toast("Building finished");
             if (storm && !toastStorm) HudOverlay.Toast("Storm over the Contested Center");
@@ -555,7 +555,7 @@ public class AoEHUDManager : MonoBehaviour
             string room = RTSNetworkManager.Instance.roomName;
             if (!linked || ping < 0f)
             {
-                networkStatusText.text = host ? $"HOST {room} | rakip bekleniyor" : "Bağlantı yok";
+                networkStatusText.text = host ? UiText.Format("network.waiting",room) : UiText.Translate("Bağlantı yok");
                 networkStatusText.color = host ? new Color(1f, 0.85f, 0.3f) : new Color(1f, 0.35f, 0.35f);
             }
             else
@@ -972,7 +972,7 @@ public class AoEHUDManager : MonoBehaviour
                     {
                         worker.CommandGather(nearest);
                     }
-                    ShowStatusMessage($"🌾 Gathering from {nearest.resourceType}...");
+                    ShowStatusMessage(UiText.Format("feedback.gather",UiText.Translate(nearest.resourceType.ToString())));
                 }
                 else
                 {
@@ -1013,7 +1013,7 @@ public class AoEHUDManager : MonoBehaviour
                     {
                         worker.CommandDropOff();
                     }
-                    ShowStatusMessage($"📦 Returning to Town Center to drop off {worker.carriedAmount} {worker.carriedResourceType}...");
+                    ShowStatusMessage(UiText.Format("feedback.drop",worker.carriedAmount,UiText.Translate(worker.carriedResourceType.ToString())));
                 }
                 else
                 {
@@ -1066,7 +1066,7 @@ public class AoEHUDManager : MonoBehaviour
                     {
                         u.Attack(nearestEnemy);
                     }
-                    ShowStatusMessage($"⚔️ Engaging hostile {nearestEnemy.unitType}!");
+                    ShowStatusMessage(UiText.Format("feedback.attack",GetUnitTitle(nearestEnemy.unitType)));
                 }
                 else
                 {
@@ -1167,7 +1167,7 @@ public class AoEHUDManager : MonoBehaviour
                         }
                     }
                 }
-                ShowStatusMessage($"🌾 Dispatched {assigned} workers to gather resources!");
+                ShowStatusMessage(UiText.Format("feedback.gather.group",assigned));
             });
 
             CreateGridButton("Harvest Obelisk\n(Workers)", "🏛️", () =>
@@ -1191,7 +1191,7 @@ public class AoEHUDManager : MonoBehaviour
                             count++;
                         }
                     }
-                    ShowStatusMessage($"🏛️ Dispatched {count} workers to harvest Number Obelisk!");
+                    ShowStatusMessage(UiText.Format("feedback.obelisk.group",count));
                 }
             });
 
@@ -1213,7 +1213,7 @@ public class AoEHUDManager : MonoBehaviour
                         count++;
                     }
                 }
-                ShowStatusMessage($"📦 Returning {count} workers with load to Town Center!");
+                ShowStatusMessage(UiText.Format("feedback.drop.group",count));
             });
         }
 
@@ -1266,7 +1266,7 @@ public class AoEHUDManager : MonoBehaviour
                             ordered++;
                         }
                     }
-                    ShowStatusMessage($"⚔️ {ordered} military units charging hostile {nearestEnemy.unitType}!");
+                    ShowStatusMessage(UiText.Format("feedback.attack.group",ordered,GetUnitTitle(nearestEnemy.unitType)));
                 }
                 else
                 {

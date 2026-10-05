@@ -20,6 +20,9 @@ public class AiStatusBadge : MonoBehaviour
     private float lastLatencyMs = -1f;
     private float nextPoll;
     private bool polling;
+    private int shownLanguage = -1;
+    private bool readyText;
+    private string failureReason;
 
     private static bool ViaHost => RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority;
 
@@ -32,6 +35,12 @@ public class AiStatusBadge : MonoBehaviour
     // Polled only while the panel is closed; an open panel shows the request state itself.
     private void Update()
     {
+        if (shownLanguage != GameSettings.Language)
+        {
+            shownLanguage = GameSettings.Language;
+            if (readyText) ShowReady();
+            else if (failureReason != null) Show(UiText.Format("ai.badge.off",UiText.Translate(failureReason)),Down);
+        }
         if (ViaHost)
         {
             if (model == null && label != null && label.text != ViaHostText) Show(ViaHostText, UiTheme.Muted);
@@ -74,8 +83,8 @@ public class AiStatusBadge : MonoBehaviour
             yield return req.SendWebRequest();
             polling = false;
             GatewayHealth health = req.result == UnityWebRequest.Result.Success ? Parse(req.downloadHandler.text) : null;
-            if (health == null) Show("AI kapalı", Down);
-            else if (!health.ready) Show($"AI kapalı ({ReasonLabel(health.reason)})", Down);
+            if (health == null) { failureReason=null; Show("AI kapalı", Down); }
+            else if (!health.ready) { failureReason=ReasonLabel(health.reason); Show(UiText.Format("ai.badge.off",UiText.Translate(failureReason)), Down); }
             else
             {
                 if (!string.IsNullOrEmpty(health.model)) model = health.model;
@@ -93,11 +102,16 @@ public class AiStatusBadge : MonoBehaviour
     private static string ReasonLabel(string reason) =>
         reason == "no_api_key" ? "API anahtarı yok" : reason == "agent_unavailable" ? "ajan yüklenemedi" : reason;
 
-    private void ShowReady() =>
-        Show(lastLatencyMs < 0f ? $"AI: hazır · {model}" : $"AI: hazır · {model} · {lastLatencyMs / 1000f:0.0} sn", UiTheme.Muted);
+    private void ShowReady()
+    {
+        Show(lastLatencyMs<0f ? UiText.Format("ai.service.ready",model) : UiText.Format("ai.badge.ready.time",model,lastLatencyMs/1000f),UiTheme.Muted);
+        readyText=true;
+        failureReason=null;
+    }
 
     private void Show(string text, Color color)
     {
+        readyText=false;
         if (label == null) return;
         label.text = text;
         label.color = color;

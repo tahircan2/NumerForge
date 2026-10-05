@@ -35,6 +35,6 @@ public class Observatory : Building
         if (WeatherManager.Instance == null) return "Weather telemetry offline";
         if (!WeatherManager.Instance.NextWeatherKnown) return "Forecast unavailable";
         var wm = WeatherManager.Instance;
-        return $"Forecast: {wm.nextWeather} in {wm.timerRemaining:F0}s, then {wm.afterNextWeather} (Current: {wm.currentWeather})";
+        return UiText.Format("weather.forecast",UiText.Translate(wm.nextWeather.ToString()),wm.timerRemaining,UiText.Translate(wm.afterNextWeather.ToString()),UiText.Translate(wm.currentWeather.ToString()));
     }
 }

@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Linq;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
@@ -55,8 +56,8 @@ public static class PlayerInformationChecks
             {
                 weather.currentWeather = kind;
                 string display = panel.CalculateActionCostDisplay(action);
-                Check(display.Contains($"{OperationService.EffectiveCost(first, def)} Essence") && display.Contains(first.unitId), "Effective weather cost and current caster");
-                Check(display.Contains("estimate") && display.Contains("host rechecks"), "Honest current-state estimate");
+                Check(display.Contains($"{OperationService.EffectiveCost(first, def)} {UiText.Translate("Essence")}") && display.Contains(first.unitId), "Effective weather cost and current caster");
+                Check(display.Contains(GameSettings.Language==0 ? "Anlık tahmin" : "Current estimate") && display.Contains(GameSettings.Language==0 ? "sunucu yeniden kontrol eder" : "host rechecks"), "Honest current-state estimate");
             }
             Check(OperationService.EffectiveCost(first, def) != clearCost, "Fixture actually exercises non-neutral weather cost");
             var root = new GameObject("CostRow", typeof(RectTransform));
@@ -66,16 +67,17 @@ public static class PlayerInformationChecks
             var refresh = typeof(AiCommanderPanel).GetMethod("RefreshCostRows", BindingFlags.Instance | BindingFlags.NonPublic);
             weather.currentWeather = WeatherType.Clear; refresh.Invoke(panel, null); string before = label.text;
             weather.currentWeather = WeatherType.Heatwave; refresh.Invoke(panel, null);
-            Check(label.text != before && label.text.Contains($"{OperationService.EffectiveCost(first, def)} Essence"), "Existing approval row refreshes with weather");
+            Check(label.text != before && label.text.Contains($"{OperationService.EffectiveCost(first, def)} {UiText.Translate("Essence")}"), "Existing approval row refreshes with weather");
             var reserved = new HashSet<(Unit, string)> { (first, "ADD") };
             Check(OperationService.NearestAdept("Player1", target.transform.position, "ADD", reserved) == second, "Repeated casts share validator selector");
             var calculate = typeof(AiCommanderPanel).GetMethod("CalculateActionCostDisplay", BindingFlags.Instance | BindingFlags.NonPublic);
             string next = (string)calculate.Invoke(panel, new object[] { action, reserved });
             Check(next.Contains(second.unitId) && reserved.Contains((second, "ADD")), "Preview reserves candidate without gameplay mutation");
             action.operationType = "SUBTRACT"; action.targetUnitId = hidden.unitId;
-            Check(panel.CalculateActionCostDisplay(action) == "Current cost: unknown • target unavailable • host rechecks", "Hidden target gives no candidate/position inference");
+            string unavailable=GameSettings.Language==0 ? "Anlık maliyet: bilinmiyor • hedef kullanılamıyor • sunucu yeniden kontrol eder" : "Current cost: unknown • target unavailable • host rechecks";
+            Check(panel.CalculateActionCostDisplay(action) == unavailable, "Hidden target gives no candidate/position inference");
             action.targetUnitId = "missing";
-            Check(panel.CalculateActionCostDisplay(action).Contains("unknown"), "Missing target unknown");
+            Check(panel.CalculateActionCostDisplay(action)==unavailable, "Missing and hidden targets have identical disclosure");
             bool languageExisted=PlayerPrefs.HasKey("set.language"); int oldLanguage=PlayerPrefs.GetInt("set.language");
             try
             {
@@ -90,6 +92,42 @@ public static class PlayerInformationChecks
                 }
             }
             finally { if(languageExisted) PlayerPrefs.SetInt("set.language",oldLanguage); else PlayerPrefs.DeleteKey("set.language"); }
+            // Exercise the real panel reformat path: language changes must never approve or replace its pending plan.
+            var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+            var motionField=typeof(UiMotion).GetField("instance",BindingFlags.Static|BindingFlags.NonPublic);
+            var previousMotion=motionField.GetValue(null);
+            motionField.SetValue(null,new GameObject("InformationMotion").AddComponent<UiMotion>());
+            var content=new GameObject("LanguageActions",typeof(RectTransform),typeof(UnityEngine.UI.VerticalLayoutGroup),typeof(UnityEngine.UI.ContentSizeFitter));
+            var rect=(RectTransform)content.transform; rect.sizeDelta=new Vector2(120,100);
+            var view=new GameObject("LanguageActionsViewport",typeof(RectTransform),typeof(Canvas),typeof(UnityEngine.UI.ScrollRect));
+            view.GetComponent<Canvas>().renderMode=RenderMode.WorldSpace;
+            var viewport=(RectTransform)view.transform; viewport.sizeDelta=new Vector2(120,40);
+            rect.SetParent(viewport,false); rect.anchorMin=new Vector2(0,1); rect.anchorMax=Vector2.one; rect.pivot=new Vector2(0.5f,1); rect.sizeDelta=new Vector2(0,100);
+            var scroll=view.GetComponent<UnityEngine.UI.ScrollRect>(); scroll.viewport=viewport; scroll.content=rect; scroll.horizontal=false;
+            var layout=content.GetComponent<UnityEngine.UI.VerticalLayoutGroup>(); layout.childControlWidth=true; layout.childForceExpandWidth=true; layout.childControlHeight=true; layout.childForceExpandHeight=false;
+            content.GetComponent<UnityEngine.UI.ContentSizeFitter>().verticalFit=UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
+            typeof(AiCommanderPanel).GetField("actionsContainer",flags).SetValue(panel,rect);
+            typeof(AiCommanderPanel).GetField("panelRoot",flags).SetValue(panel,panel.gameObject);
+            var plan=new ActionPlanData { actions=new List<ActionData>{action},summary="Ayarlar",confidence=0.75f };
+            typeof(AiCommanderPanel).GetField("_shownPlan",flags).SetValue(panel,plan);
+            typeof(AiCommanderPanel).GetField("_pendingPlan",flags).SetValue(panel,plan);
+            try
+            {
+                typeof(AiCommanderPanel).GetMethod("PopulateUI",flags).Invoke(panel,new object[]{plan,null});
+                Canvas.ForceUpdateCanvases(); refresh.Invoke(panel,null); Canvas.ForceUpdateCanvases();
+                scroll.verticalNormalizedPosition=0;
+                // Runtime destroys old rows at frame end; drain this isolated Editor fixture explicitly before reformat.
+                foreach(Transform child in rect.Cast<Transform>().ToArray()) UnityEngine.Object.DestroyImmediate(child.gameObject);
+                PlayerPrefs.SetInt("set.language",1-GameSettings.Language);
+                typeof(AiCommanderPanel).GetMethod("Update",flags).Invoke(panel,null);
+                UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(rect); refresh.Invoke(panel,null);
+                Check(ReferenceEquals(typeof(AiCommanderPanel).GetField("_pendingPlan",flags).GetValue(panel),plan),"Language reformat preserves pending approval identity");
+                Check(Mathf.Abs(scroll.verticalNormalizedPosition)<0.01f,"Language reformat preserves scroll position after wrapped height recalculation");
+                var card=rect.GetComponentInChildren<TMP_Text>();
+                Check(card.text.Contains(GameSettings.Language==0?"sunucu yeniden kontrol eder":"host rechecks"),"Existing approval card follows language");
+                Check(card.GetComponentInParent<UnityEngine.UI.LayoutElement>().preferredHeight>56,"Narrow card expands to show full authoritative warning (width="+card.rectTransform.rect.width+", preferred="+card.GetComponentInParent<UnityEngine.UI.LayoutElement>().preferredHeight+")");
+            }
+            finally { motionField.SetValue(null,previousMotion); if(languageExisted) PlayerPrefs.SetInt("set.language",oldLanguage); else PlayerPrefs.DeleteKey("set.language"); }
             UnityEngine.Debug.Log("[PlayerInformationChecks] PASS");
         }
         finally

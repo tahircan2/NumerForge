@@ -170,7 +170,7 @@ public class LobbyNetworkUI : MonoBehaviour
             {
                 countdownText.gameObject.SetActive(true);
                 int sec = Mathf.CeilToInt(RTSNetworkManager.Instance.countdownTimer);
-                countdownText.text = $"🔥 OYUN BAŞLIYOR: {sec}...";
+                countdownText.text = UiText.Format("network.countdown",sec);
             }
         }
         else if (countdownText != null && countdownText.gameObject.activeSelf)
@@ -653,15 +653,15 @@ public class LobbyNetworkUI : MonoBehaviour
         if (net.offline) { msg = "Çevrimdışı mod (-offline): Photon kullanılmıyor."; col = UiTheme.Muted; }
         else switch (link)
         {
-            case FusionSession.Link.Connecting: msg = $"🔄 Photon'a bağlanılıyor, '{room}' odası açılıyor..."; col = warn; break;
-            case FusionSession.Link.SearchingRoom: msg = $"🔎 '{room}' odası aranıyor... (host odayı açana kadar bekleniyor)"; col = warn; break;
-            case FusionSession.Link.Joining: msg = $"✔ '{room}' odası bulundu! Katılınıyor..."; col = good; break;
-            case FusionSession.Link.RoomNotFound: msg = $"❌ '{room}' koduyla oda bulunamadı. Kodu kontrol et; host odayı açmış olmalı."; col = bad; break;
-            case FusionSession.Link.RoomTaken: msg = $"❌ '{room}' kodu başka bir odada kullanılıyor. Farklı bir kod dene."; col = bad; break;
-            case FusionSession.Link.Failed: msg = $"❌ Bağlantı kurulamadı: {fs.StateDetail}"; col = bad; break;
+            case FusionSession.Link.Connecting: msg = UiText.Format("network.connecting",room); col = warn; break;
+            case FusionSession.Link.SearchingRoom: msg = UiText.Format("network.searching",room); col = warn; break;
+            case FusionSession.Link.Joining: msg = UiText.Format("network.joining",room); col = good; break;
+            case FusionSession.Link.RoomNotFound: msg = UiText.Format("network.notfound",room); col = bad; break;
+            case FusionSession.Link.RoomTaken: msg = UiText.Format("network.taken",room); col = bad; break;
+            case FusionSession.Link.Failed: msg = UiText.Format("network.failed",fs.StateDetail); col = bad; break;
             case FusionSession.Link.InRoom:
-                if (isHost) msg = isClientConn ? $"🟢 '{room}' odası dolu — rakip bağlandı." : $"🌐 '{room}' odası açıldı — arkadaşın bu kodla katılsın.";
-                else msg = $"🟢 '{room}' odasına bağlandın.";
+                if (isHost) msg = UiText.Format(isClientConn ? "network.full" : "network.open",room);
+                else msg = UiText.Format("network.joined",room);
                 col = good; break;
             default: msg = "Henüz bir odada değilsin."; col = UiTheme.Muted; break;
         }
@@ -858,7 +858,7 @@ public class LobbyNetworkUI : MonoBehaviour
         }
         catch (Exception) { serverPingMs = -1f; }
         if (connectPing != null)
-            connectPing.text = serverPingMs >= 0f ? $"📶 Photon sunucu gecikmesi: {serverPingMs:F0} ms" : "📶 Photon sunucu gecikmesi ölçülemedi (ICMP engelli olabilir)";
+            connectPing.text = serverPingMs >= 0f ? UiText.Format("network.ping",serverPingMs) : UiText.Translate("📶 Photon sunucu gecikmesi ölçülemedi (ICMP engelli olabilir)");
     }
 
     private void OnToggleReady()
