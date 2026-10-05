@@ -58,7 +58,7 @@ public static class OperationService
 
     // ponytail: callers have no caster id, so the team's nearest Adept casts; the 5.5 panel passes its selected Adept; network caster_id is F7.
     // With op: the nearest Adept that is in range and off cooldown, so one busy Adept never blocks a ready one.
-    public static Unit NearestAdept(string teamId, Vector3 pos, string op = null)
+    public static Unit NearestAdept(string teamId, Vector3 pos, string op = null, ISet<(Unit, string)> plannedCasts = null)
     {
         var def = string.IsNullOrEmpty(op) ? null : GameData.GetOperation(op);
         Unit caster = null;
@@ -68,7 +68,8 @@ public static class OperationService
         {
             if (u.teamId != teamId || u.unitType != UnitType.NumericAdept || u.IsDead || u.IsGarrisoned) continue;
             float d = Vector3.Distance(u.transform.position, pos);
-            bool ready = def != null && d <= def.range && CooldownRemaining(u, def.name) <= 0f;
+            bool ready = def != null && d <= def.range && CooldownRemaining(u, def.name) <= 0f
+                && !(plannedCasts?.Contains((u, def.name)) ?? false);
             if ((ready && !bestReady) || (ready == bestReady && d < best)) { best = d; caster = u; bestReady = ready; }
         }
         return caster;

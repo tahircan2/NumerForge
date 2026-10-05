@@ -616,21 +616,9 @@ public class GameActionValidator : MonoBehaviour
         return ValidationResult.Ok();
     }
 
-    // OperationService.NearestAdept with this plan's earlier casters counted as on cooldown, as they will be at execution.
+    // Same candidate selection used by execution and the player's current-cost preview.
     private static Unit PlanCaster(string teamId, Vector3 pos, GameData.OperationDef def, AuthoritativePlayerState state)
-    {
-        Unit caster = null;
-        float best = float.MaxValue;
-        bool bestReady = false;
-        foreach (var u in Object.FindObjectsByType<Unit>())
-        {
-            if (u.teamId != teamId || u.unitType != UnitType.NumericAdept || u.IsDead || u.IsGarrisoned) continue;
-            float d = Vector3.Distance(u.transform.position, pos);
-            bool ready = d <= def.range && OperationService.CooldownRemaining(u, def.name) <= 0f && !state.plannedCasts.Contains((u, def.name));
-            if ((ready && !bestReady) || (ready == bestReady && d < best)) { best = d; caster = u; bestReady = ready; }
-        }
-        return caster;
-    }
+        => OperationService.NearestAdept(teamId, pos, def.name, state.plannedCasts);
 
     // ── Coordinate & List Parsing Helpers ─────────────────────────────────
     private static bool TryParseTile(object tileObj, out Vector2Int tile)

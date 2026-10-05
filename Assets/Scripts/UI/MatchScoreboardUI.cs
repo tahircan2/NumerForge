@@ -167,11 +167,13 @@ public class MatchScoreboardUI : MonoBehaviour
         if (weatherDetailsText != null)
         {
             string weatherStr = (WeatherManager.Instance != null) ? WeatherManager.Instance.GetWeatherDisplayBadge() : "Açık (1.0x)";
-            weatherDetailsText.text = $"Hava: {weatherStr}\n" +
-                "Merkez Dikilitaşı: İşçi hasadı +10 Esans\n" +
-                "Aritmetik: birim değeri hasarı ölçekler (V:0=0.5x, V:2=1.0x, V:5=2.0x, V:10=3.0x)\n" +
-                "İpucu: [TAB] ile kapat.";
+            weatherDetailsText.text = TelemetryExplanation(weatherStr);
         }
     }
+
+    public static string TelemetryExplanation(string weather) => $"Hava: {weather}\n" +
+        $"Merkez Dikilitaşı: işçi başına {GameData.Constants.obeliskEssenceIntervalSeconds:0.#} saniyede +{GameData.Constants.obeliskEssenceAmount} Esans\n" +
+        $"Aritmetik: V:0={GameData.ValueMultiplier(0):0.##}x, V:2={GameData.ValueMultiplier(2):0.##}x, V:5={GameData.ValueMultiplier(5):0.##}x, V:10={GameData.ValueMultiplier(10):0.##}x\n" +
+        "İpucu: [TAB] ile kapat.";
 
 }
