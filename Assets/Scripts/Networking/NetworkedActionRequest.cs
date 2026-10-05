@@ -166,7 +166,7 @@ public class NetworkedActionRequest : MonoBehaviour
         return ExecuteHostHarvestObeliskValidation(requestingPlayerId, workerUnitId, obeliskName);
     }
 
-    public bool RequestTrainUnitAuthoritative(string requestingPlayerId, BuildingType buildingType)
+    public bool RequestTrainUnitAuthoritative(string requestingPlayerId, BuildingType buildingType, string buildingId = null)
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
         {
@@ -174,13 +174,14 @@ public class NetworkedActionRequest : MonoBehaviour
             {
                 action_type = "TRAIN",
                 player_id = requestingPlayerId,
+                unit_id = buildingId,
                 building_type = buildingType.ToString()
             };
             SendActionRequest(payload);
             return true;
         }
 
-        return ExecuteHostTrainValidation(requestingPlayerId, buildingType);
+        return ExecuteHostTrainValidation(requestingPlayerId, buildingType, buildingId);
     }
 
     public bool RequestBuildAuthoritative(string requestingPlayerId, string workerUnitId, BuildingType buildingType, Vector3 buildPos)
@@ -311,7 +312,6 @@ public class NetworkedActionRequest : MonoBehaviour
             if (u is WorkerUnit worker) worker.PlayerMoveCommand(targetPos); // workers just move (plan 8.6)
             else if (attackMove) u.AttackMove(targetPos);
             else u.MoveTo(targetPos);
-            Debug.Log($"[ActionRequest PASS] Host moved unit '{unitNetworkId}' to {targetPos}.");
             return true;
         }
 
@@ -343,7 +343,6 @@ public class NetworkedActionRequest : MonoBehaviour
                 Debug.LogWarning($"[ActionRequest FAIL] Unit '{unitNetworkId}' cannot attack '{targetUnitNetworkId}' (hidden or invalid).");
                 return false;
             }
-            Debug.Log($"[ActionRequest PASS] Host ordered unit '{unitNetworkId}' to attack unit '{targetUnitNetworkId}'.");
             return true;
         }
 
@@ -360,7 +359,6 @@ public class NetworkedActionRequest : MonoBehaviour
             if (attacker.teamId != requestingPlayerId) return false;
             attacker.AttackBuilding(targetBuilding);
             if (attacker.attackTargetBuilding != targetBuilding) return false;
-            Debug.Log($"[ActionRequest PASS] Host ordered unit '{unitNetworkId}' to attack building '{targetBuildingName}'.");
             return true;
         }
 
@@ -385,11 +383,10 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public Building FindBestProductionBuilding(string requestingPlayerId, BuildingType buildingType)
     {
-        Building[] buildings = FindObjectsByType<Building>();
         Building bestBuilding = null;
         int lowestQueue = int.MaxValue;
 
-        foreach (var b in buildings)
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
             if (b == null || b.IsDestroyed || b.IsUnderConstruction || b.teamId != requestingPlayerId || b.buildingType != buildingType)
                 continue;
@@ -413,9 +410,11 @@ public class NetworkedActionRequest : MonoBehaviour
         return bestBuilding;
     }
 
-    public bool ExecuteHostTrainValidation(string requestingPlayerId, BuildingType buildingType)
+    // Explicit selection must either succeed there or fail; never silently train in another building.
+    public bool ExecuteHostTrainValidation(string requestingPlayerId, BuildingType buildingType, string buildingId = null)
     {
-        Building best = FindBestProductionBuilding(requestingPlayerId, buildingType);
+        Building best = string.IsNullOrEmpty(buildingId) ? FindBestProductionBuilding(requestingPlayerId, buildingType) : FindBuildingByName(buildingId);
+        if (best == null || best.teamId != requestingPlayerId || best.buildingType != buildingType || best.IsUnderConstruction) return false;
         UnitType? unit = best != null ? best.ProducedUnit : null;
         return unit.HasValue && best.TrainUnit(unit.Value);
     }
@@ -538,8 +537,7 @@ public class NetworkedActionRequest : MonoBehaviour
     // starting worker's unitId, so a name match sent orders to the wrong worker.
     private Unit FindUnitById(string id)
     {
-        Unit[] allUnits = FindObjectsByType<Unit>();
-        foreach (var u in allUnits)
+        foreach (var u in FogOfWarManager.RegisteredUnits)
         {
             if (u != null && u.unitId == id) return u;
         }
@@ -551,8 +549,7 @@ public class NetworkedActionRequest : MonoBehaviour
     // the wrong one. Callers now always pass Building.buildingId, not target.name.
     private Building FindBuildingByName(string buildingId)
     {
-        Building[] allBuildings = FindObjectsByType<Building>();
-        foreach (var b in allBuildings)
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
             if (b != null && !b.IsDestroyed && b.buildingId == buildingId) return b;
         }
@@ -561,8 +558,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     private ResourceNode FindResourceNodeByName(string name)
     {
-        ResourceNode[] allNodes = FindObjectsByType<ResourceNode>();
-        foreach (var n in allNodes)
+        foreach (var n in FogOfWarManager.RegisteredResources)
         {
             if (n != null && n.name == name) return n;
         }
@@ -601,7 +597,7 @@ public class NetworkedActionRequest : MonoBehaviour
             case "DROP_OFF": return ExecuteHostDropOffValidation(team, req.unit_id);
             case "HARVEST_OBELISK": return ExecuteHostHarvestObeliskValidation(team, req.unit_id, req.target_id);
             case "TRAIN":
-                return Enum.TryParse<BuildingType>(req.building_type, out var trainType) && ExecuteHostTrainValidation(team, trainType);
+                return Enum.TryParse<BuildingType>(req.building_type, out var trainType) && ExecuteHostTrainValidation(team, trainType, req.unit_id);
             case "BUILD":
                 return Enum.TryParse<BuildingType>(req.building_type, out var buildType) && ExecuteHostBuildValidation(team, req.unit_id, buildType, target);
             case "RESEARCH": return ExecuteHostResearchValidation(team, req.target_id);

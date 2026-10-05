@@ -498,12 +498,13 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         p2TcPos.y = p2Y;
 
         // Final positions come from MapLifecycleManager.RepositionStartingEntities before the grid bakes.
-        Building.Create(BuildingType.TownCenter, "Player1", p1TcPos);
-        Building.Create(BuildingType.Barracks, "Player1", p1TcPos + new Vector3(-4f, 0, 3f));
+        // Fixed ids: host and client spawn these independently, and client commands name buildings by id.
+        Building.Create(BuildingType.TownCenter, "Player1", p1TcPos, "Player1_TownCenter_0");
+        Building.Create(BuildingType.Barracks, "Player1", p1TcPos + new Vector3(-4f, 0, 3f), "Player1_Barracks_0");
         Unit.Create(UnitType.Worker, "Player1", p1TcPos + new Vector3(2f, 0, 2f)).unitId = "Player1_Worker";
 
-        Building.Create(BuildingType.TownCenter, "Player2", p2TcPos);
-        Building.Create(BuildingType.Barracks, "Player2", p2TcPos + new Vector3(4f, 0, -3f));
+        Building.Create(BuildingType.TownCenter, "Player2", p2TcPos, "Player2_TownCenter_0");
+        Building.Create(BuildingType.Barracks, "Player2", p2TcPos + new Vector3(4f, 0, -3f), "Player2_Barracks_0");
         Unit.Create(UnitType.Worker, "Player2", p2TcPos + new Vector3(-2f, 0, -2f)).unitId = "Player2_Worker";
     }
 }

@@ -1,0 +1,174 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public static class NetworkReplicaChecks
+{
+    [MenuItem("Tools/CSE377/Checks/Network Replicas")]
+    public static void Run()
+    {
+        if (Application.isPlaying || FogOfWarManager.RegisteredUnits.Count != 0 || FogOfWarManager.RegisteredBuildings.Count != 0
+            || WorldDecorator.Instance != null || (GridManager.Instance != null && GridManager.Instance.Grid != null))
+            throw new InvalidOperationException("Run replica checks outside Play Mode with no generated world.");
+
+        var previous = SceneManager.GetActiveScene();
+        var existingEconomy = UnityEngine.Object.FindAnyObjectByType<PlayerEconomy>();
+        var previousP1 = existingEconomy != null ? existingEconomy.player1Economy : null;
+        var previousP2 = existingEconomy != null ? existingEconomy.player2Economy : null;
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+        SceneManager.SetActiveScene(scene);
+        try
+        {
+            var go = new GameObject("NetworkReplicaChecks");
+            go.SetActive(false); // No singleton registration or DontDestroyOnLoad.
+            var sync = go.AddComponent<ClientNetworkSync>();
+            var worker = new UnityLiveStateBridge.LiveUnitDto
+            {
+                unit_id = "replica-check-worker", unit_type = "Worker", team_id = "Player2", state = "Carrying",
+                hp = 17, max_hp = 40, value = 7, value_revealed = true, carry_amount = 3, carry_type = "Wood",
+                work_kind = 0, garrisoned_in = "replica-check-tc", hold_ground = true
+            };
+            var academy = new UnityLiveStateBridge.LiveBuildingDto
+            {
+                building_id = "replica-check-academy", building_name = "Check Academy", building_type = "Academy", team_id = "Player2",
+                hp = 50, max_hp = 100, queue_count = 2, queue_seconds = 4, queue_head = (int)UnitType.Worker,
+                research = "Wheelbarrow", research_queue_count = 1, research_progress = 0.4f,
+                has_rally = true, rally = Vector3.right * 3
+            };
+            var site = new UnityLiveStateBridge.LiveBuildingDto
+            {
+                building_id = "replica-check-site", building_name = "Check Site", building_type = "Barracks", team_id = "Player2",
+                pos_z = 8, hp = 20, max_hp = 100, is_under_construction = true, construction_progress = 0.35f, queue_seconds = -1
+            };
+            var snapshot = new UnityLiveStateBridge.LiveStateResponse
+            {
+                simulation_time = 100, all_units = new List<UnityLiveStateBridge.LiveUnitDto> { worker },
+                buildings = new List<UnityLiveStateBridge.LiveBuildingDto> { academy, site }
+            };
+            sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0);
+            var unit = FindUnit(worker.unit_id) as WorkerUnit;
+            Check(unit != null && unit.transform.position == Vector3.zero, "Origin unit must spawn.");
+            Check(unit.currentHealth == 17 && unit.maxHealth == 40 && unit.unitValue == 7 && unit.isValueRevealed,
+                "First snapshot must apply HP and Value.");
+            Check(unit.state == UnitState.Carrying && unit.carriedAmount == 3 && unit.carriedResourceType == ResourceType.Wood
+                && unit.HostWorkKind == 0 && unit.garrisonedIn == worker.garrisoned_in && !unit.GetComponent<Collider>().enabled,
+                "First snapshot must apply activity, cargo and garrison.");
+            var building = FindBuilding(academy.building_id) as Academy;
+            Check(building != null && building.transform.position == Vector3.zero && building.HostQueueCount == 2
+                && building.HostTrainingUnit == UnitType.Worker && Mathf.Abs(building.HostTrainEndsAt - Time.time - 4) < 0.01f,
+                "Origin building must spawn with its production queue.");
+            Check(building.HostResearch == GameData.FindTechnology("Wheelbarrow") && building.HostResearchQueueCount == 1
+                && Mathf.Abs(building.HostResearchProgress - 0.4f) < 0.001f, "First snapshot must apply research.");
+            Check(unit.holdGround && building.HasRallyPoint && building.RallyPoint == academy.rally,
+                "First snapshot must apply authoritative stance and rally point.");
+            var construction = FindBuilding(site.building_id);
+            Check(construction != null && construction.IsUnderConstruction && Mathf.Abs(construction.ConstructionProgress - 0.35f) < 0.001f,
+                "X=0 construction site must spawn with progress.");
+
+            var adopt = typeof(ClientNetworkSync).GetMethod("CanAdoptBuilding", BindingFlags.NonPublic | BindingFlags.Static);
+            Check((bool)adopt.Invoke(null, new object[] { building, academy }), "Matching origin building must be adoptable.");
+            academy.team_id = "Player1";
+            Check(!(bool)adopt.Invoke(null, new object[] { building, academy }), "Position must not override team.");
+            academy.team_id = "Player2";
+            academy.building_type = "TownCenter";
+            Check(!(bool)adopt.Invoke(null, new object[] { building, academy }), "Position must not override type.");
+            academy.building_type = "Academy";
+            building.buildingId = "local-placeholder";
+            sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0);
+            Check(building.buildingId == academy.building_id && FogOfWarManager.RegisteredBuildings.Count == 2,
+                "Position adoption must use host ID without duplicating buildings before Start.");
+
+            worker.garrisoned_in = null;
+            worker.hold_ground = false;
+            worker.pos_x = 0.5f;
+            snapshot.simulation_time += 0.1;
+            sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0); // Same local frame, different host sample.
+            var tracks = (IDictionary)typeof(ClientNetworkSync).GetField("tracks", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(sync);
+            object track = tracks[worker.unit_id];
+            var velocity = track.GetType().GetField("vel");
+            Check(Mathf.Abs(((Vector3)velocity.GetValue(track)).x - 5f) < 0.001f, "Velocity must use host time, not receipt spacing.");
+            Check(!unit.IsGarrisoned && unit.GetComponent<Collider>().enabled, "Unload must restore the replica collider.");
+            Check(!unit.holdGround, "Host stance changes must update the replica.");
+            if (!FusionSession.DiagnosticsEnabled)
+            {
+                int moving = FusionSession.ClientMovingFrames, stalled = FusionSession.ClientStallFrames;
+                typeof(ClientNetworkSync).GetMethod("InterpolatePositions", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(sync, null);
+                Check(moving == FusionSession.ClientMovingFrames && stalled == FusionSession.ClientStallFrames, "Routine frames must not collect diagnostics.");
+            }
+            snapshot.simulation_time += 0.1;
+            sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0);
+            Check((Vector3)velocity.GetValue(track) == Vector3.zero, "Stationary host sample must stop extrapolation immediately.");
+            sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0);
+            Check((Vector3)velocity.GetValue(track) == Vector3.zero && FogOfWarManager.RegisteredUnits.Count == 1,
+                "Duplicate timestamp must remain finite and must not duplicate units before Start.");
+            var session = go.AddComponent<FusionSession>();
+            var pending = (Dictionary<Fusion.PlayerRef, (int sequence, float sentAt)>)typeof(FusionSession)
+                .GetField("awaitingAck", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(session);
+            var peer = Fusion.PlayerRef.FromIndex(1);
+            var ready = typeof(FusionSession).GetMethod("SnapshotReady", BindingFlags.Instance | BindingFlags.NonPublic);
+            var ack = typeof(FusionSession).GetMethod("SnapshotAcked", BindingFlags.Instance | BindingFlags.NonPublic);
+            pending[peer] = (2, Time.realtimeSinceStartup);
+            Check(!(bool)ready.Invoke(session, new object[] { peer }), "In-flight snapshot must bound normal traffic.");
+            ack.Invoke(session, new object[] { peer, 1 });
+            Check(pending.Count == 1, "Stale acknowledgement must not release a newer snapshot.");
+            pending[peer] = (2, Time.realtimeSinceStartup - 3f);
+            Check((bool)ready.Invoke(session, new object[] { peer }), "Lost acknowledgement must recover.");
+            ack.Invoke(session, new object[] { peer, 2 });
+            Check(pending.Count == 0 && session.WantFreshSnapshot, "Matching acknowledgement must request fresh state.");
+            foreach (var method in typeof(FusionCommands).GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+                foreach (Fusion.RpcAttribute rpc in method.GetCustomAttributes(typeof(Fusion.RpcAttribute), false))
+                    Check(!rpc.TickAligned, "Unity-driven commands must not wait for a remote simulation tick.");
+            var first = Building.Create(BuildingType.TownCenter, "Player2", Vector3.zero, "check-first");
+            var selected = Building.Create(BuildingType.TownCenter, "Player2", Vector3.right * 10, "check-selected");
+            var foreign = Building.Create(BuildingType.TownCenter, "Player1", Vector3.left * 10, "check-foreign");
+            FogOfWarManager.RegisterBuilding(first);
+            FogOfWarManager.RegisterBuilding(selected);
+            FogOfWarManager.RegisterBuilding(foreign);
+            // Edit Mode does not run MonoBehaviour.Awake; initialise the same data used at match start.
+            foreach (var town in new[] { first, selected, foreign })
+                town.currentHealth = town.maxHealth = GameData.GetBuilding(town.buildingType).hp;
+            var economy = PlayerEconomy.Instance;
+            economy.player1Economy = TeamEconomyData.CreateStarting();
+            economy.player2Economy = TeamEconomyData.CreateStarting();
+            var commands = go.AddComponent<NetworkedActionRequest>();
+            Check(commands.ExecuteHostTrainValidation("Player2", BuildingType.TownCenter, selected.buildingId)
+                && selected.QueueCount == 1 && first.QueueCount == 0, "Training must use the selected production building.");
+            Check(!commands.ExecuteHostTrainValidation("Player2", BuildingType.TownCenter, "missing")
+                && !commands.ExecuteHostTrainValidation("Player2", BuildingType.TownCenter, foreign.buildingId)
+                && !commands.ExecuteHostTrainValidation("Player2", BuildingType.Barracks, selected.buildingId)
+                && first.QueueCount == 0 && foreign.QueueCount == 0, "Invalid selection must fail without falling back or spending on another building.");
+            var bridge = go.AddComponent<UnityLiveStateBridge>();
+            unit.currentHealth = 0;
+            var unitView = typeof(UnityLiveStateBridge).GetMethod("BuildAllLiveUnitDtos", BindingFlags.Instance | BindingFlags.NonPublic);
+            var ownDead = (List<UnityLiveStateBridge.LiveUnitDto>)unitView.Invoke(bridge, new object[] { "Player2" });
+            var hiddenDead = (List<UnityLiveStateBridge.LiveUnitDto>)unitView.Invoke(bridge, new object[] { "Player1" });
+            Check(ownDead.Exists(u => u.unit_id == worker.unit_id && u.team_id == "Player2" && u.hp == 0)
+                && !hiddenDead.Exists(u => u.unit_id == worker.unit_id), "Death notifications must preserve owner and never cross into a hidden enemy view.");
+            ((IDictionary)typeof(UnityLiveStateBridge).GetField("recentlyDeadUnits", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null)).Clear();
+            Debug.Log("[NetworkReplicaChecks] PASS: replica state, host-time velocity, ACK recovery, RPC pacing, selected-building authority and hidden deaths.");
+        }
+        finally
+        {
+            if (existingEconomy != null)
+            {
+                existingEconomy.player1Economy = previousP1;
+                existingEconomy.player2Economy = previousP2;
+            }
+            foreach (var unit in new List<Unit>(FogOfWarManager.RegisteredUnits))
+                if (unit != null && unit.gameObject.scene == scene) FogOfWarManager.UnregisterUnit(unit);
+            foreach (var building in new List<Building>(FogOfWarManager.RegisteredBuildings))
+                if (building != null && building.gameObject.scene == scene) FogOfWarManager.UnregisterBuilding(building);
+            SceneManager.SetActiveScene(previous);
+            EditorSceneManager.CloseScene(scene, true);
+        }
+    }
+
+    private static Unit FindUnit(string id) => new List<Unit>(FogOfWarManager.RegisteredUnits).Find(u => u.unitId == id);
+    private static Building FindBuilding(string id) => new List<Building>(FogOfWarManager.RegisteredBuildings).Find(b => b.buildingId == id);
+    private static void Check(bool passed, string message) { if (!passed) throw new InvalidOperationException(message); }
+}

@@ -137,7 +137,7 @@ public class UnityLiveStateBridge : MonoBehaviour
     }
     // team → enemy building id → that building as the team last saw it (plan F7 item 2 "last-seen ghost").
     private readonly Dictionary<string, Dictionary<string, LiveBuildingDto>> lastSeenBuildings = new Dictionary<string, Dictionary<string, LiveBuildingDto>>();
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, float> recentlyDeadUnits = new System.Collections.Concurrent.ConcurrentDictionary<string, float>();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string view, string id), (float until, string owner)> recentlyDeadUnits = new System.Collections.Concurrent.ConcurrentDictionary<(string, string), (float, string)>();
 
     private volatile string cachedMatchTimeStr = "0.0";
 
@@ -157,16 +157,17 @@ public class UnityLiveStateBridge : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!isRunning) return;
+        // Multiplayer does not depend on the optional localhost AI listener binding successfully.
+        if (!IsHostBridge) return;
 
         var fusion = FusionSession.Instance;
         bool consumed = (fusion != null && fusion.Runner != null && fusion.Runner.IsRunning && fusion.Runner.ActivePlayers.Count() > 1)
             || NowMs() - Interlocked.Read(ref lastHttpTick) < HttpActiveMs;
         // A peer's ack means it is idle: refresh early (min 50 ms apart) so its next snapshot is not up to a tick old.
-        float since = Time.time - lastSnapshotUpdateTime;
+        float since = Time.unscaledTime - lastSnapshotUpdateTime;
         if (consumed && (since >= SnapshotUpdateInterval || (since >= 0.05f && fusion != null && fusion.WantFreshSnapshot)))
         {
-            lastSnapshotUpdateTime = Time.time;
+            lastSnapshotUpdateTime = Time.unscaledTime;
             RefreshCachedSnapshots();
             Interlocked.Exchange(ref lastRefreshTick, NowMs());
         }
@@ -391,6 +392,20 @@ public class UnityLiveStateBridge : MonoBehaviour
     private void RefreshCachedSnapshots()
     {
         string matchId = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.roomName : "NumerForge_Room_1";
+        bool httpActive = NowMs() - Interlocked.Read(ref lastHttpTick) < HttpActiveMs;
+        var fusion = FusionSession.Instance;
+        if (!httpActive)
+        {
+            // The only remote seat is Player2. Do not scan AI build sites or serialize two HTTP views per network tick.
+            if (fusion == null || !fusion.CanSendSnapshot) return;
+            var network = BuildResponseDto("Player2", VisibilityService.FilterFor("Player2", matchId));
+            // These duplicate unit lists are for AI readers, not client replication.
+            network.own_army = null;
+            network.visible_enemies = null;
+            network.army_counts = null;
+            fusion.PushSnapshots(null, JsonUtility.ToJson(network));
+            return;
+        }
 
         // Build Player1 Snapshot
         var snapP1 = VisibilityService.FilterFor("Player1", matchId);
@@ -487,6 +502,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         var resp = new LiveStateResponse
         {
             timestamp = DateTime.UtcNow.ToString("o"),
+            simulation_time = Time.timeAsDouble,
             match_id = snap.matchId,
             player_id = playerId,
             snapshot_version = snap.snapshotVersion,
@@ -590,7 +606,8 @@ public class UnityLiveStateBridge : MonoBehaviour
             string uid = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
             if (u.IsDead)
             {
-                recentlyDeadUnits[uid] = Time.time + 2.0f;
+                if (u.teamId == team || (!u.IsGarrisoned && VisibilityService.IsEnemyVisible(team, u.transform.position)))
+                    recentlyDeadUnits[(team, uid)] = (Time.time + 2.0f, u.teamId);
                 continue;
             }
 
@@ -613,6 +630,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                 pos_z = u.transform.position.z,
                 rot_y = u.transform.eulerAngles.y,
                 state = u.state.ToString(),
+                hold_ground = !enemy && u.holdGround,
                 carry_amount = u is WorkerUnit cw ? cw.carriedAmount : 0,
                 carry_type = u is WorkerUnit cw2 ? cw2.carriedResourceType.ToString() : null,
                 work_kind = u is WorkerUnit cw3 ? cw3.SyncedWorkKind : -1,
@@ -624,18 +642,19 @@ public class UnityLiveStateBridge : MonoBehaviour
         // Emit recently dead units with hp = 0 so clients receive an explicit death signal
         foreach (var kvp in recentlyDeadUnits)
         {
-            if (aliveIds.Contains(kvp.Key))
+            if (kvp.Key.view != team) continue;
+            if (aliveIds.Contains(kvp.Key.id))
             {
                 recentlyDeadUnits.TryRemove(kvp.Key, out _);
                 continue;
             }
-            if (Time.time <= kvp.Value)
+            if (Time.time <= kvp.Value.until)
             {
                 list.Add(new LiveUnitDto
                 {
-                    unit_id = kvp.Key,
+                    unit_id = kvp.Key.id,
                     unit_type = "Dead",
-                    team_id = kvp.Key.StartsWith("Player1") ? "Player1" : "Player2",
+                    team_id = kvp.Value.owner,
                     hp = 0,
                     max_hp = 1,
                     value = 0,
@@ -686,6 +705,8 @@ public class UnityLiveStateBridge : MonoBehaviour
             };
             if (b.teamId == team)
             {
+                dto.has_rally = b.HasRallyPoint;
+                dto.rally = b.RallyPoint;
                 dto.queue_count = b.QueueCount;
                 dto.queue_seconds = b.TrainSecondsLeft;
                 dto.queue_head = b.TrainingUnit.HasValue ? (int)b.TrainingUnit.Value : -1;
@@ -793,6 +814,7 @@ public class UnityLiveStateBridge : MonoBehaviour
     public class LiveStateResponse
     {
         public string timestamp;
+        public double simulation_time;
         public string match_id;
         public string player_id;
         public int snapshot_version;
@@ -833,6 +855,8 @@ public class UnityLiveStateBridge : MonoBehaviour
         public string research;               // own Academy: current tech key, else empty
         public float research_progress;
         public int research_queue_count;
+        public bool has_rally;                // own buildings only
+        public Vector3 rally;
         public float pos_x;
         public float pos_y;
         public float pos_z;
@@ -897,6 +921,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public float pos_z;
         public float rot_y;
         public string state;
+        public bool hold_ground;             // own units only
         public int carry_amount;
         public string carry_type;
         public int work_kind = -1; // workers only: 0 chop, 1 mine, 2 gather, 3 build

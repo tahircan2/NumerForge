@@ -75,7 +75,7 @@ public class AoEHUDManager : MonoBehaviour
             {
                 if (IsNetworkClient)
                 {
-                    NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(LocalTeam, b.buildingType);
+                    NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(LocalTeam, b.buildingType, b.buildingId);
                     ShowStatusMessage($"Training {type} (request sent to host)...");
                     return;
                 }
@@ -503,6 +503,8 @@ public class AoEHUDManager : MonoBehaviour
     private int lastAge;
     private GameData.TechDef shownResearch;
     private int shownQueueCount;
+    private int shownGarrisonCount;
+    private bool shownHoldGround;
 
     private void UpdateSelectionCard()
     {
@@ -591,6 +593,8 @@ public class AoEHUDManager : MonoBehaviour
     private void ShowSingleUnit(Unit u, bool selectionChanged)
     {
         if (u == null || u.IsDead) { ShowEmptySelection(selectionChanged); return; }
+        selectionChanged |= shownHoldGround != u.holdGround;
+        shownHoldGround = u.holdGround;
 
         if (selectionTitleText != null) selectionTitleText.text = $"{GetUnitTitle(u.unitType)} [{u.teamId}]";
         if (selectionSubtitleText != null) selectionSubtitleText.text = $"{u.unitType} Archetype • Speed: {u.moveSpeed:F1} m/s";
@@ -707,6 +711,11 @@ public class AoEHUDManager : MonoBehaviour
         {
             shownQueueCount = b.QueueCount;
             lastSelectedTarget = null; // "Cancel Last" appears/disappears and its count stays current
+        }
+        if (b is TownCenter tc && tc.GarrisonCount != shownGarrisonCount)
+        {
+            shownGarrisonCount = tc.GarrisonCount;
+            lastSelectedTarget = null; // Refresh Unload when host replication changes the garrison.
         }
 
         if (b.teamId != LocalTeam)
@@ -1007,7 +1016,7 @@ public class AoEHUDManager : MonoBehaviour
 
     private static void IssueStop(Unit u, bool? holdGround = null)
     {
-        // Local copy drives the toggle label; the client snapshot does not carry stance.
+        // Give immediate toggle feedback; the next snapshot confirms the host's stance.
         if (holdGround.HasValue) u.holdGround = holdGround.Value;
         if (NetworkedActionRequest.Instance != null)
             NetworkedActionRequest.Instance.RequestStopAuthoritative(u.teamId, u.unitId, holdGround);

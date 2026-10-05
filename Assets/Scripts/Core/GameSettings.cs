@@ -12,7 +12,7 @@ public static class GameSettings
 {
     public static readonly string[] AaNames = { "Otomatik", "Kapalı", "FXAA", "SMAA", "MSAA 4x", "TAA" };
     public static readonly string[] ModeNames = { "Tam ekran pencere", "Özel tam ekran", "Pencere" };
-    public static readonly int[] FrameCaps = { 0, 60, 120, 144 };
+    public static readonly int[] FrameCaps = { 0, 60, 120, 144, 165, 240 };
     public static readonly string[] Channels = { "Master", "Music", "SFX", "Ambience", "UI" };
 
     // Captured before the first Apply so unset prefs fall back to what the project shipped with.
@@ -39,6 +39,16 @@ public static class GameSettings
     public static float CameraSpeed { get => Mathf.Clamp(Flt("cam", 1f), 0.5f, 2f); set => Store("cam", value); }
     public static float StepVolume { get => Mathf.Clamp01(Flt("step", 0.5f)); set => Store("step", value); } // march/footstep level; 0.5 = half the old loudness
     public static bool EdgeScroll { get => Int("edge", 0) == 1; set => Store("edge", value ? 1 : 0); }
+
+    // `-fps N` on the command line pins the frame cap (vsync off) for this run: reproduces mismatched host/client rates.
+    private static readonly int LaunchFps = ParseLaunchFps();
+    private static int ParseLaunchFps()
+    {
+        string[] args = System.Environment.GetCommandLineArgs();
+        for (int i = 0; i + 1 < args.Length; i++)
+            if (args[i] == "-fps" && int.TryParse(args[i + 1], out int fps)) return Mathf.Max(0, fps);
+        return 0;
+    }
 
     public static bool HasDisplay => PlayerPrefs.HasKey("set.resW");
 
@@ -75,10 +85,11 @@ public static class GameSettings
             foreach (var q in Object.FindObjectsByType<QualityAntiAliasing>(FindObjectsInactive.Include)) q.Apply();
         }
 
-        QualitySettings.vSyncCount = VSync ? 1 : 0;
-        Application.targetFrameRate = FrameCap > 0 ? FrameCap : -1;
+        QualitySettings.vSyncCount = VSync && LaunchFps == 0 ? 1 : 0;
+        Application.targetFrameRate = LaunchFps > 0 ? LaunchFps : FrameCap > 0 ? FrameCap : -1;
 
-        if (HasDisplay)
+        // Unity's launch resolution overrides stored display preferences for reproducible standalone tests.
+        if (HasDisplay && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-screen-width") < 0)
         {
             var r = Resolution;
             var mode = WindowMode switch { 1 => FullScreenMode.ExclusiveFullScreen, 2 => FullScreenMode.Windowed, _ => FullScreenMode.FullScreenWindow };
