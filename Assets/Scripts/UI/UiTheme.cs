@@ -304,10 +304,22 @@ public static class UiTheme
         return s;
     }
 
+    /// <summary>Preserves player/model content while keeping the existing font glyph filter.</summary>
+    public static void PreserveContent(TMP_Text text) => text.textPreprocessor = GlyphFilter.Raw;
+
+    public static void RefreshLanguage()
+    {
+        foreach(var text in Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include))
+            if(text.textPreprocessor==GlyphFilter.Instance) { text.ForceMeshUpdate(true,true); text.SetLayoutDirty(); }
+    }
+
     /// <summary>Drops characters the UI fonts cannot draw (emoji, variation selectors) plus the space after them.</summary>
     private sealed class GlyphFilter : ITextPreprocessor
     {
-        public static readonly GlyphFilter Instance = new GlyphFilter();
+        public static readonly GlyphFilter Instance = new GlyphFilter(true);
+        public static readonly GlyphFilter Raw = new GlyphFilter(false);
+        private readonly bool translate;
+        private GlyphFilter(bool translate) { this.translate=translate; }
         private readonly StringBuilder sb = new StringBuilder();
 
         private static bool Drawable(char c)
@@ -322,6 +334,7 @@ public static class UiTheme
         public string PreprocessText(string text)
         {
             if (string.IsNullOrEmpty(text)) return text;
+            if(translate) text=UiText.Translate(text);
             int i = 0;
             while (i < text.Length && Drawable(text[i])) i++;
             if (i == text.Length) return text;

@@ -209,6 +209,7 @@ public class LobbyNetworkUI : MonoBehaviour
         var roomLabel = CreateText(lobbyPanel, "RoomLabel", new Vector2(-290, 206), new Vector2(190, 36), 15, FontStyle.Bold, UiTheme.Muted, "ODA KODU", TextAnchor.MiddleRight);
         UiTheme.Spaced(roomLabel, 8f);
         roomCodeText = CreateText(lobbyPanel, "RoomCode", new Vector2(-10, 206), new Vector2(330, 40), 22, FontStyle.Bold, UiTheme.GoldText, "", TextAnchor.MiddleLeft);
+        UiTheme.PreserveContent(roomCodeText);
         var copyBtn = CreateButton(lobbyPanel, "CopyCodeBtn", new Vector2(250, 206), new Vector2(190, 42), UiTheme.ButtonWood, CopyRoomCode);
         copyBtn.GetComponentInChildren<TextMeshProUGUI>().text = "Kopyala";
         roomStatusText = CreateText(lobbyPanel, "RoomStatus", new Vector2(0, 166), new Vector2(1000, 30), 14, FontStyle.Italic, UiTheme.Gold, "", TextAnchor.MiddleCenter);

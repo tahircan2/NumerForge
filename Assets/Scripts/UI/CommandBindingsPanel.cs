@@ -44,7 +44,7 @@ public class CommandBindingsPanel : MonoBehaviour
     private void BeginCapture(int slot)
     {
         capture=slot;
-        hint.text=Labels[slot]+": yeni tuşa bas (Esc: vazgeç).";
+        hint.text=UiText.Format("keys.capture",UiText.Translate(Labels[slot]));
         Refresh();
     }
     private void Refresh()

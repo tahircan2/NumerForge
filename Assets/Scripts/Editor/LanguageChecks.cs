@@ -1,0 +1,57 @@
+#if UNITY_EDITOR
+using System;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public static class LanguageChecks
+{
+    [MenuItem("NumerForge/Checks/UI language")]
+    public static void Run()
+    {
+        if(Application.isPlaying) throw new InvalidOperationException("Run outside Play Mode.");
+        bool existed=PlayerPrefs.HasKey("set.language"); int old=PlayerPrefs.GetInt("set.language");
+        var previous=SceneManager.GetActiveScene();
+        var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive); SceneManager.SetActiveScene(scene);
+        try
+        {
+            var canvas=new GameObject("LanguageCheck",typeof(RectTransform),typeof(Canvas));
+            var label=UiTheme.Text(canvas,"Label",Vector2.zero,Vector2.one,Vector2.zero,Vector2.zero,18,Color.white,"Ayarlar");
+            label.rectTransform.sizeDelta=new Vector2(400,60);
+            var raw=UiTheme.Text(label.transform.parent.gameObject,"User",Vector2.zero,Vector2.one,Vector2.zero,Vector2.zero,18,Color.white,"Ayarlar");
+            UiTheme.PreserveContent(raw);
+            GameSettings.Language=1;
+            Check(GameSettings.Language==1 && PlayerPrefs.GetInt("set.language")==1,"Persisted English");
+            Check(label.textPreprocessor.PreprocessText(label.text)=="Settings","Existing authored label switches");
+            label.ForceMeshUpdate(true,true); Check(label.GetParsedText()=="Settings","Rendered English mesh reparsed");
+            label.gameObject.SetActive(false); GameSettings.Language=0;
+            Check(label.GetParsedText()=="Ayarlar","Inactive label reparsed without reopening");
+            label.gameObject.SetActive(true); GameSettings.Language=1;
+            Check(raw.textPreprocessor.PreprocessText(raw.text)=="Ayarlar","User prose preserved even if it matches a key");
+            Check(UiText.Translate("K7M2Q")=="K7M2Q" && UiText.Translate("R")=="R","Identifiers preserved");
+            Check(UiText.Format("keys.capture","Stop")=="Stop: press a new key (Esc: cancel).","English capture template");
+            GameSettings.Language=0;
+            Check(label.textPreprocessor.PreprocessText("Resolution")=="Çözünürlük","Turkish glyphs survive filter");
+            Check(UiText.Format("keys.capture","Durdur")=="Durdur: yeni tuşa bas (Esc: vazgeç).","Turkish capture template");
+            Check(UiText.Entries.Count>100,"Menu catalog loaded");
+            foreach(var entry in UiText.Entries)
+            {
+                string.Format(CultureInfo.InvariantCulture,entry.en,"Sample"); string.Format(CultureInfo.InvariantCulture,entry.tr,"Örnek");
+                Check(UiText.Translate(entry.en)==entry.tr,"Catalog aliases: "+entry.key);
+            }
+            Debug.Log("[LanguageChecks] PASS");
+        }
+        finally
+        {
+            if(existed) PlayerPrefs.SetInt("set.language",old); else PlayerPrefs.DeleteKey("set.language");
+            EditorSceneManager.CloseScene(scene,true); SceneManager.SetActiveScene(previous); UiTheme.RefreshLanguage();
+        }
+    }
+    private static void Check(bool ok,string name) { if(!ok) throw new Exception(name); }
+}
+#endif

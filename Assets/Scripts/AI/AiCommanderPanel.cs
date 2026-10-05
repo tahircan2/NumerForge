@@ -93,6 +93,7 @@ public class AiCommanderPanel : MonoBehaviour
             return;
         }
         Instance = this;
+        if(summaryText != null) UiTheme.PreserveContent(summaryText);
 
         if (approveButton != null)
             approveButton.onClick.AddListener(OnApproveClicked);
@@ -138,6 +139,7 @@ public class AiCommanderPanel : MonoBehaviour
         panelRoot = root;
         if (panelRoot != null && panelRoot.GetComponent<PanelTween>() == null) panelRoot.AddComponent<PanelTween>();
         summaryText = summary;
+        if(summaryText != null) UiTheme.PreserveContent(summaryText);
         confidenceText = confidence;
         threatText = threat;
         actionsContainer = container;
@@ -324,6 +326,7 @@ public class AiCommanderPanel : MonoBehaviour
         var line = UiTheme.Text(chatContent.gameObject, "ChatLine", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
             UiTheme.SizeSmall, color, richText);
         line.enableAutoSizing = false;
+        UiTheme.PreserveContent(line);
         line.overflowMode = TextOverflowModes.Overflow;
         line.textWrappingMode = TextWrappingModes.Normal;
         while (chatContent.childCount > MaxChatLines)

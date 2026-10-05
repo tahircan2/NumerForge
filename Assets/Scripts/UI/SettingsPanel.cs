@@ -11,7 +11,9 @@ public static class SettingsPanel
     private sealed class Refresher : MonoBehaviour
     {
         public readonly List<Action> Rows = new List<Action>();
-        private void OnEnable() { foreach (var r in Rows) r(); }
+        private void OnEnable() { GameSettings.Changed += Refresh; Refresh(); }
+        private void OnDisable() => GameSettings.Changed -= Refresh;
+        private void Refresh() { foreach (var r in Rows) r(); }
     }
 
     private sealed class Release : MonoBehaviour, IPointerUpHandler
@@ -49,6 +51,8 @@ public static class SettingsPanel
         list.gameObject.AddComponent<ContentSizeFitter>().verticalFit=ContentSizeFitter.FitMode.PreferredSize;
 
         var resolutions = GameSettings.Resolutions();
+        Cycle(list, refresher, "Dil / Language",()=>GameSettings.Language==0?"Türkçe":"English",
+            d=>GameSettings.Language=Wrap(GameSettings.Language+d,2));
         Cycle(list, refresher, "Çözünürlük", () =>
         {
             var r = GameSettings.Resolution;
