@@ -173,13 +173,22 @@ public class AoEHUDManager : MonoBehaviour
     private void Update()
     {
         if (EscMenuUI.IsOpen) return;
-        if (!SelectionManager.IsTypingInField) HandleKeyboardShortcuts();
+        if (!SelectionManager.IsTypingInField)
+        {
+            HandleKeyboardShortcuts();
+            HandleCommandShortcuts();
+        }
         HandleOperationTargeting();
     }
 
     private readonly List<(Button btn, TMP_Text txt, GameData.OperationDef op)> opButtons = new List<(Button, TMP_Text, GameData.OperationDef)>();
     private TMP_Text opParamText;
     private int opParam = 1;
+    private Unit commandCaster;
+    private readonly List<(Button btn, int n)> paramButtons = new();
+    private readonly Dictionary<Key, Button> commandShortcuts = new();
+    private static readonly Key[] OperationKeys = { Key.R, Key.T, Key.Y, Key.G, Key.H, Key.V, Key.U };
+    private static readonly Key[] BuildKeys = { Key.G, Key.H, Key.V, Key.U, Key.I, Key.O, Key.P, Key.J };
     private GameData.OperationDef pendingOp;
     private Unit pendingCaster;
     private int targetingEndFrame = -1;
@@ -191,27 +200,59 @@ public class AoEHUDManager : MonoBehaviour
 
     private void AddOperationButtons(Unit adept)
     {
-        int maxN = 1;
-        foreach (var op in GameData.Operations) maxN = Mathf.Max(maxN, op.paramMax);
-        opParamText = CreateGridButton("", "🔢", () => opParam = opParam % maxN + 1).GetComponentInChildren<TMP_Text>();
-
+        commandCaster = adept;
+        int index = 0;
         foreach (var op in GameData.Operations)
         {
             var def = op;
-            var btn = CreateGridButton(def.name, "✨", () =>
-            {
-                pendingOp = def;
-                pendingCaster = adept;
-                ShowStatusMessage($"✨ {def.name}: left-click a {def.target} unit (right-click / Esc cancels)");
-            });
-            UiTheme.ButtonIcon(btn, "Op_" + def.name);
-            opButtons.Add((btn, btn.GetComponentInChildren<TMP_Text>(), def));
+            Key key = index < OperationKeys.Length ? OperationKeys[index++] : Key.None;
+            var btn = CreateGridButton(def.name, "✨", () => BeginOperation(def),
+                () => OperationService.CasterBlock(commandCaster, def), "Op_" + def.name, key);
+            opButtons.Add((btn, btn.transform.Find("Label").GetComponent<TMP_Text>(), def));
         }
+
+        var cell = UiTheme.Rect(commandGridContainer.gameObject, "OperationParameter", Vector2.zero, Vector2.zero);
+        UiTheme.Sliced(cell.gameObject, "NF_Card", UiTheme.WoodDark, true);
+        commandButtons.Add(cell.gameObject);
+        opParamText = UiTheme.Text(cell.gameObject, "ParameterLabel", new Vector2(0, 0.58f), Vector2.one,
+            new Vector2(3, 0), new Vector2(-3, -2), 12, UiTheme.GoldText, "N", TextAlignmentOptions.Center);
+        opParamText.enableAutoSizing = false;
+        opParamText.fontSize = 13;
+        int maxN = 1;
+        foreach (var op in GameData.Operations) maxN = Mathf.Max(maxN, op.paramMax);
+        for (int n = 1; n <= maxN; n++)
+        {
+            int value = n;
+            var btn = UiTheme.Button(cell.gameObject, "Parameter_" + n, new Vector2((n - 1f) / maxN, 0),
+                new Vector2(n / (float)maxN, 0.58f), n.ToString(), UiTheme.Arcane, () => opParam = value, 14);
+            ((RectTransform)btn.transform).offsetMin = new Vector2(3, 3);
+            ((RectTransform)btn.transform).offsetMax = new Vector2(-3, -1);
+            var number = btn.transform.Find("Label").GetComponent<TMP_Text>();
+            number.enableAutoSizing = false;
+            number.fontSize = 14;
+            paramButtons.Add((btn, value));
+        }
+    }
+
+    private void BeginOperation(GameData.OperationDef def)
+    {
+        string blocked = OperationService.CasterBlock(commandCaster, def);
+        if (blocked != null) { ShowStatusMessage(blocked); return; }
+        pendingOp = def;
+        pendingCaster = commandCaster;
+        if (def.paramMax > 0) opParam = ParamFor(def, opParam);
+        ShowStatusMessage($"{def.name} • {pendingCaster.unitId}: {def.target} target • right-click / Esc cancels");
     }
 
     private void RefreshOperationButtons(Unit adept)
     {
-        if (opParamText != null) opParamText.text = $"Parameter\nN = {opParam}";
+        if (opParamText != null) opParamText.text = pendingOp == null ? $"Choose N • {opParam} selected"
+            : pendingOp.paramMax == 0 ? "N not used" : $"N = {opParam} • {pendingOp.paramMin}–{pendingOp.paramMax}";
+        foreach (var (btn, n) in paramButtons)
+        {
+            btn.interactable = pendingOp == null || (n >= pendingOp.paramMin && n <= pendingOp.paramMax);
+            btn.targetGraphic.color = n == opParam && btn.interactable ? UiTheme.Gold : UiTheme.Arcane;
+        }
         foreach (var (btn, txt, op) in opButtons)
         {
             if (btn == null) continue;
@@ -219,9 +260,25 @@ public class AoEHUDManager : MonoBehaviour
             btn.interactable = block == null;
             int n = ParamFor(op, opParam);
             float cd = OperationService.CooldownRemaining(adept, op.name);
-            string tail = block == null ? $"{OperationService.EffectiveCost(adept, op)}E • {op.target}" : cd > 0f ? $"cooldown {Mathf.CeilToInt(cd)}s" : block;
-            txt.text = $"{(n > 0 ? $"{op.name}({n})" : op.name)}\n{tail}";
+            string state = block == null ? (pendingOp == op ? "target /Esc" : op.target) : cd > 0f ? $"{Mathf.CeilToInt(cd)}s CD"
+                : block.StartsWith("requires Age") ? $"Age {op.age}" : block.StartsWith("needs") ? "need essence" : "unavailable";
+            string name = op.name switch { "ADD" => "Add", "SUBTRACT" => "Subtract", "MEASURE" => "Measure",
+                "MULTIPLY" => "Multiply", "DIVIDE" => "Divide", "POWER" => "Square", "DERIVATIVE" => "Reset", _ => op.name };
+            txt.text = $"{name}{(n > 0 ? $" {n}" : "")}\n<size=85%>{OperationService.EffectiveCost(adept, op)}E • {state}</size>";
+            btn.targetGraphic.color = pendingOp == op ? UiTheme.Arcane : UiTheme.ButtonWood;
         }
+    }
+
+    private void HandleCommandShortcuts()
+    {
+        var kb = Keyboard.current;
+        if (kb == null || kb.ctrlKey.isPressed || kb.altKey.isPressed || kb.shiftKey.isPressed
+            || (AiCommanderPanel.Instance != null && AiCommanderPanel.Instance.IsOpen)
+            || (SelectionManager.Instance != null && SelectionManager.Instance.SelectionVersion != lastSelectionVersion)
+            || SelectionManager.AttackMoveArmed || (BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing)) return;
+        foreach (var entry in commandShortcuts)
+            if (kb[entry.Key].wasPressedThisFrame && entry.Value != null && entry.Value.IsActive() && entry.Value.interactable)
+            { entry.Value.onClick.Invoke(); return; }
     }
 
     private void EndTargeting(string msg)
@@ -234,7 +291,7 @@ public class AoEHUDManager : MonoBehaviour
 
     private void HandleOperationTargeting()
     {
-        if (pendingOp == null) return;
+        if (pendingOp == null || SelectionManager.IsTypingInField || (AiCommanderPanel.Instance != null && AiCommanderPanel.Instance.IsOpen)) return;
         if (pendingCaster == null || pendingCaster.IsDead
             || (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             || (Mouse.current != null && Mouse.current.rightButton.wasReleasedThisFrame))
@@ -255,7 +312,7 @@ public class AoEHUDManager : MonoBehaviour
         if (target == null && Physics.SphereCast(ray, 0.65f, out RaycastHit sHit, 1000f)) target = sHit.collider.GetComponentInParent<Unit>();
         // A fogged enemy must read as "nothing there", not "not visible".
         if (target != null && target.teamId != pendingCaster.teamId && !pendingCaster.CanSee(target)) target = null;
-        if (target == null) { EndTargeting("❌ No unit under cursor."); return; }
+        if (target == null) { ShowStatusMessage("No visible unit here. Choose another target • Esc cancels."); return; }
 
         var op = pendingOp;
         int n = ParamFor(op, opParam);
@@ -269,7 +326,8 @@ public class AoEHUDManager : MonoBehaviour
         }
         else ok = OperationService.TryCastOrApproach(pendingCaster, op.name, target, n, out reason);
 
-        EndTargeting(ok ? $"✨ {op.name} cast on {target.unitType}" : $"❌ {op.name}: {reason}");
+        if (ok) EndTargeting(IsNetworkClient ? $"{op.name} • request sent to host" : $"✨ {op.name} cast on {target.unitType}");
+        else ShowStatusMessage($"{op.name}: {reason} • choose another target / Esc");
     }
 
     private void HandleKeyboardShortcuts()
@@ -680,6 +738,7 @@ public class AoEHUDManager : MonoBehaviour
         {
             RebuildCommandsForGroup(units, workerCount, units.Count - workerCount);
         }
+        if (commandCaster != null) RefreshOperationButtons(commandCaster);
     }
 
     private static string QueueText(Building b)
@@ -843,15 +902,34 @@ public class AoEHUDManager : MonoBehaviour
 
     private void ClearCommandGrid()
     {
+        if (pendingOp != null) EndTargeting("Operation cancelled: selection changed.");
         HudOverlay.HideTip();
         foreach (var btn in commandButtons)
         {
-            if (btn != null) Destroy(btn);
+            if (btn != null) { btn.SetActive(false); Destroy(btn); }
         }
         commandButtons.Clear();
         gatedButtons.Clear();
         opButtons.Clear();
         opParamText = null;
+        paramButtons.Clear();
+        commandShortcuts.Clear();
+        commandCaster = null;
+        var scroll = commandGridContainer != null ? commandGridContainer.GetComponentInParent<ScrollRect>() : null;
+        if (scroll != null) scroll.verticalNormalizedPosition = 1f;
+    }
+
+    private void ArrangeCommonCommands()
+    {
+        int slot = 0;
+        foreach (var item in new[] { ("⏹️", "Stop", Key.Z), ("⚔️", "Attack", Key.X), ("🛡️", "Hold", Key.C) })
+        {
+            var go = commandButtons.Find(b => b != null && b.name == "CmdBtn_" + item.Item1);
+            var btn = go != null ? go.GetComponent<Button>() : CreateGridButton(item.Item2, item.Item1, null,
+                () => "Not available for this selection");
+            btn.transform.SetSiblingIndex(slot++);
+            BindShortcut(btn, item.Item3);
+        }
     }
 
     private void RebuildCommandsForUnit(Unit u)
@@ -945,16 +1023,19 @@ public class AoEHUDManager : MonoBehaviour
                 }
             });
 
+            int buildIndex = 0;
             foreach (BuildingType bt in System.Enum.GetValues(typeof(BuildingType)))
             {
                 var d = GameData.GetBuilding(bt);
                 if (d.isStartingBuilding) continue;
                 var type = bt;
-                string lockTag = PlayerEconomy.Instance.GetEconomy(worker.teamId).currentAge < d.minAge ? $" [Age {d.minAge}]" : "";
-                CreateGridButton($"Build {Nice(type)}\n{(lockTag != "" ? lockTag.Trim() + " " : "")}({GameData.FormatCost(d.cost)})", "🏗️", () =>
+                string title = type switch { BuildingType.SiegeWorkshop => "Siege Shop", BuildingType.ArcheryRange => "Archery",
+                    BuildingType.GatheringCamp => "Gather Camp", _ => Nice(type) };
+                CreateGridButton($"{title}\n{GameData.FormatCost(d.cost)}", "🏗️", () =>
                 {
                     if (BuildingPlacementManager.Instance != null) BuildingPlacementManager.Instance.StartPlacement(type, worker);
-                }, () => BuildingPlacementManager.CanStartBuilding(type, worker.teamId, out string why) ? null : why, "Bld_" + type);
+                }, () => BuildingPlacementManager.CanStartBuilding(type, worker.teamId, out string why) ? null : why, "Bld_" + type,
+                    buildIndex < BuildKeys.Length ? BuildKeys[buildIndex++] : Key.None);
             }
         }
         else
@@ -1012,6 +1093,8 @@ public class AoEHUDManager : MonoBehaviour
             IssueStop(u);
             ShowStatusMessage("⏹️ Unit halted. Awaiting orders.");
         });
+        ArrangeCommonCommands();
+        if (commandCaster != null) RefreshOperationButtons(commandCaster);
     }
 
     private static void IssueStop(Unit u, bool? holdGround = null)
@@ -1028,6 +1111,24 @@ public class AoEHUDManager : MonoBehaviour
     {
         ClearCommandGrid();
         if (commandGridContainer == null) return;
+
+        var adepts = new List<Unit>();
+        foreach (var unit in units)
+            if (unit != null && !unit.IsDead && unit.unitType == UnitType.NumericAdept && unit.teamId == LocalTeam) adepts.Add(unit);
+        if (adepts.Count > 0)
+        {
+            AddOperationButtons(adepts[0]);
+            TMP_Text casterText = null;
+            casterText = CreateGridButton("Caster", "Caster", () =>
+            {
+                int next = (adepts.IndexOf(commandCaster) + 1) % adepts.Count;
+                if (pendingOp != null) EndTargeting("Operation cancelled: caster changed.");
+                commandCaster = adepts[next];
+                casterText.text = $"Caster {next + 1}/{adepts.Count}\n{ShortId(commandCaster)}";
+                ShowStatusMessage($"Operations use {commandCaster.unitId}; choose another caster here.");
+            }).transform.Find("Label").GetComponent<TMP_Text>();
+            casterText.text = $"Caster 1/{adepts.Count}\n{ShortId(commandCaster)}";
+        }
 
         // If workers are present in group
         if (workerCount > 0)
@@ -1210,20 +1311,30 @@ public class AoEHUDManager : MonoBehaviour
             }
             ShowStatusMessage("⏹️ Entire selected group halted.");
         });
+        ArrangeCommonCommands();
     }
 
     private readonly List<(Button btn, System.Func<string> blocked)> gatedButtons = new List<(Button, System.Func<string>)>();
 
+    private static string ShortId(Unit unit) => string.IsNullOrEmpty(unit.unitId) ? unit.name
+        : unit.unitId.Substring(0, Mathf.Min(8, unit.unitId.Length));
+
     /// <param name="blocked">Returns why the action cannot run now (null = allowed); disables the button and is shown on hover.</param>
     private Button CreateGridButton(string label, string icon, UnityEngine.Events.UnityAction onClick, System.Func<string> blocked = null,
-        string iconSprite = null)
+        string iconSprite = null, Key key = Key.None)
     {
         Button btn = UiTheme.Button(commandGridContainer.gameObject, $"CmdBtn_{icon}", Vector2.zero, Vector2.zero, label,
             UiTheme.ButtonWood, () =>
             {
                 if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
             }, 13f);
-        btn.onClick.AddListener(onClick);
+        btn.onClick.AddListener(() =>
+        {
+            string reason = blocked?.Invoke();
+            if (reason != null) { ShowStatusMessage(reason); return; }
+            if (pendingOp != null && (icon == "⏹️" || icon == "⚔️" || icon == "🛡️")) EndTargeting("Operation cancelled.");
+            onClick?.Invoke();
+        });
         btn.GetComponentInChildren<TMP_Text>().fontSizeMin = 13f; // long building names shrink only as far as needed
         if (iconSprite != null) UiTheme.ButtonIcon(btn, iconSprite);
         GameObject btnObj = btn.gameObject;
@@ -1233,11 +1344,17 @@ public class AoEHUDManager : MonoBehaviour
             gatedButtons.Add((btn, blocked));
             btn.interactable = blocked() == null;
         }
-        string tip = label.Replace("\n", " ");
         var hover = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
         hover.callback.AddListener(_ =>
         {
             string why = blocked?.Invoke();
+            string tip = btn.transform.Find("Label").GetComponent<TMP_Text>().text;
+            if (iconSprite != null && iconSprite.StartsWith("Op_"))
+            {
+                var def = GameData.GetOperation(iconSprite.Substring(3));
+                tip += $"\n{def.target} • range {def.range}m • Age {def.age}";
+                tip += def.paramMax == 0 ? " • no N" : $" • N {def.paramMin}–{def.paramMax}";
+            }
             HudOverlay.ShowTip(why != null ? $"{tip}\n<color=#E08070>{why}</color>" : tip);
         });
         var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
@@ -1245,9 +1362,38 @@ public class AoEHUDManager : MonoBehaviour
         var trigger = btnObj.AddComponent<EventTrigger>();
         trigger.triggers.Add(hover);
         trigger.triggers.Add(exit);
+        var scroll = commandGridContainer.GetComponentInParent<ScrollRect>();
+        if (scroll != null)
+        {
+            var wheel = new EventTrigger.Entry { eventID = EventTriggerType.Scroll };
+            wheel.callback.AddListener(data => scroll.OnScroll((PointerEventData)data));
+            trigger.triggers.Add(wheel);
+        }
 
         commandButtons.Add(btnObj);
+        if (key != Key.None) BindShortcut(btn, key);
+        else if (icon == "🌾") BindShortcut(btn, Key.R);
+        else if (icon == "🏛️" && !commandShortcuts.ContainsKey(Key.T)) BindShortcut(btn, Key.T);
+        else if (icon == "📦") BindShortcut(btn, Key.Y);
         return btn;
+    }
+
+    private void BindShortcut(Button btn, Key key)
+    {
+        // Operation shortcuts take priority over worker shortcuts in mixed selections.
+        if (commandShortcuts.TryGetValue(key, out var existing) && existing != btn) return;
+        commandShortcuts[key] = btn;
+        if (btn.transform.Find("ShortcutBadge") != null) return;
+        var badge = UiTheme.Rect(btn.gameObject, "ShortcutBadge", new Vector2(1, 1), new Vector2(1, 1),
+            new Vector2(-27, -25), new Vector2(-3, -3));
+        UiTheme.Sliced(badge.gameObject, "NF_Pill", UiTheme.WoodDark, false);
+        var text = UiTheme.Text(badge.gameObject, "Shortcut", Vector2.zero, Vector2.one,
+            Vector2.zero, Vector2.zero, 14, UiTheme.GoldText, key.ToString(), TextAlignmentOptions.Center);
+        text.enableAutoSizing = false;
+        text.fontSize = 14;
+        text.raycastTarget = false;
+        var label = (RectTransform)btn.transform.Find("Label");
+        label.offsetMax = new Vector2(-29, label.offsetMax.y);
     }
 
     /// <summary>"SiegeWorkshop" -> "Siege Workshop" so long names wrap instead of truncating.</summary>

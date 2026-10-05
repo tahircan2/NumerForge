@@ -386,12 +386,31 @@ public class Phase2DemoSceneSetup : MonoBehaviour
 
         GameObject cmdPanel = UiTheme.Panel(deck, "CommandPanel", Vector2.zero, Vector2.zero, UiTheme.Wood, pattern: "M_NF_Lattice").gameObject;
         UiTheme.At((RectTransform)cmdPanel.transform, Vector2.zero, Vector2.zero, new Vector2(868f, 14f), new Vector2(548f, 264f));
-        RectTransform gridRT = UiTheme.Rect(cmdPanel, "AoE_CommandGrid", Vector2.zero, Vector2.one, new Vector2(16f, 14f), new Vector2(-16f, -14f));
+        var viewport = UiTheme.Rect(cmdPanel, "CommandViewport", Vector2.zero, Vector2.one, new Vector2(16f, 14f), new Vector2(-16f, -14f));
+        viewport.gameObject.AddComponent<RectMask2D>();
+        var scroll = cmdPanel.AddComponent<ScrollRect>();
+        scroll.viewport = viewport;
+        scroll.horizontal = false;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        var track = UiTheme.Rect(cmdPanel, "CommandScroll", new Vector2(1, 0), Vector2.one, new Vector2(-11, 16), new Vector2(-5, -16));
+        UiTheme.Sliced(track.gameObject, "NF_Pill", UiTheme.WoodDark, true);
+        var bar = track.gameObject.AddComponent<Scrollbar>();
+        var thumb = UiTheme.Rect(track.gameObject, "Thumb", Vector2.zero, Vector2.one);
+        bar.targetGraphic = UiTheme.Sliced(thumb.gameObject, "NF_Pill", UiTheme.Gold, true);
+        bar.handleRect = thumb;
+        bar.direction = Scrollbar.Direction.BottomToTop;
+        scroll.verticalScrollbar = bar;
+        scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+        var gridRT = UiTheme.Rect(viewport.gameObject, "AoE_CommandGrid", new Vector2(0, 1), Vector2.one);
+        gridRT.pivot = new Vector2(0.5f, 1);
+        scroll.content = gridRT;
         GridLayoutGroup glg = gridRT.gameObject.AddComponent<GridLayoutGroup>();
-        glg.cellSize = new Vector2(168, 56);
+        glg.cellSize = new Vector2(168, 54);
         glg.spacing = new Vector2(6, 6);
         glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
         glg.constraintCount = 3;
+        var fitter = gridRT.gameObject.AddComponent<ContentSizeFitter>();
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
         aoeHud.commandGridContainer = gridRT;
 
         // 3. Match scoreboard (TAB)
