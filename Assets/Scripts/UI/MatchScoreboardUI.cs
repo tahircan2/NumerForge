@@ -123,7 +123,7 @@ public class MatchScoreboardUI : MonoBehaviour
         float elapsed = RTSNetworkManager.MatchElapsed;
         int mins = Mathf.FloorToInt(elapsed / 60f);
         int secs = Mathf.FloorToInt(elapsed % 60f);
-        if (matchTimeText != null) matchTimeText.text = $"Süre: {mins:00}:{secs:00}";
+        if (matchTimeText != null) matchTimeText.text = UiText.Format("match.time",mins,secs);
 
         int p1Military = 0, p2Military = 0;
         foreach (var u in FogOfWarManager.RegisteredUnits)
@@ -171,9 +171,8 @@ public class MatchScoreboardUI : MonoBehaviour
         }
     }
 
-    public static string TelemetryExplanation(string weather) => $"Hava: {weather}\n" +
-        $"Merkez Dikilitaşı: işçi başına {GameData.Constants.obeliskEssenceIntervalSeconds:0.#} saniyede +{GameData.Constants.obeliskEssenceAmount} Esans\n" +
-        $"Aritmetik: V:0={GameData.ValueMultiplier(0):0.##}x, V:2={GameData.ValueMultiplier(2):0.##}x, V:5={GameData.ValueMultiplier(5):0.##}x, V:10={GameData.ValueMultiplier(10):0.##}x\n" +
-        "İpucu: [TAB] ile kapat.";
+    public static string TelemetryExplanation(string weather) => UiText.Format("score.telemetry",weather,
+        GameData.Constants.obeliskEssenceIntervalSeconds,GameData.Constants.obeliskEssenceAmount,
+        GameData.ValueMultiplier(0),GameData.ValueMultiplier(2),GameData.ValueMultiplier(5),GameData.ValueMultiplier(10));
 
 }

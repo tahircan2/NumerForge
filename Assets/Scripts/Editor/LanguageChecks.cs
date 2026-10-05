@@ -38,11 +38,22 @@ public static class LanguageChecks
             GameSettings.Language=0;
             Check(label.textPreprocessor.PreprocessText("Resolution")=="Çözünürlük","Turkish glyphs survive filter");
             Check(UiText.Format("keys.capture","Durdur")=="Durdur: yeni tuşa bas (Esc: vazgeç).","Turkish capture template");
+            Check(UiText.Reason("requires Age 3")=="Çağ 3 gerekir","Age gate preserves canonical number");
+            Check(UiText.Reason("needs 17 essence")=="17 Esans gerekir","Cost gate preserves live amount");
+            Check(UiText.Reason("out of range (12)")=="Menzil dışında (12)","Range gate preserves live range");
+            Check(UiText.Reason("must target a enemy unit")=="düşman birimi hedeflenmeli","Target gate translates canonical target");
+            Check(UiText.Format("op.caster",2,3,"a19f")=="Usta 2/3\na19f","Caster identity remains readable");
+            GameSettings.Language=1;
+            Check(UiText.Reason("requires Age 3")=="Requires Age 3","English gate");
+            Check(UiText.Reason("needs 17 essence")=="Needs 17 Essence","English live cost");
+            Check(UiText.Reason("needs essence")=="needs essence" && UiText.Reason("must target a unit")=="must target a unit","Malformed prose remains safe");
+            GameSettings.Language=0;
             Check(UiText.Entries.Count>100,"Menu catalog loaded");
             foreach(var entry in UiText.Entries)
             {
-                string.Format(CultureInfo.InvariantCulture,entry.en,"Sample"); string.Format(CultureInfo.InvariantCulture,entry.tr,"Örnek");
-                Check(UiText.Translate(entry.en)==entry.tr,"Catalog aliases: "+entry.key);
+                var values=Enumerable.Repeat<object>(1,16).ToArray();
+                string.Format(CultureInfo.InvariantCulture,entry.en,values); string.Format(CultureInfo.InvariantCulture,entry.tr,values);
+                if(!entry.keyed) Check(UiText.Translate(entry.en)==entry.tr,"Catalog aliases: "+entry.key);
             }
             Debug.Log("[LanguageChecks] PASS");
         }

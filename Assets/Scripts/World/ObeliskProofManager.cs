@@ -74,7 +74,7 @@ public class ObeliskProofManager : MonoBehaviour
 
         if (hold1 >= C.holdSeconds) Score("Player1");
         else if (hold2 >= C.holdSeconds) Score("Player2");
-        else if (Remaining <= 0f) EndEvent("No proof this time.");
+        else if (Remaining <= 0f) EndEvent(UiText.Translate("No proof this time."));
     }
 
     private void StartEvent()
@@ -86,13 +86,13 @@ public class ObeliskProofManager : MonoBehaviour
         Remaining = C.eventDurationSeconds;
         hold1 = hold2 = 0f;
         Active = true;
-        Announce($"🔢 The Obelisk asks for {Target}: stand units totalling Value {Target} at it for {C.holdSeconds:0}s!");
+        Announce(UiText.Format("proof.start",Target,C.holdSeconds));
     }
 
     private void Score(string team)
     {
         if (team == "Player1") ProofsP1++; else ProofsP2++;
-        EndEvent($"✅ {team} proved {Target}! Proofs {ProofsP1}–{ProofsP2}");
+        EndEvent(UiText.Format("proof.won",TeamColors.PlayerLabel(team),Target,ProofsP1,ProofsP2));
         if ((team == "Player1" ? ProofsP1 : ProofsP2) >= C.proofsToWin) GameVictoryManager.Instance?.ProofVictory(team);
     }
 
@@ -112,16 +112,16 @@ public class ObeliskProofManager : MonoBehaviour
     /// <summary>Client: mirror the host's event state; announce changes.</summary>
     public void ApplyHost(bool active, int target, float remaining, int p1, int p2)
     {
-        if (active && (!Active || target != Target)) Announce($"🔢 The Obelisk asks for {target}!");
-        else if (!active && Active) Announce($"Proofs {p1}–{p2}");
+        if (active && (!Active || target != Target)) Announce(UiText.Format("proof.client.start",target));
+        else if (!active && Active) Announce(UiText.Format("proof.client.end",p1,p2));
         Active = active; Target = target; Remaining = remaining; ProofsP1 = p1; ProofsP2 = p2;
     }
 
     /// <summary>One HUD line for the weather badge area; empty before the Obelisk matters.</summary>
     public string HudLine(string localTeam)
     {
-        string proofs = $"Proofs {ProofsP1}–{ProofsP2} (first to {C.proofsToWin})";
+        string proofs = UiText.Format("proof.scores",ProofsP1,ProofsP2,C.proofsToWin);
         if (!Active) return proofs;
-        return $"🔢 Obelisk {Target} · yours {ValueSum(localTeam)} · {Mathf.CeilToInt(Remaining)}s · {proofs}";
+        return UiText.Format("proof.active",Target,ValueSum(localTeam),Mathf.CeilToInt(Remaining),proofs);
     }
 }

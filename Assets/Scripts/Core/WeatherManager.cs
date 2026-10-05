@@ -191,13 +191,13 @@ public class WeatherManager : MonoBehaviour
     {
         int remaining = Mathf.CeilToInt(timerRemaining);
         // Effects are neutral during the transition; the badge must not keep showing Storm/Rain/Heat.
-        if (IsTransitioning && currentWeather != WeatherType.Clear) return $"🌤️ Changing [{remaining}s]";
+        if (IsTransitioning && currentWeather != WeatherType.Clear) return UiText.Format("weather.changing",remaining);
         switch (currentWeather)
         {
-            case WeatherType.Rain: return $"🌧️ Rain [{remaining}s]";
-            case WeatherType.Storm: return $"⛈️ Storm [{remaining}s]";
-            case WeatherType.Heatwave: return $"🔥 Heat [{remaining}s]";
-            default: return $"☀️ Clear [{remaining}s]";
+            case WeatherType.Rain: return UiText.Format("weather.rain",remaining);
+            case WeatherType.Storm: return UiText.Format("weather.storm",remaining);
+            case WeatherType.Heatwave: return UiText.Format("weather.heat",remaining);
+            default: return UiText.Format("weather.clear",remaining);
         }
     }
 
