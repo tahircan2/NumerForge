@@ -22,13 +22,13 @@ public class NetworkCommandChecks : MonoBehaviour
     private static Building BuildingById(string id) => FogOfWarManager.RegisteredBuildings.FirstOrDefault(b => b != null && b.buildingId == id);
     private static readonly string Team = "Player2";
 
-    private IEnumerator Check(string name, Action command, Func<bool> result, float timeout = 30f)
+    private IEnumerator Check(string name, Action command, Func<bool> result, float timeout = 30f, bool allowEndedMatch = false)
     {
         command?.Invoke();
         float end = Time.realtimeSinceStartup + timeout;
         while (!result() && Time.realtimeSinceStartup < end)
         {
-            if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority
+            if (!allowEndedMatch && RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority
                 && GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded) break;
             yield return null;
         }
@@ -106,8 +106,9 @@ public class NetworkCommandChecks : MonoBehaviour
             FixtureUnit(UnitType.NumericAdept, Team, worker.transform.position - Vector3.right * 2, "ParityAdept");
             FixtureUnit(UnitType.Spearman, "Player1", worker.transform.position + Vector3.forward * 5, "ParityEnemy", true);
             yield return Check("client surrender on host", null, () => GameVictoryManager.Instance.IsGameEnded && GameVictoryManager.Instance.EndedBySurrender && GameVictoryManager.Instance.Winner == "Player1", 300f);
-            yield return Check("host lobby return", null, () => RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame && !GameVictoryManager.Instance.IsGameEnded);
+            yield return Check("host lobby return", null, () => RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame && GameVictoryManager.Instance != null && !GameVictoryManager.Instance.IsGameEnded, allowEndedMatch: true);
             yield return Check("host second match", null, () => RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame && UnitById("Player2_Worker") != null, 120f);
+            yield return new WaitForSecondsRealtime(5f); // Keep authority alive until the client receives the new match's first state.
             Debug.Log("[NetParity] COMPLETE host");
             Application.Quit();
             yield break;
@@ -189,9 +190,14 @@ public class NetworkCommandChecks : MonoBehaviour
         yield return Check("DERIVATIVE/value", () => commands.RequestOperationAuthoritative(Team, "DERIVATIVE", enemy.unitId, 0, adept.unitId),
             () => enemy.unitValue == 0 && OperationService.CooldownRemaining(adept, "DERIVATIVE") > 0);
         yield return Check("weather forecast", null, () => WeatherManager.Instance.NextWeatherKnown && WeatherManager.Instance.timerRemaining > 0f);
+        var obelisk = FindObjectsByType<ArithmeticObelisk>().OrderBy(o => (o.transform.position - worker.transform.position).sqrMagnitude).First();
+        essence = ecoClient.numberEssence;
+        yield return Check("obelisk harvest/essence", () => commands.RequestHarvestObeliskAuthoritative(Team, worker.unitId, obelisk.name),
+            () => worker.state == UnitState.Gathering && ecoClient.numberEssence > essence, 90f);
+        yield return Check("stop obelisk harvest", () => commands.RequestStopAuthoritative(Team, worker.unitId), () => worker.state != UnitState.Gathering);
         yield return Check("surrender/victory", () => commands.RequestSurrender(Team), () => GameVictoryManager.Instance.IsGameEnded && GameVictoryManager.Instance.Winner == "Player1");
         yield return Check("client lobby return", () => RTSNetworkManager.Instance.ReturnToLobby(),
-            () => RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame && !GameVictoryManager.Instance.IsGameEnded);
+            () => RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame && GameVictoryManager.Instance != null && !GameVictoryManager.Instance.IsGameEnded);
         yield return Check("second match/reset", null, () => RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame
             && ClientNetworkSync.Instance != null && ClientNetworkSync.Instance.isConnectedToHost
             && UnitById("Player2_Worker") != null && UnitById("ParityAdept") == null
