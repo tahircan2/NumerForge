@@ -76,9 +76,20 @@ public static class PlayerInformationChecks
             Check(panel.CalculateActionCostDisplay(action) == "Current cost: unknown • target unavailable • host rechecks", "Hidden target gives no candidate/position inference");
             action.targetUnitId = "missing";
             Check(panel.CalculateActionCostDisplay(action).Contains("unknown"), "Missing target unknown");
-            string explanation = MatchScoreboardUI.TelemetryExplanation("test");
-            Check(explanation.Contains($"V:5={GameData.ValueMultiplier(5):0.##}x")
-                && explanation.Contains($"{GameData.Constants.obeliskEssenceIntervalSeconds:0.#} saniyede +{GameData.Constants.obeliskEssenceAmount}"), "SSOT teaching values");
+            bool languageExisted=PlayerPrefs.HasKey("set.language"); int oldLanguage=PlayerPrefs.GetInt("set.language");
+            try
+            {
+                foreach(int language in new[]{0,1})
+                {
+                    PlayerPrefs.SetInt("set.language",language);
+                    string explanation = MatchScoreboardUI.TelemetryExplanation("test");
+                    var culture=System.Globalization.CultureInfo.InvariantCulture;
+                    Check(explanation.Contains("V:5="+GameData.ValueMultiplier(5).ToString("0.##",culture)+"x")
+                        && explanation.Contains("+"+GameData.Constants.obeliskEssenceAmount)
+                        && explanation.Contains(GameData.Constants.obeliskEssenceIntervalSeconds.ToString("0.#",culture)), "Bilingual SSOT teaching values");
+                }
+            }
+            finally { if(languageExisted) PlayerPrefs.SetInt("set.language",oldLanguage); else PlayerPrefs.DeleteKey("set.language"); }
             UnityEngine.Debug.Log("[PlayerInformationChecks] PASS");
         }
         finally

@@ -173,17 +173,26 @@
     {
       "key": "ui.stop",
       "en": "Stop",
-      "tr": "Durdur"
+      "tr": "Durdur",
+      "aliases": [
+        "Stop Order"
+      ]
     },
     {
       "key": "ui.attack",
       "en": "Attack",
-      "tr": "Saldır"
+      "tr": "Saldır",
+      "aliases": [
+        "Attack Hostile"
+      ]
     },
     {
       "key": "ui.hold.position",
       "en": "Hold position",
-      "tr": "Konumu koru"
+      "tr": "Konumu koru",
+      "aliases": [
+        "Hold Ground"
+      ]
     },
     {
       "key": "ui.add.gather",
@@ -564,6 +573,925 @@
       "key": "ui.ready",
       "en": "Ready",
       "tr": "Hazır"
+    },
+    {
+      "key": "op.add",
+      "en": "Add",
+      "tr": "Topla",
+      "source": "ADD"
+    },
+    {
+      "key": "op.subtract",
+      "en": "Subtract",
+      "tr": "Çıkar",
+      "source": "SUBTRACT"
+    },
+    {
+      "key": "op.measure",
+      "en": "Measure",
+      "tr": "Ölç",
+      "source": "MEASURE"
+    },
+    {
+      "key": "op.multiply",
+      "en": "Multiply",
+      "tr": "Çarp",
+      "source": "MULTIPLY"
+    },
+    {
+      "key": "op.divide",
+      "en": "Divide",
+      "tr": "Böl",
+      "source": "DIVIDE"
+    },
+    {
+      "key": "op.square",
+      "en": "Square",
+      "tr": "Kare",
+      "source": "POWER"
+    },
+    {
+      "key": "op.reset",
+      "en": "Reset",
+      "tr": "Sıfırla",
+      "source": "DERIVATIVE"
+    },
+    {
+      "key": "op.friendly",
+      "en": "friendly",
+      "tr": "dost"
+    },
+    {
+      "key": "op.enemy",
+      "en": "enemy",
+      "tr": "düşman"
+    },
+    {
+      "key": "op.target",
+      "en": "target /Esc",
+      "tr": "hedef /Esc"
+    },
+    {
+      "key": "op.essence.missing",
+      "en": "need essence",
+      "tr": "esans eksik"
+    },
+    {
+      "key": "op.unavailable",
+      "en": "unavailable",
+      "tr": "kilitli"
+    },
+    {
+      "key": "op.n.unused",
+      "en": "N not used",
+      "tr": "N kullanılmaz",
+      "aliases": [
+        "no N"
+      ]
+    },
+    {
+      "key": "unit.worker",
+      "en": "Worker",
+      "tr": "İşçi"
+    },
+    {
+      "key": "unit.spearman",
+      "en": "Spearman",
+      "tr": "Mızrakçı"
+    },
+    {
+      "key": "unit.archer",
+      "en": "Archer",
+      "tr": "Okçu"
+    },
+    {
+      "key": "unit.cavalry",
+      "en": "Cavalry",
+      "tr": "Süvari"
+    },
+    {
+      "key": "unit.siege",
+      "en": "Siege",
+      "tr": "Kuşatma"
+    },
+    {
+      "key": "unit.numeric",
+      "en": "Numeric Adept",
+      "tr": "Sayı Ustası"
+    },
+    {
+      "key": "unit.backpack.empty",
+      "en": "Backpack: Empty",
+      "tr": "Yük: Boş"
+    },
+    {
+      "key": "resource.food",
+      "en": "Food",
+      "tr": "Yiyecek"
+    },
+    {
+      "key": "resource.wood",
+      "en": "Wood",
+      "tr": "Odun"
+    },
+    {
+      "key": "resource.gold",
+      "en": "Gold",
+      "tr": "Altın"
+    },
+    {
+      "key": "resource.essence",
+      "en": "Essence",
+      "tr": "Esans"
+    },
+    {
+      "key": "order.idle",
+      "en": "Idle",
+      "tr": "Bekliyor"
+    },
+    {
+      "key": "order.moving",
+      "en": "Moving",
+      "tr": "Hareket ediyor"
+    },
+    {
+      "key": "order.attacking",
+      "en": "Attacking",
+      "tr": "Saldırıyor"
+    },
+    {
+      "key": "order.gathering",
+      "en": "Gathering",
+      "tr": "Topluyor"
+    },
+    {
+      "key": "score.player",
+      "en": "PLAYER",
+      "tr": "OYUNCU"
+    },
+    {
+      "key": "score.age",
+      "en": "AGE",
+      "tr": "ÇAĞ"
+    },
+    {
+      "key": "score.population",
+      "en": "POP",
+      "tr": "NÜFUS"
+    },
+    {
+      "key": "score.food",
+      "en": "FOOD",
+      "tr": "YİYECEK"
+    },
+    {
+      "key": "score.wood",
+      "en": "WOOD",
+      "tr": "ODUN"
+    },
+    {
+      "key": "score.gold",
+      "en": "GOLD",
+      "tr": "ALTIN"
+    },
+    {
+      "key": "score.essence",
+      "en": "ESSENCE",
+      "tr": "ESANS"
+    },
+    {
+      "key": "score.army",
+      "en": "ARMY",
+      "tr": "ORDU"
+    },
+    {
+      "key": "score.points",
+      "en": "SCORE",
+      "tr": "PUAN"
+    },
+    {
+      "key": "score.title",
+      "en": "İKİ MASA — MATCH TABLE",
+      "tr": "İKİ MASA — MAÇ TABLOSU"
+    },
+    {
+      "key": "score.footer",
+      "en": "CSE-377 NumerForge • [TAB] to close",
+      "tr": "CSE-377 NumerForge • Kapatmak için [TAB]"
+    },
+    {
+      "key": "score.p1",
+      "en": "Player 1 (Blue)",
+      "tr": "Oyuncu 1 (Mavi)"
+    },
+    {
+      "key": "score.p2",
+      "en": "Player 2 (Red)",
+      "tr": "Oyuncu 2 (Kırmızı)"
+    },
+    {
+      "key": "score.age.i",
+      "en": "Age I",
+      "tr": "Çağ I"
+    },
+    {
+      "key": "score.age.ii",
+      "en": "Age II",
+      "tr": "Çağ II"
+    },
+    {
+      "key": "score.age.iii",
+      "en": "Age III",
+      "tr": "Çağ III"
+    },
+    {
+      "key": "op.targeting",
+      "en": "{0} • {1}: {2} target • right-click / Esc cancels",
+      "tr": "{0} • {1}: {2} hedef seç • sağ tık / Esc iptal",
+      "keyed": true
+    },
+    {
+      "key": "op.choose.n",
+      "en": "Choose N • {0} selected",
+      "tr": "N seç • {0} seçili",
+      "keyed": true
+    },
+    {
+      "key": "op.cooldown",
+      "en": "{0}s CD",
+      "tr": "{0}sn CD",
+      "keyed": true
+    },
+    {
+      "key": "age.number",
+      "en": "Age {0}",
+      "tr": "Çağ {0}",
+      "keyed": true
+    },
+    {
+      "key": "unit.speed",
+      "en": "{0} • Speed: {1:F1} m/s",
+      "tr": "{0} • Hız: {1:F1} m/sn",
+      "keyed": true
+    },
+    {
+      "key": "unit.backpack",
+      "en": "Backpack: {0}/{1} {2} (Harvester)",
+      "tr": "Yük: {0}/{1} {2}",
+      "keyed": true
+    },
+    {
+      "key": "unit.value",
+      "en": "VALUE: [V: {0}] | Multiplier: {1:F2}x Combat Power",
+      "tr": "DEĞER: [V: {0}] | Savaş çarpanı: {1:F2}x",
+      "keyed": true
+    },
+    {
+      "key": "unit.order",
+      "en": "Order: {0}",
+      "tr": "Komut: {0}",
+      "keyed": true
+    },
+    {
+      "key": "weather.changing",
+      "en": "Changing [{0}s]",
+      "tr": "Değişiyor [{0}sn]",
+      "keyed": true
+    },
+    {
+      "key": "weather.rain",
+      "en": "Rain [{0}s]",
+      "tr": "Yağmur [{0}sn]",
+      "keyed": true
+    },
+    {
+      "key": "weather.storm",
+      "en": "Storm [{0}s]",
+      "tr": "Fırtına [{0}sn]",
+      "keyed": true
+    },
+    {
+      "key": "weather.heat",
+      "en": "Heat [{0}s]",
+      "tr": "Sıcak [{0}sn]",
+      "keyed": true
+    },
+    {
+      "key": "weather.clear",
+      "en": "Clear [{0}s]",
+      "tr": "Açık hava [{0}sn]",
+      "keyed": true
+    },
+    {
+      "key": "proof.scores",
+      "en": "Proofs {0}–{1} (first to {2})",
+      "tr": "Kanıt {0}–{1} (hedef {2})",
+      "keyed": true
+    },
+    {
+      "key": "proof.active",
+      "en": "Obelisk {0} · yours {1} · {2}s · {3}",
+      "tr": "Dikilitaş {0} · sen {1} · {2}sn · {3}",
+      "keyed": true
+    },
+    {
+      "key": "match.time",
+      "en": "Time: {0:00}:{1:00}",
+      "tr": "Süre: {0:00}:{1:00}",
+      "keyed": true
+    },
+    {
+      "key": "score.telemetry",
+      "en": "Weather: {0}\nCentral Obelisk: +{2} Essence per worker every {1:0.#} seconds\nArithmetic: V:0={3:0.##}x, V:2={4:0.##}x, V:5={5:0.##}x, V:10={6:0.##}x\nTip: [TAB] to close.",
+      "tr": "Hava: {0}\nMerkez Dikilitaşı: işçi başına {1:0.#} saniyede +{2} Esans\nAritmetik: V:0={3:0.##}x, V:2={4:0.##}x, V:5={5:0.##}x, V:10={6:0.##}x\nİpucu: [TAB] ile kapat.",
+      "keyed": true
+    },
+    {
+      "key": "age.name.i",
+      "en": "Age I — Age of Addition",
+      "tr": "Çağ I — Toplama Çağı",
+      "source": "Age I — Toplama Çağı"
+    },
+    {
+      "key": "age.name.ii",
+      "en": "Age II — Age of Multiplication",
+      "tr": "Çağ II — Çarpım Çağı",
+      "source": "Age II — Çarpım Çağı"
+    },
+    {
+      "key": "age.name.iii",
+      "en": "Age III — Age of Derivative",
+      "tr": "Çağ III — Türev Çağı",
+      "source": "Age III — Türev Çağı"
+    },
+    {
+      "key": "selection.none",
+      "en": "No Unit Selected",
+      "tr": "Birim seçilmedi"
+    },
+    {
+      "key": "selection.help",
+      "en": "Click or drag to command units",
+      "tr": "Komut için tıkla veya sürükle"
+    },
+    {
+      "key": "selection.wait",
+      "en": "Awaiting command",
+      "tr": "Komut bekleniyor"
+    },
+    {
+      "key": "obelisk.name",
+      "en": "Number Obelisk",
+      "tr": "Sayı Dikilitaşı"
+    },
+    {
+      "key": "obelisk.subtitle",
+      "en": "Ancient Mathematical Relic (Center Zone)",
+      "tr": "Merkez bölgedeki matematik yadigârı"
+    },
+    {
+      "key": "obelisk.structure",
+      "en": "Contested Relic Structure",
+      "tr": "Çekişmeli merkez yapısı"
+    },
+    {
+      "key": "obelisk.gather",
+      "en": "Select workers and right-click the Obelisk to harvest",
+      "tr": "Esans için işçi seçip Dikilitaş'a sağ tıkla"
+    },
+    {
+      "key": "group.multiple",
+      "en": "Multiple arithmetic entities",
+      "tr": "Birden fazla sayısal birim"
+    },
+    {
+      "key": "formation.line",
+      "en": "Line",
+      "tr": "Hat"
+    },
+    {
+      "key": "formation.box",
+      "en": "Box",
+      "tr": "Kutu"
+    },
+    {
+      "key": "formation.battle",
+      "en": "Battle",
+      "tr": "Savaş"
+    },
+    {
+      "key": "formation.flank",
+      "en": "Flank",
+      "tr": "Kanat"
+    },
+    {
+      "key": "queue.empty",
+      "en": "Queue: empty",
+      "tr": "Sıra: boş"
+    },
+    {
+      "key": "unit.generic",
+      "en": "Unit",
+      "tr": "Birim"
+    },
+    {
+      "key": "building.hostile.read",
+      "en": "Hostile stronghold (View Only)",
+      "tr": "Düşman binası (yalnızca görüntüleme)"
+    },
+    {
+      "key": "building.ready",
+      "en": "Operational • Awaiting Orders",
+      "tr": "Hazır • Komut bekleniyor",
+      "source": "🟢 Operational • Awaiting Orders"
+    },
+    {
+      "key": "resource.node",
+      "en": "Natural Resource Node",
+      "tr": "Doğal kaynak"
+    },
+    {
+      "key": "resource.workers",
+      "en": "Workers can gather this resource",
+      "tr": "İşçiler bu kaynağı toplayabilir"
+    },
+    {
+      "key": "resource.harvest",
+      "en": "Harvesters may gather",
+      "tr": "İşçiler toplayabilir"
+    },
+    {
+      "key": "enemy.unknown",
+      "en": "ENEMY VALUE: [V: ?] (Unmeasured)",
+      "tr": "DÜŞMAN DEĞERİ: [V: ?] (Ölçülmedi)"
+    },
+    {
+      "key": "enemy.threat",
+      "en": "Threat: Hostile combatant sighted",
+      "tr": "Tehdit: Düşman birimi görüldü",
+      "source": "🔴 Threat: Hostile combatant sighted"
+    },
+    {
+      "key": "command.release",
+      "en": "Release Ground",
+      "tr": "Takibe izin ver"
+    },
+    {
+      "key": "command.gather",
+      "en": "Gather Nearest",
+      "tr": "Kaynak topla"
+    },
+    {
+      "key": "command.obelisk",
+      "en": "Harvest Obelisk",
+      "tr": "Esans topla"
+    },
+    {
+      "key": "command.drop",
+      "en": "Drop Load\n(Return)",
+      "tr": "Yükü bırak\n(Dön)",
+      "aliases": [
+        "Drop Off\n(Return)"
+      ]
+    },
+    {
+      "key": "command.gather.group",
+      "en": "Gather Nearest\n(Workers)",
+      "tr": "Kaynak topla\n(İşçiler)"
+    },
+    {
+      "key": "command.obelisk.group",
+      "en": "Harvest Obelisk\n(Workers)",
+      "tr": "Esans topla\n(İşçiler)"
+    },
+    {
+      "key": "command.charge",
+      "en": "Charge Hostiles\n(Military)",
+      "tr": "Saldır\n(Askerler)"
+    },
+    {
+      "key": "command.hold.group",
+      "en": "Hold Ground\n(Military)",
+      "tr": "Konumu koru\n(Askerler)"
+    },
+    {
+      "key": "command.stop.all",
+      "en": "Stop All\n(Halt)",
+      "tr": "Tümünü durdur"
+    },
+    {
+      "key": "command.formation.line",
+      "en": "Line Formation\n(L)",
+      "tr": "Hat düzeni\n(L)"
+    },
+    {
+      "key": "command.formation.box",
+      "en": "Box Formation\n(B)",
+      "tr": "Kutu düzeni\n(B)"
+    },
+    {
+      "key": "command.formation.battle",
+      "en": "Battle Order\n(K)",
+      "tr": "Savaş düzeni\n(K)"
+    },
+    {
+      "key": "command.formation.flank",
+      "en": "Flank Wings\n(F)",
+      "tr": "Kanat düzeni\n(F)"
+    },
+    {
+      "key": "bld.barracks",
+      "en": "Barracks",
+      "tr": "Kışla"
+    },
+    {
+      "key": "bld.archery.short",
+      "en": "Archery",
+      "tr": "Okçuluk"
+    },
+    {
+      "key": "bld.siege.short",
+      "en": "Siege Shop",
+      "tr": "Atölye"
+    },
+    {
+      "key": "bld.camp.short",
+      "en": "Gather Camp",
+      "tr": "Toplama kp."
+    },
+    {
+      "key": "bld.stable",
+      "en": "Stable",
+      "tr": "Ahır"
+    },
+    {
+      "key": "bld.towncenter",
+      "en": "Town Center",
+      "tr": "Merkez"
+    },
+    {
+      "key": "bld.archery",
+      "en": "Archery Range",
+      "tr": "Okçuluk alanı"
+    },
+    {
+      "key": "bld.siege",
+      "en": "Siege Workshop",
+      "tr": "Kuşatma atölyesi"
+    },
+    {
+      "key": "tech.wheelbarrow",
+      "en": "Wheelbarrow",
+      "tr": "El Arabası"
+    },
+    {
+      "key": "tech.spears",
+      "en": "Iron Spears",
+      "tr": "Demir Mızrak"
+    },
+    {
+      "key": "tech.bow",
+      "en": "Composite Bow",
+      "tr": "Bileşik Yay"
+    },
+    {
+      "key": "tech.essence",
+      "en": "Essence Focus",
+      "tr": "Esans Odağı"
+    },
+    {
+      "key": "tech.forging",
+      "en": "Forging",
+      "tr": "Demircilik"
+    },
+    {
+      "key": "tech.armor",
+      "en": "Scale Armor",
+      "tr": "Pul Zırh"
+    },
+    {
+      "key": "unit.stats",
+      "en": "ATK:{0}  ARM:{1}  SPD:{2:F1}  RNG:{3:F1}m",
+      "tr": "SAL:{0}  ZRH:{1}  HIZ:{2:F1}  MEN:{3:F1}m",
+      "keyed": true
+    },
+    {
+      "key": "group.title",
+      "en": "Group Selection ({0} Units)",
+      "tr": "Grup seçimi ({0} birim)",
+      "keyed": true
+    },
+    {
+      "key": "group.units",
+      "en": "{0} Units",
+      "tr": "{0} birim",
+      "keyed": true
+    },
+    {
+      "key": "group.formation",
+      "en": "Size: {0} Units | Formation: {1}",
+      "tr": "{0} birim | Düzen: {1}",
+      "keyed": true
+    },
+    {
+      "key": "group.ready",
+      "en": "Ready for Orders ({0} Formation)",
+      "tr": "Komuta hazır ({0} düzeni)",
+      "keyed": true
+    },
+    {
+      "key": "building.queue",
+      "en": "Queue: {0} • {1}{2}",
+      "tr": "Sıra: {0} • {1}{2}",
+      "keyed": true
+    },
+    {
+      "key": "building.armor",
+      "en": "Fortified Structure • Armor: {0}",
+      "tr": "Savunmalı yapı • Zırh: {0}",
+      "keyed": true
+    },
+    {
+      "key": "building.cost",
+      "en": "Cost: {0} Wood, {1} Gold",
+      "tr": "Maliyet: {0} Odun, {1} Altın",
+      "keyed": true
+    },
+    {
+      "key": "building.integrity",
+      "en": "Integrity: {0:F0}% | {1}",
+      "tr": "Sağlamlık: %{0:F0} | {1}",
+      "keyed": true
+    },
+    {
+      "key": "building.progress",
+      "en": "Under construction {0:F0}%",
+      "tr": "İnşa ediliyor %{0:F0}",
+      "keyed": true
+    },
+    {
+      "key": "building.research",
+      "en": "Researching {0} {1:F0}% ({2} queued)",
+      "tr": "{0} araştırılıyor %{1:F0} ({2} sırada)",
+      "keyed": true
+    },
+    {
+      "key": "building.hostile",
+      "en": "Hostile Structure • {0}",
+      "tr": "Düşman yapısı • {0}",
+      "keyed": true
+    },
+    {
+      "key": "resource.deposit",
+      "en": "{0} Deposit",
+      "tr": "{0} kaynağı",
+      "keyed": true
+    },
+    {
+      "key": "resource.remaining",
+      "en": "Yield: {0} units remaining",
+      "tr": "Kalan miktar: {0}",
+      "keyed": true
+    },
+    {
+      "key": "enemy.title",
+      "en": "HOSTILE {0} [{1}]",
+      "tr": "DÜŞMAN {0} [{1}]",
+      "keyed": true
+    },
+    {
+      "key": "enemy.type",
+      "en": "Enemy Incursion • {0} Class",
+      "tr": "Düşman birimi • {0}",
+      "keyed": true
+    },
+    {
+      "key": "enemy.value",
+      "en": "ENEMY VALUE: [V: {0}] | Multiplier: {1:F2}x",
+      "tr": "DÜŞMAN DEĞERİ: [V: {0}] | Çarpan: {1:F2}x",
+      "keyed": true
+    },
+    {
+      "key": "command.train",
+      "en": "Train {0}\n({1}, {2}P)",
+      "tr": "Üret: {0}\n({1}, {2}N)",
+      "keyed": true
+    },
+    {
+      "key": "command.unload",
+      "en": "Unload\n({0} inside)",
+      "tr": "Garnizonu boşalt\n({0} içeride)",
+      "keyed": true
+    },
+    {
+      "key": "reason.age",
+      "en": "Requires Age {0}",
+      "tr": "Çağ {0} gerekir",
+      "keyed": true
+    },
+    {
+      "key": "reason.essence",
+      "en": "Needs {0} Essence",
+      "tr": "{0} Esans gerekir",
+      "keyed": true
+    },
+    {
+      "key": "reason.range",
+      "en": "Out of range ({0})",
+      "tr": "Menzil dışında ({0})",
+      "keyed": true
+    },
+    {
+      "key": "reason.target",
+      "en": "Must target a {0} unit",
+      "tr": "{0} birimi hedeflenmeli",
+      "keyed": true
+    },
+    {
+      "key": "op.caster",
+      "en": "Caster {0}/{1}\n{2}",
+      "tr": "Usta {0}/{1}\n{2}",
+      "keyed": true
+    },
+    {
+      "key": "op.caster.hint",
+      "en": "Selected caster: {0}",
+      "tr": "Seçili usta: {0}",
+      "keyed": true
+    },
+    {
+      "key": "op.tooltip",
+      "en": "{0} • range {1}m • Age {2}",
+      "tr": "{0} • menzil {1}m • Çağ {2}",
+      "keyed": true
+    },
+    {
+      "key": "unit.carrying",
+      "en": "Carrying",
+      "tr": "Taşıyor",
+      "keyed": false
+    },
+    {
+      "key": "unit.constructing",
+      "en": "Constructing",
+      "tr": "İnşa ediyor",
+      "keyed": false
+    },
+    {
+      "key": "reason.caster",
+      "en": "caster unavailable",
+      "tr": "usta kullanılamıyor",
+      "keyed": false
+    },
+    {
+      "key": "reason.cooldown",
+      "en": "on cooldown",
+      "tr": "bekleme süresinde",
+      "keyed": false
+    },
+    {
+      "key": "reason.target.missing",
+      "en": "target not found",
+      "tr": "hedef bulunamadı",
+      "keyed": false
+    },
+    {
+      "key": "reason.target.value",
+      "en": "target has no Value",
+      "tr": "hedefin Değeri yok",
+      "keyed": false
+    },
+    {
+      "key": "reason.target.visible",
+      "en": "target not visible",
+      "tr": "hedef görünür değil",
+      "keyed": false
+    },
+    {
+      "key": "reason.operation",
+      "en": "unknown operation",
+      "tr": "bilinmeyen işlem",
+      "keyed": false
+    },
+    {
+      "key": "reason.caster.type",
+      "en": "caster must be an available Numeric Adept",
+      "tr": "kullanılabilir bir Sayı Ustası gerekir",
+      "keyed": false
+    },
+    {
+      "key": "reason.parameter.none",
+      "en": "takes no parameter",
+      "tr": "parametre kullanılmaz",
+      "keyed": false
+    },
+    {
+      "key": "op.request",
+      "en": "{0} • request sent to host",
+      "tr": "{0} • istek sunucuya gönderildi",
+      "keyed": true
+    },
+    {
+      "key": "op.cast",
+      "en": "{0} cast on {1}",
+      "tr": "{1}: {0} uygulandı",
+      "keyed": true
+    },
+    {
+      "key": "op.retry",
+      "en": "{0}: {1} • choose another target / Esc",
+      "tr": "{0}: {1} • başka hedef seç / Esc",
+      "keyed": true
+    },
+    {
+      "key": "population.idle",
+      "en": "Idle {0}",
+      "tr": "Boşta {0}",
+      "keyed": true
+    },
+    {
+      "key": "resource.obelisk",
+      "en": "Essence: +{0} per worker every {1:0.#}s",
+      "tr": "Esans: işçi başına {1:0.#}sn içinde +{0}",
+      "keyed": true
+    },
+    {
+      "key": "queue.time",
+      "en": " — {0}s",
+      "tr": " — {0}sn",
+      "keyed": true
+    },
+    {
+      "key": "proof.start",
+      "en": "The Obelisk asks for {0}: hold total Value {0} for {1:0}s!",
+      "tr": "Dikilitaş {0} ister: toplam Değeri {1:0}sn boyunca {0} tut!",
+      "keyed": true
+    },
+    {
+      "key": "proof.won",
+      "en": "{0} proved {1}! Proofs {2}–{3}",
+      "tr": "{0}, {1} hedefini kanıtladı! Kanıtlar {2}–{3}",
+      "keyed": true
+    },
+    {
+      "key": "proof.client.start",
+      "en": "The Obelisk asks for {0}!",
+      "tr": "Dikilitaş {0} ister!",
+      "keyed": true
+    },
+    {
+      "key": "proof.client.end",
+      "en": "Proofs {0}–{1}",
+      "tr": "Kanıtlar {0}–{1}",
+      "keyed": true
+    },
+    {
+      "key": "proof.timeout",
+      "en": "No proof this time.",
+      "tr": "Bu tur kanıt kazanılmadı.",
+      "keyed": false
+    },
+    {
+      "key": "weather.fallback",
+      "en": "Weather: Clear (1.0x)",
+      "tr": "Hava: Açık (1.0x)",
+      "keyed": false
+    },
+    {
+      "key": "op.cancel.icon",
+      "en": "⏹️ Operation cancelled.",
+      "tr": "⏹️ İşlem iptal edildi.",
+      "keyed": false
+    },
+    {
+      "key": "op.cancel",
+      "en": "Operation cancelled.",
+      "tr": "İşlem iptal edildi.",
+      "keyed": false
+    },
+    {
+      "key": "op.cancel.selection",
+      "en": "Operation cancelled: selection changed.",
+      "tr": "İşlem iptal edildi: seçim değişti.",
+      "keyed": false
+    },
+    {
+      "key": "op.cancel.caster",
+      "en": "Operation cancelled: caster changed.",
+      "tr": "İşlem iptal edildi: usta değişti.",
+      "keyed": false
+    },
+    {
+      "key": "op.target.empty",
+      "en": "No visible unit here. Choose another target • Esc cancels.",
+      "tr": "Burada görünür birim yok. Başka hedef seç • Esc iptal",
+      "keyed": false
+    },
+    {
+      "key": "reason.connection",
+      "en": "no connection",
+      "tr": "bağlantı yok",
+      "keyed": false
     }
   ]
 }

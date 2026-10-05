@@ -71,7 +71,7 @@ public class AoEHUDManager : MonoBehaviour
         {
             UnitType type = produced.Value;
             var d = GameData.GetUnit(type);
-            CreateGridButton($"Train {Nice(type)}\n({GameData.FormatCost(d.cost)}, {d.populationCost}P)", "⚔️", () =>
+            CreateGridButton(UiText.Format("command.train",UiText.Translate(Nice(type)),GameData.FormatCost(d.cost),d.populationCost), "⚔️", () =>
             {
                 if (IsNetworkClient)
                 {
@@ -92,15 +92,16 @@ public class AoEHUDManager : MonoBehaviour
                 // Next age only, plus technologies not researched yet.
                 if (tech.IsAge ? tech.age != eco.currentAge + 1 : eco.HasResearched(tech.key)) continue;
                 var t = tech;
-                string lockTag = (!t.IsAge && eco.currentAge < t.age) ? $" [Age {t.age}]" : "";
-                CreateGridButton($"{t.key}{lockTag}\n({GameData.FormatCost(t.cost)})", t.IsAge ? "🏛️" : "🔬", () => ResearchFromHud(t),
+                string lockTag = (!t.IsAge && eco.currentAge < t.age) ? $" [{UiText.Format("age.number",t.age)}]" : "";
+                string title = t.IsAge ? UiText.Format("age.number",t.age) : UiText.Translate(t.name);
+                CreateGridButton($"{title}{lockTag}\n({GameData.FormatCost(t.cost)})", t.IsAge ? "🏛️" : "🔬", () => ResearchFromHud(t),
                     () => PlayerEconomy.Instance.CanResearch(t.key, LocalTeam, out string why) ? null : why);
             }
         }
 
         if (b is TownCenter townCenter && townCenter.GarrisonCount > 0)
         {
-            CreateGridButton($"Unload\n({townCenter.GarrisonCount} inside)", "🏠", () =>
+            CreateGridButton(UiText.Format("command.unload",townCenter.GarrisonCount), "🏠", () =>
             {
                 bool ok = NetworkedActionRequest.Instance != null
                     ? NetworkedActionRequest.Instance.RequestUnloadAuthoritative(townCenter.teamId, townCenter.buildingId)
@@ -170,12 +171,14 @@ public class AoEHUDManager : MonoBehaviour
     private int lastMilitaryBuildingIndex = -1;
     private int lastIdleWorkerIndex = -1;
     private int bindingRevision = -1;
+    private int shownLanguage = -1;
 
     private void Update()
     {
-        if (bindingRevision != GameSettings.CommandBindingRevision)
+        if (bindingRevision != GameSettings.CommandBindingRevision || shownLanguage != GameSettings.Language)
         {
             bindingRevision = GameSettings.CommandBindingRevision;
+            shownLanguage = GameSettings.Language;
             lastSelectedTarget = null;
             lastSelectionVersion = -1;
         }
@@ -248,13 +251,13 @@ public class AoEHUDManager : MonoBehaviour
         pendingOp = def;
         pendingCaster = commandCaster;
         if (def.paramMax > 0) opParam = ParamFor(def, opParam);
-        ShowStatusMessage($"{def.name} • {pendingCaster.unitId}: {def.target} target • right-click / Esc cancels");
+        ShowStatusMessage(UiText.Format("op.targeting",UiText.Translate(def.name),pendingCaster.unitId,UiText.Translate(def.target)));
     }
 
     private void RefreshOperationButtons(Unit adept)
     {
-        if (opParamText != null) opParamText.text = pendingOp == null ? $"Choose N • {opParam} selected"
-            : pendingOp.paramMax == 0 ? "N not used" : $"N = {opParam} • {pendingOp.paramMin}–{pendingOp.paramMax}";
+        if (opParamText != null) opParamText.text = pendingOp == null ? UiText.Format("op.choose.n",opParam)
+            : pendingOp.paramMax == 0 ? UiText.Translate("N not used") : $"N = {opParam} • {pendingOp.paramMin}–{pendingOp.paramMax}";
         foreach (var (btn, n) in paramButtons)
         {
             btn.interactable = pendingOp == null || (n >= pendingOp.paramMin && n <= pendingOp.paramMax);
@@ -267,11 +270,11 @@ public class AoEHUDManager : MonoBehaviour
             btn.interactable = block == null;
             int n = ParamFor(op, opParam);
             float cd = OperationService.CooldownRemaining(adept, op.name);
-            string state = block == null ? (pendingOp == op ? "target /Esc" : op.target) : cd > 0f ? $"{Mathf.CeilToInt(cd)}s CD"
-                : block.StartsWith("requires Age") ? $"Age {op.age}" : block.StartsWith("needs") ? "need essence" : "unavailable";
+            string state = block == null ? UiText.Translate(pendingOp == op ? "target /Esc" : op.target) : cd > 0f ? UiText.Format("op.cooldown",Mathf.CeilToInt(cd))
+                : block.StartsWith("requires Age") ? UiText.Format("age.number",op.age) : UiText.Translate(block.StartsWith("needs") ? "need essence" : "unavailable");
             string name = op.name switch { "ADD" => "Add", "SUBTRACT" => "Subtract", "MEASURE" => "Measure",
                 "MULTIPLY" => "Multiply", "DIVIDE" => "Divide", "POWER" => "Square", "DERIVATIVE" => "Reset", _ => op.name };
-            txt.text = $"{name}{(n > 0 ? $" {n}" : "")}\n<size=85%>{OperationService.EffectiveCost(adept, op)}E • {state}</size>";
+            txt.text = $"{UiText.Translate(name)}{(n > 0 ? $" {n}" : "")}\n<size=85%>{OperationService.EffectiveCost(adept, op)}E • {state}</size>";
             btn.targetGraphic.color = pendingOp == op ? UiTheme.Arcane : UiTheme.ButtonWood;
         }
     }
@@ -333,8 +336,8 @@ public class AoEHUDManager : MonoBehaviour
         }
         else ok = OperationService.TryCastOrApproach(pendingCaster, op.name, target, n, out reason);
 
-        if (ok) EndTargeting(IsNetworkClient ? $"{op.name} • request sent to host" : $"✨ {op.name} cast on {target.unitType}");
-        else ShowStatusMessage($"{op.name}: {reason} • choose another target / Esc");
+        if (ok) EndTargeting(IsNetworkClient ? UiText.Format("op.request",UiText.Translate(op.name)) : UiText.Format("op.cast",UiText.Translate(op.name),GetUnitTitle(target.unitType)));
+        else ShowStatusMessage(UiText.Format("op.retry",UiText.Translate(op.name),UiText.Reason(reason)));
     }
 
     private void HandleKeyboardShortcuts()
@@ -522,14 +525,14 @@ public class AoEHUDManager : MonoBehaviour
             int idle = 0;
             foreach (var u in FogOfWarManager.RegisteredUnits) if (IsIdleWorker(u, LocalTeam)) idle++;
             popText.text = idle > 0
-                ? $"{eco.currentPopulation}/{eco.maxPopulation}  <size=72%><color=#9FB4D6>Idle {idle} [F3]</color></size>"
+                ? $"{eco.currentPopulation}/{eco.maxPopulation}  <size=72%><color=#9FB4D6>{UiText.Format("population.idle",idle)} [F3]</color></size>"
                 : $"{eco.currentPopulation}/{eco.maxPopulation}";
         }
         if (ageText != null)
         {
-            ageText.text = $"Age {eco.currentAge}";
+            ageText.text = UiText.Format("age.number",eco.currentAge);
             foreach (var t in GameData.Technologies)
-                if (t.IsAge && t.age == eco.currentAge) ageText.text = t.name.Replace(" — ", "\n");
+                if (t.IsAge && t.age == eco.currentAge) ageText.text = UiText.Translate(t.name).Replace(" — ", "\n");
         }
         if (ageIcon != null) ageIcon.sprite = UiTheme.Icon("Age_" + eco.currentAge);
         if (weatherIcon != null)
@@ -541,7 +544,7 @@ public class AoEHUDManager : MonoBehaviour
         {
             weatherText.text = (WeatherManager.Instance != null)
                 ? WeatherManager.Instance.GetWeatherDisplayBadge()
-                : "Weather: Clear (1.0x)";
+                : UiText.Translate("Weather: Clear (1.0x)");
             if (ObeliskProofManager.Instance != null) weatherText.text += "\n" + ObeliskProofManager.Instance.HudLine(LocalTeam);
         }
         if (networkStatusText != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.offline)
@@ -649,7 +652,7 @@ public class AoEHUDManager : MonoBehaviour
         UpdateHealthBar(1000, 1000);
 
         if (combatStatsText != null) combatStatsText.text = "Contested Relic Structure";
-        if (arithmeticValueText != null) arithmeticValueText.text = $"Essence: +{GameData.Constants.obeliskEssenceAmount} per worker every {GameData.Constants.obeliskEssenceIntervalSeconds:0.#}s";
+        if (arithmeticValueText != null) arithmeticValueText.text = UiText.Format("resource.obelisk",GameData.Constants.obeliskEssenceAmount,GameData.Constants.obeliskEssenceIntervalSeconds);
 
         SetStatus("Select workers and right-click the Obelisk to harvest");
         if (selectionChanged) ClearCommandGrid();
@@ -662,31 +665,31 @@ public class AoEHUDManager : MonoBehaviour
         shownHoldGround = u.holdGround;
 
         if (selectionTitleText != null) selectionTitleText.text = $"{GetUnitTitle(u.unitType)} [{u.teamId}]";
-        if (selectionSubtitleText != null) selectionSubtitleText.text = $"{u.unitType} Archetype • Speed: {u.moveSpeed:F1} m/s";
+        if (selectionSubtitleText != null) selectionSubtitleText.text = UiText.Format("unit.speed",GetUnitTitle(u.unitType),u.moveSpeed);
 
         UpdateHealthBar(u.currentHealth, u.maxHealth);
 
         if (combatStatsText != null)
         {
-            combatStatsText.text = $"⚔️ ATK: {u.attackDamage}   🛡️ ARM: {u.armor}   🏃 SPD: {u.moveSpeed:F1}   🎯 RNG: {u.attackRange:F1}m";
+            combatStatsText.text = UiText.Format("unit.stats",u.attackDamage,u.armor,u.moveSpeed,u.attackRange);
         }
 
         if (arithmeticValueText != null)
         {
             if (u is WorkerUnit worker)
             {
-                arithmeticValueText.text = (worker.carriedAmount > 0) 
-                    ? $"🎒 Backpack: {worker.carriedAmount}/{worker.CarryCapacity} {worker.carriedResourceType} (Harvester)" 
-                    : "🎒 Backpack: Empty";
+                arithmeticValueText.text = (worker.carriedAmount > 0)
+                    ? UiText.Format("unit.backpack",worker.carriedAmount,worker.CarryCapacity,UiText.Translate(worker.carriedResourceType.ToString()))
+                    : UiText.Translate("Backpack: Empty");
             }
             else
             {
                 float valMult = GameData.ValueMultiplier(u.unitValue);
-                arithmeticValueText.text = $"📐 VALUE: [V: {u.unitValue}]   |   Multiplier: {valMult:F2}x Combat Power";
+                arithmeticValueText.text = UiText.Format("unit.value",u.unitValue,valMult);
             }
         }
 
-        SetStatus($"🟢 Order: {u.unitState}");
+        SetStatus(UiText.Format("unit.order",UiText.Translate(u.unitState.ToString())));
 
         if (selectionChanged)
         {
@@ -721,25 +724,25 @@ public class AoEHUDManager : MonoBehaviour
             }
         }
 
-        if (selectionTitleText != null) selectionTitleText.text = $"Group Selection ({units.Count} Units)";
+        if (selectionTitleText != null) selectionTitleText.text = UiText.Format("group.title",units.Count);
 
         List<string> parts = new List<string>();
-        if (workerCount > 0) parts.Add($"{workerCount} Villagers");
-        if (spearmanCount > 0) parts.Add($"{spearmanCount} Spearmen");
-        if (archerCount > 0) parts.Add($"{archerCount} Archers");
-        if (cavalryCount > 0) parts.Add($"{cavalryCount} Knights");
-        if (siegeCount > 0) parts.Add($"{siegeCount} Siege");
-        if (adeptCount > 0) parts.Add($"{adeptCount} Adepts");
-        if (parts.Count == 0) parts.Add($"{units.Count} Units");
+        if (workerCount > 0) parts.Add($"{workerCount} {GetUnitTitle(UnitType.Worker)}");
+        if (spearmanCount > 0) parts.Add($"{spearmanCount} {GetUnitTitle(UnitType.Spearman)}");
+        if (archerCount > 0) parts.Add($"{archerCount} {GetUnitTitle(UnitType.Archer)}");
+        if (cavalryCount > 0) parts.Add($"{cavalryCount} {GetUnitTitle(UnitType.Cavalry)}");
+        if (siegeCount > 0) parts.Add($"{siegeCount} {GetUnitTitle(UnitType.Siege)}");
+        if (adeptCount > 0) parts.Add($"{adeptCount} {GetUnitTitle(UnitType.NumericAdept)}");
+        if (parts.Count == 0) parts.Add(UiText.Format("group.units",units.Count));
 
         if (selectionSubtitleText != null) selectionSubtitleText.text = string.Join(" • ", parts);
 
         UpdateHealthBar(totalHP, maxHP);
 
         string formStr = (SelectionManager.Instance != null) ? SelectionManager.Instance.currentFormation.ToString() : "Line";
-        if (combatStatsText != null) combatStatsText.text = $"Battalion Size: {units.Count} Units | Formation: {formStr}";
+        if (combatStatsText != null) combatStatsText.text = UiText.Format("group.formation",units.Count,UiText.Translate(formStr));
         if (arithmeticValueText != null) arithmeticValueText.text = "Multiple arithmetic entities";
-        SetStatus($"Ready for Orders ({formStr} Formation)");
+        SetStatus(UiText.Format("group.ready",UiText.Translate(formStr)));
 
         if (selectionChanged)
         {
@@ -752,22 +755,22 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (b.QueueCount == 0) return "Queue: empty";
         float left = b.TrainSecondsLeft;
-        string head = b.TrainingUnit.HasValue ? b.TrainingUnit.Value.ToString() : "Unit";
-        string time = left >= 0f ? $" — {Mathf.CeilToInt(left)}s" : "";
-        return $"Queue: {b.QueueCount} • {head}{time}";
+        string head = b.TrainingUnit.HasValue ? UiText.Translate(Nice(b.TrainingUnit.Value)) : UiText.Translate("Unit");
+        string time = left >= 0f ? UiText.Format("queue.time",Mathf.CeilToInt(left)) : "";
+        return UiText.Format("building.queue",b.QueueCount,head,time);
     }
 
     private void ShowBuilding(Building b, bool selectionChanged)
     {
         if (b == null || b.IsDestroyed) { ShowEmptySelection(selectionChanged); return; }
 
-        if (selectionTitleText != null) selectionTitleText.text = $"{b.buildingType} [{b.teamId}]";
-        if (selectionSubtitleText != null) selectionSubtitleText.text = $"Fortified Structure • Armor: {b.armor}";
+        if (selectionTitleText != null) selectionTitleText.text = $"{UiText.Translate(Nice(b.buildingType))} [{b.teamId}]";
+        if (selectionSubtitleText != null) selectionSubtitleText.text = UiText.Format("building.armor",b.armor);
 
         UpdateHealthBar(b.currentHealth, b.maxHealth);
 
-        if (combatStatsText != null) combatStatsText.text = $"Cost: {b.cost.wood} Wood, {b.cost.gold} Gold";
-        if (arithmeticValueText != null) arithmeticValueText.text = $"Integrity: {(b.currentHealth * 100f / Mathf.Max(1, b.maxHealth)):F0}%   |   {QueueText(b)}";
+        if (combatStatsText != null) combatStatsText.text = UiText.Format("building.cost",b.cost.wood,b.cost.gold);
+        if (arithmeticValueText != null) arithmeticValueText.text = UiText.Format("building.integrity",b.currentHealth*100f/Mathf.Max(1,b.maxHealth),QueueText(b));
         if (b is Academy ac && ac.CurrentResearch != shownResearch)
         {
             shownResearch = ac.CurrentResearch;
@@ -787,9 +790,9 @@ public class AoEHUDManager : MonoBehaviour
         if (b.teamId != LocalTeam)
             SetStatus("Hostile stronghold (View Only)");
         else if (b.IsUnderConstruction)
-            SetStatus($"🏗️ Under construction {b.ConstructionProgress * 100f:F0}%");
+            SetStatus(UiText.Format("building.progress",b.ConstructionProgress*100f));
         else if (b is Academy acad && acad.CurrentResearch != null)
-            SetStatus($"🔬 Researching {acad.CurrentResearch.name} {acad.ResearchProgress * 100f:F0}% ({acad.ResearchQueueCount} in queue)");
+            SetStatus(UiText.Format("building.research",UiText.Translate(acad.CurrentResearch.name),acad.ResearchProgress*100f,acad.ResearchQueueCount));
         else if (b.IsTraining)
             SetStatus($"⚙️ {QueueText(b)}");
         else
@@ -803,7 +806,7 @@ public class AoEHUDManager : MonoBehaviour
             }
             else
             {
-                if (selectionSubtitleText != null) selectionSubtitleText.text = $"Hostile Structure • {b.teamId}";
+                if (selectionSubtitleText != null) selectionSubtitleText.text = UiText.Format("building.hostile",b.teamId);
                 ClearCommandGrid();
             }
         }
@@ -813,13 +816,13 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (r == null || r.IsDepleted) { ShowEmptySelection(selectionChanged); return; }
 
-        if (selectionTitleText != null) selectionTitleText.text = $"{r.resourceType} Deposit";
+        if (selectionTitleText != null) selectionTitleText.text = UiText.Format("resource.deposit",UiText.Translate(r.resourceType.ToString()));
         if (selectionSubtitleText != null) selectionSubtitleText.text = "Natural Resource Node";
 
         UpdateHealthBar(r.amountRemaining, r.maxAmount);
 
-        if (combatStatsText != null) combatStatsText.text = $"Yield: {r.amountRemaining} units remaining";
-        if (arithmeticValueText != null) arithmeticValueText.text = "Gathering multiplier: 1.0x";
+        if (combatStatsText != null) combatStatsText.text = UiText.Format("resource.remaining",r.amountRemaining);
+        if (arithmeticValueText != null) arithmeticValueText.text = "Workers can gather this resource";
         SetStatus("Harvesters may gather");
 
         if (selectionChanged)
@@ -832,22 +835,22 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (e == null || e.IsDead) { ShowEmptySelection(selectionChanged); return; }
 
-        if (selectionTitleText != null) selectionTitleText.text = $"HOSTILE {e.unitType} [{e.teamId}]";
-        if (selectionSubtitleText != null) selectionSubtitleText.text = $"Enemy Incursion • {e.unitType} Class";
+        if (selectionTitleText != null) selectionTitleText.text = UiText.Format("enemy.title",GetUnitTitle(e.unitType),e.teamId);
+        if (selectionSubtitleText != null) selectionSubtitleText.text = UiText.Format("enemy.type",GetUnitTitle(e.unitType));
 
         UpdateHealthBar(e.currentHealth, e.maxHealth);
 
-        if (combatStatsText != null) combatStatsText.text = $"⚔️ ATK: {e.attackDamage}   🛡️ ARM: {e.armor}   🏃 SPD: {e.moveSpeed:F1}   🎯 RNG: {e.attackRange:F1}m";
+        if (combatStatsText != null) combatStatsText.text = UiText.Format("unit.stats",e.attackDamage,e.armor,e.moveSpeed,e.attackRange);
 
         bool isRevealed = e.isValueRevealed;
         if (isRevealed)
         {
             float eValMult = GameData.ValueMultiplier(e.unitValue);
-            if (arithmeticValueText != null) arithmeticValueText.text = $"📐 ENEMY VALUE: [V: {e.unitValue}]   |   Multiplier: {eValMult:F2}x";
+            if (arithmeticValueText != null) arithmeticValueText.text = UiText.Format("enemy.value",e.unitValue,eValMult);
         }
         else
         {
-            if (arithmeticValueText != null) arithmeticValueText.text = "📐 ENEMY VALUE: [V: ?]   (Fog Masked / Unmeasured)";
+            if (arithmeticValueText != null) arithmeticValueText.text = UiText.Translate("ENEMY VALUE: [V: ?] (Unmeasured)");
         }
 
         SetStatus("🔴 Threat: Hostile combatant sighted");
@@ -891,19 +894,7 @@ public class AoEHUDManager : MonoBehaviour
         }
     }
 
-    private string GetUnitTitle(UnitType t)
-    {
-        switch (t)
-        {
-            case UnitType.Worker: return "⚒️ Royal Villager";
-            case UnitType.Spearman: return "🗡️ Phalanx Spearman";
-            case UnitType.Archer: return "🏹 Composite Archer";
-            case UnitType.Cavalry: return "🐎 Feudal Knight";
-            case UnitType.Siege: return "🏰 Battering Ram";
-            case UnitType.NumericAdept: return "✨ Arithmetic Adept";
-            default: return t.ToString();
-        }
-    }
+    private string GetUnitTitle(UnitType t) => UiText.Translate(Nice(GameData.GetUnit(t).name));
 
     // ── Command Grid Actions ────────────────────────────────────────────────
 
@@ -1038,7 +1029,7 @@ public class AoEHUDManager : MonoBehaviour
                 var type = bt;
                 string title = type switch { BuildingType.SiegeWorkshop => "Siege Shop", BuildingType.ArcheryRange => "Archery",
                     BuildingType.GatheringCamp => "Gather Camp", _ => Nice(type) };
-                CreateGridButton($"{title}\n{GameData.FormatCost(d.cost)}", "🏗️", () =>
+                CreateGridButton($"{UiText.Translate(title)}\n{GameData.FormatCost(d.cost)}", "🏗️", () =>
                 {
                     if (BuildingPlacementManager.Instance != null) BuildingPlacementManager.Instance.StartPlacement(type, worker);
                 }, () => BuildingPlacementManager.CanStartBuilding(type, worker.teamId, out string why) ? null : why, "Bld_" + type,
@@ -1131,10 +1122,10 @@ public class AoEHUDManager : MonoBehaviour
                 int next = (adepts.IndexOf(commandCaster) + 1) % adepts.Count;
                 if (pendingOp != null) EndTargeting("Operation cancelled: caster changed.");
                 commandCaster = adepts[next];
-                casterText.text = $"Caster {next + 1}/{adepts.Count}\n{ShortId(commandCaster)}";
-                ShowStatusMessage($"Operations use {commandCaster.unitId}; choose another caster here.");
+                casterText.text = UiText.Format("op.caster",next+1,adepts.Count,ShortId(commandCaster));
+                ShowStatusMessage(UiText.Format("op.caster.hint",commandCaster.unitId));
             }).transform.Find("Label").GetComponent<TMP_Text>();
-            casterText.text = $"Caster 1/{adepts.Count}\n{ShortId(commandCaster)}";
+            casterText.text = UiText.Format("op.caster",1,adepts.Count,ShortId(commandCaster));
         }
 
         // If workers are present in group
@@ -1359,10 +1350,10 @@ public class AoEHUDManager : MonoBehaviour
             if (iconSprite != null && iconSprite.StartsWith("Op_"))
             {
                 var def = GameData.GetOperation(iconSprite.Substring(3));
-                tip += $"\n{def.target} • range {def.range}m • Age {def.age}";
-                tip += def.paramMax == 0 ? " • no N" : $" • N {def.paramMin}–{def.paramMax}";
+                tip += "\n" + UiText.Format("op.tooltip",UiText.Translate(def.target),def.range,def.age);
+                tip += def.paramMax == 0 ? " • " + UiText.Translate("no N") : $" • N {def.paramMin}–{def.paramMax}";
             }
-            HudOverlay.ShowTip(why != null ? $"{tip}\n<color=#E08070>{why}</color>" : tip);
+            HudOverlay.ShowTip(why != null ? $"{tip}\n<color=#E08070>{UiText.Reason(why)}</color>" : tip);
         });
         var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
         exit.callback.AddListener(_ => HudOverlay.HideTip());
@@ -1413,11 +1404,11 @@ public class AoEHUDManager : MonoBehaviour
     public void ShowStatusMessage(string msg)
     {
         statusHoldUntil = Time.unscaledTime + 3f;
-        if (unitStatusText != null) unitStatusText.text = msg;
+        if (unitStatusText != null) unitStatusText.text = UiText.Reason(msg);
     }
 
     private void SetStatus(string msg)
     {
-        if (unitStatusText != null && Time.unscaledTime >= statusHoldUntil) unitStatusText.text = msg;
+        if (unitStatusText != null && Time.unscaledTime >= statusHoldUntil) unitStatusText.text = UiText.Reason(msg);
     }
 }
