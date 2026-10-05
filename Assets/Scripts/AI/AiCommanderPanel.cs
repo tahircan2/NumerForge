@@ -412,14 +412,18 @@ public class AiCommanderPanel : MonoBehaviour
     /// Show a new ActionPlan for approval.
     /// Section 64.1: overwrites any previous pending plan.
     /// </summary>
-    public void ShowPlan(ActionPlanData plan, string playerId) => ShowPlan(plan, playerId, null);
+    public void ShowPlan(ActionPlanData plan, string playerId)
+    {
+        ShowPlan(plan, playerId, null);
+        AiRequestRouter.RememberDebugPlan(playerId, plan);
+    }
 
     // `verdict`: the gateway reply carrying the host validator's per-action results (null for local plans).
     private void ShowPlan(ActionPlanData plan, string playerId, AgentGatewayResponse verdict)
     {
         // Gateway plans arrive stamped; locally built ones (cheat menu) get their id here.
         if (string.IsNullOrEmpty(plan.plan_id)) plan.plan_id = Guid.NewGuid().ToString("N");
-        bool rejected = verdict != null && verdict.validation_status == "invalid";
+        bool rejected = verdict != null && verdict.validation_status != "valid";
         _shownPlan = plan;
         _pendingPlan = rejected ? null : plan;   // Overwrites previous (Section 64.1); a rejected plan is never approvable
         _currentPlayerId = playerId;
@@ -432,6 +436,12 @@ public class AiCommanderPanel : MonoBehaviour
 
     public void HidePanel()
     {
+        if (_pendingPlan != null)
+        {
+            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+                FusionSession.Instance?.SendPlanDecision(_pendingPlan.plan_id, false);
+            else AiRequestRouter.DecidePlan(_currentPlayerId, _pendingPlan.plan_id, false, out _, out _);
+        }
         if (panelRoot != null)
             panelRoot.SetActive(false);
         _pendingPlan = null;
@@ -589,7 +599,7 @@ public class AiCommanderPanel : MonoBehaviour
         // A client's plan is validated and executed by the host only; the host answers with FusionCommands.Rpc_Result.
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
         {
-            bool sent = FusionSession.Instance != null && FusionSession.Instance.SendPlan(JsonUtility.ToJson(planToExecute));
+            bool sent = FusionSession.Instance != null && FusionSession.Instance.SendPlanDecision(planToExecute.plan_id, true);
             LogDecision(sent ? "APPROVE_SENT_TO_HOST" : "REJECT_NO_HOST", planToExecute, executed: false);
             if (sent)
             {
@@ -601,7 +611,7 @@ public class AiCommanderPanel : MonoBehaviour
             return;
         }
 
-        bool executed = ExecutePlanOnHost(planToExecute, _currentPlayerId, out string failReason, out string report);
+        bool executed = AiRequestRouter.DecidePlan(_currentPlayerId, planToExecute.plan_id, true, out string failReason, out string report);
         HudOverlay.Toast(executed ? "Plan approved" : $"Plan rejected: {failReason}");
         LogDecision(executed ? "APPROVE" : "REJECT_VALIDATION_FAILED", planToExecute, executed);
         ShowPlanResult(planToExecute, executed, string.IsNullOrEmpty(report) ? failReason : report);
@@ -782,6 +792,10 @@ public class AiCommanderPanel : MonoBehaviour
 
         ActionPlanData planToReject = _pendingPlan;
         _pendingPlan = null; // Clear immediately!
+
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+            FusionSession.Instance?.SendPlanDecision(planToReject.plan_id, false);
+        else AiRequestRouter.DecidePlan(_currentPlayerId, planToReject.plan_id, false, out _, out _);
 
         // Section 64: Reject -> NO state change
         Debug.Log($"[AiCommander] REJECT — plan rejected by player: {planToReject.summary}");

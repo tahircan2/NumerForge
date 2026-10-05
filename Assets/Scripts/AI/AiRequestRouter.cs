@@ -39,6 +39,91 @@ public class AiRequestRouter : MonoBehaviour
     }
 
     [Serializable]
+    public class PlanDecision
+    {
+        public string plan_id;
+        public bool approve;
+    }
+
+    // Transport budget for an ID + decision, not a second ActionPlan schema.
+    public const int MaxDecisionBytes = 256;
+    private readonly Dictionary<string, ActionPlanData> plans = new Dictionary<string, ActionPlanData>();
+    private readonly Dictionary<string, string> currentRequests = new Dictionary<string, string>();
+
+    public static bool TryReadDecision(byte[] data, out PlanDecision decision)
+    {
+        decision = null;
+        if (data == null || data.Length == 0 || data.Length > MaxDecisionBytes) return false;
+        try { decision = JsonUtility.FromJson<PlanDecision>(Encoding.UTF8.GetString(data)); }
+        catch (ArgumentException) { return false; }
+        return decision != null && IsPlanId(decision.plan_id);
+    }
+
+    private static bool IsPlanId(string id) => id != null && id.Length == 32 && Guid.TryParseExact(id, "N", out _);
+
+    // Only Forward's schema-gated local gateway response enters this store. Never a client's JSON.
+    private void RememberGatewayPlan(string team, string body)
+    {
+        plans.Remove(team);
+        if (string.IsNullOrEmpty(body)) return;
+        AgentGatewayResponse response;
+        try { response = JsonUtility.FromJson<AgentGatewayResponse>(body); }
+        catch (ArgumentException) { return; }
+        var plan = response?.action_plan;
+        if (response?.validation_status != "valid" || plan?.actions == null || plan.actions.Count == 0
+            || !IsPlanId(plan.plan_id)) return;
+        foreach (var action in plan.actions) if (action == null) return;
+        plan.Normalize();
+        plans[team] = plan;
+    }
+
+    private bool TakePlan(string team, string id, out ActionPlanData plan)
+    {
+        plan = null;
+        if (!IsPlanId(id) || !plans.TryGetValue(team, out var stored) || stored.plan_id != id) return false;
+        plans.Remove(team); // Consume before revalidation, including a failed/stale approval.
+        plan = stored;
+        return true;
+    }
+
+    // Existing development-only panel fixtures have no gateway. They still need host-owned approval state.
+    public static void RememberDebugPlan(string team, ActionPlanData plan)
+    {
+        if (!DebugCheatManager.CheatsAvailable || !CombatSystem.IsAuthority || plan == null) return;
+        Get().RememberGatewayPlan(team, JsonUtility.ToJson(new AgentGatewayResponse { action_plan = plan, validation_status = "valid" }));
+    }
+
+    public static bool DecidePlan(string team, string id, bool approve, out string reason, out string report)
+    {
+        reason = "Plan artık beklemiyor veya bu oyuncuya ait değil.";
+        report = "";
+        var net = RTSNetworkManager.Instance;
+        if (net != null && (!net.IsHostAuthority || net.lobbyState != NetworkLobbyState.InGame)) return false;
+        if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)
+        {
+            ForgetTeam(team);
+            return false;
+        }
+        if (instance == null || !instance.TakePlan(team, id, out var plan)) return false;
+        if (!approve) { reason = "Plan reddedildi."; return true; }
+        return AiCommanderPanel.ExecutePlanOnHost(plan, team, out reason, out report);
+    }
+
+    public static void ForgetTeam(string team)
+    {
+        if (instance == null) return;
+        instance.plans.Remove(team);
+        instance.currentRequests.Remove(team); // A reply arriving after disconnect cannot revive the old plan.
+    }
+
+    private void OnDestroy()
+    {
+        plans.Clear();
+        currentRequests.Clear();
+        if (instance == this) instance = null;
+    }
+
+    [Serializable]
     private class GatewayRequest
     {
         public string query;
@@ -134,6 +219,7 @@ public class AiRequestRouter : MonoBehaviour
 
     private void Handle(string team, Query q, Action<Reply> deliver, Action accepted)
     {
+        plans.Remove(team); // A new question replaces the old proposal, even when the question is refused.
         string refusal = Refusal(team, q.query);
         if (refusal != null)
         {
@@ -142,6 +228,7 @@ public class AiRequestRouter : MonoBehaviour
             return;
         }
         pending.Add(team);
+        currentRequests[team] = q.req_id;
         StartCoroutine(Forward(team, q, deliver, accepted));
     }
 
@@ -185,6 +272,9 @@ public class AiRequestRouter : MonoBehaviour
         }
         UnityLiveStateBridge.RevokeTicket(ticket);
         pending.Remove(team);
+        if (!currentRequests.TryGetValue(team, out string current) || current != q.req_id) yield break;
+        currentRequests.Remove(team);
+        RememberGatewayPlan(team, reply.body);
         deliver(reply);
     }
 

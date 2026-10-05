@@ -294,11 +294,13 @@ public class FusionSession : MonoBehaviour
         return sent;
     }
 
-    // An approved AI plan goes to the host whole (reliable data: no RPC size limit), so the host validates it atomically.
-    public bool SendPlan(string planJson)
+    // The host already owns the schema-validated plan. The client sends only its approval/rejection.
+    public bool SendPlanDecision(string planId, bool approve)
     {
         if (Runner == null || !Runner.IsRunning || Runner.IsServer) return false;
-        Runner.SendReliableDataToServer(PlanKey, Encoding.UTF8.GetBytes(planJson));
+        byte[] data = Encoding.UTF8.GetBytes(JsonUtility.ToJson(new AiRequestRouter.PlanDecision { plan_id = planId, approve = approve }));
+        if (!AiRequestRouter.TryReadDecision(data, out _)) return false;
+        Runner.SendReliableDataToServer(PlanKey, data);
         return true;
     }
 
@@ -348,7 +350,11 @@ public class FusionSession : MonoBehaviour
         WantFreshSnapshot = true;
     }
 
-    public void ForgetPeerSnapshots(PlayerRef p) => awaitingAck.Remove(p);
+    public void ForgetPeerSnapshots(PlayerRef p)
+    {
+        awaitingAck.Remove(p);
+        if (Runner != null) AiRequestRouter.ForgetTeam(TeamOf(Runner, p));
+    }
 
     private void OnReliableData(NetworkRunner runner, PlayerRef sender, ReliableKey key, byte[] data)
     {
@@ -364,10 +370,13 @@ public class FusionSession : MonoBehaviour
             }
             if (key != PlanKey) return;
             if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame) return;
-            ActionPlanData plan = JsonUtility.FromJson<ActionPlanData>(Encoding.UTF8.GetString(data));
-            plan?.Normalize();
-            bool ok = AiCommanderPanel.ExecutePlanOnHost(plan, TeamOf(runner, sender), out string reason, out string report);
-            FusionCommands.Rpc_Result(runner, sender, "plan " + plan?.plan_id, ok, string.IsNullOrEmpty(report) ? reason : report);
+            if (!AiRequestRouter.TryReadDecision(data, out var decision))
+            {
+                Debug.LogWarning("[FusionSession] Invalid AI plan decision rejected.");
+                return;
+            }
+            bool ok = AiRequestRouter.DecidePlan(TeamOf(runner, sender), decision.plan_id, decision.approve, out string reason, out string report);
+            FusionCommands.Rpc_Result(runner, sender, "plan " + decision.plan_id, ok, string.IsNullOrEmpty(report) ? reason : report);
             return;
         }
         if (key == MapKey)
