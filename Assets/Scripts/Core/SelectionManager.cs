@@ -67,6 +67,7 @@ public class SelectionManager : MonoBehaviour
     {
         get
         {
+            if (CommandBindingsPanel.IsCapturing) return true;
             var go = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             return go != null && go.TryGetComponent(out TMPro.TMP_InputField field) && field.isFocused;
         }

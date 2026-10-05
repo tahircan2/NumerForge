@@ -42,6 +42,7 @@ public static class CommandHudChecks
                 layout.constraint = GridLayoutGroup.Constraint.FixedColumnCount; layout.constraintCount = 3;
                 hud.commandGridContainer = grid;
                 var buttons = (IList)Field(hud, "commandButtons");
+                Key Map(Key key) => GameSettings.CommandKey(key);
                 void Prepare() { foreach (GameObject go in buttons) UnityEngine.Object.DestroyImmediate(go); buttons.Clear(); }
                 Unit Make(UnitType type, string id)
                 {
@@ -58,30 +59,30 @@ public static class CommandHudChecks
                     var active = grid.Cast<Transform>().Where(t => t.gameObject.activeSelf).ToArray();
                     Check(active[0].name == "CmdBtn_⏹️" && active[1].name == "CmdBtn_⚔️" && active[2].name == "CmdBtn_🛡️", "Fixed common slots: " + type);
                     var keys = (Dictionary<Key, Button>)Field(hud, "commandShortcuts");
-                    Check(keys[Key.Z].transform == active[0] && keys[Key.X].transform == active[1] && keys[Key.C].transform == active[2], "Common key parity");
+                    Check(keys[Map(Key.Z)].transform == active[0] && keys[Map(Key.X)].transform == active[1] && keys[Map(Key.C)].transform == active[2], "Common key parity");
                     CheckLabelFit(grid);
                     if (type != UnitType.NumericAdept) continue;
                     Check(active.Length == 11, "Seven operations and direct parameter cell fit four rows");
-                    Check(keys.ContainsKey(Key.R) && keys.ContainsKey(Key.U), "All operation shortcuts mapped");
-                    keys[Key.R].onClick.Invoke(); // Exactly the callback dispatched by HandleCommandShortcuts.
+                    Check(keys.ContainsKey(Map(Key.R)) && keys.ContainsKey(Map(Key.U)), "All operation shortcuts mapped");
+                    keys[Map(Key.R)].onClick.Invoke(); // Exactly the callback dispatched by HandleCommandShortcuts.
                     Check(((GameData.OperationDef)Field(hud, "pendingOp")).name == "ADD", "Shared keyboard/mouse callback");
                     var param = grid.Find("OperationParameter");
                     param.Find("Parameter_3").GetComponent<Button>().onClick.Invoke();
                     Check((int)Field(hud, "opParam") == 3, "Direct N choice");
-                    keys[Key.Y].onClick.Invoke();
+                    keys[Map(Key.Y)].onClick.Invoke();
                     Call(hud, "RefreshOperationButtons", unit);
                     Check(param.GetComponentsInChildren<Button>().All(b => !b.interactable), "Measure does not use N");
                     var names = active.Select(t => t.name).ToArray();
                     eco.currentAge = 1; eco.numberEssence = 0;
                     Call(hud, "RefreshOperationButtons", unit);
-                    Check(!keys[Key.R].interactable && !keys[Key.G].interactable, "Insufficient essence and age locks");
+                    Check(!keys[Map(Key.R)].interactable && !keys[Map(Key.G)].interactable, "Insufficient essence and age locks");
                     Check(names.SequenceEqual(grid.Cast<Transform>().Where(t => t.gameObject.activeSelf).Select(t => t.name)), "Availability does not reorder slots");
                     eco.currentAge = 3; eco.numberEssence = 10000;
                     try
                     {
                         OperationService.ApplyCooldownSnapshot(unit, "ADD=8");
                         Call(hud, "RefreshOperationButtons", unit);
-                        Check(!keys[Key.R].interactable && keys[Key.R].transform.Find("Label").GetComponent<TMP_Text>().text.Contains("CD"), "Real shared cooldown label/lock");
+                        Check(!keys[Map(Key.R)].interactable && keys[Map(Key.R)].transform.Find("Label").GetComponent<TMP_Text>().text.Contains("CD"), "Real shared cooldown label/lock");
                         Check(names.SequenceEqual(grid.Cast<Transform>().Where(t => t.gameObject.activeSelf).Select(t => t.name)), "Cooldown does not reorder slots");
                         CheckLabelFit(grid);
                     }
@@ -95,7 +96,7 @@ public static class CommandHudChecks
                 Check((Unit)Field(hud, "commandCaster") == first, "Initial mixed caster explicit");
                 grid.Find("CmdBtn_Caster").GetComponent<Button>().onClick.Invoke();
                 Check((Unit)Field(hud, "commandCaster") == second, "Owner chooses next caster");
-                ((Dictionary<Key, Button>)Field(hud, "commandShortcuts"))[Key.R].onClick.Invoke();
+                ((Dictionary<Key, Button>)Field(hud, "commandShortcuts"))[Map(Key.R)].onClick.Invoke();
                 Check((Unit)Field(hud, "pendingCaster") == second, "No silent caster switching");
                 Prepare();
                 Call(hud, "ClearCommandGrid");

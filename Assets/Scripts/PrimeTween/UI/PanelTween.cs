@@ -14,6 +14,7 @@ public class PanelTween : MonoBehaviour
     {
         group = GetComponent<CanvasGroup>();
         Tween.StopAll(onTarget: this);
+        if (GameSettings.ReducedMotion) { group.alpha = 1f; return; }
         group.alpha = 0f;
         var settings = PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiNormal);
         settings.startDelay = delay;

@@ -120,6 +120,7 @@ public class RTSCameraController : MonoBehaviour
 
     public void Shake(Vector3 worldPos, float strength)
     {
+        if (GameSettings.ReducedMotion) return;
         float d = Vector3.Distance(new Vector3(worldPos.x, 0f, worldPos.z), new Vector3(transform.position.x, 0f, transform.position.z));
         float add = strength * Mathf.Clamp01(1f - d / ShakeRange);
         if (add <= 0.01f) return;
@@ -131,6 +132,7 @@ public class RTSCameraController : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (GameSettings.ReducedMotion) { traumaTween.Stop(); trauma = 0f; }
         if (trauma <= 0f) return;
         shakeApplied = Random.insideUnitSphere * (trauma * trauma * ShakeMaxOffset);
         transform.position += shakeApplied;
@@ -152,7 +154,7 @@ public class RTSCameraController : MonoBehaviour
         transform.rotation = Quaternion.Euler(50f, yaw, 0f);
         focusTween.Stop();
         zoomRemaining = 0f;
-        if (!smooth) { transform.position = targetPos; return; }
+        if (!smooth || GameSettings.ReducedMotion) { transform.position = targetPos; return; }
         Vector3 from = transform.position;
         focusTween = Tween.Custom(this, new TweenSettings<float>(0f, 1f, PrimeTweenDefaults.World(PrimeTweenDefaults.Camera, Ease.InOutQuad)),
             (c, k) => c.transform.position = Vector3.Lerp(from, targetPos, k));

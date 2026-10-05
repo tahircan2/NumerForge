@@ -29,6 +29,7 @@ public class VfxPool : MonoBehaviour
     {
         if (!Application.isPlaying || (!ignoreFog && !Visible(pos))) return null;
         AudioService.OnVfx(name, pos);
+        if (GameSettings.ReducedFlashes && (name == "Lightning" || name == "Hit_Flash" || name == "Block_Spark")) return null;
         var pool = Instance.PoolFor(name);
         if (pool == null) return null;
         var ps = pool.Get();

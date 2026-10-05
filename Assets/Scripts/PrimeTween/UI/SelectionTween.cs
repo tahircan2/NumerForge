@@ -9,6 +9,7 @@ public class SelectionTween : MonoBehaviour
     void OnEnable()
     {
         Tween.StopAll(onTarget: this);
+        if (GameSettings.ReducedMotion) { Scale = 1f; return; }
         Scale = 1.35f;
         Tween.Custom(this, new TweenSettings<float>(1.35f, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiSlow, Ease.OutBack)), (s, v) => s.Scale = v);
     }

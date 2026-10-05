@@ -1,0 +1,72 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// <summary>Local command-grid key capture; one mapping per physical slot across unit contexts.</summary>
+public class CommandBindingsPanel : MonoBehaviour
+{
+    private static CommandBindingsPanel active;
+    public static bool IsOpen => active != null && active.gameObject.activeInHierarchy;
+    public static bool IsCapturing => IsOpen && active.capture >= 0;
+    private int capture = -1;
+    private TMP_Text hint;
+    private readonly TMP_Text[] keys = new TMP_Text[14];
+    private static readonly string[] Labels = { "Durdur", "Saldır", "Konumu koru", "Topla / Kaynak", "Çıkar / Dikilitaş", "Ölç / Yük bırak",
+        "Çarp / Kışla", "Böl / Okçuluk", "Kare / Ahır", "Sıfırla / Kuşatma", "Gözlemevi", "Akademi", "Ev", "Toplama kampı" };
+
+    public static GameObject Build(GameObject parent)
+    {
+        var overlay = UiTheme.ModalBackdrop(parent, "CommandBindings", .92f);
+        var panel = UiTheme.Panel(overlay, "Box", new Vector2(.12f,.12f),new Vector2(.88f,.88f),UiTheme.Wood).gameObject;
+        var control = overlay.AddComponent<CommandBindingsPanel>();
+        UiTheme.Text(panel,"Title",new Vector2(0,.89f),Vector2.one,new Vector2(24,0),new Vector2(-24,-8),26,UiTheme.GoldText,
+            "Komut kısayolları",TextAlignmentOptions.Center,true);
+        control.hint = UiTheme.Text(panel,"Hint",new Vector2(0,.78f),new Vector2(1,.89f),new Vector2(24,0),new Vector2(-24,0),16,
+            UiTheme.Ivory,"Komut seç, yeni tuşa bas. Kullanılan tuşlar yer değiştirir; Esc iptal eder.",TextAlignmentOptions.Center);
+        for(int i=0;i<GameSettings.CommandDefaults.Length;i++)
+        {
+            int slot=i; int col=i%3; int row=i/3;
+            var btn=UiTheme.Button(panel,"Slot_"+i,new Vector2(.04f+col*.31f,.65f-row*.105f),new Vector2(.34f+col*.31f,.75f-row*.105f),
+                Labels[i],UiTheme.ButtonWood,()=>control.BeginCapture(slot),16);
+            var label=(RectTransform)btn.transform.Find("Label"); label.offsetMax=new Vector2(-52,-3);
+            control.keys[i]=UiTheme.Text(btn.gameObject,"Key",new Vector2(1,0),Vector2.one,new Vector2(-48,0),new Vector2(-6,0),20,
+                UiTheme.GoldText,"",TextAlignmentOptions.Center);
+        }
+        UiTheme.Button(panel,"Reset",new Vector2(.16f,.04f),new Vector2(.48f,.14f),"Varsayılanlar",UiTheme.ButtonWood,()=>
+        { control.capture=-1; GameSettings.ResetCommandKeys(); control.Refresh(); control.hint.text="Varsayılan komut tuşları geri yüklendi."; },16);
+        UiTheme.Button(panel,"Close",new Vector2(.52f,.04f),new Vector2(.84f,.14f),"Kapat",UiTheme.ButtonWood,()=>overlay.SetActive(false),16);
+        overlay.SetActive(false);
+        return overlay;
+    }
+
+    private void OnEnable() { active=this; capture=-1; transform.SetAsLastSibling(); Refresh(); }
+    private void OnDisable() { capture=-1; if(active==this) active=null; PlayerPrefs.Save(); }
+    private void BeginCapture(int slot)
+    {
+        capture=slot;
+        hint.text=Labels[slot]+": yeni tuşa bas (Esc: vazgeç).";
+        Refresh();
+    }
+    private void Refresh()
+    {
+        for(int i=0;i<keys.Length;i++) if(keys[i]!=null) keys[i].text=capture==i?"…":GameSettings.CommandKeyLabel(GameSettings.CommandKey(GameSettings.CommandDefaults[i]));
+    }
+    private void Update()
+    {
+        var keyboard=Keyboard.current;
+        if(keyboard==null) return;
+        if(keyboard.escapeKey.wasPressedThisFrame)
+        {
+            if(capture<0) gameObject.SetActive(false);
+            else { capture=-1; hint.text="Tuş değişikliği iptal edildi."; Refresh(); }
+            return;
+        }
+        if(capture<0) return;
+        foreach(var key in keyboard.allKeys)
+        {
+            if(!key.wasPressedThisFrame) continue;
+            if(!GameSettings.TryBindCommand(GameSettings.CommandDefaults[capture],key.keyCode,out string why)) { hint.text=why; return; }
+            capture=-1; hint.text="Tuşlar kaydedildi. Yeni etiketler komut panelinde görünür."; Refresh(); return;
+        }
+    }
+}
