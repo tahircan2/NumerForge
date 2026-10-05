@@ -42,6 +42,7 @@ public static class GameSettings
     public static bool EdgeScroll { get => Int("edge", 0) == 1; set => Store("edge", value ? 1 : 0); }
     public static bool ReducedMotion { get => Int("reduceMotion", 0) == 1; set => Store("reduceMotion", value ? 1 : 0); }
     public static bool ReducedFlashes { get => Int("reduceFlashes", 0) == 1; set => Store("reduceFlashes", value ? 1 : 0); }
+    public static int Language { get => Mathf.Clamp(Int("language",0),0,1); set { Store("language",Mathf.Clamp(value,0,1)); UiTheme.RefreshLanguage(); } }
 
     public static readonly Key[] CommandDefaults = { Key.Z, Key.X, Key.C, Key.R, Key.T, Key.Y, Key.G, Key.H, Key.V, Key.U, Key.I, Key.O, Key.P, Key.J };
     private static Key[] commandKeys;

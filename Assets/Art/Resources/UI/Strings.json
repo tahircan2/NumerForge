@@ -1,0 +1,569 @@
+{
+  "entries": [
+    {
+      "key": "ui.settings",
+      "en": "Settings",
+      "tr": "Ayarlar"
+    },
+    {
+      "key": "ui.close",
+      "en": "Close",
+      "tr": "Kapat"
+    },
+    {
+      "key": "ui.defaults",
+      "en": "Defaults",
+      "tr": "Varsayılanlar"
+    },
+    {
+      "key": "ui.language.dil",
+      "en": "Language / Dil",
+      "tr": "Dil / Language"
+    },
+    {
+      "key": "ui.resolution",
+      "en": "Resolution",
+      "tr": "Çözünürlük"
+    },
+    {
+      "key": "ui.window.mode",
+      "en": "Window mode",
+      "tr": "Pencere modu"
+    },
+    {
+      "key": "ui.quality",
+      "en": "Quality",
+      "tr": "Kalite"
+    },
+    {
+      "key": "ui.anti.aliasing",
+      "en": "Anti-aliasing",
+      "tr": "Kenar yumuşatma"
+    },
+    {
+      "key": "ui.vsync",
+      "en": "VSync",
+      "tr": "Dikey senkron"
+    },
+    {
+      "key": "ui.frame.limit",
+      "en": "Frame limit",
+      "tr": "Kare sınırı"
+    },
+    {
+      "key": "ui.ui.scale",
+      "en": "UI scale",
+      "tr": "Arayüz ölçeği"
+    },
+    {
+      "key": "ui.master.volume",
+      "en": "Master volume",
+      "tr": "Ana ses"
+    },
+    {
+      "key": "ui.music",
+      "en": "Music",
+      "tr": "Müzik"
+    },
+    {
+      "key": "ui.sound.effects",
+      "en": "Sound effects",
+      "tr": "Efekt sesi"
+    },
+    {
+      "key": "ui.ambience",
+      "en": "Ambience",
+      "tr": "Ortam sesi"
+    },
+    {
+      "key": "ui.ui.sound",
+      "en": "UI sound",
+      "tr": "Arayüz sesi"
+    },
+    {
+      "key": "ui.footsteps",
+      "en": "Footsteps",
+      "tr": "Yürüyüş sesi"
+    },
+    {
+      "key": "ui.camera.speed",
+      "en": "Camera speed",
+      "tr": "Kamera hızı"
+    },
+    {
+      "key": "ui.edge.scrolling",
+      "en": "Edge scrolling",
+      "tr": "Kenardan kaydırma"
+    },
+    {
+      "key": "ui.reduce.motion",
+      "en": "Reduce motion",
+      "tr": "Hareketi azalt"
+    },
+    {
+      "key": "ui.reduce.flashes",
+      "en": "Reduce flashes",
+      "tr": "Parlamayı azalt"
+    },
+    {
+      "key": "ui.command.keys",
+      "en": "Command keys",
+      "tr": "Komut tuşları"
+    },
+    {
+      "key": "ui.edit",
+      "en": "Edit…",
+      "tr": "Düzenle…"
+    },
+    {
+      "key": "ui.ai.upper",
+      "en": "AI",
+      "tr": "Yapay Zekâ"
+    },
+    {
+      "key": "ui.configure",
+      "en": "Configure…",
+      "tr": "Ayarla…"
+    },
+    {
+      "key": "ui.on",
+      "en": "On",
+      "tr": "Açık"
+    },
+    {
+      "key": "ui.off",
+      "en": "Off",
+      "tr": "Kapalı"
+    },
+    {
+      "key": "ui.unlimited",
+      "en": "Unlimited",
+      "tr": "Sınırsız"
+    },
+    {
+      "key": "ui.automatic",
+      "en": "Automatic",
+      "tr": "Otomatik"
+    },
+    {
+      "key": "ui.borderless.fullscreen",
+      "en": "Borderless fullscreen",
+      "tr": "Tam ekran pencere"
+    },
+    {
+      "key": "ui.exclusive.fullscreen",
+      "en": "Exclusive fullscreen",
+      "tr": "Özel tam ekran"
+    },
+    {
+      "key": "ui.windowed",
+      "en": "Windowed",
+      "tr": "Pencere"
+    },
+    {
+      "key": "ui.command.shortcuts",
+      "en": "Command shortcuts",
+      "tr": "Komut kısayolları"
+    },
+    {
+      "key": "ui.choose.a.command.then.press.a.key.used.keys.swap.esc.cancels",
+      "en": "Choose a command, then press a key. Used keys swap; Esc cancels.",
+      "tr": "Komut seç, yeni tuşa bas. Kullanılan tuşlar yer değiştirir; Esc iptal eder."
+    },
+    {
+      "key": "ui.stop",
+      "en": "Stop",
+      "tr": "Durdur"
+    },
+    {
+      "key": "ui.attack",
+      "en": "Attack",
+      "tr": "Saldır"
+    },
+    {
+      "key": "ui.hold.position",
+      "en": "Hold position",
+      "tr": "Konumu koru"
+    },
+    {
+      "key": "ui.add.gather",
+      "en": "Add / Gather",
+      "tr": "Topla / Kaynak"
+    },
+    {
+      "key": "ui.subtract.obelisk",
+      "en": "Subtract / Obelisk",
+      "tr": "Çıkar / Dikilitaş"
+    },
+    {
+      "key": "ui.measure.drop.off",
+      "en": "Measure / Drop off",
+      "tr": "Ölç / Yük bırak"
+    },
+    {
+      "key": "ui.multiply.barracks",
+      "en": "Multiply / Barracks",
+      "tr": "Çarp / Kışla"
+    },
+    {
+      "key": "ui.divide.archery",
+      "en": "Divide / Archery",
+      "tr": "Böl / Okçuluk"
+    },
+    {
+      "key": "ui.square.stable",
+      "en": "Square / Stable",
+      "tr": "Kare / Ahır"
+    },
+    {
+      "key": "ui.reset.siege",
+      "en": "Reset / Siege",
+      "tr": "Sıfırla / Kuşatma"
+    },
+    {
+      "key": "ui.observatory",
+      "en": "Observatory",
+      "tr": "Gözlemevi"
+    },
+    {
+      "key": "ui.academy",
+      "en": "Academy",
+      "tr": "Akademi"
+    },
+    {
+      "key": "ui.house",
+      "en": "House",
+      "tr": "Ev"
+    },
+    {
+      "key": "ui.gathering.camp",
+      "en": "Gathering camp",
+      "tr": "Toplama kampı"
+    },
+    {
+      "key": "ui.default.command.keys.restored",
+      "en": "Default command keys restored.",
+      "tr": "Varsayılan komut tuşları geri yüklendi."
+    },
+    {
+      "key": "ui.key.change.cancelled",
+      "en": "Key change cancelled.",
+      "tr": "Tuş değişikliği iptal edildi."
+    },
+    {
+      "key": "ui.keys.saved.new.badges.appear.in.the.command.panel",
+      "en": "Keys saved. New badges appear in the command panel.",
+      "tr": "Tuşlar kaydedildi. Yeni etiketler komut panelinde görünür."
+    },
+    {
+      "key": "ui.this.key.is.reserved.for.camera.or.general.commands.choose.a.command.letter.or.space",
+      "en": "This key is reserved for camera or general commands. Choose a command letter or Space.",
+      "tr": "Bu tuş kamera veya genel komutlar için ayrılmış. Komut harfi ya da Space seç."
+    },
+    {
+      "key": "ui.paused.upper",
+      "en": "PAUSED",
+      "tr": "DURAKLATILDI"
+    },
+    {
+      "key": "ui.resume",
+      "en": "Resume",
+      "tr": "Devam Et"
+    },
+    {
+      "key": "ui.surrender",
+      "en": "Surrender",
+      "tr": "Teslim Ol"
+    },
+    {
+      "key": "ui.return.to.lobby",
+      "en": "Return to lobby",
+      "tr": "Lobiye Dön"
+    },
+    {
+      "key": "ui.quit.game",
+      "en": "Quit game",
+      "tr": "Oyundan Çık"
+    },
+    {
+      "key": "ui.surrender.confirm",
+      "en": "Surrender?",
+      "tr": "Teslim olmak istiyor musun?"
+    },
+    {
+      "key": "ui.return.to.the.lobby.confirm",
+      "en": "Return to the lobby?",
+      "tr": "Lobiye dönülsün mü?"
+    },
+    {
+      "key": "ui.yes",
+      "en": "Yes",
+      "tr": "Evet"
+    },
+    {
+      "key": "ui.no",
+      "en": "No",
+      "tr": "Hayır"
+    },
+    {
+      "key": "ui.quit.the.game.confirm",
+      "en": "Quit the game?",
+      "tr": "Oyundan çıkılsın mı?"
+    },
+    {
+      "key": "ui.room.code.upper",
+      "en": "ROOM CODE",
+      "tr": "ODA KODU"
+    },
+    {
+      "key": "ui.copy",
+      "en": "Copy",
+      "tr": "Kopyala"
+    },
+    {
+      "key": "ui.map.upper",
+      "en": "MAP",
+      "tr": "HARİTA"
+    },
+    {
+      "key": "ui.0.random.map",
+      "en": "0 = random map",
+      "tr": "0 = rastgele harita"
+    },
+    {
+      "key": "ui.new.code",
+      "en": "New code",
+      "tr": "Yeni Kod"
+    },
+    {
+      "key": "ui.create.room.upper",
+      "en": "CREATE ROOM",
+      "tr": "ODA KUR"
+    },
+    {
+      "key": "ui.join.room.upper",
+      "en": "JOIN ROOM",
+      "tr": "ODAYA KATIL"
+    },
+    {
+      "key": "ui.cancel.upper",
+      "en": "CANCEL",
+      "tr": "İPTAL"
+    },
+    {
+      "key": "ui.create.the.room.upper",
+      "en": "CREATE THE ROOM",
+      "tr": "ODAYI OLUŞTUR"
+    },
+    {
+      "key": "ui.join.upper",
+      "en": "JOIN",
+      "tr": "KATIL"
+    },
+    {
+      "key": "ui.back.upper",
+      "en": "‹  BACK",
+      "tr": "‹  GERİ"
+    },
+    {
+      "key": "ui.cancelled",
+      "en": "Cancelled.",
+      "tr": "İptal edildi."
+    },
+    {
+      "key": "ui.you.are.not.in.a.room.yet",
+      "en": "You are not in a room yet.",
+      "tr": "Henüz bir odada değilsin."
+    },
+    {
+      "key": "ui.k.masa.lobby.upper",
+      "en": "İKİ MASA — LOBBY",
+      "tr": "İKİ MASA — LOBİ"
+    },
+    {
+      "key": "ui.photon.fusion.connect.with.a.room.code",
+      "en": "Photon Fusion · connect with a room code",
+      "tr": "Photon Fusion · oda kodu ile bağlantı"
+    },
+    {
+      "key": "ui.set.a.room.code.and.create.the.room.share.it.with.your.friend.they.enter.the.same.code.on.the.join.game.screen",
+      "en": "Set a room code and create the room. Share it with your friend; they enter the same code on the Join Game screen.",
+      "tr": "Bir oda kodu belirle ve odayı oluştur. Kodu arkadaşına ilet; o \"Oyuna Katıl\" ekranından aynı kodu girerek bağlanır."
+    },
+    {
+      "key": "ui.enter.the.code.from.the.host.and.press.enter.or.click.join.the.code.is.unavailable.until.the.host.creates.the.room",
+      "en": "Enter the code from the host and press Enter (or click Join). The code is unavailable until the host creates the room.",
+      "tr": "Host'un sana ilettiği oda kodunu yaz ve Enter'a bas (veya Katıl'a tıkla). Host odayı henüz açmadıysa kod bulunamaz."
+    },
+    {
+      "key": "ui.offline.mode.offline.photon.is.not.used",
+      "en": "Offline mode (-offline): Photon is not used.",
+      "tr": "Çevrimdışı mod (-offline): Photon kullanılmıyor."
+    },
+    {
+      "key": "keys.capture",
+      "en": "{0}: press a new key (Esc: cancel).",
+      "tr": "{0}: yeni tuşa bas (Esc: vazgeç)."
+    },
+    {
+      "key": "ui.real.time.strategy.upper",
+      "en": "REAL-TIME STRATEGY",
+      "tr": "GERÇEK ZAMANLI STRATEJİ"
+    },
+    {
+      "key": "ui.host.game.upper",
+      "en": "HOST GAME",
+      "tr": "OYUN KUR"
+    },
+    {
+      "key": "ui.join.game.upper",
+      "en": "JOIN GAME",
+      "tr": "OYUNA KATIL"
+    },
+    {
+      "key": "ui.play.vs.ai.coming.soon.upper",
+      "en": "PLAY VS AI  ·  COMING SOON",
+      "tr": "YAPAY ZEKÂYA KARŞI  ·  YAKINDA"
+    },
+    {
+      "key": "ui.settings.upper",
+      "en": "SETTINGS",
+      "tr": "AYARLAR"
+    },
+    {
+      "key": "ui.credits.upper",
+      "en": "CREDITS",
+      "tr": "EMEĞİ GEÇENLER"
+    },
+    {
+      "key": "ui.quit.upper",
+      "en": "QUIT",
+      "tr": "ÇIKIŞ"
+    },
+    {
+      "key": "ui.main.menu",
+      "en": "‹ Main Menu",
+      "tr": "‹ Ana Menü"
+    },
+    {
+      "key": "ui.preparing.the.map",
+      "en": "Preparing the map...",
+      "tr": "Harita hazırlanıyor..."
+    },
+    {
+      "key": "ui.the.game.starts.when.both.players.are.ready",
+      "en": "The game starts when both players are ready.",
+      "tr": "İki oyuncu da hazır verdiğinde oyun başlar."
+    },
+    {
+      "key": "ui.provider",
+      "en": "Provider",
+      "tr": "Sağlayıcı"
+    },
+    {
+      "key": "ui.model",
+      "en": "Model",
+      "tr": "Model"
+    },
+    {
+      "key": "ui.api.key",
+      "en": "API key",
+      "tr": "API anahtarı"
+    },
+    {
+      "key": "ui.default.service.model",
+      "en": "Default (service model)",
+      "tr": "Varsayılan (servisin modeli)"
+    },
+    {
+      "key": "ui.paste.a.new.key.sk",
+      "en": "Paste a new key (sk-…)",
+      "tr": "Yeni anahtar yapıştır (sk-…)"
+    },
+    {
+      "key": "ui.no.saved.key",
+      "en": "No saved key",
+      "tr": "Kayıtlı anahtar yok"
+    },
+    {
+      "key": "ui.save.and.test",
+      "en": "Save and test",
+      "tr": "Kaydet ve test et"
+    },
+    {
+      "key": "ui.delete.key",
+      "en": "Delete key",
+      "tr": "Anahtarı sil"
+    },
+    {
+      "key": "ui.key.deleted",
+      "en": "Key deleted.",
+      "tr": "Anahtar silindi."
+    },
+    {
+      "key": "ui.the.key.is.stored.only.in.this.computer.s.user.profile.it.is.never.sent.to.the.repository.photon.or.your.opponent.ai.runs.only.on.the.host",
+      "en": "The key is stored only in this computer's user profile; it is never sent to the repository, Photon or your opponent. AI runs only on the host.",
+      "tr": "Anahtar yalnızca bu bilgisayarda, kullanıcı profilinde saklanır; repoya, Photon'a ve rakibe gitmez. AI yalnızca host'ta çalışır."
+    },
+    {
+      "key": "ui.saved.this.computer.is.a.client.ai.runs.only.on.the.host",
+      "en": "Saved. This computer is a client; AI runs only on the host.",
+      "tr": "Kaydedildi. Bu bilgisayar istemci; AI yalnızca host'ta çalışır."
+    },
+    {
+      "key": "ui.starting.the.service.with.new.settings",
+      "en": "Starting the service with new settings…",
+      "tr": "Servis yeni ayarlarla başlatılıyor…"
+    },
+    {
+      "key": "ui.an.external.ai.service.is.running.new.settings.apply.after.it.closes",
+      "en": "An external AI service is running; new settings apply after it closes.",
+      "tr": "Harici AI servisi çalışıyor; yeni ayarlar o kapanınca uygulanır."
+    },
+    {
+      "key": "ui.ai.commander",
+      "en": "AI Commander",
+      "tr": "AI Komutan"
+    },
+    {
+      "key": "ui.ask",
+      "en": "Ask",
+      "tr": "Sor"
+    },
+    {
+      "key": "ui.ask.the.ai.commander",
+      "en": "Ask the AI Commander...",
+      "tr": "AI Komutan'a sor..."
+    },
+    {
+      "key": "ui.approve",
+      "en": "Approve",
+      "tr": "Onayla"
+    },
+    {
+      "key": "ui.reject",
+      "en": "Reject",
+      "tr": "Reddet"
+    },
+    {
+      "key": "ui.why",
+      "en": "Why?",
+      "tr": "Neden?"
+    },
+    {
+      "key": "ui.revise",
+      "en": "Revise",
+      "tr": "Düzelt"
+    },
+    {
+      "key": "ui.retry",
+      "en": "Retry",
+      "tr": "Tekrar dene"
+    },
+    {
+      "key": "ui.ready",
+      "en": "Ready",
+      "tr": "Hazır"
+    }
+  ]
+}
