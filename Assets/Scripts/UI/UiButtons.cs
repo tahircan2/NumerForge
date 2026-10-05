@@ -34,8 +34,8 @@ public class NfButton : Button
             if (lit && !labelLit) { labelRest = label.color; labelLit = true; label.color = UiTheme.GoldGlow; }
             else if (!lit && labelLit) { label.color = labelRest; labelLit = false; }
         }
-        float target = lit ? 1.03f : state == SelectionState.Pressed ? 0.975f : 1f;
-        if (instant || !isActiveAndEnabled) { transform.localScale = Vector3.one * target; return; }
+        float target = GameSettings.ReducedMotion ? 1f : lit ? 1.03f : state == SelectionState.Pressed ? 0.975f : 1f;
+        if (instant || !isActiveAndEnabled || GameSettings.ReducedMotion) { transform.localScale = Vector3.one * target; return; }
         Tween.StopAll(onTarget: this);
         Tween.Custom(this, new TweenSettings<float>(transform.localScale.x, target, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiFast)),
             (b, v) => b.transform.localScale = Vector3.one * v);
@@ -79,7 +79,7 @@ public class NfMenuItem : Button
         float target = IsInteractable() && (state == SelectionState.Highlighted || state == SelectionState.Pressed) ? 1f : 0f;
         if (target > 0f && amount < 0.01f && !instant) AudioService.PlayUi("click", 0.09f, 1.9f); // hover tick
         Tween.StopAll(onTarget: this);
-        if (instant || !isActiveAndEnabled) { Apply(target); return; }
+        if (instant || !isActiveAndEnabled || GameSettings.ReducedMotion) { Apply(target); return; }
         Tween.Custom(this, new TweenSettings<float>(amount, target, PrimeTweenDefaults.Ui(0.18f, Ease.OutCubic)), (m, v) => m.Apply(v));
     }
 
@@ -89,10 +89,10 @@ public class NfMenuItem : Button
         strip.color = Color.Lerp(stripRest, stripLit, v);
         spine.rectTransform.localScale = new Vector3(1f, Mathf.Lerp(0.3f, 1f, v), 1f);
         spine.color = Color.Lerp(UiTheme.Gold * 0.7f, UiTheme.GoldGlow, v);
-        labelRt.anchoredPosition = new Vector2(Mathf.Lerp(0f, 16f, v), 0f);
+        labelRt.anchoredPosition = new Vector2(GameSettings.ReducedMotion ? 0f : Mathf.Lerp(0f, 16f, v), 0f);
         label.color = Color.Lerp(labelRest, UiTheme.GoldGlow, v);
         var c = chevron.color; c.a = v; chevron.color = c;
-        ((RectTransform)chevron.transform).anchoredPosition = new Vector2(Mathf.Lerp(-30f, -22f, v), 0f);
+        ((RectTransform)chevron.transform).anchoredPosition = new Vector2(GameSettings.ReducedMotion ? -30f : Mathf.Lerp(-30f, -22f, v), 0f);
     }
 
     protected override void OnDisable()

@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.Rendering.PostProcessing;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// Local player settings (R2-03): PlayerPrefs-backed, applied at startup and on every change. Never networked,
@@ -39,6 +40,56 @@ public static class GameSettings
     public static float CameraSpeed { get => Mathf.Clamp(Flt("cam", 1f), 0.5f, 2f); set => Store("cam", value); }
     public static float StepVolume { get => Mathf.Clamp01(Flt("step", 0.5f)); set => Store("step", value); } // march/footstep level; 0.5 = half the old loudness
     public static bool EdgeScroll { get => Int("edge", 0) == 1; set => Store("edge", value ? 1 : 0); }
+    public static bool ReducedMotion { get => Int("reduceMotion", 0) == 1; set => Store("reduceMotion", value ? 1 : 0); }
+    public static bool ReducedFlashes { get => Int("reduceFlashes", 0) == 1; set => Store("reduceFlashes", value ? 1 : 0); }
+
+    public static readonly Key[] CommandDefaults = { Key.Z, Key.X, Key.C, Key.R, Key.T, Key.Y, Key.G, Key.H, Key.V, Key.U, Key.I, Key.O, Key.P, Key.J };
+    private static Key[] commandKeys;
+    public static int CommandBindingRevision { get; private set; }
+    private static bool AllowedCommandKey(Key key) => CommandDefaults.Contains(key) || key == Key.N || key == Key.M || key == Key.Space;
+
+    private static void LoadCommandKeys()
+    {
+        if (commandKeys != null) return;
+        commandKeys = System.Array.ConvertAll(CommandDefaults, k => (Key)Int("key." + k, (int)k));
+        if (commandKeys.Any(k => !AllowedCommandKey(k)) || commandKeys.Distinct().Count() != commandKeys.Length)
+            commandKeys = (Key[])CommandDefaults.Clone();
+    }
+
+    public static Key CommandKey(Key original)
+    {
+        LoadCommandKeys();
+        int index = System.Array.IndexOf(CommandDefaults, original);
+        return index < 0 ? original : commandKeys[index];
+    }
+    public static string CommandKeyLabel(Key key) => key == Key.Space ? "SP" : key.ToString();
+
+    public static bool TryBindCommand(Key original, Key key, out string reason)
+    {
+        reason = null;
+        int index = System.Array.IndexOf(CommandDefaults, original);
+        if (index < 0 || !AllowedCommandKey(key)) { reason = "Bu tuş kamera veya genel komutlar için ayrılmış. Komut harfi ya da Space seç."; return false; }
+        LoadCommandKeys();
+        int other = System.Array.IndexOf(commandKeys, key);
+        if (other == index) return true;
+        if (other >= 0) commandKeys[other] = commandKeys[index]; // Swap preserves unique slots in one edit.
+        commandKeys[index] = key;
+        SaveCommandKeys();
+        return true;
+    }
+
+    public static void ResetCommandKeys()
+    {
+        commandKeys = (Key[])CommandDefaults.Clone();
+        SaveCommandKeys();
+    }
+
+    private static void SaveCommandKeys()
+    {
+        for (int i = 0; i < commandKeys.Length; i++) PlayerPrefs.SetInt("set.key." + CommandDefaults[i], (int)commandKeys[i]);
+        CommandBindingRevision++;
+        Apply();
+    }
 
     // `-fps N` on the command line pins the frame cap (vsync off) for this run: reproduces mismatched host/client rates.
     private static readonly int LaunchFps = ParseLaunchFps();

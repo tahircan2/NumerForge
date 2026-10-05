@@ -23,18 +23,30 @@ public static class SettingsPanel
     /// <summary>Builds the panel under <paramref name="parent"/>, inactive; the caller toggles it.</summary>
     public static GameObject Build(GameObject parent)
     {
-        var box = UiTheme.Panel(parent, "SettingsPanel", new Vector2(0.27f, 0.05f), new Vector2(0.73f, 0.95f), UiTheme.Wood);
+        var overlay = UiTheme.ModalBackdrop(parent, "SettingsPanel", .92f);
+        var box = UiTheme.Panel(overlay, "Box", new Vector2(0.27f, 0.05f), new Vector2(0.73f, 0.95f), UiTheme.Wood);
         var root = box.gameObject;
         root.AddComponent<PanelTween>();
         var refresher = root.AddComponent<Refresher>();
         UiTheme.Text(root, "Title", new Vector2(0f, 0.93f), Vector2.one, new Vector2(20f, 0f), new Vector2(-20f, -10f),
             UiTheme.SizeTitle, UiTheme.GoldText, "Ayarlar", TextAlignmentOptions.Center, true);
 
-        var list = UiTheme.Rect(root, "Rows", new Vector2(0f, 0.12f), new Vector2(1f, 0.93f), new Vector2(32f, 0f), new Vector2(-32f, 0f));
+        var viewport = UiTheme.Rect(root, "RowsViewport", new Vector2(0f,.12f),new Vector2(1f,.93f),new Vector2(32,0),new Vector2(-32,0));
+        viewport.gameObject.AddComponent<RectMask2D>();
+        var list = UiTheme.Rect(viewport.gameObject,"Rows",new Vector2(0,1),Vector2.one);
+        list.pivot = new Vector2(.5f,1);
+        var scroll = root.AddComponent<ScrollRect>();
+        scroll.viewport=viewport; scroll.content=list; scroll.horizontal=false; scroll.movementType=ScrollRect.MovementType.Clamped;
+        var track=UiTheme.Rect(root,"SettingsScroll",new Vector2(1,.12f),new Vector2(1,.93f),new Vector2(-20,0),new Vector2(-12,0));
+        var bar=track.gameObject.AddComponent<Scrollbar>();
+        var thumb=UiTheme.Rect(track.gameObject,"Thumb",Vector2.zero,Vector2.one);
+        bar.targetGraphic=UiTheme.Sliced(thumb.gameObject,"NF_Pill",UiTheme.Gold,true); bar.handleRect=thumb; bar.direction=Scrollbar.Direction.BottomToTop;
+        scroll.verticalScrollbar=bar; scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHide;
         var vl = list.gameObject.AddComponent<VerticalLayoutGroup>();
         vl.spacing = 4;
         vl.childControlWidth = vl.childControlHeight = true;
-        vl.childForceExpandHeight = true;
+        vl.childForceExpandHeight = false;
+        list.gameObject.AddComponent<ContentSizeFitter>().verticalFit=ContentSizeFitter.FitMode.PreferredSize;
 
         var resolutions = GameSettings.Resolutions();
         Cycle(list, refresher, "Çözünürlük", () =>
@@ -72,21 +84,27 @@ public static class SettingsPanel
         Slide(list, refresher, "Kamera hızı", 0.5f, 2f, () => GameSettings.CameraSpeed, v => GameSettings.CameraSpeed = v,
             v => v.ToString("0.0") + "×", false);
         Cycle(list, refresher, "Kenardan kaydırma", () => GameSettings.EdgeScroll ? "Açık" : "Kapalı", _ => GameSettings.EdgeScroll = !GameSettings.EdgeScroll);
+        Cycle(list, refresher, "Hareketi azalt", () => GameSettings.ReducedMotion ? "Açık" : "Kapalı", _ => GameSettings.ReducedMotion = !GameSettings.ReducedMotion);
+        Cycle(list, refresher, "Parlamayı azalt", () => GameSettings.ReducedFlashes ? "Açık" : "Kapalı", _ => GameSettings.ReducedFlashes = !GameSettings.ReducedFlashes);
 
-        var ai = AiSettingsPanel.Build(parent);
+        var bindings = CommandBindingsPanel.Build(overlay);
+        var keyRow = Row(list, "Komut tuşları").gameObject;
+        UiTheme.Button(keyRow, "OpenKeys", new Vector2(.43f,.08f),new Vector2(.99f,.92f),"Düzenle…",UiTheme.ButtonWood,()=>bindings.SetActive(true),UiTheme.SizeBody);
+
+        var ai = AiSettingsPanel.Build(overlay);
         var aiRow = Row(list, "Yapay Zekâ").gameObject;
         UiTheme.Button(aiRow, "Open", new Vector2(0.43f, 0.08f), new Vector2(0.99f, 0.92f), "Ayarla…", UiTheme.ButtonWood,
             () => ai.SetActive(true), UiTheme.SizeBody);
 
         var close = UiTheme.Button(root, "Close", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), "Kapat", UiTheme.ButtonWood,
-            () => { PlayerPrefs.Save(); root.SetActive(false); ai.SetActive(false); }, UiTheme.SizeBody);
+            () => { PlayerPrefs.Save(); overlay.SetActive(false); ai.SetActive(false); bindings.SetActive(false); }, UiTheme.SizeBody);
         var rt = (RectTransform)close.transform;
         rt.pivot = new Vector2(0.5f, 0f);
         rt.sizeDelta = new Vector2(220f, 46f);
         rt.anchoredPosition = new Vector2(0f, 18f);
 
-        root.SetActive(false);
-        return root;
+        overlay.SetActive(false);
+        return overlay;
     }
 
     private static int Wrap(int i, int n) => ((i % n) + n) % n;

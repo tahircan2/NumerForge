@@ -169,9 +169,16 @@ public class AoEHUDManager : MonoBehaviour
 
     private int lastMilitaryBuildingIndex = -1;
     private int lastIdleWorkerIndex = -1;
+    private int bindingRevision = -1;
 
     private void Update()
     {
+        if (bindingRevision != GameSettings.CommandBindingRevision)
+        {
+            bindingRevision = GameSettings.CommandBindingRevision;
+            lastSelectedTarget = null;
+            lastSelectionVersion = -1;
+        }
         if (EscMenuUI.IsOpen) return;
         if (!SelectionManager.IsTypingInField)
         {
@@ -1373,13 +1380,14 @@ public class AoEHUDManager : MonoBehaviour
         commandButtons.Add(btnObj);
         if (key != Key.None) BindShortcut(btn, key);
         else if (icon == "🌾") BindShortcut(btn, Key.R);
-        else if (icon == "🏛️" && !commandShortcuts.ContainsKey(Key.T)) BindShortcut(btn, Key.T);
+        else if (icon == "🏛️") BindShortcut(btn, Key.T);
         else if (icon == "📦") BindShortcut(btn, Key.Y);
         return btn;
     }
 
     private void BindShortcut(Button btn, Key key)
     {
+        key = GameSettings.CommandKey(key);
         // Operation shortcuts take priority over worker shortcuts in mixed selections.
         if (commandShortcuts.TryGetValue(key, out var existing) && existing != btn) return;
         commandShortcuts[key] = btn;
@@ -1388,7 +1396,7 @@ public class AoEHUDManager : MonoBehaviour
             new Vector2(-27, -25), new Vector2(-3, -3));
         UiTheme.Sliced(badge.gameObject, "NF_Pill", UiTheme.WoodDark, false);
         var text = UiTheme.Text(badge.gameObject, "Shortcut", Vector2.zero, Vector2.one,
-            Vector2.zero, Vector2.zero, 14, UiTheme.GoldText, key.ToString(), TextAlignmentOptions.Center);
+            Vector2.zero, Vector2.zero, 14, UiTheme.GoldText, GameSettings.CommandKeyLabel(key), TextAlignmentOptions.Center);
         text.enableAutoSizing = false;
         text.fontSize = 14;
         text.raycastTarget = false;

@@ -15,7 +15,7 @@ public class ResourceCounterTween : MonoBehaviour
     public void Set(int value)
     {
         if (label == null) label = GetComponent<TMP_Text>();
-        if (!initialized || !isActiveAndEnabled)
+        if (!initialized || !isActiveAndEnabled || GameSettings.ReducedMotion)
         {
             initialized = true;
             Tween.StopAll(onTarget: this);
@@ -33,9 +33,12 @@ public class ResourceCounterTween : MonoBehaviour
         if (rise) Pulse();
     }
 
-    public void Pulse() =>
+    public void Pulse()
+    {
+        if (GameSettings.ReducedMotion) { transform.localScale = Vector3.one; return; }
         Tween.Custom(this, new TweenSettings<float>(PulseScale, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiNormal)),
             (c, s) => c.transform.localScale = new Vector3(s, s, 1f));
+    }
 
     void OnDisable()
     {

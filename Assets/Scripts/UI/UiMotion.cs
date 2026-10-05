@@ -20,7 +20,7 @@ public class UiMotion : MonoBehaviour
         instance = go.AddComponent<UiMotion>();
     }
 
-    private void Update() => Shader.SetGlobalFloat(TimeId, Time.unscaledTime);
+    private void Update() => Shader.SetGlobalFloat(TimeId, GameSettings.ReducedMotion ? 0f : Time.unscaledTime);
 }
 
 /// <summary>Soft additive motes drifting upward (menu ambience). Spawns its own Images, sized to this RectTransform.</summary>
@@ -78,6 +78,8 @@ public class UiEmbers : MonoBehaviour
         for (int i = 0; i < motes.Length; i++)
         {
             ref var m = ref motes[i];
+            m.img.enabled = !GameSettings.ReducedMotion;
+            if (GameSettings.ReducedMotion) continue;
             m.age += dt;
             m.y += m.speed * dt;
             if (m.age > m.life || m.y > h + 20f) { Respawn(ref m, false); }
@@ -95,7 +97,7 @@ public class UiEmbers : MonoBehaviour
 public class UiSpin : MonoBehaviour
 {
     public float degreesPerSecond = 3f;
-    private void Update() => transform.Rotate(0f, 0f, degreesPerSecond * Time.unscaledDeltaTime);
+    private void Update() { if (!GameSettings.ReducedMotion) transform.Rotate(0f, 0f, degreesPerSecond * Time.unscaledDeltaTime); }
 }
 
 /// <summary>Sine breathing of a Graphic's alpha and (optionally) scale.</summary>
@@ -108,6 +110,7 @@ public class UiBreath : MonoBehaviour
     private void Update()
     {
         if (g == null) return;
+        if (GameSettings.ReducedMotion) { g.color = baseColor; transform.localScale = Vector3.one; return; }
         float s = 0.5f + 0.5f * Mathf.Sin((Time.unscaledTime / period + phase) * 6.2832f);
         var c = baseColor; c.a = baseColor.a * Mathf.Lerp(alphaMin, alphaMax, s);
         g.color = c;
@@ -126,6 +129,7 @@ public class UiDrift : MonoBehaviour
 
     private void Update()
     {
+        if (GameSettings.ReducedMotion) { rt.localScale = Vector3.one * zoomFrom; rt.anchoredPosition = Vector2.zero; return; }
         float s = 0.5f - 0.5f * Mathf.Cos(Time.unscaledTime / period * 6.2832f);
         rt.localScale = Vector3.one * Mathf.Lerp(zoomFrom, zoomTo, s);
         var mouse = Mouse.current;
@@ -154,6 +158,7 @@ public class UiEntrance : MonoBehaviour
         rt = (RectTransform)transform;
         if (!haveRest) { rest = rt.anchoredPosition; haveRest = true; }
         Tween.StopAll(onTarget: this);
+        if (GameSettings.ReducedMotion) { group.alpha = 1f; rt.anchoredPosition = rest; return; }
         group.alpha = 0f;
         rt.anchoredPosition = rest + from;
         var settings = PrimeTweenDefaults.Ui(duration, Ease.OutCubic);

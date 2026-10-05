@@ -265,6 +265,7 @@ public class WeatherVfx : MonoBehaviour
     private void Flash()
     {
         if (flashLight == null) return;
+        if (GameSettings.ReducedFlashes) { flash = 0f; flashLight.enabled = false; return; }
         flash = Mathf.Max(0f, flash - Time.deltaTime * 4f);
         flashLight.enabled = flash > 0f;
         flashLight.intensity = flash * FlashIntensity;
