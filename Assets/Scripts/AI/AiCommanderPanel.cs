@@ -64,6 +64,9 @@ public class AiCommanderPanel : MonoBehaviour
     private ActionPlanData _pendingPlan;  // Section 64.1: single pending plan
     private ActionPlanData _shownPlan;    // last plan on screen, approvable or not (Why / Fix read it)
     private AgentGatewayResponse _lastReply;
+    private readonly List<(TMP_Text label, ActionData action, string prefix, string suffix)> costRows = new();
+    private readonly HashSet<(Unit, string)> previewCasts = new();
+    private float nextCostRefresh;
     private string _currentPlayerId = "Player1";
     private string _lastQuery;
     private ActionPlanData _sentPlan;     // client: approved plan awaiting the host's per-action result
@@ -401,9 +404,33 @@ public class AiCommanderPanel : MonoBehaviour
 
     private void ClearActions()
     {
+        costRows.Clear();
         if (actionsContainer == null) return;
         foreach (Transform child in actionsContainer)
             Destroy(child.gameObject);
+    }
+
+    private void Update()
+    {
+        if (!IsOpen || costRows.Count == 0 || Time.unscaledTime < nextCostRefresh) return;
+        nextCostRefresh = Time.unscaledTime + 0.25f;
+        RefreshCostRows();
+    }
+
+    private void RefreshCostRows()
+    {
+        // ponytail: scans current casters per operation at 4 Hz; cache only if profiling shows this as a hotspot.
+        previewCasts.Clear();
+        foreach (var row in costRows)
+        {
+            if (row.label == null) continue;
+            string text = row.prefix + CalculateActionCostDisplay(row.action, previewCasts) + row.suffix;
+            if (row.label.text != text) row.label.text = text;
+            // The live estimate must remain readable rather than disappear behind the fixed two-line card height.
+            var layout = row.label.GetComponentInParent<LayoutElement>();
+            float width = row.label.rectTransform.rect.width;
+            if (layout != null && width > 0) layout.preferredHeight = Mathf.Max(56, row.label.GetPreferredValues(text, width, Mathf.Infinity).y + 8);
+        }
     }
 
     // ── Public API ────────────────────────────────────────────────────────
@@ -506,19 +533,20 @@ public class AiCommanderPanel : MonoBehaviour
                     }
 
                     // Section 64.3: cost is calculated from UNITY authoritative data, not from LLM
-                    string costStr = CalculateActionCostDisplay(action);
                     string mark = check == null ? "" : check.valid ? "<color=#7CD67C>[OK]</color> " : "<color=#FF7A6E>[X]</color> ";
-                    string fullDesc = $"{mark}<b>{action.actionType}</b>: {Plain(action.description)}\n<color=#E8C77A>{costStr}</color>";
+                    string prefix = $"{mark}<b>{action?.actionType ?? "INVALID"}</b>: {Plain(action?.description)}\n<color=#E8C77A>";
+                    string suffix = "</color>";
                     if (check != null && !check.valid)
-                        fullDesc += $"\n<color=#FF9A8E>{Plain(check.code)}: {Plain(check.message)}</color>";
+                        suffix += $"\n<color=#FF9A8E>{Plain(check.code)}: {Plain(check.message)}</color>";
 
                     var tmpLabel = item.GetComponentInChildren<TMP_Text>();
-                    if (tmpLabel != null) tmpLabel.text = fullDesc;
+                    if (tmpLabel != null) costRows.Add((tmpLabel, action, prefix, suffix));
                     var fade = item.AddComponent<PanelTween>();
                     fade.Play(row++ * 0.06f);
                 }
             }
         }
+        RefreshCostRows();
     }
 
     private static void SetText(TMP_Text tmp, string text)
@@ -530,10 +558,12 @@ public class AiCommanderPanel : MonoBehaviour
     /// Calculate display cost from authoritative Unity data (Section 8.1–8.2 tables).
     /// NEVER use cost from LLM output.
     /// </summary>
-    public string CalculateActionCostDisplay(ActionData action)
+    public string CalculateActionCostDisplay(ActionData action) => CalculateActionCostDisplay(action, null);
+
+    private string CalculateActionCostDisplay(ActionData action, HashSet<(Unit, string)> plannedCasts)
     {
         if (action == null || string.IsNullOrEmpty(action.actionType))
-            return "(cost: none)";
+            return "Cost: unknown (invalid action)";
 
         switch (action.actionType)
         {
@@ -569,9 +599,19 @@ public class AiCommanderPanel : MonoBehaviour
 
             case "CAST_OPERATION":
                 var opDef = GameData.GetOperation(action.operationType);
-                return opDef != null
-                    ? $"Authoritative Cost: {opDef.essenceCost} Essence | Op: {action.operationType}({action.operationValue})"
-                    : $"Cost: Unknown operation '{action.operationType}'";
+                if (opDef == null) return $"Cost: Unknown operation '{action.operationType}'";
+                Unit target = null;
+                foreach (var unit in FogOfWarManager.RegisteredUnits)
+                    if (unit != null && unit.unitId == action.targetUnitId && !unit.IsDead
+                        && (unit.teamId == _currentPlayerId || VisibilityService.IsEnemyVisible(_currentPlayerId, unit.transform.position)))
+                    { target = unit; break; }
+                if (target == null) return "Current cost: unknown • target unavailable • host rechecks";
+                var caster = OperationService.NearestAdept(_currentPlayerId, target.transform.position, opDef.name, plannedCasts);
+                if (caster == null) return "Current cost: unknown • no available Adept • host rechecks";
+                string block = OperationService.TargetBlock(caster, opDef, target, action.operationValue) ?? OperationService.CasterBlock(caster, opDef);
+                if (plannedCasts?.Contains((caster, opDef.name)) ?? false) block = "caster already used earlier in plan";
+                if (block == null && opDef.cooldown > 0) plannedCasts?.Add((caster, opDef.name));
+                return $"Current estimate: {OperationService.EffectiveCost(caster, opDef)} Essence | Caster: {caster.unitId} | {block ?? "ready"} • host rechecks";
 
             default:
                 return "(Cost: Free or Non-authoritative)";
