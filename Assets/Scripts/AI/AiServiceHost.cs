@@ -66,13 +66,13 @@ public class AiServiceHost : MonoBehaviour
     /// <summary>One line for the lobby, the settings panel and the HUD badge.</summary>
     public string StatusText => Current switch
     {
-        State.Off => "AI: kapalı (istemci — AI host'ta çalışır)",
-        State.Starting => "AI: başlatılıyor…",
-        State.Ready => string.IsNullOrEmpty(Model) ? "AI: hazır" : $"AI: hazır · {Model}",
-        State.NotReady => $"AI: hazır değil ({Reason})",
-        State.External => string.IsNullOrEmpty(Model) ? "AI: hazır (harici servis)" : $"AI: hazır · {Model} (harici servis)",
-        State.Restarting => "AI: çöktü, yeniden başlatılıyor…",
-        _ => $"AI: kapalı ({Reason})",
+        State.Off => UiText.Translate("AI: kapalı (istemci — AI host'ta çalışır)"),
+        State.Starting => UiText.Translate("AI: başlatılıyor…"),
+        State.Ready => string.IsNullOrEmpty(Model) ? UiText.Translate("AI: hazır") : UiText.Format("ai.service.ready",Model),
+        State.NotReady => UiText.Format("ai.service.notready",UiText.Translate(Reason)),
+        State.External => string.IsNullOrEmpty(Model) ? UiText.Translate("AI: hazır (harici servis)") : UiText.Format("ai.service.external",Model),
+        State.Restarting => UiText.Translate("AI: çöktü, yeniden başlatılıyor…"),
+        _ => UiText.Format("ai.service.off",UiText.Translate(Reason)),
     };
 
     public bool IsReady => Current == State.Ready || Current == State.External;

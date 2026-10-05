@@ -85,14 +85,14 @@ public class VictoryScreenUI : MonoBehaviour
             panelColor = new Color(0.045f, 0.15f, 0.11f, 0.97f);
             glowColor  = new Color(0.25f, 1f, 0.55f, 0.32f);
             titleStr   = "ZAFER";
-            subtitleStr = byProof ? "Obelisk'in İspatını tamamladın!" : opponentLeft ? "Rakip maçtan ayrıldı." : bySurrender ? $"{loser} teslim oldu!" : $"{winner} savaş alanını fethetti!";
+            subtitleStr = byProof ? UiText.Translate("Obelisk'in İspatını tamamladın!") : opponentLeft ? UiText.Translate("Rakip maçtan ayrıldı.") : bySurrender ? UiText.Format("victory.surrender",loser) : UiText.Format("victory.conquered",winner);
         }
         else
         {
             panelColor = new Color(0.17f, 0.05f, 0.07f, 0.97f);
             glowColor  = new Color(1f, 0.15f, 0.15f, 0.3f);
             titleStr   = "YENİLGİ";
-            subtitleStr = byProof ? $"{winner} Obelisk'in İspatını tamamladı!" : bySurrender ? "Teslim oldun." : $"{winner} Şehir Merkezini yıktı!";
+            subtitleStr = byProof ? UiText.Format("victory.proof.enemy",winner) : bySurrender ? UiText.Translate("Teslim oldun.") : UiText.Format("victory.destroyed",winner);
         }
 
         if (bgImage != null) bgImage.color = panelColor;
@@ -102,10 +102,8 @@ public class VictoryScreenUI : MonoBehaviour
         if (subtitleText != null) subtitleText.text = subtitleStr;
         if (statsText != null)
         {
-            statsText.text = $"Oyuncu: <b>{localPlayer}</b>\n" +
-                             $"Süre: {minutes:00}:{seconds:00}\n" +
-                             $"Kazanan: {(winner == "Draw" ? "Yok" : winner)}\n" +
-                             (byProof ? "Zafer yolu: İspat" : opponentLeft ? $"Ayrılan: {loser}" : bySurrender ? $"Teslim olan: {loser}" : $"Yıkılan Şehir Merkezi: {(winner == "Draw" ? "İkisi" : loser)}");
+            statsText.text = UiText.Format("victory.stats",localPlayer,minutes,seconds,winner=="Draw"?UiText.Translate("Yok"):winner) + "\n" +
+                             (byProof ? UiText.Translate("Zafer yolu: İspat") : opponentLeft ? UiText.Format("victory.left",loser) : bySurrender ? UiText.Format("victory.surrendered",loser) : UiText.Format("victory.tc",winner=="Draw"?UiText.Translate("İkisi"):loser));
             var bot = RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.soloBot ? FindAnyObjectByType<SoloBotController>() : null;
             if (bot != null) statsText.text += "\n" + bot.Summary;
         }

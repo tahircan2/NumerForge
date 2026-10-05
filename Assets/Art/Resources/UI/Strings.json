@@ -382,7 +382,11 @@
     {
       "key": "ui.you.are.not.in.a.room.yet",
       "en": "You are not in a room yet.",
-      "tr": "Henüz bir odada değilsin."
+      "tr": "Henüz bir odada değilsin.",
+      "aliases": [
+        null,
+        "Not in a room yet."
+      ]
     },
     {
       "key": "ui.k.masa.lobby.upper",
@@ -512,22 +516,38 @@
     {
       "key": "ui.the.key.is.stored.only.in.this.computer.s.user.profile.it.is.never.sent.to.the.repository.photon.or.your.opponent.ai.runs.only.on.the.host",
       "en": "The key is stored only in this computer's user profile; it is never sent to the repository, Photon or your opponent. AI runs only on the host.",
-      "tr": "Anahtar yalnızca bu bilgisayarda, kullanıcı profilinde saklanır; repoya, Photon'a ve rakibe gitmez. AI yalnızca host'ta çalışır."
+      "tr": "Anahtar yalnızca bu bilgisayarda, kullanıcı profilinde saklanır; repoya, Photon'a ve rakibe gitmez. AI yalnızca host'ta çalışır.",
+      "aliases": [
+        null,
+        "The key stays in this PC's user profile; it is not sent to the repository, Photon or your opponent. AI runs only on the host."
+      ]
     },
     {
       "key": "ui.saved.this.computer.is.a.client.ai.runs.only.on.the.host",
       "en": "Saved. This computer is a client; AI runs only on the host.",
-      "tr": "Kaydedildi. Bu bilgisayar istemci; AI yalnızca host'ta çalışır."
+      "tr": "Kaydedildi. Bu bilgisayar istemci; AI yalnızca host'ta çalışır.",
+      "aliases": [
+        null,
+        "Saved. This PC is a client; AI runs only on the host."
+      ]
     },
     {
       "key": "ui.starting.the.service.with.new.settings",
       "en": "Starting the service with new settings…",
-      "tr": "Servis yeni ayarlarla başlatılıyor…"
+      "tr": "Servis yeni ayarlarla başlatılıyor…",
+      "aliases": [
+        null,
+        "Service starting with new settings…"
+      ]
     },
     {
       "key": "ui.an.external.ai.service.is.running.new.settings.apply.after.it.closes",
       "en": "An external AI service is running; new settings apply after it closes.",
-      "tr": "Harici AI servisi çalışıyor; yeni ayarlar o kapanınca uygulanır."
+      "tr": "Harici AI servisi çalışıyor; yeni ayarlar o kapanınca uygulanır.",
+      "aliases": [
+        null,
+        "An external AI service is running; settings apply after it stops."
+      ]
     },
     {
       "key": "ui.ai.commander",
@@ -1492,6 +1512,911 @@
       "en": "no connection",
       "tr": "bağlantı yok",
       "keyed": false
+    },
+    {
+      "key": "feedback.train.request",
+      "en": "Training {0} (request sent to host)…",
+      "tr": "{0} üretiliyor (istek sunucuya gönderildi)…",
+      "keyed": true
+    },
+    {
+      "key": "feedback.train",
+      "en": "Training {0} ({1:F0}s)…",
+      "tr": "{0} üretiliyor ({1:F0}sn)…",
+      "keyed": true
+    },
+    {
+      "key": "feedback.train.block",
+      "en": "Cannot train {0}: {1}",
+      "tr": "{0} üretilemez: {1}",
+      "keyed": true
+    },
+    {
+      "key": "command.housing",
+      "en": "Housing\n(cap {0}, +{1})",
+      "tr": "Konut\n(sınır {0}, +{1})",
+      "keyed": true
+    },
+    {
+      "key": "feedback.housing",
+      "en": "Population {0}/{1}. Each standing House adds +{2}.",
+      "tr": "Nüfus {0}/{1}. Her sağlam Ev +{2} sağlar.",
+      "keyed": true
+    },
+    {
+      "key": "feedback.workers.selected",
+      "en": "{0} workers selected • right-click a resource.",
+      "tr": "{0} işçi seçildi • kaynağa sağ tıkla.",
+      "keyed": true
+    },
+    {
+      "key": "command.queue.cancel",
+      "en": "Cancel Last\n({0} queued)",
+      "tr": "Sonuncuyu iptal\n(kuyrukta {0})",
+      "keyed": true
+    },
+    {
+      "key": "feedback.research.request",
+      "en": "Researching {0} (request sent to host)…",
+      "tr": "{0} araştırılıyor (istek sunucuya gönderildi)…",
+      "keyed": true
+    },
+    {
+      "key": "feedback.research",
+      "en": "Researching {0} ({1:F0}s)",
+      "tr": "{0} araştırılıyor ({1:F0}sn)",
+      "keyed": true
+    },
+    {
+      "key": "feedback.focus.building",
+      "en": "Focused {0} ({1}/{2}) [F2]",
+      "tr": "{0} odaklandı ({1}/{2}) [F2]",
+      "keyed": true
+    },
+    {
+      "key": "feedback.focus.worker",
+      "en": "Focused idle worker ({0}/{1}) [F3]",
+      "tr": "Boştaki işçiye odaklandı ({0}/{1}) [F3]",
+      "keyed": true
+    },
+    {
+      "key": "feedback.age",
+      "en": "Age {0} reached",
+      "tr": "Çağ {0} açıldı",
+      "keyed": true
+    },
+    {
+      "key": "network.waiting",
+      "en": "HOST {0} | waiting for opponent",
+      "tr": "HOST {0} | rakip bekleniyor",
+      "keyed": true
+    },
+    {
+      "key": "feedback.gather",
+      "en": "Gathering {0}…",
+      "tr": "{0} toplanıyor…",
+      "keyed": true
+    },
+    {
+      "key": "feedback.drop",
+      "en": "Returning to drop off {0} {1}…",
+      "tr": "{0} {1} teslim etmek için dönüyor…",
+      "keyed": true
+    },
+    {
+      "key": "feedback.attack",
+      "en": "Engaging hostile {0}!",
+      "tr": "Düşman {0} ile çatışıyor!",
+      "keyed": true
+    },
+    {
+      "key": "feedback.gather.group",
+      "en": "{0} workers dispatched to gather!",
+      "tr": "{0} işçi kaynak toplamaya gönderildi!",
+      "keyed": true
+    },
+    {
+      "key": "feedback.obelisk.group",
+      "en": "{0} workers dispatched to the Obelisk!",
+      "tr": "{0} işçi Dikilitaş'a gönderildi!",
+      "keyed": true
+    },
+    {
+      "key": "feedback.drop.group",
+      "en": "{0} loaded workers returning to Town Center!",
+      "tr": "Yük taşıyan {0} işçi Merkez'e dönüyor!",
+      "keyed": true
+    },
+    {
+      "key": "feedback.attack.group",
+      "en": "{0} military units charging hostile {1}!",
+      "tr": "{0} asker düşman {1} üzerine ilerliyor!",
+      "keyed": true
+    },
+    {
+      "key": "weather.forecast",
+      "en": "Forecast: {0} in {1:F0}s, then {2} (Current: {3})",
+      "tr": "Tahmin: {1:F0}sn sonra {0}, ardından {2} (Şimdi: {3})",
+      "keyed": true
+    },
+    {
+      "key": "feedback.static.0",
+      "en": "🏠 Units leave the Town Center.",
+      "tr": "🏠 Birimler Merkez'den çıktı."
+    },
+    {
+      "key": "feedback.static.1",
+      "en": "❌ Nothing to unload.",
+      "tr": "❌ Çıkarılacak birim yok."
+    },
+    {
+      "key": "feedback.static.2",
+      "en": "Select Workers\n(within 25 m)",
+      "tr": "İşçileri seç\n(25 m içinde)"
+    },
+    {
+      "key": "feedback.static.3",
+      "en": "❌ No workers near this camp.",
+      "tr": "❌ Kamp yakınında işçi yok."
+    },
+    {
+      "key": "feedback.static.4",
+      "en": "Forecast\nTelemetry",
+      "tr": "Hava\nTahmini"
+    },
+    {
+      "key": "feedback.static.5",
+      "en": "❌ Cancelled last queued unit, refunded.",
+      "tr": "❌ Son birim iptal edildi, maliyeti iade edildi."
+    },
+    {
+      "key": "feedback.static.6",
+      "en": "❌ Nothing to cancel.",
+      "tr": "❌ İptal edilecek birim yok."
+    },
+    {
+      "key": "feedback.static.7",
+      "en": "🏛️ Focused Town Center (F1)",
+      "tr": "🏛️ Merkez'e odaklandı (F1)"
+    },
+    {
+      "key": "feedback.static.8",
+      "en": "❌ No Town Center found!",
+      "tr": "❌ Merkez bulunamadı!"
+    },
+    {
+      "key": "feedback.static.9",
+      "en": "⚠️ No military buildings constructed!",
+      "tr": "⚠️ Askerî bina yok!"
+    },
+    {
+      "key": "feedback.static.10",
+      "en": "✅ No idle workers!",
+      "tr": "✅ Boşta işçi yok!"
+    },
+    {
+      "key": "feedback.static.11",
+      "en": "🗺️ Reset Camera to Map Center (F4)",
+      "tr": "🗺️ Kamera harita merkezine döndü (F4)"
+    },
+    {
+      "key": "feedback.static.12",
+      "en": "🤖 Toggled AI Commander Panel (F5)",
+      "tr": "🤖 AI Komutan paneli değiştirildi (F5)"
+    },
+    {
+      "key": "feedback.static.13",
+      "en": "Technology researched",
+      "tr": "Teknoloji araştırıldı"
+    },
+    {
+      "key": "feedback.static.14",
+      "en": "Building finished",
+      "tr": "Bina tamamlandı"
+    },
+    {
+      "key": "feedback.static.15",
+      "en": "Storm over the Contested Center",
+      "tr": "Merkez bölgesinde fırtına"
+    },
+    {
+      "key": "feedback.static.16",
+      "en": "❌ No discovered resource nodes nearby. Scout the fog first!",
+      "tr": "❌ Yakında keşfedilmiş kaynak yok. Önce keşif yap!"
+    },
+    {
+      "key": "feedback.static.17",
+      "en": "🏛️ Moving to harvest Number Obelisk...",
+      "tr": "🏛️ Dikilitaş'tan Esans toplamaya gidiyor…"
+    },
+    {
+      "key": "feedback.static.18",
+      "en": "❌ No Number Obelisk found in area!",
+      "tr": "❌ Bölgede Dikilitaş bulunamadı!"
+    },
+    {
+      "key": "feedback.static.19",
+      "en": "ℹ️ Backpack is empty.",
+      "tr": "ℹ️ Taşıdığı yük yok."
+    },
+    {
+      "key": "feedback.static.20",
+      "en": "🛡️ No hostiles found in the area.",
+      "tr": "🛡️ Bölgede düşman bulunamadı.",
+      "aliases": [
+        null,
+        "🛡️ No hostiles found in area."
+      ]
+    },
+    {
+      "key": "feedback.static.22",
+      "en": "🛡️ Unit holding defensive ground.",
+      "tr": "🛡️ Birim konumunu koruyor."
+    },
+    {
+      "key": "feedback.static.23",
+      "en": "⚔️ Unit free to pursue.",
+      "tr": "⚔️ Birim takip edebilir."
+    },
+    {
+      "key": "feedback.static.24",
+      "en": "⏹️ Unit halted. Awaiting orders.",
+      "tr": "⏹️ Birim durdu. Komut bekliyor."
+    },
+    {
+      "key": "feedback.static.25",
+      "en": "🛡️ Military formation holding defensive ground.",
+      "tr": "🛡️ Askerî grup konumunu koruyor."
+    },
+    {
+      "key": "feedback.static.26",
+      "en": "⏹️ Entire selected group halted.",
+      "tr": "⏹️ Seçili grup durdu."
+    },
+    {
+      "key": "feedback.static.27",
+      "en": "Weather telemetry offline",
+      "tr": "Hava bilgisi kullanılamıyor"
+    },
+    {
+      "key": "feedback.static.28",
+      "en": "Forecast unavailable",
+      "tr": "Hava tahmini kullanılamıyor"
+    },
+    {
+      "key": "feedback.static.29",
+      "en": "Clear",
+      "tr": "Açık hava"
+    },
+    {
+      "key": "feedback.static.30",
+      "en": "Rain",
+      "tr": "Yağmur"
+    },
+    {
+      "key": "feedback.static.31",
+      "en": "Storm",
+      "tr": "Fırtına"
+    },
+    {
+      "key": "feedback.static.32",
+      "en": "Heatwave",
+      "tr": "Sıcak dalgası"
+    },
+    {
+      "key": "ai.confidence",
+      "en": "Model estimate {0:F2}",
+      "tr": "Model tahmini {0:F2}",
+      "keyed": true
+    },
+    {
+      "key": "ai.applicability",
+      "en": "Applicability {0}/{1}",
+      "tr": "Uygulanabilirlik {0}/{1}",
+      "keyed": true
+    },
+    {
+      "key": "ai.snapshot",
+      "en": "Snapshot v{0} | Actions: {1}",
+      "tr": "Anlık durum v{0} | Eylemler: {1}",
+      "keyed": true
+    },
+    {
+      "key": "ai.cost.train",
+      "en": "Authoritative Cost: {0}F {1}W {2}G | Pop: {3} | Building: {4}",
+      "tr": "Oyun maliyeti: {0}F {1}W {2}G | Nüfus: {3} | Bina: {4}",
+      "keyed": true
+    },
+    {
+      "key": "ai.cost.build",
+      "en": "Authoritative Cost: {0} | Req Age: {1}",
+      "tr": "Oyun maliyeti: {0} | Gerekli Çağ: {1}",
+      "keyed": true
+    },
+    {
+      "key": "ai.cost.move",
+      "en": "Tactical Action: Move {0} units to {1} | Cost: 0",
+      "tr": "Taktik: {0} birimi {1} konumuna taşı | Maliyet: 0",
+      "keyed": true
+    },
+    {
+      "key": "ai.cost.research",
+      "en": "Authoritative Cost: {0} | Age: {1} | Tech: {2}",
+      "tr": "Oyun maliyeti: {0} | Çağ: {1} | Teknoloji: {2}",
+      "keyed": true
+    },
+    {
+      "key": "ai.cost.tech.unknown",
+      "en": "Authoritative Cost: Unknown | Tech: {0}",
+      "tr": "Oyun maliyeti: bilinmiyor | Teknoloji: {0}",
+      "keyed": true
+    },
+    {
+      "key": "ai.cost.op.unknown",
+      "en": "Cost: Unknown operation '{0}'",
+      "tr": "Maliyet: bilinmeyen işlem '{0}'",
+      "keyed": true
+    },
+    {
+      "key": "ai.cost.cast",
+      "en": "Current estimate: {0} Essence | Caster: {1} | {2} • host rechecks",
+      "tr": "Anlık tahmin: {0} Esans | Usta: {1} | {2} • sunucu yeniden kontrol eder",
+      "keyed": true
+    },
+    {
+      "key": "ai.service.ready",
+      "en": "AI: ready · {0}",
+      "tr": "AI: hazır · {0}",
+      "keyed": true
+    },
+    {
+      "key": "ai.service.notready",
+      "en": "AI: not ready ({0})",
+      "tr": "AI: hazır değil ({0})",
+      "keyed": true
+    },
+    {
+      "key": "ai.service.external",
+      "en": "AI: ready · {0} (external service)",
+      "tr": "AI: hazır · {0} (harici servis)",
+      "keyed": true
+    },
+    {
+      "key": "ai.service.off",
+      "en": "AI: off ({0})",
+      "tr": "AI: kapalı ({0})",
+      "keyed": true
+    },
+    {
+      "key": "ai.key.saved",
+      "en": "Saved key: {0}",
+      "tr": "Kayıtlı anahtar: {0}",
+      "keyed": true
+    },
+    {
+      "key": "ai.static.0",
+      "en": "Applicability: not checked",
+      "tr": "Uygulanabilirlik: kontrol edilmedi"
+    },
+    {
+      "key": "ai.static.1",
+      "en": "Cost: unknown (invalid action)",
+      "tr": "Maliyet: bilinmiyor (geçersiz eylem)"
+    },
+    {
+      "key": "ai.static.2",
+      "en": "Cost: Unknown unit definition",
+      "tr": "Maliyet: birim tanımı bilinmiyor"
+    },
+    {
+      "key": "ai.static.3",
+      "en": "Cost: Unknown building definition",
+      "tr": "Maliyet: bina tanımı bilinmiyor"
+    },
+    {
+      "key": "ai.static.4",
+      "en": "Current cost: unknown • target unavailable • host rechecks",
+      "tr": "Anlık maliyet: bilinmiyor • hedef kullanılamıyor • sunucu yeniden kontrol eder"
+    },
+    {
+      "key": "ai.static.5",
+      "en": "Current cost: unknown • no available Adept • host rechecks",
+      "tr": "Anlık maliyet: bilinmiyor • kullanılabilir usta yok • sunucu yeniden kontrol eder"
+    },
+    {
+      "key": "ai.static.6",
+      "en": "(Cost: Free or Non-authoritative)",
+      "tr": "(Maliyet: ücretsiz veya oyun tarafından hesaplanmadı)"
+    },
+    {
+      "key": "ai.static.8",
+      "en": "caster already used earlier in plan",
+      "tr": "usta planda daha önce kullanıldı"
+    },
+    {
+      "key": "ai.static.9",
+      "en": "AI: off (client — AI runs on host)",
+      "tr": "AI: kapalı (istemci — AI host'ta çalışır)"
+    },
+    {
+      "key": "ai.static.10",
+      "en": "AI: starting…",
+      "tr": "AI: başlatılıyor…"
+    },
+    {
+      "key": "ai.static.11",
+      "en": "AI: ready",
+      "tr": "AI: hazır"
+    },
+    {
+      "key": "ai.static.12",
+      "en": "AI: ready (external service)",
+      "tr": "AI: hazır (harici servis)"
+    },
+    {
+      "key": "ai.static.13",
+      "en": "AI: crashed, restarting…",
+      "tr": "AI: çöktü, yeniden başlatılıyor…"
+    },
+    {
+      "key": "ai.static.15",
+      "en": "No API key",
+      "tr": "API anahtarı yok"
+    },
+    {
+      "key": "ai.static.16",
+      "en": "Agent could not load",
+      "tr": "ajan yüklenemedi"
+    },
+    {
+      "key": "ai.static.17",
+      "en": "Invalid API key",
+      "tr": "API anahtarı geçersiz"
+    },
+    {
+      "key": "ai.static.18",
+      "en": "Model not found (check its name)",
+      "tr": "Model bulunamadı (adını kontrol et)"
+    },
+    {
+      "key": "ai.static.19",
+      "en": "Provider rate limit/quota reached",
+      "tr": "Sağlayıcı limiti/kotası doldu"
+    },
+    {
+      "key": "ai.static.20",
+      "en": "Provider unreachable (internet?)",
+      "tr": "Sağlayıcıya ulaşılamadı (internet?)"
+    },
+    {
+      "key": "ai.static.21",
+      "en": "AI agent could not load",
+      "tr": "AI ajanı yüklenemedi"
+    },
+    {
+      "key": "ai.static.22",
+      "en": "Provider error",
+      "tr": "Sağlayıcı hatası"
+    },
+    {
+      "key": "ai.chat.you",
+      "en": "<b>You:</b> {0}",
+      "tr": "<b>Sen:</b> {0}",
+      "keyed": true
+    },
+    {
+      "key": "ai.thinking.time",
+      "en": "Thinking… {0:0}s",
+      "tr": "Düşünüyor… {0:0} sn",
+      "keyed": true
+    },
+    {
+      "key": "ai.assumptions",
+      "en": "Assumption: {0} · ",
+      "tr": "Varsayım: {0} · ",
+      "keyed": true
+    },
+    {
+      "key": "ai.latency",
+      "en": "{0} · {1:0.0}s",
+      "tr": "{0} · {1:0.0} sn",
+      "keyed": true
+    },
+    {
+      "key": "ai.chat.error",
+      "en": "<b>Error:</b> {0}",
+      "tr": "<b>Hata:</b> {0}",
+      "keyed": true
+    },
+    {
+      "key": "ai.rejected",
+      "en": "Plan rejected: {0}",
+      "tr": "Plan reddedildi: {0}",
+      "keyed": true
+    },
+    {
+      "key": "ai.result.rejected",
+      "en": "<b>Result:</b> plan rejected: {0}",
+      "tr": "<b>Sonuç:</b> plan reddedildi: {0}",
+      "keyed": true
+    },
+    {
+      "key": "ai.result.row.rejected",
+      "en": "\n<color=#FF7A6E>[X]</color> {0}: rejected: {1}",
+      "tr": "\n<color=#FF7A6E>[X]</color> {0}: reddedildi: {1}",
+      "keyed": true
+    },
+    {
+      "key": "ai.result.row.skipped",
+      "en": "\n<color=#B8AE99>[-]</color> {0}: skipped (entire plan rejected)",
+      "tr": "\n<color=#B8AE99>[-]</color> {0}: uygulanmadı (plan bütünüyle reddedildi)",
+      "keyed": true
+    },
+    {
+      "key": "victory.surrender",
+      "en": "{0} surrendered!",
+      "tr": "{0} teslim oldu!",
+      "keyed": true
+    },
+    {
+      "key": "victory.conquered",
+      "en": "{0} conquered the battlefield!",
+      "tr": "{0} savaş alanını fethetti!",
+      "keyed": true
+    },
+    {
+      "key": "victory.proof.enemy",
+      "en": "{0} completed the Obelisk's Proof!",
+      "tr": "{0} Dikilitaş'ın Kanıtını tamamladı!",
+      "keyed": true
+    },
+    {
+      "key": "victory.destroyed",
+      "en": "{0} destroyed your Town Center!",
+      "tr": "{0} Merkez'ini yıktı!",
+      "keyed": true
+    },
+    {
+      "key": "victory.stats",
+      "en": "Player: <b>{0}</b>\nTime: {1:00}:{2:00}\nWinner: {3}",
+      "tr": "Oyuncu: <b>{0}</b>\nSüre: {1:00}:{2:00}\nKazanan: {3}",
+      "keyed": true
+    },
+    {
+      "key": "victory.left",
+      "en": "Left: {0}",
+      "tr": "Ayrılan: {0}",
+      "keyed": true
+    },
+    {
+      "key": "victory.surrendered",
+      "en": "Surrendered: {0}",
+      "tr": "Teslim olan: {0}",
+      "keyed": true
+    },
+    {
+      "key": "victory.tc",
+      "en": "Destroyed Town Center: {0}",
+      "tr": "Yıkılan Merkez: {0}",
+      "keyed": true
+    },
+    {
+      "key": "feedback.extra.0",
+      "en": "Thinking…",
+      "tr": "Düşünüyor…"
+    },
+    {
+      "key": "feedback.extra.1",
+      "en": "Sent to host…",
+      "tr": "Hosta gönderildi…"
+    },
+    {
+      "key": "feedback.extra.2",
+      "en": "Evidence: ",
+      "tr": "Kanıt: "
+    },
+    {
+      "key": "feedback.extra.3",
+      "en": "no tools used · ",
+      "tr": "araç kullanılmadı · "
+    },
+    {
+      "key": "feedback.extra.4",
+      "en": "<b>Result:</b> plan sent to host…",
+      "tr": "<b>Sonuç:</b> plan hosta gönderildi…"
+    },
+    {
+      "key": "feedback.extra.5",
+      "en": "<b>Result:</b> no host connection; plan was not sent.",
+      "tr": "<b>Sonuç:</b> host bağlantısı yok; plan gönderilmedi."
+    },
+    {
+      "key": "feedback.extra.6",
+      "en": "<b>Result:</b> plan executed.",
+      "tr": "<b>Sonuç:</b> plan uygulandı."
+    },
+    {
+      "key": "feedback.extra.7",
+      "en": "<b>Result:</b>",
+      "tr": "<b>Sonuç:</b>"
+    },
+    {
+      "key": "feedback.extra.8",
+      "en": "queued",
+      "tr": "kuyruğa alındı"
+    },
+    {
+      "key": "feedback.extra.9",
+      "en": "started",
+      "tr": "başladı"
+    },
+    {
+      "key": "feedback.extra.10",
+      "en": "Change the plan like this: ",
+      "tr": "Planı şöyle değiştir: "
+    },
+    {
+      "key": "feedback.extra.11",
+      "en": "Plan approved",
+      "tr": "Plan onaylandı"
+    },
+    {
+      "key": "feedback.extra.12",
+      "en": "Plan rejected",
+      "tr": "Plan reddedildi"
+    },
+    {
+      "key": "feedback.extra.13",
+      "en": "DRAW",
+      "tr": "BERABERE"
+    },
+    {
+      "key": "feedback.extra.14",
+      "en": "VICTORY",
+      "tr": "ZAFER"
+    },
+    {
+      "key": "feedback.extra.15",
+      "en": "DEFEAT",
+      "tr": "YENİLGİ"
+    },
+    {
+      "key": "feedback.extra.16",
+      "en": "Both Town Centers fell at the same time!",
+      "tr": "İki Şehir Merkezi aynı anda yıkıldı!"
+    },
+    {
+      "key": "feedback.extra.17",
+      "en": "You completed the Obelisk's Proof!",
+      "tr": "Obelisk'in İspatını tamamladın!"
+    },
+    {
+      "key": "feedback.extra.18",
+      "en": "Opponent left the match.",
+      "tr": "Rakip maçtan ayrıldı."
+    },
+    {
+      "key": "feedback.extra.19",
+      "en": "You surrendered.",
+      "tr": "Teslim oldun."
+    },
+    {
+      "key": "feedback.extra.20",
+      "en": "None",
+      "tr": "Yok"
+    },
+    {
+      "key": "feedback.extra.21",
+      "en": "Both",
+      "tr": "İkisi"
+    },
+    {
+      "key": "feedback.extra.22",
+      "en": "Victory path: Proof",
+      "tr": "Zafer yolu: İspat"
+    },
+    {
+      "key": "feedback.extra.23",
+      "en": "Rematch",
+      "tr": "Rövanş"
+    },
+    {
+      "key": "feedback.extra.24",
+      "en": "<b>Why:</b>",
+      "tr": "<b>Neden:</b>"
+    },
+    {
+      "key": "feedback.extra.25",
+      "en": "Question: more details needed",
+      "tr": "Soru: ayrıntı gerekli"
+    },
+    {
+      "key": "feedback.extra.26",
+      "en": "Rejected",
+      "tr": "Reddedildi"
+    },
+    {
+      "key": "feedback.extra.27",
+      "en": "Answer",
+      "tr": "Cevap"
+    },
+    {
+      "key": "feedback.extra.28",
+      "en": "Approved",
+      "tr": "Onaylandı"
+    },
+    {
+      "key": "network.countdown",
+      "en": "Starting in: {0}…",
+      "tr": "Oyun başlıyor: {0}…",
+      "keyed": true
+    },
+    {
+      "key": "network.connecting",
+      "en": "Connecting to Photon, creating '{0}'…",
+      "tr": "Photon'a bağlanılıyor, '{0}' odası açılıyor…",
+      "keyed": true
+    },
+    {
+      "key": "network.searching",
+      "en": "Searching for '{0}'… (waiting for host)",
+      "tr": "'{0}' odası aranıyor… (host bekleniyor)",
+      "keyed": true
+    },
+    {
+      "key": "network.joining",
+      "en": "Room '{0}' found! Joining…",
+      "tr": "'{0}' odası bulundu! Katılınıyor…",
+      "keyed": true
+    },
+    {
+      "key": "network.notfound",
+      "en": "Room '{0}' not found. Check the code; the host must create it first.",
+      "tr": "'{0}' odası bulunamadı. Kodu kontrol et; host önce odayı açmalı.",
+      "keyed": true
+    },
+    {
+      "key": "network.taken",
+      "en": "Room code '{0}' is taken. Try another code.",
+      "tr": "'{0}' oda kodu kullanılıyor. Başka kod dene.",
+      "keyed": true
+    },
+    {
+      "key": "network.failed",
+      "en": "Connection failed: {0}",
+      "tr": "Bağlantı kurulamadı: {0}",
+      "keyed": true
+    },
+    {
+      "key": "network.full",
+      "en": "Room '{0}' is full • opponent connected.",
+      "tr": "'{0}' odası dolu • rakip bağlandı.",
+      "keyed": true
+    },
+    {
+      "key": "network.open",
+      "en": "Room '{0}' created • share this code with your friend.",
+      "tr": "'{0}' odası açıldı • kodu arkadaşına ilet.",
+      "keyed": true
+    },
+    {
+      "key": "network.joined",
+      "en": "Connected to room '{0}'.",
+      "tr": "'{0}' odasına bağlandın.",
+      "keyed": true
+    },
+    {
+      "key": "network.ping",
+      "en": "Photon server latency: {0:F0} ms",
+      "tr": "Photon sunucu gecikmesi: {0:F0} ms",
+      "keyed": true
+    },
+    {
+      "key": "bot.summary",
+      "en": "Bot strategy: {0}; {1} attacks",
+      "tr": "Bot stratejisi: {0}; {1} saldırı",
+      "keyed": true
+    },
+    {
+      "key": "bot.llm.summary",
+      "en": "LLM: {0} directives, {1} fallbacks",
+      "tr": "LLM: {0} yönerge, {1} kural tabanına dönüş",
+      "keyed": true
+    },
+    {
+      "key": "feedback.service.0",
+      "en": "AI: off",
+      "tr": "AI: kapalı"
+    },
+    {
+      "key": "feedback.service.14",
+      "en": "Room code copied.",
+      "tr": "📋 Oda kodu panoya kopyalandı."
+    },
+    {
+      "key": "feedback.service.16",
+      "en": "Room code must be 3–24 characters (letters, digits, - or _).",
+      "tr": "⚠ Oda kodu 3–24 karakter olmalı (harf, rakam, - veya _)."
+    },
+    {
+      "key": "feedback.service.17",
+      "en": "Photon latency could not be measured (ICMP may be blocked)",
+      "tr": "📶 Photon sunucu gecikmesi ölçülemedi (ICMP engelli olabilir)"
+    },
+    {
+      "key": "feedback.service.18",
+      "en": "Bot: LLM strategist unavailable • using rule-based strategy",
+      "tr": "Bot: LLM stratejist ulaşılamadı — kural tabanlı"
+    },
+    {
+      "key": "feedback.service.19",
+      "en": "Plan (Unity rejected)",
+      "tr": "Plan (Unity reddetti)"
+    },
+    {
+      "key": "feedback.service.20",
+      "en": "AI service unreachable",
+      "tr": "AI servisine ulaşılamadı"
+    },
+    {
+      "key": "feedback.service.21",
+      "en": "AI service not found (AiService folder missing)",
+      "tr": "AI servisi bulunamadı (AiService klasörü yok)"
+    },
+    {
+      "key": "ai.outcome.train",
+      "en": "{0} {1} trained",
+      "tr": "{0} {1} eğitildi",
+      "keyed": true
+    },
+    {
+      "key": "ai.outcome.build",
+      "en": "{0} completed",
+      "tr": "{0} tamamlandı",
+      "keyed": true
+    },
+    {
+      "key": "ai.chat.result",
+      "en": "<b>Result:</b> {0}",
+      "tr": "<b>Sonuç:</b> {0}",
+      "keyed": true
+    },
+    {
+      "key": "ai.badge.off",
+      "en": "AI off ({0})",
+      "tr": "AI kapalı ({0})",
+      "keyed": true
+    },
+    {
+      "key": "ai.badge.ready.time",
+      "en": "AI: ready · {0} · {1:0.0}s",
+      "tr": "AI: hazır · {0} · {1:0.0} sn",
+      "keyed": true
+    },
+    {
+      "key": "ai.badge.host",
+      "en": "AI: via host",
+      "tr": "AI: host üzerinden"
+    },
+    {
+      "key": "ai.badge.closed",
+      "en": "AI off",
+      "tr": "AI kapalı"
+    },
+    {
+      "key": "ai.badge.checking",
+      "en": "AI: checking…",
+      "tr": "AI: kontrol ediliyor…"
+    },
+    {
+      "key": "ui.board.tab",
+      "en": "Scoreboard [TAB]",
+      "tr": "Tablo [TAB]"
+    },
+    {
+      "key": "ui.ai.tab",
+      "en": "AI Commander [F5]",
+      "tr": "AI Komutan [F5]"
     }
   ]
 }

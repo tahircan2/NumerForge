@@ -267,9 +267,9 @@ public class SoloBotController : MonoBehaviour
         get
         {
             int skip = Mathf.Max(0, PostureHistory.Count - 6);
-            var chain = string.Join(" → ", PostureHistory.GetRange(skip, PostureHistory.Count - skip).ConvertAll(n => GameData.GetBotPosture(n)?.label ?? n));
-            string line = $"Bot stratejisi: {(skip > 0 ? "… → " : "")}{(chain.Length > 0 ? chain : "-")}; {AttackCount} saldırı";
-            return difficulty != null && difficulty.llmStrategist ? $"{line}\nLLM: {LlmDirectives} yönerge, {LlmFallbacks} düşüş" : line;
+            var chain = string.Join(" → ", PostureHistory.GetRange(skip, PostureHistory.Count - skip).ConvertAll(n => UiText.Translate(GameData.GetBotPosture(n)?.label ?? n)));
+            string line = UiText.Format("bot.summary",(skip>0?"… → ":"")+(chain.Length>0?chain:"-"),AttackCount);
+            return difficulty != null && difficulty.llmStrategist ? line+"\n"+UiText.Format("bot.llm.summary",LlmDirectives,LlmFallbacks) : line;
         }
     }
 

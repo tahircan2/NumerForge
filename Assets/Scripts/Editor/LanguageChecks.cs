@@ -47,6 +47,9 @@ public static class LanguageChecks
             Check(UiText.Reason("requires Age 3")=="Requires Age 3","English gate");
             Check(UiText.Reason("needs 17 essence")=="Needs 17 Essence","English live cost");
             Check(UiText.Reason("needs essence")=="needs essence" && UiText.Reason("must target a unit")=="must target a unit","Malformed prose remains safe");
+            Check(UiText.Format("network.open","K7M2Q")=="Room 'K7M2Q' created • share this code with your friend.","Room code preserved in authored network wrapper");
+            Check(UiText.Format("ai.chat.you","Ayarlar <tag>")=="<b>You:</b> Ayarlar <tag>","Translation never changes raw placeholder prose");
+            Check(UiText.Format("victory.stats","Player2",3,7,"Player1").Contains("03:07"),"Victory duration preserves minutes and seconds");
             GameSettings.Language=0;
             Check(UiText.Entries.Count>100,"Menu catalog loaded");
             foreach(var entry in UiText.Entries)

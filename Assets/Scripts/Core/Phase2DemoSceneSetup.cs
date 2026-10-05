@@ -468,12 +468,23 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         TMP_Text confText = Label(ai, "AI_ModelEstimate", new Vector2(0.62f, 0.51f), new Vector2(0.94f, 0.565f), 12f, UiTheme.Muted,
             "", TextAlignmentOptions.MidlineRight);
 
-        RectTransform actionsRT = UiTheme.Rect(ai, "AI_ActionsContainer", new Vector2(0.06f, 0.22f), new Vector2(0.94f, 0.50f));
+        RectTransform actionsViewport = (RectTransform)UiTheme.Panel(ai, "AI_ActionsViewport", new Vector2(0.06f, 0.22f), new Vector2(0.94f, 0.50f), UiTheme.WoodDark, raycast: true).transform;
+        actionsViewport.gameObject.AddComponent<RectMask2D>();
+        RectTransform actionsRT = UiTheme.Rect(actionsViewport.gameObject, "AI_ActionsContainer", new Vector2(0f, 1f), new Vector2(1f, 1f));
+        actionsRT.pivot = new Vector2(0.5f, 1f);
+        actionsRT.sizeDelta = Vector2.zero;
         VerticalLayoutGroup layout = actionsRT.gameObject.AddComponent<VerticalLayoutGroup>();
         layout.spacing = 6f;
         layout.childControlHeight = true;
         layout.childForceExpandHeight = false;
         layout.childForceExpandWidth = true;
+        actionsRT.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        var actionsScroll = actionsViewport.gameObject.AddComponent<ScrollRect>();
+        actionsScroll.viewport = actionsViewport;
+        actionsScroll.content = actionsRT;
+        actionsScroll.horizontal = false;
+        actionsScroll.movementType = ScrollRect.MovementType.Clamped;
+        actionsScroll.scrollSensitivity = 20f;
 
         TMP_Text evidenceText = Label(ai, "AI_Evidence", new Vector2(0.06f, 0.145f), new Vector2(0.94f, 0.215f), 12f, UiTheme.Muted, "");
 

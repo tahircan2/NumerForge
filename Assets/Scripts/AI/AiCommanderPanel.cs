@@ -229,8 +229,8 @@ public class AiCommanderPanel : MonoBehaviour
         _lastQuery = query;
         string questionId = Guid.NewGuid().ToString("N");
         if (retryButton != null) retryButton.gameObject.SetActive(false);
-        AddChat($"<b>Sen:</b> {Plain(query)}", UiTheme.GoldText);
-        SetText(summaryText, "Düşünüyor…");
+        AddChat(UiText.Format("ai.chat.you",Plain(query)), UiTheme.GoldText);
+        SetText(summaryText, UiText.Translate("Düşünüyor…"));
 
         if (panelRoot != null)
             panelRoot.SetActive(true);
@@ -242,7 +242,7 @@ public class AiCommanderPanel : MonoBehaviour
         AiRequestRouter.Ask(query, _conversationId, r => reply = r, () => accepted = true);
         while (reply == null)
         {
-            SetState(accepted ? $"Düşünüyor… {Time.realtimeSinceStartup - sentAt:0} sn" : "Hosta gönderildi…");
+            SetState(accepted ? UiText.Format("ai.thinking.time",Time.realtimeSinceStartup-sentAt) : UiText.Translate("Hosta gönderildi…"));
             yield return null;
         }
 
@@ -301,16 +301,16 @@ public class AiCommanderPanel : MonoBehaviour
     // Tools the reply relies on, the facts it cites, model and latency (plan §5 evidence line).
     private static string EvidenceLine(AgentGatewayResponse r)
     {
-        var sb = new System.Text.StringBuilder("Kanıt: ");
+        var sb = new System.Text.StringBuilder(UiText.Translate("Kanıt: "));
         if (r.evidence != null && r.evidence.Count > 0)
             foreach (var e in r.evidence) sb.Append($"{e.tool}: {Plain(e.fact)} · ");
         else if (r.tools_called != null && r.tools_called.Count > 0)
             sb.Append(string.Join(", ", r.tools_called)).Append(" · ");
         else
-            sb.Append("araç kullanılmadı · ");
+            sb.Append(UiText.Translate("araç kullanılmadı · "));
         if (r.assumptions != null && r.assumptions.Count > 0)
-            sb.Append($"Varsayım: {Plain(string.Join("; ", r.assumptions))} · ");
-        sb.Append($"{r.model} · {r.latency_ms / 1000f:0.0} sn");
+            sb.Append(UiText.Format("ai.assumptions",Plain(string.Join("; ",r.assumptions))));
+        sb.Append(UiText.Format("ai.latency",r.model,r.latency_ms/1000f));
         return sb.ToString();
     }
 
@@ -318,7 +318,7 @@ public class AiCommanderPanel : MonoBehaviour
     private static string Plain(string text) =>
         string.IsNullOrEmpty(text) ? "" : text.Replace("<", "‹").Replace(">", "›");
 
-    private void SetState(string state) => SetText(queryStatusText, state);
+    private void SetState(string state) => SetText(queryStatusText, UiText.Translate(state));
 
     private void AddChat(string richText, Color color)
     {
@@ -385,7 +385,7 @@ public class AiCommanderPanel : MonoBehaviour
     private void ShowError(string reason)
     {
         Debug.LogWarning($"[AiCommanderPanel] AI query failed: {reason}");
-        AddChat($"<b>Hata:</b> {Plain(reason)}", new Color(1f, 0.55f, 0.5f));
+        AddChat(UiText.Format("ai.chat.error",Plain(reason)), new Color(1f, 0.55f, 0.5f));
         ShowMessage(reason, "", retry: !string.IsNullOrEmpty(_lastQuery));
         SetState("Hata");
     }
@@ -410,11 +410,27 @@ public class AiCommanderPanel : MonoBehaviour
         costRows.Clear();
         if (actionsContainer == null) return;
         foreach (Transform child in actionsContainer)
+        {
+            child.gameObject.SetActive(false);
             Destroy(child.gameObject);
+        }
     }
 
     private void Update()
     {
+        if (IsOpen && _shownPlan != null && shownLanguage != GameSettings.Language)
+        {
+            var scroll=actionsContainer!=null?actionsContainer.GetComponentInParent<ScrollRect>():null;
+            float position=scroll!=null?scroll.verticalNormalizedPosition:1f;
+            PopulateUI(_shownPlan,shownVerdict);
+            if(scroll!=null)
+            {
+                Canvas.ForceUpdateCanvases(); // New labels need their laid-out width before calculating wrapped height.
+                RefreshCostRows();
+                Canvas.ForceUpdateCanvases();
+                scroll.verticalNormalizedPosition=position;
+            }
+        }
         if (!IsOpen || costRows.Count == 0 || Time.unscaledTime < nextCostRefresh) return;
         nextCostRefresh = Time.unscaledTime + 0.25f;
         RefreshCostRows();
@@ -495,18 +511,20 @@ public class AiCommanderPanel : MonoBehaviour
     private void PopulateUI(ActionPlanData plan, AgentGatewayResponse verdict = null)
     {
         if (plan == null) return;
+        shownLanguage=GameSettings.Language;
+        shownVerdict=verdict;
 
         SetText(summaryText, plan.summary);
 
         // Section 64.3 / D-AI-6: the model's confidence is a small label; applicability (host validator) is the measure.
-        SetText(confidenceText, $"Model tahmini {plan.confidence:F2}");
+        SetText(confidenceText, UiText.Format("ai.confidence",plan.confidence));
         var checks = verdict != null && (verdict.validation_status == "valid" || verdict.validation_status == "invalid")
             ? verdict.validation_results : null;
         int total = plan.actions?.Count ?? 0;
         int ok = checks == null ? 0 : checks.FindAll(c => c.valid).Count;
-        SetText(threatText, checks == null ? "Uygulanabilirlik: kontrol edilmedi" : $"Uygulanabilirlik {ok}/{total}");
+        SetText(threatText, checks == null ? UiText.Translate("Uygulanabilirlik: kontrol edilmedi") : UiText.Format("ai.applicability",ok,total));
 
-        SetText(evidenceText, $"Snapshot v{plan.snapshotVersion} | Actions: {total}");
+        SetText(evidenceText, UiText.Format("ai.snapshot",plan.snapshotVersion,total));
 
         // Populate action items
         ClearActions();
@@ -543,7 +561,12 @@ public class AiCommanderPanel : MonoBehaviour
                         suffix += $"\n<color=#FF9A8E>{Plain(check.code)}: {Plain(check.message)}</color>";
 
                     var tmpLabel = item.GetComponentInChildren<TMP_Text>();
-                    if (tmpLabel != null) costRows.Add((tmpLabel, action, prefix, suffix));
+                    if (tmpLabel != null)
+                    {
+                        tmpLabel.textWrappingMode = TextWrappingModes.Normal;
+                        tmpLabel.overflowMode = TextOverflowModes.Overflow;
+                        costRows.Add((tmpLabel, action, prefix, suffix));
+                    }
                     var fade = item.AddComponent<PanelTween>();
                     fade.Play(row++ * 0.06f);
                 }
@@ -551,6 +574,9 @@ public class AiCommanderPanel : MonoBehaviour
         }
         RefreshCostRows();
     }
+
+    private int shownLanguage=-1;
+    private AgentGatewayResponse shownVerdict;
 
     private static void SetText(TMP_Text tmp, string text)
     {
@@ -566,7 +592,7 @@ public class AiCommanderPanel : MonoBehaviour
     private string CalculateActionCostDisplay(ActionData action, HashSet<(Unit, string)> plannedCasts)
     {
         if (action == null || string.IsNullOrEmpty(action.actionType))
-            return "Cost: unknown (invalid action)";
+            return UiText.Translate("Cost: unknown (invalid action)");
 
         switch (action.actionType)
         {
@@ -575,49 +601,49 @@ public class AiCommanderPanel : MonoBehaviour
                 {
                     var uDef = GameData.GetUnit(ut);
                     int cnt = Math.Max(1, action.count);
-                    return $"Authoritative Cost: {uDef.cost.food * cnt}F {uDef.cost.wood * cnt}W {uDef.cost.gold * cnt}G | Pop: {uDef.populationCost * cnt} | Building: {uDef.trainedAt}";
+                    return UiText.Format("ai.cost.train",uDef.cost.food*cnt,uDef.cost.wood*cnt,uDef.cost.gold*cnt,uDef.populationCost*cnt,uDef.trainedAt);
                 }
-                return "Cost: Unknown unit definition";
+                return UiText.Translate("Cost: Unknown unit definition");
 
             case "BUILD":
                 if (Enum.TryParse(action.buildingType, out BuildingType bt))
                 {
                     var bDef = GameData.GetBuilding(bt);
-                    return $"Authoritative Cost: {GameData.FormatCost(bDef.cost)} | Req Age: {bDef.minAge}";
+                    return UiText.Format("ai.cost.build",GameData.FormatCost(bDef.cost),bDef.minAge);
                 }
-                return "Cost: Unknown building definition";
+                return UiText.Translate("Cost: Unknown building definition");
 
             case "MOVE_GROUP":
                 int unitCount = action.unitIds != null ? action.unitIds.Count : 0;
-                return $"Tactical Action: Move {unitCount} units to {action.targetTile} | Cost: 0";
+                return UiText.Format("ai.cost.move",unitCount,action.targetTile);
 
             case "RESEARCH":
                 string tId = action.technologyId ?? "Tech";
                 var tDef = GameData.FindTechnology(tId);
                 if (tDef != null)
                 {
-                    return $"Authoritative Cost: {GameData.FormatCost(tDef.cost)} | Age: {tDef.age} | Tech: {tDef.name}";
+                    return UiText.Format("ai.cost.research",GameData.FormatCost(tDef.cost),tDef.age,UiText.Translate(tDef.name));
                 }
-                return $"Authoritative Cost: Unknown | Tech: {tId}";
+                return UiText.Format("ai.cost.tech.unknown",tId);
 
             case "CAST_OPERATION":
                 var opDef = GameData.GetOperation(action.operationType);
-                if (opDef == null) return $"Cost: Unknown operation '{action.operationType}'";
+                if (opDef == null) return UiText.Format("ai.cost.op.unknown",action.operationType);
                 Unit target = null;
                 foreach (var unit in FogOfWarManager.RegisteredUnits)
                     if (unit != null && unit.unitId == action.targetUnitId && !unit.IsDead
                         && (unit.teamId == _currentPlayerId || VisibilityService.IsEnemyVisible(_currentPlayerId, unit.transform.position)))
                     { target = unit; break; }
-                if (target == null) return "Current cost: unknown • target unavailable • host rechecks";
+                if (target == null) return UiText.Translate("Current cost: unknown • target unavailable • host rechecks");
                 var caster = OperationService.NearestAdept(_currentPlayerId, target.transform.position, opDef.name, plannedCasts);
-                if (caster == null) return "Current cost: unknown • no available Adept • host rechecks";
+                if (caster == null) return UiText.Translate("Current cost: unknown • no available Adept • host rechecks");
                 string block = OperationService.TargetBlock(caster, opDef, target, action.operationValue) ?? OperationService.CasterBlock(caster, opDef);
                 if (plannedCasts?.Contains((caster, opDef.name)) ?? false) block = "caster already used earlier in plan";
                 if (block == null && opDef.cooldown > 0) plannedCasts?.Add((caster, opDef.name));
-                return $"Current estimate: {OperationService.EffectiveCost(caster, opDef)} Essence | Caster: {caster.unitId} | {block ?? "ready"} • host rechecks";
+                return UiText.Format("ai.cost.cast",OperationService.EffectiveCost(caster,opDef),caster.unitId,UiText.Reason(block??"ready"));
 
             default:
-                return "(Cost: Free or Non-authoritative)";
+                return UiText.Translate("(Cost: Free or Non-authoritative)");
         }
     }
 
@@ -647,15 +673,15 @@ public class AiCommanderPanel : MonoBehaviour
             if (sent)
             {
                 _sentPlan = planToExecute;
-                AddChat("<b>Sonuç:</b> plan hosta gönderildi…", UiTheme.Muted);
+                AddChat(UiText.Translate("<b>Sonuç:</b> plan hosta gönderildi…"), UiTheme.Muted);
                 OnPlanApproved?.Invoke(planToExecute);
             }
-            else AddChat("<b>Sonuç:</b> host bağlantısı yok; plan gönderilmedi.", new Color(1f, 0.55f, 0.5f));
+            else AddChat(UiText.Translate("<b>Sonuç:</b> host bağlantısı yok; plan gönderilmedi."), new Color(1f, 0.55f, 0.5f));
             return;
         }
 
         bool executed = AiRequestRouter.DecidePlan(_currentPlayerId, planToExecute.plan_id, true, out string failReason, out string report);
-        HudOverlay.Toast(executed ? "Plan approved" : $"Plan rejected: {failReason}");
+        HudOverlay.Toast(executed ? UiText.Translate("Plan approved") : UiText.Format("ai.rejected",Plain(failReason)));
         LogDecision(executed ? "APPROVE" : "REJECT_VALIDATION_FAILED", planToExecute, executed);
         ShowPlanResult(planToExecute, executed, string.IsNullOrEmpty(report) ? failReason : report);
         if (executed) OnPlanApproved?.Invoke(planToExecute);
@@ -676,11 +702,11 @@ public class AiCommanderPanel : MonoBehaviour
         string[] entries = ParseReport(message, plan.actions?.Count ?? 0);
         if (entries == null)
         {
-            AddChat(ok ? "<b>Sonuç:</b> plan uygulandı." : $"<b>Sonuç:</b> plan reddedildi: {Plain(message)}",
+            AddChat(ok ? UiText.Translate("<b>Sonuç:</b> plan uygulandı.") : UiText.Format("ai.result.rejected",Plain(message)),
                 ok ? UiTheme.Ivory : new Color(1f, 0.55f, 0.5f));
             return;
         }
-        var sb = new System.Text.StringBuilder("<b>Sonuç:</b>");
+        var sb = new System.Text.StringBuilder(UiText.Translate("<b>Sonuç:</b>"));
         for (int i = 0; i < entries.Length; i++)
         {
             ActionData a = plan.actions[i];
@@ -688,13 +714,13 @@ public class AiCommanderPanel : MonoBehaviour
             string what = Plain(string.IsNullOrEmpty(a.description) ? a.actionType : a.description);
             if (status == 'Q' || status == 'S')
             {
-                sb.Append($"\n<color=#7CD67C>[OK]</color> {what}: {(status == 'Q' ? "kuyruğa alındı" : "başladı")}");
+                sb.Append($"\n<color=#7CD67C>[OK]</color> {what}: {UiText.Translate(status == 'Q' ? "kuyruğa alındı" : "başladı")}");
                 WatchOutcome(a);
             }
             else if (status == 'X')
-                sb.Append($"\n<color=#FF7A6E>[X]</color> {what}: reddedildi: {Plain(entries[i].Length > 2 ? entries[i].Substring(2) : "?")}");
+                sb.Append(UiText.Format("ai.result.row.rejected",what,Plain(entries[i].Length>2?entries[i].Substring(2):"?")));
             else
-                sb.Append($"\n<color=#B8AE99>[-]</color> {what}: uygulanmadı (plan bütünüyle reddedildi)");
+                sb.Append(UiText.Format("ai.result.row.skipped",what));
         }
         AddChat(sb.ToString(), UiTheme.Ivory);
     }
@@ -736,7 +762,7 @@ public class AiCommanderPanel : MonoBehaviour
                 int fresh = 0;
                 foreach (var u in TeamUnits(team, ut)) if (!known.Contains(u)) fresh++;
                 return fresh >= need;
-            }, $"{need} {ut} eğitildi"));
+            }, UiText.Format("ai.outcome.train",need,UiText.Translate(ut.ToString()))));
         }
         else if (a.actionType == "BUILD" && Enum.TryParse(a.buildingType, out BuildingType bt))
         {
@@ -745,7 +771,7 @@ public class AiCommanderPanel : MonoBehaviour
             {
                 foreach (var b in TeamBuildings(team, bt)) if (!known.Contains(b)) return true;
                 return false;
-            }, $"{bt} tamamlandı"));
+            }, UiText.Format("ai.outcome.build",UiText.Translate(bt.ToString()))));
         }
     }
 
@@ -771,7 +797,7 @@ public class AiCommanderPanel : MonoBehaviour
         {
             yield return wait;
             if (!done()) continue;
-            AddChat($"<b>Sonuç:</b> {Plain(line)}", UiTheme.GoldText);
+            AddChat(UiText.Format("ai.chat.result",Plain(line)), UiTheme.GoldText);
             yield break;
         }
     }
@@ -853,7 +879,7 @@ public class AiCommanderPanel : MonoBehaviour
     public void OnAskWhyClicked()
     {
         if (_shownPlan == null) return;
-        var reasons = new System.Text.StringBuilder("<b>Neden:</b>");
+        var reasons = new System.Text.StringBuilder(UiText.Translate("<b>Neden:</b>"));
         foreach (var a in _shownPlan.actions)
             if (!string.IsNullOrEmpty(a.reason)) reasons.Append($"\n• {a.actionType}: {Plain(a.reason)}");
         if (_lastReply != null && _lastReply.validation_status == "invalid")
@@ -865,7 +891,7 @@ public class AiCommanderPanel : MonoBehaviour
     public void OnFixClicked()
     {
         if (queryInputField == null) return;
-        queryInputField.text = "Planı şöyle değiştir: ";
+        queryInputField.text = UiText.Translate("Planı şöyle değiştir: ");
         queryInputField.ActivateInputField();
         queryInputField.caretPosition = queryInputField.text.Length;
     }
