@@ -14,6 +14,7 @@ public static class TeamColors
     private static MaterialPropertyBlock block;
 
     public static Color Of(string teamId) => teamId == "Player2" ? Player2 : Player1;
+    public static string PlayerLabel(string teamId) => teamId == "Player1" ? "P1" : teamId == "Player2" ? "P2" : "-";
 
     /// <summary>Suffix of a model whose team colour is baked into the pack (KayKit blue/red variants).</summary>
     public static string Variant(string teamId) => teamId == "Player2" ? "Red" : "Blue";

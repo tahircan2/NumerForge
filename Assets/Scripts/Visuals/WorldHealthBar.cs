@@ -43,6 +43,7 @@ public class WorldHealthBar : MonoBehaviour
     private GameObject valueBadgeObj;
     private TMPro.TextMeshProUGUI valueText;
     private Image valueBadgeBg;
+    private TMPro.TMP_Text teamText;
 
     private float lastHealth;
     private int shownValue = int.MinValue, lastUnitValue = int.MinValue;
@@ -87,6 +88,11 @@ public class WorldHealthBar : MonoBehaviour
 
         healthCanvasGroup = healthContainer.AddComponent<CanvasGroup>();
         healthCanvasGroup.alpha = 0f;
+        teamText = UiTheme.Text(healthContainer, "TeamNumber", Vector2.zero, new Vector2(0,1),
+            new Vector2(-28,-4),new Vector2(-2,4),12f,UiTheme.Ivory,"",TMPro.TextAlignmentOptions.Center);
+        teamText.enableAutoSizing = false;
+        teamText.fontSize = 12f;
+        teamText.fontSharedMaterial = BadgeMaterial;
 
         // Background bar (Dark border)
         GameObject bgObj = new GameObject("Bar_BG");
@@ -125,13 +131,13 @@ public class WorldHealthBar : MonoBehaviour
         valueBadgeObj.transform.SetParent(canvasObj.transform, false);
         RectTransform badgeRT = valueBadgeObj.AddComponent<RectTransform>();
         badgeRT.anchoredPosition = new Vector2(0, 11);
-        badgeRT.sizeDelta = new Vector2(58, 16);
+        badgeRT.sizeDelta = new Vector2(82, 16);
 
         valueBadgeBg = UiTheme.Sliced(valueBadgeObj, "NF_Card", new Color(0.035f, 0.05f, 0.082f, 0.94f), false);
         UiTheme.Sliced(UiTheme.Rect(valueBadgeObj, "Frame", Vector2.zero, Vector2.one).gameObject, "NF_CardFrame", UiTheme.Gold, false);
 
         valueText = UiTheme.Text(valueBadgeObj, "ValueText", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, 12f,
-            new Color(1f, 0.88f, 0.25f), "[V: 2]", TMPro.TextAlignmentOptions.Center);
+            new Color(1f, 0.88f, 0.25f), ValueLabel(targetUnit != null ? targetUnit.teamId : targetBuilding.teamId, null), TMPro.TextAlignmentOptions.Center);
         valueText.fontStyle = TMPro.FontStyles.Bold;
         // World-space badge is below the screen-text floor and drawn over terrain: outline + underlay on one shared material.
         valueText.enableAutoSizing = false;
@@ -175,15 +181,10 @@ public class WorldHealthBar : MonoBehaviour
             // Fog-of-War Visibility Check for enemy units
             string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
             bool isFriendly = (targetUnit.teamId == localTeam);
-            if (!isFriendly && FogOfWarManager.Instance != null)
-            {
-                bool isVisible = FogOfWarManager.Instance.IsTileVisible(localTeam, targetUnit.transform.position);
-                if (canvasObj.activeSelf != isVisible)
-                {
-                    canvasObj.SetActive(isVisible);
-                }
-                if (!isVisible) return;
-            }
+            bool isVisible = !targetUnit.IsGarrisoned && (isFriendly || FogOfWarManager.Instance == null ||
+                FogOfWarManager.Instance.IsTileVisible(localTeam, targetUnit.transform.position));
+            if (canvasObj.activeSelf != isVisible) canvasObj.SetActive(isVisible);
+            if (!isVisible) return;
 
             // Update Value Badge (Military only)
             bool isMilitary = !(targetUnit is WorkerUnit);
@@ -211,18 +212,18 @@ public class WorldHealthBar : MonoBehaviour
                         shownValue = key;
                         if (isFriendly)
                         {
-                            valueText.text = $"[V: {targetUnit.unitValue}]";
+                            valueText.text = ValueLabel(targetUnit.teamId, targetUnit.unitValue);
                             valueText.color = new Color(1f, 0.88f, 0.25f); // Golden yellow
                         }
                         else if (revealed)
                         {
                             // Section 26: Value is hidden unless revealed by MEASURE or combat
-                            valueText.text = $"[V: {targetUnit.unitValue}]";
+                            valueText.text = ValueLabel(targetUnit.teamId, targetUnit.unitValue);
                             valueText.color = new Color(1f, 0.4f, 0.3f); // Threat orange-red
                         }
                         else
                         {
-                            valueText.text = "[V: ?]";
+                            valueText.text = ValueLabel(targetUnit.teamId, null);
                             valueText.color = new Color(0.9f, 0.75f, 0.35f); // Mystery question mark
                         }
                     }
@@ -265,6 +266,9 @@ public class WorldHealthBar : MonoBehaviour
         }
 
         // Detect damage taken
+        string owner = targetUnit != null ? targetUnit.teamId : targetBuilding.teamId;
+        string teamLabel = TeamColors.PlayerLabel(owner);
+        if (teamText.text != teamLabel) teamText.text = teamLabel;
         if (currentHealth != lastHealth)
         {
             if (currentHealth < lastHealth)
@@ -298,4 +302,6 @@ public class WorldHealthBar : MonoBehaviour
             healthCanvasGroup.alpha = Mathf.MoveTowards(healthCanvasGroup.alpha, targetAlpha, Time.deltaTime * 6f);
         }
     }
+
+    private static string ValueLabel(string team, int? value) => $"[{TeamColors.PlayerLabel(team)} V: {(value.HasValue ? value.Value.ToString() : "?")}]";
 }

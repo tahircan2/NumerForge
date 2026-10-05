@@ -195,34 +195,37 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
             if (b == null || b.IsDestroyed) continue;
-            if (b.teamId == localTeam || fog == null) PlotMarker(b.transform.position, b.teamId == localTeam ? ColFriendlyBld : ColEnemyBld, 3);
+            if (b.teamId == localTeam || fog == null) PlotMarker(b.transform.position, b.teamId == localTeam ? ColFriendlyBld : ColEnemyBld, 3, b.teamId != localTeam);
         }
         if (fog != null)
         {
-            foreach (var s in fog.LastSeenBuildings(localTeam).Values) PlotMarker(s.position, ColEnemyBld, 3);
+            foreach (var s in fog.LastSeenBuildings(localTeam).Values) PlotMarker(s.position, ColEnemyBld, 3, true);
         }
 
         // 4. Enemy units only on a Visible tile.
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
-            if (u == null || u.IsDead) continue;
+            if (u == null || u.IsDead || u.IsGarrisoned) continue;
             if (u.teamId != localTeam && fog != null && !fog.IsTileVisible(localTeam, u.transform.position)) continue;
 
             Color32 uCol = (u.teamId == localTeam) ? ColFriendlyUnit : ColEnemyUnit;
-            PlotMarker(u.transform.position, uCol, 1);
+            PlotMarker(u.transform.position, uCol, 2, u.teamId != localTeam);
         }
 
         mapTexture.SetPixels32(mapPixels);
         mapTexture.Apply(false);
     }
 
-    private void PlotMarker(Vector3 worldPos, Color32 color, int size)
+    private void PlotMarker(Vector3 worldPos, Color32 color, int size, bool enemy = false)
     {
         Vector2Int p = CoordinateUtility.ClampToBounds(CoordinateUtility.WorldToGrid(worldPos, texW, texH, cellSize), texW, texH);
         size *= markerScale;
         for (int x = Mathf.Max(0, p.x - size); x <= Mathf.Min(texW - 1, p.x + size); x++)
             for (int y = Mathf.Max(0, p.y - size); y <= Mathf.Min(texH - 1, p.y + size); y++)
-                mapPixels[y * texW + x] = color;
+            {
+                if (enemy && Mathf.Abs(x-p.x)+Mathf.Abs(y-p.y)>size) continue;
+                mapPixels[y * texW + x] = enemy && x == p.x && y == p.y ? new Color32(255,255,255,255) : color;
+            }
     }
 
     private static Vector3 GroundPoint(Camera cam, Plane ground, float vx, float vy)
