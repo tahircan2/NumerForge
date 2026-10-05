@@ -61,10 +61,10 @@ public static class MapNetworkHandshake
             return new MapReadyAckPayload(playerId, string.Empty, false, err);
         }
 
-        if (!string.Equals(hostConfig.gameDataVersion, MatchMapConfig.CURRENT_GAME_DATA_VERSION, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(hostConfig.gameDataVersion, GameData.ContentFingerprint, StringComparison.Ordinal))
         {
-            string err = $"VERSION_MISMATCH_GAMEDATA: Host provided '{hostConfig.gameDataVersion}', local client is '{MatchMapConfig.CURRENT_GAME_DATA_VERSION}'";
-            Debug.LogError($"<color=#FF0000>[MapNetworkHandshake]</color> {err}");
+            string err = "VERSION_MISMATCH_GAMEDATA: Gameplay data differs. Both players need the same game update.";
+            Debug.LogWarning($"[MapNetworkHandshake] {err}");
             return new MapReadyAckPayload(playerId, string.Empty, false, err);
         }
 
