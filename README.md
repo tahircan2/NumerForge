@@ -49,3 +49,9 @@ the gateway also exits by itself once the game process is gone. The OpenAI key a
 order (Unity host, which starts the AI gateway → client), the Windows build
 (`Builds/NumerForge.exe`), the two-instance Fusion launch (`-host` / `-client`),
 tests and the evaluation run. Versions are in [VERSION_PINS.md](VERSION_PINS.md).
+
+## Windows release build
+
+Build the AI package first: `uv run --project ai --group package python ai/build_package.py`. Then use Unity Build Settings, the existing Build menu or the Unity MCP Windows build command. Every non-development Windows build validates the package manifest and its knowledge/schema against current sources before building and copies the verified package into `<player-folder>/AiService`. Missing, modified or stale packages fail the build. Development builds can omit the package explicitly.
+
+Keep the complete player folder, including AiService, when delivering it. The packaged gateway runs without Python installed; without an API key its health response correctly reports `no_api_key`, and the rule-based solo bot remains available. An API-enabled clean-PC gameplay/lifecycle test is still required. Both multiplayer peers must use the current plan-decision protocol: client approval sends an ID and decision, and the host executes its own stored proposal.
