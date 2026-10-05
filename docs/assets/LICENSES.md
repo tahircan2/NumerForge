@@ -212,15 +212,16 @@ Notes: V6
 
 ```text
 Asset: Polytope Studio Nature Free + Village modular pieces (Assets/Polytope Studio)
-Source URL: Unity Asset Store (owner download 2026-10-01)
+Source URL: https://assetstore.unity.com/packages/3d/environments/low-poly-environment-nature-free-lowpoly-medieval-fantasy-series-187052
 Download date: 2026-10-01
 Creator: Polytope Studio
-License: Unity Asset Store EULA (owner to confirm the exact terms for the free pack; no licence file ships in the package)
-Commercial use allowed?: UNVERIFIED
-Attribution required?: UNVERIFIED (credit "Polytope Studio" in credits)
+License: Standard Unity Asset Store EULA (https://unity.com/legal/as-terms, Appendix 1)
+Free tier used?: yes; cached Nature Free package includes the Village bridge
+Commercial use allowed?: yes, incorporated into a licensed game under the EULA
+Attribution required?: no additional attribution term identified; publisher credit retained
 Used files: Prefabs/Trees, Shrubs, Plants, Flowers, Rocks; Village/Modular/Bridge/PT_Wooden_Bridge_02; Water palette
 Where used in project: PF_NAT_*, PF_NODE_Wood_*, PF_NODE_Gold_* (gold-tinted), PF_MAP_Obelisk, PF_MAP_Bridge, river water colours
-Notes: E1
+Notes: E1; Q04 source/package evidence verified 2026-10-05; see evidence section below
 ```
 
 ### Kenney — Castle Kit 2.0
@@ -285,8 +286,12 @@ Where used in project: AudioService stingers
 
 ```text
 Asset: Footstep(Snow and Grass) — 6 single grass steps used as step_grass1-6
-Creator: UNVERIFIED (owner to confirm author and licence; no readme in the pack)
-License: UNVERIFIED
+Source URL: https://assetstore.unity.com/packages/audio/sound-fx/footstep-snow-and-grass-90678
+Creator: MGWSoundDesign
+License: Standard Unity Asset Store EULA (https://unity.com/legal/as-terms, Appendix 1)
+Free tier used?: yes
+Commercial use allowed?: yes, incorporated into a licensed game under the EULA
+Attribution required?: no additional attribution term identified; publisher credit retained
 Where used in project: AudioService unit footsteps on grass
 ```
 
@@ -413,12 +418,26 @@ Notes: R9-02; start colours re-hued per operation by HovlVfxBuilder
 
 ```text
 Asset: 8K Skybox Pack Free (Assets/8K Skybox Pack Free; only Skyboxes/Texture/sky-7.png kept, other 11 skies + example scenes deleted)
-Source URL: Unity Asset Store (owner download; publisher not recorded in the package ReadMe)
-Creator: UNVERIFIED (owner to confirm publisher)
-License: Unity Asset Store EULA (owner to confirm the exact terms for the free pack; no licence file ships in the package)
-Commercial use allowed?: UNVERIFIED
-Attribution required?: UNVERIFIED
+Source URL: https://assetstore.unity.com/packages/2d/textures-materials/sky/8k-skybox-pack-free-150926
+Creator: BG Studio
+License: Standard Unity Asset Store EULA (https://unity.com/legal/as-terms, Appendix 1)
+Free tier used?: yes
+Commercial use allowed?: yes, incorporated into a licensed game under the EULA
+Attribution required?: no additional attribution term identified; publisher credit retained
 Used files: Skyboxes/Texture/sky-7.png
 Where used in project: Resources/Materials/Sky_Day.mat (RenderSettings.skybox)
 Notes: R11-02c
 ```
+
+## Q04 provenance evidence (2026-10-05)
+
+The three official product pages above list these publishers, free products and the Standard Unity Asset Store EULA.
+Appendix 1 section 2.2.1 permits incorporation and distribution within a licensed product, including commercial games;
+section 2.2.1.1 restricts standalone asset redistribution. These assets are not CC0: do not distribute their raw packages.
+
+`Q04_PACKAGE_EVIDENCE_2026-10-05.json` records SHA-256 evidence from the owner's existing Unity Asset Store cache.
+The Nature Free archive itself contains `PT_Wooden_Bridge_02`; its Village folder does not imply a separate paid pack.
+The six renamed runtime grass footsteps match payload hashes in the MGWSoundDesign archive; sky-7 matches BG Studio's archive.
+`Q04_RUNTIME_DEPENDENCIES_2026-10-05.txt` records the 75 original-pack dependencies of MainScene and all project Resources assets.
+Modified materials/prefabs retain their source record; a modified payload is not incorrectly marked as byte-identical.
+This establishes package/source provenance, not an account purchase-receipt export.
