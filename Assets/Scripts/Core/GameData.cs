@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using UnityEngine;
 
 /// <summary>
@@ -17,6 +19,22 @@ public static class GameData
     public static readonly string[] FileNames = { "units", "buildings", "technologies", "operations", "game_constants" };
     public const string BotFolder = "ai/bot";
     public const string BotProfilesFile = "bot_profiles";
+
+    private static string contentFingerprint;
+    public static string ContentFingerprint { get { EnsureLoaded(); return contentFingerprint; } }
+
+    private static string HashContent(string[] sources)
+    {
+        var text = new StringBuilder();
+        foreach (var source in sources)
+        {
+            // TextAsset/editor line endings and BOM must not produce different gameplay contracts.
+            string normalized = source.TrimStart('\uFEFF').Replace("\r\n", "\n").Replace("\r", "\n");
+            text.Append(normalized.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(':').Append(normalized);
+        }
+        using var sha = SHA256.Create();
+        return "SSOT_SHA256_v1:" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text.ToString()))).Replace("-", "").ToLowerInvariant();
+    }
 
     [Serializable]
     public class UnitDef
@@ -378,6 +396,10 @@ public static class GameData
         foreach (BuildingType t in Enum.GetValues(typeof(BuildingType)))
             if (!buildings.ContainsKey(t)) throw new InvalidOperationException($"[GameData] buildings.json has no entry for {t}");
 
+        var sources = new string[FileNames.Length + 1];
+        for (int i = 0; i < FileNames.Length; i++) sources[i] = ReadRawJson(FileNames[i]);
+        sources[FileNames.Length] = ReadRawJson(BotFolder, BotProfilesFile);
+        contentFingerprint = HashContent(sources);
         loaded = true;
     }
 

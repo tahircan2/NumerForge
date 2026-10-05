@@ -21,7 +21,7 @@ public class MatchMapConfig
     public string mapSchemaVersion = CURRENT_MAP_SCHEMA_VERSION;
     public string generatorVersion = CURRENT_GENERATOR_VERSION;
     public string rulesVersion = CURRENT_RULES_VERSION;
-    public string gameDataVersion = CURRENT_GAME_DATA_VERSION;
+    public string gameDataVersion = GameData.ContentFingerprint;
     public string hashAlgorithmVersion = CURRENT_HASH_ALGORITHM_VERSION;
     
     // Canonical Map Hash produced after successful generation & fairness PASS (Section 111)
@@ -64,6 +64,7 @@ public class MatchMapConfig
             mapSchemaVersion = this.mapSchemaVersion,
             generatorVersion = this.generatorVersion,
             rulesVersion = this.rulesVersion,
+            gameDataVersion = this.gameDataVersion,
             hashAlgorithmVersion = this.hashAlgorithmVersion,
             mapHash = this.mapHash,
             lateJoinPolicy = this.lateJoinPolicy
