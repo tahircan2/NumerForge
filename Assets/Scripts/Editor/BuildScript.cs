@@ -53,7 +53,6 @@ public static class BuildScript
         if (summary.result == BuildResult.Succeeded)
         {
             Debug.Log($"✅ [BuildScript] Windows Build SUCCEEDED: {buildPath} ({summary.totalSize / 1024 / 1024} MB in {summary.totalTime.TotalSeconds:F1}s)");
-            CopyAiService(projectPath, buildDir);
         }
         else if (summary.result == BuildResult.Failed)
         {
@@ -61,25 +60,5 @@ public static class BuildScript
         }
     }
 
-    // A5-02: ai/build_package.py output → <build>/AiService, where AiServiceHost looks first.
-    private static void CopyAiService(string projectPath, string buildDir)
-    {
-        string source = Path.Combine(projectPath, "ai", "dist", "AiService");
-        string target = Path.Combine(buildDir, "AiService");
-        if (!File.Exists(Path.Combine(source, "numerforge-ai.exe")))
-        {
-            Debug.LogWarning("[BuildScript] ai/dist/AiService/numerforge-ai.exe not found; the build has no AI service " +
-                             "(run `uv run --project ai --group package python ai/build_package.py` on Windows first).");
-            return;
-        }
-        if (Directory.Exists(target)) Directory.Delete(target, true);
-        foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
-        {
-            string dest = Path.Combine(target, Path.GetRelativePath(source, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(dest));
-            File.Copy(file, dest);
-        }
-        Debug.Log($"[BuildScript] Copied AI service package to {target}.");
-    }
 }
 #endif
