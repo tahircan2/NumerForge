@@ -59,6 +59,7 @@ public static class InputComfortChecks
             var parent=new GameObject("Keys",typeof(RectTransform)); ((RectTransform)parent.transform).sizeDelta=new Vector2(1920,1080);
             var panel=CommandBindingsPanel.Build(parent); panel.SetActive(true);
             var control=panel.GetComponent<CommandBindingsPanel>(); Invoke(control,"OnEnable");
+            Check(!CommandBindingsPanel.IsCapturing && SelectionManager.IsTypingInField,"Open modal owns keyboard after capture ends");
             typeof(CommandBindingsPanel).GetMethod("BeginCapture",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(control,new object[]{3});
             Check(CommandBindingsPanel.IsCapturing && SelectionManager.IsTypingInField,"Capture owns world keyboard");
             Invoke(control,"OnDisable"); Check(!CommandBindingsPanel.IsCapturing,"Capture cleared when closed");
