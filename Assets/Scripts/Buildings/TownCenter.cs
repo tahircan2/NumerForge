@@ -49,10 +49,7 @@ public class TownCenter : Building
 
         incoming.RemoveAll(i => i.unit == unit);
         incoming.Add((unit, Time.time + IncomingTimeoutSeconds));
-        Vector3 toUnit = unit.transform.position - transform.position;
-        toUnit.y = 0f;
-        float half = Building.FootprintBounds(BuildingType.TownCenter, Vector3.zero).extents.x;
-        Vector3 doorstep = transform.position + toUnit.normalized * (half + 0.8f);
+        Vector3 doorstep = unit.GetPerimeterApproachPoint(transform.position, Building.FootprintBounds(BuildingType.TownCenter, Vector3.zero).extents);
         if (unit is WorkerUnit worker) worker.PlayerMoveCommand(doorstep); else unit.MoveTo(doorstep);
         return true;
     }
@@ -87,7 +84,7 @@ public class TownCenter : Building
             if (unit == null || unit.IsDead || Time.time > deadline) { incoming.RemoveAt(i); continue; }
             Vector3 d = unit.transform.position - transform.position;
             d.y = 0f;
-            if (d.magnitude > reach) continue;
+            if (GridManager.Instance != null ? !GridManager.Instance.IsWithinObstacleReach(this, unit.transform.position) : d.magnitude > reach) continue;
             incoming.RemoveAt(i);
             if (GarrisonCount < Def.garrisonCapacity) unit.SetGarrisoned(buildingId, transform.position);
         }

@@ -1200,7 +1200,7 @@ public class AoEHUDManager : MonoBehaviour
                 {
                     if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
                     {
-                        NetworkedActionRequest.Instance?.RequestMoveAuthoritative(u.teamId, u.unitId, u.transform.position);
+                        NetworkedActionRequest.Instance?.RequestStopAuthoritative(u.teamId, u.unitId);
                     }
                     else
                     {

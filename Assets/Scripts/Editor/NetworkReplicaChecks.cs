@@ -31,7 +31,8 @@ public static class NetworkReplicaChecks
             {
                 unit_id = "replica-check-worker", unit_type = "Worker", team_id = "Player2", state = "Carrying",
                 hp = 17, max_hp = 40, value = 7, value_revealed = true, carry_amount = 3, carry_type = "Wood",
-                work_kind = 0, garrisoned_in = "replica-check-tc", hold_ground = true
+                work_kind = 0, garrisoned_in = "replica-check-tc", hold_ground = true,
+                attack_damage = 13, armor = 4, attack_range = 2, attack_cooldown = 1.2f, move_speed = 4, vision_range = 8, carry_bonus = 5
             };
             var academy = new UnityLiveStateBridge.LiveBuildingDto
             {
@@ -66,6 +67,9 @@ public static class NetworkReplicaChecks
                 && Mathf.Abs(building.HostResearchProgress - 0.4f) < 0.001f, "First snapshot must apply research.");
             Check(unit.holdGround && building.HasRallyPoint && building.RallyPoint == academy.rally,
                 "First snapshot must apply authoritative stance and rally point.");
+            Check(unit.attackDamage == worker.attack_damage && unit.armor == worker.armor && unit.moveSpeed == worker.move_speed
+                && unit.attackRange == worker.attack_range && unit.carryBonus == worker.carry_bonus,
+                "Replica stats and worker capacity must match the host rather than local team upgrades.");
             var construction = FindBuilding(site.building_id);
             Check(construction != null && construction.IsUnderConstruction && Mathf.Abs(construction.ConstructionProgress - 0.35f) < 0.001f,
                 "X=0 construction site must spawn with progress.");
@@ -78,6 +82,12 @@ public static class NetworkReplicaChecks
             academy.building_type = "TownCenter";
             Check(!(bool)adopt.Invoke(null, new object[] { building, academy }), "Position must not override type.");
             academy.building_type = "Academy";
+            site.is_under_construction = false;
+            site.queue_count = 1;
+            sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0);
+            construction = FindBuilding(site.building_id);
+            Check(construction is Barracks && !construction.IsUnderConstruction && construction.HostQueueCount == 1,
+                "Completed construction must become a working typed building on the client.");
             building.buildingId = "local-placeholder";
             sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0);
             Check(building.buildingId == academy.building_id && FogOfWarManager.RegisteredBuildings.Count == 2,
@@ -97,9 +107,18 @@ public static class NetworkReplicaChecks
             if (!FusionSession.DiagnosticsEnabled)
             {
                 int moving = FusionSession.ClientMovingFrames, stalled = FusionSession.ClientStallFrames;
-                typeof(ClientNetworkSync).GetMethod("InterpolatePositions", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(sync, null);
+                typeof(ClientNetworkSync).GetMethod("InterpolatePositions", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(sync, new object[] { 0.02f });
                 Check(moving == FusionSession.ClientMovingFrames && stalled == FusionSession.ClientStallFrames, "Routine frames must not collect diagnostics.");
             }
+            worker.pos_x += 1.5f;
+            snapshot.simulation_time += 0.3;
+            sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0);
+            unit.transform.position = new Vector3(worker.pos_x + 1.25f, 0, 0);
+            track.GetType().GetField("smoothVel").SetValue(track, Vector3.zero);
+            track.GetType().GetField("receivedAt").SetValue(track, Time.timeAsDouble - 0.35);
+            typeof(ClientNetworkSync).GetMethod("InterpolatePositions", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(sync, new object[] { 1f / 240f });
+            Check(unit.transform.position.x > worker.pos_x + 1.25f,
+                "A 350 ms packet gap at a measured 300 ms cadence must not freeze moving replicas at the fixed 250 ms prediction ceiling.");
             snapshot.simulation_time += 0.1;
             sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0);
             Check((Vector3)velocity.GetValue(track) == Vector3.zero, "Stationary host sample must stop extrapolation immediately.");
@@ -136,6 +155,11 @@ public static class NetworkReplicaChecks
             economy.player1Economy = TeamEconomyData.CreateStarting();
             economy.player2Economy = TeamEconomyData.CreateStarting();
             var commands = go.AddComponent<NetworkedActionRequest>();
+            unit.isConstructing = true;
+            unit.state = UnitState.Constructing;
+            Check(commands.ExecuteHostStopValidation("Player2", unit.unitId, true)
+                && unit.state == UnitState.Idle && !unit.isConstructing && unit.holdGround,
+                "Stop must end worker activity rather than resuming construction on the next frame.");
             Check(commands.ExecuteHostTrainValidation("Player2", BuildingType.TownCenter, selected.buildingId)
                 && selected.QueueCount == 1 && first.QueueCount == 0, "Training must use the selected production building.");
             Check(!commands.ExecuteHostTrainValidation("Player2", BuildingType.TownCenter, "missing")
