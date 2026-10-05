@@ -259,7 +259,7 @@ public class FogOfWarManager : MonoBehaviour
     {
         ReleaseMaskRTs();
         Shader sh = Shader.Find("Hidden/FowMaskBlur");
-        if (sh == null) return;
+        if (sh == null || !sh.isSupported || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
         blurMat = new Material(sh);
         int w = sizeX * MaskUpsample, h = sizeY * MaskUpsample;
         RenderTexture Make() => new RenderTexture(w, h, 0, RenderTextureFormat.RHalf)

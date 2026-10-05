@@ -14,8 +14,9 @@ public class House : Building
         PlayerEconomy.Instance.AddPopulationBonus(teamId, bonus);
     }
 
-    private void OnDestroy()
+    protected override void OnDestroy()
     {
         if (bonus != 0 && PlayerEconomy.Instance != null) PlayerEconomy.Instance.AddPopulationBonus(teamId, -bonus);
+        base.OnDestroy();
     }
 }

@@ -193,7 +193,7 @@ public class Building : MonoBehaviour
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority && NetworkedActionRequest.Instance != null)
         {
-            return NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(teamId, buildingType);
+            return NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(teamId, buildingType, buildingId);
         }
 
         if (!CanTrain(type, out string reason))

@@ -32,8 +32,8 @@ public class ClientNetworkSync : MonoBehaviour
     private class Track
     {
         public Vector3 pos, vel, smoothVel;
-        public float time, rotY;
-        public string state;
+        public double receivedAt, simulationTime;
+        public float rotY;
     }
     private readonly Dictionary<string, Track> tracks = new Dictionary<string, Track>();
     private const float MaxExtrapolation = 0.25f, SmoothTime = 0.09f;
@@ -71,7 +71,7 @@ public class ClientNetworkSync : MonoBehaviour
             string key = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
             if (!tracks.TryGetValue(key, out Track t)) continue;
 
-            Vector3 desired = t.pos + t.vel * Mathf.Min(Time.time - t.time, MaxExtrapolation);
+            Vector3 desired = t.pos + t.vel * Mathf.Clamp((float)(Time.timeAsDouble - t.receivedAt), 0f, MaxExtrapolation);
             Vector3 cur = u.transform.position;
             desired.y = cur.y; // ground height is the unit's own
             if ((desired - cur).sqrMagnitude > 6.25f)
@@ -91,8 +91,16 @@ public class ClientNetworkSync : MonoBehaviour
                     u.transform.rotation = Quaternion.Slerp(u.transform.rotation, Quaternion.Euler(0, t.rotY, 0), Time.deltaTime * 8f);
             }
 
-            // Client has no local simulation or prediction: every replica (own too) mirrors the host.
-            if (t.state != null && Enum.TryParse<UnitState>(t.state, true, out var parsedState)) u.state = parsedState;
+            if (FusionSession.DiagnosticsEnabled)
+            {
+                float speed = new Vector2(t.vel.x, t.vel.z).magnitude;
+                if (speed > 0.5f)
+                {
+                    FusionSession.ClientMovingFrames++;
+                    Vector3 moved = u.transform.position - cur;
+                    if (new Vector2(moved.x, moved.z).magnitude < 0.25f * speed * Time.deltaTime) FusionSession.ClientStallFrames++;
+                }
+            }
         }
     }
 
@@ -174,7 +182,7 @@ public class ClientNetworkSync : MonoBehaviour
                 {
                     if (u == null) continue;
                     if (!string.IsNullOrEmpty(u.unitId)) unitsById.TryAdd(u.unitId, u);
-                    unitsById.TryAdd(u.name, u);
+                    else unitsById.TryAdd(u.name, u);
                 }
                 foreach (var uDto in snap.all_units)
                 {
@@ -182,7 +190,7 @@ public class ClientNetworkSync : MonoBehaviour
                     string team = !string.IsNullOrEmpty(uDto.team_id)
                         ? uDto.team_id
                         : (uDto.unit_id.StartsWith("Player1") ? "Player1" : (uDto.unit_id.StartsWith("Player2") ? "Player2" : "Unknown"));
-                    SyncUnitState(uDto, new Vector3(uDto.pos_x, uDto.pos_y, uDto.pos_z), team, unitsById);
+                    SyncUnitState(uDto, new Vector3(uDto.pos_x, uDto.pos_y, uDto.pos_z), team, unitsById, snap.simulation_time);
                 }
 
                 // Clean up units that died on Host and are no longer in activeHostUnitIds
@@ -213,6 +221,9 @@ public class ClientNetworkSync : MonoBehaviour
             {
                 var allBuildings = new List<Building>(FogOfWarManager.RegisteredBuildings);
                 HashSet<string> activeHostBuildingIds = new HashSet<string>();
+                var hostBuildingIds = new HashSet<string>();
+                foreach (var bDto in snap.buildings)
+                    if (!string.IsNullOrEmpty(bDto.building_id)) hostBuildingIds.Add(bDto.building_id);
 
                 foreach (var bDto in snap.buildings)
                 {
@@ -235,11 +246,11 @@ public class ClientNetworkSync : MonoBehaviour
                             break;
                         }
                     }
-                    if (found == null && bDto.pos_x != 0)
+                    if (found == null)
                     {
                         foreach (var b in allBuildings)
                         {
-                            if (b != null && Vector3.Distance(b.transform.position, dtoPos) < 0.8f)
+                            if (CanAdoptBuilding(b, bDto) && !hostBuildingIds.Contains(b.buildingId ?? ""))
                             {
                                 found = b;
                                 break;
@@ -247,9 +258,16 @@ public class ClientNetworkSync : MonoBehaviour
                         }
                     }
 
+                    if (found == null && !bDto.is_destroyed && bDto.hp > 0)
+                    {
+                        found = SpawnClientReplicatedBuilding(bDto.building_id, bDto.building_name, bDto.building_type, bDto.team_id, dtoPos, bDto.hp, bDto.max_hp, bDto.is_under_construction);
+                        allBuildings.Add(found);
+                    }
+
                     if (found != null)
                     {
-                        if (string.IsNullOrEmpty(found.buildingId)) found.buildingId = bDto.building_id;
+                        // A position match carries a locally made id; commands only reach the host under the host's id.
+                        if (!string.IsNullOrEmpty(bDto.building_id)) found.buildingId = bDto.building_id;
                         // IsDestroyed reads currentHealth: destroy before copying a 0 hp in.
                         if ((bDto.is_destroyed || bDto.hp <= 0) && !found.IsDestroyed)
                         {
@@ -262,6 +280,8 @@ public class ClientNetworkSync : MonoBehaviour
                             found.IsUnderConstruction = bDto.is_under_construction;
                             found.ConstructionWork = bDto.construction_progress * GameData.GetBuilding(found.buildingType).buildTime / GameData.DevProductionSpeed;
                             found.HostQueueCount = bDto.queue_count;
+                            found.HasRallyPoint = bDto.has_rally;
+                            found.RallyPoint = bDto.rally;
                             found.HostTrainEndsAt = bDto.queue_seconds >= 0f ? Time.time + bDto.queue_seconds : -1f;
                             found.HostTrainingUnit = bDto.queue_head >= 0 ? (UnitType)bDto.queue_head : (UnitType?)null;
                             if (found is Academy academy)
@@ -272,10 +292,6 @@ public class ClientNetworkSync : MonoBehaviour
                             }
                         }
                     }
-                    else if (!bDto.is_destroyed && bDto.hp > 0 && bDto.pos_x != 0)
-                    {
-                        SpawnClientReplicatedBuilding(bDto.building_id, bDto.building_name, bDto.building_type, bDto.team_id, dtoPos, bDto.hp, bDto.max_hp, bDto.is_under_construction);
-                    }
                 }
 
                 // Destroy any client ghost building missing from active host buildings
@@ -285,23 +301,11 @@ public class ClientNetworkSync : MonoBehaviour
                     if (cb == null || cb.IsDestroyed) continue;
                     if (!activeHostBuildingIds.Contains(cb.buildingId ?? ""))
                     {
-                        bool matchesPos = false;
-                        foreach (var bDto in snap.buildings)
-                        {
-                            if (!bDto.is_destroyed && Vector3.Distance(cb.transform.position, new Vector3(bDto.pos_x, bDto.pos_y, bDto.pos_z)) < 0.8f)
-                            {
-                                matchesPos = true;
-                                break;
-                            }
-                        }
-
-                        if (!matchesPos)
-                        {
-                            // Host sends an enemy building only once seen (then as last seen); absence is fog, not destruction.
-                            if (cb.teamId != localBuildingTeam) { Destroy(cb.gameObject); continue; }
-                            Debug.Log($"[ClientNetworkSync] 💥 Destroying client ghost building '{cb.name}' missing from host snapshot.");
-                            cb.TakeDamage(99999);
-                        }
+                        // Position adoption above assigns the host ID only to a matching type/team.
+                        // Host sends an enemy building only once seen; absence is fog, not destruction.
+                        if (cb.teamId != localBuildingTeam) { Destroy(cb.gameObject); continue; }
+                        Debug.Log($"[ClientNetworkSync] 💥 Destroying client ghost building '{cb.name}' missing from host snapshot.");
+                        cb.TakeDamage(99999);
                     }
                 }
             }
@@ -312,29 +316,38 @@ public class ClientNetworkSync : MonoBehaviour
         }
     }
 
-    private void SyncUnitState(UnityLiveStateBridge.LiveUnitDto dto, Vector3 hostPos, string teamId, Dictionary<string, Unit> unitsById)
+    private static bool CanAdoptBuilding(Building building, UnityLiveStateBridge.LiveBuildingDto dto) =>
+        building != null && !building.IsDestroyed && building.teamId == dto.team_id
+        && Enum.TryParse<BuildingType>(dto.building_type, out var type) && building.buildingType == type
+        && (building.transform.position - new Vector3(dto.pos_x, dto.pos_y, dto.pos_z)).sqrMagnitude < 0.64f;
+
+    private void SyncUnitState(UnityLiveStateBridge.LiveUnitDto dto, Vector3 hostPos, string teamId, Dictionary<string, Unit> unitsById, double simulationTime)
     {
         string unitId = dto.unit_id, stateStr = dto.state;
         int hp = dto.hp;
         float rotY = dto.rot_y;
         unitsById.TryGetValue(unitId, out Unit targetUnit);
+        bool spawned = targetUnit == null && hp > 0;
+        if (spawned)
+            unitsById[unitId] = targetUnit = SpawnClientReplicatedUnit(unitId, dto.unit_type, hostPos, rotY, teamId);
 
         if (targetUnit != null)
         {
             // IsDead reads currentHealth, so the death check must run before hp is copied in.
-            if (hp <= 0 || targetUnit.IsDead)
+            if (hp <= 0 || (!spawned && targetUnit.IsDead))
             {
                 if (!targetUnit.IsDead) targetUnit.TakeDamage(9999);
                 tracks.Remove(unitId);
                 return;
             }
-            if (hp < targetUnit.currentHealth) targetUnit.PlayHit();
+            if (!spawned && hp < targetUnit.currentHealth) targetUnit.PlayHit();
             if ((targetUnit.garrisonedIn ?? "") != (dto.garrisoned_in ?? "")) targetUnit.SetGarrisoned(dto.garrisoned_in);
             targetUnit.currentHealth = hp;
             targetUnit.maxHealth = dto.max_hp;
+            targetUnit.holdGround = dto.hold_ground;
             // The host plays the exact operation; a client only sees the state change. Enemy Value is 0 until revealed.
-            if (dto.value_revealed && !targetUnit.isValueRevealed) VfxPool.Play("Op_Measure", targetUnit.transform.position);
-            else if (dto.value_revealed && dto.value != targetUnit.unitValue)
+            if (!spawned && dto.value_revealed && !targetUnit.isValueRevealed) VfxPool.Play("Op_Measure", targetUnit.transform.position);
+            else if (!spawned && dto.value_revealed && dto.value != targetUnit.unitValue)
                 VfxPool.Play(dto.value > targetUnit.unitValue ? "Op_Add" : "Op_Subtract", targetUnit.transform.position);
             targetUnit.unitValue = dto.value;
             targetUnit.isValueRevealed = dto.value_revealed;
@@ -353,28 +366,27 @@ public class ClientNetworkSync : MonoBehaviour
                 targetUnit.transform.position = hostPos;
             }
 
-            if (!tracks.TryGetValue(key, out Track t)) tracks[key] = t = new Track { pos = hostPos, time = Time.time };
-            float dt = Time.time - t.time;
-            if (dt > 0.02f)
+            if (!tracks.TryGetValue(key, out Track t))
+                tracks[key] = t = new Track { pos = hostPos, simulationTime = simulationTime };
+            double dt = simulationTime - t.simulationTime;
+            if (dt > 0)
             {
                 // Speed over the last sample gap (xz only); a unit that did not move gets zero, so it stops at once.
-                Vector3 v = (hostPos - t.pos) / dt;
+                Vector3 v = (hostPos - t.pos) / (float)dt;
                 v.y = 0f;
-                t.vel = v.sqrMagnitude > 100f ? Vector3.zero : Vector3.Lerp(t.vel, v, 0.7f);
-                t.pos = hostPos;
-                t.time = Time.time;
+                t.vel = v.sqrMagnitude > 100f ? Vector3.zero : v;
             }
+            else t.vel = Vector3.zero;
+            t.pos = hostPos;
+            t.simulationTime = simulationTime;
+            t.receivedAt = Time.timeAsDouble;
+            if (dist > 2.5f) t.smoothVel = Vector3.zero;
             t.rotY = rotY;
-            t.state = stateStr;
-        }
-        else if (hp > 0 && hostPos != Vector3.zero)
-        {
-            // Spawn unit on client if it was trained on host
-            unitsById[unitId] = SpawnClientReplicatedUnit(unitId, dto.unit_type, hostPos, rotY, stateStr, teamId); // HP arrives with the next snapshot
+            if (Enum.TryParse<UnitState>(stateStr, true, out var parsedState)) targetUnit.state = parsedState;
         }
     }
 
-    private Unit SpawnClientReplicatedUnit(string unitId, string unitTypeStr, Vector3 pos, float rotY, string stateStr, string teamId)
+    private Unit SpawnClientReplicatedUnit(string unitId, string unitTypeStr, Vector3 pos, float rotY, string teamId)
     {
         Enum.TryParse<UnitType>(unitTypeStr, out var uType);
 
@@ -384,7 +396,6 @@ public class ClientNetworkSync : MonoBehaviour
         unit.transform.rotation = Quaternion.Euler(0, rotY, 0);
         FogOfWarManager.RegisterUnit(unit); // Start registers a frame late; a second snapshot this frame must find it
 
-        tracks[unitId] = new Track { pos = pos, rotY = rotY, state = stateStr, time = Time.time };
         clientSpawnedTimes[unitId] = Time.time;
         // Own units never come out of fog, so a new one was just trained; an enemy may only have been revealed.
         if (RTSNetworkManager.Instance != null && teamId == RTSNetworkManager.Instance.localPlayerId) VfxPool.Play("Unit_Spawn", pos);
@@ -393,17 +404,19 @@ public class ClientNetworkSync : MonoBehaviour
         return unit;
     }
 
-    private void SpawnClientReplicatedBuilding(string buildingId, string buildingName, string buildingTypeStr, string teamId, Vector3 pos, int hp, int maxHp, bool isUnderConstruction)
+    private Building SpawnClientReplicatedBuilding(string buildingId, string buildingName, string buildingTypeStr, string teamId, Vector3 pos, int hp, int maxHp, bool isUnderConstruction)
     {
         Enum.TryParse<BuildingType>(buildingTypeStr, out var bType);
         Building building = Building.Create(bType, teamId, pos, buildingId, isUnderConstruction); // host id before Start, or Start assigns a fresh GUID
         building.name = buildingName;
         building.currentHealth = hp;
         building.maxHealth = maxHp;
+        FogOfWarManager.RegisterBuilding(building); // Start may not run before another snapshot arrives.
 
         // P0-3 & Kök Neden #3: Stamp obstacle footprint on client A* grid
         GridManager.Instance?.StampBuildingObstacle(building);
 
         Debug.Log($"[ClientNetworkSync] Spawned replicated building '{buildingName}' ({bType}, {teamId}) at {pos}");
+        return building;
     }
 }

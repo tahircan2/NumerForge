@@ -14,6 +14,42 @@ public class FusionSession : MonoBehaviour
 
     private void Awake() => Instance = this;
 
+    // N1: snapshot traffic per 10 s window, logged once per window while a match runs (host: sent, client: received).
+    private int statSnapshots, statBytes, statRawBytes;
+    private float statMaxGap, statLastSnapshot = -1f, statWindowStart = -1f;
+    private int statFrames;
+    public static int ClientStallFrames, ClientMovingFrames;
+    public static readonly bool DiagnosticsEnabled = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-netstats") >= 0;
+
+    private void CountSnapshot(int bytes, int rawBytes)
+    {
+        if (!DiagnosticsEnabled) return;
+        float now = Time.realtimeSinceStartup;
+        if (statLastSnapshot >= 0f) statMaxGap = Mathf.Max(statMaxGap, now - statLastSnapshot);
+        statLastSnapshot = now;
+        statSnapshots++;
+        statBytes += bytes;
+        statRawBytes += rawBytes;
+    }
+
+    private void Update()
+    {
+        if (!DiagnosticsEnabled || Runner == null || !Runner.IsRunning || RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame) return;
+        float now = Time.realtimeSinceStartup;
+        if (statWindowStart < 0f) statWindowStart = now;
+        statFrames++;
+        float span = now - statWindowStart;
+        if (span < 10f) return;
+        if (statLastSnapshot >= 0f) statMaxGap = Mathf.Max(statMaxGap, now - statLastSnapshot);
+        string stall = Runner.IsServer ? "" : $", moving-unit stall frames {(ClientMovingFrames > 0 ? 100f * ClientStallFrames / ClientMovingFrames : 0f):F1}%";
+        Debug.Log($"[NetStats] {(Runner.IsServer ? "host sent" : "client got")} {statSnapshots / span:F1} snapshots/s, " +
+            $"{statBytes / span / 1024f:F1} KB/s gzip ({statRawBytes / span / 1024f:F1} KB/s json, {(statSnapshots > 0 ? statBytes / statSnapshots : 0)} B avg), " +
+            $"max gap {statMaxGap * 1000f:F0} ms, {statFrames / span:F0} fps, rtt {PeerPingMs():F0} ms, units {FogOfWarManager.RegisteredUnits.Count}{stall}");
+        statSnapshots = statBytes = statRawBytes = statFrames = ClientStallFrames = ClientMovingFrames = 0;
+        statMaxGap = 0f;
+        statWindowStart = now;
+    }
+
     // Identity comes from the connection only: the host's own PlayerRef is Player1, the one remote peer is Player2.
     public static string TeamOf(NetworkRunner runner, PlayerRef player)
     {
@@ -52,6 +88,12 @@ public class FusionSession : MonoBehaviour
     {
         NetworkRunner old = Runner;
         Runner = null;
+        awaitingAck.Clear();
+        snapshotSequence = lastReceivedSnapshot = 0;
+        WantFreshSnapshot = false;
+        statSnapshots = statBytes = statRawBytes = statFrames = 0;
+        statLastSnapshot = statWindowStart = -1f;
+        statMaxGap = 0f;
         if (old != null) pendingShutdown = old.Shutdown();
         // A runner whose GameObject was destroyed with the scene may never report completion; never wait on it forever.
         if (pendingShutdown != null) await System.Threading.Tasks.Task.WhenAny(pendingShutdown, System.Threading.Tasks.Task.Delay(3000));
@@ -211,7 +253,7 @@ public class FusionSession : MonoBehaviour
         GameVictoryManager.Instance?.OpponentLeft(net.hostPlayerId);
     }
 
-    private static readonly ReliableKey SnapshotKey = ReliableKey.FromInts(1, 0, 0, 0);
+    private static readonly byte[] SnapshotAckData = { 1 };
     private static readonly ReliableKey PlanKey = ReliableKey.FromInts(2, 0, 0, 0);
     private static readonly ReliableKey MapKey = ReliableKey.FromInts(3, 0, 0, 0);
     private static readonly ReliableKey AiQueryKey = ReliableKey.FromInts(4, 0, 0, 0);
@@ -260,30 +302,48 @@ public class FusionSession : MonoBehaviour
         return true;
     }
 
-    // Fusion reliable data replaces a transfer that is still in flight under the same key, so each peer has exactly one
-    // snapshot in flight. An ack asks the host for a fresh snapshot at once (WantFreshSnapshot) instead of waiting for
-    // the next 10 Hz tick, which cut the rate to 5 Hz once the round trip passed 100 ms: the rate becomes ~1/RTT.
-    private readonly HashSet<PlayerRef> awaitingAck = new HashSet<PlayerRef>();
+    // Unique transfer keys prevent a new snapshot replacing an earlier transfer. One outstanding view per peer
+    // bounds normal traffic; an expired acknowledgement allows recovery without permanently freezing replication.
+    private readonly Dictionary<PlayerRef, (int sequence, float sentAt)> awaitingAck = new Dictionary<PlayerRef, (int, float)>();
+    private int snapshotSequence, lastReceivedSnapshot;
     private bool loggedSnapshotTarget;
     public bool WantFreshSnapshot { get; set; }
+    public bool CanSendSnapshot
+    {
+        get
+        {
+            if (Runner == null || !Runner.IsRunning || !Runner.IsServer || RTSNetworkManager.Instance == null
+                || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame) return false;
+            foreach (var p in Runner.ActivePlayers)
+                if (p != Runner.LocalPlayer && SnapshotReady(p)) return true;
+            return false;
+        }
+    }
+    private bool SnapshotReady(PlayerRef p) => !awaitingAck.TryGetValue(p, out var pending)
+        || Time.realtimeSinceStartup - pending.sentAt >= 2f;
 
     // Each peer gets the view of the team its connection maps to; the client never names the team it wants.
     public void PushSnapshots(string player1Json, string player2Json)
     {
-        if (Runner == null || !Runner.IsRunning || !Runner.IsServer) return;
+        if (!CanSendSnapshot) return;
         WantFreshSnapshot = false;
         foreach (PlayerRef p in Runner.ActivePlayers)
         {
-            if (p == Runner.LocalPlayer || awaitingAck.Contains(p)) continue;
+            if (p == Runner.LocalPlayer || !SnapshotReady(p)) continue;
             string team = TeamOf(Runner, p);
-            Runner.SendReliableDataToPlayer(p, SnapshotKey, Gzip(team == "Player1" ? player1Json : player2Json));
-            awaitingAck.Add(p);
+            string json = team == "Player1" ? player1Json : player2Json;
+            byte[] packed = Gzip(json);
+            int sequence = ++snapshotSequence;
+            awaitingAck[p] = (sequence, Time.realtimeSinceStartup);
+            Runner.SendReliableDataToPlayer(p, ReliableKey.FromInts(1, sequence, 0, 0), packed);
+            CountSnapshot(packed.Length, Encoding.UTF8.GetByteCount(json));
             if (!loggedSnapshotTarget) { loggedSnapshotTarget = true; Debug.Log($"[FusionSession] Snapshot to {p} = {team}"); }
         }
     }
 
-    public void SnapshotAcked(PlayerRef p)
+    private void SnapshotAcked(PlayerRef p, int sequence)
     {
+        if (!awaitingAck.TryGetValue(p, out var pending) || pending.sequence != sequence) return;
         awaitingAck.Remove(p);
         WantFreshSnapshot = true;
     }
@@ -292,9 +352,11 @@ public class FusionSession : MonoBehaviour
 
     private void OnReliableData(NetworkRunner runner, PlayerRef sender, ReliableKey key, byte[] data)
     {
+        key.GetInts(out int kind, out int sequence, out _, out _);
         if (runner.IsServer)
         {
             if (sender == runner.LocalPlayer) return;
+            if (kind == 7 && data.Length == 1) { SnapshotAcked(sender, sequence); return; }
             if (key == AiQueryKey)
             {
                 if (data.Length <= MaxAiQueryBytes) AiRequestRouter.OnPeerQuery(sender, TeamOf(runner, sender), Encoding.UTF8.GetString(data));
@@ -318,9 +380,13 @@ public class FusionSession : MonoBehaviour
             AiRequestRouter.OnHostMessage(key == AiReplyKey, Encoding.UTF8.GetString(data));
             return;
         }
-        if (key != SnapshotKey) return;
-        FusionCommands.Rpc_SnapshotAck(runner);
-        if (ClientNetworkSync.Instance != null) ClientNetworkSync.Instance.ApplyHostSnapshot(Gunzip(data), (float)runner.GetPlayerRtt(runner.LocalPlayer) * 1000f);
+        if (kind != 1) return;
+        runner.SendReliableDataToServer(ReliableKey.FromInts(7, sequence, 0, 0), SnapshotAckData);
+        if (sequence <= lastReceivedSnapshot) return;
+        lastReceivedSnapshot = sequence;
+        string snapshot = Gunzip(data);
+        CountSnapshot(data.Length, Encoding.UTF8.GetByteCount(snapshot));
+        if (ClientNetworkSync.Instance != null) ClientNetworkSync.Instance.ApplyHostSnapshot(snapshot, (float)runner.GetPlayerRtt(runner.LocalPlayer) * 1000f);
     }
 
     // The client builds nothing from its own lobby values: it regenerates the host's config and must reach its hash.
@@ -355,6 +421,8 @@ public class FusionSession : MonoBehaviour
     }
 }
 
+// Gameplay runs in Unity Update, not Fusion ticks. Waiting for the sender tick can stall
+// ordered gameplay and lobby RPCs when frame rates differ.
 public class FusionCommands : SimulationBehaviour
 {
     private static int nextRequestId;
@@ -387,7 +455,7 @@ public class FusionCommands : SimulationBehaviour
     }
 
     // A client cannot pull the host out of a running match; after game over the host coordinates the return.
-    [Rpc]
+    [Rpc(TickAligned = false)]
     private static void Rpc_RequestLobby(NetworkRunner runner, RpcInfo info = default)
     {
         if (!runner.IsServer || info.Source == runner.LocalPlayer) return;
@@ -395,7 +463,7 @@ public class FusionCommands : SimulationBehaviour
         RTSNetworkManager.Instance?.ReturnToLobby();
     }
 
-    [Rpc]
+    [Rpc(TickAligned = false)]
     private static void Rpc_ReturnToLobby(NetworkRunner runner)
     {
         if (runner.IsServer || RTSNetworkManager.Instance == null) return;
@@ -414,7 +482,7 @@ public class FusionCommands : SimulationBehaviour
     }
 
     // Static RPCs reach every peer; only the host acts, with the team of the sending connection, never the body's.
-    [Rpc]
+    [Rpc(TickAligned = false)]
     public static void Rpc_Command(NetworkRunner runner, string json, RpcInfo info = default)
     {
         if (!runner.IsServer || info.Source == runner.LocalPlayer) return;
@@ -441,7 +509,7 @@ public class FusionCommands : SimulationBehaviour
         Rpc_ResultTo(runner, target, id, ok, message ?? "");
     }
 
-    [Rpc]
+    [Rpc(TickAligned = false)]
     private static void Rpc_ResultTo(NetworkRunner runner, [RpcTarget] PlayerRef target, string id, NetworkBool ok, string message)
     {
         if (runner.IsServer) return;
@@ -465,7 +533,7 @@ public class FusionCommands : SimulationBehaviour
         return true;
     }
 
-    [Rpc]
+    [Rpc(TickAligned = false)]
     private static void Rpc_Cheat(NetworkRunner runner, string cmd, string arg, RpcInfo info = default)
     {
         if (!runner.IsServer || info.Source == runner.LocalPlayer || cmd.Length > 32 || arg.Length > 32) return;
@@ -484,7 +552,7 @@ public class FusionCommands : SimulationBehaviour
         return true;
     }
 
-    [Rpc]
+    [Rpc(TickAligned = false)]
     private static void Rpc_Ready(NetworkRunner runner, NetworkBool ready, RpcInfo info = default)
     {
         if (!runner.IsServer || info.Source == runner.LocalPlayer || RTSNetworkManager.Instance == null) return;
@@ -500,7 +568,7 @@ public class FusionCommands : SimulationBehaviour
             net.lobbyState == NetworkLobbyState.InGame, (int)LobbyNetworkUI.SelectedPresetId, LobbyNetworkUI.SelectedSeed, DebugCheatManager.CheatsAvailable);
     }
 
-    [Rpc]
+    [Rpc(TickAligned = false)]
     private static void Rpc_LobbyState(NetworkRunner runner, NetworkBool hostReady, NetworkBool clientReady, float countdown,
         NetworkBool matchStarted, int preset, uint seed, NetworkBool cheats)
     {
@@ -516,18 +584,13 @@ public class FusionCommands : SimulationBehaviour
         RTSNetworkManager.Instance.UpdateLobbyStatusFromHost(hostReady, clientReady, true, countdown, matchStarted);
     }
 
-    [Rpc]
+    [Rpc(TickAligned = false)]
     public static void Rpc_MapAck(NetworkRunner runner, NetworkBool ready, string mapHash, string error, RpcInfo info = default)
     {
         if (!runner.IsServer || info.Source == runner.LocalPlayer || RTSNetworkManager.Instance == null) return;
         RTSNetworkManager.Instance.OnClientMapAck(new MapReadyAckPayload(FusionSession.TeamOf(runner, info.Source), mapHash, ready, error));
     }
 
-    [Rpc]
-    public static void Rpc_SnapshotAck(NetworkRunner runner, RpcInfo info = default)
-    {
-        if (runner.IsServer && FusionSession.Instance != null) FusionSession.Instance.SnapshotAcked(info.Source);
-    }
 }
 
 public class FusionPlayerLog : SimulationBehaviour, IPlayerJoined, IPlayerLeft
