@@ -21,6 +21,7 @@ public class VisualBenchmark : MonoBehaviour
         public int width, height, ramMb, graphicsCapacityMb, requestedUnits, startUnits, endUnits, frameCap, vsync, msaa;
         public uint seed;
         public float seconds, uiScale;
+        public bool isEditor, focused, frameTimingEnabled, screenshotCaptured;
         public Vector3 cameraPosition, cameraRotation;
         public Distribution[] metrics;
     }
@@ -64,6 +65,7 @@ public class VisualBenchmark : MonoBehaviour
     private void Update()
     {
         if (!sampling) return;
+        FrameTimingManager.CaptureFrameTimings();
         if (Time.unscaledDeltaTime > 0) frames.Add(Time.unscaledDeltaTime * 1000d);
         foreach (var metric in counters) metric.Sample();
     }
@@ -81,6 +83,7 @@ public class VisualBenchmark : MonoBehaviour
         int count = Number("-bench-units", 42, 2, 200), seconds = Number("-bench-seconds", 60, 10, 600);
         uint seed = (uint)Number("-bench-seed", 1001, 1, int.MaxValue);
         QualitySettings.SetQualityLevel(Number("-bench-quality", 5, 0, QualitySettings.names.Length - 1), true);
+        QualitySettings.vSyncCount = 0; // The tier resets VSync; preserve the launch frame cap for a reproducible capture.
         foreach (var aa in FindObjectsByType<QualityAntiAliasing>()) aa.Apply();
         LobbyNetworkUI.SelectedPresetId = MapPresetId.Small_1v1; LobbyNetworkUI.SelectedSeed = seed;
         var net = RTSNetworkManager.Instance; net.ConfigureSolo(); net.StartSoloMatch(false);
@@ -125,7 +128,15 @@ public class VisualBenchmark : MonoBehaviour
         sampling = false;
         float duration = Time.realtimeSinceStartup - started;
         string shot = Path.ChangeExtension(output, ".png");
-        yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(shot);
+        yield return new WaitForEndOfFrame();
+        bool captured = false; Texture2D image = null;
+        try
+        {
+            image = ScreenCapture.CaptureScreenshotAsTexture();
+            if (image != null) { File.WriteAllBytes(shot, image.EncodeToPNG()); captured = true; }
+        }
+        catch (Exception exception) { Debug.LogError("[VisualBench] FAIL screenshot: " + exception.Message); }
+        finally { if (image != null) Destroy(image); }
         var metrics = new List<Distribution> { Summarize("unscaled frame interval", "ms", frames) };
         metrics.AddRange(counters.Select(x => Summarize(x.name, x.unit, x.values)));
         var report = new Report { utc = DateTime.UtcNow.ToString("o"), unity = Application.unityVersion, version = Application.version,
@@ -136,11 +147,13 @@ public class VisualBenchmark : MonoBehaviour
             requestedUnits = count, startUnits = startUnits, endUnits = FogOfWarManager.RegisteredUnits.Count, seed = seed,
             frameCap = Application.targetFrameRate, vsync = QualitySettings.vSyncCount, msaa = QualitySettings.antiAliasing,
             seconds = duration, uiScale = GameSettings.UiScale, cameraPosition = Camera.main.transform.position,
+            isEditor = Application.isEditor, focused = Application.isFocused, frameTimingEnabled = FrameTimingManager.IsFeatureEnabled(),
+            screenshotCaptured = captured,
             cameraRotation = Camera.main.transform.eulerAngles, metrics = metrics.ToArray() };
         File.WriteAllText(output, JsonUtility.ToJson(report, true));
         Debug.Log("[VisualBench] complete " + output);
-        for (int i = 0; i < 3; i++) yield return null; // Allow asynchronous screenshot delivery before process exit.
-        if (!Application.isEditor) Application.Quit();
+        if (!captured) Debug.LogError("[VisualBench] FAIL no rendered screen capture; do not certify graphics performance.");
+        if (!Application.isEditor) Application.Quit(captured ? 0 : 1);
     }
     public static Distribution Summarize(string name, string unit, List<double> values)
     {
