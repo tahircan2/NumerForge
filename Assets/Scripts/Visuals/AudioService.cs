@@ -232,7 +232,9 @@ public class AudioService : MonoBehaviour
         voice = (voice + 1) % voices.Count;
         s.transform.position = pos;
         s.pitch = 1f + pitchOffset + Random.Range(-0.08f, 0.08f);
-        s.PlayOneShot(clip, vol);
+        s.clip = clip;
+        s.volume = vol;
+        s.Play(); // One playing clip per pooled source: PlayOneShot could accumulate unbounded overlapping voices.
     }
 
     private void PlayStinger(string name)
@@ -420,14 +422,19 @@ public class AudioService : MonoBehaviour
         float stepRadius = Mathf.Lerp(StepRadius * 0.45f, StepRadius, ZoomIn()); // zoomed out, only the middle of the view is heard
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
-            if (u == null || u.IsDead) continue;
+            if (u == null) continue;
+            if (u.IsDead || u.IsGarrisoned || (u.teamId != sel.playerTeam && !VisibilityService.IsEnemyVisible(sel.playerTeam, u.transform.position)))
+            {
+                strides.Remove(u);
+                continue;
+            }
             Vector3 pos = u.transform.position;
             strides.TryGetValue(u, out var st);
             float moved = st.pos == default ? 0f : Vector3.Distance(new Vector3(pos.x, 0f, pos.z), new Vector3(st.pos.x, 0f, st.pos.z));
             float d = st.pos == default ? Random.Range(0f, StepStride) : st.dist + moved;
             bool near = (pos - look).sqrMagnitude < stepRadius * stepRadius;
             if (near && moved > 0.001f) walkers++;
-            if (near && d >= StepStride && played < StepsPerTick && (u.teamId == sel.playerTeam || VisibilityService.IsEnemyVisible(sel.playerTeam, pos)))
+            if (near && d >= StepStride && played < StepsPerTick)
             {
                 played++;
                 d = -Random.Range(0f, 0.4f);

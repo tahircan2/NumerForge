@@ -1,0 +1,30 @@
+#pragma kernel Prepare
+
+struct Blade { float3 pos; float yaw; float scale; float3 color; };
+struct Prepared { float4 posScale; float4 rotationBend; float4 tint; };
+StructuredBuffer<Blade> _Blades;
+RWStructuredBuffer<Prepared> _Prepared;
+uint _Count;
+float3 _CameraPosition;
+float4 _WindDir;
+float _WindStrength, _NfWindPhase, _Sway, _FadeEnd, _FadeLen;
+
+// Camera fade and wind are constant across the 9–35 vertices of a tuft. Evaluate them once per visible instance.
+[numthreads(64, 1, 1)]
+void Prepare(uint id : SV_DispatchThreadID)
+{
+    if (id >= _Count) return;
+    Blade b = _Blades[id];
+    float hash = frac(b.yaw * 12.9898 + b.pos.x * 78.233 + b.pos.z * 37.719);
+    float vis = saturate((_FadeEnd - distance(_CameraPosition, b.pos)) / _FadeLen * 2 - hash);
+    float t = _NfWindPhase * 2.4;
+    float along = dot(b.pos.xz, _WindDir.xy);
+    float roll = sin(along * .28 - t * .55) * .5 + .5;
+    float flutter = sin(t * 1.3 + b.pos.x * .9 + b.pos.z * .7) * .5 + .5;
+    Prepared p;
+    p.posScale = float4(b.pos, b.scale * saturate(vis * 4));
+    float s, c; sincos(b.yaw, s, c);
+    p.rotationBend = float4(s, c, _Sway * b.scale * _WindStrength / (1 + _WindStrength) * 1.6 * (.3 + .7 * roll) * (.8 + .2 * flutter), sin(t * .9 + along * .5) * .25);
+    p.tint = float4(b.color * (.8 + .4 * hash), 0);
+    _Prepared[id] = p;
+}

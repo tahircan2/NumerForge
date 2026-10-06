@@ -36,6 +36,7 @@ public static class UnitArtBuilder
 
         AssetDatabase.SaveAssets();
         UnitAnimatorBuilder.AssignToPrefabs();
+        UnitMeshBatching.VerifyPrefabs();
         Debug.Log("[UnitArtBuilder] V2 unit prefabs built.");
     }
 
@@ -89,6 +90,7 @@ public static class UnitArtBuilder
 
     private static void Save(GameObject root)
     {
+        UnitMeshBatching.Combine(root);
         foreach (var col in root.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
         PrefabUtility.SaveAsPrefabAsset(root, UnitDir + root.name + ".prefab");
         Object.DestroyImmediate(root);

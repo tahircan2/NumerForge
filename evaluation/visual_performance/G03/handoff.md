@@ -1,4 +1,43 @@
-# G03 — first investigation checkpoint, 2026-10-06
+# G03 — native crowd rendering repair, 2026-10-07
+
+Latest evidence supersedes the historical checkpoints below. Implementation validation passed with release limitations; this does **not** close the graphics budget or full release acceptance. PR #276 contains this scope. One active task remains `tasks/active/G03-measured-hotspots-audio.md` until commit/PR handoff is complete.
+
+## Retained changes and evidence
+
+- Native PlayerSettings CPU mesh deformation was the dominant crowd bottleneck. `GPUBatched` retains geometry/skin weights while batching GPU deformation dispatches. Equal 20-second prepared-grass cases isolate that setting: GPU P50 **101.55 → 22.07 ms**, frame P50 **101.96 → 23.13 ms** (`prepared-grass-200`, `gpu-batched-200`). Graphics API remains D3D12.
+- Offline native mesh batching combines compatible body renderers, keeps every bone/transform/clip path and team cape/equipment separate. Persisted five-prefab checks compare all animated vertices in every clip at three phases, tolerance 1 mm. Spearman spear retains exact vertices/normals/UV/triangles, combining duplicate wood/metal submesh slots from four to two. Builders preserve and verify both changes.
+- Ring trees already inherited three authored LODs; the earlier wrapper-only search was wrong. Green/pine .02/.01/0 thresholds were ineffective with High lodBias2. Only Nature tree prefabs now use .30/.12/.005 with supported native crossfade. Existing instancing/frustum culling retained. Trees outside the view are not drawn; instances/shared assets remain in memory. No streaming/unloading or new forest manager is claimed.
+- Grass keeps its original density/three meshes/LOD shares/wind. Static yaw/hash/tint cached once; chunk bounds use actual terrain heights with 1 m margins. Blade storage grows 32→40 bytes (up to ~10.4 MB extra each on CPU/GPU at 1.3 million tufts). Native reference/RNG/stride/height checks passed. Full per-tuft compute preparation and GPU append-buffer compaction were **removed**: their measured small gains did not justify extra memory/dispatches. No runtime compute pass was added; `GrassReference.compute` is Editor-only validation.
+- Rider/mount animators use native CullUpdateTransforms. Actual decorated cavalry verified both animators offscreen, continued walking state time, then visible skinned renderers with the same state and advancing time on re-entry. Diagnostic unit simulation was disabled before moving it outside map bounds; Unit.Create correctly clamps initial placement. Initial test assumptions about placement and cape-origin bounds were corrected; no product failure was found.
+- World SFX now replace one clip per pooled source (20 total), rather than layering unlimited PlayOneShot voices. Hidden/garrisoned units are filtered before stride/crowd attenuation. Native AudioPresentationChecks passed 60 effects and hidden/garrisoned crowd independence. Mixer/import settings unchanged; physical listening remains open.
+- Earlier fog-buffer reuse and silhouette enumerator boxing fixes below remain retained.
+
+## Final measured Windows player
+
+i5-11400H / RTX3050Ti Laptop 4 GB / 16 GB RAM, Unity6000.6.0f1, nondevelopment D3D12, 1920×1080 High/MSAA4, Small seed1001, UI1, fixed camera, five selected units, host-validated movement every5s. All visuals enabled, VSync0/cap200 for measurement. Warmup10s. Baseline windows20s, final windows60s; do not present different window lengths as a controlled single-setting experiment. The equal20s pair above isolates the principal repair. No bot/combat or earned population acceptance.
+
+| Units | Original frame P50/P95 (ms) | Final frame P50/P95/P99 (ms) | Original → final GPU P50 (ms) |
+|---|---|---|---|
+| 42 | 27.56 / 29.15 | 17.71 / 18.73 / 18.98 | 27.32 → 17.46 |
+| 200 | 108.18 / 114.40 | 23.12 / 25.94 / 30.18 | 106.70 → 22.52 |
+
+Final captures have exit0, focus-loss samples0, stable requested/start/end42 or200 and valid GPU timing. This is about56/43 FPS by reciprocal median frame time, **not 60 FPS acceptance**. Normal60FPS and stressP95≤20ms targets remain failed; stressP99≤33.3ms passed this fixture only. GC allocation and graphics-memory counters have samples0/values-1: unavailable, never zero allocation or VRAM headroom. Uncapped GPU utilization can remain high even with less work per frame; no utilization percentage reduction is certified.
+
+Final diagnostic build `build-288ddd3213`: 14.64s,290.28MiB,0 errors/1 warning, `Builds/G03-FinalMeasured/NumerForge.exe`. Owner GameView index7, quality5, original VSync/cap and FrameTimingStats=false restored; GPUBatched intentionally retained. Shipping-settings build `build-4f1ed899b3`: 8.50s,290.28MiB,0 errors/1 warning, `Builds/G03-Release/NumerForge.exe`. Native Console0 errors. Existing owner package/material edits were present locally for both baseline/final but excluded from this PR.
+
+Runnable evidence check: `python evaluation/visual_performance/G03/verify_evidence.py`. Checks reproducible settings/camera/SSOT/scatter, focus, counts, timing availability, improved tails and all15 rendered gallery outputs. Native regression: `GrassPreparationChecks.Run(); NatureArtBuilder.VerifyRingTreeLods(); UnitMeshBatching.VerifyPrefabs(); ArtReadabilityChecks.Run(); VisualBenchmarkChecks.Run(); CommandHudChecks.Run(); PlayerInformationChecks.Run(); InputComfortChecks.Run();`. In Play: `AudioPresentationChecks.Run()` and `ArtReadabilityChecks.RunFogBuffers` as below. All passed after final code changes.
+
+Reproduce timing with the diagnostic executable, visible desktop launch: `-visualbench -bench-units 200 -bench-seconds 60 -bench-quality 3 -bench-seed 1001 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -fps 200 -bench-output <absolute.json>`. Use42 for normal; append `-bench-gallery` for the15 post-measurement shots. GPU timing requires the diagnostic build's temporary FrameTimingStats flag; the final shipping-settings smoke is not a comparable GPU benchmark.
+
+Shipping-settings visible smoke also passed exit0/rendered screenshot (`release-smoke.json/.png`), FrameTimingStats=false. This proves rendered startup/movement, not comparable GPU timing or a clean-machine install.
+
+## Remaining acceptance / next work
+
+Fifteen gallery cases captured all three zooms at home/obelisk and Clear/Storm/Heatwave inside the weather zone, no active weather transitions. Inspected baseline/final dense scene and representative close/far/weather images. Body/mount/equipment remain rendered; existing near forest obstruction, heavy blue cover silhouettes, dense badge overlaps, tiny distant actors and fog readability remain unresolved visual acceptance. Do not certify the whole gallery as aesthetically approved. Independent continuous tree-transition viewing, physical audio/mixer mute/reduced-effect listening, 10-minute representative economy/combat, larger map/resolution/language/scale matrix, two physical PCs/clean-machine and independent A15/master performance/presentation audit remain in PENDING_VERIFICATION. No AI01 or new phase started.
+
+Research used native Unity documentation: [GPU batched deformation](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/MeshDeformation.GPUBatched.html), [LODGroup transitions and culling](https://docs.unity3d.com/6000.0/Documentation/Manual/class-LODGroup.html), [offscreen animator transforms](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/AnimatorCullingMode.CullUpdateTransforms.html). Measured evidence, rather than documentation alone, determined retention.
+
+## Historical checkpoints (superseded where stated above)
 
 Task remains **active**, baseline `62cc235` / G02 #275. This checkpoint does not close graphics, audio or release acceptance.
 

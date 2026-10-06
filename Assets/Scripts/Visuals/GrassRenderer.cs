@@ -13,7 +13,7 @@ public class GrassRenderer : MonoBehaviour
     private const float ChunkSize = 16f;
     private const float DrawDistance = 80f;
     private const float TuftHeight = 0.35f;
-    private const int BladeStride = 8 * sizeof(float);
+    private const int BladeStride = 10 * sizeof(float);
 
     // LOD 0 / 1 / 2: blades per tuft (LOD 0 curved, 3 triangles each; far levels one triangle each), share of the chunk's
     // tufts drawn, xz widening (in the shader) that keeps ground coverage, and the camera distance (m) where the level
@@ -24,7 +24,7 @@ public class GrassRenderer : MonoBehaviour
     private static readonly float[] LodStart = { 0f, 30f, 54f };
     private static readonly int LodScaleId = Shader.PropertyToID("_LodScale");
 
-    private struct Blade { public Vector3 pos; public float yaw; public float scale; public Vector3 color; }
+    private struct Blade { public Vector3 pos; public float scale; public Vector2 rotation; public float hash; public Vector3 color; }
 
     private class Chunk
     {
@@ -60,10 +60,12 @@ public class GrassRenderer : MonoBehaviour
     {
         var key = new Vector2Int(Mathf.FloorToInt(pos.x / ChunkSize), Mathf.FloorToInt(pos.z / ChunkSize));
         if (!building.TryGetValue(key, out var list)) building[key] = list = new List<Blade>();
+        float yaw = Random.value * Mathf.PI * 2f;
+        float hash = Mathf.Repeat(yaw * 12.9898f + pos.x * 78.233f + pos.z * 37.719f, 1f);
         list.Add(new Blade
         {
-            pos = pos, yaw = Random.value * Mathf.PI * 2f, scale = Random.Range(0.75f, 1.5f),
-            color = new Vector3(tint.r, tint.g, tint.b)
+            pos = pos, rotation = new Vector2(Mathf.Sin(yaw), Mathf.Cos(yaw)), hash = hash, scale = Random.Range(0.75f, 1.5f),
+            color = new Vector3(tint.r, tint.g, tint.b) * (0.8f + 0.4f * hash)
         });
     }
 
@@ -78,8 +80,9 @@ public class GrassRenderer : MonoBehaviour
                 int j = rng.Next(i + 1);
                 (c.blades[i], c.blades[j]) = (c.blades[j], c.blades[i]);
             }
-            var min = new Vector3(kv.Key.x * ChunkSize, -5f, kv.Key.y * ChunkSize);
-            c.bounds = new Bounds(min + new Vector3(ChunkSize, 20f, ChunkSize) * 0.5f, new Vector3(ChunkSize, 20f, ChunkSize));
+            c.bounds = new Bounds(c.blades[0].pos, Vector3.zero);
+            foreach (var blade in c.blades) c.bounds.Encapsulate(blade.pos);
+            c.bounds.Expand(2f); // One metre each way covers maximum tuft height, lean and wind, including mountain slopes.
             c.data = new ComputeBuffer(c.blades.Length, BladeStride);
             c.data.SetData(c.blades);
             for (int l = 0; l < c.args.Length; l++)

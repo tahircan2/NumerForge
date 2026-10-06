@@ -815,6 +815,8 @@ public class WorldDecorator : MonoBehaviour
         GameObject prefab = ResolveUnitPrefab(unit);
         GameObject visual = SpawnVisual(unit.transform, prefab, unitScale);
         if (visual == null) { Debug.LogWarning($"[WorldDecorator] No model for {unit.unitType}; body only."); return; }
+        foreach (var animator in visual.GetComponentsInChildren<Animator>())
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms; // Keep state/attack timing; skip unseen bone transforms and IK.
         TeamColors.Apply(visual, unit.teamId);
     }
 
