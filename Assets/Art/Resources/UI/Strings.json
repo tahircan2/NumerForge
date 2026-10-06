@@ -438,9 +438,9 @@
       "tr": "OYUNA KATIL"
     },
     {
-      "key": "ui.play.vs.ai.coming.soon.upper",
-      "en": "PLAY VS AI  ·  COMING SOON",
-      "tr": "YAPAY ZEKÂYA KARŞI  ·  YAKINDA"
+      "key": "ui.play.vs.ai.upper",
+      "en": "PLAY VS AI",
+      "tr": "YAPAY ZEKÂYA KARŞI"
     },
     {
       "key": "ui.settings.upper",
@@ -2620,6 +2620,57 @@
       "en": "{0} cannot train {1}",
       "tr": "{0}, {1} üretemez",
       "keyed": true
+    },
+    {
+      "key": "solo.local.status",
+      "en": "Local bot • no API key required",
+      "tr": "Yerel bot • API anahtarı gerekmez"
+    },
+    {
+      "key": "solo.explanation",
+      "en": "Local bot • no API needed. LLM: optional paid API; rule-based fallback.",
+      "tr": "Yerel bot • API gerekmez. LLM: isteğe bağlı ücretli API; yedekte kural tabanlı bot."
+    },
+    {
+      "key": "solo.footer",
+      "en": "Choose difficulty and map • Start match / Enter",
+      "tr": "Zorluk ve harita seç • Maçı başlat / Enter"
+    },
+    {
+      "key": "solo.player",
+      "en": "You — Player1",
+      "tr": "Sen — Player1"
+    },
+    {
+      "key": "solo.local",
+      "en": "LOCAL",
+      "tr": "YEREL"
+    },
+    {
+      "key": "solo.connection",
+      "en": "Local match • no online room • your opponent follows the same rules",
+      "tr": "Yerel maç • çevrimiçi oda yok • rakibin aynı kurallara uyar"
+    },
+    {
+      "key": "solo.opponent",
+      "en": "Opponent — {0}",
+      "tr": "Rakip — {0}",
+      "keyed": true
+    },
+    {
+      "key": "solo.start",
+      "en": "Start match",
+      "tr": "Maçı başlat"
+    },
+    {
+      "key": "solo.ready",
+      "en": "READY",
+      "tr": "HAZIR"
+    },
+    {
+      "key": "lobby.players.upper",
+      "en": "PLAYERS",
+      "tr": "OYUNCULAR"
     }
   ]
 }

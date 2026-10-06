@@ -78,6 +78,8 @@ public class RTSNetworkManager : MonoBehaviour
     // Role chosen once per process; a lobby reload must not re-detect it from a port the other side may still hold.
     private static bool? keptIsHost;
     private static string keptRoom;
+    private static bool keptOffline;
+    private static string keptBotDifficulty;
     private float nextLobbyPush;
     private bool returningToLobby;
     private bool autoReady; // test automation: ready up as soon as both players are in the room
@@ -130,6 +132,8 @@ public class RTSNetworkManager : MonoBehaviour
         {
             isHost = keptIsHost.Value;
             roomName = keptRoom;
+            offline = keptOffline;
+            if (offline && keptBotDifficulty != null) botDifficulty=keptBotDifficulty;
             explicitRoleSet = true;
         }
 
@@ -169,6 +173,7 @@ public class RTSNetworkManager : MonoBehaviour
 
     public void ConfigureHost(string room)
     {
+        offline=false;
         if (!string.IsNullOrWhiteSpace(room)) roomName = room.Trim();
         isHost = true;
         isClientConnected = false;
@@ -190,6 +195,7 @@ public class RTSNetworkManager : MonoBehaviour
 
     public void ConfigureClient(string room)
     {
+        offline=false;
         if (!string.IsNullOrWhiteSpace(room)) roomName = room.Trim();
         isHost = false;
         isClientConnected = false;
@@ -213,6 +219,7 @@ public class RTSNetworkManager : MonoBehaviour
     public void LeaveSession()
     {
         keptIsHost = null;
+        keptOffline=false;
         isClientConnected = false;
         isHostReady = false;
         isClientReady = false;
@@ -221,6 +228,17 @@ public class RTSNetworkManager : MonoBehaviour
         connectedPlayers.Clear();
         if (FusionSession.Instance != null) FusionSession.Instance.Leave();
         if (UnityLiveStateBridge.Instance != null) UnityLiveStateBridge.Instance.StopBridgeServer();
+        OnLobbyStateChanged?.Invoke();
+    }
+
+    public void ConfigureSolo()
+    {
+        LeaveSession();
+        offline=true;
+        isHost=true;
+        if(keptBotDifficulty!=null) botDifficulty=keptBotDifficulty;
+        StartSession(true);
+        if(UnityLiveStateBridge.Instance!=null) UnityLiveStateBridge.Instance.StartBridgeServer();
         OnLobbyStateChanged?.Invoke();
     }
 
@@ -250,9 +268,10 @@ public class RTSNetworkManager : MonoBehaviour
 
     public void StartSoloMatch(bool withBot = false)
     {
-        if (isHost)
+        if (isHost && lobbyState != NetworkLobbyState.InGame)
         {
             soloBot = withBot;
+            if(withBot) keptBotDifficulty=botDifficulty;
             Debug.Log("[RTSNetworkManager] 🎮 Host manually started in solo test mode.");
             if (PrepareHostMap(out _)) StartMatch();
         }
@@ -375,6 +394,7 @@ public class RTSNetworkManager : MonoBehaviour
 
     public void UpdateLobbyStatusFromHost(bool hostReady, bool clientReady, bool clientConnected, float countdown, bool matchStarted)
     {
+        if(offline) return;
         isHostReady = hostReady;
         isClientReady = clientReady;
         isClientConnected = clientConnected;
@@ -401,6 +421,7 @@ public class RTSNetworkManager : MonoBehaviour
         isHost = asHost;
         keptIsHost = asHost;
         keptRoom = roomName;
+        keptOffline=offline;
         localPlayerId = asHost ? hostPlayerId : clientPlayerId;
         if (!connectedPlayers.Contains(localPlayerId))
         {
@@ -456,6 +477,7 @@ public class RTSNetworkManager : MonoBehaviour
 
     public void RegisterPlayerJoin(string playerId)
     {
+        if(offline) return;
         if (!connectedPlayers.Contains(playerId))
         {
             connectedPlayers.Add(playerId);
@@ -471,6 +493,7 @@ public class RTSNetworkManager : MonoBehaviour
 
     public void RegisterPlayerLeave(string playerId)
     {
+        if(offline) return;
         if (connectedPlayers.Contains(playerId))
         {
             connectedPlayers.Remove(playerId);

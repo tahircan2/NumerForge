@@ -17,6 +17,9 @@ public class LobbyNetworkUI : MonoBehaviour
 
     // Set once the player left the main menu; a scene reload (back to lobby) then opens the lobby directly.
     private static bool menuDone;
+    private static bool soloSetup;
+    private GameObject roomCodeControls;
+    private TextMeshProUGUI lobbyFooter;
 
     private GameObject lobbyPanel;
     private GameObject backdrop;
@@ -143,7 +146,12 @@ public class LobbyNetworkUI : MonoBehaviour
         {
             nextLobbyRefresh = Time.unscaledTime + 1f; // pings move without any lobby event
             RefreshUI();
-            if (aiStatusText != null && AiServiceHost.Instance != null) aiStatusText.text = AiServiceHost.Instance.StatusText;
+            if (aiStatusText != null)
+            {
+                var profile=GameData.GetBotDifficulty(RTSNetworkManager.Instance.botDifficulty);
+                aiStatusText.text = soloSetup && profile!=null && !profile.llmStrategist ? UiText.Translate("Local bot • no API key required")
+                    : AiServiceHost.Instance!=null ? AiServiceHost.Instance.StatusText : UiText.Translate("AI: kapalı");
+            }
         }
         if (lobbyPanel == null || !lobbyPanel.activeInHierarchy) return;
         if (menuRoot != null && menuRoot.activeSelf) return;
@@ -154,7 +162,7 @@ public class LobbyNetworkUI : MonoBehaviour
             if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority
                 && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame)
             {
-                OnToggleReady();
+                if(soloSetup) OnBotStartClicked(); else OnToggleReady();
             }
         }
 
@@ -206,11 +214,12 @@ public class LobbyNetworkUI : MonoBehaviour
         UiTheme.At(rule.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 248), new Vector2(620, 22));
 
         // 3. Room code (copyable) and connection status
-        var roomLabel = CreateText(lobbyPanel, "RoomLabel", new Vector2(-290, 206), new Vector2(190, 36), 15, FontStyle.Bold, UiTheme.Muted, "ODA KODU", TextAnchor.MiddleRight);
+        roomCodeControls=UiTheme.Rect(lobbyPanel,"RoomCodeControls",Vector2.zero,Vector2.one).gameObject;
+        var roomLabel = CreateText(roomCodeControls, "RoomLabel", new Vector2(-290, 206), new Vector2(190, 36), 15, FontStyle.Bold, UiTheme.Muted, "ODA KODU", TextAnchor.MiddleRight);
         UiTheme.Spaced(roomLabel, 8f);
-        roomCodeText = CreateText(lobbyPanel, "RoomCode", new Vector2(-10, 206), new Vector2(330, 40), 22, FontStyle.Bold, UiTheme.GoldText, "", TextAnchor.MiddleLeft);
+        roomCodeText = CreateText(roomCodeControls, "RoomCode", new Vector2(-10, 206), new Vector2(330, 40), 22, FontStyle.Bold, UiTheme.GoldText, "", TextAnchor.MiddleLeft);
         UiTheme.PreserveContent(roomCodeText);
-        var copyBtn = CreateButton(lobbyPanel, "CopyCodeBtn", new Vector2(250, 206), new Vector2(190, 42), UiTheme.ButtonWood, CopyRoomCode);
+        var copyBtn = CreateButton(roomCodeControls, "CopyCodeBtn", new Vector2(250, 206), new Vector2(190, 42), UiTheme.ButtonWood, CopyRoomCode);
         copyBtn.GetComponentInChildren<TextMeshProUGUI>().text = "Kopyala";
         roomStatusText = CreateText(lobbyPanel, "RoomStatus", new Vector2(0, 166), new Vector2(1000, 30), 14, FontStyle.Italic, UiTheme.Gold, "", TextAnchor.MiddleCenter);
         roomStatusText.textWrappingMode = TextWrappingModes.Normal;
@@ -285,7 +294,7 @@ public class LobbyNetworkUI : MonoBehaviour
         countdownText.gameObject.SetActive(false);
 
         aiStatusText = CreateText(lobbyPanel, "AiStatus", new Vector2(-300, -312), new Vector2(460, 30), 14, FontStyle.Normal, UiTheme.Muted, "", TextAnchor.MiddleLeft);
-        CreateText(lobbyPanel, "FooterHint", new Vector2(0, -352), new Vector2(900, 22), 12, FontStyle.Normal, UiTheme.Muted * 0.8f, "İki oyuncu da hazır verdiğinde oyun başlar.", TextAnchor.MiddleCenter);
+        lobbyFooter=CreateText(lobbyPanel, "FooterHint", new Vector2(0, -352), new Vector2(900, 22), 12, FontStyle.Normal, UiTheme.Muted * 0.8f, "İki oyuncu da hazır verdiğinde oyun başlar.", TextAnchor.MiddleCenter);
 
         BuildBranding(backdrop); // last: credits and loading cover the lobby card
         SyncScreens();
@@ -437,7 +446,7 @@ public class LobbyNetworkUI : MonoBehaviour
         {
             ("OYUN KUR", () => ShowConnect(true), true),
             ("OYUNA KATIL", () => ShowConnect(false), false),
-            ("YAPAY ZEKÂYA KARŞI  ·  YAKINDA", null, false),
+            ("YAPAY ZEKÂYA KARŞI", ShowSoloSetup, false),
             ("AYARLAR", openSettings, false),
             ("EMEĞİ GEÇENLER", openCredits, false),
             ("ÇIKIŞ", QuitGame, false),
@@ -461,11 +470,21 @@ public class LobbyNetworkUI : MonoBehaviour
 
     private void ShowMenu(bool show)
     {
+        if(show) soloSetup=false;
         menuDone = !show;
         if (menuRoot != null) menuRoot.SetActive(show);
         if (show && connectRoot != null) connectRoot.SetActive(false);
         if (backBtn != null) backBtn.gameObject.SetActive(!show && !(connectRoot != null && connectRoot.activeSelf));
         SyncScreens();
+    }
+
+    private void ShowSoloSetup()
+    {
+        if(RTSNetworkManager.Instance==null) return;
+        soloSetup=true;
+        RTSNetworkManager.Instance.ConfigureSolo();
+        ShowMenu(false);
+        RefreshUI();
     }
 
     private static void QuitGame()
@@ -507,8 +526,11 @@ public class LobbyNetworkUI : MonoBehaviour
         // Header Title reflects process identity
         if (titleText != null)
         {
-            titleText.text = isHost ? "İKİ MASA — HOST · MAVİ" : "İKİ MASA — İSTEMCİ · KIRMIZI";
+            titleText.text = soloSetup ? "PLAY VS AI" : isHost ? "İKİ MASA — HOST · MAVİ" : "İKİ MASA — İSTEMCİ · KIRMIZI";
         }
+        if(subtitleText!=null) subtitleText.text=soloSetup ? "Local bot • no API needed. LLM: optional paid API; rule-based fallback." : "Photon Fusion · oda kodu ile bağlantı";
+        if(roomCodeControls!=null) roomCodeControls.SetActive(!soloSetup);
+        if(lobbyFooter!=null) lobbyFooter.text=soloSetup ? "Choose difficulty and map • Start match / Enter" : "İki oyuncu da hazır verdiğinde oyun başlar.";
 
         // Dynamic Map Preset Buttons & Telemetry
         bool canHostChangeMap = isHost;
@@ -580,6 +602,7 @@ public class LobbyNetworkUI : MonoBehaviour
             p1SlotText.text = UiText.Translate("👑 Player 1 (Mavi - Host): BAĞLI") + (isHost ? "" : pingTag);
             p1ReadyBadge.text = hReady ? "✔ HAZIR" : "⏳ BEKLİYOR";
             p1ReadyBadge.color = hReady ? new Color(0.3f, 1f, 0.4f) : new Color(1f, 0.85f, 0.3f);
+            if(soloSetup) { p1SlotText.text="You — Player1"; p1ReadyBadge.text="READY"; p1ReadyBadge.color=new Color(0.2f,0.8f,0.4f); }
         }
 
         // Update Player 2 Slot
@@ -599,11 +622,18 @@ public class LobbyNetworkUI : MonoBehaviour
                 p2ReadyBadge.text = "[ BAĞLANMADI ]";
                 p2ReadyBadge.color = new Color(0.6f, 0.6f, 0.6f);
             }
+            if(soloSetup)
+            {
+                var profile=GameData.GetBotDifficulty(RTSNetworkManager.Instance.botDifficulty);
+                p2SlotText.text=UiText.Format("solo.opponent",UiText.Translate(profile!=null?profile.label:RTSNetworkManager.Instance.botDifficulty));
+                p2ReadyBadge.text="LOCAL";
+            }
         }
 
         // Update Ready Button (Always dedicated to multiplayer ready toggle)
         if (readyBtn != null && readyBtnText != null)
         {
+            readyBtn.gameObject.SetActive(!soloSetup);
             bool myReady = isHost ? hReady : cReady;
             readyBtnText.text = myReady ? "✔ HAZIR (İptal Et)" : "⚔️ HAZIR OL";
             readyBtn.image.color = myReady ? new Color(0.2f, 0.65f, 0.3f) : new Color(0.85f, 0.45f, 0.15f);
@@ -612,18 +642,25 @@ public class LobbyNetworkUI : MonoBehaviour
         // Update Solo Start Button (Only visible to Host when no second player has connected yet)
         if (soloStartBtn != null)
         {
-            soloStartBtn.gameObject.SetActive(isHost && !isClientConn);
+            soloStartBtn.gameObject.SetActive(!soloSetup && isHost && !isClientConn);
         }
-        if (botStartBtn != null) botStartBtn.gameObject.SetActive(isHost && !isClientConn);
+        if (botStartBtn != null)
+        {
+            botStartBtn.gameObject.SetActive(isHost && !isClientConn);
+            botStartBtn.GetComponentInChildren<TextMeshProUGUI>().text=soloSetup ? "Start match" : "Bota Karşı";
+            Place(botStartBtn,new Vector2(0.5f,0.5f),soloSetup?new Vector2(300,48):new Vector2(160,48),soloSetup?new Vector2(-160,-262):new Vector2(-65,-262));
+        }
         if (botDifficultyBtn != null)
         {
             botDifficultyBtn.gameObject.SetActive(isHost && !isClientConn);
+            Place(botDifficultyBtn,new Vector2(0.5f,0.5f),soloSetup?new Vector2(240,48):new Vector2(150,48),soloSetup?new Vector2(140,-262):new Vector2(100,-262));
             var d = GameData.GetBotDifficulty(RTSNetworkManager.Instance.botDifficulty);
             botDifficultyBtnText.text = UiText.Format("bot.difficulty",UiText.Translate(d!=null?d.label:RTSNetworkManager.Instance.botDifficulty));
         }
 
         if (cheatsBtn != null)
         {
+            cheatsBtn.gameObject.SetActive(!soloSetup);
             bool cheatsOn = DebugCheatManager.CheatsAvailable;
             cheatsBtnText.text = cheatsOn ? "🛠️ Hileler: AÇIK" : "🛠️ Hileler: KAPALI";
             cheatsBtn.image.color = cheatsOn ? new Color(0.65f, 0.3f, 0.2f) : new Color(0.3f, 0.3f, 0.35f);
@@ -633,6 +670,7 @@ public class LobbyNetworkUI : MonoBehaviour
         // Update Fog Toggle Button
         if (fogToggleBtn != null && fogToggleBtnText != null && FogOfWarManager.Instance != null)
         {
+            fogToggleBtn.gameObject.SetActive(!soloSetup);
             bool revealAll = FogOfWarManager.Instance.revealAllMap;
             fogToggleBtnText.text = revealAll ? "👁️ Savaş Sisi: TÜM HARİTA AÇIK (Test Modu)" : "🌫️ Savaş Sisi: NORMAL (Fog of War)";
             fogToggleBtn.image.color = revealAll ? new Color(0.18f, 0.55f, 0.4f) : new Color(0.22f, 0.25f, 0.32f);
@@ -650,7 +688,8 @@ public class LobbyNetworkUI : MonoBehaviour
         string room = net.roomName;
         string msg; Color col;
         var warn = new Color(1f, 0.85f, 0.3f); var bad = new Color(1f, 0.45f, 0.4f); var good = new Color(0.35f, 0.9f, 0.5f);
-        if (net.offline) { msg = "Çevrimdışı mod (-offline): Photon kullanılmıyor."; col = UiTheme.Muted; }
+        if (soloSetup) { msg="Local match • no online room • your opponent follows the same rules"; col=UiTheme.GoldText; }
+        else if (net.offline) { msg = "Çevrimdışı mod (-offline): Photon kullanılmıyor."; col = UiTheme.Muted; }
         else switch (link)
         {
             case FusionSession.Link.Connecting: msg = UiText.Format("network.connecting",room); col = warn; break;
