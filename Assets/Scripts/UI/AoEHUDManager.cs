@@ -195,6 +195,8 @@ public class AoEHUDManager : MonoBehaviour
     private TMP_Text opParamText;
     private int opParam = 1;
     private Unit commandCaster;
+    private TMP_Text casterLabel;
+    private int casterIndex, casterCount;
     private readonly List<(Button btn, int n)> paramButtons = new();
     private readonly Dictionary<Key, Button> commandShortcuts = new();
     private static readonly Key[] OperationKeys = { Key.R, Key.T, Key.Y, Key.G, Key.H, Key.V, Key.U };
@@ -251,11 +253,12 @@ public class AoEHUDManager : MonoBehaviour
         pendingOp = def;
         pendingCaster = commandCaster;
         if (def.paramMax > 0) opParam = ParamFor(def, opParam);
-        ShowStatusMessage(UiText.Format("op.targeting",UiText.Translate(def.name),pendingCaster.unitId,UiText.Translate(def.target)));
+        ShowStatusMessage(UiText.Format("op.targeting",UiText.Translate(def.name),CasterIdentity(pendingCaster),UiText.Translate(def.target)));
     }
 
     private void RefreshOperationButtons(Unit adept)
     {
+        if (casterLabel != null) casterLabel.text = UiText.Format("op.caster", casterIndex + 1, casterCount, "V: " + adept.unitValue);
         if (opParamText != null) opParamText.text = pendingOp == null ? UiText.Format("op.choose.n",opParam)
             : pendingOp.paramMax == 0 ? UiText.Translate("N not used") : $"N = {opParam} • {pendingOp.paramMin}–{pendingOp.paramMax}";
         foreach (var (btn, n) in paramButtons)
@@ -271,7 +274,7 @@ public class AoEHUDManager : MonoBehaviour
             int n = ParamFor(op, opParam);
             float cd = OperationService.CooldownRemaining(adept, op.name);
             string state = block == null ? UiText.Translate(pendingOp == op ? "target /Esc" : op.target) : cd > 0f ? UiText.Format("op.cooldown",Mathf.CeilToInt(cd))
-                : block.StartsWith("requires Age") ? UiText.Format("age.number",op.age) : UiText.Translate(block.StartsWith("needs") ? "need essence" : "unavailable");
+                : block.StartsWith("requires Age") ? UiText.Format("age.number",op.age) : block.StartsWith("needs") ? UiText.Format("op.essence.short") : UiText.Translate("unavailable");
             string name = op.name switch { "ADD" => "Add", "SUBTRACT" => "Subtract", "MEASURE" => "Measure",
                 "MULTIPLY" => "Multiply", "DIVIDE" => "Divide", "POWER" => "Square", "DERIVATIVE" => "Reset", _ => op.name };
             txt.text = $"{UiText.Translate(name)}{(n > 0 ? $" {n}" : "")}\n<size=85%>{OperationService.EffectiveCost(adept, op)}E • {state}</size>";
@@ -591,7 +594,7 @@ public class AoEHUDManager : MonoBehaviour
             weatherText.text = (WeatherManager.Instance != null)
                 ? WeatherManager.Instance.GetWeatherDisplayBadge()
                 : UiText.Translate("Weather: Clear (1.0x)");
-            if (ObeliskProofManager.Instance != null) weatherText.text += "\n" + ObeliskProofManager.Instance.HudLine(LocalTeam);
+            if (ObeliskProofManager.Instance != null) weatherText.text += " • " + ObeliskProofManager.Instance.HudLine(LocalTeam);
         }
         if (networkStatusText != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.offline)
         {
@@ -689,7 +692,15 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (portraitImage == null) return;
         var sprite = icon != null ? UiTheme.Icon(icon) : null;
-        if (portraitImage.sprite == sprite) return;
+        bool visible = sprite != null;
+        if (portraitImage.sprite == sprite && portraitImage.transform.parent.gameObject.activeSelf == visible) return;
+        portraitImage.transform.parent.gameObject.SetActive(visible);
+        foreach (var text in new[] { selectionTitleText, selectionSubtitleText })
+        {
+            if (text == null || text.GetComponent<HudTextReveal>() == null) continue;
+            var box = (RectTransform)text.transform.parent;
+            box.anchorMax = new Vector2(visible ? .67f : .95f, box.anchorMax.y);
+        }
         portraitImage.sprite = sprite;
         portraitImage.enabled = sprite != null;
     }
@@ -715,7 +726,7 @@ public class AoEHUDManager : MonoBehaviour
         selectionChanged |= shownHoldGround != u.holdGround;
         shownHoldGround = u.holdGround;
 
-        if (selectionTitleText != null) selectionTitleText.text = $"{GetUnitTitle(u.unitType)} [{u.teamId}]";
+        if (selectionTitleText != null) selectionTitleText.text = $"{GetUnitTitle(u.unitType)} [{TeamColors.PlayerLabel(u.teamId)}]";
         if (selectionSubtitleText != null) selectionSubtitleText.text = UiText.Format("unit.speed",GetUnitTitle(u.unitType),u.moveSpeed);
 
         UpdateHealthBar(u.currentHealth, u.maxHealth);
@@ -964,6 +975,7 @@ public class AoEHUDManager : MonoBehaviour
         paramButtons.Clear();
         commandShortcuts.Clear();
         commandCaster = null;
+        casterLabel = null;
         var scroll = commandGridContainer != null ? commandGridContainer.GetComponentInParent<ScrollRect>() : null;
         if (scroll != null) scroll.verticalNormalizedPosition = 1f;
     }
@@ -1173,10 +1185,12 @@ public class AoEHUDManager : MonoBehaviour
                 int next = (adepts.IndexOf(commandCaster) + 1) % adepts.Count;
                 if (pendingOp != null) EndTargeting("Operation cancelled: caster changed.");
                 commandCaster = adepts[next];
-                casterText.text = UiText.Format("op.caster",next+1,adepts.Count,ShortId(commandCaster));
-                ShowStatusMessage(UiText.Format("op.caster.hint",commandCaster.unitId));
+                casterIndex = next;
+                casterText.text = UiText.Format("op.caster",next+1,adepts.Count,"V: " + commandCaster.unitValue);
+                ShowStatusMessage(UiText.Format("op.caster.hint",CasterIdentity(commandCaster)));
             }).transform.Find("Label").GetComponent<TMP_Text>();
-            casterText.text = UiText.Format("op.caster",1,adepts.Count,ShortId(commandCaster));
+            casterLabel = casterText; casterIndex = 0; casterCount = adepts.Count;
+            casterText.text = UiText.Format("op.caster",1,adepts.Count,"V: " + commandCaster.unitValue);
         }
 
         // If workers are present in group
@@ -1365,8 +1379,7 @@ public class AoEHUDManager : MonoBehaviour
 
     private readonly List<(Button btn, System.Func<string> blocked)> gatedButtons = new List<(Button, System.Func<string>)>();
 
-    private static string ShortId(Unit unit) => string.IsNullOrEmpty(unit.unitId) ? unit.name
-        : unit.unitId.Substring(0, Mathf.Min(8, unit.unitId.Length));
+    private string CasterIdentity(Unit unit) => GetUnitTitle(unit.unitType) + " V: " + unit.unitValue;
 
     /// <param name="blocked">Returns why the action cannot run now (null = allowed); disables the button and is shown on hover.</param>
     private Button CreateGridButton(string label, string icon, UnityEngine.Events.UnityAction onClick, System.Func<string> blocked = null,
@@ -1433,17 +1446,7 @@ public class AoEHUDManager : MonoBehaviour
         // Operation shortcuts take priority over worker shortcuts in mixed selections.
         if (commandShortcuts.TryGetValue(key, out var existing) && existing != btn) return;
         commandShortcuts[key] = btn;
-        if (btn.transform.Find("ShortcutBadge") != null) return;
-        var badge = UiTheme.Rect(btn.gameObject, "ShortcutBadge", new Vector2(1, 1), new Vector2(1, 1),
-            new Vector2(-27, -25), new Vector2(-3, -3));
-        UiTheme.Sliced(badge.gameObject, "NF_Pill", UiTheme.WoodDark, false);
-        var text = UiTheme.Text(badge.gameObject, "Shortcut", Vector2.zero, Vector2.one,
-            Vector2.zero, Vector2.zero, 14, UiTheme.GoldText, GameSettings.CommandKeyLabel(key), TextAlignmentOptions.Center);
-        text.enableAutoSizing = false;
-        text.fontSize = 14;
-        text.raycastTarget = false;
-        var label = (RectTransform)btn.transform.Find("Label");
-        label.offsetMax = new Vector2(-29, label.offsetMax.y);
+
     }
 
     /// <summary>"SiegeWorkshop" -> "Siege Workshop" so long names wrap instead of truncating.</summary>

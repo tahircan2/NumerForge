@@ -42,6 +42,7 @@ public class HudOverlay : MonoBehaviour
         var v = UiTheme.Rect(canvas, "Toasts", new Vector2(0.33f, 0.72f), new Vector2(0.67f, 0.92f))
             .gameObject.AddComponent<VerticalLayoutGroup>();
         toastRoot = (RectTransform)v.transform;
+        UiTheme.At(toastRoot, new Vector2(.45f, 1), new Vector2(.5f, 1), new Vector2(0, -68f - 52), new Vector2(600, 220));
         v.spacing = 6f;
         v.childAlignment = TextAnchor.UpperCenter;
         v.childControlHeight = true;

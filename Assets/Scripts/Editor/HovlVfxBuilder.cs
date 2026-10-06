@@ -105,9 +105,11 @@ public static class HovlVfxBuilder
             m.playOnAwake = false;
             if (!persistent) { m.duration = Mathf.Min(m.duration, MaxEmitSeconds); m.loop = false; }
             m.scalingMode = ParticleSystemScalingMode.Hierarchy;
-            if (name.StartsWith("Select_") && ps.GetComponent<ParticleSystemRenderer>().renderMode == ParticleSystemRenderMode.Stretch)
+            if (name.StartsWith("Select_")) m.simulationSpeed *= 0.5f;
+            if (name.StartsWith("Select_") && (name == "Select_Pop" || ps.GetComponent<ParticleSystemRenderer>().renderMode == ParticleSystemRenderMode.Stretch))
             {   // Hovl sparks fly 5-7 m/s and the effect scales with the unit/building: slow, short puffs that stay by the circle
-                m.startSpeedMultiplier *= 0.12f;
+                m.startSpeedMultiplier *= 0.06f;
+                m.startSizeMultiplier *= 0.5f;
                 m.startLifetimeMultiplier *= 0.6f;
             }
             var lights = ps.lights; lights.enabled = false;
@@ -123,7 +125,7 @@ public static class HovlVfxBuilder
         var root = new GameObject();
         var rootPs = root.AddComponent<ParticleSystem>();
         rootPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        var rm = rootPs.main; rm.loop = false; rm.playOnAwake = false; rm.duration = 1f; rm.scalingMode = ParticleSystemScalingMode.Hierarchy;
+        var rm = rootPs.main; rm.loop = false; rm.playOnAwake = false; rm.duration = 1f; if (name.StartsWith("Select_")) rm.simulationSpeed = .5f; rm.scalingMode = ParticleSystemScalingMode.Hierarchy;
         var em = rootPs.emission; em.enabled = false;
         root.GetComponent<ParticleSystemRenderer>().enabled = false;
         inner.transform.SetParent(root.transform, false);

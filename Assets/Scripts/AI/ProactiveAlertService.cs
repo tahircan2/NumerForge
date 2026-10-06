@@ -83,12 +83,12 @@ public class ProactiveAlertService : MonoBehaviour
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
             if (u == null || u.IsDead || u.teamId != team) continue;
-            if (Dropped(team, u.unitId, u.currentHealth)) Raise(team, "UNDER_ATTACK", u.transform.position, 15f, $"Your {u.unitType} is under attack");
+            if (Dropped(team, u.unitId, u.currentHealth)) Raise(team, "UNDER_ATTACK", u.transform.position, 15f, $"Your {u.unitType} is under attack", UiText.Translate(u.unitType.ToString()));
         }
         foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
             if (b == null || b.IsDestroyed || b.teamId != team) continue;
-            if (Dropped(team, b.buildingId, b.currentHealth)) Raise(team, "BUILDING_DAMAGED", b.transform.position, 15f, $"Your {b.buildingType} is being attacked");
+            if (Dropped(team, b.buildingId, b.currentHealth)) Raise(team, "BUILDING_DAMAGED", b.transform.position, 15f, $"Your {b.buildingType} is being attacked", UiText.Translate(b.buildingType.ToString()));
         }
     }
 
@@ -118,7 +118,7 @@ public class ProactiveAlertService : MonoBehaviour
             count++;
             first ??= u;
         }
-        if (count > 0) Raise(team, "ENEMY_NEAR_BASE", first.transform.position, 30f, $"{count} enemy unit(s) near your base ({first.unitType} spotted)");
+        if (count > 0) Raise(team, "ENEMY_NEAR_BASE", first.transform.position, 30f, $"{count} enemy unit(s) near your base ({first.unitType} spotted)", count, UiText.Translate(first.unitType.ToString()));
     }
 
     private void CheckPopulation(string team)
@@ -126,7 +126,7 @@ public class ProactiveAlertService : MonoBehaviour
         var eco = PlayerEconomy.Instance?.GetEconomy(team);
         if (eco == null || eco.maxPopulation >= GameData.Constants.populationCeiling) return;
         if (eco.currentPopulation >= eco.maxPopulation - 2)
-            Raise(team, "POPULATION_CAP_NEAR", null, 60f, $"Population {eco.currentPopulation}/{eco.maxPopulation}: build a House or advance an Age");
+            Raise(team, "POPULATION_CAP_NEAR", null, 60f, $"Population {eco.currentPopulation}/{eco.maxPopulation}: build a House or advance an Age", eco.currentPopulation, eco.maxPopulation);
     }
 
     private void CheckObelisk(string team)
@@ -136,7 +136,7 @@ public class ProactiveAlertService : MonoBehaviour
         if (proof == null || !proof.Active) { t.lastObeliskTarget = 0; return; }
         if (proof.Target == t.lastObeliskTarget) return;
         t.lastObeliskTarget = proof.Target;
-        Raise(team, "OBELISK_TARGET", null, 0f, $"The Obelisk asks for {proof.Target}; your units there total {ObeliskProofManager.ValueSum(team)}");
+        Raise(team, "OBELISK_TARGET", null, 0f, $"The Obelisk asks for {proof.Target}; your units there total {ObeliskProofManager.ValueSum(team)}", proof.Target, ObeliskProofManager.ValueSum(team));
     }
 
     private void CheckWeather(string team)
@@ -148,10 +148,10 @@ public class ProactiveAlertService : MonoBehaviour
         var t = For(team);
         if (key == t.lastWeatherWarnCycleKey) return;
         t.lastWeatherWarnCycleKey = key;
-        Raise(team, "WEATHER_SHIFT", null, 0f, $"Weather turns to {w.nextWeather} in {Mathf.CeilToInt(w.timerRemaining)}s");
+        Raise(team, "WEATHER_SHIFT", null, 0f, $"Weather turns to {w.nextWeather} in {Mathf.CeilToInt(w.timerRemaining)}s", UiText.Translate(w.nextWeather.ToString()), Mathf.CeilToInt(w.timerRemaining));
     }
 
-    private void Raise(string team, string type, Vector3? at, float cooldown, string message)
+    private void Raise(string team, string type, Vector3? at, float cooldown, string message, params object[] displayValues)
     {
         var state = For(team);
         if (cooldown > 0f && state.lastRaised.TryGetValue(type, out float t) && Time.time - t < cooldown) return;
@@ -160,7 +160,7 @@ public class ProactiveAlertService : MonoBehaviour
         if (state.alerts.Count > MaxAlerts) state.alerts.RemoveAt(0);
         // The remote team's alerts only feed its AI on the host; they never show on the host's screen.
         if (team != LocalTeam) return;
-        HudOverlay.Toast("⚠ " + message);
+        HudOverlay.Toast(UiText.Format("alert." + type, displayValues));
         Debug.Log($"[Alert] {type}: {message}");
     }
 
