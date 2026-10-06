@@ -9,6 +9,7 @@ public static class AiSettingsPanel
         public TMP_Text Status, KeyHint;
         public TMP_InputField Model, Key;
         public string TestLine = "";
+        private bool rawTestLine;
         private float nextRefresh;
 
         private void OnEnable()
@@ -16,6 +17,7 @@ public static class AiSettingsPanel
             Model.text = AiSettings.Model;
             Key.text = "";
             TestLine = "";
+            rawTestLine=false;
             Refresh();
         }
 
@@ -30,11 +32,12 @@ public static class AiSettingsPanel
         {
             KeyHint.text = AiSettings.HasKey ? UiText.Format("ai.key.saved",AiSettings.MaskedKey) : UiText.Translate("Kayıtlı anahtar yok");
             string service = AiServiceHost.Instance != null ? AiServiceHost.Instance.StatusText : "AI: kapalı";
-            Status.text = TestLine.Length > 0 ? service + "\n" + UiText.Translate(TestLine) : service;
+            Status.text = TestLine.Length > 0 ? service + "\n" + (rawTestLine?TestLine:UiText.Translate(TestLine)) : service;
         }
 
         public void SaveAndTest()
         {
+            rawTestLine=false;
             AiSettings.Model = Model.text;
             if (Key.text.Trim().Length > 0) AiSettings.SetApiKey(Key.text);
             Key.text = "";
@@ -52,12 +55,14 @@ public static class AiSettingsPanel
             StartCoroutine(host.SelfTest((ok, msg) =>
             {
                 TestLine = (ok ? "✔ " : "✖ ") + msg;
+                rawTestLine=true;
                 Refresh();
             }));
         }
 
         public void ClearKey()
         {
+            rawTestLine=false;
             AiSettings.SetApiKey("");
             TestLine = "Anahtar silindi.";
             if (AiServiceHost.Instance != null) AiServiceHost.Instance.Restart();

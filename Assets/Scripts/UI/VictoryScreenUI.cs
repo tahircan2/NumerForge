@@ -43,15 +43,16 @@ public class VictoryScreenUI : MonoBehaviour
     private IEnumerator ShowCoroutine(string winner, string localPlayer, bool bySurrender, bool opponentLeft, bool byProof)
     {
 
-        yield return new WaitForSeconds(0.6f); // tiny drama delay
+        if (!GameSettings.ReducedMotion) yield return new WaitForSeconds(0.6f);
 
         ApplyTheme(winner, localPlayer, bySurrender, opponentLeft, byProof);
         panel.SetActive(true);
+        if (GameSettings.ReducedMotion) { panel.transform.localScale=Vector3.one; yield break; }
 
         // Animate panel scale pop-in
         panel.transform.localScale = Vector3.one * 0.6f;
         float t = 0f;
-        while (t < 1f)
+        while (t < 1f && !GameSettings.ReducedMotion)
         {
             t += Time.unscaledDeltaTime * 3.5f;
             panel.transform.localScale = Vector3.Lerp(Vector3.one * 0.6f, Vector3.one, Mathf.SmoothStep(0f, 1f, t));
