@@ -26,6 +26,7 @@ public static class BotArenaRunner
         foreach (var n in names) if (GameData.GetBotDifficulty(n) == null) return $"unknown difficulty '{n}'";
 
         var queue = new List<string>();
+        string runId = System.DateTime.UtcNow.ToString("yyyyMMddTHHmmssfff");
         uint seed = 1000;
         for (int a = 0; a < names.Length; a++)
             for (int b = a + 1; b < names.Length; b++)
@@ -34,13 +35,13 @@ public static class BotArenaRunner
                     if (i % 2 == 0) seed++;
                     var (p1, p2) = i % 2 == 0 ? (names[a], names[b]) : (names[b], names[a]);
                     queue.Add(string.Join("|", p1, p2, seed, timeScale.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        maxMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                        maxMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture), runId));
                 }
         if (queue.Count == 0) return "need at least two difficulties";
         SessionState.SetString(QueueKey, string.Join(";", queue));
         if (EditorSceneManager.GetActiveScene().path != Scene) EditorSceneManager.OpenScene(Scene);
         EditorApplication.EnterPlaymode();
-        return $"{queue.Count} matches queued → {BotArena.ResultsPath}";
+        return $"{queue.Count} matches queued; run {runId} → {BotArena.MetricsPath}";
     }
 
     public static string Stop()
@@ -75,6 +76,7 @@ public static class BotArenaRunner
             arena.seed = uint.Parse(f[2]);
             arena.timeScale = float.Parse(f[3], inv);
             arena.maxMinutes = float.Parse(f[4], inv);
+            arena.runId = f.Length > 5 ? f[5] : "legacy";
             BotArena.Finished += OnFinished;
         }
         else if (change == PlayModeStateChange.EnteredEditMode)

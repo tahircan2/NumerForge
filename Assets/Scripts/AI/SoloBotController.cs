@@ -49,6 +49,12 @@ public class SoloBotController : MonoBehaviour
     public int AttackCount { get; private set; }
     public int LlmDirectives { get; private set; }
     public int LlmFallbacks { get; private set; }
+    public int ScoutOrders { get; private set; }
+    public float FirstScoutSeconds { get; private set; } = -1;
+    public int ProofGroupDecisions { get; private set; }
+    public int ProofAdjustments { get; private set; }
+    public int OperationAttempts { get; private set; }
+    public int OperationSuccesses { get; private set; }
 
     private static readonly string StrategyUrl = new System.Uri(new System.Uri(AiRequestRouter.GatewayUrl), "/strategy").ToString();
     private bool llmPending;
@@ -102,6 +108,8 @@ public class SoloBotController : MonoBehaviour
         seenEnemies.Clear();
         PostureHistory.Clear();
         AttackCount = LlmDirectives = LlmFallbacks = 0;
+        ScoutOrders = ProofGroupDecisions = ProofAdjustments = OperationAttempts = OperationSuccesses = 0;
+        FirstScoutSeconds = -1;
         llmFailing = false;
         matchId++;
         Debug.Log($"[SoloBot] {Team} difficulty {difficulty.name}");
@@ -219,6 +227,7 @@ public class SoloBotController : MonoBehaviour
                     }
                     ReleaseProofUnits();
                     if (goal == null || !net.ExecuteHostMoveValidation(Team, unit.unitId, goal.worldPosition)) return false;
+                    RecordScout();
                     proofUnits.Add(unit.unitId);
                     return true;
                 }
@@ -260,6 +269,7 @@ public class SoloBotController : MonoBehaviour
             }
         }
         proofUnits.Clear(); foreach (var id in chosen) proofUnits.Add(id);
+        ProofGroupDecisions++;
         return true;
     }
 
@@ -278,7 +288,7 @@ public class SoloBotController : MonoBehaviour
                 int after = OperationService.ValueAfter(add, unit.unitValue, n);
                 if (after == unit.unitValue) continue;
                 if (ProofGroup(FogOfWarManager.RegisteredUnits, Team, proof.Target, centre, proof.Remaining, unit, after) != null
-                    && Cast(add.name, unit, n)) return true;
+                    && Cast(add.name, unit, n)) { ProofAdjustments++; return true; }
             }
         }
         return false;
@@ -589,7 +599,13 @@ public class SoloBotController : MonoBehaviour
             if (w != null && w.teamId == Team && !w.IsDead && !w.IsGarrisoned && !w.isConstructing && (scout == null || w.state == UnitState.Idle)) scout = w;
         if (scout == null) return;
         scouted = TryPlan("Scout", new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string> { scout.unitId }, targetTile = Mirror(tc, GridManager.Instance) });
-        if (scouted) Debug.Log($"[SoloBot] scout {scout.unitId} sent");
+        if (scouted) { RecordScout(); Debug.Log($"[SoloBot] scout {scout.unitId} sent"); }
+    }
+
+    private void RecordScout()
+    {
+        ScoutOrders++;
+        if (FirstScoutSeconds < 0) FirstScoutSeconds = Time.time - matchStart;
     }
 
     // ── Tactical layer (tacticSeconds) ───────────────────────────────────
@@ -720,8 +736,13 @@ public class SoloBotController : MonoBehaviour
         if (ally != null && ally.unitValue < 10) Cast("ADD", ally, 3);
     }
 
-    private bool Cast(string op, Unit target, int n) =>
-        TryPlan($"{op} {target.unitId}", new ActionData { actionType = "CAST_OPERATION", operationType = op, targetUnitId = target.unitId, operationValue = n });
+    private bool Cast(string op, Unit target, int n)
+    {
+        OperationAttempts++;
+        bool ok = TryPlan($"{op} {target.unitId}", new ActionData { actionType = "CAST_OPERATION", operationType = op, targetUnitId = target.unitId, operationValue = n });
+        if (ok) OperationSuccesses++;
+        return ok;
+    }
 
     // The validator gates the plan quietly first; only a valid plan is registered and executed through the shared host path.
     private bool TryPlan(string summary, ActionData action)
