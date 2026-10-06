@@ -39,6 +39,7 @@ public class SoloBotController : MonoBehaviour
     private bool sheltering;
 
     private readonly HashSet<string> retreated = new HashSet<string>();
+    private readonly HashSet<string> proofUnits = new HashSet<string>();
     private readonly List<Unit> visibleEnemies = new List<Unit>();
 
     // Fog-fair memory: enemy units this team has seen, keyed by id, forgotten after EnemyMemorySeconds unseen.
@@ -97,6 +98,7 @@ public class SoloBotController : MonoBehaviour
         nextTactic = Time.time;
         scouted = sheltering = false;
         retreated.Clear();
+        proofUnits.Clear();
         seenEnemies.Clear();
         PostureHistory.Clear();
         AttackCount = LlmDirectives = LlmFallbacks = 0;
@@ -138,12 +140,148 @@ public class SoloBotController : MonoBehaviour
         SendScout(tc);
 
         var army = Army();
-        if (threat.HasValue && army.Count > 0)
-            TryPlan("Defend base", new ActionData { actionType = "MOVE_GROUP", unitIds = army, targetTile = threat.Value });
+        if (threatCount > 0)
+        {
+            ReleaseProofUnits();
+            if (threat.HasValue && army.Count > 0)
+                TryPlan("Defend base", new ActionData { actionType = "MOVE_GROUP", unitIds = army, targetTile = threat.Value });
+        }
+        else if (TryProof(tc)) return;
         else if (Time.time >= nextWave && army.Count > 0 && Starved(tc, eco))
             TryAttackWave(tc, army, 1);
         else if (posture.attacks && Time.time >= nextWave && army.Count >= difficulty.waveSize)
             TryAttackWave(tc, army, difficulty.waveSize);
+    }
+
+    /// <summary>Own units only; a bounded subset sum, nearest units first, never opponent Values.</summary>
+    public static List<Unit> ProofGroup(IEnumerable<Unit> units, string team, int target, Vector3 centre, float remaining, Unit adjusted = null, int adjustedValue = 0)
+    {
+        var c = GameData.Constants.obeliskProof;
+        if (target < c.targetMin || target > c.targetMax || remaining < c.holdSeconds) return null;
+        var candidates = new List<Unit>();
+        foreach (var unit in units)
+        {
+            if (!ObeliskProofManager.CountsForProof(unit, team)) continue;
+            int value = unit == adjusted ? adjustedValue : unit.unitValue;
+            if (value <= 0 || value > target) continue;
+            float distance = Vector2.Distance(new Vector2(unit.transform.position.x, unit.transform.position.z), new Vector2(centre.x, centre.z));
+            // ponytail: straight-line arrival estimate; route-aware feasibility belongs to measured arena failures.
+            if (distance > c.zoneRadius && (unit.moveSpeed <= 0 || (distance - c.zoneRadius) / unit.moveSpeed + c.holdSeconds > remaining)) continue;
+            candidates.Add(unit);
+        }
+        candidates.Sort((a, b) => { int d = (a.transform.position - centre).sqrMagnitude.CompareTo((b.transform.position - centre).sqrMagnitude);
+            return d != 0 ? d : string.CompareOrdinal(a.unitId, b.unitId); });
+        var sums = new List<Unit>[target + 1]; sums[0] = new List<Unit>();
+        foreach (var unit in candidates)
+        {
+            int value = unit == adjusted ? adjustedValue : unit.unitValue;
+            for (int sum = target; sum >= value; sum--)
+                if (sums[sum] == null && sums[sum - value] != null)
+                { sums[sum] = new List<Unit>(sums[sum - value]); sums[sum].Add(unit); }
+        }
+        return sums[target];
+    }
+
+    private void ReleaseProofUnits()
+    {
+        foreach (var unit in FogOfWarManager.RegisteredUnits)
+            if (unit != null && unit.teamId == Team && proofUnits.Contains(unit.unitId) && unit.holdGround)
+                NetworkedActionRequest.Instance?.ExecuteHostStopValidation(Team, unit.unitId, false);
+        proofUnits.Clear();
+    }
+
+    private bool TryProof(TownCenter home)
+    {
+        var proof = ObeliskProofManager.Instance;
+        var net = NetworkedActionRequest.Instance;
+        var grid = GridManager.Instance;
+        if (proof == null || !proof.Active || proof.Remaining < GameData.Constants.obeliskProof.holdSeconds
+            || net == null || grid == null || FogOfWarManager.Instance == null) { ReleaseProofUnits(); return false; }
+        ArithmeticObelisk known = null;
+        foreach (var obelisk in FogOfWarManager.RegisteredObelisks)
+            if (obelisk != null && FogOfWarManager.Instance != null
+                && FogOfWarManager.Instance.GetTileStateAtWorldPos(Team, obelisk.transform.position) != FogState.Unexplored)
+            { known = obelisk; break; }
+        if (known == null)
+        {
+            // Explore the nearest unknown walkable tile, never an unseen Obelisk's actual position.
+            foreach (var unit in FogOfWarManager.RegisteredUnits)
+                if (ObeliskProofManager.CountsForProof(unit, Team) && unit.unitType != UnitType.NumericAdept && !retreated.Contains(unit.unitId))
+                {
+                    if (proofUnits.Contains(unit.unitId) && unit.state == UnitState.Moving) return true;
+                    Node goal = null; float best = float.MaxValue;
+                    // ponytail: one grid scan per scout arrival; frontier caching only if measured large-map cost requires it.
+                    foreach (var node in grid.Grid)
+                    {
+                        if (!node.isWalkable || FogOfWarManager.Instance.GetTileState(Team, node.gridX, node.gridY) != FogState.Unexplored) continue;
+                        float distance = (node.worldPosition - unit.transform.position).sqrMagnitude;
+                        if (distance < best) { best = distance; goal = node; }
+                    }
+                    ReleaseProofUnits();
+                    if (goal == null || !net.ExecuteHostMoveValidation(Team, unit.unitId, goal.worldPosition)) return false;
+                    proofUnits.Add(unit.unitId);
+                    return true;
+                }
+            ReleaseProofUnits(); return false;
+        }
+        var c = GameData.Constants.obeliskProof;
+        var group = ProofGroup(FogOfWarManager.RegisteredUnits, Team, proof.Target, known.transform.position, proof.Remaining);
+        if (group == null && TryProofAdjustment(proof, known.transform.position))
+            group = ProofGroup(FogOfWarManager.RegisteredUnits, Team, proof.Target, known.transform.position, proof.Remaining);
+        if (group == null) { ReleaseProofUnits(); return false; }
+        int region = SelectionManager.WalkableRegionAt(known.transform.position);
+        var destinations = new List<(Unit, Vector3)>();
+        foreach (var slot in SelectionManager.PlanFormation(group, FormationType.Box, known.transform.position, Vector3.forward))
+        {
+            Vector3 destination = SelectionManager.AdjustTargetForObstacles(slot.Item2, region);
+            Vector3 offset = destination - known.transform.position; offset.y = 0;
+            if (offset.magnitude > c.zoneRadius) { ReleaseProofUnits(); return false; }
+            destinations.Add((slot.Item1, destination));
+        }
+        var chosen = new HashSet<string>(); foreach (var unit in group) chosen.Add(unit.unitId);
+        foreach (var unit in FogOfWarManager.RegisteredUnits)
+        {
+            if (!ObeliskProofManager.CountsForProof(unit, Team) || chosen.Contains(unit.unitId)) continue;
+            if (proofUnits.Contains(unit.unitId) && unit.holdGround) net.ExecuteHostStopValidation(Team, unit.unitId, false);
+            Vector3 delta = unit.transform.position - known.transform.position; delta.y = 0;
+            if (unit.unitValue > 0 && delta.magnitude <= c.zoneRadius) net.ExecuteHostMoveValidation(Team, unit.unitId, home.transform.position);
+        }
+        foreach (var slot in destinations)
+        {
+            var unit = slot.Item1;
+            Vector3 delta = unit.transform.position - known.transform.position; delta.y = 0;
+            if (delta.magnitude <= c.zoneRadius)
+            {
+                if (!unit.holdGround) net.ExecuteHostStopValidation(Team, unit.unitId, true);
+            }
+            else if (!proofUnits.Contains(unit.unitId) || unit.state != UnitState.Moving)
+            {
+                net.ExecuteHostMoveValidation(Team, unit.unitId, slot.Item2);
+            }
+        }
+        proofUnits.Clear(); foreach (var id in chosen) proofUnits.Add(id);
+        return true;
+    }
+
+    private bool TryProofAdjustment(ObeliskProofManager proof, Vector3 centre)
+    {
+        var add = GameData.GetOperation("ADD");
+        // ponytail: bounded own-army search at the existing decision rate; optimise only if large-army arena profiling warrants it.
+        foreach (var unit in FogOfWarManager.RegisteredUnits)
+        {
+            if (!ObeliskProofManager.CountsForProof(unit, Team)) continue;
+            var caster = OperationService.NearestAdept(Team, unit.transform.position, add.name);
+            if (OperationService.CasterBlock(caster, add) != null) continue;
+            for (int n = add.paramMin; n <= add.paramMax; n++)
+            {
+                if (OperationService.TargetBlock(caster, add, unit, n) != null) continue;
+                int after = OperationService.ValueAfter(add, unit.unitValue, n);
+                if (after == unit.unitValue) continue;
+                if (ProofGroup(FogOfWarManager.RegisteredUnits, Team, proof.Target, centre, proof.Remaining, unit, after) != null
+                    && Cast(add.name, unit, n)) return true;
+            }
+        }
+        return false;
     }
 
     // Map resources are finite and every unit costs food: with no food node left and no military unit affordable,
@@ -478,7 +616,7 @@ public class SoloBotController : MonoBehaviour
 
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
-            if (u == null || u.IsDead || u.IsGarrisoned || u.teamId != Team || u.unitType == UnitType.Worker || u.unitType == UnitType.NumericAdept) continue;
+            if (u == null || u.IsDead || u.IsGarrisoned || u.teamId != Team || u.unitType == UnitType.Worker || u.unitType == UnitType.NumericAdept || proofUnits.Contains(u.unitId)) continue;
             if (u.currentHealth < u.maxHealth * difficulty.retreatHealth)
             {
                 // No healing in the game: a fallen-back unit stays home as a guard and is left out of later waves.
@@ -563,7 +701,7 @@ public class SoloBotController : MonoBehaviour
     // fighter in combat. One cast per tactical tick; the validator picks an in-range, ready Adept and checks essence and fog.
     private void CastOperation()
     {
-        if (Adepts().Count == 0 || visibleEnemies.Count == 0) return;
+        if (proofUnits.Count > 0 || Adepts().Count == 0 || visibleEnemies.Count == 0) return;
         Unit revealed = null, hidden = null, ally = null;
         foreach (var e in visibleEnemies)
         {
