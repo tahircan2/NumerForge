@@ -577,7 +577,7 @@ public class LobbyNetworkUI : MonoBehaviour
         {
             float ping = FusionSession.Instance != null ? FusionSession.Instance.PeerPingMs() : -1f;
             string pingTag = ping >= 0f ? $"  ·  {ping:F0} ms" : "";
-            p1SlotText.text = "👑 Player 1 (Mavi - Host): BAĞLI" + (isHost ? "" : pingTag);
+            p1SlotText.text = UiText.Translate("👑 Player 1 (Mavi - Host): BAĞLI") + (isHost ? "" : pingTag);
             p1ReadyBadge.text = hReady ? "✔ HAZIR" : "⏳ BEKLİYOR";
             p1ReadyBadge.color = hReady ? new Color(0.3f, 1f, 0.4f) : new Color(1f, 0.85f, 0.3f);
         }
@@ -589,7 +589,7 @@ public class LobbyNetworkUI : MonoBehaviour
             if (p2Connected)
             {
                 float ping2 = FusionSession.Instance != null ? FusionSession.Instance.PeerPingMs() : -1f;
-                p2SlotText.text = "⚔️ Player 2 (Kırmızı - Client): BAĞLI" + (ping2 >= 0f ? $"  ·  {ping2:F0} ms" : "");
+                p2SlotText.text = UiText.Translate("⚔️ Player 2 (Kırmızı - Client): BAĞLI") + (ping2 >= 0f ? $"  ·  {ping2:F0} ms" : "");
                 p2ReadyBadge.text = cReady ? "✔ HAZIR" : "⏳ BEKLİYOR";
                 p2ReadyBadge.color = cReady ? new Color(0.3f, 1f, 0.4f) : new Color(1f, 0.85f, 0.3f);
             }
@@ -619,7 +619,7 @@ public class LobbyNetworkUI : MonoBehaviour
         {
             botDifficultyBtn.gameObject.SetActive(isHost && !isClientConn);
             var d = GameData.GetBotDifficulty(RTSNetworkManager.Instance.botDifficulty);
-            botDifficultyBtnText.text = $"Zorluk: {(d != null ? d.label : RTSNetworkManager.Instance.botDifficulty)}";
+            botDifficultyBtnText.text = UiText.Format("bot.difficulty",UiText.Translate(d!=null?d.label:RTSNetworkManager.Instance.botDifficulty));
         }
 
         if (cheatsBtn != null)

@@ -247,7 +247,11 @@
     {
       "key": "ui.gathering.camp",
       "en": "Gathering camp",
-      "tr": "Toplama kampı"
+      "tr": "Toplama kampı",
+      "aliases": [
+        null,
+        "GatheringCamp"
+      ]
     },
     {
       "key": "ui.default.command.keys.restored",
@@ -697,7 +701,11 @@
     {
       "key": "unit.numeric",
       "en": "Numeric Adept",
-      "tr": "Sayı Ustası"
+      "tr": "Sayı Ustası",
+      "aliases": [
+        null,
+        "NumericAdept"
+      ]
     },
     {
       "key": "unit.backpack.empty",
@@ -1147,17 +1155,29 @@
     {
       "key": "bld.towncenter",
       "en": "Town Center",
-      "tr": "Merkez"
+      "tr": "Merkez",
+      "aliases": [
+        null,
+        "TownCenter"
+      ]
     },
     {
       "key": "bld.archery",
       "en": "Archery Range",
-      "tr": "Okçuluk alanı"
+      "tr": "Okçuluk alanı",
+      "aliases": [
+        null,
+        "ArcheryRange"
+      ]
     },
     {
       "key": "bld.siege",
       "en": "Siege Workshop",
-      "tr": "Kuşatma atölyesi"
+      "tr": "Kuşatma atölyesi",
+      "aliases": [
+        null,
+        "SiegeWorkshop"
+      ]
     },
     {
       "key": "tech.wheelbarrow",
@@ -2417,6 +2437,189 @@
       "key": "ui.ai.tab",
       "en": "AI Commander [F5]",
       "tr": "AI Komutan [F5]"
+    },
+    {
+      "key": "bot.difficulty",
+      "en": "Difficulty: {0}",
+      "tr": "Zorluk: {0}",
+      "keyed": true
+    },
+    {
+      "key": "ai.selftest.ok",
+      "en": "Connected · {0} · {1:0.0}s",
+      "tr": "Bağlantı tamam · {0} · {1:0.0} sn",
+      "keyed": true
+    },
+    {
+      "key": "coverage.static.0",
+      "en": "SMALL 112×112",
+      "tr": "KÜÇÜK 112×112"
+    },
+    {
+      "key": "coverage.static.1",
+      "en": "LARGE 256×256",
+      "tr": "BÜYÜK 256×256"
+    },
+    {
+      "key": "coverage.static.2",
+      "en": "Player 1 (Blue - Host): CONNECTED",
+      "tr": "Player 1 (Mavi - Host): BAĞLI"
+    },
+    {
+      "key": "coverage.static.3",
+      "en": "WAITING",
+      "tr": "BEKLİYOR"
+    },
+    {
+      "key": "coverage.static.4",
+      "en": "Player 2 (Red - Client): WAITING…",
+      "tr": "Player 2 (Kırmızı - Client): BEKLENİYOR..."
+    },
+    {
+      "key": "coverage.static.5",
+      "en": "DISCONNECTED",
+      "tr": "BAĞLANMADI"
+    },
+    {
+      "key": "coverage.static.6",
+      "en": "Start Alone (Solo Test)",
+      "tr": "Tek Başına Başlat (Solo Test)"
+    },
+    {
+      "key": "coverage.static.7",
+      "en": "Against Bot",
+      "tr": "Bota Karşı"
+    },
+    {
+      "key": "coverage.static.8",
+      "en": "Fog of War: NORMAL",
+      "tr": "Savaş Sisi: NORMAL"
+    },
+    {
+      "key": "coverage.static.9",
+      "en": "GAME STARTING: 3…",
+      "tr": "OYUN BAŞLIYOR: 3..."
+    },
+    {
+      "key": "coverage.static.10",
+      "en": "NUMERFORGE — HOST · BLUE",
+      "tr": "İKİ MASA — HOST · MAVİ"
+    },
+    {
+      "key": "coverage.static.11",
+      "en": "NUMERFORGE — CLIENT · RED",
+      "tr": "İKİ MASA — İSTEMCİ · KIRMIZI"
+    },
+    {
+      "key": "coverage.static.12",
+      "en": "👑 Player 1 (Blue - Host): CONNECTED",
+      "tr": "👑 Player 1 (Mavi - Host): BAĞLI"
+    },
+    {
+      "key": "coverage.static.13",
+      "en": "⏳ WAITING",
+      "tr": "⏳ BEKLİYOR"
+    },
+    {
+      "key": "coverage.static.14",
+      "en": "⚔️ Player 2 (Red - Client): CONNECTED",
+      "tr": "⚔️ Player 2 (Kırmızı - Client): BAĞLI"
+    },
+    {
+      "key": "coverage.static.15",
+      "en": "⚔️ Player 2 (Red - Client): WAITING…",
+      "tr": "⚔️ Player 2 (Kırmızı - Client): BEKLENİYOR..."
+    },
+    {
+      "key": "coverage.static.16",
+      "en": "[ DISCONNECTED ]",
+      "tr": "[ BAĞLANMADI ]"
+    },
+    {
+      "key": "coverage.static.17",
+      "en": "✔ READY (Cancel)",
+      "tr": "✔ HAZIR (İptal Et)"
+    },
+    {
+      "key": "coverage.static.18",
+      "en": "🛠️ Cheats: ON",
+      "tr": "🛠️ Hileler: AÇIK"
+    },
+    {
+      "key": "coverage.static.19",
+      "en": "🛠️ Cheats: OFF",
+      "tr": "🛠️ Hileler: KAPALI"
+    },
+    {
+      "key": "coverage.static.20",
+      "en": "👁️ Fog: FULL MAP REVEALED (Test Mode)",
+      "tr": "👁️ Savaş Sisi: TÜM HARİTA AÇIK (Test Modu)"
+    },
+    {
+      "key": "coverage.static.21",
+      "en": "🌫️ Fog of War: NORMAL",
+      "tr": "🌫️ Savaş Sisi: NORMAL (Fog of War)"
+    },
+    {
+      "key": "coverage.static.22",
+      "en": "e.g. K7M2Q",
+      "tr": "örn. K7M2Q"
+    },
+    {
+      "key": "coverage.static.23",
+      "en": "Exit",
+      "tr": "Çık"
+    },
+    {
+      "key": "coverage.static.24",
+      "en": "Easy",
+      "tr": "Kolay"
+    },
+    {
+      "key": "coverage.static.25",
+      "en": "Hard",
+      "tr": "Zor"
+    },
+    {
+      "key": "coverage.static.26",
+      "en": "LLM Commander",
+      "tr": "LLM Komutan"
+    },
+    {
+      "key": "reason.queue",
+      "en": "Queue full ({0})",
+      "tr": "Kuyruk dolu ({0})",
+      "keyed": true
+    },
+    {
+      "key": "reason.population",
+      "en": "Population cap reached ({0})",
+      "tr": "Nüfus sınırına ulaşıldı ({0})",
+      "keyed": true
+    },
+    {
+      "key": "reason.age.current",
+      "en": "{0} requires Age {1} (current: Age {2}).",
+      "tr": "{0} için Çağ {1} gerekir (şimdi: Çağ {2}).",
+      "keyed": true
+    },
+    {
+      "key": "reason.named.age",
+      "en": "{0} requires Age {1}",
+      "tr": "{0} için Çağ {1} gerekir",
+      "keyed": true
+    },
+    {
+      "key": "reason.named.cost",
+      "en": "{0} needs {1}",
+      "tr": "{0} için {1} gerekir",
+      "keyed": true
+    },
+    {
+      "key": "reason.producer",
+      "en": "{0} cannot train {1}",
+      "tr": "{0}, {1} üretemez",
+      "keyed": true
     }
   ]
 }

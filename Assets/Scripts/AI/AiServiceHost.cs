@@ -198,7 +198,7 @@ public class AiServiceHost : MonoBehaviour
             yield return req.SendWebRequest();
             var r = Parse<SelfTestReply>(req.downloadHandler?.text);
             if (r == null) done(false, "AI servisine ulaşılamadı");
-            else if (r.ok) done(true, $"Bağlantı tamam · {r.model} · {r.latency_ms / 1000f:0.0} sn");
+            else if (r.ok) done(true, UiText.Format("ai.selftest.ok",r.model,r.latency_ms/1000f));
             else done(false, ErrorLabel(r.error_code, r.error));
         }
     }
@@ -287,13 +287,13 @@ public class AiServiceHost : MonoBehaviour
 
     private static string ErrorLabel(string code, string fallback) => code switch
     {
-        "no_api_key" => "API anahtarı yok",
-        "invalid_key" => "API anahtarı geçersiz",
-        "model_not_found" => "Model bulunamadı (adını kontrol et)",
-        "rate_limited" => "Sağlayıcı limiti/kotası doldu",
-        "provider_unreachable" => "Sağlayıcıya ulaşılamadı (internet?)",
-        "agent_unavailable" => "AI ajanı yüklenemedi",
-        _ => string.IsNullOrEmpty(fallback) ? "Sağlayıcı hatası" : fallback,
+        "no_api_key" => UiText.Translate("API anahtarı yok"),
+        "invalid_key" => UiText.Translate("API anahtarı geçersiz"),
+        "model_not_found" => UiText.Translate("Model bulunamadı (adını kontrol et)"),
+        "rate_limited" => UiText.Translate("Sağlayıcı limiti/kotası doldu"),
+        "provider_unreachable" => UiText.Translate("Sağlayıcıya ulaşılamadı (internet?)"),
+        "agent_unavailable" => UiText.Translate("AI ajanı yüklenemedi"),
+        _ => string.IsNullOrEmpty(fallback) ? UiText.Translate("Sağlayıcı hatası") : fallback,
     };
 
     [Serializable] private class Health { public bool ready; public string reason; public string model; }

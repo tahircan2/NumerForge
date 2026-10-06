@@ -601,7 +601,7 @@ public class AiCommanderPanel : MonoBehaviour
                 {
                     var uDef = GameData.GetUnit(ut);
                     int cnt = Math.Max(1, action.count);
-                    return UiText.Format("ai.cost.train",uDef.cost.food*cnt,uDef.cost.wood*cnt,uDef.cost.gold*cnt,uDef.populationCost*cnt,uDef.trainedAt);
+                    return UiText.Format("ai.cost.train",uDef.cost.food*cnt,uDef.cost.wood*cnt,uDef.cost.gold*cnt,uDef.populationCost*cnt,UiText.Translate(uDef.trainedAt));
                 }
                 return UiText.Translate("Cost: Unknown unit definition");
 

@@ -43,6 +43,9 @@ public static class LanguageChecks
             Check(UiText.Reason("out of range (12)")=="Menzil dışında (12)","Range gate preserves live range");
             Check(UiText.Reason("must target a enemy unit")=="düşman birimi hedeflenmeli","Target gate translates canonical target");
             Check(UiText.Format("op.caster",2,3,"a19f")=="Usta 2/3\na19f","Caster identity remains readable");
+            Check(UiText.Reason("Barracks requires Age 2 (current: Age 1).")=="Kışla için Çağ 2 gerekir (şimdi: Çağ 1).","Construction age gate preserves both live ages");
+            Check(UiText.Reason("Population cap reached (59/60)")=="Nüfus sınırına ulaşıldı (59/60)","Population gate preserves live counts");
+            Check(UiText.Reason("Spearman needs 60F 20W")=="Mızrakçı için 60F 20W gerekir","Production cost presentation preserves canonical amounts");
             GameSettings.Language=1;
             Check(UiText.Reason("requires Age 3")=="Requires Age 3","English gate");
             Check(UiText.Reason("needs 17 essence")=="Needs 17 Essence","English live cost");
@@ -50,6 +53,9 @@ public static class LanguageChecks
             Check(UiText.Format("network.open","K7M2Q")=="Room 'K7M2Q' created • share this code with your friend.","Room code preserved in authored network wrapper");
             Check(UiText.Format("ai.chat.you","Ayarlar <tag>")=="<b>You:</b> Ayarlar <tag>","Translation never changes raw placeholder prose");
             Check(UiText.Format("victory.stats","Player2",3,7,"Player1").Contains("03:07"),"Victory duration preserves minutes and seconds");
+            var errorLabel=typeof(AiServiceHost).GetMethod("ErrorLabel",BindingFlags.Static|BindingFlags.NonPublic);
+            Check((string)errorLabel.Invoke(null,new object[]{"invalid_key","Ayarlar"})=="Invalid API key","Known provider code has authored translation");
+            Check((string)errorLabel.Invoke(null,new object[]{"unknown","Ayarlar"})=="Ayarlar","Unknown provider prose remains raw even when it matches a UI alias");
             GameSettings.Language=0;
             Check(UiText.Entries.Count>100,"Menu catalog loaded");
             foreach(var entry in UiText.Entries)

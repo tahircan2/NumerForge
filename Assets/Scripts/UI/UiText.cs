@@ -56,6 +56,26 @@ public static class UiText
             return Format("reason.range",source.Substring("out of range (".Length,source.Length-"out of range (".Length-1));
         if(source.Length>=19 && source.StartsWith("must target a ",StringComparison.Ordinal) && source.EndsWith(" unit",StringComparison.Ordinal))
             return Format("reason.target",Translate(source.Substring("must target a ".Length,source.Length-"must target a ".Length-5)));
+        if(source.StartsWith("Queue full (",StringComparison.Ordinal) && source.EndsWith(")",StringComparison.Ordinal))
+            return Format("reason.queue",source.Substring("Queue full (".Length,source.Length-"Queue full (".Length-1));
+        if(source.StartsWith("Population cap reached (",StringComparison.Ordinal) && source.EndsWith(")",StringComparison.Ordinal))
+            return Format("reason.population",source.Substring("Population cap reached (".Length,source.Length-"Population cap reached (".Length-1));
+        const string ageTag=" requires Age ", currentTag=" (current: Age ";
+        int split=source.IndexOf(ageTag,StringComparison.Ordinal);
+        if(split>0)
+        {
+            string age=source.Substring(split+ageTag.Length), name=Translate(source.Substring(0,split));
+            int current=age.IndexOf(currentTag,StringComparison.Ordinal);
+            return current>0 && age.EndsWith(").",StringComparison.Ordinal)
+                ? Format("reason.age.current",name,age.Substring(0,current),age.Substring(current+currentTag.Length,age.Length-current-currentTag.Length-2))
+                : Format("reason.named.age",name,age);
+        }
+        const string needsTag=" needs ";
+        split=source.IndexOf(needsTag,StringComparison.Ordinal);
+        if(split>0) return Format("reason.named.cost",Translate(source.Substring(0,split)),source.Substring(split+needsTag.Length).TrimEnd('.'));
+        const string trainTag=" cannot train ";
+        split=source.IndexOf(trainTag,StringComparison.Ordinal);
+        if(split>0) return Format("reason.producer",Translate(source.Substring(0,split)),Translate(source.Substring(split+trainTag.Length)));
         return Translate(source);
     }
 }

@@ -56,6 +56,17 @@ public static class InputComfortChecks
             Check(!light.enabled && (float)Field(weather,"flash").GetValue(weather)==0,"Existing lightning pulse disabled");
             var camera=new GameObject("ComfortCamera").AddComponent<RTSCameraController>(); camera.Shake(Vector3.zero,1);
             Check((float)Field(camera,"trauma").GetValue(camera)==0,"Reduced camera shake");
+            var resultRoot=new GameObject("ComfortVictory"); resultRoot.SetActive(false);
+            var result=resultRoot.AddComponent<VictoryScreenUI>(); Invoke(result,"BuildUI");
+            var resultPanel=(GameObject)Field(result,"panel").GetValue(result); resultPanel.transform.localScale=Vector3.one*0.6f;
+            var show=typeof(VictoryScreenUI).GetMethod("ShowCoroutine",BindingFlags.NonPublic|BindingFlags.Instance);
+            var reduced=(System.Collections.IEnumerator)show.Invoke(result,new object[]{"Player1","Player1",false,false,false});
+            Check(!reduced.MoveNext() && resultPanel.transform.localScale==Vector3.one,"Reduced victory is immediate and never scales");
+            GameSettings.ReducedMotion=false;
+            var animated=(System.Collections.IEnumerator)show.Invoke(result,new object[]{"Player1","Player1",false,false,false});
+            Check(animated.MoveNext() && animated.Current is WaitForSeconds,"Default victory preserves its delay");
+            animated.MoveNext(); GameSettings.ReducedMotion=true;
+            Check(!animated.MoveNext() && resultPanel.transform.localScale==Vector3.one,"Enabling reduced motion stops an existing victory animation");
             var parent=new GameObject("Keys",typeof(RectTransform)); ((RectTransform)parent.transform).sizeDelta=new Vector2(1920,1080);
             var panel=CommandBindingsPanel.Build(parent); panel.SetActive(true);
             var control=panel.GetComponent<CommandBindingsPanel>(); Invoke(control,"OnEnable");
