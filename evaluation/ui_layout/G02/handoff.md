@@ -1,5 +1,7 @@
 # G02 HUD / selection handoff — 2026-10-06
 
+Implementation PR: #275.
+
 Owner revision: restore the original top ribbon and centered Age plaque rather than the earlier two-row design. Top height 68; Age anchor (.5,1), position (0,-6), size 300x66; top tab/status positions restored. New Proof chip removed; weather and public Proof share a single clipped, intermittently scrolling line. Command letter badges removed; bindings/callbacks unchanged. Bottom unit/building portrait frame is 151.2x137.28 reference pixels (previously 92.4x81.84); absent portraits hide their frame and return the width to the group summary. Native TMP + RectMask2D reveal uses a two-second opening pause, 30 reference pixels/s and an end pause; reduced motion uses discrete pages. Canonical text is unchanged.
 
 Friendly selected units share one pooled Hovl effect, continuously sized to an ellipse enclosing formation bounds, with a fixed particle population instead of one effect per unit. Dead/garrisoned/non-own units are excluded. Selected enemy garrison effects are hidden too. Single building/resource/enemy effects retain their kinds. All four selection prefabs use .5 simulation speed (including particle rotation); spark speed and size multipliers are halved again, and the one-shot pop scale is halved/capped. Deselection/disable clears effects promptly. Rebuild recipe updated; source Hovl import is unavailable in this checkout, so existing built prefabs were edited/saved with native PrefabUtility instead of rebuilding from that missing source. No hand-authored meta/YAML.
