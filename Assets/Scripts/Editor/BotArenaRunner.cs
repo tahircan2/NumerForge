@@ -57,12 +57,14 @@ public static class BotArenaRunner
     private static void Hook()
     {
         EditorApplication.playModeStateChanged += OnPlayModeChanged;
-        EditorApplication.delayCall += ResumeQueue;
+        EditorApplication.update += ResumeQueue;
     }
 
     private static void ResumeQueue()
     {
-        if (Queue().Count > 0 && !EditorApplication.isPlayingOrWillChangePlaymode) EditorApplication.EnterPlaymode();
+        if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+        EditorApplication.update -= ResumeQueue;
+        if (Queue().Count > 0) EditorApplication.EnterPlaymode();
     }
 
     private static List<string> Queue()
@@ -89,7 +91,10 @@ public static class BotArenaRunner
             BotArena.Finished += OnFinished;
         }
         else if (change == PlayModeStateChange.EnteredEditMode)
-            EditorApplication.delayCall += ResumeQueue;
+        {
+            EditorApplication.update -= ResumeQueue;
+            EditorApplication.update += ResumeQueue;
+        }
     }
 
     private static void OnFinished()
