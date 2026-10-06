@@ -33,14 +33,14 @@ def report(rows, run_id):
     for name, values in sorted(counts.items()):
         lines.append(f'| {name} | ' + " | ".join(map(str, values)) + " |")
     lines += ["", "Small samples cannot establish a difficulty curve. Time-cap resource score picks are not victories.", "",
-              "| Seed/team | First scout s | First combat s | First wave s | Longest wave gap s | Idle worker % | Food depleted s | Pop capped s | No military cost affordable s | Proofs / group decisions / adjustments | Cast success / attempts | Observed s |",
+              "| Seed/team | First exploration/scout s | First combat s | First wave s | Longest wave gap s | Idle worker % | Food depleted s | Pop capped s | No military cost affordable s | Proofs / group decisions / adjustments | Cast success / attempts | Observed s |",
               "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for row in rows:
         for team in ("player1", "player2"):
             data = row[team]
             idle = f'{100 * data["idleWorkerSeconds"] / data["workerSeconds"]:.1f}' if data["workerSeconds"] else "n/a"
             lines.append(f'| {row["seed"]}/{data["team"]} {data["difficulty"]} | {event(data["firstScoutSeconds"])} | {event(data["firstCombatSeconds"])} | {event(data["firstWaveSeconds"])} | {data["longestWaveGapSeconds"]:.1f} | {idle} | {data["foodDepletedSeconds"]:.1f} | {data["populationCappedSeconds"]:.1f} | {data["noMilitaryAffordableSeconds"]:.1f} | {data["proofs"]}/{data["proofGroupDecisions"]}/{data["proofAdjustments"]} | {data["operationSuccesses"]}/{data["operationAttempts"]} | {data["observedSeconds"]:.1f} |')
-    lines += ["", "Idle worker ratio is weighted by active, ungarrisoned worker-seconds. Food depletion means no Food node remains anywhere on the authoritative map; it is observer telemetry, not knowledge supplied to the bot. Affordable military cost considers current age and stockpiles, not production prerequisites/queues/population. These are separate indicators, not a diagnosed cause. Proof group decisions count successful reservation ticks; casts count requests accepted by the existing host plan path. Never-observed events are not zero seconds.", "",
+    lines += ["", "Idle worker ratio is weighted by active, ungarrisoned worker-seconds. Food depletion means no Food node remains anywhere on the authoritative map; it is observer telemetry, not knowledge supplied to the bot. Affordable military cost considers current age and stockpiles, not production prerequisites/queues/population. These are separate indicators, not a diagnosed cause. Exploration/scout includes resource-discovery worker moves as well as early/objective scouting in repaired code; zero can mean an immediate opening exploration. Baseline code did not explore with idle workers, so this event is not a like-for-like early-scout latency comparison. Proof group decisions count successful reservation ticks; casts count requests accepted by the existing host plan path. Never-observed events are not zero seconds.", "",
               "| UTC end | Unity | Version | Data fingerprint |", "|---|---|---|---|"]
     for row in rows:
         lines.append(f'| {row["dateUtc"]} | {row["unityVersion"]} | {row["version"]} | {row["dataFingerprint"]} |')
