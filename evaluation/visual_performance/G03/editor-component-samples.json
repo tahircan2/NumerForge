@@ -1,0 +1,852 @@
+{
+  "editor": true,
+  "units": 2,
+  "width": 1920,
+  "height": 720,
+  "quality": 5,
+  "profileEditor": false,
+  "deep": false,
+  "gpuStatus": "Gathered, Enabled, Supported, NotSupportedWithNativeGfxJobs",
+  "rows": [
+    {
+      "frame": 5594,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0574,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5594,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0251,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5594,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0238,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5594,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0556,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5595,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0502,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5595,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0256,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5595,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0237,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5595,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.055,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5596,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.3522,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5596,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0405,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5596,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0339999981,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5596,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0722,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5597,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.1732,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5597,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0765,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5597,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0729,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5597,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.25,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5598,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.2475,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5598,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.146,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5598,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0413,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5598,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0279,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5599,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0729,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5599,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0304,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5599,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0239,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5599,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.1302,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5600,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0416999981,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5600,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0238,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5600,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0223,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5600,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0751,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5601,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.1082,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5601,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0498,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5601,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0365,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5601,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0317,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5602,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0493,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5602,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0296,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5602,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0265,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5602,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.1339,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5603,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.1282,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5603,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0624,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5603,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0429,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5603,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.1018,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5604,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0412,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5604,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0246,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5604,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0226,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5604,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0555,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5605,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.1004,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5605,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0735,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5605,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0672,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5605,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0444,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5606,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.081,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5606,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0698,
+      "gcBytes": 672,
+      "calls": 1
+    },
+    {
+      "frame": 5606,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0273,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5606,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0215,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5607,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0831,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5607,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0441,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5607,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0418,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5607,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0633,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5608,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0518,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5608,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.050499998,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5608,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0233,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5608,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0232,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5609,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0467,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5609,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0264,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5609,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0254,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5609,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0602,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5610,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0561,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5610,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0234,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5610,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0231,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5610,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0624,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5611,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0451,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5611,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0271,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5611,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0231,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5611,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.1843,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5612,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0376,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5612,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0267,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5612,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0235,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5612,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.055999998,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5613,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0877999961,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5613,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.050499998,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5613,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0464,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5613,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0949,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5614,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0426,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5614,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0273,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5614,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0245,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5614,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0634,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5615,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0467,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5615,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0237,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5615,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0229,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5615,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0518,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5616,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0339999981,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5616,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.026,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5616,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.02,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5616,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0484,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5617,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0535,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5617,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0385,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5617,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0284,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5617,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0219,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5618,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0533,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5618,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0728,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5618,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0324,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5618,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0304,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5619,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0539,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5619,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0676,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5619,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0253,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5619,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0242,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5620,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.2231,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5620,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0424,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5620,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0389,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5620,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.019199999,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5621,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0407,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5621,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0278,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5621,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0242,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5621,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0733,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5622,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.0613,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5622,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0394,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5622,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0262,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5622,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0497,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5623,
+      "name": "Assembly-CSharp.dll!::UnitSilhouette.LateUpdate() [Invoke]",
+      "cpuMs": 0.166,
+      "gcBytes": 40,
+      "calls": 1
+    },
+    {
+      "frame": 5623,
+      "name": "Assembly-CSharp.dll!::WorldHealthBar.LateUpdate() [Invoke]",
+      "cpuMs": 0.0723,
+      "gcBytes": 0,
+      "calls": 6
+    },
+    {
+      "frame": 5623,
+      "name": "Assembly-CSharp.dll!::VolumetricFog.LateUpdate() [Invoke]",
+      "cpuMs": 0.0559,
+      "gcBytes": 0,
+      "calls": 1
+    },
+    {
+      "frame": 5623,
+      "name": "Assembly-CSharp.dll!::AudioService.Update() [Invoke]",
+      "cpuMs": 0.0545,
+      "gcBytes": 0,
+      "calls": 1
+    }
+  ]
+}

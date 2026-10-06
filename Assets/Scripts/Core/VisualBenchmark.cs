@@ -22,6 +22,7 @@ public class VisualBenchmark : MonoBehaviour
         public uint seed;
         public float seconds, uiScale;
         public bool isEditor, focused, frameTimingEnabled, screenshotCaptured;
+        public int unfocusedSamples;
         public Vector3 cameraPosition, cameraRotation;
         public Distribution[] metrics;
     }
@@ -54,6 +55,7 @@ public class VisualBenchmark : MonoBehaviour
     private readonly List<Metric> counters = new List<Metric>();
     private readonly List<Unit> army = new List<Unit>();
     private bool sampling, galleryFailed;
+    private int unfocusedSamples;
     private string output;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -72,6 +74,7 @@ public class VisualBenchmark : MonoBehaviour
     private void Update()
     {
         if (!sampling) return;
+        if (!Application.isFocused) unfocusedSamples++;
         FrameTimingManager.CaptureFrameTimings();
         if (Time.unscaledDeltaTime > 0) frames.Add(Time.unscaledDeltaTime * 1000d);
         foreach (var metric in counters) metric.Sample();
@@ -93,7 +96,9 @@ public class VisualBenchmark : MonoBehaviour
         QualitySettings.vSyncCount = 0; // The tier resets VSync; preserve the launch frame cap for a reproducible capture.
         foreach (var aa in FindObjectsByType<QualityAntiAliasing>()) aa.Apply();
         LobbyNetworkUI.SelectedPresetId = MapPresetId.Small_1v1; LobbyNetworkUI.SelectedSeed = seed;
-        var net = RTSNetworkManager.Instance; net.ConfigureSolo(); net.StartSoloMatch(false);
+        var net = RTSNetworkManager.Instance; net.ConfigureSolo();
+        UnityEngine.Random.InitState(unchecked((int)seed)); // Opt-in diagnostic: identical cosmetic scatter, not just map topology.
+        net.StartSoloMatch(false);
         if (net.lobbyState != NetworkLobbyState.InGame) { Debug.LogError("[VisualBench] FAIL match start"); Application.Quit(1); yield break; }
         yield return null;
         var home = FogOfWarManager.RegisteredBuildings.OfType<TownCenter>().First(x => x.teamId == "Player1");
@@ -108,6 +113,30 @@ public class VisualBenchmark : MonoBehaviour
         }
         yield return null;
         SelectionManager.Instance.SelectUnits(army.Take(5));
+        SelectionManager.Instance.enabled = false; // Diagnostic view/selection must not change with desktop input.
+        string disabled = Arg("-bench-disable", "");
+        switch (disabled)
+        {
+            case "silhouette": FindAnyObjectByType<UnitSilhouette>().enabled = false; break;
+            case "unitshadows":
+                foreach (var unit in FogOfWarManager.RegisteredUnits)
+                    foreach (var renderer in unit.GetComponentsInChildren<Renderer>())
+                        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                break;
+            case "postfx": Camera.main.GetComponent<UnityEngine.Rendering.PostProcessing.PostProcessLayer>().enabled = false; break;
+            case "fog": FindAnyObjectByType<VolumetricFog>().enabled = false; break;
+            case "grass": GrassRenderer.Instance.enabled = false; break;
+            case "trees":
+                foreach (var root in FindObjectsByType<Transform>())
+                    if (root.name == "Nature" && root.parent != null) root.gameObject.SetActive(false);
+                break;
+            case "badges":
+                foreach (var bar in FindObjectsByType<WorldHealthBar>())
+                    foreach (var canvas in bar.GetComponentsInChildren<Canvas>()) canvas.enabled = false;
+                break;
+            case "": break;
+            default: throw new ArgumentException("Unknown diagnostic -bench-disable: " + disabled);
+        }
         var camera = RTSCameraController.Instance;
         camera.FocusOnPosition(centre); camera.enabled = false; // Fixed view, independent of desktop mouse focus.
         yield return new WaitForSecondsRealtime(10); // Warm-up: shader/asset loads and native entity registration.
@@ -120,6 +149,7 @@ public class VisualBenchmark : MonoBehaviour
         int startUnits = FogOfWarManager.RegisteredUnits.Count;
         float started = Time.realtimeSinceStartup, nextMove = started; int pass = 0;
         sampling = true;
+        Debug.Log("[VisualBench] sampling " + count + " units; disabled=" + disabled);
         while (Time.realtimeSinceStartup - started < seconds)
         {
             if (Time.realtimeSinceStartup >= nextMove)
@@ -133,6 +163,7 @@ public class VisualBenchmark : MonoBehaviour
             yield return null;
         }
         sampling = false;
+        Debug.Log("[VisualBench] sampling finished; awaiting rendered capture");
         float duration = Time.realtimeSinceStartup - started;
         string shot = Path.ChangeExtension(output, ".png");
         yield return new WaitForEndOfFrame();
@@ -142,13 +173,14 @@ public class VisualBenchmark : MonoBehaviour
         var report = new Report { utc = DateTime.UtcNow.ToString("o"), unity = Application.unityVersion, version = Application.version,
             ssot = GameData.ContentFingerprint, cpu = SystemInfo.processorType, gpu = SystemInfo.graphicsDeviceName,
             api = SystemInfo.graphicsDeviceType.ToString(), os = SystemInfo.operatingSystem,
-            quality = QualitySettings.names[QualitySettings.GetQualityLevel()], workload = "Small fixed-camera native mixed army, movement every 5s; no bot/combat", screenshot = shot,
+            quality = QualitySettings.names[QualitySettings.GetQualityLevel()], workload = "Small fixed-camera native mixed army, movement every 5s; no bot/combat; disabled=" + disabled, screenshot = shot,
             width = Screen.width, height = Screen.height, ramMb = SystemInfo.systemMemorySize, graphicsCapacityMb = SystemInfo.graphicsMemorySize,
             requestedUnits = count, startUnits = startUnits, endUnits = FogOfWarManager.RegisteredUnits.Count, seed = seed,
             frameCap = Application.targetFrameRate, vsync = QualitySettings.vSyncCount, msaa = QualitySettings.antiAliasing,
             seconds = duration, uiScale = GameSettings.UiScale, cameraPosition = Camera.main.transform.position,
             isEditor = Application.isEditor, focused = Application.isFocused, frameTimingEnabled = FrameTimingManager.IsFeatureEnabled(),
             screenshotCaptured = captured,
+            unfocusedSamples = unfocusedSamples,
             cameraRotation = Camera.main.transform.eulerAngles, metrics = metrics.ToArray() };
         File.WriteAllText(output, JsonUtility.ToJson(report, true));
         Debug.Log("[VisualBench] complete " + output);

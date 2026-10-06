@@ -77,7 +77,8 @@ public class UnitSilhouette : MonoBehaviour
         mat.SetColor("_Color", CoverColor(sel.playerTeam, false));
         selectedMat.SetColor("_Color", CoverColor(sel.playerTeam, true));
         selected.Clear();
-        foreach (var unit in sel.SelectedUnits) selected.Add(unit);
+        var units = sel.SelectedUnits;
+        for (int i = 0; i < units.Count; i++) selected.Add(units[i]);
         GeometryUtility.CalculateFrustumPlanes(cam, planes);
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {

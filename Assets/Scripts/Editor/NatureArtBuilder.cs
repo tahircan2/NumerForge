@@ -40,6 +40,67 @@ public static class NatureArtBuilder
     private static Material forestAtlas, bitsAtlas;
     private static readonly Dictionary<string, Material> megaMats = new Dictionary<string, Material>();
 
+    private static readonly string[] RingTrees = { "PF_NAT_TreeCommon", "PF_NAT_Pine", "PF_NAT_TreeStylized" };
+
+    public static void ConfigureRingTreeLods(GameObject root)
+    {
+        if (System.Array.IndexOf(RingTrees, root.name) < 0) return;
+        foreach (var group in root.GetComponentsInChildren<LODGroup>())
+        {
+            var lods = group.GetLODs();
+            if (lods.Length != 3) throw new System.InvalidOperationException("Ring tree must retain its three authored meshes.");
+            lods[0].screenRelativeTransitionHeight = .3f;
+            lods[1].screenRelativeTransitionHeight = .12f;
+            lods[2].screenRelativeTransitionHeight = .005f;
+            for (int i = 0; i < lods.Length; i++) lods[i].fadeTransitionWidth = .15f;
+            group.SetLODs(lods);
+            group.fadeMode = LODFadeMode.CrossFade;
+            group.animateCrossFading = true;
+        }
+    }
+
+    [MenuItem("Tools/CSE377/Art/Tune Ring Tree LODs")]
+    public static void TuneRingTreeLods()
+    {
+        foreach (var name in RingTrees)
+        {
+            string path = ResDir + "Nature/" + name + ".prefab";
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try { ConfigureRingTreeLods(root); PrefabUtility.SaveAsPrefabAsset(root, path); }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        VerifyRingTreeLods();
+    }
+
+    public static void VerifyRingTreeLods()
+    {
+        foreach (var name in RingTrees)
+        {
+            var root = AssetDatabase.LoadAssetAtPath<GameObject>(ResDir + "Nature/" + name + ".prefab");
+            var groups = root.GetComponentsInChildren<LODGroup>();
+            if (groups.Length != 1) throw new System.Exception("Missing authored tree LOD group: " + name);
+            var group = groups[0]; var lods = group.GetLODs();
+            long previous = long.MaxValue;
+            for (int i = 0; i < 3; i++)
+            {
+                long triangles = 0;
+                foreach (var renderer in lods[i].renderers)
+                {
+                    var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+                    for (int s = 0; s < mesh.subMeshCount; s++) triangles += mesh.GetIndexCount(s) / 3;
+                    foreach (var material in renderer.sharedMaterials)
+                        if (!material.enableInstancing || ShaderUtil.ShaderHasError(material.shader)) throw new System.Exception("Tree material cannot instance/render.");
+                }
+                if (triangles <= 0 || triangles >= previous) throw new System.Exception("Tree LOD does not reduce geometry.");
+                previous = triangles;
+            }
+            if (lods[0].screenRelativeTransitionHeight != .3f || lods[1].screenRelativeTransitionHeight != .12f ||
+                lods[2].screenRelativeTransitionHeight != .005f || group.fadeMode != LODFadeMode.CrossFade || !group.animateCrossFading)
+                throw new System.Exception("Tree LOD thresholds/fade changed.");
+        }
+        Debug.Log("[NatureArtBuilder] PASS ring tree authored LOD geometry / screen thresholds / crossfade / instancing");
+    }
+
     [MenuItem("Tools/CSE377/Art/Build V5 Nature")]
     public static void Build()
     {
@@ -225,6 +286,7 @@ public static class NatureArtBuilder
         if (noShadow)
             foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         foreach (var col in root.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
+        ConfigureRingTreeLods(root);
         PrefabUtility.SaveAsPrefabAsset(root, ResDir + relPath + ".prefab");
         Object.DestroyImmediate(root);
     }

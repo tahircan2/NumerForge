@@ -6,6 +6,37 @@ using UnityEngine;
 
 public static class ArtReadabilityChecks
 {
+    public static void RunFogBuffers(VolumetricFog fog)
+    {
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+        var tick = (Action)Delegate.CreateDelegate(typeof(Action), fog, typeof(VolumetricFog).GetMethod("LateUpdate", flags));
+        var directions = typeof(VolumetricFog).GetField("ambientDirections", flags);
+        var colors = typeof(VolumetricFog).GetField("ambient", flags);
+        object originalDirections = directions.GetValue(fog), originalColors = colors.GetValue(fog);
+        var previous = RenderSettings.ambientProbe;
+        try
+        {
+            foreach (float strength in new[] { .2f, .8f })
+            {
+                var probe = new UnityEngine.Rendering.SphericalHarmonicsL2();
+                probe.AddAmbientLight(Color.white * strength);
+                RenderSettings.ambientProbe = probe;
+                var expected = new Color[1];
+                probe = RenderSettings.ambientProbe;
+                probe.Evaluate(new[] { Vector3.up }, expected);
+                tick(); tick();
+                var mat = (Material)typeof(VolumetricFog).GetField("mat", flags).GetValue(fog);
+                if (!ReferenceEquals(originalDirections, directions.GetValue(fog)) ||
+                    !ReferenceEquals(originalColors, colors.GetValue(fog)) ||
+                    (mat.GetColor("_FogAmbient") - expected[0] * RenderSettings.ambientIntensity).maxColorComponent > .0001f ||
+                    (expected[0] * RenderSettings.ambientIntensity - mat.GetColor("_FogAmbient")).maxColorComponent > .0001f)
+                    throw new Exception("Fog ambient buffers changed or stale probe lighting reached the material.");
+            }
+        }
+        finally { RenderSettings.ambientProbe = previous; tick(); }
+        Debug.Log("[ArtReadabilityChecks] PASS reused fog buffers / changing ambient probe");
+    }
+
     public static void Run(Shader shader = null)
     {
         if (shader == null) shader = Shader.Find("Hidden/VolumetricFog");
