@@ -43,11 +43,21 @@ public class ObeliskProofManager : MonoBehaviour
         int sum = 0;
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
-            if (u == null || u.IsDead || u.IsGarrisoned || u.teamId != team || u.unitType == UnitType.Worker) continue;
+            if (!CountsForProof(u, team)) continue;
             Vector3 d = u.transform.position - obelisk.transform.position;
             d.y = 0f;
             if (d.magnitude <= C.zoneRadius) sum += u.unitValue;
         }
+        return sum;
+    }
+
+    public static bool CountsForProof(Unit unit, string team) => unit != null && !unit.IsDead && !unit.IsGarrisoned
+        && unit.teamId == team && unit.unitType != UnitType.Worker;
+
+    public static int SelectedValueSum(System.Collections.Generic.IEnumerable<Unit> units, string team)
+    {
+        int sum = 0;
+        if (units != null) foreach (var unit in units) if (CountsForProof(unit, team)) sum += unit.unitValue;
         return sum;
     }
 

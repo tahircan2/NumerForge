@@ -52,6 +52,43 @@ public static class PlayerInformationChecks
             var action = new ActionData { actionType = "CAST_OPERATION", operationType = "ADD", operationValue = 1, targetUnitId = target.unitId, description = "free (untrusted model claim)" };
             var def = GameData.GetOperation("ADD");
             int clearCost = OperationService.EffectiveCost(first, def);
+            Check(OperationService.ValueAfter(def, 9, 3) == 10, "ADD clamps at the existing Value ceiling.");
+            Check(OperationService.ValueAfter(GameData.GetOperation("SUBTRACT"), 1, 3) == 0, "SUBTRACT clamps at zero.");
+            Check(OperationService.ValueAfter(GameData.GetOperation("DIVIDE"), 9, 2) == 4, "DIVIDE uses integer division.");
+            Check(OperationService.ValueAfter(GameData.GetOperation("POWER"), 4, 0) == 10, "POWER clamps the square.");
+            Check(OperationService.ValueAfter(GameData.GetOperation("DERIVATIVE"), 9, 0) == 0, "DERIVATIVE resets Value.");
+            foreach (var operation in GameData.Operations)
+            {
+                int n = operation.paramMax == 0 ? 0 : operation.paramMin;
+                foreach (int beforeValue in new[] { 0, 2, 9, 10 })
+                {
+                    target.SetValue(beforeValue);
+                    int predicted = OperationService.ValueAfter(operation, beforeValue, n);
+                    typeof(OperationService).GetMethod("ApplyTo", BindingFlags.Static | BindingFlags.NonPublic)
+                        .Invoke(null, new object[] { operation, n, target, 0f });
+                    Check(target.unitValue == predicted, "Operation preview/application parity: " + operation.name);
+                }
+            }
+            target.SetValue(9);
+            int essenceBefore = eco.numberEssence;
+            string preview = OperationService.Preview(first, def, target, 2);
+            Check(preview.Contains("9") && preview.Contains("10") && target.unitValue == 9 && eco.numberEssence == essenceBefore,
+                "Clamped preview never changes Value or Essence.");
+            var hostileOp = GameData.GetOperation("SUBTRACT");
+            Check(OperationService.Preview(first, hostileOp, hidden, hostileOp.paramMin)
+                == OperationService.Preview(first, hostileOp, null, hostileOp.paramMin), "Hidden/absent operation target disclosure parity.");
+            target.garrisonedIn = "test";
+            Check(OperationService.Preview(first, def, target, 1) == OperationService.Preview(first, def, null, 1), "Garrisoned targets are unavailable.");
+            target.garrisonedIn = null;
+            target.unitValue = 3; first.unitValue = 2; hidden.unitValue = 10;
+            Check(ObeliskProofManager.SelectedValueSum(new[] { first, target, hidden }, "Player1") == 5, "Selection sum is own military only.");
+            target.unitType = UnitType.Worker;
+            Check(ObeliskProofManager.SelectedValueSum(new[] { first, target }, "Player1") == 2, "Workers do not contribute.");
+            target.unitType = UnitType.Spearman;
+            target.transform.position = Vector3.one * (def.range + 1);
+            Check(OperationService.Preview(first, def, target, 1).Contains(UiText.Format("preview.approach")), "Out-of-range preview describes the existing approach command.");
+            Check(OperationService.TargetBlock(first, def, target, 0).StartsWith("parameter"), "Invalid parameters cannot bypass validation through approach.");
+            target.transform.position = Vector3.zero;
             foreach (var kind in new[] { WeatherType.Clear, WeatherType.Heatwave })
             {
                 weather.currentWeather = kind;

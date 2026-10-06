@@ -316,12 +316,7 @@ public class AoEHUDManager : MonoBehaviour
 
     private void CastPendingAt(Vector2 screenPos)
     {
-        Ray ray = Camera.main.ScreenPointToRay(screenPos);
-        Unit target = null;
-        if (Physics.Raycast(ray, out RaycastHit hit, 1000f)) target = hit.collider.GetComponentInParent<Unit>();
-        if (target == null && Physics.SphereCast(ray, 0.65f, out RaycastHit sHit, 1000f)) target = sHit.collider.GetComponentInParent<Unit>();
-        // A fogged enemy must read as "nothing there", not "not visible".
-        if (target != null && target.teamId != pendingCaster.teamId && !pendingCaster.CanSee(target)) target = null;
+        Unit target = OperationTargetAt(screenPos);
         if (target == null) { ShowStatusMessage("No visible unit here. Choose another target • Esc cancels."); return; }
 
         var op = pendingOp;
@@ -338,6 +333,56 @@ public class AoEHUDManager : MonoBehaviour
 
         if (ok) EndTargeting(IsNetworkClient ? UiText.Format("op.request",UiText.Translate(op.name)) : UiText.Format("op.cast",UiText.Translate(op.name),GetUnitTitle(target.unitType)));
         else ShowStatusMessage(UiText.Format("op.retry",UiText.Translate(op.name),UiText.Reason(reason)));
+    }
+
+    private Unit OperationTargetAt(Vector2 screenPos)
+    {
+        if (Camera.main == null || pendingCaster == null) return null;
+        Ray ray = Camera.main.ScreenPointToRay(screenPos);
+        Unit target = null;
+        if (Physics.Raycast(ray, out RaycastHit hit, 1000f)) target = hit.collider.GetComponentInParent<Unit>();
+        if (target == null && Physics.SphereCast(ray, 0.65f, out RaycastHit sHit, 1000f)) target = sHit.collider.GetComponentInParent<Unit>();
+        // A fogged enemy must read as "nothing there", not "not visible".
+        if (target != null && target.teamId != pendingCaster.teamId && !pendingCaster.CanSee(target)) target = null;
+        return target;
+    }
+
+    private GameObject tacticalPanel;
+    private TMP_Text tacticalText;
+    private float nextTacticalRefresh;
+
+    private void RefreshTacticalLens()
+    {
+        var proof = ObeliskProofManager.Instance;
+        var selection = SelectionManager.Instance;
+        int selected = ObeliskProofManager.SelectedValueSum(selection != null ? selection.SelectedUnits : null, LocalTeam);
+        bool show = (pendingOp != null || (proof != null && proof.Active && selected > 0)) && !EscMenuUI.IsOpen
+            && !SelectionManager.IsTypingInField && !(AiCommanderPanel.Instance != null && AiCommanderPanel.Instance.IsOpen);
+        if (!show) { if (tacticalPanel != null) tacticalPanel.SetActive(false); return; }
+        if (Time.unscaledTime < nextTacticalRefresh && tacticalPanel != null && tacticalPanel.activeSelf) return;
+        nextTacticalRefresh = Time.unscaledTime + 0.1f;
+        if (tacticalPanel == null)
+        {
+            tacticalPanel = UiTheme.Panel(gameObject, "TacticalLens", Vector2.one, Vector2.one, UiTheme.WoodDark, raycast: false).gameObject;
+            UiTheme.At((RectTransform)tacticalPanel.transform, Vector2.one, Vector2.one, new Vector2(-20, -170), new Vector2(440, 260));
+            ((RectTransform)tacticalPanel.transform).pivot = Vector2.one;
+            tacticalText = UiTheme.Text(tacticalPanel, "Readout", Vector2.zero, Vector2.one, new Vector2(18, 14), new Vector2(-18, -14),
+                17, UiTheme.Ivory, "", TextAlignmentOptions.TopLeft);
+            tacticalText.enableAutoSizing = false;
+            tacticalText.textWrappingMode = TextWrappingModes.Normal;
+        }
+        tacticalPanel.SetActive(true);
+        Unit target = Mouse.current != null && !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+            ? OperationTargetAt(Mouse.current.position.ReadValue()) : null;
+        string text = pendingOp != null ? OperationService.Preview(pendingCaster, pendingOp, target, ParamFor(pendingOp, opParam)) : "";
+        if (proof != null && proof.Active)
+        {
+            int zone = ObeliskProofManager.ValueSum(LocalTeam);
+            text += (text.Length > 0 ? "\n\n" : "") + UiText.Format("lens.proof", proof.Target, zone,
+                (proof.Target - zone).ToString("+0;-0;0"), selected, Mathf.CeilToInt(proof.Remaining), GameData.Constants.obeliskProof.holdSeconds);
+        }
+        tacticalText.text = text;
+        ((RectTransform)tacticalPanel.transform).sizeDelta = new Vector2(440, Mathf.Clamp(tacticalText.preferredHeight + 28, 100, 300));
     }
 
     private void HandleKeyboardShortcuts()
@@ -455,6 +500,7 @@ public class AoEHUDManager : MonoBehaviour
 
     private void LateUpdate()
     {
+        RefreshTacticalLens();
         if (Time.unscaledTime >= nextRibbonRefresh)
         {
             nextRibbonRefresh = Time.unscaledTime + HudTextInterval;

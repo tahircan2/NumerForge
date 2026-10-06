@@ -2772,6 +2772,66 @@
       "en": "The Proof window ended. Choose Retry for a fresh practice event. Move the whole army into the circle, adjust the sum, then hold it. Normal Proof duration and scoring apply.",
       "tr": "Kanıt penceresi kapandı. Yeni eğitim için Tekrar dene seç. Tüm orduyu çembere taşı; toplamı ayarla ve tut. Normal Kanıt süresi ve puanlama geçerli.",
       "keyed": true
+    },
+    {
+      "key": "preview.header",
+      "en": "{0}{1} • {2}E • {3} m",
+      "tr": "{0}{1} • {2}E • {3} m",
+      "keyed": true
+    },
+    {
+      "key": "preview.aim",
+      "en": "Aim at a visible unit • Esc cancels",
+      "tr": "Görünen bir birimi hedefle • Esc iptal",
+      "keyed": true
+    },
+    {
+      "key": "preview.reveal",
+      "en": "Reveal Value for {0} s",
+      "tr": "Değeri {0} sn açığa çıkar",
+      "keyed": true
+    },
+    {
+      "key": "preview.unknown",
+      "en": "Value hidden • result unknown until revealed",
+      "tr": "Değer gizli • açığa çıkana dek sonuç bilinmiyor",
+      "keyed": true
+    },
+    {
+      "key": "preview.value",
+      "en": "Value {0} => {1}",
+      "tr": "Değer {0} => {1}",
+      "keyed": true
+    },
+    {
+      "key": "preview.temporary",
+      "en": "Gain +{0} expires after {1:0.#} s",
+      "tr": "+{0} artış {1:0.#} sn sonra geri alınır",
+      "keyed": true
+    },
+    {
+      "key": "preview.area",
+      "en": "Primary target preview • area {0} m",
+      "tr": "Ana hedef önizlemesi • alan {0} m",
+      "keyed": true
+    },
+    {
+      "key": "preview.approach",
+      "en": "Click: approach, then cast • host rechecks",
+      "tr": "Tıkla: yaklaş ve uygula • sunucu tekrar denetler",
+      "keyed": true
+    },
+    {
+      "key": "preview.ready",
+      "en": "Click to cast • host rechecks",
+      "tr": "Uygulamak için tıkla • sunucu tekrar denetler",
+      "keyed": true
+    },
+    {
+      "key": "lens.proof",
+      "en": "PROOF {0} • zone {1} • difference {2}\nSelected Value {3} • {4} s left\nHold {5} s; enemy match interrupts.",
+      "tr": "KANIT {0} • bölge {1} • fark {2}\nSeçili değer {3} • kalan {4} sn\n{5} sn tut; rakip eşleşmesi kesintiye uğratır.",
+      "keyed": true
     }
   ]
 }
