@@ -533,6 +533,7 @@ public class WorkerUnit : Unit
             if (PlayerEconomy.Instance != null && carriedAmount > 0)
             {
                 PlayerEconomy.Instance.AddResource(carriedResourceType, carriedAmount, teamId);
+                TrainingFlow.Instance?.RecordDeposit(teamId);
                 VfxPool.Play("Deposit_" + carriedResourceType, transform.position + Vector3.up);
                 Debug.Log($"[WorkerUnit] Deposited {carriedAmount} {carriedResourceType} to {teamId} Economy. Total Food: {PlayerEconomy.Instance.GetEconomy(teamId).food}");
             }

@@ -209,6 +209,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             GameObject mvbObj = new GameObject("MapVisualBuilder");
             mvbObj.AddComponent<MapVisualBuilder>();
         }
+        if (TrainingFlow.Instance == null) new GameObject("TrainingFlow").AddComponent<TrainingFlow>();
     }
 
     private static TMP_Text Label(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, float size, Color color,
