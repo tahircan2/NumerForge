@@ -564,6 +564,11 @@ public class AoEHUDManager : MonoBehaviour
                 networkStatusText.color = ping < 80f ? new Color(0.4f, 1f, 0.5f) : ping < 160f ? new Color(1f, 0.85f, 0.3f) : new Color(1f, 0.45f, 0.35f);
             }
         }
+        else if (networkStatusText != null && RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.offline)
+        {
+            networkStatusText.text = UiText.Translate(TrainingFlow.Selected != TrainingFlow.Lesson.None ? "TRAINING" : "LOCAL MATCH");
+            networkStatusText.color = UiTheme.GoldText;
+        }
     }
 
     private object lastSelectedTarget = null;

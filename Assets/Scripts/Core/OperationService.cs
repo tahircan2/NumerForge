@@ -100,6 +100,7 @@ public static class OperationService
         VfxPool.Play("Op_" + char.ToUpperInvariant(def.name[0]) + def.name.Substring(1).ToLowerInvariant(), target.transform.position);
 
         Debug.Log($"[Operation PASS] {def.name}({n}) by {caster.unitId} on {target.unitId} → Value {target.unitValue}.");
+        TrainingFlow.Instance?.RecordCast(caster, def.name, target);
         return true;
     }
 

@@ -19,6 +19,7 @@ public class LobbyNetworkUI : MonoBehaviour
     private static bool menuDone;
     private static bool soloSetup;
     private GameObject roomCodeControls;
+    private GameObject trainingChoices;
     private TextMeshProUGUI lobbyFooter;
 
     private GameObject lobbyPanel;
@@ -223,6 +224,14 @@ public class LobbyNetworkUI : MonoBehaviour
         copyBtn.GetComponentInChildren<TextMeshProUGUI>().text = "Kopyala";
         roomStatusText = CreateText(lobbyPanel, "RoomStatus", new Vector2(0, 166), new Vector2(1000, 30), 14, FontStyle.Italic, UiTheme.Gold, "", TextAnchor.MiddleCenter);
         roomStatusText.textWrappingMode = TextWrappingModes.Normal;
+        trainingChoices=UiTheme.Rect(lobbyPanel,"TrainingChoices",Vector2.zero,Vector2.one).gameObject;
+        foreach(var lesson in new[]{TrainingFlow.Lesson.Economy,TrainingFlow.Lesson.Operations,TrainingFlow.Lesson.Proof})
+        {
+            var chosen=lesson;
+            var button=CreateButton(trainingChoices,"Training_"+lesson,new Vector2(((int)lesson-2)*280,206),new Vector2(260,42),UiTheme.ButtonWood,()=>TrainingFlow.Launch(chosen));
+            button.GetComponentInChildren<TextMeshProUGUI>().text=UiText.Format("training.entry",(int)lesson,UiText.Format("training.name."+lesson));
+            button.GetComponentInChildren<TextMeshProUGUI>().fontSize=14;
+        }
 
         // 4. Map column
         mapPresetGroup = CardAt(lobbyPanel, "MapPresetCard", new Vector2(-275, 12), new Vector2(520, 270), UiTheme.WoodDark, true);
@@ -478,6 +487,8 @@ public class LobbyNetworkUI : MonoBehaviour
         SyncScreens();
     }
 
+    public static void OpenMenuOnReload() { menuDone=false; soloSetup=false; }
+
     private void ShowSoloSetup()
     {
         if(RTSNetworkManager.Instance==null) return;
@@ -530,6 +541,12 @@ public class LobbyNetworkUI : MonoBehaviour
         }
         if(subtitleText!=null) subtitleText.text=soloSetup ? "Local bot • no API needed. LLM: optional paid API; rule-based fallback." : "Photon Fusion · oda kodu ile bağlantı";
         if(roomCodeControls!=null) roomCodeControls.SetActive(!soloSetup);
+        if(trainingChoices!=null)
+        {
+            trainingChoices.SetActive(soloSetup);
+            foreach(var lesson in new[]{TrainingFlow.Lesson.Economy,TrainingFlow.Lesson.Operations,TrainingFlow.Lesson.Proof})
+                trainingChoices.transform.Find("Training_"+lesson).GetComponentInChildren<TextMeshProUGUI>().text=UiText.Format("training.entry",(int)lesson,UiText.Format("training.name."+lesson));
+        }
         if(lobbyFooter!=null) lobbyFooter.text=soloSetup ? "Choose difficulty and map • Start match / Enter" : "İki oyuncu da hazır verdiğinde oyun başlar.";
 
         // Dynamic Map Preset Buttons & Telemetry

@@ -2671,6 +2671,107 @@
       "key": "lobby.players.upper",
       "en": "PLAYERS",
       "tr": "OYUNCULAR"
+    },
+    {
+      "key": "training.name.Economy",
+      "en": "Economy",
+      "tr": "Ekonomi",
+      "keyed": true
+    },
+    {
+      "key": "training.name.Operations",
+      "en": "Numeric tactics",
+      "tr": "Sayısal taktik",
+      "keyed": true
+    },
+    {
+      "key": "training.name.Proof",
+      "en": "Proof",
+      "tr": "Kanıt",
+      "keyed": true
+    },
+    {
+      "key": "training.entry",
+      "en": "Practice {0} • {1}",
+      "tr": "Eğitim {0} • {1}",
+      "keyed": true
+    },
+    {
+      "key": "training.heading",
+      "en": "BROKEN THEOREM {0} • {1}",
+      "tr": "KIRIK TEOREM {0} • {1}",
+      "keyed": true
+    },
+    {
+      "key": "training.gather",
+      "en": "Your worker starts beside a resource. Press {0} to gather, or right-click the resource. Wait for delivery to the Town Center.\r\nPractice: no opponent or API. Normal rules apply.",
+      "tr": "İşçi kaynağın yanında başlar. Toplamak için {0} tuşuna bas veya kaynağa sağ tıkla. Yükü Şehir Merkezine bırakmasını bekle.\r\nEğitim: rakip veya API yok. Normal kurallar geçerli.",
+      "keyed": true
+    },
+    {
+      "key": "training.train",
+      "en": "Resources delivered! Focus goal selects your Town Center. Use its worker production button; wait until the new worker arrives.\nQueueing alone does not finish this lesson.",
+      "tr": "Kaynak teslim edildi! Odaklan Şehir Merkezini seçer. İşçi üretim düğmesini kullan; yeni işçinin çıkmasını bekle.\r\nSadece kuyruğa eklemek eğitimi bitirmez.",
+      "keyed": true
+    },
+    {
+      "key": "training.cast",
+      "en": "Select Adept. Press {0} for ADD, choose N = {1}, then click the friendly spearman. Watch its Value increase.\nPractice troops and Essence are provided. Normal cost, range and cooldown still apply.",
+      "tr": "Ustayı seç. TOPLA için {0} tuşuna bas; N = {1} seç ve dost mızrakçıya tıkla. Değerinin artışını izle.\nEğitim birimleri ve Esans hazır verilir. Normal maliyet, menzil ve bekleme geçerli.",
+      "keyed": true
+    },
+    {
+      "key": "training.proof",
+      "en": "Target {0} • current zone sum {1}. Focus goal selects your army. Use box formation [B], then right-click inside the Obelisk circle. ADD {3} to one spearman; hold the exact sum for {2}s.\r\nWorkers/garrison do not count. Both sides exact = contested. Practice skips the opening wait.",
+      "tr": "Hedef {0} • bölgedeki toplam {1}. Odaklan orduyu seçer. Kutu düzeni [B] kullan; Dikilitaş çemberinin içine sağ tıkla. Bir mızrakçıya {3} ekle; tam toplamı {2} sn tut.\r\nİşçi ve garnizon sayılmaz. İki taraf da tam = çekişme. Eğitim ilk beklemeyi atlar.",
+      "keyed": true
+    },
+    {
+      "key": "training.complete",
+      "en": "Lesson complete. You performed the real game action. Continue when ready, retry to practise, or return to the main menu.",
+      "tr": "Eğitim tamamlandı. Gerçek oyun eylemini yaptın. Hazır olduğunda devam et; pekiştirmek için tekrarla veya ana menüye dön.",
+      "keyed": true
+    },
+    {
+      "key": "training.focus",
+      "en": "Focus goal",
+      "tr": "Odaklan"
+    },
+    {
+      "key": "training.adept",
+      "en": "Select Adept",
+      "tr": "Ustayı seç"
+    },
+    {
+      "key": "training.menu",
+      "en": "Main menu",
+      "tr": "Ana menü"
+    },
+    {
+      "key": "training.continue",
+      "en": "Continue",
+      "tr": "Devam et"
+    },
+    {
+      "key": "training.finish",
+      "en": "Finish training",
+      "tr": "Eğitimi bitir"
+    },
+    {
+      "key": "training.badge",
+      "en": "TRAINING",
+      "tr": "EĞİTİM"
+    },
+    {
+      "key": "solo.badge",
+      "en": "LOCAL MATCH",
+      "tr": "YEREL MAÇ"
+    },
+    {
+      "key": "training.proof.timeout",
+      "en": "The Proof window ended. Choose Retry for a fresh practice event. Move the whole army into the circle, adjust the sum, then hold it. Normal Proof duration and scoring apply.",
+      "tr": "Kanıt penceresi kapandı. Yeni eğitim için Tekrar dene seç. Tüm orduyu çembere taşı; toplamı ayarla ve tut. Normal Kanıt süresi ve puanlama geçerli.",
+      "keyed": true
     }
   ]
 }

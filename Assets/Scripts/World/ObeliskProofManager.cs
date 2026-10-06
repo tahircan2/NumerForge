@@ -89,6 +89,17 @@ public class ObeliskProofManager : MonoBehaviour
         Announce(UiText.Format("proof.start",Target,C.holdSeconds));
     }
 
+    /// <summary>Skip only the opening wait in the explicit local Proof lesson; scoring and target generation stay canonical.</summary>
+    public bool BeginPracticeEvent()
+    {
+        var net = RTSNetworkManager.Instance;
+        if (TrainingFlow.Instance == null || TrainingFlow.Selected != TrainingFlow.Lesson.Proof || net == null
+            || !net.offline || !net.isHost || net.lobbyState != NetworkLobbyState.InGame || FindObelisk() == null) return false;
+        started = true;
+        StartEvent();
+        return true;
+    }
+
     private void Score(string team)
     {
         if (team == "Player1") ProofsP1++; else ProofsP2++;
