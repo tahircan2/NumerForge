@@ -43,10 +43,17 @@ public class VisualBenchmark : MonoBehaviour
         }
         public void Dispose() => recorder.Dispose();
     }
+    [Serializable] private class GalleryShot
+    {
+        public string focus, weather, screenshot;
+        public int width, height, units, zoom;
+        public bool insideWeatherZone, transitioning, captured;
+        public Vector3 target, cameraPosition, cameraRotation;
+    }
     private readonly List<double> frames = new List<double>(32768);
     private readonly List<Metric> counters = new List<Metric>();
     private readonly List<Unit> army = new List<Unit>();
-    private bool sampling;
+    private bool sampling, galleryFailed;
     private string output;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -129,14 +136,7 @@ public class VisualBenchmark : MonoBehaviour
         float duration = Time.realtimeSinceStartup - started;
         string shot = Path.ChangeExtension(output, ".png");
         yield return new WaitForEndOfFrame();
-        bool captured = false; Texture2D image = null;
-        try
-        {
-            image = ScreenCapture.CaptureScreenshotAsTexture();
-            if (image != null) { File.WriteAllBytes(shot, image.EncodeToPNG()); captured = true; }
-        }
-        catch (Exception exception) { Debug.LogError("[VisualBench] FAIL screenshot: " + exception.Message); }
-        finally { if (image != null) Destroy(image); }
+        bool captured = Capture(shot);
         var metrics = new List<Distribution> { Summarize("unscaled frame interval", "ms", frames) };
         metrics.AddRange(counters.Select(x => Summarize(x.name, x.unit, x.values)));
         var report = new Report { utc = DateTime.UtcNow.ToString("o"), unity = Application.unityVersion, version = Application.version,
@@ -152,8 +152,73 @@ public class VisualBenchmark : MonoBehaviour
             cameraRotation = Camera.main.transform.eulerAngles, metrics = metrics.ToArray() };
         File.WriteAllText(output, JsonUtility.ToJson(report, true));
         Debug.Log("[VisualBench] complete " + output);
+        if (captured && Array.IndexOf(Environment.GetCommandLineArgs(), "-bench-gallery") >= 0)
+            yield return Gallery(centre, types);
+        captured &= !galleryFailed;
         if (!captured) Debug.LogError("[VisualBench] FAIL no rendered screen capture; do not certify graphics performance.");
         if (!Application.isEditor) Application.Quit(captured ? 0 : 1);
+    }
+    private static bool Capture(string shot)
+    {
+        Texture2D image = null;
+        try
+        {
+            image = ScreenCapture.CaptureScreenshotAsTexture();
+            if (image != null) { File.WriteAllBytes(shot, image.EncodeToPNG()); return true; }
+        }
+        catch (Exception exception) { Debug.LogError("[VisualBench] FAIL screenshot: " + exception.Message); }
+        finally { if (image != null) Destroy(image); }
+        return false;
+    }
+    private IEnumerator Gallery(Vector3 home, UnitType[] types)
+    {
+        // Opt-in art diagnostics after the timing window; factory placements are not earned gameplay.
+        var context = GridManager.Instance.Context;
+        var bounds = context.ContestedCenterBounds;
+        Vector3 zone = CoordinateUtility.GridToWorld(new Vector2Int(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2),
+            context.Width, context.Height, context.CellSize);
+        var obelisk = FogOfWarManager.RegisteredObelisks.First(x => x != null);
+        var weather = WeatherManager.Instance; weather.enabled = false; weather.timerRemaining = 120;
+        var camera = RTSCameraController.Instance;
+        string stem = Path.Combine(Path.GetDirectoryName(output), Path.GetFileNameWithoutExtension(output));
+        foreach (string focus in new[] { "home", "obelisk", "weather-zone" })
+        {
+            Vector3 target = focus == "home" ? home : focus == "obelisk" ? obelisk.transform.position : zone;
+            if (focus != "home")
+            {
+                var group = new List<Unit>();
+                for (int i = 0; i < types.Length; i++)
+                {
+                    var unit = Unit.Create(types[i], "Player1", target + new Vector3(i * 2 - 4, 0, -3));
+                    unit.unitId = "Gallery_" + focus + "_" + i; unit.holdGround = true; group.Add(unit);
+                }
+                yield return null;
+                SelectionManager.Instance.SelectUnits(group);
+            }
+            foreach (var condition in focus == "weather-zone" ? new[] { WeatherType.Clear, WeatherType.Storm, WeatherType.Heatwave } : new[] { WeatherType.Clear })
+            {
+                weather.SetWeather(condition);
+                for (int zoom = 0; zoom < 3; zoom++)
+                {
+                    camera.FocusOnPosition(target);
+                    float height = Mathf.Lerp(camera.minHeight, camera.maxHeight, zoom * .5f);
+                    Vector3 ground = target; ground.y = MapVisualBuilder.GetTerrainHeightAtWorld(target);
+                    float rise = Mathf.Max(.1f, height - ground.y);
+                    Camera.main.transform.position = new Vector3(ground.x, height, ground.z - rise / Mathf.Tan(50 * Mathf.Deg2Rad));
+                    Camera.main.transform.rotation = Quaternion.Euler(50, 0, 0);
+                    yield return new WaitForSecondsRealtime(4); // Allow fog registration and weather/grade fades.
+                    yield return new WaitForEndOfFrame();
+                    string file = stem + "_" + focus + "_" + condition + "_" + zoom + ".png";
+                    bool captured = Capture(file);
+                    var shot = new GalleryShot { focus = focus, weather = weather.currentWeather.ToString(), screenshot = file,
+                        width = Screen.width, height = Screen.height, units = FogOfWarManager.RegisteredUnits.Count, zoom = zoom,
+                        insideWeatherZone = weather.IsInWeatherZone(target), transitioning = weather.IsTransitioning, captured = captured,
+                        target = target, cameraPosition = Camera.main.transform.position, cameraRotation = Camera.main.transform.eulerAngles };
+                    File.WriteAllText(Path.ChangeExtension(file, ".json"), JsonUtility.ToJson(shot, true));
+                    if (!captured) { galleryFailed = true; yield break; }
+                }
+            }
+        }
     }
     public static Distribution Summarize(string name, string unit, List<double> values)
     {

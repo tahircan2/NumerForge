@@ -70,6 +70,7 @@ public class VolumetricFog : MonoBehaviour
         mat.SetColor("_FogSunColor", sunCol);
         mat.SetColor("_FogAmbient", ambient[0] * RenderSettings.ambientIntensity);
         mat.SetColor("_FogAlbedo", new Color(0.62f, 0.68f, 0.78f));
+        mat.SetColor("_FogUnexploredAlbedo", new Color(0.12f, 0.17f, 0.24f));
         mat.SetVector("_FogParams", new Vector4(0.3f, 16f, 8f, 250f));
         mat.SetVector("_FogParams2", new Vector4(0.045f, 0.12f, mode == 2 ? 24 : 12, BaseHaze));
         mat.SetVector("_FogWind", new Vector3(1.5f, 0f, 0.6f));
