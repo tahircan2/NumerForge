@@ -81,7 +81,7 @@ public class VisualBenchmark : MonoBehaviour
         int count = Number("-bench-units", 42, 2, 200), seconds = Number("-bench-seconds", 60, 10, 600);
         uint seed = (uint)Number("-bench-seed", 1001, 1, int.MaxValue);
         QualitySettings.SetQualityLevel(Number("-bench-quality", 5, 0, QualitySettings.names.Length - 1), true);
-        foreach (var aa in FindObjectsByType<QualityAntiAliasing>(FindObjectsSortMode.None)) aa.Apply();
+        foreach (var aa in FindObjectsByType<QualityAntiAliasing>()) aa.Apply();
         LobbyNetworkUI.SelectedPresetId = MapPresetId.Small_1v1; LobbyNetworkUI.SelectedSeed = seed;
         var net = RTSNetworkManager.Instance; net.ConfigureSolo(); net.StartSoloMatch(false);
         if (net.lobbyState != NetworkLobbyState.InGame) { Debug.LogError("[VisualBench] FAIL match start"); Application.Quit(1); yield break; }
