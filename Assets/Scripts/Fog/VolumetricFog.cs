@@ -21,6 +21,8 @@ public class VolumetricFog : MonoBehaviour
     private Texture3D noise;
     private Light sun;
     private readonly Vector3[] corners = new Vector3[4];
+    private readonly Vector3[] ambientDirections = { Vector3.up };
+    private readonly Color[] ambient = new Color[1];
 
     private void OnEnable()
     {
@@ -64,8 +66,7 @@ public class VolumetricFog : MonoBehaviour
         Vector3 sunDir = sun != null ? sun.transform.forward : Vector3.down;
         Color sunCol = sun != null ? sun.color * sun.intensity : Color.white;
         var probe = RenderSettings.ambientProbe;
-        var ambient = new Color[1];
-        probe.Evaluate(new[] { Vector3.up }, ambient);
+        probe.Evaluate(ambientDirections, ambient);
         mat.SetVector("_FogSunDir", sunDir);
         mat.SetColor("_FogSunColor", sunCol);
         mat.SetColor("_FogAmbient", ambient[0] * RenderSettings.ambientIntensity);
