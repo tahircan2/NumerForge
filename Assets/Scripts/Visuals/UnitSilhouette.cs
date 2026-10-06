@@ -9,14 +9,14 @@ using UnityEngine.Rendering;
 public class UnitSilhouette : MonoBehaviour
 {
     private const float CoverBias = 0.5f;
-    private static readonly Color Tint = new Color(1f, 1f, 1f, 0.6f);
 
     private Camera cam;
     private CommandBuffer cb;
-    private Material mat;
+    private Material mat, selectedMat;
+    private readonly HashSet<Unit> selected = new HashSet<Unit>();
     private readonly Dictionary<Unit, Renderer[]> cache = new Dictionary<Unit, Renderer[]>();
     private readonly List<Material> slots = new List<Material>();
-    private readonly List<(Renderer, int)> drawn = new List<(Renderer, int)>();
+    private readonly List<(Renderer, int, bool)> drawn = new List<(Renderer, int, bool)>();
     private readonly Plane[] planes = new Plane[6];
     private float nextCacheReset;
 
@@ -30,6 +30,21 @@ public class UnitSilhouette : MonoBehaviour
 
     private void OnDisable() => Detach();
 
+    private void OnDestroy()
+    {
+        Detach();
+        cb?.Release(); cb = null;
+        if (mat != null) Destroy(mat);
+        if (selectedMat != null) Destroy(selectedMat);
+    }
+
+    public static Color CoverColor(string team, bool selected)
+    {
+        Color color = Color.Lerp(TeamColors.Of(team), Color.white, selected ? 0.22f : 0.08f);
+        color.a = selected ? 0.68f : 0.22f;
+        return color;
+    }
+
     private void Detach()
     {
         if (cam != null && cb != null) cam.RemoveCommandBuffer(CameraEvent.AfterForwardAlpha, cb);
@@ -39,14 +54,16 @@ public class UnitSilhouette : MonoBehaviour
     private void LateUpdate()
     {
         var main = Camera.main;
+        if (main == null) { Detach(); return; }
         if (main != cam)
         {
             Detach();
-            if (main == null) return;
             var shader = Shader.Find("Custom/UnitSilhouette");
             if (shader == null) { enabled = false; return; }
             mat ??= new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            selectedMat ??= new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             mat.SetFloat("_Bias", CoverBias);
+            selectedMat.SetFloat("_Bias", CoverBias);
             cb ??= new CommandBuffer { name = "UnitSilhouette" };
             cam = main;
             cam.AddCommandBuffer(CameraEvent.AfterForwardAlpha, cb);
@@ -57,11 +74,14 @@ public class UnitSilhouette : MonoBehaviour
         if (sel == null || FogOfWarManager.RegisteredUnits == null) return;
         if (Time.unscaledTime >= nextCacheReset) { cache.Clear(); nextCacheReset = Time.unscaledTime + 2f; }
 
-        mat.SetColor("_Color", TeamColors.Of(sel.playerTeam) * Tint);
+        mat.SetColor("_Color", CoverColor(sel.playerTeam, false));
+        selectedMat.SetColor("_Color", CoverColor(sel.playerTeam, true));
+        selected.Clear();
+        foreach (var unit in sel.SelectedUnits) selected.Add(unit);
         GeometryUtility.CalculateFrustumPlanes(cam, planes);
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
-            if (u == null || u.IsDead || u.teamId != sel.playerTeam) continue;
+            if (u == null || u.IsDead || u.IsGarrisoned || u.teamId != sel.playerTeam) continue;
             if (!cache.TryGetValue(u, out var rends))
                 cache[u] = rends = System.Array.FindAll(u.GetComponentsInChildren<Renderer>(),
                     r => (r is MeshRenderer || r is SkinnedMeshRenderer) && !r.name.Contains("UCX"));
@@ -70,11 +90,14 @@ public class UnitSilhouette : MonoBehaviour
                 if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || !GeometryUtility.TestPlanesAABB(planes, r.bounds)) continue;
                 r.GetSharedMaterials(slots);
                 for (int s = 0; s < slots.Count; s++) cb.DrawRenderer(r, mat, s, 0);
-                drawn.Add((r, slots.Count));
+                drawn.Add((r, slots.Count, selected.Contains(u)));
             }
         }
-        foreach (var (r, n) in drawn)
-            for (int s = 0; s < n; s++) cb.DrawRenderer(r, mat, s, 1);
+        // Draw selected units first: their stencil wins where covered bodies overlap.
+        for (int emphasis = 1; emphasis >= 0; emphasis--)
+            foreach (var (r, n, isSelected) in drawn)
+                if (isSelected == (emphasis == 1))
+                    for (int s = 0; s < n; s++) cb.DrawRenderer(r, isSelected ? selectedMat : mat, s, 1);
         drawn.Clear();
     }
 }
