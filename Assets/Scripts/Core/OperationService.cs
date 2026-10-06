@@ -89,7 +89,7 @@ public static class OperationService
         readyAt[(caster, def.name)] = Time.time + def.cooldown * WeatherFactor(caster, e => e.operationCooldownMultiplier);
         caster.PlayCast();
 
-        float duration = def.durationSeconds * WeatherFactor(caster, e => e.operationDurationMultiplier);
+        float duration = EffectiveDuration(caster, def);
         ApplyTo(def, n, target, duration);
         if (def.radius > 0f)
             foreach (var u in Object.FindObjectsByType<Unit>())
@@ -107,18 +107,45 @@ public static class OperationService
     private static void ApplyTo(GameData.OperationDef def, int n, Unit target, float duration)
     {
         int before = target.unitValue;
-        switch (def.name)
-        {
-            case "ADD":        target.ModifyValue(n); break;
-            case "SUBTRACT":   target.ModifyValue(-n); break;
-            case "MULTIPLY":   target.SetValue(target.unitValue * n); break;
-            case "DIVIDE":     target.SetValue(target.unitValue / n); break;
-            case "POWER":      target.SetValue(target.unitValue * target.unitValue); break;
-            case "DERIVATIVE": target.SetValue(0); break;
-            case "MEASURE":    target.RevealValue(def.revealSeconds); break;
-        }
+        if (def.name == "MEASURE") target.RevealValue(def.revealSeconds);
+        else target.SetValue(ValueAfter(def, before, n));
         int gain = target.unitValue - before;
         if (duration > 0f && gain > 0) target.StartCoroutine(RemoveGain(target, gain, duration));
+    }
+
+    public static float EffectiveDuration(Unit caster, GameData.OperationDef def) =>
+        def.durationSeconds * WeatherFactor(caster, e => e.operationDurationMultiplier);
+
+    /// <summary>Shared by application and preview; callers validate operation parameters first.</summary>
+    public static int ValueAfter(GameData.OperationDef def, int before, int n) => Unit.ClampValue(def.name switch
+    {
+        "ADD" => before + n, "SUBTRACT" => before - n, "MULTIPLY" => before * n,
+        "DIVIDE" => before / n, "POWER" => before * before, "DERIVATIVE" => 0, _ => before
+    });
+
+    /// <summary>No Value access until ownership or an active reveal permits it. Hidden and absent targets are identical.</summary>
+    public static string Preview(Unit caster, GameData.OperationDef def, Unit target, int n)
+    {
+        if (caster == null || def == null) return UiText.Translate("unavailable");
+        string header = UiText.Format("preview.header", UiText.Translate(def.name), n > 0 ? " " + n : "", EffectiveCost(caster, def), def.range);
+        if (target == null || target.IsDead || target.IsGarrisoned || (target.teamId != caster.teamId && !caster.CanSee(target)))
+            return header + "\n" + UiText.Format("preview.aim");
+        string block = TargetBlock(caster, def, target, n);
+        bool approach = block != null && block.StartsWith("out of range");
+        if (block == null || approach) block = CasterBlock(caster, def);
+        if (block != null) return header + "\n" + UiText.Reason(block);
+        string result;
+        if (def.name == "MEASURE") result = UiText.Format("preview.reveal", def.revealSeconds);
+        else if (target.teamId != caster.teamId && !target.isValueRevealed) result = UiText.Format("preview.unknown");
+        else
+        {
+            int before = target.unitValue, after = ValueAfter(def, before, n);
+            result = UiText.Format("preview.value", before, after);
+            float duration = EffectiveDuration(caster, def);
+            if (duration > 0 && after > before) result += "\n" + UiText.Format("preview.temporary", after - before, duration);
+        }
+        if (def.radius > 0) result += "\n" + UiText.Format("preview.area", def.radius);
+        return header + "\n" + result + "\n" + UiText.Format(approach ? "preview.approach" : "preview.ready");
     }
 
     private const float ApproachTimeout = 15f;
@@ -188,10 +215,9 @@ public static class OperationService
         bool enemy = target.teamId != caster.teamId;
         if (enemy != (def.target == "enemy")) return $"must target a {def.target} unit";
         if (enemy && !caster.CanSee(target)) return "target not visible";
-        if (Vector3.Distance(caster.transform.position, target.transform.position) > def.range) return $"out of range ({def.range})";
-
         bool paramOk = def.paramMax == 0 ? n == 0 : n >= def.paramMin && n <= def.paramMax;
         if (!paramOk) return def.paramMax == 0 ? "takes no parameter" : $"parameter must be {def.paramMin}..{def.paramMax}";
+        if (Vector3.Distance(caster.transform.position, target.transform.position) > def.range) return $"out of range ({def.range})";
 
         return null;
     }

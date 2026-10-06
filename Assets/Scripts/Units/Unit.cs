@@ -36,13 +36,15 @@ public class Unit : MonoBehaviour
 
     public void ModifyValue(int delta)
     {
-        unitValue = Mathf.Clamp(unitValue + delta, 0, 10);
+        unitValue = ClampValue(unitValue + delta);
     }
 
     public void SetValue(int newValue)
     {
-        unitValue = Mathf.Clamp(newValue, 0, 10);
+        unitValue = ClampValue(newValue);
     }
+
+    public static int ClampValue(int value) => Mathf.Clamp(value, 0, 10);
 
     [Header("Runtime State")]
     public UnitState state = UnitState.Idle;
