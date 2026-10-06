@@ -31,6 +31,7 @@ public static class ArtReadabilityChecks
             mat.SetColor("_FogSunColor", Color.black);
             mat.SetColor("_FogAmbient", Color.white);
             mat.SetColor("_FogAlbedo", Color.white);
+            mat.SetColor("_FogUnexploredAlbedo", Color.white);
             // Deliberately optically thick, even if the Editor supplies a near-plane depth texture.
             mat.SetVector("_FogParams", new Vector4(30, 16, 8, 10));
             Shader.SetGlobalVector("_WorldSpaceCameraPos", Vector4.zero);
