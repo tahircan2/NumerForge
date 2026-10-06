@@ -11,6 +11,9 @@ public class FusionSession : MonoBehaviour
 {
     public static FusionSession Instance { get; private set; }
     public NetworkRunner Runner { get; private set; }
+    // Closed runners may still deliver callbacks while their asynchronous shutdown finishes.
+    public static bool IsCurrentRunner(NetworkRunner runner) => runner!=null && Instance!=null && Instance.Runner==runner
+        && RTSNetworkManager.Instance!=null && !RTSNetworkManager.Instance.offline;
 
     private void Awake() => Instance = this;
 
@@ -188,10 +191,11 @@ public class FusionSession : MonoBehaviour
     // Leave the room and go back to idle (menu "back").
     public async void Leave()
     {
-        beginGeneration++;
+        int generation=++beginGeneration;
         if (starting != null) await System.Threading.Tasks.Task.WhenAny(starting, System.Threading.Tasks.Task.Delay(5000));
+        if(generation!=beginGeneration) return;
         await ShutdownRunner();
-        SetLink(Link.Idle);
+        if(generation==beginGeneration) SetLink(Link.Idle);
     }
 
     // 0 = listed, 1 = timed out, 2 = Photon lobby unavailable, -1 = cancelled by a newer Begin.
@@ -239,6 +243,7 @@ public class FusionSession : MonoBehaviour
     // connected, and our own shutdown is `Requested`.
     private void OnHostLost(NetworkRunner runner, NetDisconnectReason reason)
     {
+        if(!IsCurrentRunner(runner)) return;
         var net = RTSNetworkManager.Instance;
         if (reason == NetDisconnectReason.Requested || net == null || net.isHost) return;
         if (ClientNetworkSync.Instance != null) ClientNetworkSync.Instance.isConnectedToHost = false;
@@ -314,7 +319,7 @@ public class FusionSession : MonoBehaviour
     {
         get
         {
-            if (Runner == null || !Runner.IsRunning || !Runner.IsServer || RTSNetworkManager.Instance == null
+            if (!IsCurrentRunner(Runner) || !Runner.IsRunning || !Runner.IsServer || RTSNetworkManager.Instance == null
                 || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame) return false;
             foreach (var p in Runner.ActivePlayers)
                 if (p != Runner.LocalPlayer && SnapshotReady(p)) return true;
@@ -358,6 +363,7 @@ public class FusionSession : MonoBehaviour
 
     private void OnReliableData(NetworkRunner runner, PlayerRef sender, ReliableKey key, byte[] data)
     {
+        if(!IsCurrentRunner(runner)) return;
         key.GetInts(out int kind, out int sequence, out _, out _);
         if (runner.IsServer)
         {
@@ -444,7 +450,7 @@ public class FusionCommands : SimulationBehaviour
     private static NetworkRunner LiveRunner()
     {
         NetworkRunner runner = FusionSession.Instance != null ? FusionSession.Instance.Runner : null;
-        return runner != null && runner.IsRunning ? runner : null;
+        return FusionSession.IsCurrentRunner(runner) && runner.IsRunning ? runner : null;
     }
 
     public static bool RequestLobby()
@@ -467,7 +473,7 @@ public class FusionCommands : SimulationBehaviour
     [Rpc(TickAligned = false)]
     private static void Rpc_RequestLobby(NetworkRunner runner, RpcInfo info = default)
     {
-        if (!runner.IsServer || info.Source == runner.LocalPlayer) return;
+        if (!FusionSession.IsCurrentRunner(runner) || !runner.IsServer || info.Source == runner.LocalPlayer) return;
         if (GameVictoryManager.Instance == null || !GameVictoryManager.Instance.IsGameEnded) return;
         RTSNetworkManager.Instance?.ReturnToLobby();
     }
@@ -475,14 +481,14 @@ public class FusionCommands : SimulationBehaviour
     [Rpc(TickAligned = false)]
     private static void Rpc_ReturnToLobby(NetworkRunner runner)
     {
-        if (runner.IsServer || RTSNetworkManager.Instance == null) return;
+        if (!FusionSession.IsCurrentRunner(runner) || runner.IsServer || RTSNetworkManager.Instance == null) return;
         Debug.Log("[FusionCommands] Host returned to lobby.");
         RTSNetworkManager.Instance.StartCoroutine(RTSNetworkManager.ReloadLobbyScene());
     }
 
     public static bool TrySend(ActionRequestPayload payload)
     {
-        NetworkRunner runner = FusionSession.Instance != null ? FusionSession.Instance.Runner : null;
+        NetworkRunner runner = LiveRunner();
         if (runner == null || !runner.IsRunning || runner.IsServer) return false;
         payload.player_id = null;
         payload.request_id = ++nextRequestId;
@@ -494,7 +500,7 @@ public class FusionCommands : SimulationBehaviour
     [Rpc(TickAligned = false)]
     public static void Rpc_Command(NetworkRunner runner, string json, RpcInfo info = default)
     {
-        if (!runner.IsServer || info.Source == runner.LocalPlayer) return;
+        if (!FusionSession.IsCurrentRunner(runner) || !runner.IsServer || info.Source == runner.LocalPlayer) return;
         ActionRequestPayload req = JsonUtility.FromJson<ActionRequestPayload>(json);
         if (req == null) return;
         string team = FusionSession.TeamOf(runner, info.Source);
@@ -521,7 +527,7 @@ public class FusionCommands : SimulationBehaviour
     [Rpc(TickAligned = false)]
     private static void Rpc_ResultTo(NetworkRunner runner, [RpcTarget] PlayerRef target, string id, NetworkBool ok, string message)
     {
-        if (runner.IsServer) return;
+        if (!FusionSession.IsCurrentRunner(runner) || runner.IsServer) return;
         Debug.Log($"[FusionCommands] Host result {id}: {(ok ? "PASS" : "REJECT")} {message}");
         bool plan = id.StartsWith("plan ");
         bool cheat = id.StartsWith("cheat ");
@@ -545,7 +551,7 @@ public class FusionCommands : SimulationBehaviour
     [Rpc(TickAligned = false)]
     private static void Rpc_Cheat(NetworkRunner runner, string cmd, string arg, RpcInfo info = default)
     {
-        if (!runner.IsServer || info.Source == runner.LocalPlayer || cmd.Length > 32 || arg.Length > 32) return;
+        if (!FusionSession.IsCurrentRunner(runner) || !runner.IsServer || info.Source == runner.LocalPlayer || cmd.Length > 32 || arg.Length > 32) return;
         string team = FusionSession.TeamOf(runner, info.Source);
         string msg = "cheats disabled";
         bool ok = DebugCheatManager.Instance != null && DebugCheatManager.Instance.ExecuteForTeam(cmd, arg, team, out msg);
@@ -564,7 +570,7 @@ public class FusionCommands : SimulationBehaviour
     [Rpc(TickAligned = false)]
     private static void Rpc_Ready(NetworkRunner runner, NetworkBool ready, RpcInfo info = default)
     {
-        if (!runner.IsServer || info.Source == runner.LocalPlayer || RTSNetworkManager.Instance == null) return;
+        if (!FusionSession.IsCurrentRunner(runner) || !runner.IsServer || info.Source == runner.LocalPlayer || RTSNetworkManager.Instance == null) return;
         RTSNetworkManager.Instance.SetClientReady(ready);
     }
 
@@ -581,7 +587,7 @@ public class FusionCommands : SimulationBehaviour
     private static void Rpc_LobbyState(NetworkRunner runner, NetworkBool hostReady, NetworkBool clientReady, float countdown,
         NetworkBool matchStarted, int preset, uint seed, NetworkBool cheats)
     {
-        if (runner.IsServer || RTSNetworkManager.Instance == null) return;
+        if (!FusionSession.IsCurrentRunner(runner) || runner.IsServer || RTSNetworkManager.Instance == null) return;
         if (ClientNetworkSync.Instance != null)
         {
             ClientNetworkSync.Instance.isConnectedToHost = true;
@@ -596,7 +602,7 @@ public class FusionCommands : SimulationBehaviour
     [Rpc(TickAligned = false)]
     public static void Rpc_MapAck(NetworkRunner runner, NetworkBool ready, string mapHash, string error, RpcInfo info = default)
     {
-        if (!runner.IsServer || info.Source == runner.LocalPlayer || RTSNetworkManager.Instance == null) return;
+        if (!FusionSession.IsCurrentRunner(runner) || !runner.IsServer || info.Source == runner.LocalPlayer || RTSNetworkManager.Instance == null) return;
         RTSNetworkManager.Instance.OnClientMapAck(new MapReadyAckPayload(FusionSession.TeamOf(runner, info.Source), mapHash, ready, error));
     }
 
@@ -606,6 +612,7 @@ public class FusionPlayerLog : SimulationBehaviour, IPlayerJoined, IPlayerLeft
 {
     public void PlayerJoined(PlayerRef player)
     {
+        if(!FusionSession.IsCurrentRunner(Runner)) return;
         string team = FusionSession.TeamOf(Runner, player);
         Debug.Log($"[FusionSession] OnPlayerJoined {player} = {team} (players: {Count()})");
         if (Runner.IsServer && player != Runner.LocalPlayer) RTSNetworkManager.Instance?.RegisterPlayerJoin(team);
@@ -613,6 +620,7 @@ public class FusionPlayerLog : SimulationBehaviour, IPlayerJoined, IPlayerLeft
 
     public void PlayerLeft(PlayerRef player)
     {
+        if(!FusionSession.IsCurrentRunner(Runner)) return;
         string team = FusionSession.TeamOf(Runner, player);
         Debug.Log($"[FusionSession] OnPlayerLeft {player} = {team} (players: {Count()})");
         if (Runner.IsServer && FusionSession.Instance != null) FusionSession.Instance.ForgetPeerSnapshots(player);
