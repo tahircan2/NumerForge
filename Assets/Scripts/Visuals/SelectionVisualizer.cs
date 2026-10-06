@@ -25,6 +25,7 @@ public class SelectionVisualizer : MonoBehaviour
         public ParticleSystem fx;
         public SelectionTween pop;
         public float radius, authoredDiameter;
+        public Bounds groupBounds;
     }
 
     public enum Kind { Friendly, Enemy, Resource }
@@ -55,14 +56,21 @@ public class SelectionVisualizer : MonoBehaviour
 
         currentlySelected.Clear();
 
-        // 1. Friendly Selected Units
+        // One pooled effect follows the live formation bounds, including moving / dying units.
+        bool hasUnits = false;
+        Bounds group = default;
         foreach (var unit in SelectionManager.Instance.SelectedUnits)
         {
-            if (unit != null && !unit.IsDead)
-            {
-                currentlySelected.Add(unit.gameObject);
-                EnsureRing(unit.gameObject, 1.2f, Kind.Friendly);
-            }
+            if (unit == null || unit.IsDead || unit.IsGarrisoned || unit.teamId != SelectionManager.Instance.playerTeam) continue;
+            if (!hasUnits) group = new Bounds(unit.transform.position, Vector3.zero);
+            else group.Encapsulate(unit.transform.position);
+            hasUnits = true;
+        }
+        if (hasUnits)
+        {
+            currentlySelected.Add(gameObject);
+            EnsureRing(gameObject, 1.2f, Kind.Friendly, group.center);
+            if (activeRings.TryGetValue(gameObject, out var ring)) ring.groupBounds = group;
         }
 
         // 2. Selected Friendly or Enemy Building
@@ -88,7 +96,7 @@ public class SelectionVisualizer : MonoBehaviour
         }
 
         // 4. Selected Enemy Unit
-        if (SelectionManager.Instance.SelectedEnemyUnit != null && !SelectionManager.Instance.SelectedEnemyUnit.IsDead)
+        if (SelectionManager.Instance.SelectedEnemyUnit != null && !SelectionManager.Instance.SelectedEnemyUnit.IsDead && !SelectionManager.Instance.SelectedEnemyUnit.IsGarrisoned)
         {
             var e = SelectionManager.Instance.SelectedEnemyUnit;
             bool inFog = FogOfWarManager.Instance != null && !FogOfWarManager.Instance.IsTileVisible(SelectionManager.Instance.playerTeam, e.transform.position);
@@ -114,19 +122,19 @@ public class SelectionVisualizer : MonoBehaviour
         {
             if (activeRings.TryGetValue(key, out RingInfo info))
             {
-                if (info.fx != null) info.fx.Stop(true, ParticleSystemStopBehavior.StopEmitting); // the pool takes it back once the sparks die
+                if (info.fx != null) info.fx.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); // return promptly; no ghost marks after reselection
                 activeRings.Remove(key);
             }
         }
     }
 
-    private void EnsureRing(GameObject target, float radius, Kind kind)
+    private void EnsureRing(GameObject target, float radius, Kind kind, Vector3? center = null)
     {
         if (activeRings.ContainsKey(target)) return;
-        Vector3 pos = GroundPoint(target.transform.position);
+        Vector3 pos = GroundPoint(center ?? target.transform.position);
         var fx = VfxPool.Play("Select_" + kind, pos, 1f, true);
         if (fx == null) return;
-        VfxPool.Play("Select_Pop", pos, radius * 0.5f, true);
+        VfxPool.Play("Select_Pop", pos, Mathf.Min(radius * 0.25f, .6f), true);
         activeRings[target] = new RingInfo { fx = fx, pop = fx.GetComponent<SelectionTween>(), radius = radius, authoredDiameter = kind == Kind.Resource ? 8f : 3f };
     }
 
@@ -139,16 +147,32 @@ public class SelectionVisualizer : MonoBehaviour
         return y + 0.4f; // above the 0.35 m grass blades
     }
 
+    public static Vector3 GroupDiameter(Bounds bounds)
+    {
+        // Circumscribe the bounds' corners as well as a line formation, without a separate effect per unit.
+        float x = bounds.size.x, z = bounds.size.z;
+        return new Vector3(Mathf.Sqrt(x * (x + z)) + 2.4f, 2.4f, Mathf.Sqrt(z * (x + z)) + 2.4f);
+    }
+
+    private void OnDisable()
+    {
+        foreach (var ring in activeRings.Values)
+            if (ring.fx != null) ring.fx.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        activeRings.Clear();
+    }
+
     private void AnimateRings()
     {
-        float pulse = 1f + Mathf.Sin(Time.time * 4f) * 0.04f;
+        float pulse = GameSettings.ReducedMotion ? 1f : 1f + Mathf.Sin(Time.time * 2f) * 0.025f;
         foreach (var kvp in activeRings)
         {
             var info = kvp.Value;
             if (kvp.Key == null || info.fx == null) continue;
             float pop = info.pop != null ? info.pop.Scale : 1f;
-            info.fx.transform.position = GroundPoint(kvp.Key.transform.position);
-            info.fx.transform.localScale = Vector3.one * (info.radius * 2f * 1.15f * pulse * pop / info.authoredDiameter);
+            bool group = kvp.Key == gameObject;
+            info.fx.transform.position = GroundPoint(group ? info.groupBounds.center : kvp.Key.transform.position);
+            Vector3 diameter = group ? GroupDiameter(info.groupBounds) : Vector3.one * (info.radius * 2f);
+            info.fx.transform.localScale = diameter * (1.15f * pulse * pop / info.authoredDiameter);
         }
     }
 }

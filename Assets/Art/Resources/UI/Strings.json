@@ -2832,6 +2832,13 @@
       "en": "PROOF {0} • zone {1} • difference {2}\nSelected Value {3} • {4} s left\nHold {5} s; enemy match interrupts.",
       "tr": "KANIT {0} • bölge {1} • fark {2}\nSeçili değer {3} • kalan {4} sn\n{5} sn tut; rakip eşleşmesi kesintiye uğratır.",
       "keyed": true
-    }
+    },
+    {"key": "alert.UNDER_ATTACK", "en": "Your {0} is under attack", "tr": "{0} birimin saldırı altında", "keyed": true},
+    {"key": "alert.BUILDING_DAMAGED", "en": "Your {0} is being attacked", "tr": "{0} binan saldırı altında", "keyed": true},
+    {"key": "alert.ENEMY_NEAR_BASE", "en": "{0} enemies near your base ({1})", "tr": "Üssünün yakınında {0} düşman ({1})", "keyed": true},
+    {"key": "alert.POPULATION_CAP_NEAR", "en": "Population {0}/{1}: build a House or advance an Age", "tr": "Nüfus {0}/{1}: Ev inşa et veya çağ atla", "keyed": true},
+    {"key": "alert.OBELISK_TARGET", "en": "Obelisk target: {0} • your total: {1}", "tr": "Obelisk hedefi: {0} • senin toplamın: {1}", "keyed": true},
+    {"key": "alert.WEATHER_SHIFT", "en": "{0} in {1}s", "tr": "{1} sn sonra {0}", "keyed": true},
+    {"key": "op.essence.short", "en": "low E", "tr": "az E", "keyed": true}
   ]
 }

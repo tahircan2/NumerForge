@@ -57,6 +57,15 @@ public static class LanguageChecks
             Check((string)errorLabel.Invoke(null,new object[]{"invalid_key","Ayarlar"})=="Invalid API key","Known provider code has authored translation");
             Check((string)errorLabel.Invoke(null,new object[]{"unknown","Ayarlar"})=="Ayarlar","Unknown provider prose remains raw even when it matches a UI alias");
             GameSettings.Language=0;
+            Check(UiText.Format("alert.OBELISK_TARGET",19,15)=="Obelisk hedefi: 19 • senin toplamın: 15","Local Proof alert preserves target/sum");
+            foreach (string type in new[] { "UNDER_ATTACK", "BUILDING_DAMAGED", "ENEMY_NEAR_BASE", "POPULATION_CAP_NEAR", "OBELISK_TARGET", "WEATHER_SHIFT" })
+            {
+                string tr=UiText.Format("alert."+type,19,15);
+                GameSettings.Language=1;
+                string en=UiText.Format("alert."+type,19,15);
+                Check(tr!=en && tr.Contains("19") && en.Contains("19"),"Authored alert bilingual values: "+type);
+                GameSettings.Language=0;
+            }
             Check(UiText.Entries.Count>100,"Menu catalog loaded");
             foreach(var entry in UiText.Entries)
             {

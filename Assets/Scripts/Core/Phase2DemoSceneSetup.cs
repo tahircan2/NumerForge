@@ -362,7 +362,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
 
         GameObject selCard = UiTheme.Panel(deck, "SelectionCard_Panel", Vector2.zero, Vector2.zero, UiTheme.Wood, pattern: "M_NF_Lattice").gameObject;
         UiTheme.At((RectTransform)selCard.transform, Vector2.zero, Vector2.zero, new Vector2(292f, 14f), new Vector2(560f, 264f));
-        var portraitFrame = UiTheme.Panel(selCard, "Portrait", new Vector2(0.80f, 0.64f), new Vector2(0.965f, 0.95f), UiTheme.WoodDark,
+        var portraitFrame = UiTheme.Panel(selCard, "Portrait", new Vector2(0.70f, 0.44f), new Vector2(0.97f, 0.96f), UiTheme.WoodDark,
             card: true, raycast: false);
         var portrait = UiTheme.Rect(portraitFrame.gameObject, "Image", Vector2.zero, Vector2.one, new Vector2(5, 5), new Vector2(-5, -5))
             .gameObject.AddComponent<Image>();
@@ -370,20 +370,26 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         portrait.raycastTarget = false;
         portrait.enabled = false;
         aoeHud.portraitImage = portrait;
-        aoeHud.selectionTitleText = Label(selCard, "SelTitle", new Vector2(0.05f, 0.81f), new Vector2(0.78f, 0.96f), 22f,
+        aoeHud.selectionTitleText = Label(selCard, "SelTitle", new Vector2(0.05f, 0.81f), new Vector2(0.67f, 0.96f), 22f,
             UiTheme.GoldText, "No Unit Selected", heading: true);
-        aoeHud.selectionSubtitleText = Label(selCard, "SelSubtitle", new Vector2(0.05f, 0.69f), new Vector2(0.78f, 0.81f), 15f,
+        aoeHud.selectionSubtitleText = Label(selCard, "SelSubtitle", new Vector2(0.05f, 0.66f), new Vector2(0.67f, 0.81f), 15f,
             UiTheme.Muted, "Click or drag units to command");
         aoeHud.healthSlider = UiTheme.Bar(selCard, "Sel_HealthBar", new Vector2(0.05f, 0.55f), new Vector2(0.66f, 0.65f),
             new Color(0.2f, 0.85f, 0.3f), out Image fillImg);
         aoeHud.healthFillImage = fillImg;
-        aoeHud.healthStatsText = Label(selCard, "HPText", new Vector2(0.68f, 0.53f), new Vector2(0.96f, 0.66f), 14f, UiTheme.Ivory, "");
-        aoeHud.combatStatsText = Label(selCard, "CombatStats", new Vector2(0.05f, 0.38f), new Vector2(0.95f, 0.51f), 15f,
+        aoeHud.healthStatsText = Label(selCard, "HPText", new Vector2(0.05f, 0.43f), new Vector2(0.67f, 0.53f), 14f, UiTheme.Ivory, "");
+        aoeHud.combatStatsText = Label(selCard, "CombatStats", new Vector2(0.05f, 0.30f), new Vector2(0.95f, 0.42f), 15f,
             UiTheme.Ivory, "—");
-        aoeHud.arithmeticValueText = Label(selCard, "ValueStats", new Vector2(0.05f, 0.23f), new Vector2(0.95f, 0.36f), 15f,
+        aoeHud.arithmeticValueText = Label(selCard, "ValueStats", new Vector2(0.05f, 0.19f), new Vector2(0.95f, 0.30f), 15f,
             UiTheme.GoldText, "—");
-        aoeHud.unitStatusText = Label(selCard, "UnitStatus", new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.20f), 14f,
+        aoeHud.unitStatusText = Label(selCard, "UnitStatus", new Vector2(0.05f, 0.04f), new Vector2(0.95f, 0.17f), 14f,
             new Color(0.62f, 0.92f, 0.62f), "Awaiting command");
+
+        foreach (var text in new[] { aoeHud.foodText, aoeHud.woodText, aoeHud.goldText, aoeHud.essenceText, aoeHud.popText,
+            aoeHud.ageText, aoeHud.weatherText, aoeHud.networkStatusText,
+            aoeHud.selectionTitleText, aoeHud.selectionSubtitleText, aoeHud.healthStatsText,
+            aoeHud.combatStatsText, aoeHud.arithmeticValueText, aoeHud.unitStatusText })
+            HudTextReveal.Install(text);
 
         GameObject cmdPanel = UiTheme.Panel(deck, "CommandPanel", Vector2.zero, Vector2.zero, UiTheme.Wood, pattern: "M_NF_Lattice").gameObject;
         UiTheme.At((RectTransform)cmdPanel.transform, Vector2.zero, Vector2.zero, new Vector2(868f, 14f), new Vector2(548f, 264f));
@@ -433,7 +439,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         aiRt.sizeDelta = new Vector2(500f, -(aiTop + aiBottom));
         aiRt.anchoredPosition = new Vector2(-14f, (aiBottom - aiTop) / 2f);
 
-        Label(ai, "AI_Title", new Vector2(0.06f, 0.905f), new Vector2(0.50f, 0.975f), 18f, UiTheme.GoldText, "AI Commander",
+        TMP_Text titleText = Label(ai, "AI_Title", new Vector2(0.06f, 0.905f), new Vector2(0.50f, 0.975f), 18f, UiTheme.GoldText, "AI Commander",
             heading: true);
         TMP_Text stateText = Label(ai, "AI_State", new Vector2(0.50f, 0.905f), new Vector2(0.94f, 0.975f), 13f, UiTheme.Muted,
             "Hazır", TextAlignmentOptions.MidlineRight);
@@ -441,9 +447,25 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             "Ask the AI Commander...");
         Button askBtn = UiTheme.Button(ai, "Ask_Button", new Vector2(0.74f, 0.83f), new Vector2(0.94f, 0.895f), "Ask", UiTheme.Arcane);
 
+        // Keep query controls readable when the drawer is short at the largest UI scale.
+        foreach (var text in new[] { titleText, stateText })
+        {
+            var rt = text.rectTransform;
+            rt.anchorMin = new Vector2(rt.anchorMin.x, 1); rt.anchorMax = new Vector2(rt.anchorMax.x, 1);
+            rt.offsetMin = new Vector2(0, -38); rt.offsetMax = new Vector2(0, -8);
+        }
+        foreach (var rt in new[] { (RectTransform)inputField.transform, (RectTransform)askBtn.transform })
+        {
+            rt.anchorMin = new Vector2(rt.anchorMin.x, 1); rt.anchorMax = new Vector2(rt.anchorMax.x, 1);
+            rt.offsetMin = new Vector2(0, -88); rt.offsetMax = new Vector2(0, -48);
+        }
+
         // Scrollable chat history for this match (question echoes, replies, errors).
         GameObject chatCard = UiTheme.Panel(ai, "AI_ChatCard", new Vector2(0.06f, 0.57f), new Vector2(0.94f, 0.82f),
             UiTheme.WoodDark, card: true).gameObject;
+        var chatRt = (RectTransform)chatCard.transform;
+        chatRt.anchorMax = new Vector2(.94f, 1);
+        chatRt.offsetMax = new Vector2(0, -96);
         RectTransform viewport = UiTheme.Rect(chatCard, "Viewport", Vector2.zero, Vector2.one, new Vector2(8, 6), new Vector2(-8, -6));
         viewport.gameObject.AddComponent<RectMask2D>();
         RectTransform chatContent = UiTheme.Rect(viewport.gameObject, "Content", new Vector2(0f, 1f), new Vector2(1f, 1f));

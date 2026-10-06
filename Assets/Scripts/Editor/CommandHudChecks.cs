@@ -96,11 +96,31 @@ public static class CommandHudChecks
                 Check((Unit)Field(hud, "commandCaster") == first, "Initial mixed caster explicit");
                 grid.Find("CmdBtn_Caster").GetComponent<Button>().onClick.Invoke();
                 Check((Unit)Field(hud, "commandCaster") == second, "Owner chooses next caster");
+                second.unitValue = 7;
+                Call(hud, "RefreshOperationButtons", second);
+                var casterText = grid.Find("CmdBtn_Caster/Label").GetComponent<TMP_Text>().text;
+                Check(casterText.Contains("2/2") && casterText.Contains("V: 7") && !casterText.Contains(second.unitId), "Friendly live caster identity");
                 ((Dictionary<Key, Button>)Field(hud, "commandShortcuts"))[Map(Key.R)].onClick.Invoke();
                 Check((Unit)Field(hud, "pendingCaster") == second, "No silent caster switching");
                 Prepare();
                 Call(hud, "ClearCommandGrid");
                 Check(Field(hud, "pendingCaster") == null, "Selection changes cancel targeting");
+                Check(HudTextReveal.RevealOffset(1, 120, false) == 0 && HudTextReveal.RevealOffset(4, 120, false) == 60
+                    && HudTextReveal.RevealOffset(7, 120, false) == 120 && HudTextReveal.RevealOffset(8, 120, false) == 0, "Reveal pause / travel / end / reset");
+                Check(HudTextReveal.RevealOffset(7, 120, true) == 120, "Reduced motion still reveals the end");
+                foreach (var size in new[] { Vector3.zero, new Vector3(10, 0, 0), new Vector3(0, 0, 10), new Vector3(10, 0, 4) })
+                {
+                    var diameter = SelectionVisualizer.GroupDiameter(new Bounds(Vector3.zero, size));
+                    Check(diameter.x >= 2.4f && diameter.z >= 2.4f
+                        && Mathf.Pow(size.x / diameter.x, 2) + Mathf.Pow(size.z / diameter.z, 2) <= 1, "Formation corners inside one mark");
+                }
+                foreach (string name in new[] { "Friendly", "Enemy", "Resource", "Pop" })
+                {
+                    var effect = Resources.Load<GameObject>("VFX/PF_VFX_Select_" + name);
+                    Check(effect != null, "Selection effect present: " + name);
+                    foreach (var ps in effect.GetComponentsInChildren<ParticleSystem>(true))
+                        Check(Mathf.Approximately(ps.main.simulationSpeed, .5f), "Selection rotation/simulation halved: " + name);
+                }
                 UnityEngine.Debug.Log("[CommandHudChecks] PASS");
             }
             finally { eco.currentAge = oldAge; eco.numberEssence = oldEssence; }
@@ -113,12 +133,68 @@ public static class CommandHudChecks
             if (existingEconomy != null) { existingEconomy.player1Economy = previousP1; existingEconomy.player2Economy = previousP2; }
         }
     }
+    [MenuItem("NumerForge/Checks/Live HUD layout")]
+    public static void RunLayout()
+    {
+        if (!Application.isPlaying) throw new InvalidOperationException("Run in a match in Play Mode.");
+        Check(RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame, "Match must be fully started");
+        Canvas.ForceUpdateCanvases();
+        var hud = UnityEngine.Object.FindAnyObjectByType<AoEHUDManager>();
+        var top = hud.transform.Find("AoE_TopRibbon");
+        var names = new[] { "FoodText_Chip", "WoodText_Chip", "GoldText_Chip", "EssenceText_Chip", "PopText_Chip", "Age_Plaque", "WeatherText_Chip", "NetStatusText_Chip", "Scoreboard_TopBtn", "AICommander_Tab", "AI_StatusBadge" };
+        var boxes = new List<Rect>();
+        foreach (string name in names)
+        {
+            var rt = (RectTransform)(name == "AI_StatusBadge" ? hud.transform.Find(name) : top.Find(name));
+            var box = ScreenRect(rt);
+            Check(box.xMin >= -.5f && box.xMax <= Screen.width + .5f && box.yMin >= 0 && box.yMax <= Screen.height + .5f, "Ribbon inside screen: " + name);
+
+            boxes.Add(box);
+            foreach (var text in rt.GetComponentsInChildren<TMP_Text>())
+            { text.ForceMeshUpdate(); Check(!text.isTextTruncated || text.GetComponent<HudTextReveal>() != null, "Critical ribbon text: " + text.name); }
+        }
+        var toastBox = ScreenRect(hud.transform.Find("Toasts"));
+        foreach (string name in new[] { "TacticalLens", "AICommander_Panel" })
+        {
+            var panel = hud.transform.Find(name);
+            if (panel != null && panel.gameObject.activeInHierarchy) Check(!toastBox.Overlaps(ScreenRect(panel)), "Toasts clear drawer: " + name);
+        }
+        var drawer = hud.transform.Find("AICommander_Panel");
+        if (drawer != null && drawer.gameObject.activeInHierarchy)
+        {
+            foreach (string name in new[] { "AI_Title", "AI_State", "Ask_Button/Label", "AI_QueryInput/Text Area/Placeholder" })
+            {
+                var text = drawer.Find(name).GetComponent<TMP_Text>(); text.ForceMeshUpdate();
+                Check(!text.isTextOverflowing, "AI control text: " + name);
+            }
+            var input = (RectTransform)drawer.Find("AI_QueryInput");
+            Check(input.rect.height >= 40, "AI query minimum height");
+            Check(!ScreenRect(input).Overlaps(ScreenRect(drawer.Find("AI_ChatCard"))), "AI query clears chat");
+        }
+        hud.selectionSubtitleText.ForceMeshUpdate();
+        Check(hud.selectionSubtitleText.GetComponent<HudTextReveal>() != null, "Composition reveals overflow");
+        var age = (RectTransform)top.Find("Age_Plaque");
+        Check(age.anchorMin == new Vector2(.5f, 1) && age.anchoredPosition == new Vector2(0, -6) && age.sizeDelta == new Vector2(300, 66), "Original centered age plaque");
+        Check(((RectTransform)top).rect.height == 68, "Original ribbon height");
+        var portrait = (RectTransform)hud.portraitImage.transform.parent;
+        Check(portrait.rect.width >= 150 && portrait.rect.height >= 130, "Large unit/building portrait");
+        var grid = (RectTransform)hud.commandGridContainer;
+        CheckLabelFit(grid);
+        Debug.Log("[CommandHudChecks] Live layout PASS " + Screen.width + "x" + Screen.height + " scale=" + GameSettings.UiScale + " language=" + GameSettings.Language);
+    }
+
+    private static Rect ScreenRect(Transform transform)
+    {
+        var corners = new Vector3[4]; ((RectTransform)transform).GetWorldCorners(corners);
+        return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+    }
     private static object Field(object target, string name) => target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(target);
     private static void CheckLabelFit(RectTransform grid)
     {
         LayoutRebuilder.ForceRebuildLayoutImmediate(grid);
         foreach (var text in grid.GetComponentsInChildren<TMP_Text>())
         {
+            Check(text.transform.parent.Find("ShortcutBadge") == null, "No visible key badges");
             text.ForceMeshUpdate(true, true);
             Check(!text.isTextOverflowing, "Command label clipped: " + text.text);
         }
