@@ -49,6 +49,12 @@ public class SoloBotController : MonoBehaviour
     public int AttackCount { get; private set; }
     public int LlmDirectives { get; private set; }
     public int LlmFallbacks { get; private set; }
+    public int ScoutOrders { get; private set; }
+    public float FirstScoutSeconds { get; private set; } = -1;
+    public int ProofGroupDecisions { get; private set; }
+    public int ProofAdjustments { get; private set; }
+    public int OperationAttempts { get; private set; }
+    public int OperationSuccesses { get; private set; }
 
     private static readonly string StrategyUrl = new System.Uri(new System.Uri(AiRequestRouter.GatewayUrl), "/strategy").ToString();
     private bool llmPending;
@@ -102,6 +108,8 @@ public class SoloBotController : MonoBehaviour
         seenEnemies.Clear();
         PostureHistory.Clear();
         AttackCount = LlmDirectives = LlmFallbacks = 0;
+        ScoutOrders = ProofGroupDecisions = ProofAdjustments = OperationAttempts = OperationSuccesses = 0;
+        FirstScoutSeconds = -1;
         llmFailing = false;
         matchId++;
         Debug.Log($"[SoloBot] {Team} difficulty {difficulty.name}");
@@ -136,7 +144,7 @@ public class SoloBotController : MonoBehaviour
         if (posture.advanceAge && eco.currentAge < 3) TryResearchNext(eco, ages: true);
         if (posture.research) TryResearchNext(eco, ages: false);
 
-        TrainMilitary(tc);
+        TrainMilitary(tc, threatCount > 0);
         SendScout(tc);
 
         var army = Army();
@@ -146,11 +154,13 @@ public class SoloBotController : MonoBehaviour
             if (threat.HasValue && army.Count > 0)
                 TryPlan("Defend base", new ActionData { actionType = "MOVE_GROUP", unitIds = army, targetTile = threat.Value });
         }
-        else if (TryProof(tc)) return;
-        else if (Time.time >= nextWave && army.Count > 0 && Starved(tc, eco))
-            TryAttackWave(tc, army, 1);
-        else if (posture.attacks && Time.time >= nextWave && army.Count >= difficulty.waveSize)
-            TryAttackWave(tc, army, difficulty.waveSize);
+        else
+        {
+            TryProof(tc);
+            army.RemoveAll(proofUnits.Contains);
+            if (Time.time >= nextWave && army.Count > 0 && Starved(tc, eco)) TryAttackWave(tc, army, 1);
+            else if (posture.attacks && Time.time >= nextWave && army.Count >= difficulty.waveSize) TryAttackWave(tc, army, difficulty.waveSize);
+        }
     }
 
     /// <summary>Own units only; a bounded subset sum, nearest units first, never opponent Values.</summary>
@@ -199,8 +209,7 @@ public class SoloBotController : MonoBehaviour
             || net == null || grid == null || FogOfWarManager.Instance == null) { ReleaseProofUnits(); return false; }
         ArithmeticObelisk known = null;
         foreach (var obelisk in FogOfWarManager.RegisteredObelisks)
-            if (obelisk != null && FogOfWarManager.Instance != null
-                && FogOfWarManager.Instance.GetTileStateAtWorldPos(Team, obelisk.transform.position) != FogState.Unexplored)
+            if (obelisk != null && VisibilityService.IsPositionExplored(Team, obelisk.transform.position))
             { known = obelisk; break; }
         if (known == null)
         {
@@ -209,16 +218,8 @@ public class SoloBotController : MonoBehaviour
                 if (ObeliskProofManager.CountsForProof(unit, Team) && unit.unitType != UnitType.NumericAdept && !retreated.Contains(unit.unitId))
                 {
                     if (proofUnits.Contains(unit.unitId) && unit.state == UnitState.Moving) return true;
-                    Node goal = null; float best = float.MaxValue;
-                    // ponytail: one grid scan per scout arrival; frontier caching only if measured large-map cost requires it.
-                    foreach (var node in grid.Grid)
-                    {
-                        if (!node.isWalkable || FogOfWarManager.Instance.GetTileState(Team, node.gridX, node.gridY) != FogState.Unexplored) continue;
-                        float distance = (node.worldPosition - unit.transform.position).sqrMagnitude;
-                        if (distance < best) { best = distance; goal = node; }
-                    }
                     ReleaseProofUnits();
-                    if (goal == null || !net.ExecuteHostMoveValidation(Team, unit.unitId, goal.worldPosition)) return false;
+                    if (!Explore(unit, true)) return false;
                     proofUnits.Add(unit.unitId);
                     return true;
                 }
@@ -260,6 +261,7 @@ public class SoloBotController : MonoBehaviour
             }
         }
         proofUnits.Clear(); foreach (var id in chosen) proofUnits.Add(id);
+        ProofGroupDecisions++;
         return true;
     }
 
@@ -278,17 +280,17 @@ public class SoloBotController : MonoBehaviour
                 int after = OperationService.ValueAfter(add, unit.unitValue, n);
                 if (after == unit.unitValue) continue;
                 if (ProofGroup(FogOfWarManager.RegisteredUnits, Team, proof.Target, centre, proof.Remaining, unit, after) != null
-                    && Cast(add.name, unit, n)) return true;
+                    && Cast(add.name, unit, n)) { ProofAdjustments++; return true; }
             }
         }
         return false;
     }
 
-    // Map resources are finite and every unit costs food: with no food node left and no military unit affordable,
+    // Map resources are finite and every unit costs food: with no known food supply and no military unit affordable,
     // waiting can only end in a time-out, so whatever army exists attacks regardless of posture and wave size.
     private static bool Starved(TownCenter tc, TeamEconomyData eco)
     {
-        if (NearestNode(tc.transform.position, ResourceType.Food) != null) return false;
+        if (NearestNode(tc.teamId, tc.transform.position, ResourceType.Food) != null) return false;
         foreach (UnitType u in System.Enum.GetValues(typeof(UnitType)))
             if (u != UnitType.Worker && GameData.GetUnit(u).cost.food <= eco.food) return false;
         return true;
@@ -314,7 +316,7 @@ public class SoloBotController : MonoBehaviour
                 "Defend" => threatCount > 0 ? 2f + 0.5f * threatCount : enemyArmy > ownArmy * 1.5f + 2 ? 1.2f : 0.1f,
                 "Boom" => (workers < difficulty.workerTarget ? 1f + (difficulty.workerTarget - workers) / (float)difficulty.workerTarget : 0.4f) * (enemyArmy > ownArmy ? 0.5f : 1f),
                 "Rush" => eco.currentAge == 1 && minutes < 5f ? 1.2f - 0.1f * enemyArmy : 0.2f,
-                "Timing" => eco.currentAge >= 2 ? 1f + 0.5f * ownArmy / Mathf.Max(1, difficulty.waveSize) : 0.4f,
+                "Timing" => eco.currentAge >= 2 || ownArmy >= difficulty.waveSize ? 1f + 0.5f * ownArmy / Mathf.Max(1, difficulty.waveSize) : 0.4f,
                 "Tech" => eco.currentAge < 3 && bank > 600 ? 1.3f : 0.5f,
                 _ => 0f
             };
@@ -434,8 +436,18 @@ public class SoloBotController : MonoBehaviour
     }
 
     // Counter-composition: train what beats the most-seen enemy type; if its production building is missing, build it.
-    private void TrainMilitary(TownCenter tc)
+    private void TrainMilitary(TownCenter tc, bool underThreat)
     {
+        if (!underThreat && difficulty.tacticSeconds > 0 && Adepts().Count == 0 && Army().Count >= Mathf.Max(1, difficulty.waveSize / 2))
+        {
+            if (Count(BuildingType.Observatory) == 0 && !AnySiteUnderConstruction()) TryBuild(BuildingType.Observatory, tc);
+            if (OwnBuilding<Observatory>() != null)
+            {
+                // Reserve the normal first support-unit cost instead of spending each small deposit on another counter unit.
+                TryTrain(UnitType.NumericAdept, 1);
+                return;
+            }
+        }
         if (difficulty.counterComposition && MostSeenEnemy() is UnitType enemy)
             foreach (UnitType u in System.Enum.GetValues(typeof(UnitType)))
             {
@@ -495,26 +507,50 @@ public class SoloBotController : MonoBehaviour
             int pick = 0;
             for (int i = 1; i < types.Length; i++)
                 if (gatherers[i] * posture.gatherShare[pick] < gatherers[pick] * posture.gatherShare[i]) pick = i;
-            ResourceNode node = NearestNode(tc.transform.position, types[pick]) ?? NearestNode(tc.transform.position, null);
+            ResourceNode node = NearestNode(Team, tc.transform.position, types[pick]);
+            if (node == null && Explore(w, false)) continue;
+            if (node == null) node = NearestNode(Team, tc.transform.position, null);
             if (node != null && net.ExecuteHostGatherValidation(Team, w.unitId, node.name) && System.Array.IndexOf(types, node.resourceType) is int k && k >= 0) gatherers[k]++;
         }
     }
 
-    private static ResourceNode NearestNode(Vector3 from, ResourceType? type)
+    private static ResourceNode NearestNode(string team, Vector3 from, ResourceType? type)
     {
         ResourceNode best = null;
         float bestD = float.MaxValue;
         foreach (var n in FogOfWarManager.RegisteredResources)
         {
-            if (n == null || n.IsDepleted || (type.HasValue && n.resourceType != type.Value)) continue;
+            if (n == null || !VisibilityService.IsPositionExplored(team, n.transform.position)
+                || n.IsDepleted || (type.HasValue && n.resourceType != type.Value)) continue;
             float d = Vector3.Distance(from, n.transform.position);
             if (d < bestD) { bestD = d; best = n; }
         }
         return best;
     }
 
+    private bool Explore(Unit unit, bool objective)
+    {
+        var grid = GridManager.Instance; var fog = FogOfWarManager.Instance;
+        if (grid == null || fog == null) return false;
+        RectInt bounds = objective && grid.Context != null ? MapEconomyGenerator.ObeliskSearchBounds(grid.Context)
+            : new RectInt(0, 0, grid.gridSizeX, grid.gridSizeY);
+        Node goal = null; float best = float.MaxValue;
+        // ponytail: scan only on an idle scout/worker decision; frontier caching follows measured large-map cost.
+        for (int pass = 0; pass < 2 && goal == null; pass++)
+            foreach (var node in grid.Grid)
+            {
+                if (!node.isWalkable || (pass == 0 && !bounds.Contains(new Vector2Int(node.gridX, node.gridY)))
+                    || fog.GetTileState(Team, node.gridX, node.gridY) != FogState.Unexplored) continue;
+                float distance = (node.worldPosition - unit.transform.position).sqrMagnitude;
+                if (distance < best) { best = distance; goal = node; }
+            }
+        if (goal == null || NetworkedActionRequest.Instance == null || !NetworkedActionRequest.Instance.ExecuteHostMoveValidation(Team, unit.unitId, goal.worldPosition)) return false;
+        RecordScout(); return true;
+    }
+
     private bool TryTrain(UnitType unit, int count) =>
-        TryPlan($"Train {count} {unit}", new ActionData { actionType = "TRAIN_UNIT", unitType = unit.ToString(), count = count });
+        TryPlan($"Train {count} {unit}", new ActionData { actionType = "TRAIN_UNIT", unitType = unit.ToString(), count = count })
+        || (count > 1 && TryPlan($"Train 1 {unit}", new ActionData { actionType = "TRAIN_UNIT", unitType = unit.ToString(), count = 1 }));
 
     private bool TryBuild(BuildingType type, TownCenter tc)
     {
@@ -533,7 +569,7 @@ public class SoloBotController : MonoBehaviour
         Vector2Int target = VisibleEnemyTile() ?? Mirror(tc, gm);
         if (minSize > 1) army.RemoveAll(retreated.Contains);
         if (army.Count < minSize) return;
-        army.AddRange(Adepts());
+        foreach (var id in Adepts()) if (!proofUnits.Contains(id)) army.Add(id);
         if (TryPlan("Attack wave", new ActionData { actionType = "MOVE_GROUP", unitIds = army, targetTile = target }))
         {
             nextWave = Time.time + difficulty.waveCooldownSeconds;
@@ -589,7 +625,13 @@ public class SoloBotController : MonoBehaviour
             if (w != null && w.teamId == Team && !w.IsDead && !w.IsGarrisoned && !w.isConstructing && (scout == null || w.state == UnitState.Idle)) scout = w;
         if (scout == null) return;
         scouted = TryPlan("Scout", new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string> { scout.unitId }, targetTile = Mirror(tc, GridManager.Instance) });
-        if (scouted) Debug.Log($"[SoloBot] scout {scout.unitId} sent");
+        if (scouted) { RecordScout(); Debug.Log($"[SoloBot] scout {scout.unitId} sent"); }
+    }
+
+    private void RecordScout()
+    {
+        ScoutOrders++;
+        if (FirstScoutSeconds < 0) FirstScoutSeconds = Time.time - matchStart;
     }
 
     // ── Tactical layer (tacticSeconds) ───────────────────────────────────
@@ -720,8 +762,13 @@ public class SoloBotController : MonoBehaviour
         if (ally != null && ally.unitValue < 10) Cast("ADD", ally, 3);
     }
 
-    private bool Cast(string op, Unit target, int n) =>
-        TryPlan($"{op} {target.unitId}", new ActionData { actionType = "CAST_OPERATION", operationType = op, targetUnitId = target.unitId, operationValue = n });
+    private bool Cast(string op, Unit target, int n)
+    {
+        OperationAttempts++;
+        bool ok = TryPlan($"{op} {target.unitId}", new ActionData { actionType = "CAST_OPERATION", operationType = op, targetUnitId = target.unitId, operationValue = n });
+        if (ok) OperationSuccesses++;
+        return ok;
+    }
 
     // The validator gates the plan quietly first; only a valid plan is registered and executed through the shared host path.
     private bool TryPlan(string summary, ActionData action)

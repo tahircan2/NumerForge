@@ -26,6 +26,7 @@ public static class BotArenaRunner
         foreach (var n in names) if (GameData.GetBotDifficulty(n) == null) return $"unknown difficulty '{n}'";
 
         var queue = new List<string>();
+        string runId = System.DateTime.UtcNow.ToString("yyyyMMddTHHmmssfff");
         uint seed = 1000;
         for (int a = 0; a < names.Length; a++)
             for (int b = a + 1; b < names.Length; b++)
@@ -34,13 +35,13 @@ public static class BotArenaRunner
                     if (i % 2 == 0) seed++;
                     var (p1, p2) = i % 2 == 0 ? (names[a], names[b]) : (names[b], names[a]);
                     queue.Add(string.Join("|", p1, p2, seed, timeScale.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        maxMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                        maxMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture), runId));
                 }
         if (queue.Count == 0) return "need at least two difficulties";
         SessionState.SetString(QueueKey, string.Join(";", queue));
         if (EditorSceneManager.GetActiveScene().path != Scene) EditorSceneManager.OpenScene(Scene);
         EditorApplication.EnterPlaymode();
-        return $"{queue.Count} matches queued → {BotArena.ResultsPath}";
+        return $"{queue.Count} matches queued; run {runId} → {BotArena.MetricsPath}";
     }
 
     public static string Stop()
@@ -53,7 +54,18 @@ public static class BotArenaRunner
     public static string Pending() => $"{Queue().Count} matches left";
 
     [InitializeOnLoadMethod]
-    private static void Hook() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
+    private static void Hook()
+    {
+        EditorApplication.playModeStateChanged += OnPlayModeChanged;
+        EditorApplication.update += ResumeQueue;
+    }
+
+    private static void ResumeQueue()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+        EditorApplication.update -= ResumeQueue;
+        if (Queue().Count > 0) EditorApplication.EnterPlaymode();
+    }
 
     private static List<string> Queue()
     {
@@ -75,10 +87,14 @@ public static class BotArenaRunner
             arena.seed = uint.Parse(f[2]);
             arena.timeScale = float.Parse(f[3], inv);
             arena.maxMinutes = float.Parse(f[4], inv);
+            arena.runId = f.Length > 5 ? f[5] : "legacy";
             BotArena.Finished += OnFinished;
         }
         else if (change == PlayModeStateChange.EnteredEditMode)
-            EditorApplication.delayCall += () => { if (Queue().Count > 0 && !EditorApplication.isPlaying) EditorApplication.EnterPlaymode(); };
+        {
+            EditorApplication.update -= ResumeQueue;
+            EditorApplication.update += ResumeQueue;
+        }
     }
 
     private static void OnFinished()
@@ -116,7 +132,8 @@ public static class BotArenaRunner
 
         var sb = new StringBuilder("# Bot arena summary (A6-04)\n\n");
         sb.AppendLine($"Matches: {rows} (time-cap decisions: {timeouts}). Draw counts ½. Source: `evaluation/bot_arena/results.csv`.\n");
-        sb.AppendLine("| Difficulty | Matches | Win rate |\n|---|---|---|");
+        sb.AppendLine("Historical aggregate; includes resource-score picks at the time cap. Use run-filtered metrics.jsonl reports for current validation.\n");
+        sb.AppendLine("| Difficulty | Matches | Score outcome share (incl. timeout) |\n|---|---|---|");
         var rates = new List<float>();
         foreach (var d in Order.Concat(played.Keys.Except(Order)))
         {
@@ -126,7 +143,7 @@ public static class BotArenaRunner
             sb.AppendLine($"| {d} | {n} | {r:P0} |");
         }
         bool ordered = rates.Count == Order.Length && rates[0] < rates[1] && rates[1] < rates[2];
-        sb.AppendLine($"\nRegression check Easy < Normal < Hard: **{(rates.Count == Order.Length ? ordered ? "PASS" : "FAIL" : "incomplete")}**");
+        sb.AppendLine($"\nHistorical outcome-order diagnostic Easy < Normal < Hard: **{(rates.Count == Order.Length ? ordered ? "ordered" : "not ordered" : "incomplete")}**. This is not a certified difficulty curve.");
         string text = sb.ToString();
         File.WriteAllText(Path.Combine(Path.GetDirectoryName(path), "summary.md"), text);
         return text;

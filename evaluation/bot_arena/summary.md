@@ -1,12 +1,13 @@
 # Bot arena summary (A6-04)
 
-Matches: 3 (time-cap decisions: 1). Draw counts ½. Source: `evaluation/bot_arena/results.csv`.
+Matches: 17 (time-cap decisions: 13). Draw counts ½. Source: `evaluation/bot_arena/results.csv`.
 
-| Difficulty | Matches | Win rate |
+Historical aggregate; includes resource-score picks at the time cap. Use run-filtered metrics.jsonl reports for current validation.
+
+| Difficulty | Matches | Score outcome share (incl. timeout) |
 |---|---|---|
-| Easy | 2 | 0% |
-| Normal | 3 | 67% |
-| Hard | 1 | 100% |
+| Easy | 12 | %8 |
+| Normal | 13 | %77 |
+| Hard | 9 | %67 |
 
-Regression check Easy < Normal < Hard: **PASS** (3 matches only — owner stopped the run; regenerate with
-`BotArenaRunner.Run("Easy,Normal,Hard", 4)` then `BotArenaRunner.Summary()` for a larger sample).
+Historical outcome-order diagnostic Easy < Normal < Hard: **not ordered**. This is not a certified difficulty curve.

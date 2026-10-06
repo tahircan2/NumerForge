@@ -16,6 +16,39 @@ public class BotArena : MonoBehaviour
     public uint seed = 42;
     public float timeScale = 4f;
     public float maxMinutes = 25f;
+    public string runId;
+
+    [Serializable]
+    public class TeamMetrics
+    {
+        public string team, difficulty;
+        public float observedSeconds, workerSeconds, idleWorkerSeconds, foodDepletedSeconds, populationCappedSeconds, noMilitaryAffordableSeconds;
+        public float firstCombatSeconds = -1, firstWaveSeconds = -1, longestWaveGapSeconds, firstScoutSeconds = -1;
+        public int samples, waves, scoutOrders, proofGroupDecisions, proofAdjustments, proofs, operationAttempts, operationSuccesses;
+        private float lastWaveAt;
+        public void Sample(float elapsed, float duration, int workers, int idle, bool foodDepleted, bool capped, bool noAffordable, bool combat, int waveCount)
+        {
+            if (duration <= 0) return;
+            samples++; observedSeconds += duration; workerSeconds += workers * duration; idleWorkerSeconds += idle * duration;
+            if (foodDepleted) foodDepletedSeconds += duration;
+            if (capped) populationCappedSeconds += duration;
+            if (noAffordable) noMilitaryAffordableSeconds += duration;
+            if (combat && firstCombatSeconds < 0) firstCombatSeconds = elapsed;
+            longestWaveGapSeconds = Mathf.Max(longestWaveGapSeconds, elapsed - lastWaveAt);
+            if (waveCount > waves) { if (firstWaveSeconds < 0) firstWaveSeconds = elapsed; lastWaveAt = elapsed; }
+            waves = waveCount;
+        }
+    }
+    [Serializable]
+    public class MatchMetrics
+    {
+        public string runId, dateUtc, version, unityVersion, dataFingerprint, preset, reason, winner;
+        public uint seed;
+        public float timeScale, maxMinutes, elapsedSeconds;
+        public TeamMetrics player1, player2;
+    }
+    public static string MetricsPath => Path.Combine(Path.GetDirectoryName(ResultsPath), "metrics.jsonl");
+    private readonly TeamMetrics metrics1 = new TeamMetrics { team = "Player1" }, metrics2 = new TeamMetrics { team = "Player2" };
 
     public static event Action Finished;
 
@@ -36,8 +69,7 @@ public class BotArena : MonoBehaviour
         p1.DifficultyOverride = player1Difficulty;
 
         LobbyNetworkUI.SelectedSeed = seed;
-        net.offline = true;
-        net.StartSession(true);
+        net.ConfigureSolo();
         net.StartSoloMatch(withBot: true);
         if (net.lobbyState != NetworkLobbyState.InGame)
         {
@@ -47,9 +79,16 @@ public class BotArena : MonoBehaviour
 
         Time.timeScale = timeScale;
         var victory = GameVictoryManager.Instance;
+        float sampledAt = 0;
         while (!(victory != null && victory.IsGameEnded) && RTSNetworkManager.MatchElapsed < maxMinutes * 60f)
         {
             victory = victory != null ? victory : GameVictoryManager.Instance;
+            float elapsed = RTSNetworkManager.MatchElapsed;
+            if (elapsed - sampledAt >= 1f)
+            {
+                Sample(metrics1, p1, elapsed, elapsed - sampledAt);
+                Sample(metrics2, p2, elapsed, elapsed - sampledAt); sampledAt = elapsed;
+            }
             yield return null;
         }
 
@@ -84,6 +123,35 @@ public class BotArena : MonoBehaviour
 
     private static int Value(ResourceCost c) => c.food + c.wood + c.gold;
 
+    private static void Sample(TeamMetrics metrics, SoloBotController bot, float elapsed, float duration)
+    {
+        var eco = PlayerEconomy.Instance.GetEconomy(metrics.team);
+        int workers = 0, idle = 0; bool combat = false, foodDepleted = true, affordable = false;
+        foreach (var unit in FogOfWarManager.RegisteredUnits)
+        {
+            if (unit == null || unit.IsDead || unit.IsGarrisoned || unit.teamId != metrics.team) continue;
+            if (unit.unitType == UnitType.Worker) { workers++; if (unit.state == UnitState.Idle) idle++; }
+            else if (unit.state == UnitState.Attacking || unit.attackTarget != null || unit.attackTargetBuilding != null) combat = true;
+        }
+        foreach (var resource in FogOfWarManager.RegisteredResources)
+            if (resource != null && resource.resourceType == ResourceType.Food && !resource.IsDepleted) { foodDepleted = false; break; }
+        foreach (UnitType type in Enum.GetValues(typeof(UnitType)))
+        {
+            if (type == UnitType.Worker) continue;
+            var data = GameData.GetUnit(type);
+            if (data.minAge <= eco.currentAge && eco.food >= data.cost.food && eco.wood >= data.cost.wood && eco.gold >= data.cost.gold)
+            { affordable = true; break; }
+        }
+        metrics.Sample(elapsed, duration, workers, idle, foodDepleted, eco.currentPopulation >= eco.maxPopulation, !affordable, combat, bot.AttackCount);
+    }
+
+    private static void CopyBotMetrics(TeamMetrics metrics, SoloBotController bot, string difficulty, int proofs)
+    {
+        metrics.difficulty = difficulty; metrics.firstScoutSeconds = bot.FirstScoutSeconds; metrics.scoutOrders = bot.ScoutOrders;
+        metrics.proofGroupDecisions = bot.ProofGroupDecisions; metrics.proofAdjustments = bot.ProofAdjustments; metrics.proofs = proofs;
+        metrics.operationAttempts = bot.OperationAttempts; metrics.operationSuccesses = bot.OperationSuccesses;
+    }
+
     private void Write(string winner, string winnerDifficulty, float minutes, string reason, int s1, int s2, SoloBotController p1, SoloBotController p2)
     {
         string path = ResultsPath;
@@ -92,6 +160,13 @@ public class BotArena : MonoBehaviour
         string row = string.Join(",", DateTime.Now.ToString("s"), seed, player1Difficulty, player2Difficulty, winner, winnerDifficulty,
             minutes.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), reason, s1, s2, Quote(p1.Summary), Quote(p2.Summary));
         File.AppendAllText(path, row + "\n");
+        CopyBotMetrics(metrics1, p1, player1Difficulty, ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.ProofsP1 : 0);
+        CopyBotMetrics(metrics2, p2, player2Difficulty, ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.ProofsP2 : 0);
+        var result = new MatchMetrics { runId = runId, dateUtc = DateTime.UtcNow.ToString("o"), version = Application.version,
+            unityVersion = Application.unityVersion, dataFingerprint = GameData.ContentFingerprint,
+            preset = LobbyNetworkUI.SelectedPresetId.ToString(), seed = seed, timeScale = timeScale, maxMinutes = maxMinutes,
+            elapsedSeconds = minutes * 60, reason = reason, winner = winner, player1 = metrics1, player2 = metrics2 };
+        File.AppendAllText(MetricsPath, JsonUtility.ToJson(result) + "\n");
         Debug.Log($"[BotArena] {player1Difficulty} vs {player2Difficulty} (seed {seed}): {(winner == "" ? "draw" : $"{winner} ({winnerDifficulty})")} {reason} {minutes:0.0} min, score {s1}/{s2}");
         Finished?.Invoke();
     }

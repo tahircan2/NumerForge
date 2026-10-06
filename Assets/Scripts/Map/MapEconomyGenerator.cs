@@ -168,10 +168,17 @@ public static class MapEconomyGenerator
         }
     }
 
+    /// <summary>Public placement rule, independent of the generated position or seed. Also guides fair scouting.</summary>
+    public static RectInt ObeliskSearchBounds(MapRuntimeContext context)
+    {
+        int half = Mathf.RoundToInt(context.Height * 0.2f);
+        int left = Mathf.RoundToInt(context.Width * 0.15f), right = Mathf.RoundToInt(context.Width * 0.85f);
+        return new RectInt(left, context.Height / 2 - half, right - left, half * 2);
+    }
+
     /// <summary>
-    /// The Arithmetic Obelisk stands on dry land somewhere random in the contested band, away from both Town Centers,
-    /// at least 3 tiles clear of the river and 4 of any bridge. Candidates are drawn in random order and the first
-    /// whose A* distance from the two Town Centers differs by under 3% wins (the fairness gate allows 5%).
+    /// Dry contested land, at least 3 tiles clear of the river and 4 of a bridge.
+    /// Random candidates prefer an A* distance difference under 3% (the fairness gate allows 5%).
     /// </summary>
     private static void GenerateObelisk(MapRuntimeContext context, MapTopologyData topology, MapEconomyData data, MapPRNG prng)
     {
@@ -181,11 +188,11 @@ public static class MapEconomyGenerator
 
         if (topology.spawns.Count >= 2)
         {
-            int bandHalf = Mathf.RoundToInt(h * 0.2f); // the contested strip itself is all river, so the obelisk sits on the banks around it
+            var search = ObeliskSearchBounds(context); // dry banks around the river; no placement/RNG change
             var candidates = new List<Vector2Int>();
-            for (int x = Mathf.RoundToInt(w * 0.15f); x < Mathf.RoundToInt(w * 0.85f); x++)
+            for (int x = search.xMin; x < search.xMax; x++)
             {
-                for (int y = h / 2 - bandHalf; y < h / 2 + bandHalf; y++)
+                for (int y = search.yMin; y < search.yMax; y++)
                 {
                     var t = new Vector2Int(x, y);
                     if (!CoordinateUtility.IsInBounds(t, w, h) || data.IsOccupied(x, y) || NearMask(topology.waterMask, x, y, 3) || NearMask(topology.bridgeMask, x, y, 4)) continue;
