@@ -1,0 +1,27 @@
+{
+    "focus": "weather-zone",
+    "weather": "Heatwave",
+    "screenshot": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\evaluation\\visual_performance\\g01_ink42_gallery_weather-zone_Heatwave_1.png",
+    "width": 1920,
+    "height": 1080,
+    "units": 52,
+    "zoom": 1,
+    "insideWeatherZone": true,
+    "transitioning": false,
+    "captured": true,
+    "target": {
+        "x": 0.5,
+        "y": 0.0,
+        "z": 0.5
+    },
+    "cameraPosition": {
+        "x": 0.5,
+        "y": 19.504108428955078,
+        "z": -16.78890037536621
+    },
+    "cameraRotation": {
+        "x": 50.0000114440918,
+        "y": 0.0,
+        "z": 0.0
+    }
+}
