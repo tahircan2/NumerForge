@@ -54,7 +54,16 @@ public static class BotArenaRunner
     public static string Pending() => $"{Queue().Count} matches left";
 
     [InitializeOnLoadMethod]
-    private static void Hook() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
+    private static void Hook()
+    {
+        EditorApplication.playModeStateChanged += OnPlayModeChanged;
+        EditorApplication.delayCall += ResumeQueue;
+    }
+
+    private static void ResumeQueue()
+    {
+        if (Queue().Count > 0 && !EditorApplication.isPlayingOrWillChangePlaymode) EditorApplication.EnterPlaymode();
+    }
 
     private static List<string> Queue()
     {
@@ -80,7 +89,7 @@ public static class BotArenaRunner
             BotArena.Finished += OnFinished;
         }
         else if (change == PlayModeStateChange.EnteredEditMode)
-            EditorApplication.delayCall += () => { if (Queue().Count > 0 && !EditorApplication.isPlaying) EditorApplication.EnterPlaymode(); };
+            EditorApplication.delayCall += ResumeQueue;
     }
 
     private static void OnFinished()
@@ -118,7 +127,8 @@ public static class BotArenaRunner
 
         var sb = new StringBuilder("# Bot arena summary (A6-04)\n\n");
         sb.AppendLine($"Matches: {rows} (time-cap decisions: {timeouts}). Draw counts ½. Source: `evaluation/bot_arena/results.csv`.\n");
-        sb.AppendLine("| Difficulty | Matches | Win rate |\n|---|---|---|");
+        sb.AppendLine("Historical aggregate; includes resource-score picks at the time cap. Use run-filtered metrics.jsonl reports for current validation.\n");
+        sb.AppendLine("| Difficulty | Matches | Score outcome share (incl. timeout) |\n|---|---|---|");
         var rates = new List<float>();
         foreach (var d in Order.Concat(played.Keys.Except(Order)))
         {
@@ -128,7 +138,7 @@ public static class BotArenaRunner
             sb.AppendLine($"| {d} | {n} | {r:P0} |");
         }
         bool ordered = rates.Count == Order.Length && rates[0] < rates[1] && rates[1] < rates[2];
-        sb.AppendLine($"\nRegression check Easy < Normal < Hard: **{(rates.Count == Order.Length ? ordered ? "PASS" : "FAIL" : "incomplete")}**");
+        sb.AppendLine($"\nHistorical outcome-order diagnostic Easy < Normal < Hard: **{(rates.Count == Order.Length ? ordered ? "ordered" : "not ordered" : "incomplete")}**. This is not a certified difficulty curve.");
         string text = sb.ToString();
         File.WriteAllText(Path.Combine(Path.GetDirectoryName(path), "summary.md"), text);
         return text;

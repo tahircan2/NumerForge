@@ -42,6 +42,7 @@ public class PlayerEconomy : MonoBehaviour
     public TeamEconomyData player2Economy;
 
     private static PlayerEconomy _instance;
+    public static PlayerEconomy Existing => _instance != null ? _instance : FindAnyObjectByType<PlayerEconomy>();
     public static PlayerEconomy Instance
     {
         get

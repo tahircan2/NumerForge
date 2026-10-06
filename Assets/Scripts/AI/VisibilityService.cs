@@ -172,6 +172,9 @@ public static class VisibilityService
         return FogOfWarManager.Instance.IsTileVisible(playerSession, worldPos);
     }
 
+    public static bool IsPositionExplored(string playerSession, Vector3 worldPos) => FogOfWarManager.Instance != null
+        && FogOfWarManager.Instance.GetTileStateAtWorldPos(playerSession, worldPos) != FogState.Unexplored;
+
     private static Vector2Int WorldToGrid(Vector3 worldPos)
     {
         if (GridManager.Instance == null) return Vector2Int.zero;

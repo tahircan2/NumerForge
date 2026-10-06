@@ -1,7 +1,11 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
+using System.Reflection;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public static class BotTempoChecks
 {
@@ -26,7 +30,68 @@ public static class BotTempoChecks
         var copy = JsonUtility.FromJson<BotArena.MatchMetrics>(JsonUtility.ToJson(row));
         Check(copy.reason == "timeout" && copy.winner == "Player1" && copy.runId == "test" && copy.player1.idleWorkerSeconds == 5,
             "Time-cap tiebreak identity remains distinct from victory in native JSON output.");
+        CheckRepairs();
         Debug.Log("[BotTempoChecks] PASS");
+    }
+    private static void CheckRepairs()
+    {
+        if (Application.isPlaying || FogOfWarManager.RegisteredUnits.Count != 0 || FogOfWarManager.RegisteredBuildings.Count != 0)
+            throw new InvalidOperationException("Run without a generated world.");
+        var previous = SceneManager.GetActiveScene();
+        var existing = PlayerEconomy.Existing;
+        var p1 = existing != null ? existing.player1Economy : null; var p2 = existing != null ? existing.player2Economy : null;
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+        SceneManager.SetActiveScene(scene);
+        var units = new List<Unit>();
+        try
+        {
+            var economy = PlayerEconomy.Instance;
+            economy.player1Economy = TeamEconomyData.CreateStarting(); economy.player2Economy = TeamEconomyData.CreateStarting();
+            var eco = economy.GetEconomy("Player1"); var worker = GameData.GetUnit(UnitType.Worker);
+            eco.food = worker.cost.food; eco.wood = worker.cost.wood; eco.gold = worker.cost.gold;
+            new GameObject("TempoExecutor").AddComponent<NetworkedActionRequest>();
+            var tc = Building.Create(BuildingType.TownCenter, "Player1", Vector3.zero, "tempo-tc");
+            tc.currentHealth = tc.maxHealth = GameData.GetBuilding(BuildingType.TownCenter).hp; FogOfWarManager.RegisterBuilding(tc);
+            var bot = new GameObject("TempoBot").AddComponent<SoloBotController>(); bot.Team = "Player1";
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(SoloBotController).GetField("planCounter", flags).SetValue(bot, Math.Abs(Guid.NewGuid().GetHashCode() % 1000000) + 1000000);
+            bool trained = (bool)typeof(SoloBotController).GetMethod("TryTrain", flags).Invoke(bot, new object[] { UnitType.Worker, 2 });
+            Check(trained && tc.QueueCount == 1 && eco.food == 0, "Two-unit request falls back to exactly one normal-cost affordable unit.");
+            Check(tc.CancelLastQueuedUnit() && eco.food == worker.cost.food, "Cancelling the fixture refunds the actual single-unit cost.");
+            typeof(SoloBotController).GetMethod("Begin", flags).Invoke(bot, new object[] { "Normal" });
+            typeof(SoloBotController).GetField("matchStart", flags).SetValue(bot, Time.time - 360f);
+            typeof(SoloBotController).GetMethod("SetPosture", flags).Invoke(bot, new object[] { GameData.GetBotPosture("Boom") });
+            var profile = GameData.GetBotDifficulty("Normal");
+            for (int i = 0; i < profile.workerTarget + profile.waveSize; i++)
+            {
+                var unit = new GameObject("TempoUnit" + i).AddComponent<Unit>(); unit.unitId = "tempo-" + i;
+                unit.teamId = "Player1"; unit.unitType = i < profile.workerTarget ? UnitType.Worker : UnitType.Spearman; unit.currentHealth = 100;
+                units.Add(unit); FogOfWarManager.RegisterUnit(unit);
+            }
+            eco.food = eco.wood = eco.gold = 0; eco.currentAge = 1;
+            typeof(SoloBotController).GetMethod("ChoosePosture", flags).Invoke(bot, new object[] { eco, 0 });
+            Check(((GameData.BotPosture)typeof(SoloBotController).GetField("posture", flags).GetValue(bot)).name == "Timing",
+                "A ready Age-I wave leaves Boom after the opening instead of waiting for Age II.");
+            var resource = new GameObject("UnseenTempoResource").AddComponent<ResourceNode>(); FogOfWarManager.RegisterResource(resource);
+            Check(!VisibilityService.IsPositionExplored("Player1", resource.transform.position)
+                && typeof(SoloBotController).GetMethod("NearestNode", BindingFlags.Static | BindingFlags.NonPublic)
+                    .Invoke(null, new object[] { "Player1", Vector3.zero, (ResourceType?)null }) == null,
+                "Missing fog information cannot disclose a resource to the bot.");
+            FogOfWarManager.UnregisterResource(resource);
+            var context = new MapRuntimeContext(MatchMapConfig.CreateDefaultSmall1v1());
+            var bounds = MapEconomyGenerator.ObeliskSearchBounds(context);
+            Check(bounds.Contains(new Vector2Int(context.Width / 2, context.Height / 2)) && !bounds.Contains(Vector2Int.zero),
+                "Fair search bounds derive from the public placement rule, not a generated hidden location.");
+            FogOfWarManager.UnregisterBuilding(tc);
+        }
+        finally
+        {
+            foreach (var unit in units) FogOfWarManager.UnregisterUnit(unit);
+            foreach (var building in new List<Building>(FogOfWarManager.RegisteredBuildings)) if (building != null && building.gameObject.scene == scene) FogOfWarManager.UnregisterBuilding(building);
+            foreach (var resource in new List<ResourceNode>(FogOfWarManager.RegisteredResources)) if (resource != null && resource.gameObject.scene == scene) FogOfWarManager.UnregisterResource(resource);
+            if (existing != null) { existing.player1Economy = p1; existing.player2Economy = p2; }
+            EditorSceneManager.CloseScene(scene, true); SceneManager.SetActiveScene(previous);
+        }
     }
     private static void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
 }
