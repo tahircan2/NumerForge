@@ -1,6 +1,6 @@
 # G03 — native crowd rendering repair, 2026-10-07
 
-Latest evidence supersedes the historical checkpoints below. Implementation validation passed with release limitations; this does **not** close the graphics budget or full release acceptance. PR #276 contains this scope. One active task remains `tasks/active/G03-measured-hotspots-audio.md` until commit/PR handoff is complete.
+Latest evidence supersedes the historical checkpoints below. Implementation validation passed with release limitations; this does **not** close the graphics budget or full release acceptance. PR #276 contains this scope. Implementation handoff: `tasks/active/G03-measured-hotspots-audio.md`. Independent acceptance remains open in PENDING_VERIFICATION.
 
 ## Retained changes and evidence
 
@@ -30,6 +30,10 @@ Runnable evidence check: `python evaluation/visual_performance/G03/verify_eviden
 Reproduce timing with the diagnostic executable, visible desktop launch: `-visualbench -bench-units 200 -bench-seconds 60 -bench-quality 3 -bench-seed 1001 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -fps 200 -bench-output <absolute.json>`. Use42 for normal; append `-bench-gallery` for the15 post-measurement shots. GPU timing requires the diagnostic build's temporary FrameTimingStats flag; the final shipping-settings smoke is not a comparable GPU benchmark.
 
 Shipping-settings visible smoke also passed exit0/rendered screenshot (`release-smoke.json/.png`), FrameTimingStats=false. This proves rendered startup/movement, not comparable GPU timing or a clean-machine install.
+
+Full-resolution15gallery PNGs remain local/reproducible with `-bench-gallery`; Git retains all metadata and `final-gallery.jpg` contact sheet. Evidence script checks retained full-size before/final captures and gallery metadata/contact sheet, not missing raw gallery files. Unity-generated mesh/meta empty YAML fields contain native trailing spaces; authored-code/document whitespace checks passed without hand-editing generated metadata.
+
+Mapped audit result: researchA15 fog buffer reuse/lighting checks passed, no whole-A15 closure; legacy spell primitive/material lifecycle was not shown hot in this scope and remains an independent audit expectation. Master authority/SSOT/visibility/approval execution was not changed. Graphics/presentation/audio full acceptance remains partial as listed below.
 
 ## Remaining acceptance / next work
 
