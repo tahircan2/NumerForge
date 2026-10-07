@@ -26,7 +26,9 @@ public static class TeamCueChecks
             var late=typeof(WorldHealthBar).GetMethod("LateUpdate",BindingFlags.NonPublic|BindingFlags.Instance);
             late.Invoke(health,null);
             var canvas=body.transform.Find("Overhead_HealthBar").gameObject;
-            Check(canvas.activeSelf,"Own badge visible");
+            Check(!canvas.activeSelf,"Idle full-health canvas hidden");
+            unit.unitValue+=1; late.Invoke(health,null);
+            Check(canvas.activeSelf && canvas.transform.Find("ValueBadge").gameObject.activeSelf,"Value change shows badge");
             unit.SetGarrisoned("cue-shelter"); late.Invoke(health,null);
             Check(!canvas.activeSelf,"Garrison ownership badge hidden");
             unit.SetGarrisoned(null); late.Invoke(health,null);

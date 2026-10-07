@@ -4,7 +4,8 @@ using UnityEngine;
 /// <summary>
 /// Dense GPU-instanced grass for one map. Tufts live in ~16 m chunks (one ComputeBuffer + indirect draw each);
 /// per frame only a frustum and distance cull of chunks. Far chunks draw a lighter tuft (fewer, broader blades) and only
-/// a leading share of their shuffled instances, so the cost of wide views follows what can be seen. Visual only.
+/// a leading share of their shuffled instances, so the cost of wide views follows what can be seen. Chunks still
+/// under the local team's unexplored (opaque) fog are skipped until any of their tiles is explored. Visual only.
 /// </summary>
 public class GrassRenderer : MonoBehaviour
 {
@@ -33,6 +34,7 @@ public class GrassRenderer : MonoBehaviour
         public ComputeBuffer data;
         public ComputeBuffer[] args = new ComputeBuffer[3];
         public MaterialPropertyBlock props = new MaterialPropertyBlock();
+        public bool explored; // exploration never reverts, so once true the chunk is never re-checked
     }
 
     private readonly List<Chunk> chunks = new List<Chunk>();
@@ -41,6 +43,8 @@ public class GrassRenderer : MonoBehaviour
     private Material material;
     private readonly Plane[] frustum = new Plane[6];
     private static readonly int BladesId = Shader.PropertyToID("_Blades");
+    private const float ExploreCheckInterval = 0.2f;
+    private float nextExploreCheck;
 
     public static GrassRenderer Build(Transform parent)
     {
@@ -145,9 +149,12 @@ public class GrassRenderer : MonoBehaviour
         GeometryUtility.CalculateFrustumPlanes(cam, frustum);
         Vector3 cp = cam.transform.position;
         float maxSqr = DrawDistance * DrawDistance;
+        bool recheck = Time.unscaledTime >= nextExploreCheck;
+        if (recheck) nextExploreCheck = Time.unscaledTime + ExploreCheckInterval;
         foreach (var c in chunks)
         {
             if (c.bounds.SqrDistance(cp) > maxSqr || !GeometryUtility.TestPlanesAABB(frustum, c.bounds)) continue;
+            if (!c.explored && !(recheck && (c.explored = Explored(c.bounds)))) continue;
             // Distance to the chunk's footprint at camera height, so a camera high above a chunk still counts as near.
             var b = c.bounds;
             float dx = Mathf.Max(b.min.x - cp.x, 0f, cp.x - b.max.x), dz = Mathf.Max(b.min.z - cp.z, 0f, cp.z - b.max.z);
@@ -156,6 +163,25 @@ public class GrassRenderer : MonoBehaviour
             c.props.SetFloat(LodScaleId, LodWiden[lod]);
             Graphics.DrawMeshInstancedIndirect(meshes[lod], 0, material, c.bounds, c.args[lod], 0, c.props, UnityEngine.Rendering.ShadowCastingMode.Off, false);
         }
+    }
+
+    // Any tile of the chunk (plus a one-tile margin for the blurred fog edge) not Unexplored for the local team.
+    private static bool Explored(Bounds b)
+    {
+        var fog = FogOfWarManager.Instance;
+        var sel = SelectionManager.Instance;
+        var grid = GridManager.Instance;
+        if (fog == null || sel == null || grid == null || grid.Context == null) return true;
+        // The slope apron outside the map sits under thin edge haze, never opaque fog.
+        float halfX = grid.Context.Width * grid.Context.CellSize * 0.5f, halfZ = grid.Context.Height * grid.Context.CellSize * 0.5f;
+        if (b.min.x < -halfX || b.max.x > halfX || b.min.z < -halfZ || b.max.z > halfZ) return true;
+        var lo = grid.NodeFromWorldPoint(b.min);
+        var hi = grid.NodeFromWorldPoint(b.max);
+        if (lo == null || hi == null) return true;
+        for (int x = Mathf.Min(lo.gridX, hi.gridX) - 1; x <= Mathf.Max(lo.gridX, hi.gridX) + 1; x++)
+            for (int y = Mathf.Min(lo.gridY, hi.gridY) - 1; y <= Mathf.Max(lo.gridY, hi.gridY) + 1; y++)
+                if (fog.GetTileState(sel.playerTeam, x, y) != FogState.Unexplored) return true;
+        return false;
     }
 
     private void OnDestroy()

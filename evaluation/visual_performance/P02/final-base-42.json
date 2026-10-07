@@ -1,0 +1,113 @@
+{
+    "utc": "2026-10-07T09:40:56.1317131Z",
+    "unity": "6000.6.0f1",
+    "version": "1.0",
+    "ssot": "SSOT_SHA256_v1:f85f7a8055d7d3e45a610db148ee04646065660458301321b414c0028530bb07",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+    "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+    "api": "Direct3D12",
+    "os": "Windows 11  (10.0.26200)",
+    "quality": "High",
+    "workload": "Small fixed-camera native mixed army, movement every 5s; no bot/combat; disabled=",
+    "screenshot": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\evaluation\\visual_performance\\P02\\final-base-42.png",
+    "width": 1920,
+    "height": 1080,
+    "ramMb": 16121,
+    "graphicsCapacityMb": 3962,
+    "requestedUnits": 42,
+    "startUnits": 42,
+    "endUnits": 42,
+    "frameCap": 200,
+    "vsync": 0,
+    "msaa": 0,
+    "seed": 1001,
+    "seconds": 60.000694274902344,
+    "uiScale": 1.0,
+    "isEditor": false,
+    "focused": true,
+    "frameTimingEnabled": true,
+    "screenshotCaptured": true,
+    "unfocusedSamples": 0,
+    "cameraPosition": {
+        "x": 24.5,
+        "y": 20.020315170288086,
+        "z": -67.5
+    },
+    "cameraRotation": {
+        "x": 50.0000114440918,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "metrics": [
+        {
+            "name": "unscaled frame interval",
+            "unit": "ms",
+            "samples": 4669,
+            "mean": 12.851132769325122,
+            "p50": 12.64619454741478,
+            "p95": 14.242701232433319,
+            "p99": 17.465900629758835,
+            "max": 25.13900212943554
+        },
+        {
+            "name": "CPU Main Thread Frame Time",
+            "unit": "ms",
+            "samples": 4669,
+            "mean": 5.439147007496252,
+            "p50": 4.8044,
+            "p95": 9.2826,
+            "p99": 14.4077,
+            "max": 25.087799999999998
+        },
+        {
+            "name": "CPU Render Thread Frame Time",
+            "unit": "ms",
+            "samples": 4669,
+            "mean": 1.8665909329620884,
+            "p50": 1.6810999999999998,
+            "p95": 3.0450999999999997,
+            "p99": 4.1884999999999994,
+            "max": 9.6147
+        },
+        {
+            "name": "GPU Frame Time",
+            "unit": "ms",
+            "samples": 4638,
+            "mean": 12.47220011384217,
+            "p50": 12.387328,
+            "p95": 13.304832,
+            "p99": 13.51168,
+            "max": 14.294016
+        },
+        {
+            "name": "GC Allocated In Frame",
+            "unit": "bytes",
+            "samples": 0,
+            "mean": -1.0,
+            "p50": -1.0,
+            "p95": -1.0,
+            "p99": -1.0,
+            "max": -1.0
+        },
+        {
+            "name": "Total Used Memory",
+            "unit": "MiB",
+            "samples": 4669,
+            "mean": 475.9696618764603,
+            "p50": 475.88599491119385,
+            "p95": 477.9832754135132,
+            "p99": 478.3426904678345,
+            "max": 478.83095264434814
+        },
+        {
+            "name": "Gfx Used Memory",
+            "unit": "MiB",
+            "samples": 0,
+            "mean": -1.0,
+            "p50": -1.0,
+            "p95": -1.0,
+            "p99": -1.0,
+            "max": -1.0
+        }
+    ]
+}
