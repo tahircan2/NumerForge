@@ -36,6 +36,7 @@ from fastmcp.client.transports import StdioTransport
 from pydantic import BaseModel, Field, WithJsonSchema
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.mcp import MCPToolset
+from pydantic_ai.profiles.openai import openai_model_profile
 from pydantic_ai.messages import ModelRequest, ModelResponse, ToolCallPart, ToolReturnPart, UserPromptPart
 from pydantic_ai.usage import UsageLimits
 
@@ -48,6 +49,13 @@ REQUEST_TIMEOUT_S = 90
 MODEL_NAME = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")
 # Low effort keeps a tool round trip near the 3 s target (plan A1); raise it in .env if answers get shallow.
 REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "low")
+
+
+def _model_settings(effort: str) -> dict:
+    """A non-reasoning model (gpt-4o-mini, gpt-4.1) answers HTTP 400 to any reasoning effort, so send it only when
+    the model supports one."""
+    return {"openai_reasoning_effort": effort} if openai_model_profile(MODEL_NAME).get("openai_supports_reasoning") else {}
+
 
 _MCP_SERVER_DIR = Path(__file__).parent.parent / "mcp-server"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "rag"))
@@ -81,7 +89,8 @@ the host executes it.
 5. You never execute gameplay. A plan is only a proposal the player approves.
 6. If a live-state tool returns an error, tell the player that error, give only knowledge-based advice, and do not
    propose a plan. Never substitute guessed resources, units or tiles.
-7. Reply in the player's language (Turkish if the question is Turkish). `message` is plain text, at most ~600
+7. Reply in the language of the player's latest question: English question → English reply, Turkish question →
+   Turkish reply, even when tool data, the brief or earlier turns are Turkish. `message` is plain text, at most ~600
    characters, and never contains JSON or code blocks.
 
 ## Intent → kind
@@ -238,7 +247,7 @@ class AgentService:
         self._agent = Agent(model or f"openai:{MODEL_NAME}", output_type=AiReply,
                             instructions=[SYSTEM_PROMPT, RULE_SUMMARY, _brief_instructions],
                             deps_type=Deps, toolsets=[self._toolset], retries=2, defer_model_check=True,
-                            model_settings={"openai_reasoning_effort": REASONING_EFFORT})
+                            model_settings=_model_settings(REASONING_EFFORT))
         self._agent.output_validator(_check_reply)
         self._memory: dict[str, tuple[str, list]] = {}
         self._opened = False
@@ -326,12 +335,14 @@ def run_agent_traced(query: str, session_id: str | None = None, conversation_id:
 
 def _error_code(e: Exception) -> str:
     """Model call failure → stable code; provider error text is never passed on."""
-    from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError, UnexpectedModelBehavior
+    from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError, UnexpectedModelBehavior, UsageLimitExceeded
     if isinstance(e, ModelHTTPError):
         return {401: "invalid_key", 403: "invalid_key", 404: "model_not_found", 429: "rate_limited"}.get(e.status_code,
                                                                                                        "provider_error")
     if isinstance(e, (ModelAPIError, OSError, asyncio.TimeoutError)):
         return "provider_unreachable"
+    if isinstance(e, UsageLimitExceeded):
+        return "step_limit"
     if isinstance(e, UnexpectedModelBehavior):
         return "bad_reply"
     return "provider_error"
@@ -342,7 +353,7 @@ def selftest() -> dict:
     Returns {"ok", "model", "latency_ms"} or {"ok": False, "error_code"}."""
     start = time.time()
     probe = Agent(f"openai:{MODEL_NAME}", instructions="Reply with the single word OK.", defer_model_check=True,
-                  model_settings={"openai_reasoning_effort": "low"})
+                  model_settings=_model_settings("low"))
     try:
         asyncio.run(asyncio.wait_for(probe.run("ping"), timeout=30))
     except Exception as e:
@@ -369,7 +380,7 @@ def strategy_directive(situation: dict, postures: list[dict], model=None) -> dic
         reason: str = Field(max_length=200)
 
     agent = Agent(model or f"openai:{MODEL_NAME}", output_type=StrategyDirective, retries=1, defer_model_check=True,
-                  instructions=[STRATEGY_PROMPT, RULE_SUMMARY], model_settings={"openai_reasoning_effort": "low"})
+                  instructions=[STRATEGY_PROMPT, RULE_SUMMARY], model_settings=_model_settings("low"))
     prompt = json.dumps({"postures": postures, "situation": situation}, ensure_ascii=False)
     start = time.time()
     try:

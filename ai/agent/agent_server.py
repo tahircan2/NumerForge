@@ -72,7 +72,7 @@ def stamp_action_plan(response_data: dict, player: str) -> dict:
 AGENT_IMPORT_ERROR = None
 MODEL_NAME = None
 try:
-    from agent_runner import MODEL_NAME, rejection_reasons, run_agent_traced, selftest, strategy_directive
+    from agent_runner import MODEL_NAME, _error_code, rejection_reasons, run_agent_traced, selftest, strategy_directive
 except Exception as e:
     AGENT_IMPORT_ERROR = str(e)
     logger.error(f"Could not import agent_runner ({e}); /query answers 503 until it loads.")
@@ -95,6 +95,15 @@ def parse_strategy_request(data: dict) -> tuple[dict, list[dict]]:
             raise ValueError("posture needs a plain name and a short label")
         clean.append({"name": name, "label": label})
     return situation, clean
+
+
+AGENT_ERRORS = {
+    "invalid_key": "API anahtarı geçersiz (Ayarlar → Yapay Zekâ).",
+    "model_not_found": "Model bulunamadı (Ayarlar → Yapay Zekâ).",
+    "rate_limited": "Sağlayıcı limiti/kotası doldu; biraz sonra tekrar dene.",
+    "provider_unreachable": "Sağlayıcıya ulaşılamadı veya zamanında cevap gelmedi (internet?).",
+    "step_limit": "AI cevabı adım sınırını aştı; soruyu daraltıp tekrar dene.",
+}
 
 
 def not_ready():
@@ -209,8 +218,10 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                     try:
                         traced = run_agent_traced(query, session_id, conversation_id, ticket)
                     except Exception as ex:
-                        logger.error(f"Agent run failed: {ex}")
-                        blocked = "agent_error", f"AI ajanı hata verdi: {ex}"
+                        # Provider text stays in the log; the player gets a stable code and message.
+                        logger.error(f"Agent run failed: {type(ex).__name__}: {ex}")
+                        code = _error_code(ex)
+                        blocked = code, AGENT_ERRORS.get(code, f"AI ajanı hata verdi ({code}).")
                 if blocked is not None:
                     self._send_json(503, {"error": blocked[1], "error_code": blocked[0]})
                     return

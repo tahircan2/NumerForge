@@ -52,13 +52,13 @@ def test_agent_server():
         query_url = f"http://127.0.0.1:{TEST_PORT}/query"
         assert _post_error(query_url, {"query": "What counters Cavalry?", "session_id": "player1"}) == (503, "no_api_key")
 
-        # 3. Agent exception → 503 agent_error
+        # 3. Agent exception → 503 with a stable code; the provider text is not passed on
         import agent_server
         def boom(query, session_id, conversation_id=None, ticket=None): raise RuntimeError("model down")
         saved_run, agent_server.run_agent_traced = agent_server.run_agent_traced, boom
         os.environ["OPENAI_API_KEY"] = "test"
         try:
-            assert _post_error(query_url, {"query": "status?", "session_id": "Player1"}) == (503, "agent_error")
+            assert _post_error(query_url, {"query": "status?", "session_id": "Player1"}) == (503, "provider_error")
         finally:
             agent_server.run_agent_traced = saved_run
             os.environ.pop("OPENAI_API_KEY", None)
@@ -416,3 +416,16 @@ def test_service_exits_with_its_game():
     finally:
         if gateway.poll() is None:
             gateway.kill()
+
+
+def test_reasoning_effort_only_for_reasoning_models():
+    """AI01: OpenAI answers 400 to a reasoning effort on gpt-4o-mini, so a non-reasoning model gets no effort."""
+    import agent_runner
+    saved = agent_runner.MODEL_NAME
+    try:
+        agent_runner.MODEL_NAME = "gpt-4o-mini"
+        assert agent_runner._model_settings("low") == {}
+        agent_runner.MODEL_NAME = "gpt-5.4-mini"
+        assert agent_runner._model_settings("low") == {"openai_reasoning_effort": "low"}
+    finally:
+        agent_runner.MODEL_NAME = saved

@@ -23,10 +23,13 @@ public class UnityLiveStateBridge : MonoBehaviour
     [Header("Server Configuration")]
     public int port = 8765;
     public string urlPrefix = "http://127.0.0.1:8765/";
-    public bool isServerRunning => isRunning;
+    public bool isServerRunning => serving;
 
     private HttpListener listener;
     private bool isRunning = false;
+    // Stop/Start only toggle this: Mono's HttpListener keeps the port after Close once it has served a request, so a
+    // reopened listener cannot bind (Leave → solo/host lost the AI bridge). The socket closes on destroy/quit only.
+    private volatile bool serving;
     private float lastSnapshotUpdateTime = 0f;
     private const float SnapshotUpdateInterval = 0.1f; // 10Hz snapshot refresh, only while a remote peer or the HTTP bridge is reading (a 200-unit refresh allocates ~1 MB)
     private const long HttpActiveMs = 5000;
@@ -176,20 +179,25 @@ public class UnityLiveStateBridge : MonoBehaviour
     private void OnDestroy()
     {
         UnityEngine.SceneManagement.SceneManager.sceneLoaded -= ForgetLastSeen;
-        StopBridgeServer();
+        CloseListener();
         recentlyDeadUnits.Clear();
     }
 
     private void OnApplicationQuit()
     {
-        StopBridgeServer();
+        CloseListener();
     }
 
     // ── Server Lifecycle ──────────────────────────────────────────────────
 
     public void StartBridgeServer()
     {
-        if (isRunning) return;
+        if (isRunning)
+        {
+            if (!serving) Debug.Log($"[UnityLiveStateBridge] Live Bridge HTTP Server resumed on 127.0.0.1:{port}");
+            serving = true;
+            return;
+        }
 
         // Security boundary: loopback only. The bridge serves the local AI/MCP stack; peers talk over Fusion.
         try
@@ -199,6 +207,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             listener.Prefixes.Add($"http://localhost:{port}/");
             listener.Start();
             isRunning = true;
+            serving = true;
             Task.Run(ListenLoop);
             Debug.Log($"[UnityLiveStateBridge] Live Bridge HTTP Server started on 127.0.0.1:{port}");
         }
@@ -211,6 +220,14 @@ public class UnityLiveStateBridge : MonoBehaviour
 
     public void StopBridgeServer()
     {
+        if (!serving) return;
+        serving = false;
+        Debug.Log("[UnityLiveStateBridge] Live Bridge HTTP Server paused.");
+    }
+
+    private void CloseListener()
+    {
+        serving = false;
         if (!isRunning) return;
 
         isRunning = false;
@@ -265,6 +282,12 @@ public class UnityLiveStateBridge : MonoBehaviour
             if (!string.IsNullOrEmpty(request.Headers["Origin"]))
             {
                 response.StatusCode = (int)HttpStatusCode.Forbidden;
+                response.Close();
+                return;
+            }
+            if (!serving)
+            {
+                response.StatusCode = (int)HttpStatusCode.ServiceUnavailable;
                 response.Close();
                 return;
             }
