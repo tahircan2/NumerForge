@@ -1,9 +1,9 @@
 {
-    "commit": "ce0146dfec4932c71fee5d2dfbf6288590e8f761",
+    "commit": "3fd95b2ee48d9fae1ff5745a7a84ea4bbf796fd3",
     "unityVersion": "6000.6.0f1",
-    "gameDataFingerprint": "SSOT_SHA256_v1:f85f7a8055d7d3e45a610db148ee04646065660458301321b414c0028530bb07",
-    "aiPackageManifestSha256": "063e9c719c37df929d3b23a896c208e592bc9ec355624a8bb00b9dae79ceac5b",
-    "utc": "2026-10-07T20:02:30.6363000Z",
+    "gameDataFingerprint": "SSOT_SHA256_v1:4f2c166255929b7b7dbe3264eb57de438587248956261e2ebb3e762f4ec7c685",
+    "aiPackageManifestSha256": "af8abee098ce8e165955819c888242c9eac94df30864025c4860a3f0dc0da9ea",
+    "utc": "2026-10-07T20:25:12.8246368Z",
     "workingTreeDirty": true,
     "compileClean": true,
     "passed": true,
@@ -12,61 +12,61 @@
         {
             "name": "GameDataCompatibility",
             "passed": true,
-            "ms": 97,
+            "ms": 71,
             "error": ""
         },
         {
             "name": "PlanApproval",
             "passed": true,
-            "ms": 16,
+            "ms": 5,
             "error": ""
         },
         {
             "name": "AtomicPlan",
             "passed": true,
-            "ms": 54,
+            "ms": 20,
             "error": ""
         },
         {
             "name": "NetworkReplica",
             "passed": true,
-            "ms": 72,
+            "ms": 27,
             "error": ""
         },
         {
             "name": "SoloEntry",
             "passed": true,
-            "ms": 29,
+            "ms": 5,
             "error": ""
         },
         {
             "name": "Language",
             "passed": true,
-            "ms": 484,
+            "ms": 161,
             "error": ""
         },
         {
             "name": "AiPackage",
             "passed": true,
-            "ms": 671,
+            "ms": 652,
             "error": ""
         },
         {
             "name": "Pathfinding",
             "passed": true,
-            "ms": 26,
+            "ms": 23,
             "error": ""
         },
         {
             "name": "MapCore",
             "passed": true,
-            "ms": 11,
+            "ms": 7,
             "error": ""
         },
         {
             "name": "MapAiSecurity",
             "passed": true,
-            "ms": 333,
+            "ms": 3080,
             "error": ""
         }
     ]

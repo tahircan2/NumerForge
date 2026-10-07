@@ -20,7 +20,7 @@
     "minAge": 1,
     "counters": [],
     "weaknesses": ["Cavalry"],
-    "description": "Gathers Food, Wood, and Gold. Constructs buildings. Very weak in combat. Lost resources when killed while carrying."
+    "description": "Gathers Food, Wood, and Gold. Constructs buildings. Very weak in combat. Its carried load goes to the enemy that kills it."
   },
   {
     "id": "unit_spearman_v1",
@@ -90,6 +90,29 @@
     "counters": ["Archer"],
     "weaknesses": ["Spearman"],
     "description": "Fast flanking unit. Excels at raiding enemy workers and harassing Archers. Countered hard by Spearmen. Requires Age II Stable. Costs 2 population."
+  },
+  {
+    "id": "unit_scout_v1",
+    "type": "unit",
+    "version": 1,
+    "name": "Scout",
+    "aliases": ["Atlı Keşifçi", "Keşifçi", "Gözcü", "Öncü", "Scout Cavalry"],
+    "cost": { "food": 60, "wood": 0, "gold": 0 },
+    "populationCost": 1,
+    "hp": 45,
+    "baseDamage": 2,
+    "armor": 0,
+    "speed": 6.5,
+    "attackRange": 1.0,
+    "attackCooldown": 1.5,
+    "visionRadius": 10,
+    "trainTime": 20,
+    "baseValue": 1,
+    "trainedAt": "TownCenter",
+    "minAge": 1,
+    "counters": [],
+    "weaknesses": ["Cavalry", "Archer"],
+    "description": "Mounted scout whose job is lifting the fog: the widest vision (10 tiles) and the highest speed, but almost no damage. Trained at the Town Center from Age I. Costs 1 population."
   },
   {
     "id": "unit_siege_v1",

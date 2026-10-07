@@ -169,13 +169,16 @@ public class Building : MonoBehaviour
         }
     }
 
+    /// <summary>Whether buildings.json lists this unit in the building's "produces".</summary>
+    public bool Produces(UnitType type) => Array.IndexOf(GameData.GetBuilding(buildingType).produces ?? Array.Empty<string>(), type.ToString()) >= 0;
+
     /// <summary>Checks production, age, queue limit, cost and population for training one unit here.</summary>
     public bool CanTrain(UnitType type, out string reason)
     {
         var ud = GameData.GetUnit(type);
         var eco = PlayerEconomy.Instance.GetEconomy(teamId);
 
-        if (ProducedUnit != type) reason = $"{buildingType} cannot train {type}";
+        if (!Produces(type)) reason = $"{buildingType} cannot train {type}";
         else if (eco.currentAge < ud.minAge) reason = $"{type} requires Age {ud.minAge}";
         else if (buildQueue.Count >= GameData.Constants.productionQueueLimit) reason = $"Queue full ({GameData.Constants.productionQueueLimit})";
         else if (eco.currentPopulation + ud.populationCost > eco.maxPopulation) reason = $"Population cap reached ({eco.currentPopulation}/{eco.maxPopulation})";
@@ -193,7 +196,7 @@ public class Building : MonoBehaviour
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority && NetworkedActionRequest.Instance != null)
         {
-            return NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(teamId, buildingType, buildingId);
+            return NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(teamId, buildingType, buildingId, type);
         }
 
         if (!CanTrain(type, out string reason))

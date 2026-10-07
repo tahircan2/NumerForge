@@ -26,7 +26,8 @@ public enum UnitType
     Archer,
     Cavalry,
     Siege,
-    NumericAdept
+    NumericAdept,
+    Scout
 }
 
 public enum BuildingType

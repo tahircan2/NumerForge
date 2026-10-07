@@ -66,16 +66,15 @@ public class AoEHUDManager : MonoBehaviour
         ClearCommandGrid();
         if (commandGridContainer == null) return;
 
-        UnitType? produced = b.ProducedUnit;
-        if (produced.HasValue)
+        foreach (var produce in GameData.GetBuilding(b.buildingType).produces ?? System.Array.Empty<string>())
         {
-            UnitType type = produced.Value;
+            if (!System.Enum.TryParse(produce, out UnitType type)) continue;
             var d = GameData.GetUnit(type);
             CreateGridButton(UiText.Format("command.train",UiText.Translate(Nice(type)),GameData.FormatCost(d.cost),d.populationCost), "⚔️", () =>
             {
                 if (IsNetworkClient)
                 {
-                    NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(LocalTeam, b.buildingType, b.buildingId);
+                    NetworkedActionRequest.Instance?.RequestTrainUnitAuthoritative(LocalTeam, b.buildingType, b.buildingId, type);
                     ShowStatusMessage(UiText.Format("feedback.train.request",GetUnitTitle(type)));
                     return;
                 }

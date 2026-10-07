@@ -813,11 +813,12 @@ public class WorldDecorator : MonoBehaviour
         }
 
         GameObject prefab = ResolveUnitPrefab(unit);
-        GameObject visual = SpawnVisual(unit.transform, prefab, unitScale);
+        GameObject visual = SpawnVisual(unit.transform, prefab, unit.unitType == UnitType.Scout ? unitScale * 0.85f : unitScale);
         if (visual == null) { Debug.LogWarning($"[WorldDecorator] No model for {unit.unitType}; body only."); return; }
         foreach (var animator in visual.GetComponentsInChildren<Animator>())
             animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms; // Keep state/attack timing; skip unseen bone transforms and IK.
         TeamColors.Apply(visual, unit.teamId);
+        if (unit.unitType == UnitType.Scout) TeamColors.Tint(visual, new Color(0.8f, 0.9f, 1f));
     }
 
     private static List<GameObject> LoadAll(string[] paths)
@@ -832,7 +833,8 @@ public class WorldDecorator : MonoBehaviour
         return list;
     }
 
-    private static GameObject ResolveUnitPrefab(Unit unit) => Resources.Load<GameObject>($"Units/PF_UNIT_{unit.unitType}");
+    // ponytail: the Scout reuses the Cavalry model (smaller, pale tint) until it has its own asset.
+    private static GameObject ResolveUnitPrefab(Unit unit) => Resources.Load<GameObject>($"Units/PF_UNIT_{(unit.unitType == UnitType.Scout ? UnitType.Cavalry : unit.unitType)}");
 
     // ─── RESOURCES ────────────────────────────────
 

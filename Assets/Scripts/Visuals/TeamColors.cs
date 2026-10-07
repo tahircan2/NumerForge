@@ -28,4 +28,13 @@ public static class TeamColors
         foreach (var r in visual.GetComponentsInChildren<Renderer>())
             if (r.name.EndsWith("_Team")) r.SetPropertyBlock(block);
     }
+
+    /// <summary>Multiplies the colour of the non-team parts, e.g. to tell a reused model apart.</summary>
+    public static void Tint(GameObject visual, Color tint)
+    {
+        var tintBlock = new MaterialPropertyBlock();
+        tintBlock.SetColor(ColorId, tint);
+        foreach (var r in visual.GetComponentsInChildren<Renderer>())
+            if (!r.name.EndsWith("_Team")) r.SetPropertyBlock(tintBlock);
+    }
 }

@@ -143,7 +143,7 @@ def get_army_status(session_id: str) -> dict:
         live_data = _fetch_from_bridge(f"army?player_id={player}")
         # Bridge /army serves LiveArmyDto: counts {worker, spearman, ...} + units [LiveUnitDto] (own, alive).
         if live_data and isinstance(live_data, dict) and "spearman" in live_data:
-            keys = ("spearman", "archer", "cavalry", "siege", "numeric_adept", "worker")
+            keys = ("spearman", "archer", "cavalry", "siege", "numeric_adept", "scout", "worker")
             counts = {k: int(live_data.get(k, 0)) for k in keys}
             counts["units"] = [{
                 "unit_id": u.get("unit_id", ""),

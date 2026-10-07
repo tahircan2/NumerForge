@@ -694,6 +694,11 @@
       "tr": "Süvari"
     },
     {
+      "key": "unit.scout",
+      "en": "Scout",
+      "tr": "Atlı Keşifçi"
+    },
+    {
       "key": "unit.siege",
       "en": "Siege",
       "tr": "Kuşatma"
