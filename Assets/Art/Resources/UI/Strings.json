@@ -2839,6 +2839,20 @@
     {"key": "alert.POPULATION_CAP_NEAR", "en": "Population {0}/{1}: build a House or advance an Age", "tr": "Nüfus {0}/{1}: Ev inşa et veya çağ atla", "keyed": true},
     {"key": "alert.OBELISK_TARGET", "en": "Obelisk target: {0} • your total: {1}", "tr": "Obelisk hedefi: {0} • senin toplamın: {1}", "keyed": true},
     {"key": "alert.WEATHER_SHIFT", "en": "{0} in {1}s", "tr": "{1} sn sonra {0}", "keyed": true},
-    {"key": "op.essence.short", "en": "low E", "tr": "az E", "keyed": true}
+    {"key": "op.essence.short", "en": "low E", "tr": "az E", "keyed": true},
+    {"key": "ai.state.error", "en": "Error", "tr": "Hata"},
+    {"key": "network.none", "en": "No connection", "tr": "Bağlantı yok"},
+    {"key": "feedback.formation", "en": "Formation: {0}", "tr": "Düzen: {0}", "keyed": true},
+    {"key": "formation.line.label", "en": "Line (single rank)", "tr": "Hat (tek sıra)"},
+    {"key": "formation.box.label", "en": "Box (square)", "tr": "Kutu (kare)"},
+    {"key": "formation.battle.label", "en": "Battle (cavalry, spears, ranged, siege)", "tr": "Savaş (süvari, mızrak, menzilli, kuşatma)"},
+    {"key": "formation.flank.label", "en": "Flank (spear centre, cavalry wings)", "tr": "Kanat (merkezde mızrak, kanatlarda süvari)"},
+    {"key": "lobby.map.medium", "en": "MEDIUM 176×176", "tr": "ORTA 176×176"},
+    {"key": "lobby.ready.up", "en": "READY UP", "tr": "HAZIR OL"},
+    {"key": "lobby.ready.up.icon", "en": "⚔️ READY UP", "tr": "⚔️ HAZIR OL"},
+    {"key": "lobby.ready.badge", "en": "✔ READY", "tr": "✔ HAZIR"},
+    {"key": "lobby.map.small.info", "en": "📐 112×112 (12,544 tiles) | 🏰 Base distance: ~77m | ⚔️ Early contact & fast raids", "tr": "📐 112×112 (12.544 Kare) | 🏰 Üs Mesafesi: ~77m | ⚔️ Erken Temas & Hızlı Akıncı Modu"},
+    {"key": "lobby.map.medium.info", "en": "📐 176×176 (30,976 tiles) | 🏰 Base distance: ~120m | ⚖️ Macro expansion, multiple bridges & river control", "tr": "📐 176×176 (30.976 Kare) | 🏰 Üs Mesafesi: ~120m | ⚖️ Makro Genişleme, Çoklu Köprü & Nehir Kontrolü"},
+    {"key": "lobby.map.large.info", "en": "📐 256×256 (65,536 tiles) | 🏰 Base distance: ~180m | 🛡️ Massive sieges, wide economy & deep strategy", "tr": "📐 256×256 (65.536 Kare) | 🏰 Üs Mesafesi: ~180m | 🛡️ Devasa Kuşatma, Geniş Ekonomi & Derin Strateji"}
   ]
 }
