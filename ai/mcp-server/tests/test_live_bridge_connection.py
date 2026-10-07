@@ -107,7 +107,7 @@ def test_mock_unity_server_integration():
                        "max_population": 30, "current_age": 2, "source": "live_unity_bridge"}
 
         army = get_army_status("Player1")
-        assert army == {"spearman": 2, "archer": 1, "cavalry": 0, "siege": 0, "numeric_adept": 0, "worker": 3,
+        assert army == {"spearman": 2, "archer": 1, "cavalry": 0, "siege": 0, "numeric_adept": 0, "scout": 0, "worker": 3,
                         "units": [{"unit_id": "5f0c1e2a-archer", "unit_type": "Archer", "health": 40, "max_health": 45,
                                    "tile": {"x": 31, "y": 42}}],
                         "source": "live_unity_bridge"}

@@ -948,7 +948,7 @@ public class AiCommanderPanel : MonoBehaviour
                     int trainCount = Mathf.Max(1, action.count);
                     ok = true;
                     for (int i = 0; i < trainCount; i++)
-                        ok &= net.ExecuteHostTrainValidation(team, bType);
+                        ok &= net.ExecuteHostTrainValidation(team, bType, null, unitType);
                     Debug.Log($"[AiCommander Execute] TRAIN_UNIT: {trainCount}x {action.unitType} queued at {bType}.");
                     break;
 

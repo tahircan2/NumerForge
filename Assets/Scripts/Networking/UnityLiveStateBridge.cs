@@ -800,7 +800,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         return new LiveArmyDto
         {
             worker = c.worker, spearman = c.spearman, archer = c.archer, cavalry = c.cavalry,
-            siege = c.siege, numeric_adept = c.numeric_adept, units = resp.own_army
+            siege = c.siege, numeric_adept = c.numeric_adept, scout = c.scout, units = resp.own_army
         };
     }
 
@@ -819,6 +819,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                 case UnitType.Cavalry:      counts.cavalry++; break;
                 case UnitType.Siege:        counts.siege++; break;
                 case UnitType.NumericAdept: counts.numeric_adept++; break;
+                case UnitType.Scout:        counts.scout++; break;
             }
         }
         return counts;
@@ -927,6 +928,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int cavalry;
         public int siege;
         public int numeric_adept;
+        public int scout;
     }
 
     [Serializable]

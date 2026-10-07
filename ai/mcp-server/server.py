@@ -84,6 +84,7 @@ class ArmyStatus(BaseModel):
     cavalry: int
     siege: int
     numeric_adept: int
+    scout: int = 0
     worker: int
     units: list[OwnUnit]
     source: str

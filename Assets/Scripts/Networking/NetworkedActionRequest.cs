@@ -167,7 +167,8 @@ public class NetworkedActionRequest : MonoBehaviour
         return ExecuteHostHarvestObeliskValidation(requestingPlayerId, workerUnitId, obeliskName);
     }
 
-    public bool RequestTrainUnitAuthoritative(string requestingPlayerId, BuildingType buildingType, string buildingId = null)
+    /// <summary>unitType null = the building's first "produces" entry (pre-Scout behaviour).</summary>
+    public bool RequestTrainUnitAuthoritative(string requestingPlayerId, BuildingType buildingType, string buildingId = null, UnitType? unitType = null)
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
         {
@@ -176,13 +177,14 @@ public class NetworkedActionRequest : MonoBehaviour
                 action_type = "TRAIN",
                 player_id = requestingPlayerId,
                 unit_id = buildingId,
+                target_id = unitType?.ToString(),
                 building_type = buildingType.ToString()
             };
             SendActionRequest(payload);
             return true;
         }
 
-        return ExecuteHostTrainValidation(requestingPlayerId, buildingType, buildingId);
+        return ExecuteHostTrainValidation(requestingPlayerId, buildingType, buildingId, unitType);
     }
 
     public bool RequestBuildAuthoritative(string requestingPlayerId, string workerUnitId, BuildingType buildingType, Vector3 buildPos)
@@ -394,7 +396,7 @@ public class NetworkedActionRequest : MonoBehaviour
         return false;
     }
 
-    public Building FindBestProductionBuilding(string requestingPlayerId, BuildingType buildingType)
+    public Building FindBestProductionBuilding(string requestingPlayerId, BuildingType buildingType, UnitType? unitType = null)
     {
         Building bestBuilding = null;
         int lowestQueue = int.MaxValue;
@@ -404,7 +406,8 @@ public class NetworkedActionRequest : MonoBehaviour
             if (b == null || b.IsDestroyed || b.IsUnderConstruction || b.teamId != requestingPlayerId || b.buildingType != buildingType)
                 continue;
 
-            if (!b.ProducedUnit.HasValue || !b.CanTrain(b.ProducedUnit.Value, out _)) continue;
+            UnitType? unit = unitType ?? b.ProducedUnit;
+            if (!unit.HasValue || !b.CanTrain(unit.Value, out _)) continue;
 
             int q = b.QueueCount + (b.IsTraining ? 1 : 0);
             if (q < lowestQueue)
@@ -426,11 +429,11 @@ public class NetworkedActionRequest : MonoBehaviour
     }
 
     // Explicit selection must either succeed there or fail; never silently train in another building.
-    public bool ExecuteHostTrainValidation(string requestingPlayerId, BuildingType buildingType, string buildingId = null)
+    public bool ExecuteHostTrainValidation(string requestingPlayerId, BuildingType buildingType, string buildingId = null, UnitType? unitType = null)
     {
-        Building best = string.IsNullOrEmpty(buildingId) ? FindBestProductionBuilding(requestingPlayerId, buildingType) : FindBuildingByName(buildingId);
+        Building best = string.IsNullOrEmpty(buildingId) ? FindBestProductionBuilding(requestingPlayerId, buildingType, unitType) : FindBuildingByName(buildingId);
         if (best == null || best.teamId != requestingPlayerId || best.buildingType != buildingType || best.IsUnderConstruction) return false;
-        UnitType? unit = best != null ? best.ProducedUnit : null;
+        UnitType? unit = unitType ?? best.ProducedUnit;
         return unit.HasValue && best.TrainUnit(unit.Value);
     }
 
@@ -623,7 +626,14 @@ public class NetworkedActionRequest : MonoBehaviour
             case "DROP_OFF": return ExecuteHostDropOffValidation(team, req.unit_id);
             case "HARVEST_OBELISK": return ExecuteHostHarvestObeliskValidation(team, req.unit_id, req.target_id);
             case "TRAIN":
-                return Enum.TryParse<BuildingType>(req.building_type, out var trainType) && ExecuteHostTrainValidation(team, trainType, req.unit_id);
+                if (!Enum.TryParse<BuildingType>(req.building_type, out var trainType)) return false;
+                UnitType? trainUnit = null;
+                if (!string.IsNullOrEmpty(req.target_id))
+                {
+                    if (!Enum.TryParse<UnitType>(req.target_id, out var parsed) || !Enum.IsDefined(typeof(UnitType), parsed)) return false;
+                    trainUnit = parsed;
+                }
+                return ExecuteHostTrainValidation(team, trainType, req.unit_id, trainUnit);
             case "BUILD":
                 return Enum.TryParse<BuildingType>(req.building_type, out var buildType) && ExecuteHostBuildValidation(team, req.unit_id, buildType, target);
             case "RESEARCH": return ExecuteHostResearchValidation(team, req.target_id);
