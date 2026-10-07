@@ -1,0 +1,42 @@
+{
+  "candidate": "RC02",
+  "status": "candidate-not-accepted",
+  "commit": "30f517df8afa7c9bd2ad00e10627dd4c97be1d8a",
+  "branch": "master",
+  "workingTreeDirty": true,
+  "dirtyFiles": [
+    "Assets/Art/Materials/M_W1_Iron.mat",
+    "Assets/Art/Resources/Units/PF_UNIT_Siege.prefab",
+    "Packages/manifest.json",
+    "Packages/packages-lock.json"
+  ],
+  "unityVersion": "6000.6.0f1",
+  "gameDataFingerprint": "SSOT_SHA256_v1:f85f7a8055d7d3e45a610db148ee04646065660458301321b414c0028530bb07",
+  "build": {
+    "path": "Builds/RC02/NumerForge.exe",
+    "target": "StandaloneWindows64",
+    "options": "None",
+    "result": "Succeeded",
+    "endedUtc": "2026-10-07T08:06:49Z",
+    "sizeMB": 290,
+    "buildErrors": 0,
+    "buildErrorsNote": "BuildReport counts 1 error: the Unity CLI 'Main thread operation timed out' log captured during the build, not a build failure.",
+    "warnings": ["Pipeline: No RuntimePipelineConfig asset found (dev CLI package, disabled in players)"],
+    "files": 357,
+    "fileListSha256": "afa35c2be17b73f6bed98e0df161c35049091ee50b6cb64c22db3b9f00c9d26a",
+    "exeSha256": "676446027775227888f8f002aa5472bf4e5e962c913728c65c2fc287feb0d194",
+    "assemblyCSharpSha256": "6332b803fbfa17abce55c0fc35455fb18a955e3431eb5e3206d726fb9ad72723",
+    "aiPackageManifestSha256": "063e9c719c37df929d3b23a896c208e592bc9ec355624a8bb00b9dae79ceac5b",
+    "aiPackageFiles": 178
+  },
+  "gates": {
+    "releaseGate": "PASS 10/10 (gate.json)",
+    "python": "53 passed (agent, MCP, package builder)",
+    "netparity": "PASS + COMPLETE both peers; host -fps 60 4/4, client -fps 240 40/40; exit 0/0; 0 exceptions; headless, one PC, Photon cloud"
+  },
+  "rollback": {
+    "player": "Builds/G03-Release/NumerForge.exe (build-4f1ed899b3, master 62cc235)",
+    "source": "master 62cc235",
+    "note": "Rollback player predates AI01 build-connect fix and RC01 gate; AI panel in builds may show 'could not connect'."
+  }
+}
