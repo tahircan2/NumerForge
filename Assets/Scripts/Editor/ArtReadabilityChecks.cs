@@ -109,7 +109,18 @@ public static class ArtReadabilityChecks
                 UnityEngine.Object.DestroyImmediate(cover.gameObject);
             }
         }
-        Debug.Log("[ArtReadabilityChecks] PASS actual GPU fog energy / friendly selection contrast / camera gap");
+        foreach (string type in new[] { "Worker", "Spearman", "Archer", "Cavalry", "NumericAdept", "Siege" })
+        {
+            var unit = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("Units/PF_UNIT_" + type));
+            try
+            {
+                var kept = UnitSilhouette.MainRenderers(unit).Select(r => r.name).ToArray();
+                if (kept.Length == 0 || kept.Any(n => n.Contains("Cape")) || (type == "Cavalry" && !kept.Contains("Horse")))
+                    throw new Exception($"Cover silhouette of {type} keeps [{string.Join(", ", kept)}].");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(unit); }
+        }
+        Debug.Log("[ArtReadabilityChecks] PASS actual GPU fog energy / friendly selection contrast / camera gap / cover parts");
     }
 }
 #endif

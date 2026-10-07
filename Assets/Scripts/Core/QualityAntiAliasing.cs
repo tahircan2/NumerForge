@@ -18,7 +18,7 @@ public class QualityAntiAliasing : MonoBehaviour
             : GameSettings.PostAa() ?? level switch
         {
             1 => PostProcessLayer.Antialiasing.FastApproximateAntialiasing,
-            2 => PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing,
+            2 or 3 => PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing, // P01: High dropped MSAA 4x (-4 ms GPU at 200 units)
             5 => PostProcessLayer.Antialiasing.TemporalAntialiasing,
             _ => PostProcessLayer.Antialiasing.None,
         };

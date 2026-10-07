@@ -115,7 +115,8 @@ public class VisualBenchmark : MonoBehaviour
         SelectionManager.Instance.SelectUnits(army.Take(5));
         SelectionManager.Instance.enabled = false; // Diagnostic view/selection must not change with desktop input.
         string disabled = Arg("-bench-disable", "");
-        switch (disabled)
+        foreach (string feature in disabled.Split(','))
+        switch (feature)
         {
             case "silhouette": FindAnyObjectByType<UnitSilhouette>().enabled = false; break;
             case "unitshadows":
@@ -135,7 +136,7 @@ public class VisualBenchmark : MonoBehaviour
                     foreach (var canvas in bar.GetComponentsInChildren<Canvas>()) canvas.enabled = false;
                 break;
             case "": break;
-            default: throw new ArgumentException("Unknown diagnostic -bench-disable: " + disabled);
+            default: throw new ArgumentException("Unknown diagnostic -bench-disable: " + feature);
         }
         var camera = RTSCameraController.Instance;
         camera.FocusOnPosition(centre); camera.enabled = false; // Fixed view, independent of desktop mouse focus.
