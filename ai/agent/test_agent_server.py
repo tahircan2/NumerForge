@@ -443,3 +443,12 @@ def test_partial_message_reads_unfinished_reply_text():
     assert agent_runner.partial_message('{"kind":"answer","message":"Okçulara kar') == "Okçulara kar"
     assert agent_runner.partial_message('{"kind":"ans') is None
     assert agent_runner.partial_message('{"message":"ok","evidence":[{"to') == "ok"
+
+
+def test_counter_question_direction_and_check():
+    import agent_runner
+    assert agent_runner.counter_question("Okçulara karşı en iyi birim hangisi ve neden?")[1]["name"] == "Archer"
+    assert agent_runner.counter_question("What's the best counter to spearmen?")[1]["name"] == "Spearman"
+    assert agent_runner.counter_question("Okçular neye karşı iyi?")[1] is None
+    assert agent_runner.counter_problem("Okçulara karşı en iyi birim hangisi?", "En iyi birim Mızraklıdır.")
+    assert agent_runner.counter_problem("Okçulara karşı en iyi birim hangisi?", "Süvariler okçuları yener.") is None
