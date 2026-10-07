@@ -3,6 +3,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -72,6 +73,16 @@ public static class LanguageChecks
                 var values=Enumerable.Repeat<object>(1,16).ToArray();
                 string.Format(CultureInfo.InvariantCulture,entry.en,values); string.Format(CultureInfo.InvariantCulture,entry.tr,values);
                 if(!entry.keyed) Check(UiText.Translate(entry.en)==entry.tr,"Catalog aliases: "+entry.key);
+            }
+            // Runtime literals shown through the translating TMP filter must exist in the catalog, or English mode shows Turkish.
+            var shown=new Regex(@"(?:UiText\.Translate|HudOverlay\.Toast|SetState)\(\s*""([^""\\]*)""|\.text\s*=\s*""([^""\\]*)""|\.text\s*=(?!\s*\$)[^;]*\?\s*""([^""\\]*)""\s*:\s*""([^""\\]*)""");
+            foreach(var file in System.IO.Directory.GetFiles("Assets/Scripts","*.cs",System.IO.SearchOption.AllDirectories))
+            {
+                if(file.Replace('\\','/').Contains("/Editor/")) continue;
+                foreach(Match m in shown.Matches(System.IO.File.ReadAllText(file)))
+                    foreach(Group g in m.Groups.Cast<Group>().Skip(1))
+                        if(g.Success && g.Value.Any(char.IsLetter)) { GameSettings.Language=1; string en=UiText.Translate(g.Value); GameSettings.Language=0;
+                            Check(en!=g.Value || UiText.Translate(g.Value)!=g.Value || UiText.Entries.Any(e=>e.en==g.Value),"Uncatalogued UI text in "+System.IO.Path.GetFileName(file)+": "+g.Value); }
             }
             Debug.Log("[LanguageChecks] PASS");
         }

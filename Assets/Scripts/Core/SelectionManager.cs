@@ -155,9 +155,9 @@ public class SelectionManager : MonoBehaviour
         currentFormation = formation;
         if (AoEHUDManager.Instance != null)
         {
-            AoEHUDManager.Instance.ShowStatusMessage($"🎖️ Formation: {FormationLabel(formation)}");
+            AoEHUDManager.Instance.ShowStatusMessage(UiText.Format("feedback.formation", UiText.Translate(FormationLabel(formation))));
             if (AoEHUDManager.Instance.combatStatsText != null)
-                AoEHUDManager.Instance.combatStatsText.text = $"Battalion Size: {selectedUnits.Count} Units | Formation: {formation}";
+                AoEHUDManager.Instance.combatStatsText.text = UiText.Format("group.formation", selectedUnits.Count, UiText.Translate(formation.ToString()));
         }
         RealignSelectedUnitsInFormation();
     }
