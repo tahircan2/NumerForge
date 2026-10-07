@@ -27,6 +27,22 @@ public class MapAiSecurityTestRunner : MonoBehaviour
     [ContextMenu("Run Gate G7 Tests")]
     public static bool RunAllTests()
     {
+        // Fixtures must not leak into the open scene or the fog registry (AtomicPlanChecks requires it empty).
+        var fixtures = new List<GameObject>();
+        try { return RunTests(fixtures); }
+        finally
+        {
+            foreach (var go in fixtures)
+            {
+                if (go == null) continue;
+                if (go.TryGetComponent<Building>(out var b)) FogOfWarManager.UnregisterBuilding(b);
+                DestroyImmediate(go);
+            }
+        }
+    }
+
+    private static bool RunTests(List<GameObject> fixtures)
+    {
         Debug.Log("<b><color=#00FFAA>[MapAiSecurityTestRunner]</color> Starting Gate G7 Verification Tests...</b>");
         int passed = 0;
         int failed = 0;
@@ -50,11 +66,13 @@ public class MapAiSecurityTestRunner : MonoBehaviour
         if (MapLifecycleManager.Instance == null)
         {
             var go = new GameObject("TestMapLifecycle");
+            fixtures.Add(go);
             go.AddComponent<MapLifecycleManager>();
         }
         if (GridManager.Instance == null)
         {
             var go2 = new GameObject("TestGridManager");
+            fixtures.Add(go2);
             go2.AddComponent<GridManager>();
         }
         MapLifecycleManager.Instance.InitializeMap(config);
@@ -137,6 +155,7 @@ public class MapAiSecurityTestRunner : MonoBehaviour
         if (!PlayerEconomy.TeamHasBuilding("Player1", BuildingType.TownCenter))
         {
             var tcGo = new GameObject("TestTownCenter_Player1");
+            fixtures.Add(tcGo);
             var tc = tcGo.AddComponent<TownCenter>();
             tc.teamId = "Player1";
             // Building.Awake() (which sets currentHealth from GameData) is a MonoBehaviour lifecycle
@@ -145,6 +164,13 @@ public class MapAiSecurityTestRunner : MonoBehaviour
             tc.currentHealth = 1;
             FogOfWarManager.RegisterBuilding(tc);
         }
+
+        // Q02 legality: every BUILD needs a free living Worker of the same team.
+        var workerGo = new GameObject("TestWorker_Player1");
+        fixtures.Add(workerGo);
+        var worker = workerGo.AddComponent<WorkerUnit>();
+        worker.teamId = "Player1";
+        worker.currentHealth = 1; // Edit Mode: Awake has not set health, as with the TownCenter above.
 
         Vector2Int validTile = FindClearBuildTile(GameData.GetBuilding(BuildingType.Barracks).footprintTiles, 0);
         var validAction = new Dictionary<string, object>
