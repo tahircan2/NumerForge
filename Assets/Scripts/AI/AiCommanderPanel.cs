@@ -239,12 +239,20 @@ public class AiCommanderPanel : MonoBehaviour
         AiRequestRouter.Reply reply = null;
         bool accepted = false;
         float sentAt = Time.realtimeSinceStartup;
-        AiRequestRouter.Ask(query, _conversationId, r => reply = r, () => accepted = true);
+        TMP_Text live = null; // AI04: the reply text while it is written; the final reply replaces it
+        AiRequestRouter.Ask(query, _conversationId, r => reply = r, () => accepted = true, text =>
+        {
+            accepted = true;
+            if (live == null) live = AddChat("", UiTheme.Ivory);
+            if (live != null) live.text = $"<b>AI:</b> {Plain(text)}";
+            if (chatScroll != null && isActiveAndEnabled) StartCoroutine(ScrollChatToEnd());
+        });
         while (reply == null)
         {
             SetState(accepted ? UiText.Format("ai.thinking.time",Time.realtimeSinceStartup-sentAt) : UiText.Translate("Hosta gönderildi…"));
             yield return null;
         }
+        if (live != null) Destroy(live.gameObject);
 
         string error = !string.IsNullOrEmpty(reply.error) ? reply.error
             : ProcessGatewayResponse(reply.body, questionId) ? null : "The AI reply could not be read.";
@@ -320,9 +328,9 @@ public class AiCommanderPanel : MonoBehaviour
 
     private void SetState(string state) => SetText(queryStatusText, UiText.Translate(state));
 
-    private void AddChat(string richText, Color color)
+    private TMP_Text AddChat(string richText, Color color)
     {
-        if (chatContent == null) return;
+        if (chatContent == null) return null;
         var line = UiTheme.Text(chatContent.gameObject, "ChatLine", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
             UiTheme.SizeSmall, color, richText);
         line.enableAutoSizing = false;
@@ -336,6 +344,7 @@ public class AiCommanderPanel : MonoBehaviour
             Destroy(oldest.gameObject);
         }
         if (chatScroll != null && isActiveAndEnabled) StartCoroutine(ScrollChatToEnd());
+        return line;
     }
 
     // Replies that arrived while the panel was hidden could not scroll it.

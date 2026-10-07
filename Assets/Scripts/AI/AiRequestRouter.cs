@@ -20,6 +20,7 @@ public class AiRequestRouter : MonoBehaviour
     private const float MinGapSeconds = 2f;
     private const int MaxPerMinute = 20;
     private const float ClientWaitSeconds = GatewayTimeoutSeconds + 15f;
+    private const float PeerPartialSeconds = 0.3f; // reply-text progress to a client; the final reply carries it all
 
     [Serializable]
     public class Query
@@ -29,13 +30,15 @@ public class AiRequestRouter : MonoBehaviour
         public string conversation_id;
     }
 
-    // `error` empty → `body` is the gateway's JSON reply. A body-less, error-less message is the host's "accepted".
+    // `error` empty → `body` is the gateway's JSON reply. A non-final message is the host's "accepted", or the reply
+    // text so far when `partial` is set (AI04).
     [Serializable]
     public class Reply
     {
         public string req_id;
         public string body;
         public string error;
+        public string partial;
     }
 
     [Serializable]
@@ -130,6 +133,7 @@ public class AiRequestRouter : MonoBehaviour
         public string session_id;
         public string conversation_id;
         public string ticket;
+        public bool stream = true;
     }
 
     private static AiRequestRouter instance;
@@ -138,7 +142,8 @@ public class AiRequestRouter : MonoBehaviour
     private readonly HashSet<string> pending = new HashSet<string>();
     private readonly Dictionary<string, List<float>> starts = new Dictionary<string, List<float>>();
     // Client: questions sent to the host, by req_id.
-    private readonly Dictionary<string, (Action<Reply> done, Action accepted)> waiting = new Dictionary<string, (Action<Reply>, Action)>();
+    private readonly Dictionary<string, (Action<Reply> done, Action accepted, Action<string> partial)> waiting =
+        new Dictionary<string, (Action<Reply>, Action, Action<string>)>();
 
     // Scene-scoped: a new match starts with no pending questions or rate history.
     private static AiRequestRouter Get()
@@ -154,14 +159,15 @@ public class AiRequestRouter : MonoBehaviour
 
     private static Reply Error(string reqId, string message) => new Reply { req_id = reqId, error = message };
 
-    /// <summary>Ask the AI as this peer's own team. `accepted` fires when the host starts working on it.</summary>
-    public static void Ask(string query, string conversationId, Action<Reply> done, Action accepted)
+    /// <summary>Ask the AI as this peer's own team. `accepted` fires when the host starts working on it, `partial`
+    /// with the reply text so far.</summary>
+    public static void Ask(string query, string conversationId, Action<Reply> done, Action accepted, Action<string> partial = null)
     {
         var router = Get();
         var q = new Query { req_id = Guid.NewGuid().ToString("N"), query = query, conversation_id = conversationId };
         if (!ViaHost)
         {
-            router.Handle(LocalTeam, q, done, accepted);
+            router.Handle(LocalTeam, q, done, accepted, partial);
             return;
         }
         if (FusionSession.Instance == null || !FusionSession.Instance.SendAiQuery(JsonUtility.ToJson(q)))
@@ -169,7 +175,7 @@ public class AiRequestRouter : MonoBehaviour
             done(Error(q.req_id, "Host bağlantısı yok; soru gönderilemedi."));
             return;
         }
-        router.waiting[q.req_id] = (done, accepted);
+        router.waiting[q.req_id] = (done, accepted, partial);
         router.StartCoroutine(router.ExpireClientWait(q.req_id));
     }
 
@@ -185,7 +191,14 @@ public class AiRequestRouter : MonoBehaviour
             ToPeer(sender, true, Error(q.req_id, "AI yalnızca maç sırasında soru alır."));
             return;
         }
-        Get().Handle(team, q, r => ToPeer(sender, true, r), () => ToPeer(sender, false, new Reply { req_id = q.req_id }));
+        float lastPartial = float.NegativeInfinity;
+        Get().Handle(team, q, r => ToPeer(sender, true, r), () => ToPeer(sender, false, new Reply { req_id = q.req_id }),
+            text =>
+            {
+                if (Time.unscaledTime - lastPartial < PeerPartialSeconds) return;
+                lastPartial = Time.unscaledTime;
+                ToPeer(sender, false, new Reply { req_id = q.req_id, partial = text });
+            });
     }
 
     private static void ToPeer(PlayerRef peer, bool final, Reply reply)
@@ -202,7 +215,8 @@ public class AiRequestRouter : MonoBehaviour
         if (r == null || instance == null || !instance.waiting.TryGetValue(r.req_id ?? "", out var w)) return;
         if (!final)
         {
-            w.accepted?.Invoke();
+            if (string.IsNullOrEmpty(r.partial)) w.accepted?.Invoke();
+            else w.partial?.Invoke(r.partial);
             return;
         }
         instance.waiting.Remove(r.req_id);
@@ -217,7 +231,7 @@ public class AiRequestRouter : MonoBehaviour
         w.done(Error(reqId, $"The host did not answer within {ClientWaitSeconds:0} s."));
     }
 
-    private void Handle(string team, Query q, Action<Reply> deliver, Action accepted)
+    private void Handle(string team, Query q, Action<Reply> deliver, Action accepted, Action<string> partial)
     {
         plans.Remove(team); // A new question replaces the old proposal, even when the question is refused.
         string refusal = Refusal(team, q.query);
@@ -229,7 +243,7 @@ public class AiRequestRouter : MonoBehaviour
         }
         pending.Add(team);
         currentRequests[team] = q.req_id;
-        StartCoroutine(Forward(team, q, deliver, accepted));
+        StartCoroutine(Forward(team, q, deliver, accepted, partial));
     }
 
     // Plan §7: one pending question per team, at least 2 s apart, at most 20 a minute, at most 500 characters.
@@ -248,7 +262,7 @@ public class AiRequestRouter : MonoBehaviour
     }
 
     // The host log carries metadata only: the question and the reply may be the other player's (plan §7).
-    private IEnumerator Forward(string team, Query q, Action<Reply> deliver, Action accepted)
+    private IEnumerator Forward(string team, Query q, Action<Reply> deliver, Action accepted, Action<string> partial)
     {
         string ticket = UnityLiveStateBridge.IssueTicket(team, TicketSeconds);
         accepted?.Invoke();
@@ -261,12 +275,15 @@ public class AiRequestRouter : MonoBehaviour
         using (var req = new UnityWebRequest(GatewayUrl, "POST"))
         {
             req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
-            req.downloadHandler = new DownloadHandlerBuffer();
+            var lines = new LineDownloadHandler(partial);
+            req.downloadHandler = lines;
             req.SetRequestHeader("Content-Type", "application/json");
             req.timeout = GatewayTimeoutSeconds;
             yield return req.SendWebRequest();
             float elapsed = Time.realtimeSinceStartup - sentAt;
-            if (req.result == UnityWebRequest.Result.Success) reply.body = req.downloadHandler.text;
+            string streamError = req.result == UnityWebRequest.Result.Success && lines.Streamed ? GatewayErrorMessage(lines.Last) : null;
+            if (!string.IsNullOrEmpty(streamError)) reply.error = $"AI server error: {streamError}";
+            else if (req.result == UnityWebRequest.Result.Success) reply.body = lines.Last;
             else reply.error = ErrorText(req, elapsed);
             Debug.Log($"[AiRequestRouter] {team} question: {(reply.body != null ? "OK" : $"FAIL {req.result} {req.responseCode}")} in {elapsed * 1000f:0} ms");
         }
@@ -299,5 +316,47 @@ public class AiRequestRouter : MonoBehaviour
         if (string.IsNullOrEmpty(body)) return null;
         try { return JsonUtility.FromJson<AgentGatewayResponse>(body)?.error; }
         catch (Exception) { return null; }
+    }
+
+    // AI04: the gateway streams NDJSON `{"partial": …}` lines, then the final JSON; a non-stream body is one line.
+    // Called on the main thread. Lines split on the newline byte, which never occurs inside a UTF-8 sequence.
+    private sealed class LineDownloadHandler : DownloadHandlerScript
+    {
+        [Serializable] private class Partial { public string partial; }
+
+        private readonly Action<string> partial;
+        private readonly List<byte> pending = new List<byte>();
+        public string Last { get; private set; } = "";
+        public bool Streamed { get; private set; }
+
+        public LineDownloadHandler(Action<string> partial) : base(new byte[4096]) { this.partial = partial; }
+
+        protected override bool ReceiveData(byte[] data, int dataLength)
+        {
+            for (int i = 0; i < dataLength; i++)
+            {
+                if (data[i] == (byte)'\n') Line();
+                else pending.Add(data[i]);
+            }
+            return true;
+        }
+
+        protected override void CompleteContent() => Line();
+        protected override string GetText() { Line(); return Last; }
+
+        private void Line()
+        {
+            if (pending.Count == 0) return;
+            string line = Encoding.UTF8.GetString(pending.ToArray());
+            pending.Clear();
+            if (line.StartsWith("{\"partial\"", StringComparison.Ordinal))
+            {
+                Streamed = true;
+                try { partial?.Invoke(JsonUtility.FromJson<Partial>(line).partial); }
+                catch (ArgumentException) { }
+                return;
+            }
+            Last = line;
+        }
     }
 }

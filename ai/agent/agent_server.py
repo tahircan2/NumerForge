@@ -213,17 +213,49 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 # Metadata only: on the host this may be the other player's question (plan §7).
                 logger.info(f"Query from session '{session_id}' ({len(query)} chars, ticket={'yes' if ticket else 'no'})")
 
+                # AI04: with "stream": true the reply text arrives as NDJSON {"partial"} lines before the final JSON line.
+                # The 200 header goes out with the first partial; until then errors keep their status codes.
+                lock = threading.Lock()
+                state = {"open": False, "closed": False}
+
+                def on_partial(text: str):
+                    with lock:
+                        if state["closed"]:
+                            return
+                        try:
+                            if not state["open"]:
+                                self.send_response(200)
+                                self.send_header("Content-Type", "application/x-ndjson")
+                                self.end_headers()
+                                state["open"] = True
+                            self.wfile.write((json.dumps({"partial": text}) + "\n").encode("utf-8"))
+                            self.wfile.flush()
+                        except OSError:
+                            state["closed"] = True
+
+                def finish(code: int, payload: dict):
+                    with lock:
+                        streamed, state["closed"] = state["open"], True
+                    if not streamed:
+                        self._send_json(code, payload)
+                        return
+                    try:
+                        self.wfile.write((json.dumps(payload) + "\n").encode("utf-8"))
+                    except OSError:
+                        logger.warning("Client disconnected before the final line.")
+
                 blocked = not_ready()
                 if blocked is None:
                     try:
-                        traced = run_agent_traced(query, session_id, conversation_id, ticket)
+                        traced = run_agent_traced(query, session_id, conversation_id, ticket,
+                                                  on_partial if data.get("stream") is True else None)
                     except Exception as ex:
                         # Provider text stays in the log; the player gets a stable code and message.
                         logger.error(f"Agent run failed: {type(ex).__name__}: {ex}")
                         code = _error_code(ex)
                         blocked = code, AGENT_ERRORS.get(code, f"AI ajanı hata verdi ({code}).")
                 if blocked is not None:
-                    self._send_json(503, {"error": blocked[1], "error_code": blocked[0]})
+                    finish(503, {"error": blocked[1], "error_code": blocked[0]})
                     return
 
                 response_data = {
@@ -252,10 +284,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 response_data["validation_results"] = verdict["results"] if verdict else []  # per action, plan order
 
                 try:
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/json")
-                    self.end_headers()
-                    self.wfile.write(json.dumps(response_data).encode("utf-8"))
+                    finish(200, response_data)
                 except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
                     logger.warning("Client disconnected before response could be sent.")
 

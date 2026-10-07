@@ -436,3 +436,10 @@ def test_question_language_turkish_without_special_letters():
     assert agent_runner.question_language("Okçulara karşı en iyi birim hangisi?") == "Turkish"
     assert agent_runner.question_language("Kac asker var") == "Turkish"
     assert agent_runner.question_language("Am I falling behind in technology?") == "English"
+
+
+def test_partial_message_reads_unfinished_reply_text():
+    import agent_runner
+    assert agent_runner.partial_message('{"kind":"answer","message":"Okçulara kar') == "Okçulara kar"
+    assert agent_runner.partial_message('{"kind":"ans') is None
+    assert agent_runner.partial_message('{"message":"ok","evidence":[{"to') == "ok"
