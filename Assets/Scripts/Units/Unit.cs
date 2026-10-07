@@ -1187,10 +1187,14 @@ public class Unit : MonoBehaviour
         VfxPool.Fly(fx, transform.position + Vector3.up * 1.2f, targetPos + Vector3.up * 0.8f, siege ? 14f : 24f, siege ? 2.5f : 0.4f, fx + "_Impact");
     }
 
+    /// <summary>Team of the last hit (unit or Town Center arrow); decides who loots a killed worker's load.</summary>
+    [System.NonSerialized] public string lastAttackerTeam;
+
     public virtual void TakeDamage(int damage, Unit source = null)
     {
         if (IsDead) return;
 
+        if (source != null) lastAttackerTeam = source.teamId;
         currentHealth -= damage;
         if (currentHealth <= 0)
         {
