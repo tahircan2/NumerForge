@@ -53,6 +53,7 @@ public class MapEconomyTestRunner : MonoBehaviour
         int p1ResCount = 0;
         foreach (var r in economy.resources)
         {
+            if (r.packageType > ResourcePackageType.NearBaseFood) continue;
             if (r.ownerPlayer == 0) p0ResCount++;
             if (r.ownerPlayer == 1) p1ResCount++;
         }

@@ -10,7 +10,9 @@ public enum ResourcePackageType
     NearBaseWood,
     NearBaseFood,
     ExpansionGold,
-    ContestedGold
+    ContestedGold,
+    ExpansionFood,
+    ExpansionWood
 }
 
 [Serializable]

@@ -18,7 +18,8 @@ public static class TerrainPathGenerator
         List<Vector3> bridgeSouth,
         List<Vector3> bridgeNorth,
         List<Vector3> riverTiles = null,
-        int resolution = 1024)
+        int resolution = 1024,
+        List<Vector3> trailResources = null)
     {
         float worldSize = Mathf.Max(mapW, mapH) * cellSize;
         float halfWorld = worldSize * 0.5f;
@@ -57,7 +58,7 @@ public static class TerrainPathGenerator
             foreach (var tc in townCenters)
             {
                 Vector2 tcPos = new Vector2(tc.x, tc.z);
-                foreach (var r in resources)
+                foreach (var r in trailResources ?? resources)
                 {
                     Vector2 rPos = new Vector2(r.x, r.z);
                     float dist = Vector2.Distance(tcPos, rPos);
