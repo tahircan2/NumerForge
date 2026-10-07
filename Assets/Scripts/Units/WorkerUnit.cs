@@ -607,6 +607,14 @@ public class WorkerUnit : Unit
     protected override void Die()
     {
         CancelConstruction();
+        // Host only: the enemy that lands the killing blow takes the carried load (clients get it from the snapshot).
+        if (CombatSystem.IsAuthority && carriedAmount > 0 && lastAttackerTeam != null && lastAttackerTeam != teamId
+            && carriedResourceType != ResourceType.NumberEssence && PlayerEconomy.Instance != null)
+        {
+            PlayerEconomy.Instance.AddResource(carriedResourceType, carriedAmount, lastAttackerTeam);
+            VfxPool.Play("Deposit_" + carriedResourceType, transform.position + Vector3.up);
+            carriedAmount = 0;
+        }
         base.Die();
     }
 }
