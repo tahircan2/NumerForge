@@ -23,7 +23,7 @@ import time
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated, Any, Literal, Optional
+from typing import Annotated, Any, Callable, Literal, Optional
 
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
 
@@ -38,7 +38,9 @@ from pydantic import BaseModel, Field, WithJsonSchema
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.profiles.openai import openai_model_profile
-from pydantic_ai.messages import ModelRequest, ModelResponse, ToolCallPart, ToolReturnPart, UserPromptPart
+from pydantic_ai.messages import (ModelRequest, ModelResponse, PartDeltaEvent, PartStartEvent, ToolCallPart,
+                                  ToolCallPartDelta, ToolReturnPart, UserPromptPart)
+from pydantic_core import from_json
 from pydantic_ai.usage import UsageLimits
 
 logger = logging.getLogger(__name__)
@@ -239,6 +241,37 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
     return reply
 
 
+def partial_message(args_json: str) -> Optional[str]:
+    """The `message` so far from an unfinished `final_result` argument string, or None."""
+    try:
+        data = from_json(args_json, allow_partial="trailing-strings")
+    except ValueError:
+        return None
+    message = data.get("message") if isinstance(data, dict) else None
+    return message if isinstance(message, str) and message else None
+
+
+def _message_streamer(on_partial: Callable[[str], None]):
+    """Reports the reply text while the model writes its `final_result` call; the run itself stays unchanged."""
+    async def handler(ctx: RunContext[Deps], events):
+        args: dict[int, list] = {}
+        sent = None
+        async for event in events:
+            if isinstance(event, PartStartEvent) and isinstance(event.part, ToolCallPart):
+                args[event.index] = [event.part.tool_name, event.part.args if isinstance(event.part.args, str) else ""]
+            elif (isinstance(event, PartDeltaEvent) and isinstance(event.delta, ToolCallPartDelta) and event.index in args
+                  and isinstance(event.delta.args_delta, str)):
+                args[event.index][1] += event.delta.args_delta
+            else:
+                continue
+            name, text = args[event.index]
+            message = partial_message(text) if name == "final_result" else None
+            if message and message != sent:
+                sent = message
+                on_partial(message)
+    return handler
+
+
 def _last_turns(messages: list, turns: int) -> list:
     """Keep the last `turns` question/answer turns; cut only at a user prompt so tool calls stay paired."""
     starts = [i for i, m in enumerate(messages)
@@ -274,7 +307,8 @@ class AgentService:
         self._loop = asyncio.new_event_loop()
         threading.Thread(target=self._loop.run_forever, name="agent-loop", daemon=True).start()
 
-    async def _ask(self, query: str, session_id: str, conversation_id: Optional[str], ticket: Optional[str]) -> dict:
+    async def _ask(self, query: str, session_id: str, conversation_id: Optional[str], ticket: Optional[str],
+                   on_partial: Optional[Callable[[str], None]] = None) -> dict:
         if not self._opened:
             await self._toolset.__aenter__()  # held open for the service run
             self._opened = True
@@ -291,7 +325,8 @@ class AgentService:
         deps.tool_trace.append({"tool": "get_situation_brief", "ms": round((time.perf_counter() - start) * 1000),
                                 "auto": True})
         result = await self._agent.run(query, deps=deps, message_history=history,
-                                       usage_limits=UsageLimits(request_limit=MAX_AGENT_STEPS))
+                                       usage_limits=UsageLimits(request_limit=MAX_AGENT_STEPS),
+                                       event_stream_handler=_message_streamer(on_partial) if on_partial else None)
         latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
         if conversation_id:
             self._memory[session_id] = (conversation_id, _last_turns(result.all_messages(), MEMORY_TURNS))
@@ -326,8 +361,10 @@ class AgentService:
             "tool_outputs": "\n".join([json.dumps(deps.brief, ensure_ascii=False, default=str), *returns]),
         }
 
-    def ask(self, query: str, session_id: str, conversation_id: Optional[str] = None, ticket: Optional[str] = None) -> dict:
-        future = asyncio.run_coroutine_threadsafe(self._ask(query, session_id, conversation_id, ticket), self._loop)
+    def ask(self, query: str, session_id: str, conversation_id: Optional[str] = None, ticket: Optional[str] = None,
+            on_partial: Optional[Callable[[str], None]] = None) -> dict:
+        future = asyncio.run_coroutine_threadsafe(self._ask(query, session_id, conversation_id, ticket, on_partial),
+                                                  self._loop)
         try:
             return future.result(timeout=REQUEST_TIMEOUT_S)
         except TimeoutError:
@@ -348,9 +385,10 @@ def get_service() -> AgentService:
 
 
 def run_agent_traced(query: str, session_id: str | None = None, conversation_id: str | None = None,
-                     ticket: str | None = None) -> dict:
+                     ticket: str | None = None, on_partial: Callable[[str], None] | None = None) -> dict:
     """One question through the shared service. Without conversation_id no memory is read or kept (benchmark)."""
-    return get_service().ask(query, session_id or os.getenv("IKI_MASA_SESSION_ID", "player1"), conversation_id, ticket)
+    return get_service().ask(query, session_id or os.getenv("IKI_MASA_SESSION_ID", "player1"), conversation_id, ticket,
+                             on_partial)
 
 
 def _error_code(e: Exception) -> str:
