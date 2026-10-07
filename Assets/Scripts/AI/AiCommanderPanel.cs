@@ -355,7 +355,8 @@ public class AiCommanderPanel : MonoBehaviour
     {
         if (chatContent == null) return;
         var row = UiTheme.Rect(chatContent.gameObject, "Feedback", Vector2.zero, Vector2.one);
-        row.gameObject.AddComponent<LayoutElement>().minHeight = 22f;
+        // Label needs SizeSmall plus the button's 6 px padding; a shorter row ellipsizes it to nothing.
+        row.gameObject.AddComponent<LayoutElement>().minHeight = 30f;
         Button up = null, down = null;
         void Rate(string rating, Button chosen)
         {
@@ -364,10 +365,10 @@ public class AiCommanderPanel : MonoBehaviour
             entry.rating = rating;
             WriteFeedback(entry);
         }
-        up = UiTheme.Button(row.gameObject, "Up", new Vector2(0f, 0f), new Vector2(0.12f, 1f), "+1", UiTheme.ButtonWood,
-            () => Rate("up", up));
-        down = UiTheme.Button(row.gameObject, "Down", new Vector2(0.13f, 0f), new Vector2(0.25f, 1f), "-1", UiTheme.ButtonWood,
-            () => Rate("down", down));
+        up = UiTheme.Button(row.gameObject, "Up", new Vector2(0f, 0f), new Vector2(0.24f, 1f), UiText.Format("ai.feedback.up"),
+            UiTheme.ButtonWood, () => Rate("up", up));
+        down = UiTheme.Button(row.gameObject, "Down", new Vector2(0.26f, 0f), new Vector2(0.5f, 1f), UiText.Format("ai.feedback.down"),
+            UiTheme.ButtonWood, () => Rate("down", down));
     }
 
     private static void WriteFeedback(AiFeedbackLog entry)

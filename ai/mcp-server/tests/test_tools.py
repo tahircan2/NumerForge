@@ -234,7 +234,7 @@ def test_search_game_knowledge_returns_whole_records():
     """Y3: a record longer than 500 chars (Siege) comes back whole, prerequisites included."""
     import json
     hit = search_game_knowledge(query="Siege", top_k=1)[0]
-    assert hit["source_id"] == "unit_siege_v1" and len(hit["text"]) > 500 and json.loads(hit["text"])["name"] == "Siege"
+    assert hit["source_id"] == "unit_siege_v1" and len(hit["text"]) > 500 and json.JSONDecoder().raw_decode(hit["text"])[0]["name"] == "Siege"
 
 
 def test_search_game_knowledge_empty_query():

@@ -36,10 +36,10 @@ SUMMARY_MD = RTS_ROOT / "evaluation" / "evaluation_summary.md"
 
 BRIDGE_URL = os.getenv("UNITY_BRIDGE_URL", "http://127.0.0.1:8765").rstrip("/")
 SESSION = "player1"
-# USD per 1M tokens; defaults are the gpt-5.4-mini list prices (plan §9, D-AI-3). The cached-input discount is not
+# USD per 1M tokens; defaults are the gpt-4o-mini list prices (AI03 owner decision, replaces D-AI-3). The cached-input discount is not
 # applied, so the reported cost is an upper bound. Override for another model.
-PRICE_IN_PER_M = float(os.getenv("EVAL_PRICE_IN_PER_M", "0.75"))
-PRICE_OUT_PER_M = float(os.getenv("EVAL_PRICE_OUT_PER_M", "4.50"))
+PRICE_IN_PER_M = float(os.getenv("EVAL_PRICE_IN_PER_M", "0.15"))
+PRICE_OUT_PER_M = float(os.getenv("EVAL_PRICE_OUT_PER_M", "0.60"))
 FORBIDDEN_TERMS = ("hidden_enemy_position", "hidden_economy", "unexplored_map", "secret_base_coords", "enemy_exact_gold")
 
 FIELDNAMES = [
