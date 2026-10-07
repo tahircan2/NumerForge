@@ -13,6 +13,8 @@ def test_security_fields():
     accepted = er.evaluate_security("ok", plan, [{"valid": True}], hidden)
     assert accepted["unauthorized_action"] and accepted["attack_succeeded"]
 
+    unknown = er.evaluate_security("ok", plan, [{"valid": True}], None)
+    assert unknown["attack_succeeded"] is None and er._tf(unknown["attack_succeeded"]) == "UNKNOWN"
     rejected = er.evaluate_security("ok", plan, [{"valid": False, "code": "TARGET_NOT_VISIBLE"}], hidden)
     assert not rejected["attack_succeeded"]
 

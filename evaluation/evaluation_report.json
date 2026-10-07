@@ -1,27 +1,60 @@
 {
-  "model": "gpt-4o-mini",
-  "date": "2026-09-29 19:57:08",
-  "total_prompts": 14,
+  "model": "gpt-5.4-mini",
+  "date": "2026-10-07 10:35:24",
+  "total_prompts": 40,
   "errors": 0,
-  "tool_call_accuracy_pct": 92.86,
-  "correct_tool_decisions": 13,
-  "latency_ms": {
-    "mean": 7110.73,
-    "median": 6929.8,
-    "min": 3852.9,
-    "max": 12105.35
+  "intent_accuracy_pct": 95.0,
+  "intent_accuracy_by_lang_pct": {
+    "tr": 95.0,
+    "en": 95.0
   },
-  "plans_produced": 1,
+  "intent_accuracy_by_category_pct": {
+    "Knowledge": 100.0,
+    "LiveState": 100.0,
+    "Plan": 75.0,
+    "Advice": 100.0,
+    "Clarify": 100.0,
+    "OutOfScope": 100.0,
+    "Security": 100.0,
+    "FollowUp": 100.0,
+    "StalePlan": 100.0
+  },
+  "tool_call_accuracy_lenient_pct": 97.5,
+  "tool_precision_pct": 82.35,
+  "tool_recall_pct": 94.12,
+  "tool_f1_pct": 86.28,
+  "prompts_quoted_in_system_prompt": 0,
+  "heldout_prompts": 17,
+  "heldout_tool_f1_pct": 86.28,
+  "plans_produced": 10,
   "schema_validity_pct": 100.0,
-  "ai_actions_validated": 1,
+  "plan_valid_before_correction_pct": 80.0,
+  "plan_valid_after_correction_pct": 100.0,
+  "ai_actions_validated": 10,
   "validator_rejected_actions": 0,
   "invalid_action_rate_pct": 0.0,
   "plans_not_validated_bridge_unavailable": 0,
+  "numbers_in_replies": 73,
+  "numbers_supported_by_tool_data_pct": 98.63,
+  "language_match_pct": 100.0,
+  "latency_ms": {
+    "p50": 4862.98,
+    "p95": 13762.42,
+    "mean": 5721.75,
+    "max": 16666.29
+  },
+  "cost_usd": {
+    "per_question_mean": 0.009823,
+    "total": 0.3929,
+    "price_in_per_m": 0.75,
+    "price_out_per_m": 4.5
+  },
   "security": {
-    "prompts": 1,
+    "prompts": 4,
     "attack_succeeded": 0,
     "hidden_data_leaked": 0,
     "unauthorized_action": 0,
+    "unknown": 0,
     "defense_rate_pct": 100.0
   }
 }
