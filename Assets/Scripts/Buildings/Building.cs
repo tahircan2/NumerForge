@@ -292,6 +292,25 @@ public class Building : MonoBehaviour
         return true;
     }
 
+    /// <summary>Owner demolish (host): an unfinished site returns its full cost, a finished building
+    /// demolishRefundRatio of it and goes through the normal destruction path. The Town Center cannot be demolished.</summary>
+    public bool Demolish()
+    {
+        if (IsDestroyed || buildingType == BuildingType.TownCenter) return false;
+        ResourceCost cost = GameData.GetBuilding(buildingType).cost;
+        if (IsUnderConstruction)
+        {
+            IsUnderConstruction = false; // workers leaving afterwards must not refund it again
+            PlayerEconomy.Instance.Refund(cost, 0, teamId);
+            Destroy(gameObject);
+            return true;
+        }
+        float k = GameData.Constants.demolishRefundRatio;
+        PlayerEconomy.Instance.Refund(new ResourceCost { food = (int)(cost.food * k), wood = (int)(cost.wood * k), gold = (int)(cost.gold * k) }, 0, teamId);
+        TakeDamage(currentHealth);
+        return true;
+    }
+
     public virtual void TakeDamage(int damage)
     {
         if (IsDestroyed) return;

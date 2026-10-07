@@ -134,6 +134,18 @@ public class AoEHUDManager : MonoBehaviour
             CreateGridButton("Forecast\nTelemetry", "🔭", () => ShowStatusMessage($"🔭 {obs.GetWeatherForecastText()}"));
         }
 
+        if (b.teamId == LocalTeam && b.buildingType != BuildingType.TownCenter)
+        {
+            bool site = b.IsUnderConstruction;
+            CreateGridButton(UiText.Format(site ? "command.site.cancel" : "command.demolish"), site ? "↩️" : "🔨", () =>
+            {
+                bool ok = NetworkedActionRequest.Instance != null
+                    ? NetworkedActionRequest.Instance.RequestDemolishAuthoritative(b.teamId, b.buildingId)
+                    : b.Demolish();
+                ShowStatusMessage(ok ? UiText.Format(site ? "feedback.site.cancelled" : "feedback.demolished") : "❌");
+            });
+        }
+
         if (b.QueueCount > 0)
         {
             CreateGridButton(UiText.Format("command.queue.cancel",b.QueueCount), "❌", () =>
