@@ -3,7 +3,8 @@ using System.Collections;
 using System.Linq;
 using UnityEngine;
 
-// Standalone opt-in: -host/-client -autoready -room UNIQUE -netparity -fps N.
+// Standalone opt-in: -host/-client -autoready -room UNIQUE -netparity -fps N [-netleave client].
+// The second match ends by the -netleave peer (default host) quitting; the other peer must win by opponent-left.
 // Only the host creates test fixtures. Every tested client action uses the ordinary command path.
 public class NetworkCommandChecks : MonoBehaviour
 {
@@ -21,6 +22,9 @@ public class NetworkCommandChecks : MonoBehaviour
     private static Unit UnitById(string id) => FogOfWarManager.RegisteredUnits.FirstOrDefault(u => u != null && u.unitId == id);
     private static Building BuildingById(string id) => FogOfWarManager.RegisteredBuildings.FirstOrDefault(b => b != null && b.buildingId == id);
     private static readonly string Team = "Player2";
+    private static readonly bool ClientLeaves = Environment.GetCommandLineArgs().SkipWhile(a => a != "-netleave").Skip(1).FirstOrDefault() == "client";
+    private static bool WonByOpponentLeft(string winner) => GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded
+        && GameVictoryManager.Instance.EndedByOpponentLeft && GameVictoryManager.Instance.Winner == winner;
 
     private IEnumerator Check(string name, Action command, Func<bool> result, float timeout = 30f, bool allowEndedMatch = false)
     {
@@ -107,8 +111,9 @@ public class NetworkCommandChecks : MonoBehaviour
             FixtureUnit(UnitType.Spearman, "Player1", worker.transform.position + Vector3.forward * 5, "ParityEnemy", true);
             yield return Check("client surrender on host", null, () => GameVictoryManager.Instance.IsGameEnded && GameVictoryManager.Instance.EndedBySurrender && GameVictoryManager.Instance.Winner == "Player1", 300f);
             yield return Check("host lobby return", null, () => RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame && GameVictoryManager.Instance != null && !GameVictoryManager.Instance.IsGameEnded, allowEndedMatch: true);
-            yield return Check("host second match", null, () => RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame && UnitById("Player2_Worker") != null, 120f);
-            yield return new WaitForSecondsRealtime(5f); // Keep authority alive until the client receives the new match's first state.
+            yield return Check("host second match", null, () => RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame && UnitById("Player2_Worker") != null, 120f, allowEndedMatch: true);
+            if (ClientLeaves) yield return Check("client disconnect -> host wins", null, () => WonByOpponentLeft("Player1"), 90f, allowEndedMatch: true);
+            else yield return new WaitForSecondsRealtime(5f); // Keep authority alive until the client receives the new match's first state.
             Debug.Log("[NetParity] COMPLETE host");
             Application.Quit();
             yield break;
@@ -202,6 +207,7 @@ public class NetworkCommandChecks : MonoBehaviour
             && ClientNetworkSync.Instance != null && ClientNetworkSync.Instance.isConnectedToHost
             && UnitById("Player2_Worker") != null && UnitById("ParityAdept") == null
             && PlayerEconomy.Instance.GetEconomy(Team).currentAge == 1 && !PlayerEconomy.Instance.GetEconomy(Team).HasResearched("Wheelbarrow"), 120f);
+        if (!ClientLeaves) yield return Check("host disconnect -> client wins", null, () => WonByOpponentLeft("Player2"), 90f);
         Debug.Log("[NetParity] COMPLETE client");
         Application.Quit();
     }
