@@ -51,6 +51,21 @@ public class UnitSilhouette : MonoBehaviour
         cam = null;
     }
 
+    // Body, mount or hull only: capes, weapons, shields and flags add little to a flat blob but tripled the draw calls
+    // (P01: 200 units ≈ 4 ms main / 2.4 ms render thread).
+    private const float MinShareOfLargest = 0.25f;
+
+    public static Renderer[] MainRenderers(GameObject unit)
+    {
+        var all = System.Array.FindAll(unit.GetComponentsInChildren<Renderer>(),
+            r => (r is MeshRenderer || r is SkinnedMeshRenderer) && !r.name.Contains("UCX"));
+        float largest = 0f;
+        foreach (var r in all) largest = Mathf.Max(largest, Volume(r));
+        return System.Array.FindAll(all, r => Volume(r) >= largest * MinShareOfLargest);
+    }
+
+    private static float Volume(Renderer r) { var s = r.bounds.size; return s.x * s.y * s.z; }
+
     private void LateUpdate()
     {
         var main = Camera.main;
@@ -84,8 +99,7 @@ public class UnitSilhouette : MonoBehaviour
         {
             if (u == null || u.IsDead || u.IsGarrisoned || u.teamId != sel.playerTeam) continue;
             if (!cache.TryGetValue(u, out var rends))
-                cache[u] = rends = System.Array.FindAll(u.GetComponentsInChildren<Renderer>(),
-                    r => (r is MeshRenderer || r is SkinnedMeshRenderer) && !r.name.Contains("UCX"));
+                cache[u] = rends = MainRenderers(u.gameObject);
             foreach (var r in rends)
             {
                 if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || !GeometryUtility.TestPlanesAABB(planes, r.bounds)) continue;
