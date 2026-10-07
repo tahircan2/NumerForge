@@ -273,6 +273,16 @@ public class NetworkedActionRequest : MonoBehaviour
         return ExecuteHostCancelTrainValidation(requestingPlayerId, buildingId);
     }
 
+    public bool RequestDemolishAuthoritative(string requestingPlayerId, string buildingId)
+    {
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            SendActionRequest(new ActionRequestPayload { action_type = "DEMOLISH", player_id = requestingPlayerId, unit_id = buildingId });
+            return true;
+        }
+        return ExecuteHostDemolishValidation(requestingPlayerId, buildingId);
+    }
+
     public bool RequestSetRallyAuthoritative(string requestingPlayerId, string buildingId, Vector3 point)
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
@@ -505,6 +515,13 @@ public class NetworkedActionRequest : MonoBehaviour
         return b.CancelLastQueuedUnit();
     }
 
+    public bool ExecuteHostDemolishValidation(string requestingPlayerId, string buildingId)
+    {
+        Building b = FindBuildingByName(buildingId);
+        if (b == null || b.teamId != requestingPlayerId || !b.Demolish()) { HostRejectReason = "cannot demolish"; return false; }
+        return true;
+    }
+
     public bool ExecuteHostSetRallyValidation(string requestingPlayerId, string buildingId, Vector3 point)
     {
         Building b = FindBuildingByName(buildingId);
@@ -614,6 +631,7 @@ public class NetworkedActionRequest : MonoBehaviour
             case "GARRISON": return ExecuteHostGarrisonValidation(team, req.unit_id, req.target_id);
             case "UNLOAD": return ExecuteHostUnloadValidation(team, req.unit_id);
             case "CANCEL_TRAIN": return ExecuteHostCancelTrainValidation(team, req.unit_id);
+            case "DEMOLISH": return ExecuteHostDemolishValidation(team, req.unit_id);
             case "SET_RALLY": return ExecuteHostSetRallyValidation(team, req.unit_id, target);
             case "HELP_BUILD": return ExecuteHostHelpBuildValidation(team, req.unit_id, req.target_id);
             default: return false;
@@ -624,7 +642,7 @@ public class NetworkedActionRequest : MonoBehaviour
 [Serializable]
 public class ActionRequestPayload
 {
-    public string action_type; // MOVE, STOP, HOLD_GROUND, SURRENDER, ATTACK_UNIT, ATTACK_BUILDING, GATHER, TRAIN, BUILD, RESEARCH, CAST_OPERATION, CANCEL_TRAIN, SET_RALLY, HELP_BUILD, GARRISON, UNLOAD
+    public string action_type; // MOVE, STOP, HOLD_GROUND, SURRENDER, ATTACK_UNIT, ATTACK_BUILDING, GATHER, TRAIN, BUILD, RESEARCH, CAST_OPERATION, CANCEL_TRAIN, DEMOLISH, SET_RALLY, HELP_BUILD, GARRISON, UNLOAD
     public string player_id;
     public string unit_id;
     public string target_id;

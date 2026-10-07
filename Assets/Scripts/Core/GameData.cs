@@ -195,6 +195,7 @@ public static class GameData
         public int obeliskEssenceAmount;
         public float obeliskEssenceIntervalSeconds;
         public int productionQueueLimit;
+        public float demolishRefundRatio;
         public int populationCeiling;
         public float weatherDurationMinSeconds;
         public float weatherDurationMaxSeconds;

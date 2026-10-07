@@ -1570,6 +1570,30 @@
       "keyed": true
     },
     {
+      "key": "command.demolish",
+      "en": "Demolish\n(50% refund)",
+      "tr": "Yık\n(%50 iade)",
+      "keyed": true
+    },
+    {
+      "key": "command.site.cancel",
+      "en": "Cancel Build\n(full refund)",
+      "tr": "İnşaatı iptal\n(tam iade)",
+      "keyed": true
+    },
+    {
+      "key": "feedback.demolished",
+      "en": "🔨 Building demolished, half its cost refunded.",
+      "tr": "🔨 Bina yıkıldı, maliyetinin yarısı iade edildi.",
+      "keyed": true
+    },
+    {
+      "key": "feedback.site.cancelled",
+      "en": "↩️ Construction cancelled, full cost refunded.",
+      "tr": "↩️ İnşaat iptal edildi, tüm maliyet iade edildi.",
+      "keyed": true
+    },
+    {
       "key": "command.queue.cancel",
       "en": "Cancel Last\n({0} queued)",
       "tr": "Sonuncuyu iptal\n(kuyrukta {0})",
