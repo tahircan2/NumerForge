@@ -429,3 +429,10 @@ def test_reasoning_effort_only_for_reasoning_models():
         assert agent_runner._model_settings("low") == {"openai_reasoning_effort": "low"}
     finally:
         agent_runner.MODEL_NAME = saved
+
+
+def test_question_language_turkish_without_special_letters():
+    import agent_runner
+    assert agent_runner.question_language("Okçulara karşı en iyi birim hangisi?") == "Turkish"
+    assert agent_runner.question_language("Kac asker var") == "Turkish"
+    assert agent_runner.question_language("Am I falling behind in technology?") == "English"

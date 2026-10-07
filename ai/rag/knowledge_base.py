@@ -49,9 +49,12 @@ def records() -> tuple:
         data = json.loads(path.read_text(encoding="utf-8"))
         for item in data if isinstance(data, list) else [data]:
             names = [n for n in [item.get("name"), item.get("key")] + item.get("aliases", []) if n]
+            text = json.dumps(item, ensure_ascii=False)
+            if item.get("weaknesses"):  # "counters" reads both ways; small models flip it, so spell out the direction
+                text += (f"\n{item['name']} is strong against: {', '.join(item.get('counters') or ['-'])}. "
+                         f"Best unit against {item['name']}: {', '.join(item['weaknesses'])}.")
             out.append({"id": item.get("id", path.stem), "type": item.get("type", "unknown"),
-                        "source_file": path.name, "names": names, "data": item,
-                        "text": json.dumps(item, ensure_ascii=False)})
+                        "source_file": path.name, "names": names, "data": item, "text": text})
     for path in sorted(KNOWLEDGE_DIR.glob("*.md")):
         for section in path.read_text(encoding="utf-8").split("\n## ")[1:]:
             title = section.split("\n", 1)[0].strip()
@@ -151,6 +154,10 @@ def rule_summary() -> str:
         lines.append(f"- {u['name']} | {_cost(u['cost'])} | {u['populationCost']} | {u['hp']} | {u['baseDamage']} | "
                      f"{u['armor']} | {u['attackRange']} | {u['trainedAt']} | {u['minAge']} | "
                      f"{', '.join(u['counters']) or '-'} | {', '.join(u['weaknesses']) or '-'}")
+    # Spelled out: small models misread the strong/weak columns ("Spearman beats Archer").
+    best = [f"against {c} → {u['name']}" for u in by_type.get("unit", []) for c in u["counters"] if c != "Buildings"]
+    if best:
+        lines.append("Best unit to train against an enemy type: " + "; ".join(best) + ".")
     lines += ["", "Buildings: name | cost | hp | age | needs | trains"]
     for b in by_type.get("building", []):
         lines.append(f"- {b['name']} | {_cost(b['cost'])} | {b['hp']} | {b['minAge']} | "
