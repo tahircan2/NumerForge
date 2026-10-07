@@ -108,6 +108,7 @@ public class GameVictoryManager : MonoBehaviour
         Winner = winner;
         EndedBySurrender = bySurrender;
         EndedByProof = byProof;
+        EndedByOpponentLeft = opponentLeft;
         Debug.Log($"[GameVictoryManager] 🏆 GAME OVER — Winner: {winner}{(byProof ? " (Obelisk proof)" : bySurrender ? " (surrender)" : opponentLeft ? " (opponent left)" : "")}");
         OnGameOver?.Invoke(winner);
 
@@ -119,4 +120,5 @@ public class GameVictoryManager : MonoBehaviour
     public string Winner { get; private set; }
     public bool EndedBySurrender { get; private set; }
     public bool EndedByProof { get; private set; }
+    public bool EndedByOpponentLeft { get; private set; }
 }

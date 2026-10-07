@@ -129,6 +129,8 @@ public class FusionSession : MonoBehaviour
             events.OnConnectRequest.AddListener(OnConnectRequest);
             events.OnDisconnectedFromServer ??= new NetworkEvents.DisconnectFromServerEvent();
             events.OnDisconnectedFromServer.AddListener(OnHostLost);
+            events.OnShutdown ??= new NetworkEvents.ShutdownEvent();
+            events.OnShutdown.AddListener((r, reason) => { if (reason != ShutdownReason.Ok) HostLost(r, reason.ToString()); });
 
             // Joining a room that does not exist yet fails with a Fusion error log each try; wait until it is listed.
             if (!asHost)
@@ -240,12 +242,15 @@ public class FusionSession : MonoBehaviour
     }
 
     // Client: an established host connection dropped (host left or Fusion ConnectionTimeout); a refused join never
-    // connected, and our own shutdown is `Requested`.
-    private void OnHostLost(NetworkRunner runner, NetDisconnectReason reason)
+    // connected. A host that quits cleanly shuts our runner down instead of disconnecting it; our own shutdown
+    // clears Runner first, so IsCurrentRunner filters it.
+    private void OnHostLost(NetworkRunner runner, NetDisconnectReason reason) => HostLost(runner, reason.ToString());
+
+    private void HostLost(NetworkRunner runner, string reason)
     {
         if(!IsCurrentRunner(runner)) return;
         var net = RTSNetworkManager.Instance;
-        if (reason == NetDisconnectReason.Requested || net == null || net.isHost) return;
+        if (net == null || net.isHost) return;
         if (ClientNetworkSync.Instance != null) ClientNetworkSync.Instance.isConnectedToHost = false;
         if (net.lobbyState != NetworkLobbyState.InGame)
         {
