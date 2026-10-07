@@ -5,7 +5,8 @@ using System.Linq;
 /// <summary>
 /// Overhead billboard health bar and Arithmetic Value badge for units and buildings.
 /// Master Spec Section 26, 27, 28:
-/// - Military units always display 3D World-Space Value badge: [V: 2], [V: 4], etc.
+/// - Military units show a 3D World-Space Value badge: [V: 2], [V: 4], etc. — only for a few seconds after the Value (or
+///   its reveal) changes and while the player aims an operation; the HUD carries own Values the rest of the time (P01).
 /// - Workers and Buildings have no Value badge.
 /// - Enemy unit Value is hidden ([V: ?]) until revealed by MEASURE operation or direct combat.
 /// - Billboarded to main camera.
@@ -48,6 +49,8 @@ public class WorldHealthBar : MonoBehaviour
     private float lastHealth;
     private int shownValue = int.MinValue, lastUnitValue = int.MinValue;
     private float showTimer = 0f;
+    private float valueTimer = 0f;
+    private const float ValueShowSeconds = 3f;
     private bool isSelected = false;
 
     public void Initialize(Unit unit)
@@ -157,7 +160,7 @@ public class WorldHealthBar : MonoBehaviour
             camTransform = Camera.main.transform;
         }
 
-        if (camTransform != null && canvasObj != null)
+        if (camTransform != null && canvasObj != null && canvasObj.activeSelf)
         {
             // Smooth camera billboard rotation (eliminates parent transform rotation jitter)
             canvasObj.transform.rotation = Quaternion.LookRotation(camTransform.forward, camTransform.up);
@@ -183,14 +186,13 @@ public class WorldHealthBar : MonoBehaviour
             bool isFriendly = (targetUnit.teamId == localTeam);
             bool isVisible = !targetUnit.IsGarrisoned && (isFriendly || FogOfWarManager.Instance == null ||
                 FogOfWarManager.Instance.IsTileVisible(localTeam, targetUnit.transform.position));
-            if (canvasObj.activeSelf != isVisible) canvasObj.SetActive(isVisible);
-            if (!isVisible) return;
+            if (!isVisible) { if (canvasObj.activeSelf) canvasObj.SetActive(false); return; }
 
             // Update Value Badge (Military only)
             bool isMilitary = !(targetUnit is WorkerUnit);
             if (valueBadgeObj != null)
             {
-                if (valueBadgeObj.activeSelf != isMilitary) valueBadgeObj.SetActive(isMilitary);
+                if (valueTimer > 0f) valueTimer -= Time.deltaTime;
 
                 if (isMilitary && valueText != null)
                 {
@@ -199,6 +201,7 @@ public class WorldHealthBar : MonoBehaviour
                     int key = revealed ? targetUnit.unitValue * 4 + (isFriendly ? 1 : 2) : 3;
                     if (key != shownValue)
                     {
+                        if (shownValue != int.MinValue) valueTimer = ValueShowSeconds;
                         // Number Essence feedback: a changed Value pulses the badge and floats the signed difference.
                         if (shownValue != int.MinValue && revealed && lastUnitValue != int.MinValue && targetUnit.unitValue != lastUnitValue)
                         {
@@ -228,6 +231,8 @@ public class WorldHealthBar : MonoBehaviour
                         }
                     }
                 }
+                bool showBadge = isMilitary && (valueTimer > 0f || AoEHUDManager.OperationTargeting);
+                if (valueBadgeObj.activeSelf != showBadge) valueBadgeObj.SetActive(showBadge);
             }
         }
         else if (targetBuilding != null)
@@ -248,11 +253,7 @@ public class WorldHealthBar : MonoBehaviour
             if (!isFriendly && FogOfWarManager.Instance != null)
             {
                 bool inFog = !FogOfWarManager.Instance.IsTileVisible(localTeam, targetBuilding.transform.position);
-                if (canvasObj.activeSelf == inFog)
-                {
-                    canvasObj.SetActive(!inFog);
-                }
-                if (inFog) return;
+                if (inFog) { if (canvasObj.activeSelf) canvasObj.SetActive(false); return; }
             }
 
             if (valueBadgeObj != null && valueBadgeObj.activeSelf)
@@ -301,6 +302,10 @@ public class WorldHealthBar : MonoBehaviour
             float targetAlpha = shouldShowHealth ? 1f : 0f;
             healthCanvasGroup.alpha = Mathf.MoveTowards(healthCanvasGroup.alpha, targetAlpha, Time.deltaTime * 6f);
         }
+
+        // An idle world-space canvas still costs a batch and layout per unit: keep it off while it shows nothing.
+        bool hasContent = healthCanvasGroup.alpha > 0f || (valueBadgeObj != null && valueBadgeObj.activeSelf);
+        if (canvasObj.activeSelf != hasContent) canvasObj.SetActive(hasContent);
     }
 
     private static string ValueLabel(string team, int? value) => $"[{TeamColors.PlayerLabel(team)} V: {(value.HasValue ? value.Value.ToString() : "?")}]";
