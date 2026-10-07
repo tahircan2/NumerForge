@@ -68,6 +68,9 @@ public static class MapEconomyGenerator
         // 3. Generate Contested Center Resources
         GenerateContestedResources(context, topology, data, resPrng);
 
+        // 3b. Expansion packages along each side's map edges (no PRNG draw, so later placements keep their seeds)
+        GenerateExpansionPackages(context, topology, data);
+
         // 4. Place Arithmetic Obelisk in Contested Center (Section 19)
         GenerateObelisk(context, topology, data, obeliskPrng);
 
@@ -128,6 +131,59 @@ public static class MapEconomyGenerator
                 data.MarkOccupied(p1Tile.x, p1Tile.y, 2);
             }
         }
+    }
+
+    // Per side, anchors as fractions of the map in Player 0's (south) half; Player 1 gets the point mirror through the
+    // Town Centres. Sized so one side can reach Age III, build every production building and field a ~20-unit army:
+    // starters alone (1000 F / 1200 W / 800 G) ran dry before Age II in human play.
+    private static readonly (ResourceType type, ResourcePackageType pkg, float fx, float fy, int amount)[] Expansions =
+    {
+        (ResourceType.Wood, ResourcePackageType.ExpansionWood, 0.05f, 0.10f, 700),
+        (ResourceType.Wood, ResourcePackageType.ExpansionWood, 0.05f, 0.30f, 700),
+        (ResourceType.Wood, ResourcePackageType.ExpansionWood, 0.95f, 0.30f, 700),
+        (ResourceType.Food, ResourcePackageType.ExpansionFood, 0.20f, 0.05f, 800),
+        (ResourceType.Food, ResourcePackageType.ExpansionFood, 0.42f, 0.05f, 800),
+        (ResourceType.Food, ResourcePackageType.ExpansionFood, 0.95f, 0.06f, 800),
+        (ResourceType.Food, ResourcePackageType.ExpansionFood, 0.22f, 0.36f, 800),
+        (ResourceType.Gold, ResourcePackageType.ExpansionGold, 0.05f, 0.42f, 800),
+        (ResourceType.Gold, ResourcePackageType.ExpansionGold, 0.95f, 0.42f, 800),
+    };
+
+    private static void GenerateExpansionPackages(MapRuntimeContext context, MapTopologyData topology, MapEconomyData data)
+    {
+        int w = context.Width, h = context.Height;
+        Vector2Int p0Tc = topology.spawns[0].tcTile, p1Tc = topology.spawns[1].tcTile;
+        for (int i = 0; i < Expansions.Length; i++)
+        {
+            var e = Expansions[i];
+            var anchor = new Vector2Int(Mathf.RoundToInt(e.fx * (w - 1)), Mathf.RoundToInt(e.fy * (h - 1)));
+            // Nearest tile (square rings) that is valid for both sides keeps distance parity exact.
+            for (int r = 0; r <= 6; r++)
+            {
+                bool placed = false;
+                for (int dx = -r; dx <= r && !placed; dx++)
+                    for (int dy = -r; dy <= r && !placed; dy++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != r) continue;
+                        var t0 = anchor + new Vector2Int(dx, dy);
+                        var t1 = p1Tc - (t0 - p0Tc);
+                        if (!IsExpansionTile(t0, topology, data) || !IsExpansionTile(t1, topology, data)) continue;
+                        string cat = e.type.ToString().ToUpperInvariant();
+                        data.resources.Add(new ResourceNodeData(MapEntityId.Create(cat, 0, 11 + i), e.type, t0, CoordinateUtility.GridToWorld(t0, w, h, context.CellSize), e.amount, 0, e.pkg, 1));
+                        data.resources.Add(new ResourceNodeData(MapEntityId.Create(cat, 1, 11 + i), e.type, t1, CoordinateUtility.GridToWorld(t1, w, h, context.CellSize), e.amount, 1, e.pkg, 1));
+                        data.MarkOccupied(t0.x, t0.y, 2);
+                        data.MarkOccupied(t1.x, t1.y, 2);
+                        placed = true;
+                    }
+                if (placed) break;
+            }
+        }
+    }
+
+    private static bool IsExpansionTile(Vector2Int t, MapTopologyData topology, MapEconomyData data)
+    {
+        if (t.x < 3 || t.y < 3 || t.x > topology.width - 4 || t.y > topology.height - 4) return false;
+        return IsValidResourceCandidate(t, topology, data) && !NearMask(topology.waterMask, t.x, t.y, 3) && !NearMask(topology.bridgeMask, t.x, t.y, 3);
     }
 
     // Starter resources sit 1.4x further from the Town Centre than the data table's offsets.

@@ -188,11 +188,14 @@ public class MapVisualBuilder : MonoBehaviour
         }
 
         var resPoints = new List<Vector3>();
+        var trailPoints = new List<Vector3>(); // only starter/base packages get a footpath to the Town Centre
         if (context.Economy != null && context.Economy.resources != null)
         {
             foreach (var r in context.Economy.resources)
             {
-                resPoints.Add(CoordinateUtility.GridToWorld(r.tile.x, r.tile.y, w, h, cs));
+                var p = CoordinateUtility.GridToWorld(r.tile.x, r.tile.y, w, h, cs);
+                resPoints.Add(p);
+                if (r.packageType <= ResourcePackageType.NearBaseFood) trailPoints.Add(p);
             }
         }
         var riverPoints = new List<Vector3>();
@@ -204,7 +207,7 @@ public class MapVisualBuilder : MonoBehaviour
             }
         }
 
-        Texture2D splatMap = TerrainPathGenerator.GenerateSplatMap(w, h, cs, tcs, bks, resPoints, bridgeSouth, bridgeNorth, riverPoints, 1024);
+        Texture2D splatMap = TerrainPathGenerator.GenerateSplatMap(w, h, cs, tcs, bks, resPoints, bridgeSouth, bridgeNorth, riverPoints, 1024, trailPoints);
         terrainMat.SetTexture("_SplatTex", splatMap);
         CurrentSplat = splatMap; // grass density reads the same dirt mask the terrain shader draws
         CurrentSplatWorldSize = Mathf.Max(w, h) * cs;
