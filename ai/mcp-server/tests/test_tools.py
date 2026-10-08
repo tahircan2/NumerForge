@@ -229,7 +229,8 @@ def _brief_bridge(endpoint, timeout=0.5):
                     {"building_type": "TownCenter", "team_id": "Player2", "grid_x": 80, "grid_y": 90, "hp": 900, "max_hp": 1000},
                     {"building_type": "House", "team_id": "Player1", "grid_x": 5, "grid_y": 5}],
                 "resource_nodes": [
-                    {"resource_type": "Gold", "explored": True, "amount_remaining": 300},
+                    {"resource_type": "Gold", "explored": True, "visible": True, "amount_remaining": 300},
+                    {"resource_type": "Gold", "explored": True, "amount_remaining": 200},
                     {"resource_type": "Gold", "explored": False, "amount_remaining": 800}],
                 "proof_active": True, "proof_target": 9, "proof_ring_total": 4, "proof_remaining": 30, "proofs_p1": 1}
     return None
@@ -238,7 +239,8 @@ def _brief_bridge(endpoint, timeout=0.5):
 def test_get_situation_brief_carries_known_enemy_buildings_resources_and_proof():
     result = with_bridge_fn(_brief_bridge, lambda: get_situation_brief(session_id=TEST_SESSION))
     assert result["enemy_buildings"] == [{"building_type": "TownCenter", "tile": {"x": 80, "y": 90}, "health": 900, "max_health": 1000}]
-    assert result["resources_known"] == {"Gold": {"nodes": 1, "remaining": 300}}  # unexplored node stays fogged
+    # Unexplored node stays fogged; the unseen node's stock counts only as last seen.
+    assert result["resources_known"] == {"Gold": {"nodes": 2, "remaining_last_seen": 500, "visible_nodes": 1, "remaining_visible": 300}}
     proof = result["obelisk_proof"]
     assert (proof["target"], proof["my_ring_total"], proof["my_proofs"], proof["enemy_proofs"]) == (9, 4, 1, 0)
 

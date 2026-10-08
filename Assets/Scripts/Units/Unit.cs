@@ -50,7 +50,9 @@ public class Unit : MonoBehaviour
     public UnitState state = UnitState.Idle;
     public UnitState unitState => state;
     public Unit attackTarget;
-    public Building attackTargetBuilding;
+    // Not serialized: an Editor fake-null would read as a lost building target (ReferenceEquals in UpdateAttacking).
+    [System.NonSerialized] public Building attackTargetBuilding;
+    private Vector3 attackTargetBuildingPos;
 
     /// <summary>buildingId of the Town Center this unit shelters in; hidden, untargetable and idle while set.</summary>
     public string garrisonedIn;
@@ -1040,12 +1042,16 @@ public class Unit : MonoBehaviour
     public virtual void AttackBuilding(Building target)
     {
         if (target == null || target.IsDestroyed || target.teamId == teamId) return;
+        // Only a building this team sees now or remembers as last seen; never one it has not discovered.
+        if (!VisibilityService.IsEnemyVisible(teamId, target.transform.position)
+            && (FogOfWarManager.Instance == null || !FogOfWarManager.Instance.LastSeenBuildings(teamId).ContainsKey(target.buildingId))) return;
 
         attackTarget = null;
         attackMoveTarget = null;
         leashOrigin = null;
         formationMoveSpeed = null;
         attackTargetBuilding = target;
+        attackTargetBuildingPos = target.transform.position;
         state = UnitState.Attacking;
 
         // Move to closest point near the building edge
@@ -1061,17 +1067,20 @@ public class Unit : MonoBehaviour
     protected virtual void UpdateAttacking()
     {
         // ── Building attack branch ──────────────────────────────
-        if (attackTargetBuilding != null)
+        // Damage only while the building is seen. Out of sight the unit closes in on where it was last seen to
+        // re-acquire it; its destruction is learned only by seeing that spot (a destroyed object still counts here).
+        if (!ReferenceEquals(attackTargetBuilding, null))
         {
-            if (attackTargetBuilding.IsDestroyed)
+            bool seen = VisibilityService.IsEnemyVisible(teamId, attackTargetBuildingPos);
+            if (attackTargetBuilding == null || attackTargetBuilding.IsDestroyed)
             {
-                state = UnitState.Idle;
                 attackTargetBuilding = null;
-                currentPath = null;
+                state = seen || currentPath == null ? UnitState.Idle : UnitState.Moving;
+                if (seen) currentPath = null;
                 return;
             }
 
-            float effectiveRange = Mathf.Max(MinBuildingReach, WeatherAttackRange);
+            float effectiveRange = seen ? Mathf.Max(MinBuildingReach, WeatherAttackRange) : MinBuildingReach;
             Vector3 closest = Building.FootprintBounds(attackTargetBuilding.buildingType, attackTargetBuilding.transform.position).ClosestPoint(transform.position);
 
             // Measure horizontal distance to building surface
@@ -1090,6 +1099,12 @@ public class Unit : MonoBehaviour
                     MoveTo(goal, changeState: false);
                 }
                 UpdateMovement();
+            }
+            else if (!seen)
+            {
+                state = UnitState.Idle;
+                attackTargetBuilding = null;
+                currentPath = null;
             }
             else
             {
