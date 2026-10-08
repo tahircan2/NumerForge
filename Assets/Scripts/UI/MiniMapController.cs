@@ -19,7 +19,8 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
     // One texel per grid tile (texture = gridSizeX × gridSizeY); world rect from the grid, per axis.
     private Texture2D mapTexture;
     private Color32[] mapPixels;
-    private Color32[] terrainPixels;
+    private Color32[] terrainPixels, exploredPixels;
+    private float exploredGrade = -1f;
     private GameObject bakedRoot;
     private int texW, texH, markerScale = 1;
     private float cellSize = 1f, worldW = 1f, worldH = 1f;
@@ -28,8 +29,6 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
     private const float MiniMapInterval = 0.1f;
     private float updateTimer = 0f;
 
-    private static readonly Color32 ShroudColor = new Color32(10, 10, 13, 255);
-    private static readonly Color32 ExploredColor = new Color32(33, 30, 25, 255);
     private static readonly Color32 VisibleColor = new Color32(61, 56, 43, 255);
     private static readonly Color32 ColWood = new Color32(51, 204, 76, 255);
     private static readonly Color32 ColFood = new Color32(230, 153, 51, 255);
@@ -37,6 +36,7 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
     private static readonly Color32 ColDefaultRes = new Color32(255, 255, 0, 255);
     private static readonly Color32 ColFriendlyBld = new Color32(51, 166, 255, 255);
     private static readonly Color32 ColEnemyBld = new Color32(255, 64, 64, 255);
+    private static readonly Color32 ColEnemyGhost = new Color32(204, 90, 90, 255);
     private static readonly Color32 ColFriendlyUnit = new Color32(102, 204, 255, 255);
     private static readonly Color32 ColEnemyUnit = new Color32(255, 89, 89, 255);
 
@@ -69,7 +69,7 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         markerScale = Mathf.Max(1, Mathf.Max(w, h) / 128);
         mapTexture = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
         mapPixels = new Color32[w * h];
-        terrainPixels = null;
+        terrainPixels = exploredPixels = null;
         bakedRoot = null;
         if (miniMapImage != null) miniMapImage.texture = mapTexture;
     }
@@ -105,20 +105,22 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
 
         var rt = RenderTexture.GetTemporary(texW, texH, 16, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         cam.targetTexture = rt;
+        bool fog = RenderSettings.fog;
+        RenderSettings.fog = false; // distance fog at the 300 m bake height would wash the map toward the fog colour
         cam.Render();
+        RenderSettings.fog = fog;
         var prev = RenderTexture.active;
         RenderTexture.active = rt;
         var read = new Texture2D(texW, texH, TextureFormat.RGBA32, false);
         read.ReadPixels(new Rect(0, 0, texW, texH), 0, 0);
         terrainPixels = read.GetPixels32();
+        exploredGrade = -1f;
         RenderTexture.active = prev;
         RenderTexture.ReleaseTemporary(rt);
         Destroy(read);
         Destroy(camGo);
         foreach (var (t, l) in shown) if (t != null) t.gameObject.layer = l;
     }
-
-    private static Color32 Shade(Color32 c, float f) => new Color32((byte)(c.r * f), (byte)(c.g * f), (byte)(c.b * f), 255);
 
     private void LateUpdate()
     {
@@ -147,6 +149,15 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         else if (fog != null && !string.IsNullOrEmpty(fog.localPlayerTeam))
             localTeam = fog.localPlayerTeam;
 
+        // Explored terrain graded like the main view (FogComposite); recomputed only when the bake or the setting changes.
+        if (terrainPixels != null && exploredGrade != GameSettings.FogExplored)
+        {
+            exploredGrade = GameSettings.FogExplored;
+            exploredPixels ??= new Color32[terrainPixels.Length];
+            for (int i = 0; i < terrainPixels.Length; i++) exploredPixels[i] = FogComposite.GradeExplored(terrainPixels[i]);
+        }
+        Color32 exploredFlat = FogComposite.GradeExplored(VisibleColor);
+
         // 1. Shroud: pixel (x, y) is fog tile (x, y).
         for (int y = 0; y < texH; y++)
         {
@@ -154,22 +165,11 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
             for (int x = 0; x < texW; x++)
             {
                 FogState fs = fog != null ? fog.GetTileState(localTeam, x, y) : FogState.Visible;
-                if (terrainPixels != null)
-                {
-                    Color32 t = terrainPixels[row + x];
-                    mapPixels[row + x] = fs switch
-                    {
-                        FogState.Unexplored => ShroudColor,
-                        FogState.Explored   => Shade(t, 0.5f),
-                        _                   => t
-                    };
-                    continue;
-                }
                 mapPixels[row + x] = fs switch
                 {
-                    FogState.Unexplored => ShroudColor,
-                    FogState.Explored   => ExploredColor,
-                    _                   => VisibleColor
+                    FogState.Unexplored => FogComposite.ShroudOnScreen,
+                    FogState.Explored   => terrainPixels != null ? exploredPixels[row + x] : exploredFlat,
+                    _                   => terrainPixels != null ? terrainPixels[row + x] : VisibleColor
                 };
             }
         }
@@ -198,7 +198,12 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         }
         if (fog != null)
         {
-            foreach (var s in fog.LastSeenBuildings(localTeam).Values) PlotMarker(s.position, ColEnemyBld, 3, true);
+            // Seen now: live marker; a ghost (last seen, out of sight) is a hollow, muted diamond: same hue, reads as memory.
+            foreach (var s in fog.LastSeenBuildings(localTeam).Values)
+            {
+                bool live = fog.IsTileVisible(localTeam, s.position);
+                PlotMarker(s.position, live ? ColEnemyBld : ColEnemyGhost, 3, true, live);
+            }
         }
 
         // 4. Enemy units only on a Visible tile.
@@ -215,15 +220,16 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         mapTexture.Apply(false);
     }
 
-    private void PlotMarker(Vector3 worldPos, Color32 color, int size, bool enemy = false)
+    private void PlotMarker(Vector3 worldPos, Color32 color, int size, bool enemy = false, bool live = true)
     {
         Vector2Int p = CoordinateUtility.ClampToBounds(CoordinateUtility.WorldToGrid(worldPos, texW, texH, cellSize), texW, texH);
         size *= markerScale;
         for (int x = Mathf.Max(0, p.x - size); x <= Mathf.Min(texW - 1, p.x + size); x++)
             for (int y = Mathf.Max(0, p.y - size); y <= Mathf.Min(texH - 1, p.y + size); y++)
             {
-                if (enemy && Mathf.Abs(x-p.x)+Mathf.Abs(y-p.y)>size) continue;
-                mapPixels[y * texW + x] = enemy && x == p.x && y == p.y ? new Color32(255,255,255,255) : color;
+                int r = Mathf.Abs(x - p.x) + Mathf.Abs(y - p.y);
+                if (enemy && (r > size || !live && r < size - markerScale)) continue;
+                mapPixels[y * texW + x] = enemy && live && x == p.x && y == p.y ? new Color32(255,255,255,255) : color;
             }
     }
 

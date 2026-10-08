@@ -89,6 +89,10 @@ public static class SettingsPanel
             v => v.ToString("0.0") + "×", false);
         Cycle(list, refresher, "Kenardan kaydırma", () => GameSettings.EdgeScroll ? "Açık" : "Kapalı", _ => GameSettings.EdgeScroll = !GameSettings.EdgeScroll);
         Cycle(list, refresher, "Hareketi azalt", () => GameSettings.ReducedMotion ? "Açık" : "Kapalı", _ => GameSettings.ReducedMotion = !GameSettings.ReducedMotion);
+        Slide(list, refresher, "Keşfedilmiş sis aydınlığı", GameSettings.FogExploredMin, GameSettings.FogExploredMax,
+            () => GameSettings.FogExplored, v => GameSettings.FogExplored = v, v => Mathf.RoundToInt(v * 100f) + "%", false);
+        Cycle(list, refresher, "Atmosfer", () => GameSettings.ReducedAtmosphere ? "Azaltılmış" : "Normal",
+            _ => GameSettings.ReducedAtmosphere = !GameSettings.ReducedAtmosphere);
         Cycle(list, refresher, "Parlamayı azalt", () => GameSettings.ReducedFlashes ? "Açık" : "Kapalı", _ => GameSettings.ReducedFlashes = !GameSettings.ReducedFlashes);
 
         var bindings = CommandBindingsPanel.Build(overlay);
