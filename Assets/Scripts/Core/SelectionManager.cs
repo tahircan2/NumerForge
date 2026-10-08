@@ -558,7 +558,8 @@ public class SelectionManager : MonoBehaviour
     {
         var building = c.GetComponentInParent<Building>();
         string owner = c.GetComponentInParent<Unit>()?.teamId ?? building?.teamId;
-        if (owner == null || owner == team || VisibilityService.IsEnemyVisible(team, c.transform.position)) return false;
+        if (owner == null || owner == team) return false;
+        if (building != null ? VisibilityService.IsBuildingVisible(team, building) : VisibilityService.IsEnemyVisible(team, c.transform.position)) return false;
         return building == null || FogOfWarManager.Instance == null
             || !FogOfWarManager.Instance.LastSeenBuildings(team).ContainsKey(building.buildingId);
     }
@@ -568,8 +569,10 @@ public class SelectionManager : MonoBehaviour
     private bool IsHiddenEnemy(Component c, bool rememberedTargetable = false)
     {
         if (rememberedTargetable) return IsUndrawnEnemy(c, playerTeam);
-        string team = c.GetComponentInParent<Unit>()?.teamId ?? c.GetComponentInParent<Building>()?.teamId;
-        return team != null && team != playerTeam && !VisibilityService.IsEnemyVisible(playerTeam, c.transform.position);
+        var building = c.GetComponentInParent<Building>();
+        string team = c.GetComponentInParent<Unit>()?.teamId ?? building?.teamId;
+        return team != null && team != playerTeam
+            && !(building != null ? VisibilityService.IsBuildingVisible(playerTeam, building) : VisibilityService.IsEnemyVisible(playerTeam, c.transform.position));
     }
 
     private void SelectUnderCursor()

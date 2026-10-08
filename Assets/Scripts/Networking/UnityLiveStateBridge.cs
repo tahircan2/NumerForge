@@ -772,7 +772,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             }
             else
             {
-                if (!VisibilityService.IsEnemyVisible(team, b.transform.position)) continue;
+                if (!VisibilityService.IsBuildingVisible(team, b)) continue;
                 if (b.IsDestroyed) seen.Remove(b.buildingId);
                 else seen[b.buildingId] = dto;
             }

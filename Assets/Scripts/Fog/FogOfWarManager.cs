@@ -524,7 +524,7 @@ public class FogOfWarManager : MonoBehaviour
     public bool ShowsLive(Unit u) => !u.IsGarrisoned && (IsFriendly(u.teamId) || IsTileVisible(localPlayerTeam, u.transform.position));
 
     /// <summary>True while the local player sees <paramref name="b"/> as it is now; otherwise it keeps its last-seen look.</summary>
-    public bool ShowsLive(Building b) => IsFriendly(b.teamId) || IsTileVisible(localPlayerTeam, b.transform.position);
+    public bool ShowsLive(Building b) => IsFriendly(b.teamId) || IsBuildingVisible(localPlayerTeam, b);
 
     private bool IsFriendly(string teamId) =>
         !string.IsNullOrEmpty(teamId) && string.Equals(teamId, localPlayerTeam, StringComparison.OrdinalIgnoreCase);
@@ -594,7 +594,7 @@ public class FogOfWarManager : MonoBehaviour
         foreach (var b in registeredBuildings)
         {
             if (b == null || b.IsDestroyed || string.Equals(b.teamId, team, StringComparison.OrdinalIgnoreCase)) continue;
-            if (!IsTileVisible(team, b.transform.position)) continue;
+            if (!IsBuildingVisible(team, b)) continue;
             if (!seen.TryGetValue(b.buildingId, out var s)) seen[b.buildingId] = s = new LastSeenBuilding();
             s.building = b;
             s.type = b.buildingType;
@@ -604,7 +604,7 @@ public class FogOfWarManager : MonoBehaviour
         foreach (var kv in seen)
         {
             var s = kv.Value;
-            if ((s.building == null || s.building.IsDestroyed) && IsTileVisible(team, s.position)) ForgetScratch.Add(kv.Key);
+            if ((s.building == null || s.building.IsDestroyed) && IsFootprintVisible(team, s.type, s.position)) ForgetScratch.Add(kv.Key);
         }
         foreach (var id in ForgetScratch)
         {
@@ -657,7 +657,7 @@ public class FogOfWarManager : MonoBehaviour
     {
         if (b == null || !CombatSystem.IsAuthority || IsFriendly(b.teamId)) return;
         if (!LastSeenBuildings(localPlayerTeam).TryGetValue(b.buildingId, out var s) || s.ghost != null) return;
-        if (IsTileVisible(localPlayerTeam, s.position)) return;
+        if (IsFootprintVisible(localPlayerTeam, s.type, s.position)) return;
 
         Transform vr = b.transform.Find("VisualRoot");
         if (vr == null) return;
@@ -822,5 +822,26 @@ public class FogOfWarManager : MonoBehaviour
         Node node = GridManager.Instance.NodeFromWorldPoint(worldPos);
         if (node == null) return false;
         return GetTileState(team, node.gridX, node.gridY) == FogState.Visible;
+    }
+
+    public bool IsBuildingVisible(string team, Building b) => IsFootprintVisible(team, b.buildingType, b.transform.position);
+
+    /// <summary>
+    /// A building is seen when any tile of its footprint is Visible. Its own footprint blocks sight (FOG-02b), so from
+    /// outside only the edge tiles facing the viewer are ever Visible, never the centre.
+    /// </summary>
+    public bool IsFootprintVisible(string team, BuildingType type, Vector3 pos)
+    {
+        var gm = GridManager.Instance;
+        if (gm == null) return false;
+        // Inset to the outer tiles' centres so a neighbour tile is never sampled.
+        Vector3 e = Building.FootprintBounds(type, pos).extents;
+        Vector3 inset = new Vector3(Mathf.Max(0f, e.x - gm.nodeRadius), 0f, Mathf.Max(0f, e.z - gm.nodeRadius));
+        Node lo = gm.NodeFromWorldPoint(pos - inset), hi = gm.NodeFromWorldPoint(pos + inset);
+        if (lo == null || hi == null) return false;
+        for (int x = lo.gridX; x <= hi.gridX; x++)
+            for (int y = lo.gridY; y <= hi.gridY; y++)
+                if (GetTileState(team, x, y) == FogState.Visible) return true;
+        return false;
     }
 }

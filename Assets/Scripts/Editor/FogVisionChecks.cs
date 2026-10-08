@@ -29,6 +29,14 @@ public static class FogVisionChecks
             Check(!Sees(), "Fixture spot starts unseen by Player1");
             scout = Unit.Create(UnitType.Scout, "Player1", spot); FogOfWarManager.RegisterUnit(scout);
             Check(Sees(), "Own scout grants vision");
+            // FOG-05: the TC footprint blocks sight, so its centre stays hidden; its facing edge still shows the building.
+            var seenP1 = fog.LastSeenBuildings("Player1");
+            bool knew = seenP1.ContainsKey(enemy.buildingId);
+            typeof(FogOfWarManager).GetMethod("UpdateLastSeen", Any).Invoke(fog, new object[] { "Player1", seenP1 });
+            Check(!fog.IsTileVisible("Player1", enemy.transform.position), "Enemy TC centre tile hidden behind its own footprint");
+            Check(VisibilityService.IsBuildingVisible("Player1", enemy), "Scout 7 m out sees the enemy TC");
+            Check(seenP1.ContainsKey(enemy.buildingId), "Enemy TC recorded as last seen");
+            if (!knew) seenP1.Remove(enemy.buildingId);
             scout.SetGarrisoned("fog02-shelter");
             Check(!Sees(), "Garrisoned unit grants no vision");
             scout.SetGarrisoned(null);

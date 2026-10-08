@@ -252,7 +252,7 @@ public class WorldHealthBar : MonoBehaviour
             bool isFriendly = (targetBuilding.teamId == localTeam);
             if (!isFriendly && FogOfWarManager.Instance != null)
             {
-                bool inFog = !FogOfWarManager.Instance.IsTileVisible(localTeam, targetBuilding.transform.position);
+                bool inFog = !FogOfWarManager.Instance.IsBuildingVisible(localTeam, targetBuilding);
                 if (inFog) { if (canvasObj.activeSelf) canvasObj.SetActive(false); return; }
             }
 

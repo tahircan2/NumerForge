@@ -1048,7 +1048,7 @@ public class Unit : MonoBehaviour
     {
         if (target == null || target.IsDestroyed || target.teamId == teamId) return;
         // Only a building this team sees now or remembers as last seen; never one it has not discovered.
-        if (!VisibilityService.IsEnemyVisible(teamId, target.transform.position)
+        if (!VisibilityService.IsBuildingVisible(teamId, target)
             && (FogOfWarManager.Instance == null || !FogOfWarManager.Instance.LastSeenBuildings(teamId).ContainsKey(target.buildingId))) return;
 
         attackTarget = null;
@@ -1076,7 +1076,8 @@ public class Unit : MonoBehaviour
         // re-acquire it; its destruction is learned only by seeing that spot (a destroyed object still counts here).
         if (!ReferenceEquals(attackTargetBuilding, null))
         {
-            bool seen = VisibilityService.IsEnemyVisible(teamId, attackTargetBuildingPos);
+            bool seen = FogOfWarManager.Instance != null
+                && FogOfWarManager.Instance.IsFootprintVisible(teamId, attackTargetBuilding.buildingType, attackTargetBuildingPos);
             if (attackTargetBuilding == null || attackTargetBuilding.IsDestroyed)
             {
                 attackTargetBuilding = null;
