@@ -354,8 +354,9 @@ public class AoEHUDManager : MonoBehaviour
         if (Camera.main == null || pendingCaster == null) return null;
         Ray ray = Camera.main.ScreenPointToRay(screenPos);
         Unit target = null;
-        if (Physics.Raycast(ray, out RaycastHit hit, 1000f)) target = hit.collider.GetComponentInParent<Unit>();
-        if (target == null && Physics.SphereCast(ray, 0.65f, out RaycastHit sHit, 1000f)) target = sHit.collider.GetComponentInParent<Unit>();
+        string team = pendingCaster.teamId;
+        if (SelectionManager.PickRaycast(ray, out RaycastHit hit, 1000f, viewerTeam: team)) target = hit.collider.GetComponentInParent<Unit>();
+        if (target == null && SelectionManager.PickRaycast(ray, out hit, 1000f, viewerTeam: team, radius: 0.65f)) target = hit.collider.GetComponentInParent<Unit>();
         // A fogged enemy must read as "nothing there", not "not visible".
         if (target != null && target.teamId != pendingCaster.teamId && !pendingCaster.CanSee(target)) target = null;
         return target;
