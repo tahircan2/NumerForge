@@ -54,6 +54,7 @@ public static class GameData
         public string trainedAt;
         public int minAge;
         public string[] counters;
+        public string description;
     }
 
     [Serializable]
@@ -76,6 +77,7 @@ public static class GameData
         public float arrowIntervalSeconds;
         public int arrowsPerGarrisoned;
         public int garrisonCapacity;
+        public string description;
     }
 
     [Serializable]
@@ -101,6 +103,7 @@ public static class GameData
         public float researchTime;
         public int populationCap;
         public TechEffect[] effects;
+        public string description;
 
         public bool IsAge => type == "age";
     }
@@ -119,6 +122,7 @@ public static class GameData
         public float durationSeconds;
         public float revealSeconds;
         public float radius;
+        public string description;
     }
 
     [Serializable]

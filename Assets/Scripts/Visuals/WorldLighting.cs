@@ -2,8 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// W-01: the light of the world. The sun walks a slow arc over the match (long warm shadows early, high neutral light at
-/// noon), soft cloud shadows drift over the whole map (sun cookie, so only direct light is shaded), and the same cloud
-/// map is handed to the volumetric fog so its light shafts open and close with the gaps. Visual only; the clock is the
+/// noon) and soft cloud shadows drift over the whole map (sun cookie, so only direct light is shaded). Visual only; the clock is the
 /// match clock, so host and client light the world alike. <see cref="WeatherVfx"/> owns the sun's weather multiplier and
 /// runs earlier in the frame; this multiplies on top of it in LateUpdate.
 /// </summary>
@@ -24,9 +23,6 @@ public class WorldLighting : MonoBehaviour
     private static readonly Color LowSun = new Color(1f, 0.70f, 0.44f), HighSun = new Color(1f, 0.95f, 0.84f);
     private static readonly Color WarmFog = new Color(0.95f, 0.78f, 0.62f);
 
-    private static readonly int CloudTexId = Shader.PropertyToID("_NfCloudTex");
-    private static readonly int CloudMatId = Shader.PropertyToID("_NfCloudM");
-    private static readonly int CloudParamsId = Shader.PropertyToID("_NfCloud");
 
     private Light sun;
     private Texture2D cookie;
@@ -80,7 +76,6 @@ public class WorldLighting : MonoBehaviour
         }
         cookie.SetPixels32(pixels);
         cookie.Apply(false);
-        Shader.SetGlobalTexture(CloudTexId, cookie);
     }
 
     private void LateUpdate()
@@ -104,9 +99,6 @@ public class WorldLighting : MonoBehaviour
         drift += new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (DriftSpeed * Time.deltaTime);
         // Moving the light along the ground slides the cookie pattern by the same ground distance.
         sun.transform.position = anchor + new Vector3(drift.x, 0f, drift.y);
-
-        Shader.SetGlobalMatrix(CloudMatId, sun.transform.worldToLocalMatrix);
-        Shader.SetGlobalVector(CloudParamsId, new Vector4(1f / CookieSize, 0f, 0f, 0f));
     }
 
     private void OnDisable()

@@ -80,7 +80,7 @@ public class AoEHUDManager : MonoBehaviour
                 }
                 bool ok = b.CanTrain(type, out string reason) && b.TrainUnit(type);
                 ShowStatusMessage(ok ? UiText.Format("feedback.train",GetUnitTitle(type),d.trainTime/GameData.DevProductionSpeed) : UiText.Format("feedback.train.block",GetUnitTitle(type),UiText.Reason(reason)));
-            }, () => b.CanTrain(type, out string why) ? null : why, "Unit_" + type);
+            }, () => b.CanTrain(type, out string why) ? null : why, "Unit_" + type, info: UiText.Describe(type.ToString(), d.description));
         }
 
         if (b.buildingType == BuildingType.Academy)
@@ -94,7 +94,7 @@ public class AoEHUDManager : MonoBehaviour
                 string lockTag = (!t.IsAge && eco.currentAge < t.age) ? $" [{UiText.Format("age.number",t.age)}]" : "";
                 string title = t.IsAge ? UiText.Format("age.number",t.age) : UiText.Translate(t.name);
                 CreateGridButton($"{title}{lockTag}\n({GameData.FormatCost(t.cost)})", t.IsAge ? "🏛️" : "🔬", () => ResearchFromHud(t),
-                    () => PlayerEconomy.Instance.CanResearch(t.key, LocalTeam, out string why) ? null : why);
+                    () => PlayerEconomy.Instance.CanResearch(t.key, LocalTeam, out string why) ? null : why, info: UiText.Describe(t.key, t.description));
             }
         }
 
@@ -230,7 +230,7 @@ public class AoEHUDManager : MonoBehaviour
             var def = op;
             Key key = index < OperationKeys.Length ? OperationKeys[index++] : Key.None;
             var btn = CreateGridButton(def.name, "✨", () => BeginOperation(def),
-                () => OperationService.CasterBlock(commandCaster, def), "Op_" + def.name, key);
+                () => OperationService.CasterBlock(commandCaster, def), "Op_" + def.name, key, UiText.Describe(def.name, def.description));
             opButtons.Add((btn, btn.transform.Find("Label").GetComponent<TMP_Text>(), def));
         }
 
@@ -391,9 +391,11 @@ public class AoEHUDManager : MonoBehaviour
         string text = pendingOp != null ? OperationService.Preview(pendingCaster, pendingOp, target, ParamFor(pendingOp, opParam)) : "";
         if (proof != null && proof.Active)
         {
-            int zone = ObeliskProofManager.ValueSum(LocalTeam);
-            text += (text.Length > 0 ? "\n\n" : "") + UiText.Format("lens.proof", proof.Target, zone,
-                (proof.Target - zone).ToString("+0;-0;0"), selected, Mathf.CeilToInt(proof.Remaining), GameData.Constants.obeliskProof.holdSeconds);
+            int zone = ObeliskProofManager.ValueSum(LocalTeam), gap = proof.Target - zone;
+            var pc = GameData.Constants.obeliskProof;
+            string hint = gap > 0 ? UiText.Format("lens.proof.add", gap) : gap < 0 ? UiText.Format("lens.proof.remove", -gap) : UiText.Format("lens.proof.hold");
+            text += (text.Length > 0 ? "\n\n" : "") + UiText.Format("lens.proof", proof.Target, zone, gap.ToString("+0;-0;0"), selected,
+                Mathf.CeilToInt(proof.Remaining), pc.holdSeconds, pc.zoneRadius, pc.proofsToWin, hint);
         }
         tacticalText.text = text;
         ((RectTransform)tacticalPanel.transform).sizeDelta = new Vector2(440, Mathf.Clamp(tacticalText.preferredHeight + 28, 100, 300));
@@ -1107,7 +1109,7 @@ public class AoEHUDManager : MonoBehaviour
                 {
                     if (BuildingPlacementManager.Instance != null) BuildingPlacementManager.Instance.StartPlacement(type, worker);
                 }, () => BuildingPlacementManager.CanStartBuilding(type, worker.teamId, out string why) ? null : why, "Bld_" + type,
-                    buildIndex < BuildKeys.Length ? BuildKeys[buildIndex++] : Key.None);
+                    buildIndex < BuildKeys.Length ? BuildKeys[buildIndex++] : Key.None, UiText.Describe(type.ToString(), d.description));
             }
         }
         else
@@ -1394,7 +1396,7 @@ public class AoEHUDManager : MonoBehaviour
 
     /// <param name="blocked">Returns why the action cannot run now (null = allowed); disables the button and is shown on hover.</param>
     private Button CreateGridButton(string label, string icon, UnityEngine.Events.UnityAction onClick, System.Func<string> blocked = null,
-        string iconSprite = null, Key key = Key.None)
+        string iconSprite = null, Key key = Key.None, string info = null)
     {
         Button btn = UiTheme.Button(commandGridContainer.gameObject, $"CmdBtn_{icon}", Vector2.zero, Vector2.zero, label,
             UiTheme.ButtonWood, () =>
@@ -1428,6 +1430,7 @@ public class AoEHUDManager : MonoBehaviour
                 tip += "\n" + UiText.Format("op.tooltip",UiText.Translate(def.target),def.range,def.age);
                 tip += def.paramMax == 0 ? " • " + UiText.Translate("no N") : $" • N {def.paramMin}–{def.paramMax}";
             }
+            if (!string.IsNullOrEmpty(info)) tip += $"\n<size=88%><color=#D8CFB8>{info}</color></size>";
             HudOverlay.ShowTip(why != null ? $"{tip}\n<color=#E08070>{UiText.Reason(why)}</color>" : tip);
         });
         var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };

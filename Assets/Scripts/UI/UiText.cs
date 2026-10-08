@@ -42,6 +42,11 @@ public static class UiText
         if(string.IsNullOrEmpty(source)) return source;
         Load(); return aliases.TryGetValue(source,out var entry)?Local(entry):source;
     }
+    /// <summary>What an entity does: the SSOT description, in Turkish from the catalog's desc.&lt;name&gt; entry.</summary>
+    public static string Describe(string name,string ssot)
+    {
+        Load(); return GameSettings.Language==0&&keys.TryGetValue("desc."+name,out var entry)?entry.tr:ssot;
+    }
     public static string Format(string key,params object[] values)
     {
         Load(); return string.Format(CultureInfo.InvariantCulture,Local(keys[key]),values);

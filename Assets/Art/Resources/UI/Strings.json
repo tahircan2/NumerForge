@@ -917,14 +917,14 @@
     },
     {
       "key": "proof.scores",
-      "en": "Proofs {0}–{1} (first to {2})",
-      "tr": "Kanıt {0}–{1} (hedef {2})",
+      "en": "Proofs {0}–{1} (first to {2} wins)",
+      "tr": "Kanıt {0}–{1} ({2} kanıt kazanır)",
       "keyed": true
     },
     {
       "key": "proof.active",
-      "en": "Obelisk {0} · yours {1} · {2}s · {3}",
-      "tr": "Dikilitaş {0} · sen {1} · {2}sn · {3}",
+      "en": "Proof target {0} · your ring total {1} · {2}s · {3}",
+      "tr": "Kanıt hedefi {0} · çemberdeki toplamın {1} · {2}sn · {3}",
       "keyed": true
     },
     {
@@ -1468,8 +1468,8 @@
     },
     {
       "key": "proof.start",
-      "en": "The Obelisk asks for {0}: hold total Value {0} for {1:0}s!",
-      "tr": "Dikilitaş {0} ister: toplam Değeri {1:0}sn boyunca {0} tut!",
+      "en": "PROOF TASK: bring military units into the Obelisk ring so their Values add up to exactly {0}, then hold it for {1:0}s. Workers do not count.",
+      "tr": "KANIT GÖREVİ: Dikilitaş çemberine askeri birim götür; Değerlerinin toplamı tam {0} olsun ve {1:0} sn tut. İşçiler sayılmaz.",
       "keyed": true
     },
     {
@@ -1480,8 +1480,8 @@
     },
     {
       "key": "proof.client.start",
-      "en": "The Obelisk asks for {0}!",
-      "tr": "Dikilitaş {0} ister!",
+      "en": "PROOF TASK: make your military Value total in the Obelisk ring exactly {0} and hold it!",
+      "tr": "KANIT GÖREVİ: Dikilitaş çemberindeki askeri Değer toplamını tam {0} yap ve tut!",
       "keyed": true
     },
     {
@@ -2870,8 +2870,8 @@
     },
     {
       "key": "lens.proof",
-      "en": "PROOF {0} • zone {1} • difference {2}\nSelected Value {3} • {4} s left\nHold {5} s; enemy match interrupts.",
-      "tr": "KANIT {0} • bölge {1} • fark {2}\nSeçili değer {3} • kalan {4} sn\n{5} sn tut; rakip eşleşmesi kesintiye uğratır.",
+      "en": "PROOF TASK • target {0} • {4} s left\nGoal: your military units within {6} m of the Obelisk must total exactly {0} Value and hold it {5} s (workers do not count; first to {7} Proofs wins).\nIn the ring now: {1} • selected units: {3}\n{8}",
+      "tr": "KANIT GÖREVİ • hedef {0} • kalan {4} sn\nAmaç: Dikilitaş'ın {6} m çevresindeki askeri birimlerinin Değer toplamı tam {0} olmalı ve {5} sn öyle kalmalı (işçiler sayılmaz; {7} Kanıt alan kazanır).\nŞu an çemberde: {1} • seçili birimler: {3}\n{8}",
       "keyed": true
     },
     {"key": "alert.UNDER_ATTACK", "en": "Your {0} is under attack", "tr": "{0} birimin saldırı altında", "keyed": true},
@@ -2894,6 +2894,216 @@
     {"key": "lobby.ready.badge", "en": "✔ READY", "tr": "✔ HAZIR"},
     {"key": "lobby.map.small.info", "en": "📐 112×112 (12,544 tiles) | 🏰 Base distance: ~77m | ⚔️ Early contact & fast raids", "tr": "📐 112×112 (12.544 Kare) | 🏰 Üs Mesafesi: ~77m | ⚔️ Erken Temas & Hızlı Akıncı Modu"},
     {"key": "lobby.map.medium.info", "en": "📐 176×176 (30,976 tiles) | 🏰 Base distance: ~120m | ⚖️ Macro expansion, multiple bridges & river control", "tr": "📐 176×176 (30.976 Kare) | 🏰 Üs Mesafesi: ~120m | ⚖️ Makro Genişleme, Çoklu Köprü & Nehir Kontrolü"},
-    {"key": "lobby.map.large.info", "en": "📐 256×256 (65,536 tiles) | 🏰 Base distance: ~180m | 🛡️ Massive sieges, wide economy & deep strategy", "tr": "📐 256×256 (65.536 Kare) | 🏰 Üs Mesafesi: ~180m | 🛡️ Devasa Kuşatma, Geniş Ekonomi & Derin Strateji"}
+    {"key": "lobby.map.large.info", "en": "📐 256×256 (65,536 tiles) | 🏰 Base distance: ~180m | 🛡️ Massive sieges, wide economy & deep strategy", "tr": "📐 256×256 (65.536 Kare) | 🏰 Üs Mesafesi: ~180m | 🛡️ Devasa Kuşatma, Geniş Ekonomi & Derin Strateji"},
+    {
+      "key": "desc.Worker",
+      "en": "Gathers Food, Wood, and Gold. Constructs buildings. Very weak in combat. Its carried load goes to the enemy that kills it.",
+      "tr": "Yiyecek, odun ve altın toplar; bina inşa eder. Savaşta çok zayıftır. Öldürülürse taşıdığı yük onu öldüren düşmana geçer.",
+      "keyed": true
+    },
+    {
+      "key": "desc.Spearman",
+      "en": "Low-cost anti-cavalry infantry. Forms the backbone of early armies. Strong against Cavalry, weak against Archers.",
+      "tr": "Ucuz, süvari karşıtı piyade; erken ordunun bel kemiği. Süvariye karşı güçlü, okçuya karşı zayıf.",
+      "keyed": true
+    },
+    {
+      "key": "desc.Archer",
+      "en": "Ranged unit with long attack range. Strong against infantry with low armor. Highly vulnerable to fast Cavalry harassment. Storm weather reduces ranged range by 30%.",
+      "tr": "Uzun menzilli birim. Zırhı düşük piyadeye karşı güçlü; hızlı süvari tacizine karşı çok savunmasız. Fırtına menzilli saldırı menzilini %30 düşürür.",
+      "keyed": true
+    },
+    {
+      "key": "desc.Cavalry",
+      "en": "Fast flanking unit. Excels at raiding enemy workers and harassing Archers. Countered hard by Spearmen. Requires Age II Stable. Costs 2 population.",
+      "tr": "Hızlı kanat birimi. Düşman işçilerine baskın ve okçu tacizinde çok iyidir; mızrakçılar onu sert karşılar. Çağ II Ahır gerekir. 2 nüfus tutar.",
+      "keyed": true
+    },
+    {
+      "key": "desc.Scout",
+      "en": "Mounted scout whose job is lifting the fog: the widest vision (10 tiles) and the highest speed, but almost no damage. Trained at the Town Center from Age I. Costs 1 population.",
+      "tr": "Sisi açmak için atlı keşifçi: en geniş görüş (10 kare) ve en yüksek hız, ama neredeyse hiç hasar vermez. Çağ I'den Ana Kale'de eğitilir. 1 nüfus tutar.",
+      "keyed": true
+    },
+    {
+      "key": "desc.Siege",
+      "en": "Heavy siege weapon. Devastating against buildings (key for destroying enemy Town Center). Deals reduced damage to mobile units. Very slow. Costs 3 population, requires Age II Siege Workshop. High Wood cost.",
+      "tr": "Ağır kuşatma silahı. Binalara karşı yıkıcıdır (düşman Ana Kalesi'ni yıkmanın anahtarı); hareketli birimlere az hasar verir. Çok yavaş. 3 nüfus, Çağ II Kuşatma Atölyesi gerekir. Odun maliyeti yüksek.",
+      "keyed": true
+    },
+    {
+      "key": "desc.NumericAdept",
+      "en": "Mathematical Operations specialist. Uses Number Essence to cast ADD, SUBTRACT, MULTIPLY, DIVIDE, POWER, DERIVATIVE, MEASURE. Fragile in combat. MEASURE reveals hidden enemy Value. Operation targets must be currently visible.",
+      "tr": "Matematiksel işlem uzmanı. Sayı Özü harcayarak TOPLA, ÇIKAR, ÇARP, BÖL, KARE, TÜREV ve ÖLÇ yapar. Savaşta kırılgandır. ÖLÇ düşmanın gizli Değerini gösterir. Hedef şu an görünür olmalı.",
+      "keyed": true
+    },
+    {
+      "key": "desc.TownCenter",
+      "en": "Main base building. Present at game start (no build cost, cannot be constructed). Resource drop-off point for Workers. Destroyed = defeat. Win condition: destroy enemy Town Center. Defends itself: fires 1 arrow (8 damage minus armor, range 8) every 2 s at the nearest enemy unit, +1 arrow per garrisoned unit. Shelters up to 5 own non-Siege units; garrisoned units are hidden and cannot be targeted until unloaded or the Town Center falls.",
+      "tr": "Ana üs binası. Oyun başında vardır (inşa edilemez). İşçiler kaynakları buraya bırakır. Yıkılırsa yenilirsin; düşmanın Ana Kalesi'ni yıkarak kazanırsın. Kendini savunur: 2 sn'de bir en yakın düşmana ok atar (8 hasar − zırh, menzil 8), içeri alınan her birim +1 ok. En fazla 5 kendi (kuşatma dışı) birimini barındırır; içeridekiler gizlidir ve hedef alınamaz.",
+      "keyed": true
+    },
+    {
+      "key": "desc.Barracks",
+      "en": "Trains Spearman units. Available from Age I. Requires Town Center.",
+      "tr": "Mızrakçı eğitir. Çağ I'den itibaren kurulabilir. Ana Kale gerekir.",
+      "keyed": true
+    },
+    {
+      "key": "desc.ArcheryRange",
+      "en": "Trains Archer units. Available from Age I. Requires Town Center.",
+      "tr": "Okçu eğitir. Çağ I'den itibaren kurulabilir. Ana Kale gerekir.",
+      "keyed": true
+    },
+    {
+      "key": "desc.Observatory",
+      "en": "Passively generates Number Essence. Unlocks weather forecast (20s ahead). Trains NumericAdept. Larger vision radius than other buildings. Available from Age I.",
+      "tr": "Kendiliğinden Sayı Özü üretir. Hava tahminini (20 sn ileri) açar. Sayı Ustası eğitir. Diğer binalardan geniş görüşü vardır. Çağ I'den itibaren.",
+      "keyed": true
+    },
+    {
+      "key": "desc.Academy",
+      "en": "Required for Age II and Age III progression. Researches all technologies. Available from Age I.",
+      "tr": "Çağ II ve Çağ III için gereklidir. Bütün teknolojiler burada araştırılır. Çağ I'den itibaren.",
+      "keyed": true
+    },
+    {
+      "key": "desc.Stable",
+      "en": "Trains Cavalry units. Requires Age II AND Academy. Cannot be built in Age I.",
+      "tr": "Süvari eğitir. Çağ II ve Akademi gerekir; Çağ I'de kurulamaz.",
+      "keyed": true
+    },
+    {
+      "key": "desc.SiegeWorkshop",
+      "en": "Trains Siege units. Requires Age II AND Academy. High Wood and Gold cost. Cannot be built in Age I.",
+      "tr": "Kuşatma birimi eğitir. Çağ II ve Akademi gerekir. Odun ve altın maliyeti yüksek; Çağ I'de kurulamaz.",
+      "keyed": true
+    },
+    {
+      "key": "desc.House",
+      "en": "Raises the population cap by 5 while standing (total cap never exceeds populationCeiling in game_constants.json). Available from Age I. Requires Town Center.",
+      "tr": "Ayakta kaldıkça nüfus sınırını 5 artırır (toplam sınır üst tavanı aşmaz). Çağ I'den itibaren. Ana Kale gerekir.",
+      "keyed": true
+    },
+    {
+      "key": "desc.GatheringCamp",
+      "en": "Extra drop-off point: workers deliver food, wood and gold here instead of walking back to the Town Center. Available from Age I. Requires Town Center.",
+      "tr": "Ek bırakma noktası: işçiler yiyecek, odun ve altını Ana Kale'ye yürümek yerine buraya bırakır. Çağ I'den itibaren. Ana Kale gerekir.",
+      "keyed": true
+    },
+    {
+      "key": "desc.ADD",
+      "en": "Value += N (max 10) for 60 seconds, then the gain is removed. Target: friendly military unit. N in {{1, 2, 3}}.",
+      "tr": "Değer += N (en çok 10), 60 sn sürer, sonra kazanç geri alınır. Hedef: dost askeri birim. N: 1, 2 veya 3.",
+      "keyed": true
+    },
+    {
+      "key": "desc.SUBTRACT",
+      "en": "Value -= N (min 0). Target: currently visible enemy unit. N in {{1, 2, 3}}.",
+      "tr": "Değer −= N (en az 0). Hedef: şu an görünen düşman birimi. N: 1, 2 veya 3.",
+      "keyed": true
+    },
+    {
+      "key": "desc.MEASURE",
+      "en": "Reveals the enemy unit's hidden Value for 30 seconds. Target: currently visible enemy unit. No parameter.",
+      "tr": "Düşman biriminin gizli Değerini 30 sn gösterir. Hedef: şu an görünen düşman birimi. Parametre yok.",
+      "keyed": true
+    },
+    {
+      "key": "desc.MULTIPLY",
+      "en": "Value = min(10, Value x N) for 20 seconds, then the previous Value returns. Target: friendly military unit. N in {{2, 3}}.",
+      "tr": "Değer = min(10, Değer × N), 20 sn sürer, sonra önceki Değer döner. Hedef: dost askeri birim. N: 2 veya 3.",
+      "keyed": true
+    },
+    {
+      "key": "desc.DIVIDE",
+      "en": "Value = floor(Value / N). Target: currently visible enemy unit. N in {{2, 3}}.",
+      "tr": "Değer = taban(Değer / N). Hedef: şu an görünen düşman birimi. N: 2 veya 3.",
+      "keyed": true
+    },
+    {
+      "key": "desc.POWER",
+      "en": "Value = min(10, Value^2) for 20 seconds, then the previous Value returns. Area effect: applies to every friendly military unit within 3 m of the target. N = 2 (fixed).",
+      "tr": "Değer = min(10, Değer²), 20 sn sürer, sonra önceki Değer döner. Alan etkisi: hedefin 3 m çevresindeki bütün dost askeri birimler. N = 2 (sabit).",
+      "keyed": true
+    },
+    {
+      "key": "desc.DERIVATIVE",
+      "en": "Value = 0 (derivative-inspired reset). Area effect: applies to every visible enemy military unit within 3 m of the target. No parameter.",
+      "tr": "Değer = 0 (türevden esinlenen sıfırlama). Alan etkisi: hedefin 3 m çevresindeki bütün görünen düşman askeri birimler. Parametre yok.",
+      "keyed": true
+    },
+    {
+      "key": "desc.AgeI",
+      "en": "Starting age. Basic gathering and military. Population cap: 20.",
+      "tr": "Başlangıç çağı. Temel toplama ve askeri birimler. Nüfus sınırı: 20.",
+      "keyed": true
+    },
+    {
+      "key": "desc.AgeII",
+      "en": "Mid-game age, researched at the Academy. Unlocks Cavalry and Siege. Enables Stable and Siege Workshop construction. Population cap increases to 30.",
+      "tr": "Oyun ortası çağı, Akademi'de araştırılır. Süvari ve Kuşatma'yı, Ahır ve Kuşatma Atölyesi inşasını açar. Nüfus sınırı 30'a çıkar.",
+      "keyed": true
+    },
+    {
+      "key": "desc.AgeIII",
+      "en": "Late-game age, researched at the Academy after Age II. Unlocks POWER and DERIVATIVE operations (most powerful) and Scale Armor. Population cap increases to 40. DERIVATIVE resets enemy Value to 0 (derivative-inspired reset).",
+      "tr": "Son çağ, Çağ II'den sonra Akademi'de araştırılır. KARE ve TÜREV işlemlerini (en güçlüler) ve Pullu Zırh'ı açar. Nüfus sınırı 40'a çıkar. TÜREV düşman Değerini 0'a indirir.",
+      "keyed": true
+    },
+    {
+      "key": "desc.Wheelbarrow",
+      "en": "Economy upgrade. Workers carry more per trip and move faster. Available from Age I at Academy.",
+      "tr": "Ekonomi geliştirmesi. İşçiler sefer başına daha çok taşır ve daha hızlı yürür. Çağ I'den Akademi'de.",
+      "keyed": true
+    },
+    {
+      "key": "desc.IronSpears",
+      "en": "Upgrades Spearman attack. Available from Age I at Academy, requires a Barracks.",
+      "tr": "Mızrakçı saldırısını artırır. Çağ I'den Akademi'de, Kışla gerekir.",
+      "keyed": true
+    },
+    {
+      "key": "desc.CompositeBow",
+      "en": "Increases Archer range. Available from Age I at Academy, requires an Archery Range.",
+      "tr": "Okçu menzilini artırır. Çağ I'den Akademi'de, Okçuluk Alanı gerekir.",
+      "keyed": true
+    },
+    {
+      "key": "desc.EssenceFocus",
+      "en": "Accelerates Number Essence production from Observatories. Useful for heavy operation users. Requires Age II and an Observatory.",
+      "tr": "Gözlemevlerinin Sayı Özü üretimini hızlandırır. Çok işlem kullananlar için. Çağ II ve Gözlemevi gerekir.",
+      "keyed": true
+    },
+    {
+      "key": "desc.Forging",
+      "en": "Improves weapons of every military unit (all units except Workers). Requires Age II.",
+      "tr": "İşçiler dışındaki bütün askeri birimlerin silahını güçlendirir. Çağ II gerekir.",
+      "keyed": true
+    },
+    {
+      "key": "desc.ScaleArmor",
+      "en": "Advanced Age III armor for every military unit (all units except Workers).",
+      "tr": "İşçiler dışındaki bütün askeri birimler için Çağ III zırhı.",
+      "keyed": true
+    },
+    {
+      "key": "lens.proof.add",
+      "en": "→ {0} more Value needed: bring a unit in, or raise a Value with ADD / MULTIPLY.",
+      "tr": "→ {0} Değer eksik: çembere birim getir ya da TOPLA / ÇARP ile Değer artır.",
+      "keyed": true
+    },
+    {
+      "key": "lens.proof.remove",
+      "en": "→ {0} Value too much: walk a unit out of the ring.",
+      "tr": "→ {0} Değer fazla: bir birimi çemberden çıkar.",
+      "keyed": true
+    },
+    {
+      "key": "lens.proof.hold",
+      "en": "✓ Total matches: hold still. If the rival matches too, nobody scores.",
+      "tr": "✓ Toplam tuttu: yerinde bekle. Rakip de aynı anda tutarsa kimse puan almaz.",
+      "keyed": true
+    }
   ]
 }

@@ -125,7 +125,7 @@ public class SelectionManager : MonoBehaviour
 
         attackMoveArmed = false;
         Ray ray = Camera.main.ScreenPointToRay(Mouse.current.position.ReadValue());
-        if (Physics.Raycast(ray, out RaycastHit hit, 1000f)) IssueFormationMove(hit.point, true);
+        if (PickRaycast(ray, out RaycastHit hit, 1000f)) IssueFormationMove(hit.point, true);
         else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float enter)) IssueFormationMove(ray.GetPoint(enter), true);
         return true;
     }
@@ -400,10 +400,75 @@ public class SelectionManager : MonoBehaviour
     }
 
     // Fog hides renderers but keeps colliders, so every raycast must reject enemies the local team cannot see.
-    private bool IsHiddenEnemy(Component c)
+    private static readonly RaycastHit[] PickHits = new RaycastHit[16];
+    private static readonly Dictionary<Mesh, (Vector3[] v, int[] t)> PickMeshes = new Dictionary<Mesh, (Vector3[], int[])>();
+
+    /// <summary>
+    /// Physics.Raycast for player clicks. A building's body is a footprint box as tall as its model, so the box's empty
+    /// corners (beside towers, above roofs) would swallow a click aimed at the ground behind it; a box hit only counts
+    /// when the ray also crosses a triangle of the drawn model.
+    /// </summary>
+    public static bool PickRaycast(Ray ray, out RaycastHit hit, float maxDistance, int mask = Physics.DefaultRaycastLayers)
     {
-        string team = c.GetComponentInParent<Unit>()?.teamId ?? c.GetComponentInParent<Building>()?.teamId;
-        return team != null && team != playerTeam && !VisibilityService.IsEnemyVisible(playerTeam, c.transform.position);
+        int n = Physics.RaycastNonAlloc(ray, PickHits, maxDistance, mask, QueryTriggerInteraction.Ignore);
+        System.Array.Sort(PickHits, 0, n, Comparer<RaycastHit>.Create((a, b) => a.distance.CompareTo(b.distance)));
+        for (int i = 0; i < n; i++)
+        {
+            if (PickHits[i].collider.TryGetComponent(out Building b) && !RayHitsModel(b, ray)) continue;
+            hit = PickHits[i];
+            return true;
+        }
+        hit = default;
+        return false;
+    }
+
+    private static bool RayHitsModel(Building b, Ray ray)
+    {
+        var visual = b.transform.Find("VisualRoot");
+        if (visual == null) return true;
+        bool tested = false;
+        foreach (var mf in visual.GetComponentsInChildren<MeshFilter>())
+        {
+            Mesh mesh = mf.sharedMesh;
+            if (mesh == null || mf.name.StartsWith("Decal_")) continue;
+            if (!PickMeshes.TryGetValue(mesh, out var data))
+            {
+                if (!mesh.isReadable) return true; // no triangle access: keep the box
+                PickMeshes[mesh] = data = (mesh.vertices, mesh.triangles);
+            }
+            tested = true;
+            var m = mf.transform.worldToLocalMatrix;
+            Vector3 o = m.MultiplyPoint3x4(ray.origin), d = m.MultiplyVector(ray.direction);
+            for (int t = 0; t + 2 < data.t.Length; t += 3)
+                if (RayTriangle(o, d, data.v[data.t[t]], data.v[data.t[t + 1]], data.v[data.t[t + 2]])) return true;
+        }
+        return !tested;
+    }
+
+    // Möller–Trumbore, both faces.
+    private static bool RayTriangle(Vector3 o, Vector3 d, Vector3 a, Vector3 b, Vector3 c)
+    {
+        Vector3 e1 = b - a, e2 = c - a, p = Vector3.Cross(d, e2);
+        float det = Vector3.Dot(e1, p);
+        if (Mathf.Abs(det) < 1e-8f) return false;
+        float inv = 1f / det;
+        Vector3 s = o - a;
+        float u = Vector3.Dot(s, p) * inv;
+        if (u < 0f || u > 1f) return false;
+        Vector3 q = Vector3.Cross(s, e1);
+        float v = Vector3.Dot(d, q) * inv;
+        return v >= 0f && u + v <= 1f && Vector3.Dot(e2, q) * inv > 0f;
+    }
+
+    /// <param name="rememberedTargetable">Right-click orders may target an enemy building the player has already seen
+    /// (last-seen memory under explored fog); selection may not, or the info panel would show its live state.</param>
+    private bool IsHiddenEnemy(Component c, bool rememberedTargetable = false)
+    {
+        var building = c.GetComponentInParent<Building>();
+        string team = c.GetComponentInParent<Unit>()?.teamId ?? building?.teamId;
+        if (team == null || team == playerTeam || VisibilityService.IsEnemyVisible(playerTeam, c.transform.position)) return false;
+        return !rememberedTargetable || building == null || FogOfWarManager.Instance == null
+            || !FogOfWarManager.Instance.LastSeenBuildings(playerTeam).ContainsKey(building.buildingId);
     }
 
     private void SelectUnderCursor()
@@ -413,7 +478,7 @@ public class SelectionManager : MonoBehaviour
 
         Vector2 mousePos = Mouse.current.position.ReadValue();
         Ray ray = Camera.main.ScreenPointToRay(mousePos);
-        if (Physics.Raycast(ray, out RaycastHit hit, Camera.main.farClipPlane, clickableLayers) && !IsHiddenEnemy(hit.collider))
+        if (PickRaycast(ray, out RaycastHit hit, Camera.main.farClipPlane, clickableLayers) && !IsHiddenEnemy(hit.collider))
         {
             // 1. Check Unit
             Unit unit = hit.collider.GetComponentInParent<Unit>();
@@ -486,7 +551,7 @@ public class SelectionManager : MonoBehaviour
             }
 
             Building sBld = sphereHit.collider.GetComponentInParent<Building>();
-            if (sBld != null)
+            if (sBld != null && RayHitsModel(sBld, ray))
             {
                 SelectedBuilding = sBld;
                 if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
@@ -558,7 +623,7 @@ public class SelectionManager : MonoBehaviour
 
             Ray ray = Camera.main.ScreenPointToRay(mousePos);
             Vector3 point;
-            if (Physics.Raycast(ray, out RaycastHit rallyHit, 1000f)) point = rallyHit.point;
+            if (PickRaycast(ray, out RaycastHit rallyHit, 1000f)) point = rallyHit.point;
             else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float rallyEnter)) point = ray.GetPoint(rallyEnter);
             else return;
 
@@ -576,13 +641,13 @@ public class SelectionManager : MonoBehaviour
             if (Vector2.Distance(rightClickStartPos, mousePos) > 16f) return;
 
             Ray ray = Camera.main.ScreenPointToRay(mousePos);
-            bool hasHit = Physics.Raycast(ray, out RaycastHit hit, 1000f);
+            bool hasHit = PickRaycast(ray, out RaycastHit hit, 1000f);
 
             Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
             bool hitPlane = groundPlane.Raycast(ray, out float enter);
             Vector3 groundHitPos = hitPlane ? ray.GetPoint(enter) : (hasHit ? hit.point : Vector3.zero);
 
-            if (hasHit && !IsHiddenEnemy(hit.collider))
+            if (hasHit && !IsHiddenEnemy(hit.collider, rememberedTargetable: true))
             {
                 // Check if clicked enemy unit
                 Unit enemyUnit = hit.collider.GetComponentInParent<Unit>();

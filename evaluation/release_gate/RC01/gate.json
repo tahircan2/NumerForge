@@ -1,9 +1,9 @@
 {
-    "commit": "3fd95b2ee48d9fae1ff5745a7a84ea4bbf796fd3",
+    "commit": "ae1d2aa64e7e71fd220fd2e088b1bfd8c595c5b5",
     "unityVersion": "6000.6.0f1",
     "gameDataFingerprint": "SSOT_SHA256_v1:4f2c166255929b7b7dbe3264eb57de438587248956261e2ebb3e762f4ec7c685",
-    "aiPackageManifestSha256": "af8abee098ce8e165955819c888242c9eac94df30864025c4860a3f0dc0da9ea",
-    "utc": "2026-10-07T20:25:12.8246368Z",
+    "aiPackageManifestSha256": "a6ed2eddd22b3d7e2788c33030e2f5e357ccdff96616058984f15225d7217e0f",
+    "utc": "2026-10-08T09:41:24.1811896Z",
     "workingTreeDirty": true,
     "compileClean": true,
     "passed": true,
@@ -12,19 +12,19 @@
         {
             "name": "GameDataCompatibility",
             "passed": true,
-            "ms": 71,
+            "ms": 65,
             "error": ""
         },
         {
             "name": "PlanApproval",
             "passed": true,
-            "ms": 5,
+            "ms": 6,
             "error": ""
         },
         {
             "name": "AtomicPlan",
             "passed": true,
-            "ms": 20,
+            "ms": 23,
             "error": ""
         },
         {
@@ -36,37 +36,37 @@
         {
             "name": "SoloEntry",
             "passed": true,
-            "ms": 5,
+            "ms": 9,
             "error": ""
         },
         {
             "name": "Language",
             "passed": true,
-            "ms": 161,
+            "ms": 257,
             "error": ""
         },
         {
             "name": "AiPackage",
             "passed": true,
-            "ms": 652,
+            "ms": 638,
             "error": ""
         },
         {
             "name": "Pathfinding",
             "passed": true,
-            "ms": 23,
+            "ms": 46,
             "error": ""
         },
         {
             "name": "MapCore",
             "passed": true,
-            "ms": 7,
+            "ms": 16,
             "error": ""
         },
         {
             "name": "MapAiSecurity",
             "passed": true,
-            "ms": 3080,
+            "ms": 321,
             "error": ""
         }
     ]

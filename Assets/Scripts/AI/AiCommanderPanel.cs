@@ -907,6 +907,21 @@ public class AiCommanderPanel : MonoBehaviour
     }
 
     // GameActionValidator checks target_tile as a grid tile, so execution must use that same tile's world centre.
+    /// <summary>An enemy building `team` sees or remembers (last seen) whose footprint, plus a 3 m margin, holds `pos`.</summary>
+    private static Building KnownEnemyBuildingAt(string team, Vector3 pos)
+    {
+        var seen = FogOfWarManager.Instance != null ? FogOfWarManager.Instance.LastSeenBuildings(team) : null;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b == null || b.IsDestroyed || string.IsNullOrEmpty(b.teamId) || b.teamId == team) continue;
+            if (!VisibilityService.IsEnemyVisible(team, b.transform.position) && (seen == null || !seen.ContainsKey(b.buildingId))) continue;
+            var area = Building.FootprintBounds(b.buildingType, b.transform.position);
+            area.Expand(new Vector3(6f, 0f, 6f));
+            if (area.Contains(new Vector3(pos.x, area.center.y, pos.z))) return b;
+        }
+        return null;
+    }
+
     private static Vector3 TileToWorld(Vector2Int tile)
     {
         var gm = GridManager.Instance;
@@ -978,11 +993,16 @@ public class AiCommanderPanel : MonoBehaviour
                     moveDir = moveDir.sqrMagnitude > 0.001f ? moveDir.normalized : Vector3.forward;
 
                     int region = SelectionManager.WalkableRegionAt(targetPos);
+                    // Aimed at a known enemy building: soldiers attack it (a plain move arrives and stands idle).
+                    Building siegeTarget = KnownEnemyBuildingAt(team, targetPos);
                     ok = true;
                     foreach (var (u, slot) in SelectionManager.PlanFormation(movers, formation, targetPos, moveDir))
                     {
                         u.formationMoveSpeed = groupSpeed;
-                        ok &= net.ExecuteHostMoveValidation(team, u.unitId, SelectionManager.AdjustTargetForObstacles(slot, region));
+                        if (siegeTarget != null && u.unitType != UnitType.Worker)
+                            ok &= net.ExecuteHostAttackBuildingValidation(team, u.unitId, siegeTarget.buildingId);
+                        else
+                            ok &= net.ExecuteHostMoveValidation(team, u.unitId, SelectionManager.AdjustTargetForObstacles(slot, region));
                     }
                     if (feedback != null) feedback.PlayMovePing(targetPos);
                     Debug.Log($"[AiCommander Execute] MOVE_GROUP: {movers.Count} units to {targetPos} in {formation} formation.");
