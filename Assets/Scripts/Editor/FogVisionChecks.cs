@@ -4,7 +4,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-/// <summary>FOG-02a: vision sources follow garrison/construction and fog owns hidden-unit renderers. Run in a solo match.</summary>
+/// <summary>FOG-02a/b/c: vision sources, line of sight and the host vision grid. Run in a solo match.</summary>
 public static class FogVisionChecks
 {
     private const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
@@ -55,7 +55,8 @@ public static class FogVisionChecks
             apply.Invoke(fog, null);
             Check(own.GetComponentsInChildren<Renderer>(true).All(r => !r.enabled), "Fog keeps own garrisoned unit undrawn");
             FogOfWarManager.UnregisterUnit(own); UnityEngine.Object.DestroyImmediate(own.gameObject);
-            string cpu = LineOfSight(fog, spot, update);
+            string wire = HostVision(fog);
+            string cpu = LineOfSight(fog, spot, update) + " " + wire;
             Debug.Log("[FogVisionChecks] PASS " + cpu);
             return "PASS " + cpu;
         }
@@ -65,6 +66,31 @@ public static class FogVisionChecks
             if (site != null) { FogOfWarManager.UnregisterBuilding(site); UnityEngine.Object.DestroyImmediate(site.gameObject); }
             update.Invoke(fog, new[] { "Player1", grid });
         }
+    }
+
+    // FOG-02c: the client takes the host grid bit-exact and ignores any grid not matching its map, size or encoding.
+    private static string HostVision(FogOfWarManager fog)
+    {
+        string hash = MapLifecycleManager.Instance?.ActiveContext?.Config?.mapHash;
+        int w = fog.SizeX, h = fog.SizeY;
+        string p1 = fog.EncodeVision("Player1"), p2 = fog.EncodeVision("Player2");
+        Check(p1 != p2, "Fixture teams see different grids");
+        Check(fog.ApplyHostVision("Player2", w, h, hash, p1) && fog.EncodeVision("Player2") == p1, "Host grid round-trips bit-exact");
+        bool Rejected(int ww, int hh, string hs, string cells) => !fog.ApplyHostVision("Player2", ww, hh, hs, cells) && fog.EncodeVision("Player2") == p1;
+        Check(Rejected(w + 1, h, hash, p2), "Wrong size rejected");
+        Check(Rejected(w, h, hash + "x", p2), "Other map rejected");
+        Check(Rejected(w, h, hash, p2.Substring(0, p2.Length - 8)), "Truncated grid rejected");
+        Check(Rejected(w, h, hash, "!" + p2.Substring(1)), "Malformed base64 rejected");
+        var bad = Convert.FromBase64String(p2); bad[0] = 0xFF;
+        Check(Rejected(w, h, hash, Convert.ToBase64String(bad)), "Invalid tile state rejected");
+        fog.ApplyHostVision("Player2", w, h, hash, p2);
+        Check(fog.EncodeVision("Player2") == p2, "Player2 grid restored");
+
+        string json = JsonUtility.ToJson(new UnityLiveStateBridge.LiveVisionDto { width = w, height = h, map_hash = hash, cells = p1 });
+        int raw = System.Text.Encoding.UTF8.GetByteCount(json);
+        using var ms = new System.IO.MemoryStream();
+        using (var gz = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.Fastest)) gz.Write(System.Text.Encoding.UTF8.GetBytes(json), 0, raw);
+        return $"vision {w}x{h} raw={raw}B gzip={ms.ToArray().Length}B";
     }
 
     // FOG-02b: walls hide what is behind them, sight is symmetric, forests block until cut, buildings keep the circle.

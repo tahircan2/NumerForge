@@ -116,6 +116,12 @@ public class ClientNetworkSync : MonoBehaviour
             var snap = JsonUtility.FromJson<UnityLiveStateBridge.LiveStateResponse>(json);
             if (snap == null) return;
 
+            // Fog first: units and buildings below are drawn against the host's grid, never a local guess.
+            if (snap.vision != null && FogOfWarManager.Instance != null
+                && !FogOfWarManager.Instance.ApplyHostVision(RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.localPlayerId : "Player2",
+                    snap.vision.width, snap.vision.height, snap.vision.map_hash, snap.vision.cells))
+                Debug.LogWarning("[ClientNetworkSync] Host vision grid rejected (size/map/data mismatch).");
+
             // 1. Sync Economy & Resources
             if (snap.resources != null && PlayerEconomy.Instance != null)
             {

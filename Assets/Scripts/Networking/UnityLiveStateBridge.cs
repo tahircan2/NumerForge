@@ -426,6 +426,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             network.own_army = null;
             network.visible_enemies = null;
             network.army_counts = null;
+            network.vision = VisionFor("Player2");
             fusion.PushSnapshots(null, JsonUtility.ToJson(network));
             return;
         }
@@ -448,7 +449,12 @@ public class UnityLiveStateBridge : MonoBehaviour
         cachedEnemiesP2 = JsonUtility.ToJson(new VisibleEnemyListWrapper { visible_enemies = respP2.visible_enemies });
         cachedTechP2 = JsonUtility.ToJson(respP2.technologies);
 
-        if (FusionSession.Instance != null) FusionSession.Instance.PushSnapshots(cachedSnapshotP1, cachedSnapshotP2);
+        if (fusion != null && fusion.CanSendSnapshot)
+        {
+            respP1.vision = VisionFor("Player1");
+            respP2.vision = VisionFor("Player2");
+            fusion.PushSnapshots(JsonUtility.ToJson(respP1), JsonUtility.ToJson(respP2));
+        }
 
         cachedWeatherP1 = JsonUtility.ToJson(respP1.weather);
         cachedWeatherP2 = JsonUtility.ToJson(respP2.weather);
@@ -518,6 +524,20 @@ public class UnityLiveStateBridge : MonoBehaviour
         foreach (var t in listed)
             if (Mathf.Abs(t.x - tile.x) < footprint && Mathf.Abs(t.y - tile.y) < footprint) return true;
         return false;
+    }
+
+    // Network-only: the client's fog is this grid; AI/HTTP readers never get it.
+    private static LiveVisionDto VisionFor(string team)
+    {
+        var fog = FogOfWarManager.Instance;
+        if (fog == null) return null;
+        return new LiveVisionDto
+        {
+            width = fog.SizeX,
+            height = fog.SizeY,
+            map_hash = MapLifecycleManager.Instance?.ActiveContext?.Config?.mapHash,
+            cells = fog.EncodeVision(team)
+        };
     }
 
     private LiveStateResponse BuildResponseDto(string playerId, AiSafeSnapshot snap)
@@ -890,6 +910,16 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int proofs_p1;
         public int proofs_p2;
         public int proof_ring_total;   // own non-worker Value inside the Obelisk zone
+        public LiveVisionDto vision;
+    }
+
+    [Serializable]
+    public class LiveVisionDto
+    {
+        public int width;
+        public int height;
+        public string map_hash;
+        public string cells;
     }
 
     [Serializable]

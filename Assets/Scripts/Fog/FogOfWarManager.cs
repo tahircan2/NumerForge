@@ -410,8 +410,8 @@ public class FogOfWarManager : MonoBehaviour
         fogUpdateTimer = 0f;
         fogDirty = false;
 
-        UpdateFogForTeam("Player1", player1Fog);
-        UpdateFogForTeam("Player2", player2Fog);
+        if (!HostOwnsVision("Player1")) UpdateFogForTeam("Player1", player1Fog);
+        if (!HostOwnsVision("Player2")) UpdateFogForTeam("Player2", player2Fog);
         UpdateLastSeen("Player1", lastSeenP1);
         UpdateLastSeen("Player2", lastSeenP2);
         UpdateSeenStock("Player1", seenStockP1);
@@ -758,6 +758,40 @@ public class FogOfWarManager : MonoBehaviour
                 }
             }
         }
+    }
+
+    // A client's own fog is the host's grid for its team (ApplyHostVision): local replicas are interpolated and must
+    // never reveal anything the host has not. Until the first grid arrives the client stays Unexplored.
+    private bool HostOwnsVision(string team) =>
+        !CombatSystem.IsAuthority && string.Equals(team, localPlayerTeam, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Host: the team's V/E grid, 2 bits per tile (x-major), base64.</summary>
+    public string EncodeVision(string team)
+    {
+        FogState[,] grid = GridFor(team);
+        var bytes = new byte[(sizeX * sizeY + 3) / 4];
+        for (int i = 0; i < sizeX * sizeY; i++)
+            bytes[i >> 2] |= (byte)((int)grid[i / sizeY, i % sizeY] << ((i & 3) * 2));
+        return Convert.ToBase64String(bytes);
+    }
+
+    /// <summary>Client: replace the team's grid with the host's. Anything not matching this map and size is ignored.</summary>
+    public bool ApplyHostVision(string team, int width, int height, string mapHash, string cells)
+    {
+        if (width != sizeX || height != sizeY || string.IsNullOrEmpty(cells)) return false;
+        string localHash = MapLifecycleManager.Instance?.ActiveContext?.Config?.mapHash;
+        if (!string.Equals(mapHash, localHash, StringComparison.Ordinal)) return false;
+        byte[] bytes;
+        try { bytes = Convert.FromBase64String(cells); } catch (FormatException) { return false; }
+        if (bytes.Length != (width * height + 3) / 4) return false;
+        for (int i = 0; i < width * height; i++)
+            if (((bytes[i >> 2] >> ((i & 3) * 2)) & 3) > (int)FogState.Visible) return false;
+
+        FogState[,] grid = GridFor(team);
+        for (int i = 0; i < width * height; i++)
+            grid[i / height, i % height] = (FogState)((bytes[i >> 2] >> ((i & 3) * 2)) & 3);
+        fogDirty = true;
+        return true;
     }
 
     public FogState GetTileState(string team, int gridX, int gridY)
