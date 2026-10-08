@@ -125,7 +125,7 @@ public class VisualBenchmark : MonoBehaviour
                         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 break;
             case "postfx": Camera.main.GetComponent<UnityEngine.Rendering.PostProcessing.PostProcessLayer>().enabled = false; break;
-            case "fog": FindAnyObjectByType<VolumetricFog>().enabled = false; break;
+            case "fog": FindAnyObjectByType<FogComposite>().enabled = false; break;
             case "grass": GrassRenderer.Instance.enabled = false; break;
             case "trees":
                 foreach (var root in FindObjectsByType<Transform>())
