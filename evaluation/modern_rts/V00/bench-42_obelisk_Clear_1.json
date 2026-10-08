@@ -1,0 +1,27 @@
+{
+    "focus": "obelisk",
+    "weather": "Clear",
+    "screenshot": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\evaluation\\modern_rts\\V00\\bench-42_obelisk_Clear_1.png",
+    "width": 1920,
+    "height": 1080,
+    "units": 47,
+    "zoom": 1,
+    "insideWeatherZone": false,
+    "transitioning": false,
+    "captured": true,
+    "target": {
+        "x": 29.5,
+        "y": 0.43327027559280396,
+        "z": 20.5
+    },
+    "cameraPosition": {
+        "x": 29.5,
+        "y": 19.504108428955078,
+        "z": 4.497666358947754
+    },
+    "cameraRotation": {
+        "x": 50.0000114440918,
+        "y": 0.0,
+        "z": 0.0
+    }
+}

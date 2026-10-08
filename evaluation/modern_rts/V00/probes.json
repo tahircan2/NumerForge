@@ -1,0 +1,126 @@
+{
+    "utc": "2026-10-08T12:08:20.9717187Z",
+    "unity": "6000.6.0f1",
+    "ssot": "SSOT_SHA256_v1:4f2c166255929b7b7dbe3264eb57de438587248956261e2ebb3e762f4ec7c685",
+    "preset": "Small_1v1",
+    "gridX": 112,
+    "gridY": 112,
+    "markFogDirtyHasCallers": false,
+    "aiSpeedSet": 1.0,
+    "aiSpeedAfterHostMove": -1.0,
+    "aiSpeedAfterHostMoveWithSpeed": 1.0,
+    "slots": [
+        {
+            "formation": "Line",
+            "anchor": "open",
+            "units": 40,
+            "aiDuplicateTiles": 0,
+            "manualDuplicateTiles": 0
+        },
+        {
+            "formation": "Box",
+            "anchor": "open",
+            "units": 40,
+            "aiDuplicateTiles": 0,
+            "manualDuplicateTiles": 0
+        },
+        {
+            "formation": "Battle",
+            "anchor": "open",
+            "units": 40,
+            "aiDuplicateTiles": 0,
+            "manualDuplicateTiles": 0
+        },
+        {
+            "formation": "Flank",
+            "anchor": "open",
+            "units": 40,
+            "aiDuplicateTiles": 0,
+            "manualDuplicateTiles": 0
+        },
+        {
+            "formation": "Line",
+            "anchor": "buildingEdge",
+            "units": 40,
+            "aiDuplicateTiles": 0,
+            "manualDuplicateTiles": 0
+        },
+        {
+            "formation": "Box",
+            "anchor": "buildingEdge",
+            "units": 40,
+            "aiDuplicateTiles": 3,
+            "manualDuplicateTiles": 0
+        },
+        {
+            "formation": "Battle",
+            "anchor": "buildingEdge",
+            "units": 40,
+            "aiDuplicateTiles": 6,
+            "manualDuplicateTiles": 0
+        },
+        {
+            "formation": "Flank",
+            "anchor": "buildingEdge",
+            "units": 40,
+            "aiDuplicateTiles": 2,
+            "manualDuplicateTiles": 0
+        }
+    ],
+    "hiddenBuildingLastSeen": true,
+    "hiddenBuildingTileVisible": false,
+    "hiddenBuildingRendered": true,
+    "hiddenStageBefore": "Normal",
+    "hiddenStageAfterDamage": "Heavy",
+    "hiddenStageShown": "Heavy",
+    "hiddenModelChangedUnseen": true,
+    "resourceFound": true,
+    "resourceLive": 363,
+    "resourceDtoAmount": 363,
+    "resourceDtoExplored": true,
+    "resourceDtoLeaksLiveAmount": true,
+    "blindAttackDistanceToCentre": 8.974509239196777,
+    "blindAttackCentreVisible": false,
+    "blindAttackHpBefore": 1000,
+    "blindAttackHpAfter": 694,
+    "blindAttackDamageWhileHidden": 306,
+    "latency": [
+        {
+            "units": 40,
+            "pathed": 40,
+            "maxFrames": 4,
+            "p50Frames": 2,
+            "p95Frames": 4,
+            "maxMs": 40.863037109375,
+            "p95Ms": 40.84968566894531
+        },
+        {
+            "units": 200,
+            "pathed": 200,
+            "maxFrames": 24,
+            "p50Frames": 12,
+            "p95Frames": 23,
+            "maxMs": 482.666015625,
+            "p95Ms": 460.7734680175781
+        }
+    ],
+    "fogCpu": [
+        {
+            "name": "UpdateFogForTeam x2",
+            "samples": 60,
+            "registeredUnits": 205,
+            "p50Ms": 0.221,
+            "p95Ms": 1.0102,
+            "maxMs": 1.3051000000000001
+        },
+        {
+            "name": "UpdateLastSeen x2 + ApplyEntityVisibility",
+            "samples": 60,
+            "registeredUnits": 205,
+            "p50Ms": 0.0732,
+            "p95Ms": 0.7486,
+            "maxMs": 0.9523
+        }
+    ],
+    "notes": "Editor Play Mode timings include editor overhead; fog CPU excludes mask upload/render. Probe units are diagnostic spawns, not earned population."
+}
