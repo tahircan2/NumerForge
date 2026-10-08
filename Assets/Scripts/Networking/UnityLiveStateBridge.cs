@@ -782,28 +782,37 @@ public class UnityLiveStateBridge : MonoBehaviour
     }
 
     // Every node is sent (client replicas sync depletion from it); `explored` marks what `team` may be told about.
+    // Stock is what `team` last saw (live only while `visible`), so a hidden harvest or depletion is not leaked.
     private List<LiveResourceNodeDto> BuildLiveResourceNodeDtos(string team)
     {
         List<LiveResourceNodeDto> list = new List<LiveResourceNodeDto>();
-        foreach (var n in FogOfWarManager.RegisteredResources)
-        {
-            if (n == null) continue;
-            var dto = new LiveResourceNodeDto
-            {
-                node_name = n.name,
-                resource_type = n.resourceType.ToString(),
-                amount_remaining = n.amountRemaining,
-                max_amount = n.maxAmount,
-                is_depleted = n.IsDepleted,
-                explored = VisibilityService.IsPositionExplored(team, n.transform.position),
-                pos_x = n.transform.position.x,
-                pos_y = n.transform.position.y,
-                pos_z = n.transform.position.z
-            };
-            SetTile(n.transform.position, out dto.grid_x, out dto.grid_y);
-            list.Add(dto);
-        }
+        var fog = FogOfWarManager.Instance;
+        foreach (var n in FogOfWarManager.RegisteredResources) AddResourceNodeDto(list, n, team, fog);
+        if (fog != null)
+            foreach (var n in fog.LastSeenStock(team).Keys)
+                if (n != null && !FogOfWarManager.RegisteredResources.Contains(n)) AddResourceNodeDto(list, n, team, fog);
         return list;
+    }
+
+    private static void AddResourceNodeDto(List<LiveResourceNodeDto> list, ResourceNode n, string team, FogOfWarManager fog)
+    {
+        if (n == null) return;
+        int stock = fog != null ? fog.KnownStock(team, n) : n.amountRemaining;
+        var dto = new LiveResourceNodeDto
+        {
+            node_name = n.name,
+            resource_type = n.resourceType.ToString(),
+            amount_remaining = stock,
+            max_amount = n.maxAmount,
+            is_depleted = stock <= 0,
+            visible = VisibilityService.IsEnemyVisible(team, n.transform.position),
+            explored = VisibilityService.IsPositionExplored(team, n.transform.position),
+            pos_x = n.transform.position.x,
+            pos_y = n.transform.position.y,
+            pos_z = n.transform.position.z
+        };
+        SetTile(n.transform.position, out dto.grid_x, out dto.grid_y);
+        list.Add(dto);
     }
 
     // /army adds own unit ids so an AI plan can name a friendly CAST_OPERATION target by Unit.unitId.
@@ -917,6 +926,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int amount_remaining;
         public int max_amount;
         public bool is_depleted;
+        public bool visible;
         public bool explored;
         public int grid_x = -1, grid_y = -1;
         public float pos_x;

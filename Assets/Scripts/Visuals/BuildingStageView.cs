@@ -30,6 +30,12 @@ public class BuildingStageView : MonoBehaviour
     {
         if (building == null) building = GetComponent<Building>();
         if (building == null || building.IsDestroyed || WorldDecorator.Instance == null) return;
+        // Out of the local player's sight an enemy building keeps its last-seen stage: no restage, sparks or hit tween.
+        if (FogOfWarManager.Instance != null && !FogOfWarManager.Instance.ShowsLive(building))
+        {
+            lastHealth = building.currentHealth;
+            return;
+        }
         float size = Building.FootprintBounds(building.buildingType, Vector3.zero).size.x;
         Vector3 pos = building.transform.position;
 

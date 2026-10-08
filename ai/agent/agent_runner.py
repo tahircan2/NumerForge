@@ -129,7 +129,8 @@ the host executes it.
   Obelisk must have Values summing to exactly `target` for `hold_s` seconds; first to `proofs_to_win` wins the match.
   Own unit Values are in `get_army_status` (`value`); compare `my_ring_total` with `target` and say which units to
   move in or out, or which ADD / MULTIPLY to cast.
-- `resources_known`: explored, not yet depleted resource stock by type. Unexplored resources are fogged; suggest a
+- `resources_known`: explored, not yet depleted resource nodes by type. `remaining_last_seen` is stock as last seen
+  (it may have been gathered since); only `remaining_visible` is current. Unexplored resources are fogged; suggest a
   Scout (Town Center, Age I, widest vision) to find more.
 
 ## Live situation and validation

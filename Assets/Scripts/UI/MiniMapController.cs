@@ -174,11 +174,10 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
             }
         }
 
-        // 2. Resource nodes once discovered.
-        foreach (var r in FogOfWarManager.RegisteredResources)
+        // 2. Resource nodes once discovered, with the stock last seen (a node depleted out of sight stays marked).
+        foreach (var r in fog != null ? (IEnumerable<ResourceNode>)fog.LastSeenStock(localTeam).Keys : FogOfWarManager.RegisteredResources)
         {
-            if (r == null || r.IsDepleted) continue;
-            if (fog != null && fog.GetTileStateAtWorldPos(localTeam, r.transform.position) == FogState.Unexplored) continue;
+            if (r == null || (fog != null ? fog.KnownStock(localTeam, r) : r.amountRemaining) <= 0) continue;
 
             Color32 rCol = r.resourceType switch
             {

@@ -83,6 +83,8 @@ public class FogOfWarManager : MonoBehaviour
 
         ForgetLastSeen(lastSeenP1);
         ForgetLastSeen(lastSeenP2);
+        seenStockP1.Clear();
+        seenStockP2.Clear();
         DestroyFogVisuals();
         Setup3DFogVisuals();
     }
@@ -409,6 +411,8 @@ public class FogOfWarManager : MonoBehaviour
         UpdateFogForTeam("Player2", player2Fog);
         UpdateLastSeen("Player1", lastSeenP1);
         UpdateLastSeen("Player2", lastSeenP2);
+        UpdateSeenStock("Player1", seenStockP1);
+        UpdateSeenStock("Player2", seenStockP2);
 
         UpdateDecorationVisibility();
         ApplyEntityVisibility();
@@ -491,7 +495,7 @@ public class FogOfWarManager : MonoBehaviour
         foreach (var b in registeredBuildings)
         {
             if (b == null) continue;
-            bool live = IsFriendly(b.teamId) || IsTileVisible(localPlayerTeam, b.transform.position);
+            bool live = ShowsLive(b);
             SetEntityVisible(b.gameObject, live || seen.ContainsKey(b.buildingId), live);
         }
 
@@ -507,6 +511,9 @@ public class FogOfWarManager : MonoBehaviour
             SetEntityVisible(o.gameObject, GetTileStateAtWorldPos(localPlayerTeam, o.transform.position) != FogState.Unexplored);
         }
     }
+
+    /// <summary>True while the local player sees <paramref name="b"/> as it is now; otherwise it keeps its last-seen look.</summary>
+    public bool ShowsLive(Building b) => IsFriendly(b.teamId) || IsTileVisible(localPlayerTeam, b.transform.position);
 
     private bool IsFriendly(string teamId) =>
         !string.IsNullOrEmpty(teamId) && string.Equals(teamId, localPlayerTeam, StringComparison.OrdinalIgnoreCase);
@@ -594,6 +601,34 @@ public class FogOfWarManager : MonoBehaviour
             seen.Remove(id);
         }
         ForgetScratch.Clear();
+    }
+
+    // Resource stock as last seen per team: refreshed while the tile is Visible, frozen otherwise. A node depleted out
+    // of sight leaves the registry but stays remembered, so its disappearance is learned only by seeing the tile.
+    private readonly System.Collections.Generic.Dictionary<ResourceNode, int> seenStockP1 = new System.Collections.Generic.Dictionary<ResourceNode, int>();
+    private readonly System.Collections.Generic.Dictionary<ResourceNode, int> seenStockP2 = new System.Collections.Generic.Dictionary<ResourceNode, int>();
+    private static readonly System.Collections.Generic.List<ResourceNode> StockScratch = new System.Collections.Generic.List<ResourceNode>();
+
+    public System.Collections.Generic.Dictionary<ResourceNode, int> LastSeenStock(string team) =>
+        string.Equals(team, "Player1", StringComparison.OrdinalIgnoreCase) ? seenStockP1 : seenStockP2;
+
+    /// <summary>Stock <paramref name="team"/> may know: live while Visible, else last seen; never seen → full (seed value).</summary>
+    public int KnownStock(string team, ResourceNode n) =>
+        IsTileVisible(team, n.transform.position) ? n.amountRemaining
+        : LastSeenStock(team).TryGetValue(n, out int s) ? s : n.maxAmount;
+
+    private void UpdateSeenStock(string team, System.Collections.Generic.Dictionary<ResourceNode, int> stock)
+    {
+        foreach (var r in registeredResources)
+            if (r != null && IsTileVisible(team, r.transform.position)) stock[r] = r.amountRemaining;
+        foreach (var r in stock.Keys)
+            if (r == null || IsTileVisible(team, r.transform.position)) StockScratch.Add(r);
+        foreach (var r in StockScratch)
+        {
+            if (r == null) stock.Remove(r);
+            else stock[r] = r.amountRemaining;
+        }
+        StockScratch.Clear();
     }
 
     private static void ForgetLastSeen(System.Collections.Generic.Dictionary<string, LastSeenBuilding> seen)

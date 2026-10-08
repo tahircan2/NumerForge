@@ -532,12 +532,18 @@ def get_situation_brief(session_id: str) -> dict:
             "health": b.get("hp", 0),
             "max_health": b.get("max_hp", 0),
         } for b in snap.get("buildings") or [] if b.get("team_id") not in (player, "", None) and not b.get("is_destroyed")]
+        # Bridge sends stock as last seen; only `visible` nodes are current. Unknown stock is never reported as zero.
         known_nodes = [n for n in snap.get("resource_nodes") or [] if n.get("explored") and not n.get("is_depleted")]
         resources_known = {}
         for n in known_nodes:
-            entry = resources_known.setdefault(n.get("resource_type", "?"), {"nodes": 0, "remaining": 0})
+            entry = resources_known.setdefault(n.get("resource_type", "?"),
+                                               {"nodes": 0, "remaining_last_seen": 0, "visible_nodes": 0, "remaining_visible": 0})
+            amount = int(n.get("amount_remaining", 0))
             entry["nodes"] += 1
-            entry["remaining"] += int(n.get("amount_remaining", 0))
+            entry["remaining_last_seen"] += amount
+            if n.get("visible"):
+                entry["visible_nodes"] += 1
+                entry["remaining_visible"] += amount
         mine, theirs = (snap.get("proofs_p1", 0), snap.get("proofs_p2", 0)) if player == "Player1" else (snap.get("proofs_p2", 0), snap.get("proofs_p1", 0))
         proof = {"active": bool(snap.get("proof_active")), "my_proofs": mine, "enemy_proofs": theirs,
                  "proofs_to_win": _PROOF["proofsToWin"], "zone_radius_m": _PROOF["zoneRadius"], "hold_s": _PROOF["holdSeconds"]}
