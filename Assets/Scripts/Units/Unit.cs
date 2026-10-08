@@ -63,9 +63,14 @@ public class Unit : MonoBehaviour
     {
         garrisonedIn = buildingId;
         bool hidden = IsGarrisoned;
-        foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = !hidden;
-        foreach (var c in GetComponentsInChildren<Collider>(true)) c.enabled = !hidden;
         if (at.HasValue) transform.position = at.Value;
+        // Fog owns renderer state: leaving a garrison out of the local player's sight must not draw a hidden enemy.
+        var fog = FogOfWarManager.Instance;
+        bool drawn = !hidden && (fog == null || fog.ShowsLive(this));
+        foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = drawn;
+        foreach (var c in GetComponentsInChildren<Collider>(true)) c.enabled = !hidden;
+        FogOfWarManager.InvalidateVisuals(gameObject);
+        FogOfWarManager.VisionChanged();
         if (hidden && CombatSystem.IsAuthority) { currentPath = null; attackTarget = null; attackTargetBuilding = null; attackMoveTarget = null; state = UnitState.Idle; }
     }
     public bool holdGround;
