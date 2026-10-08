@@ -324,10 +324,13 @@ public class FogOfWarManager : MonoBehaviour
     public static System.Collections.Generic.HashSet<ResourceNode> RegisteredResources => registeredResources;
     public static System.Collections.Generic.HashSet<ArithmeticObelisk> RegisteredObelisks => registeredObelisks;
 
-    public static void RegisterUnit(Unit u)     { if (u != null) registeredUnits.Add(u); }
-    public static void UnregisterUnit(Unit u)   { registeredUnits.Remove(u); if (u != null) Visuals.Remove(u.gameObject); }
-    public static void RegisterBuilding(Building b)     { if (b != null) registeredBuildings.Add(b); }
-    public static void UnregisterBuilding(Building b)   { registeredBuildings.Remove(b); if (b != null) Visuals.Remove(b.gameObject); }
+    // Vision sources changing (spawn, death, construction finished, destroyed, garrison) recompute fog on the next
+    // tick instead of waiting for the interval; events within one frame coalesce into that single update.
+    public static void RegisterUnit(Unit u)     { if (u != null) registeredUnits.Add(u); VisionChanged(); }
+    public static void UnregisterUnit(Unit u)   { registeredUnits.Remove(u); if (u != null) Visuals.Remove(u.gameObject); VisionChanged(); }
+    public static void RegisterBuilding(Building b)     { if (b != null) registeredBuildings.Add(b); VisionChanged(); }
+    public static void UnregisterBuilding(Building b)   { registeredBuildings.Remove(b); if (b != null) Visuals.Remove(b.gameObject); VisionChanged(); }
+    public static void VisionChanged() { if (instance != null) instance.fogDirty = true; }
     public static void RegisterResource(ResourceNode r)   { if (r != null) registeredResources.Add(r); }
     public static void UnregisterResource(ResourceNode r) { registeredResources.Remove(r); if (r != null) Visuals.Remove(r.gameObject); }
     public static void RegisterObelisk(ArithmeticObelisk o)   { if (o != null) registeredObelisks.Add(o); }
@@ -455,7 +458,7 @@ public class FogOfWarManager : MonoBehaviour
         // Units grant vision — use registry, NO FindObjectsByType
         foreach (var u in registeredUnits)
         {
-            if (u == null || !string.Equals(u.teamId, team, StringComparison.OrdinalIgnoreCase) || u.IsDead) continue;
+            if (u == null || !string.Equals(u.teamId, team, StringComparison.OrdinalIgnoreCase) || u.IsDead || u.IsGarrisoned) continue;
 
             if (GridManager.Instance == null) continue;
             Node centerNode = GridManager.Instance.NodeFromWorldPoint(u.transform.position);
@@ -469,7 +472,8 @@ public class FogOfWarManager : MonoBehaviour
         // Buildings grant vision — use registry
         foreach (var b in registeredBuildings)
         {
-            if (b == null || !string.Equals(b.teamId, team, StringComparison.OrdinalIgnoreCase) || b.IsDestroyed) continue;
+            // A construction site has no type behaviour, vision included, until it is finished (Building.Create).
+            if (b == null || !string.Equals(b.teamId, team, StringComparison.OrdinalIgnoreCase) || b.IsDestroyed || b.IsUnderConstruction) continue;
 
             if (GridManager.Instance == null) continue;
             Node centerNode = GridManager.Instance.NodeFromWorldPoint(b.transform.position);
@@ -486,7 +490,7 @@ public class FogOfWarManager : MonoBehaviour
         foreach (var u in registeredUnits)
         {
             if (u == null) continue;
-            SetEntityVisible(u.gameObject, IsFriendly(u.teamId) || IsTileVisible(localPlayerTeam, u.transform.position));
+            SetEntityVisible(u.gameObject, ShowsLive(u));
         }
 
         // Enemy buildings: as last seen by the local team — drawn once seen, until the tile is seen without them.
@@ -511,6 +515,9 @@ public class FogOfWarManager : MonoBehaviour
             SetEntityVisible(o.gameObject, GetTileStateAtWorldPos(localPlayerTeam, o.transform.position) != FogState.Unexplored);
         }
     }
+
+    /// <summary>True while <paramref name="u"/> is drawn for the local player: out of a garrison and own or on a Visible tile.</summary>
+    public bool ShowsLive(Unit u) => !u.IsGarrisoned && (IsFriendly(u.teamId) || IsTileVisible(localPlayerTeam, u.transform.position));
 
     /// <summary>True while the local player sees <paramref name="b"/> as it is now; otherwise it keeps its last-seen look.</summary>
     public bool ShowsLive(Building b) => IsFriendly(b.teamId) || IsTileVisible(localPlayerTeam, b.transform.position);
