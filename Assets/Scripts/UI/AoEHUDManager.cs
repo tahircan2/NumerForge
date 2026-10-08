@@ -870,7 +870,7 @@ public class AoEHUDManager : MonoBehaviour
         else if (b is Academy acad && acad.CurrentResearch != null)
             SetStatus(UiText.Format("building.research",UiText.Translate(acad.CurrentResearch.name),acad.ResearchProgress*100f,acad.ResearchQueueCount));
         else if (b.IsTraining)
-            SetStatus($"⚙️ {QueueText(b)}");
+            SetStatus(QueueText(b));
         else
             SetStatus("🟢 Operational • Awaiting Orders");
 
