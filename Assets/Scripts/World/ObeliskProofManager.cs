@@ -128,6 +128,7 @@ public class ObeliskProofManager : MonoBehaviour
     {
         Debug.Log($"[ObeliskProof] {message}");
         AoEHUDManager.Instance?.ShowStatusMessage(message);
+        HudOverlay.Toast(message);
     }
 
     /// <summary>Client: mirror the host's event state; announce changes.</summary>

@@ -56,17 +56,18 @@ public class SelectionVisualizer : MonoBehaviour
 
         currentlySelected.Clear();
 
-        // One pooled effect follows the live formation bounds, including moving / dying units.
-        bool hasUnits = false;
+        // One pooled effect follows a single selected unit. Group selections get no ground effect (owner 2026-10-08):
+        // health bars already mark every selected unit.
+        int units = 0;
         Bounds group = default;
         foreach (var unit in SelectionManager.Instance.SelectedUnits)
         {
             if (unit == null || unit.IsDead || unit.IsGarrisoned || unit.teamId != SelectionManager.Instance.playerTeam) continue;
-            if (!hasUnits) group = new Bounds(unit.transform.position, Vector3.zero);
+            if (units == 0) group = new Bounds(unit.transform.position, Vector3.zero);
             else group.Encapsulate(unit.transform.position);
-            hasUnits = true;
+            units++;
         }
-        if (hasUnits)
+        if (units == 1)
         {
             currentlySelected.Add(gameObject);
             EnsureRing(gameObject, 1.2f, Kind.Friendly, group.center);

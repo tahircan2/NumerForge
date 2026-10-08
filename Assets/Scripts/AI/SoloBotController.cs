@@ -665,9 +665,11 @@ public class SoloBotController : MonoBehaviour
                 if (retreated.Add(u.unitId)) net.ExecuteHostMoveValidation(Team, u.unitId, home);
                 continue;
             }
-            if (u.unitType == UnitType.Siege) { TargetBuilding(net, u); continue; }
+            if (u.unitType == UnitType.Siege) { TargetBuilding(net, u, 6f); continue; }
             Unit best = BestTarget(u);
-            if (best != null && best != u.attackTarget && (u.attackTarget == null || u.attackTarget.IsDead || Score(u, best) + 20f < Score(u, u.attackTarget)))
+            // A wave arrives by plain move and idle aggro only sees units: with no unit to fight, hit the nearest building.
+            if (best == null) { if (u.attackTarget == null || u.attackTarget.IsDead) TargetBuilding(net, u, 10f); continue; }
+            if (best != u.attackTarget && (u.attackTarget == null || u.attackTarget.IsDead || Score(u, best) + 20f < Score(u, u.attackTarget)))
                 net.ExecuteHostAttackUnitValidation(Team, u.unitId, best.unitId);
         }
 
@@ -693,11 +695,11 @@ public class SoloBotController : MonoBehaviour
     private static float Score(Unit u, Unit e) =>
         e.currentHealth + (GameData.Counters(u.unitType, e.unitType.ToString()) ? 0f : 1000f) + (e.unitType == UnitType.Worker ? 2000f : 0f);
 
-    private void TargetBuilding(NetworkedActionRequest net, Unit siege)
+    private void TargetBuilding(NetworkedActionRequest net, Unit siege, float reach)
     {
         if (siege.attackTargetBuilding != null && !siege.attackTargetBuilding.IsDestroyed) return;
         Building best = null;
-        float bestD = siege.attackRange + 6f;
+        float bestD = siege.attackRange + reach;
         foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
             if (b == null || b.IsDestroyed || b.teamId == Team || string.IsNullOrEmpty(b.teamId) || !VisibilityService.IsEnemyVisible(Team, b.transform.position)) continue;

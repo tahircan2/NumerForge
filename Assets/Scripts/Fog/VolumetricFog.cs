@@ -12,7 +12,7 @@ public class VolumetricFog : MonoBehaviour
     public static bool Active { get; private set; }
 
     private const int NoiseSize = 64;
-    public static float BaseHaze = 0.03f; // share of full fog density laid over the whole map: aerial depth + light shafts
+    public static float BaseHaze = 0.03f; // share of full fog density laid over the whole map: aerial depth
     private static readonly int RtId = Shader.PropertyToID("_VolFogRT");
 
     private Camera cam;

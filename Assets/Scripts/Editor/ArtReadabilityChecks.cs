@@ -54,7 +54,6 @@ public static class ArtReadabilityChecks
             mat.SetTexture("_FogNoise", noise);
             mat.SetTexture("_FowMask", Texture2D.whiteTexture);
             mat.SetTexture("_CameraDepthTexture", Texture2D.whiteTexture);
-            mat.SetTexture("_NfCloudTex", Texture2D.whiteTexture);
             mat.SetVector("_FowMapBounds", new Vector4(-100, -100, 200, 200));
             foreach (string corner in new[] { "BL", "BR", "TL", "TR" })
                 mat.SetVector("_FogRay" + corner, Vector3.forward);

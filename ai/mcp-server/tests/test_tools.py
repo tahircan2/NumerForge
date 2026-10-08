@@ -21,6 +21,7 @@ from tools.live_state_tools import (
     estimate_plan_cost,
     get_recent_events,
     get_build_sites,
+    get_situation_brief,
     unlocked_operations,
 )
 from tools.rag_tool import search_game_knowledge
@@ -216,6 +217,43 @@ def test_get_build_sites_invalid_building_type():
     result = get_build_sites(session_id=TEST_SESSION, building_type="TownCenter")
     assert "error" in result
     assert "TownCenter" not in result["allowed"]
+
+
+# ── Tool 10: get_situation_brief ──────────────────────────────────────────
+
+def _brief_bridge(endpoint, timeout=0.5):
+    if endpoint.startswith("resources"):
+        return {"wood": 1, "food": 2, "gold": 3, "number_essence": 0}
+    if endpoint.startswith("snapshot"):
+        return {"buildings": [
+                    {"building_type": "TownCenter", "team_id": "Player2", "grid_x": 80, "grid_y": 90, "hp": 900, "max_hp": 1000},
+                    {"building_type": "House", "team_id": "Player1", "grid_x": 5, "grid_y": 5}],
+                "resource_nodes": [
+                    {"resource_type": "Gold", "explored": True, "amount_remaining": 300},
+                    {"resource_type": "Gold", "explored": False, "amount_remaining": 800}],
+                "proof_active": True, "proof_target": 9, "proof_ring_total": 4, "proof_remaining": 30, "proofs_p1": 1}
+    return None
+
+
+def test_get_situation_brief_carries_known_enemy_buildings_resources_and_proof():
+    result = with_bridge_fn(_brief_bridge, lambda: get_situation_brief(session_id=TEST_SESSION))
+    assert result["enemy_buildings"] == [{"building_type": "TownCenter", "tile": {"x": 80, "y": 90}, "health": 900, "max_health": 1000}]
+    assert result["resources_known"] == {"Gold": {"nodes": 1, "remaining": 300}}  # unexplored node stays fogged
+    proof = result["obelisk_proof"]
+    assert (proof["target"], proof["my_ring_total"], proof["my_proofs"], proof["enemy_proofs"]) == (9, 4, 1, 0)
+
+
+def test_get_situation_brief_without_bridge_is_an_error():
+    assert "error" in with_bridge(None, lambda: get_situation_brief(session_id=TEST_SESSION))
+
+
+def with_bridge_fn(fake, fn):
+    import tools.live_state_tools as lst
+    original, lst._fetch_from_bridge = lst._fetch_from_bridge, fake
+    try:
+        return fn()
+    finally:
+        lst._fetch_from_bridge = original
 
 
 # ── Tool 8: search_game_knowledge ─────────────────────────────────────────

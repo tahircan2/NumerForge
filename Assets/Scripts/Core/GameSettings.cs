@@ -123,7 +123,21 @@ public static class GameSettings
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void Boot() => Apply();
+    private static void Boot()
+    {
+        Apply();
+        Application.focusChanged += _ => ApplyFrameRate();
+    }
+
+    // Unfocused (alt-tab) the match keeps running for the network, but an uncapped game would starve the desktop.
+    private const int BackgroundFps = 30;
+
+    private static void ApplyFrameRate()
+    {
+        QualitySettings.vSyncCount = VSync && LaunchFps == 0 && Application.isFocused ? 1 : 0;
+        int fps = LaunchFps > 0 ? LaunchFps : FrameCap > 0 ? FrameCap : -1;
+        Application.targetFrameRate = Application.isFocused || LaunchFps > 0 ? fps : fps > 0 ? Mathf.Min(fps, BackgroundFps) : BackgroundFps;
+    }
 
     public static void Apply()
     {
@@ -137,8 +151,7 @@ public static class GameSettings
             foreach (var q in Object.FindObjectsByType<QualityAntiAliasing>(FindObjectsInactive.Include)) q.Apply();
         }
 
-        QualitySettings.vSyncCount = VSync && LaunchFps == 0 ? 1 : 0;
-        Application.targetFrameRate = LaunchFps > 0 ? LaunchFps : FrameCap > 0 ? FrameCap : -1;
+        ApplyFrameRate();
 
         // Unity's launch resolution overrides stored display preferences for reproducible standalone tests.
         if (HasDisplay && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-screen-width") < 0)

@@ -544,7 +544,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             visible_enemies = new List<LiveVisibleEnemyDto>(),
             all_units = BuildAllLiveUnitDtos(playerId),
             buildings = BuildLiveBuildingDtos(playerId),
-            resource_nodes = BuildLiveResourceNodeDtos(),
+            resource_nodes = BuildLiveResourceNodeDtos(playerId),
             technologies = new LiveTechDto
             {
                 current_age = snap.currentAge,
@@ -568,7 +568,8 @@ public class UnityLiveStateBridge : MonoBehaviour
             proof_target = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.Target : 0,
             proof_remaining = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.Remaining : 0f,
             proofs_p1 = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.ProofsP1 : 0,
-            proofs_p2 = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.ProofsP2 : 0
+            proofs_p2 = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.ProofsP2 : 0,
+            proof_ring_total = ObeliskProofManager.ValueSum(playerId)
         };
 
         if (snap.ownArmy != null)
@@ -734,6 +735,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                 pos_y = b.transform.position.y,
                 pos_z = b.transform.position.z
             };
+            SetTile(b.transform.position, out dto.grid_x, out dto.grid_y);
             if (b.teamId == team)
             {
                 dto.has_rally = b.HasRallyPoint;
@@ -772,23 +774,34 @@ public class UnityLiveStateBridge : MonoBehaviour
         return list;
     }
 
-    private List<LiveResourceNodeDto> BuildLiveResourceNodeDtos()
+    private static void SetTile(Vector3 pos, out int x, out int y)
+    {
+        Node n = GridManager.Instance != null ? GridManager.Instance.NodeFromWorldPoint(pos) : null;
+        x = n != null ? n.gridX : -1;
+        y = n != null ? n.gridY : -1;
+    }
+
+    // Every node is sent (client replicas sync depletion from it); `explored` marks what `team` may be told about.
+    private List<LiveResourceNodeDto> BuildLiveResourceNodeDtos(string team)
     {
         List<LiveResourceNodeDto> list = new List<LiveResourceNodeDto>();
         foreach (var n in FogOfWarManager.RegisteredResources)
         {
             if (n == null) continue;
-            list.Add(new LiveResourceNodeDto
+            var dto = new LiveResourceNodeDto
             {
                 node_name = n.name,
                 resource_type = n.resourceType.ToString(),
                 amount_remaining = n.amountRemaining,
                 max_amount = n.maxAmount,
                 is_depleted = n.IsDepleted,
+                explored = VisibilityService.IsPositionExplored(team, n.transform.position),
                 pos_x = n.transform.position.x,
                 pos_y = n.transform.position.y,
                 pos_z = n.transform.position.z
-            });
+            };
+            SetTile(n.transform.position, out dto.grid_x, out dto.grid_y);
+            list.Add(dto);
         }
         return list;
     }
@@ -867,6 +880,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public float proof_remaining;
         public int proofs_p1;
         public int proofs_p2;
+        public int proof_ring_total;   // own non-worker Value inside the Obelisk zone
     }
 
     [Serializable]
@@ -889,6 +903,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int research_queue_count;
         public bool has_rally;                // own buildings only
         public Vector3 rally;
+        public int grid_x = -1, grid_y = -1;
         public float pos_x;
         public float pos_y;
         public float pos_z;
@@ -902,6 +917,8 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int amount_remaining;
         public int max_amount;
         public bool is_depleted;
+        public bool explored;
+        public int grid_x = -1, grid_y = -1;
         public float pos_x;
         public float pos_y;
         public float pos_z;

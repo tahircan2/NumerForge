@@ -54,7 +54,6 @@ def _log(session_id: str, tool: str, duration_s: float, status: str, result_coun
 # ── Whitelist constants (Section 70) ──────────────────────────────────────
 
 ALLOWED_WEATHER_ZONES = {"contested_center"}
-ALLOWED_UNIT_TYPES = {"Worker", "Spearman", "Archer", "Cavalry", "Siege", "NumericAdept"}
 
 
 # ── Player & Bridge Helper (Section 67-70) ────────────────────────────────
@@ -150,6 +149,7 @@ def get_army_status(session_id: str) -> dict:
                 "unit_type": u.get("unit_type", ""),
                 "health": u.get("hp", 0),
                 "max_health": u.get("max_hp", 0),
+                "value": u.get("value", 0),
                 "tile": {"x": u.get("grid_x", 0), "y": u.get("grid_y", 0)},
             } for u in live_data.get("units") or []]
             counts["source"] = "live_unity_bridge"
@@ -283,6 +283,7 @@ for _t in _load_knowledge("technologies"):
         _TECH_COSTS[_normalize(_name)] = _t["cost"]
 _OPERATION_ESSENCE_COSTS = {o["name"]: o["essenceCost"] for o in _load_knowledge("operations")}
 _OPERATION_AGES = {o["name"]: o["age"] for o in _load_knowledge("operations")}
+_PROOF = _load_knowledge("game_constants")["obeliskProof"]
 
 
 def unlocked_operations(age: int) -> list:
@@ -488,7 +489,8 @@ MAX_BRIEF_ALERTS = 5
 def get_situation_brief(session_id: str) -> dict:
     """
     One fog-filtered overview: own economy, army counts, own buildings and queues, visible-enemy counts by type and
-    zone, weather, technology, recent alerts, match time. Built from the same bridge views as the single tools, so it
+    zone, known enemy buildings (visible or last seen), explored resource stock, Obelisk Proof state, weather,
+    technology, recent alerts, match time. Built from the same bridge views as the single tools, so it
     carries nothing they would not; without the bridge it is an error, never zeros.
     """
     start = time.time()
@@ -522,6 +524,26 @@ def get_situation_brief(session_id: str) -> dict:
             entry["under_construction"] += int(bool(b.get("is_under_construction")))
             entry["queued"] += int(b.get("queue_count", 0)) + int(b.get("research_queue_count", 0))
         health = _fetch_from_bridge("health")
+        snap = snapshot or {}
+        # Bridge already limits enemy buildings to visible or last seen; tile is a valid MOVE_GROUP target (= attack it).
+        enemy_buildings = [{
+            "building_type": b.get("building_type", "?"),
+            "tile": {"x": b.get("grid_x", -1), "y": b.get("grid_y", -1)},
+            "health": b.get("hp", 0),
+            "max_health": b.get("max_hp", 0),
+        } for b in snap.get("buildings") or [] if b.get("team_id") not in (player, "", None) and not b.get("is_destroyed")]
+        known_nodes = [n for n in snap.get("resource_nodes") or [] if n.get("explored") and not n.get("is_depleted")]
+        resources_known = {}
+        for n in known_nodes:
+            entry = resources_known.setdefault(n.get("resource_type", "?"), {"nodes": 0, "remaining": 0})
+            entry["nodes"] += 1
+            entry["remaining"] += int(n.get("amount_remaining", 0))
+        mine, theirs = (snap.get("proofs_p1", 0), snap.get("proofs_p2", 0)) if player == "Player1" else (snap.get("proofs_p2", 0), snap.get("proofs_p1", 0))
+        proof = {"active": bool(snap.get("proof_active")), "my_proofs": mine, "enemy_proofs": theirs,
+                 "proofs_to_win": _PROOF["proofsToWin"], "zone_radius_m": _PROOF["zoneRadius"], "hold_s": _PROOF["holdSeconds"]}
+        if proof["active"]:
+            proof.update(target=snap.get("proof_target", 0), my_ring_total=snap.get("proof_ring_total", 0),
+                         remaining_s=round(float(snap.get("proof_remaining", 0)), 1))
         alerts = part(get_recent_events(session_id))
 
         result = {
@@ -532,6 +554,9 @@ def get_situation_brief(session_id: str) -> dict:
             "visible_enemies": enemies,
             "weather": {k: v for k, v in get_weather_forecast(session_id).items() if k != "source"},
             "technology": {k: v for k, v in get_technology_status(session_id).items() if k not in ("source", "population_cap")},
+            "enemy_buildings": enemy_buildings if snapshot else {"error": BRIDGE_UNAVAILABLE},
+            "resources_known": resources_known if snapshot else {"error": BRIDGE_UNAVAILABLE},
+            "obelisk_proof": proof if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "alerts": alerts if isinstance(alerts, dict) else alerts[-MAX_BRIEF_ALERTS:],  # newest last
             "source": "live_unity_bridge",
         }

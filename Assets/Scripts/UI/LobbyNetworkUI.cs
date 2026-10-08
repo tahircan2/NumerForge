@@ -169,7 +169,7 @@ public class LobbyNetworkUI : MonoBehaviour
 
         // The host generates the map when the countdown ends and the frame stalls; this covers it.
         if (loadingScreen != null && RTSNetworkManager.Instance != null)
-            loadingScreen.SetActive(RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.StartingCountdown
+            loadingScreen.SetActive(soloLoading || RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.StartingCountdown
                                     && RTSNetworkManager.Instance.countdownTimer <= 1f);
 
         // Continuously refresh countdown timer during countdown state
@@ -935,10 +935,23 @@ public class LobbyNetworkUI : MonoBehaviour
         }
     }
 
+    private bool soloLoading;
+
     private void OnBotStartClicked()
     {
-        if (RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.IsHostAuthority)
-            RTSNetworkManager.Instance.StartSoloMatch(withBot: true);
+        if (soloLoading || RTSNetworkManager.Instance == null || !RTSNetworkManager.Instance.IsHostAuthority) return;
+        StartCoroutine(StartSoloBehindCover());
+    }
+
+    // Map generation stalls the frame: draw the loading cover first, or the lobby just freezes under the click.
+    private System.Collections.IEnumerator StartSoloBehindCover()
+    {
+        soloLoading = true;
+        if (loadingScreen != null) loadingScreen.SetActive(true);
+        yield return null;
+        yield return null;
+        if (RTSNetworkManager.Instance != null) RTSNetworkManager.Instance.StartSoloMatch(withBot: true);
+        soloLoading = false;
     }
 
     private void OnCycleBotDifficulty()

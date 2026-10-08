@@ -51,7 +51,7 @@ TOOL_STEPS = 5
 MEMORY_TURNS = 6
 REQUEST_TIMEOUT_S = 90
 # Single model source for agent, gateway and benchmark: OPENAI_MODEL in ai/mcp-server/.env.
-MODEL_NAME = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+MODEL_NAME = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")  # presentation model (owner 2026-10-08)
 # Low effort keeps a tool round trip near the 3 s target (plan A1); raise it in .env if answers get shallow.
 REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "low")
 
@@ -116,12 +116,21 @@ the host executes it.
 - BUILD: `building_type` and `target_tile` {x, y}: a grid tile from `get_build_sites` for that building type, never
   world coordinates, never invented.
 - MOVE_GROUP: `unit_ids` from `get_army_status`, and `target_zone` or a `target_tile` (an enemy's `tile` from
-  `get_visible_enemies` works).
+  `get_visible_enemies` works). A `target_tile` of a building in the brief's `enemy_buildings` is an ATTACK order:
+  soldiers attack that building on arrival (workers only walk). Destroying the enemy Town Center wins the match.
 - RESEARCH: `technology_id`.
 - CAST_OPERATION: `operation_type`, `target_unit_id` (own unit from `get_army_status` for ADD/MULTIPLY/POWER, visible
   enemy from `get_visible_enemies` for SUBTRACT/DIVIDE/DERIVATIVE/MEASURE), and `operation_value` (integer) for ADD,
   SUBTRACT, MULTIPLY, DIVIDE, POWER.
 - `confidence`: your own estimate (0-1) that the plan works in the current state, judged from the tool data.
+
+## Game facts the brief carries
+- Obelisk Proof (`obelisk_proof`): while active, the non-worker units of a side standing within `zone_radius_m` of the
+  Obelisk must have Values summing to exactly `target` for `hold_s` seconds; first to `proofs_to_win` wins the match.
+  Own unit Values are in `get_army_status` (`value`); compare `my_ring_total` with `target` and say which units to
+  move in or out, or which ADD / MULTIPLY to cast.
+- `resources_known`: explored, not yet depleted resource stock by type. Unexplored resources are fogged; suggest a
+  Scout (Town Center, Age I, widest vision) to find more.
 
 ## Live situation and validation
 Each question comes with a fresh `get_situation_brief` result (below the rules). Use it for the overview; call the

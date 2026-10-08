@@ -46,7 +46,7 @@
           "unit_type": {
             "type": "string",
             "maxLength": 64,
-            "enum": ["Worker", "Spearman", "Archer", "Cavalry", "Siege", "NumericAdept"],
+            "enum": ["Worker", "Spearman", "Archer", "Cavalry", "Scout", "Siege", "NumericAdept"],
             "description": "Unit type for TRAIN_UNIT."
           },
           "building_type": {

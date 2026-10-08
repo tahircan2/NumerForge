@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>Toast queue under the top ribbon and a cursor-following tooltip, both on the HUD canvas (R2-04).</summary>
+/// <summary>Toast queue under the top ribbon and a right-side explanation card, both on the HUD canvas (R2-04).</summary>
 public class HudOverlay : MonoBehaviour
 {
     public static HudOverlay Instance { get; private set; }
@@ -25,10 +25,17 @@ public class HudOverlay : MonoBehaviour
 
     public static void Toast(string msg) { if (Instance != null) Instance.AddToast(msg); }
 
+    // Explanations sit in a fixed card on the right, between the proof panel and the command deck (owner 2026-10-08),
+    // as tall as the text so a red requirement line never spills out of it.
+    private const float TipWidth = 400f, TipPad = 10f;
+
     public static void ShowTip(string text)
     {
         if (Instance == null || Instance.tip == null) return;
-        Instance.tipText.text = text;
+        var t = Instance.tipText;
+        t.text = text;
+        float h = t.GetPreferredValues(text, TipWidth - 2f * TipPad - 4f, 0f).y;
+        Instance.tip.sizeDelta = new Vector2(TipWidth, Mathf.Max(48f, h + 2f * TipPad));
         Instance.tip.gameObject.SetActive(true);
     }
 
@@ -49,12 +56,14 @@ public class HudOverlay : MonoBehaviour
         v.childForceExpandHeight = false;
         v.childControlWidth = true;
 
-        var panel = UiTheme.Panel(canvas, "Tooltip", Vector2.zero, Vector2.zero, UiTheme.WoodDark, card: true, raycast: false);
+        var panel = UiTheme.Panel(canvas, "Tooltip", new Vector2(1f, 0.36f), new Vector2(1f, 0.36f), UiTheme.WoodDark, card: true, raycast: false);
         tip = (RectTransform)panel.transform;
-        tip.pivot = new Vector2(0f, 0f);
-        tip.sizeDelta = new Vector2(340f, 76f);
-        tipText = UiTheme.Text(panel.gameObject, "Text", Vector2.zero, Vector2.one, new Vector2(10, 6), new Vector2(-10, -6),
-            UiTheme.SizeBody, UiTheme.Ivory, "", TextAlignmentOptions.MidlineLeft);
+        tip.pivot = new Vector2(1f, 0f);
+        tip.anchoredPosition = new Vector2(-20f, 0f);
+        tip.sizeDelta = new Vector2(TipWidth, 76f);
+        tipText = UiTheme.Text(panel.gameObject, "Text", Vector2.zero, Vector2.one, new Vector2(TipPad, TipPad), new Vector2(-TipPad, -TipPad),
+            UiTheme.SizeBody, UiTheme.Ivory, "", TextAlignmentOptions.TopLeft);
+        tipText.enableAutoSizing = false;
         tipText.overflowMode = TextOverflowModes.Overflow;
         tip.gameObject.SetActive(false);
     }
@@ -79,16 +88,6 @@ public class HudOverlay : MonoBehaviour
 
         DrawAlertArrows();
 
-        if (tip == null || !tip.gameObject.activeSelf) return;
-        var mouse = UnityEngine.InputSystem.Mouse.current;
-        if (mouse == null) return;
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, mouse.position.ReadValue(), null, out var p);
-        // Anchors are the canvas bottom-left (0,0), so local point from the canvas centre needs the half-size offset.
-        var size = canvasRect.rect.size;
-        var pos = p + size * 0.5f + new Vector2(14f, 14f);
-        pos.x = Mathf.Min(pos.x, size.x - tip.sizeDelta.x);
-        pos.y = Mathf.Min(pos.y, size.y - tip.sizeDelta.y);
-        tip.anchoredPosition = pos;
     }
 
     // Own units/buildings losing HP off-screen point an arrow at the screen edge. Read from synced HP, so host and client agree.
