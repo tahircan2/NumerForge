@@ -6,12 +6,12 @@ using UnityEngine;
 
 public static class ArtReadabilityChecks
 {
-    public static void RunFogBuffers(VolumetricFog fog)
+    public static void RunFogBuffers(FogComposite fog)
     {
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
-        var tick = (Action)Delegate.CreateDelegate(typeof(Action), fog, typeof(VolumetricFog).GetMethod("LateUpdate", flags));
-        var directions = typeof(VolumetricFog).GetField("ambientDirections", flags);
-        var colors = typeof(VolumetricFog).GetField("ambient", flags);
+        var tick = (Action)Delegate.CreateDelegate(typeof(Action), fog, typeof(FogComposite).GetMethod("LateUpdate", flags));
+        var directions = typeof(FogComposite).GetField("ambientDirections", flags);
+        var colors = typeof(FogComposite).GetField("ambient", flags);
         object originalDirections = directions.GetValue(fog), originalColors = colors.GetValue(fog);
         var previous = RenderSettings.ambientProbe;
         try
@@ -25,7 +25,7 @@ public static class ArtReadabilityChecks
                 probe = RenderSettings.ambientProbe;
                 probe.Evaluate(new[] { Vector3.up }, expected);
                 tick(); tick();
-                var mat = (Material)typeof(VolumetricFog).GetField("mat", flags).GetValue(fog);
+                var mat = (Material)typeof(FogComposite).GetField("mat", flags).GetValue(fog);
                 if (!ReferenceEquals(originalDirections, directions.GetValue(fog)) ||
                     !ReferenceEquals(originalColors, colors.GetValue(fog)) ||
                     (mat.GetColor("_FogAmbient") - expected[0] * RenderSettings.ambientIntensity).maxColorComponent > .0001f ||
@@ -39,44 +39,52 @@ public static class ArtReadabilityChecks
 
     public static void Run(Shader shader = null)
     {
-        if (shader == null) shader = Shader.Find("Hidden/VolumetricFog");
+        if (shader == null) shader = Shader.Find("Hidden/FogComposite");
         if (shader == null || !shader.isSupported || UnityEditor.ShaderUtil.ShaderHasError(shader))
-            throw new Exception("Volumetric fog shader is unavailable or has errors.");
+            throw new Exception("Fog composite shader is unavailable or has errors.");
         var mat = new Material(shader);
-        var noise = new Texture3D(1, 1, 1, TextureFormat.RGBA32, false);
-        var output = new RenderTexture(4, 4, 0, RenderTextureFormat.ARGBFloat);
+        var src = new Texture2D(1, 1, TextureFormat.RGBAFloat, false, true);
+        var mask = new Texture2D(1, 1, TextureFormat.RGBAFloat, false, true);
+        var output = new RenderTexture(4, 4, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
         var pixel = new Texture2D(4, 4, TextureFormat.RGBAFloat, false, true);
         var previous = RenderTexture.active;
-        Vector4 previousCamera = Shader.GetGlobalVector("_WorldSpaceCameraPos");
         try
         {
-            noise.SetPixels(new[] { Color.white }); noise.Apply();
-            mat.SetTexture("_FogNoise", noise);
-            mat.SetTexture("_FowMask", Texture2D.whiteTexture);
+            FogComposite.ApplyLook(mat);
+            mat.SetTexture("_FowMask", mask);
             mat.SetTexture("_CameraDepthTexture", Texture2D.whiteTexture);
-            mat.SetVector("_FowMapBounds", new Vector4(-100, -100, 200, 200));
-            foreach (string corner in new[] { "BL", "BR", "TL", "TR" })
-                mat.SetVector("_FogRay" + corner, Vector3.forward);
-            mat.SetVector("_FogSunDir", Vector3.down);
-            mat.SetColor("_FogSunColor", Color.black);
-            mat.SetColor("_FogAmbient", Color.white);
-            mat.SetColor("_FogAlbedo", Color.white);
-            mat.SetColor("_FogUnexploredAlbedo", Color.white);
-            // Deliberately optically thick, even if the Editor supplies a near-plane depth texture.
-            mat.SetVector("_FogParams", new Vector4(30, 16, 8, 10));
-            Shader.SetGlobalVector("_WorldSpaceCameraPos", Vector4.zero);
-            foreach (int steps in new[] { 12, 24 })
+            mat.SetVector("_ZBufferParams", new Vector4(0, 0, 0, .1f)); // any depth sample -> eye depth 10 m
+            mat.SetVector("_WorldSpaceCameraPos", Vector4.zero);
+            mat.SetVector("_FowMapBounds", new Vector4(-1000, -1000, 2000, 2000));
+            foreach (string corner in new[] { "BL", "BR", "TL", "TR" }) mat.SetVector("_FogRay" + corner, Vector3.forward);
+            mat.SetVector("_FogParams", new Vector4(0, 12, 250, 0)); // haze off: isolate the V/E grade
+            mat.SetFloat("_StormFog", 0);
+            Color Shade(Color scene, Color m)
             {
-                mat.SetVector("_FogParams2", new Vector4(.045f, .12f, steps, .03f));
-                Graphics.Blit(Texture2D.blackTexture, output, mat, 0);
+                src.SetPixel(0, 0, scene); src.Apply();
+                mask.SetPixel(0, 0, m); mask.Apply();
+                Graphics.Blit(src, output, mat, 0);
                 RenderTexture.active = output;
                 pixel.ReadPixels(new Rect(0, 0, 4, 4), 0, 0); pixel.Apply();
-                Color result = pixel.GetPixel(1, 1);
-                if (!float.IsFinite(result.r) || result.a >= .99f || result.a < 0 ||
-                    Mathf.Abs(result.r + result.a - 1) > .002f ||
-                    Mathf.Abs(result.g + result.a - 1) > .002f || Mathf.Abs(result.b + result.a - 1) > .002f)
-                    throw new Exception("GPU fog fails energy conservation at " + steps + " steps: " + result);
+                return pixel.GetPixel(1, 1);
             }
+            float Lum(Color c) => .2126f * c.r + .7152f * c.g + .0722f * c.b;
+            float Chroma(Color c) => (c.maxColorComponent - Mathf.Min(c.r, Mathf.Min(c.g, c.b))) / Lum(c);
+            Color grass = new Color(.18f, .32f, .08f), road = new Color(.45f, .36f, .25f);
+            foreach (Color scene in new[] { grass, road })
+            {
+                Color visible = Shade(scene, new Color(0, 0, 0, 0)), explored = Shade(scene, new Color(0, 1, 0, 0));
+                float brightness = Mathf.LinearToGammaSpace(Lum(explored)) / Mathf.LinearToGammaSpace(Lum(scene));
+                float saturation = Chroma(explored) / Chroma(scene);
+                if (Mathf.Abs(visible.r - scene.r) + Mathf.Abs(visible.g - scene.g) + Mathf.Abs(visible.b - scene.b) > .002f)
+                    throw new Exception("Fog composite changes visible ground: " + visible);
+                if (brightness < .45f || brightness > .60f || saturation > .35f)
+                    throw new Exception($"Explored grade off target: brightness {brightness:F3}, saturation {saturation:F3}.");
+                Debug.Log($"[ArtReadabilityChecks] explored brightness {brightness:F3} saturation {saturation:F3}");
+            }
+            Color a = Shade(grass, Color.white), b = Shade(Color.white * 4, Color.white);
+            if (Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) > .0001f)
+                throw new Exception("Unexplored shroud leaks scene colour: " + a + " vs " + b);
             foreach (string team in new[] { "Player1", "Player2" })
             {
                 Color quiet = UnitSilhouette.CoverColor(team, false), emphasis = UnitSilhouette.CoverColor(team, true);
@@ -88,10 +96,9 @@ public static class ArtReadabilityChecks
         finally
         {
             RenderTexture.active = previous;
-            Shader.SetGlobalVector("_WorldSpaceCameraPos", previousCamera);
             output.Release();
             UnityEngine.Object.DestroyImmediate(output); UnityEngine.Object.DestroyImmediate(pixel);
-            UnityEngine.Object.DestroyImmediate(noise); UnityEngine.Object.DestroyImmediate(mat);
+            UnityEngine.Object.DestroyImmediate(src); UnityEngine.Object.DestroyImmediate(mask); UnityEngine.Object.DestroyImmediate(mat);
         }
         if (!Application.isPlaying)
         {
@@ -119,7 +126,7 @@ public static class ArtReadabilityChecks
             }
             finally { UnityEngine.Object.DestroyImmediate(unit); }
         }
-        Debug.Log("[ArtReadabilityChecks] PASS actual GPU fog energy / friendly selection contrast / camera gap / cover parts");
+        Debug.Log("[ArtReadabilityChecks] PASS actual GPU fog V/E grade + shroud / friendly selection contrast / camera gap / cover parts");
     }
 }
 #endif
