@@ -71,16 +71,36 @@ public static class ArtReadabilityChecks
             float Lum(Color c) => .2126f * c.r + .7152f * c.g + .0722f * c.b;
             float Chroma(Color c) => (c.maxColorComponent - Mathf.Min(c.r, Mathf.Min(c.g, c.b))) / Lum(c);
             Color grass = new Color(.18f, .32f, .08f), road = new Color(.45f, .36f, .25f);
-            foreach (Color scene in new[] { grass, road })
+            const string exploredPref = "set.fogExplored";
+            bool hadPref = PlayerPrefs.HasKey(exploredPref);
+            float savedPref = PlayerPrefs.GetFloat(exploredPref);
+            try
             {
-                Color visible = Shade(scene, new Color(0, 0, 0, 0)), explored = Shade(scene, new Color(0, 1, 0, 0));
-                float brightness = Mathf.LinearToGammaSpace(Lum(explored)) / Mathf.LinearToGammaSpace(Lum(scene));
-                float saturation = Chroma(explored) / Chroma(scene);
-                if (Mathf.Abs(visible.r - scene.r) + Mathf.Abs(visible.g - scene.g) + Mathf.Abs(visible.b - scene.b) > .002f)
-                    throw new Exception("Fog composite changes visible ground: " + visible);
-                if (brightness < .45f || brightness > .60f || saturation > .35f)
-                    throw new Exception($"Explored grade off target: brightness {brightness:F3}, saturation {saturation:F3}.");
-                Debug.Log($"[ArtReadabilityChecks] explored brightness {brightness:F3} saturation {saturation:F3}");
+                foreach (float setting in new[] { GameSettings.FogExploredMin, .52f, GameSettings.FogExploredMax })
+                {
+                    PlayerPrefs.SetFloat(exploredPref, setting);
+                    FogComposite.ApplyLook(mat);
+                    foreach (Color scene in new[] { grass, road })
+                    {
+                        Color visible = Shade(scene, new Color(0, 0, 0, 0)), explored = Shade(scene, new Color(0, 1, 0, 0));
+                        float brightness = Mathf.LinearToGammaSpace(Lum(explored)) / Mathf.LinearToGammaSpace(Lum(scene));
+                        float saturation = Chroma(explored) / Chroma(scene);
+                        if (Mathf.Abs(visible.r - scene.r) + Mathf.Abs(visible.g - scene.g) + Mathf.Abs(visible.b - scene.b) > .002f)
+                            throw new Exception("Fog composite changes visible ground: " + visible);
+                        if (brightness < .45f || brightness > .60f || saturation > .35f)
+                            throw new Exception($"Explored grade off target at {setting}: brightness {brightness:F3}, saturation {saturation:F3}.");
+                        // The minimap grades its sRGB terrain on the CPU; it must land on the same displayed colour.
+                        Color32 gpu = explored.gamma, cpu = FogComposite.GradeExplored(scene.gamma);
+                        if (Mathf.Abs(gpu.r - cpu.r) > 2 || Mathf.Abs(gpu.g - cpu.g) > 2 || Mathf.Abs(gpu.b - cpu.b) > 2)
+                            throw new Exception($"Minimap explored tone {cpu} differs from main view {gpu} at {setting}.");
+                        Debug.Log($"[ArtReadabilityChecks] explored {setting:F2}: brightness {brightness:F3} saturation {saturation:F3} minimap {cpu} main {gpu}");
+                    }
+                }
+            }
+            finally
+            {
+                if (hadPref) PlayerPrefs.SetFloat(exploredPref, savedPref); else PlayerPrefs.DeleteKey(exploredPref);
+                FogComposite.ApplyLook(mat);
             }
             Color a = Shade(grass, Color.white), b = Shade(Color.white * 4, Color.white);
             if (Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) > .0001f)

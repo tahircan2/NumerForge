@@ -294,7 +294,7 @@ public class FogOfWarManager : MonoBehaviour
         }
         float dt = Time.unscaledDeltaTime;
         blurMat.SetVector(TileUVId, new Vector2(1f / sizeX, 1f / sizeY));
-        blurMat.SetVector(RatesId, new Vector2(dt / MaskOpenTime, dt / MaskCloseTime));
+        blurMat.SetVector(RatesId, GameSettings.ReducedMotion ? Vector2.one : new Vector2(dt / MaskOpenTime, dt / MaskCloseTime));
         blurMat.SetTexture(PrevTexId, maskA);
         Graphics.Blit(fog3DTexture, maskTemp, blurMat, 0);
         Graphics.Blit(maskTemp, maskB, blurMat, 1);

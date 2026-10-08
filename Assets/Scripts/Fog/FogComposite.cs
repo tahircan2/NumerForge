@@ -12,9 +12,10 @@ public class FogComposite : MonoBehaviour
     public static bool Active { get; private set; }
 
     public static float BaseHaze = 0.009f; // haze extinction (1/m) below the haze top: aerial depth
-    private const float ExploredBrightness = 0.52f; // display-space luminance ratio vs. visible (plan §4.1: 0.45–0.60)
+    private const float ReducedHaze = 0.4f;
     private const float ExploredDesaturation = 0.7f;
     private static readonly Color Shroud = new Color(0.17f, 0.155f, 0.11f); // sRGB, unlit; warm so PP_Global's cool lift lands neutral (~30,29,33)
+    public static readonly Color32 ShroudOnScreen = new Color32(31, 29, 33, 255); // the shroud as displayed; UI (minimap) uses it directly
     private static readonly int SrcId = Shader.PropertyToID("_FogSrc");
 
     private Camera cam;
@@ -25,12 +26,27 @@ public class FogComposite : MonoBehaviour
     private readonly Vector3[] ambientDirections = { Vector3.up };
     private readonly Color[] ambient = new Color[1];
 
+    private static bool Linear => QualitySettings.activeColorSpace == ColorSpace.Linear;
+    // Display-space luminance ratio vs. visible (GameSettings.FogExplored) as a buffer-space gain.
+    private static float ExploredGain => Linear ? Mathf.Pow(GameSettings.FogExplored, 2.2f) : GameSettings.FogExplored;
+
     public static void ApplyLook(Material m)
     {
-        bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
-        m.SetVector("_FogGrade", new Vector4(linear ? Mathf.Pow(ExploredBrightness, 2.2f) : ExploredBrightness, ExploredDesaturation));
-        m.SetColor("_FogShroud", linear ? Shroud.linear : Shroud);
+        m.SetVector("_FogGrade", new Vector4(ExploredGain, ExploredDesaturation));
+        m.SetColor("_FogShroud", Linear ? Shroud.linear : Shroud);
     }
+
+    /// <summary>CPU twin of the shader's explored grade for an sRGB colour (minimap), so both views share one tone.</summary>
+    public static Color32 GradeExplored(Color32 srgb)
+    {
+        Color c = Linear ? ((Color)srgb).linear : (Color)srgb;
+        float l = 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+        c = Color.Lerp(c, new Color(l, l, l), ExploredDesaturation) * ExploredGain;
+        c.a = 1f;
+        return Linear ? c.gamma : c;
+    }
+
+    private void Restyle() { if (mat != null) ApplyLook(mat); }
 
     private void OnEnable()
     {
@@ -43,11 +59,13 @@ public class FogComposite : MonoBehaviour
         cam.AddCommandBuffer(CameraEvent.AfterForwardAlpha, cmd);
         cam.depthTextureMode |= DepthTextureMode.Depth;
         Active = true;
+        GameSettings.Changed += Restyle;
     }
 
     private void OnDisable()
     {
         Active = false;
+        GameSettings.Changed -= Restyle;
         if (cmd != null) { cam.RemoveCommandBuffer(CameraEvent.AfterForwardAlpha, cmd); cmd.Release(); cmd = null; }
         if (mat != null) Destroy(mat);
     }
@@ -70,7 +88,7 @@ public class FogComposite : MonoBehaviour
         mat.SetColor("_FogSunColor", sun != null ? sun.color * sun.intensity : Color.white);
         mat.SetColor("_FogAmbient", ambient[0] * RenderSettings.ambientIntensity);
         mat.SetColor("_FogAlbedo", new Color(0.62f, 0.68f, 0.78f));
-        mat.SetVector("_FogParams", new Vector4(BaseHaze, 12f, 250f, 0f));
+        mat.SetVector("_FogParams", new Vector4(BaseHaze * (GameSettings.ReducedAtmosphere ? ReducedHaze : 1f), 12f, 250f, 0f));
 
         cmd.GetTemporaryRT(SrcId, -1, -1, 0, FilterMode.Point, cam.allowHDR ? RenderTextureFormat.DefaultHDR : RenderTextureFormat.Default);
         cmd.Blit(BuiltinRenderTextureType.CameraTarget, SrcId);
