@@ -169,6 +169,11 @@ Three tile states:
 | Explored/Fogged | Terrain, buildings (last known), resource nodes. NOT: moving enemies, current army count |
 | Unexplored | Nothing |
 
+Line of sight: a unit sees tiles within its vision radius unless a building footprint or a standing forest
+(Wood node) lies between them; the blocking tile itself is seen, tiles behind it are not. Sight is symmetric.
+Rivers, bridges, grass and decoration never block sight; a cut-down forest stops blocking. Buildings see their
+full vision radius. Construction sites and garrisoned units give no vision.
+
 Value visibility: Enemy Value is hidden by default. Revealed by:
 1. MEASURE operation (NumericAdept)
 2. Direct combat (combat reveal, lasts 20 s)
