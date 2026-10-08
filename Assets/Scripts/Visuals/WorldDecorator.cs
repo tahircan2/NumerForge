@@ -523,6 +523,7 @@ public class WorldDecorator : MonoBehaviour
             int treeMax = Mathf.RoundToInt(perimeter * ringW * 0.45f / 4f); // closed canopy: the ground should hardly show
             int rockMax = Mathf.RoundToInt(perimeter * ringW / 400f);
             int trees = 0, rocks = 0;
+            RingTreeRenderer ringTreeRenderer = null; // ring trees outside the map: instanced, no GameObject each
             for (int i = 0; i < (treeMax + rockMax) * 14 && (trees < treeMax || rocks < rockMax); i++)
             {
                 float rx = Random.Range(-outerX, outerX), rz = Random.Range(-outerZ, outerZ);
@@ -562,7 +563,16 @@ public class WorldDecorator : MonoBehaviour
                     scale = Random.Range(1.5f, 2.6f);
                 }
 
-                var nObj = Instantiate(prefab, new Vector3(rx, gy, rz), Quaternion.Euler(0, Random.Range(0f, 360f), 0), natureRoot);
+                var rot = Quaternion.Euler(0, Random.Range(0f, 360f), 0);
+                if (!rock && !inside)
+                {
+                    if (ringTreeRenderer == null) ringTreeRenderer = natureRoot.gameObject.AddComponent<RingTreeRenderer>();
+                    ringTreeRenderer.Add(prefab, new Vector3(rx, gy, rz), rot, scale);
+                    trees++;
+                    treeGrid.Add(pos2D);
+                    continue;
+                }
+                var nObj = Instantiate(prefab, new Vector3(rx, gy, rz), rot, natureRoot);
                 nObj.transform.localScale *= scale;
                 nObj.name = rock ? $"RingRock_{rocks++}" : $"Nature_{trees++}";
                 foreach (var col in nObj.GetComponentsInChildren<Collider>()) SafeDestroy(col);
