@@ -1,0 +1,168 @@
+{
+  "date": "2026-10-06",
+  "environment": "Unity Editor real fixed-resolution Game View; diagnostic factory army; gameplay/physical usability not accepted",
+  "cases": [
+    {
+      "w": 1366,
+      "h": 768,
+      "scale": 0.8,
+      "lang": 0,
+      "age": 1,
+      "ok": true,
+      "result": "PASS 1366x768 scale0.8 lang0"
+    },
+    {
+      "w": 1366,
+      "h": 768,
+      "scale": 0.8,
+      "lang": 1,
+      "age": 2,
+      "ok": true,
+      "result": "PASS 1366x768 scale0.8 lang1"
+    },
+    {
+      "w": 1366,
+      "h": 768,
+      "scale": 1,
+      "lang": 0,
+      "age": 3,
+      "ok": true,
+      "result": "PASS 1366x768 scale1 lang0"
+    },
+    {
+      "w": 1366,
+      "h": 768,
+      "scale": 1,
+      "lang": 1,
+      "age": 1,
+      "ok": true,
+      "result": "PASS 1366x768 scale1 lang1"
+    },
+    {
+      "w": 1366,
+      "h": 768,
+      "scale": 1.25,
+      "lang": 0,
+      "age": 2,
+      "ok": true,
+      "result": "PASS 1366x768 scale1.25 lang0"
+    },
+    {
+      "w": 1366,
+      "h": 768,
+      "scale": 1.25,
+      "lang": 1,
+      "age": 3,
+      "ok": true,
+      "result": "PASS 1366x768 scale1.25 lang1"
+    },
+    {
+      "w": 1920,
+      "h": 1080,
+      "scale": 0.8,
+      "lang": 0,
+      "age": 1,
+      "ok": true,
+      "result": "PASS 1920x1080 scale0.8 lang0"
+    },
+    {
+      "w": 1920,
+      "h": 1080,
+      "scale": 0.8,
+      "lang": 1,
+      "age": 2,
+      "ok": true,
+      "result": "PASS 1920x1080 scale0.8 lang1"
+    },
+    {
+      "w": 1920,
+      "h": 1080,
+      "scale": 1,
+      "lang": 0,
+      "age": 3,
+      "ok": true,
+      "result": "PASS 1920x1080 scale1 lang0"
+    },
+    {
+      "w": 1920,
+      "h": 1080,
+      "scale": 1,
+      "lang": 1,
+      "age": 1,
+      "ok": true,
+      "result": "PASS 1920x1080 scale1 lang1"
+    },
+    {
+      "w": 1920,
+      "h": 1080,
+      "scale": 1.25,
+      "lang": 0,
+      "age": 2,
+      "ok": true,
+      "result": "PASS 1920x1080 scale1.25 lang0"
+    },
+    {
+      "w": 1920,
+      "h": 1080,
+      "scale": 1.25,
+      "lang": 1,
+      "age": 3,
+      "ok": true,
+      "result": "PASS 1920x1080 scale1.25 lang1"
+    },
+    {
+      "w": 2560,
+      "h": 1440,
+      "scale": 0.8,
+      "lang": 0,
+      "age": 1,
+      "ok": true,
+      "result": "PASS 2560x1440 scale0.8 lang0"
+    },
+    {
+      "w": 2560,
+      "h": 1440,
+      "scale": 0.8,
+      "lang": 1,
+      "age": 2,
+      "ok": true,
+      "result": "PASS 2560x1440 scale0.8 lang1"
+    },
+    {
+      "w": 2560,
+      "h": 1440,
+      "scale": 1,
+      "lang": 0,
+      "age": 3,
+      "ok": true,
+      "result": "PASS 2560x1440 scale1 lang0"
+    },
+    {
+      "w": 2560,
+      "h": 1440,
+      "scale": 1,
+      "lang": 1,
+      "age": 1,
+      "ok": true,
+      "result": "PASS 2560x1440 scale1 lang1"
+    },
+    {
+      "w": 2560,
+      "h": 1440,
+      "scale": 1.25,
+      "lang": 0,
+      "age": 2,
+      "ok": true,
+      "result": "PASS 2560x1440 scale1.25 lang0"
+    },
+    {
+      "w": 2560,
+      "h": 1440,
+      "scale": 1.25,
+      "lang": 1,
+      "age": 3,
+      "ok": true,
+      "result": "PASS 2560x1440 scale1.25 lang1"
+    }
+  ]
+}
