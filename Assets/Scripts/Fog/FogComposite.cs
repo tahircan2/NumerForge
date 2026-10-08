@@ -16,6 +16,9 @@ public class FogComposite : MonoBehaviour
     private const float ExploredDesaturation = 0.7f;
     private static readonly Color Shroud = new Color(0.17f, 0.155f, 0.11f); // sRGB, unlit; warm so PP_Global's cool lift lands neutral (~30,29,33)
     public static readonly Color32 ShroudOnScreen = new Color32(31, 29, 33, 255); // the shroud as displayed; UI (minimap) uses it directly
+    private const float LayerHeight = 3f;   // m: thin fog layer the edge rises into
+    private const float WallStrength = 0.6f; // how much of the layer's own mask covers what is seen through it
+    private const float EdgeWarp = 1.8f;     // m: noise displacement of the mask edge
     private static readonly int SrcId = Shader.PropertyToID("_FogSrc");
 
     private Camera cam;
@@ -34,6 +37,7 @@ public class FogComposite : MonoBehaviour
     {
         m.SetVector("_FogGrade", new Vector4(ExploredGain, ExploredDesaturation));
         m.SetColor("_FogShroud", Linear ? Shroud.linear : Shroud);
+        m.SetVector("_FogWall", new Vector4(LayerHeight, WallStrength, EdgeWarp, GameSettings.ReducedMotion ? 0f : 1f));
     }
 
     /// <summary>CPU twin of the shader's explored grade for an sRGB colour (minimap), so both views share one tone.</summary>
