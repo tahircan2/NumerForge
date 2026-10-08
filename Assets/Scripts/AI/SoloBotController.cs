@@ -702,7 +702,7 @@ public class SoloBotController : MonoBehaviour
         float bestD = siege.attackRange + reach;
         foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
-            if (b == null || b.IsDestroyed || b.teamId == Team || string.IsNullOrEmpty(b.teamId) || !VisibilityService.IsEnemyVisible(Team, b.transform.position)) continue;
+            if (b == null || b.IsDestroyed || b.teamId == Team || string.IsNullOrEmpty(b.teamId) || !VisibilityService.IsBuildingVisible(Team, b)) continue;
             float d = Vector3.Distance(siege.transform.position, b.transform.position);
             if (d < bestD) { bestD = d; best = b; }
         }

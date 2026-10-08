@@ -201,7 +201,7 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
             // Seen now: live marker; a ghost (last seen, out of sight) is a hollow, muted diamond: same hue, reads as memory.
             foreach (var s in fog.LastSeenBuildings(localTeam).Values)
             {
-                bool live = fog.IsTileVisible(localTeam, s.position);
+                bool live = fog.IsFootprintVisible(localTeam, s.type, s.position);
                 PlotMarker(s.position, live ? ColEnemyBld : ColEnemyGhost, 3, true, live);
             }
         }

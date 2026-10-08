@@ -914,7 +914,7 @@ public class AiCommanderPanel : MonoBehaviour
         foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
             if (b == null || b.IsDestroyed || string.IsNullOrEmpty(b.teamId) || b.teamId == team) continue;
-            if (!VisibilityService.IsEnemyVisible(team, b.transform.position) && (seen == null || !seen.ContainsKey(b.buildingId))) continue;
+            if (!VisibilityService.IsBuildingVisible(team, b) && (seen == null || !seen.ContainsKey(b.buildingId))) continue;
             var area = Building.FootprintBounds(b.buildingType, b.transform.position);
             area.Expand(new Vector3(6f, 0f, 6f));
             if (area.Contains(new Vector3(pos.x, area.center.y, pos.z))) return b;

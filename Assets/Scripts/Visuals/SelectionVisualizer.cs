@@ -79,7 +79,7 @@ public class SelectionVisualizer : MonoBehaviour
         {
             var b = SelectionManager.Instance.SelectedBuilding;
             bool isFriendly = (b.teamId == SelectionManager.Instance.playerTeam);
-            bool inFog = !isFriendly && FogOfWarManager.Instance != null && !FogOfWarManager.Instance.IsTileVisible(SelectionManager.Instance.playerTeam, b.transform.position);
+            bool inFog = !isFriendly && FogOfWarManager.Instance != null && !FogOfWarManager.Instance.IsBuildingVisible(SelectionManager.Instance.playerTeam, b);
 
             if (!inFog)
             {

@@ -172,6 +172,10 @@ public static class VisibilityService
         return FogOfWarManager.Instance.IsTileVisible(playerSession, worldPos);
     }
 
+    /// <summary>True when any footprint tile of <paramref name="b"/> is Visible to the player: its centre never is from outside.</summary>
+    public static bool IsBuildingVisible(string playerSession, Building b) =>
+        FogOfWarManager.Instance != null && FogOfWarManager.Instance.IsBuildingVisible(playerSession, b);
+
     public static bool IsPositionExplored(string playerSession, Vector3 worldPos) => FogOfWarManager.Instance != null
         && FogOfWarManager.Instance.GetTileStateAtWorldPos(playerSession, worldPos) != FogState.Unexplored;
 
