@@ -1,0 +1,27 @@
+{
+    "focus": "weather-zone",
+    "weather": "Clear",
+    "screenshot": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\evaluation\\modern_rts\\V00\\bench-42_weather-zone_Clear_2.png",
+    "width": 1920,
+    "height": 1080,
+    "units": 52,
+    "zoom": 2,
+    "insideWeatherZone": true,
+    "transitioning": false,
+    "captured": true,
+    "target": {
+        "x": 0.5,
+        "y": 0.0,
+        "z": 0.5
+    },
+    "cameraPosition": {
+        "x": 0.5,
+        "y": 31.00821876525879,
+        "z": -26.441993713378906
+    },
+    "cameraRotation": {
+        "x": 50.0000114440918,
+        "y": 0.0,
+        "z": 0.0
+    }
+}

@@ -1,0 +1,27 @@
+{
+    "focus": "home",
+    "weather": "Clear",
+    "screenshot": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\evaluation\\modern_rts\\V00\\bench-42_home_Clear_2.png",
+    "width": 1920,
+    "height": 1080,
+    "units": 42,
+    "zoom": 2,
+    "insideWeatherZone": false,
+    "transitioning": false,
+    "captured": true,
+    "target": {
+        "x": 24.5,
+        "y": -0.03783075511455536,
+        "z": -50.5
+    },
+    "cameraPosition": {
+        "x": 24.5,
+        "y": 31.00821876525879,
+        "z": -76.50193786621094
+    },
+    "cameraRotation": {
+        "x": 50.0000114440918,
+        "y": 0.0,
+        "z": 0.0
+    }
+}
