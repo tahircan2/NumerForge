@@ -74,6 +74,7 @@ public static class InputComfortChecks
             typeof(CommandBindingsPanel).GetMethod("BeginCapture",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(control,new object[]{3});
             Check(CommandBindingsPanel.IsCapturing && SelectionManager.IsTypingInField,"Capture owns world keyboard");
             Invoke(control,"OnDisable"); Check(!CommandBindingsPanel.IsCapturing,"Capture cleared when closed");
+            HalfBuildingPick();
             UnityEngine.Debug.Log("[InputComfortChecks] PASS");
         }
         finally
@@ -82,6 +83,47 @@ public static class InputComfortChecks
             cache.SetValue(null,null); GameSettings.Apply();
             EditorSceneManager.CloseScene(scene,true); SceneManager.SetActiveScene(previous); motion.SetValue(null,previousMotion);
         }
+    }
+    // INPUT-01: lower half (midline included) of the projected body picks the building, upper half picks the ground
+    // behind; empty box corners, undrawn enemies in front and a >16 hit ray never decide the result.
+    private static void HalfBuildingPick()
+    {
+        var mains=GameObject.FindGameObjectsWithTag("MainCamera");
+        foreach(var m in mains) m.tag="Untagged";
+        try
+        {
+            var cam=new GameObject("PickCamera"){tag="MainCamera"}.AddComponent<Camera>();
+            cam.transform.position=new Vector3(0,18,-18); cam.transform.LookAt(new Vector3(0,1,0));
+            var ground=GameObject.CreatePrimitive(PrimitiveType.Cube); ground.transform.localScale=new Vector3(200,1,200); ground.transform.position=Vector3.down*0.5f;
+            var house=Building.Create(BuildingType.House,"Player1",Vector3.zero);
+            var box=house.GetComponent<BoxCollider>();
+            var visual=GameObject.CreatePrimitive(PrimitiveType.Cube); visual.name="VisualRoot"; UnityEngine.Object.DestroyImmediate(visual.GetComponent<Collider>());
+            visual.transform.SetParent(house.transform,false); visual.transform.localPosition=box.center; visual.transform.localScale=box.size;
+            Physics.SyncTransforms();
+            float lo=float.MaxValue,hi=float.MinValue;
+            for(int i=0;i<8;i++)
+            {
+                var c=box.center+Vector3.Scale(box.size*0.5f,new Vector3((i&1)==0?-1:1,(i&2)==0?-1:1,(i&4)==0?-1:1));
+                float y=cam.WorldToScreenPoint(house.transform.TransformPoint(c)).y; lo=Mathf.Min(lo,y); hi=Mathf.Max(hi,y);
+            }
+            float x=cam.WorldToScreenPoint(house.transform.position).x;
+            Ray At(float f)=>cam.ScreenPointToRay(new Vector3(x,lo+(hi-lo)*f));
+            bool Picks(Ray r,Component c,string team="Player1")=>SelectionManager.PickRaycast(r,out RaycastHit h,1000f,viewerTeam:team) && h.collider.gameObject==c.gameObject;
+            foreach(float f in new[]{0.25f,0.49f,0.5f}) Check(Picks(At(f),house),$"Lower half {f} picks the building");
+            foreach(float f in new[]{0.51f,0.75f}) Check(Picks(At(f),ground.transform),$"Upper half {f} picks the ground");
+            Check(SelectionManager.PickRaycast(At(0.75f),out RaycastHit top,1000f,radius:0.65f) && top.collider.gameObject==ground,"Spherecast keeps the upper-half ground intent");
+            Check(Mathf.Abs(top.point.y)<0.01f,"Ground intent lands on the real surface");
+
+            for(int i=0;i<20;i++) Building.Create(BuildingType.House,"Player2",At(0.3f).GetPoint(4f+i*0.4f)-Vector3.up);
+            Physics.SyncTransforms();
+            Check(Picks(At(0.3f),house),"Undrawn enemies in front are skipped even past 16 hits");
+
+            visual.transform.localScale=new Vector3(box.size.x*0.3f,box.size.y,box.size.z);
+            Physics.SyncTransforms();
+            Vector3 edge=cam.WorldToScreenPoint(house.transform.TransformPoint(box.center+new Vector3(box.size.x*0.45f,-box.size.y*0.4f,-box.size.z*0.5f)));
+            Check(!Picks(cam.ScreenPointToRay(edge),house),"Empty box corner is not the building");
+        }
+        finally { foreach(var m in mains) if(m!=null) m.tag="MainCamera"; }
     }
     private static FieldInfo Field(object target,string name)=>target.GetType().GetField(name,BindingFlags.Instance|BindingFlags.NonPublic);
     private static void Invoke(object target,string name)=>target.GetType().GetMethod(name,BindingFlags.Instance|BindingFlags.NonPublic).Invoke(target,null);

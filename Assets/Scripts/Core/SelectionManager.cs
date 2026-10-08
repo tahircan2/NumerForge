@@ -125,8 +125,7 @@ public class SelectionManager : MonoBehaviour
 
         attackMoveArmed = false;
         Ray ray = Camera.main.ScreenPointToRay(Mouse.current.position.ReadValue());
-        if (PickRaycast(ray, out RaycastHit hit, 1000f)) IssueFormationMove(hit.point, true);
-        else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float enter)) IssueFormationMove(ray.GetPoint(enter), true);
+        if (PickGround(ray, out RaycastHit hit, 1000f)) IssueFormationMove(hit.point, true);
         return true;
     }
 
@@ -399,34 +398,122 @@ public class SelectionManager : MonoBehaviour
         }
     }
 
-    // Fog hides renderers but keeps colliders, so every raycast must reject enemies the local team cannot see.
-    private static readonly RaycastHit[] PickHits = new RaycastHit[16];
+    // Fog hides renderers but keeps colliders, so undrawn enemies are dropped before the nearest candidate is chosen.
+    private static RaycastHit[] PickHits = new RaycastHit[16];
+    private static readonly Comparer<RaycastHit> ByDistance = Comparer<RaycastHit>.Create((a, b) => a.distance.CompareTo(b.distance));
     private static readonly Dictionary<Mesh, (Vector3[] v, int[] t)> PickMeshes = new Dictionary<Mesh, (Vector3[], int[])>();
 
     /// <summary>
-    /// Physics.Raycast for player clicks. A building's body is a footprint box as tall as its model, so the box's empty
-    /// corners (beside towers, above roofs) would swallow a click aimed at the ground behind it; a box hit only counts
-    /// when the ray also crosses a triangle of the drawn model.
+    /// The one click pick (ray, or the forgiving spherecast with <paramref name="radius"/>). A building's body is a
+    /// footprint box as tall as its model: it counts only where the ray crosses a drawn model triangle, ranked by that
+    /// triangle's distance, and only on the lower half of the model's on-screen height (midline included). The upper
+    /// half means "the ground there": the hit becomes the terrain/bridge-deck point under the cursor, never the next
+    /// building or unit behind. With <paramref name="viewerTeam"/>, enemies that team cannot see or remember are skipped.
     /// </summary>
-    public static bool PickRaycast(Ray ray, out RaycastHit hit, float maxDistance, int mask = Physics.DefaultRaycastLayers)
+    public static bool PickRaycast(Ray ray, out RaycastHit hit, float maxDistance, int mask = Physics.DefaultRaycastLayers,
+        string viewerTeam = null, float radius = 0f) => Pick(ray, out hit, maxDistance, mask, viewerTeam, radius, out _);
+
+    /// <param name="roofToGround">The pick landed on a building's upper half and was turned into ground.</param>
+    private static bool Pick(Ray ray, out RaycastHit hit, float maxDistance, int mask, string viewerTeam, float radius, out bool roofToGround)
     {
-        int n = Physics.RaycastNonAlloc(ray, PickHits, maxDistance, mask, QueryTriggerInteraction.Ignore);
-        System.Array.Sort(PickHits, 0, n, Comparer<RaycastHit>.Create((a, b) => a.distance.CompareTo(b.distance)));
+        roofToGround = false;
+        int n = Query(ray, radius, maxDistance, mask);
+        hit = default;
+        Building best = null;
+        float bestT = float.MaxValue;
+        for (int i = 0; i < n && PickHits[i].distance < bestT; i++)
+        {
+            var h = PickHits[i];
+            if (viewerTeam != null && IsUndrawnEnemy(h.collider, viewerTeam)) continue;
+            float t = h.distance;
+            if (h.collider.TryGetComponent(out Building b) && (!ModelDistance(b, ray, ref t) || t > maxDistance)) continue;
+            if (t >= bestT) continue;
+            hit = h;
+            best = b;
+            bestT = t;
+        }
+        if (bestT == float.MaxValue) return false;
+        if (best != null)
+        {
+            if (roofToGround = UpperHalf(best, ray.GetPoint(bestT))) return PickGround(ray, out hit, maxDistance);
+            hit.point = ray.GetPoint(bestT);
+        }
+        else if (!IsEntity(hit.collider)) hit.point = OnDeck(ray, hit.point);
+        return true;
+    }
+
+    /// <summary>The terrain or bridge-deck point under the cursor, ignoring every unit, building and resource.</summary>
+    public static bool PickGround(Ray ray, out RaycastHit hit, float maxDistance)
+    {
+        int n = Query(ray, 0f, maxDistance, Physics.DefaultRaycastLayers);
         for (int i = 0; i < n; i++)
         {
-            if (PickHits[i].collider.TryGetComponent(out Building b) && !RayHitsModel(b, ray)) continue;
+            if (IsEntity(PickHits[i].collider)) continue;
             hit = PickHits[i];
+            hit.point = OnDeck(ray, hit.point);
             return true;
         }
         hit = default;
         return false;
     }
 
-    private static bool RayHitsModel(Building b, Ray ray)
+    // Grows the buffer instead of trusting a truncated candidate set; steady state allocates nothing.
+    private static int Query(Ray ray, float radius, float maxDistance, int mask)
+    {
+        int n;
+        while ((n = radius > 0f
+                   ? Physics.SphereCastNonAlloc(ray, radius, PickHits, maxDistance, mask, QueryTriggerInteraction.Ignore)
+                   : Physics.RaycastNonAlloc(ray, PickHits, maxDistance, mask, QueryTriggerInteraction.Ignore)) == PickHits.Length)
+            PickHits = new RaycastHit[PickHits.Length * 2];
+        System.Array.Sort(PickHits, 0, n, ByDistance);
+        return n;
+    }
+
+    private static bool IsEntity(Collider c) => c.GetComponentInParent<Unit>() != null || c.GetComponentInParent<Building>() != null
+        || c.GetComponentInParent<ResourceNode>() != null || c.GetComponentInParent<ArithmeticObelisk>() != null;
+
+    // Bridge models keep no collider, so the ray reaches the river bed; walk back up it to the first point on a deck.
+    // ponytail: 0.2 m march over the last 8 m of rise, per click only; a deck collider if bridges get stacked.
+    private static Vector3 OnDeck(Ray ray, Vector3 ground)
+    {
+        if (BridgeCrossing.ActiveBridges.Count == 0 || ray.direction.y > -0.05f) return ground;
+        float end = Vector3.Distance(ray.origin, ground), start = Mathf.Max(0f, end - 8f / -ray.direction.y);
+        for (float t = start; t < end; t += 0.2f)
+        {
+            Vector3 p = ray.GetPoint(t);
+            if (BridgeCrossing.TryGetBridgeSurfaceY(p, out float y) && p.y <= y) return new Vector3(p.x, y, p.z);
+        }
+        return ground;
+    }
+
+    /// <summary>
+    /// True when <paramref name="point"/> (on the cursor ray) sits above the midline of the building's projected
+    /// structural height. The body box carries the model's measured height (WorldDecorator.FitToFootprint, before
+    /// flags, smoke or decor), so effects and hit tweens never move the line; it is not clipped to the viewport.
+    /// </summary>
+    private static bool UpperHalf(Building b, Vector3 point)
+    {
+        var cam = Camera.main;
+        if (cam == null || !b.TryGetComponent(out BoxCollider box)) return false;
+        float lo = float.MaxValue, hi = float.MinValue;
+        for (int i = 0; i < 8; i++)
+        {
+            var corner = box.center + Vector3.Scale(box.size * 0.5f, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+            float y = cam.WorldToScreenPoint(box.transform.TransformPoint(corner)).y;
+            lo = Mathf.Min(lo, y);
+            hi = Mathf.Max(hi, y);
+        }
+        return cam.WorldToScreenPoint(point).y > (lo + hi) * 0.5f;
+    }
+
+    // Nearest drawn-model triangle along the ray. An out-of-sight enemy keeps its last-seen stage (BuildingStageView),
+    // so its live mesh is the remembered shape; a building destroyed unseen leaves only a collider-less ghost.
+    private static bool ModelDistance(Building b, Ray ray, ref float distance)
     {
         var visual = b.transform.Find("VisualRoot");
         if (visual == null) return true;
         bool tested = false;
+        float nearest = float.MaxValue;
         foreach (var mf in visual.GetComponentsInChildren<MeshFilter>())
         {
             Mesh mesh = mf.sharedMesh;
@@ -438,16 +525,21 @@ public class SelectionManager : MonoBehaviour
             }
             tested = true;
             var m = mf.transform.worldToLocalMatrix;
-            Vector3 o = m.MultiplyPoint3x4(ray.origin), d = m.MultiplyVector(ray.direction);
+            Vector3 o = m.MultiplyPoint3x4(ray.origin), d = m.MultiplyVector(ray.direction); // affine: t stays world distance
             for (int t = 0; t + 2 < data.t.Length; t += 3)
-                if (RayTriangle(o, d, data.v[data.t[t]], data.v[data.t[t + 1]], data.v[data.t[t + 2]])) return true;
+                if (RayTriangle(o, d, data.v[data.t[t]], data.v[data.t[t + 1]], data.v[data.t[t + 2]], out float hitT) && hitT < nearest)
+                    nearest = hitT;
         }
-        return !tested;
+        if (!tested) return true;
+        if (nearest == float.MaxValue) return false;
+        distance = nearest;
+        return true;
     }
 
     // Möller–Trumbore, both faces.
-    private static bool RayTriangle(Vector3 o, Vector3 d, Vector3 a, Vector3 b, Vector3 c)
+    private static bool RayTriangle(Vector3 o, Vector3 d, Vector3 a, Vector3 b, Vector3 c, out float t)
     {
+        t = 0f;
         Vector3 e1 = b - a, e2 = c - a, p = Vector3.Cross(d, e2);
         float det = Vector3.Dot(e1, p);
         if (Mathf.Abs(det) < 1e-8f) return false;
@@ -457,18 +549,27 @@ public class SelectionManager : MonoBehaviour
         if (u < 0f || u > 1f) return false;
         Vector3 q = Vector3.Cross(s, e1);
         float v = Vector3.Dot(d, q) * inv;
-        return v >= 0f && u + v <= 1f && Vector3.Dot(e2, q) * inv > 0f;
+        t = Vector3.Dot(e2, q) * inv;
+        return v >= 0f && u + v <= 1f && t > 0f;
+    }
+
+    /// <summary>An enemy <paramref name="team"/> neither sees nor remembers: fog draws nothing there.</summary>
+    private static bool IsUndrawnEnemy(Component c, string team)
+    {
+        var building = c.GetComponentInParent<Building>();
+        string owner = c.GetComponentInParent<Unit>()?.teamId ?? building?.teamId;
+        if (owner == null || owner == team || VisibilityService.IsEnemyVisible(team, c.transform.position)) return false;
+        return building == null || FogOfWarManager.Instance == null
+            || !FogOfWarManager.Instance.LastSeenBuildings(team).ContainsKey(building.buildingId);
     }
 
     /// <param name="rememberedTargetable">Right-click orders may target an enemy building the player has already seen
     /// (last-seen memory under explored fog); selection may not, or the info panel would show its live state.</param>
     private bool IsHiddenEnemy(Component c, bool rememberedTargetable = false)
     {
-        var building = c.GetComponentInParent<Building>();
-        string team = c.GetComponentInParent<Unit>()?.teamId ?? building?.teamId;
-        if (team == null || team == playerTeam || VisibilityService.IsEnemyVisible(playerTeam, c.transform.position)) return false;
-        return !rememberedTargetable || building == null || FogOfWarManager.Instance == null
-            || !FogOfWarManager.Instance.LastSeenBuildings(playerTeam).ContainsKey(building.buildingId);
+        if (rememberedTargetable) return IsUndrawnEnemy(c, playerTeam);
+        string team = c.GetComponentInParent<Unit>()?.teamId ?? c.GetComponentInParent<Building>()?.teamId;
+        return team != null && team != playerTeam && !VisibilityService.IsEnemyVisible(playerTeam, c.transform.position);
     }
 
     private void SelectUnderCursor()
@@ -476,96 +577,23 @@ public class SelectionManager : MonoBehaviour
         DeselectAll();
         if (Mouse.current == null) return;
 
-        Vector2 mousePos = Mouse.current.position.ReadValue();
-        Ray ray = Camera.main.ScreenPointToRay(mousePos);
-        if (PickRaycast(ray, out RaycastHit hit, Camera.main.farClipPlane, clickableLayers) && !IsHiddenEnemy(hit.collider))
+        Ray ray = Camera.main.ScreenPointToRay(Mouse.current.position.ReadValue());
+        float far = Camera.main.farClipPlane;
+        // Forgiving 0.65 m spherecast only when the ray itself picked no entity; it obeys the same half-building rule.
+        if (!(PickRaycast(ray, out RaycastHit hit, far, clickableLayers, playerTeam) && IsEntity(hit.collider))
+            && !(PickRaycast(ray, out hit, far, clickableLayers, playerTeam, 0.65f) && IsEntity(hit.collider))) return;
+        if (IsHiddenEnemy(hit.collider)) return;
+
+        Unit unit = hit.collider.GetComponentInParent<Unit>();
+        if (unit != null)
         {
-            // 1. Check Unit
-            Unit unit = hit.collider.GetComponentInParent<Unit>();
-            if (unit != null)
-            {
-                if (unit.teamId == playerTeam)
-                {
-                    selectedUnits.Add(unit);
-                    Debug.Log($"[SelectionManager] Selected single unit: {unit.unitType}");
-                }
-                else
-                {
-                    SelectedEnemyUnit = unit;
-                    Debug.Log($"[SelectionManager] Selected enemy unit: {unit.unitType} ({unit.teamId})");
-                }
-                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
-                return;
-            }
-
-            // 2. Check Building
-            Building building = hit.collider.GetComponentInParent<Building>();
-            if (building != null)
-            {
-                SelectedBuilding = building;
-                Debug.Log($"[SelectionManager] Selected building: {building.buildingType} ({building.teamId})");
-                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
-                return;
-            }
-
-            // 3. Check Resource Node
-            ResourceNode resNode = hit.collider.GetComponentInParent<ResourceNode>();
-            if (resNode != null)
-            {
-                SelectedResourceNode = resNode;
-                Debug.Log($"[SelectionManager] Selected resource node: {resNode.resourceType}");
-                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
-                return;
-            }
-
-            // 4. Check Arithmetic Obelisk
-            ArithmeticObelisk obelisk = hit.collider.GetComponentInParent<ArithmeticObelisk>();
-            if (obelisk != null)
-            {
-                SelectedObelisk = obelisk;
-                Debug.Log($"[SelectionManager] Selected arithmetic obelisk: {obelisk.obeliskName}");
-                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
-                return;
-            }
+            if (unit.teamId == playerTeam) selectedUnits.Add(unit);
+            else SelectedEnemyUnit = unit;
         }
-
-        // 5. Forgiving spherecast fallback (0.65m radius) for effortless clicking on resources, units, or buildings (Issue 5)
-        if (Physics.SphereCast(ray, 0.65f, out RaycastHit sphereHit, Camera.main.farClipPlane, clickableLayers) && !IsHiddenEnemy(sphereHit.collider))
-        {
-            ResourceNode sRes = sphereHit.collider.GetComponentInParent<ResourceNode>();
-            if (sRes != null)
-            {
-                SelectedResourceNode = sRes;
-                Debug.Log($"[SelectionManager] Selected resource node: {sRes.resourceType}");
-                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
-                return;
-            }
-
-            Unit sUnit = sphereHit.collider.GetComponentInParent<Unit>();
-            if (sUnit != null)
-            {
-                if (sUnit.teamId == playerTeam) selectedUnits.Add(sUnit);
-                else SelectedEnemyUnit = sUnit;
-                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
-                return;
-            }
-
-            Building sBld = sphereHit.collider.GetComponentInParent<Building>();
-            if (sBld != null && RayHitsModel(sBld, ray))
-            {
-                SelectedBuilding = sBld;
-                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
-                return;
-            }
-
-            ArithmeticObelisk sOb = sphereHit.collider.GetComponentInParent<ArithmeticObelisk>();
-            if (sOb != null)
-            {
-                SelectedObelisk = sOb;
-                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
-                return;
-            }
-        }
+        else if (hit.collider.GetComponentInParent<Building>() is Building building) SelectedBuilding = building;
+        else if (hit.collider.GetComponentInParent<ResourceNode>() is ResourceNode resNode) SelectedResourceNode = resNode;
+        else SelectedObelisk = hit.collider.GetComponentInParent<ArithmeticObelisk>();
+        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
     }
 
     private void SelectInDragBox()
@@ -622,10 +650,8 @@ public class SelectionManager : MonoBehaviour
             if (Vector2.Distance(rightClickStartPos, mousePos) > 16f) return;
 
             Ray ray = Camera.main.ScreenPointToRay(mousePos);
-            Vector3 point;
-            if (PickRaycast(ray, out RaycastHit rallyHit, 1000f)) point = rallyHit.point;
-            else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float rallyEnter)) point = ray.GetPoint(rallyEnter);
-            else return;
+            if (!PickGround(ray, out RaycastHit rallyHit, 1000f)) return;
+            Vector3 point = rallyHit.point;
 
             if (NetworkedActionRequest.Instance != null) NetworkedActionRequest.Instance.RequestSetRallyAuthoritative(playerTeam, rallyBuilding.buildingId, point);
             else { rallyBuilding.RallyPoint = point; rallyBuilding.HasRallyPoint = true; }
@@ -641,11 +667,9 @@ public class SelectionManager : MonoBehaviour
             if (Vector2.Distance(rightClickStartPos, mousePos) > 16f) return;
 
             Ray ray = Camera.main.ScreenPointToRay(mousePos);
-            bool hasHit = PickRaycast(ray, out RaycastHit hit, 1000f);
-
-            Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
-            bool hitPlane = groundPlane.Raycast(ray, out float enter);
-            Vector3 groundHitPos = hitPlane ? ray.GetPoint(enter) : (hasHit ? hit.point : Vector3.zero);
+            bool hasHit = Pick(ray, out RaycastHit hit, 1000f, Physics.DefaultRaycastLayers, playerTeam, 0f, out bool roofToGround);
+            if (!PickGround(ray, out RaycastHit groundHit, 1000f)) return;
+            Vector3 groundHitPos = groundHit.point;
 
             if (hasHit && !IsHiddenEnemy(hit.collider, rememberedTargetable: true))
             {
@@ -782,16 +806,16 @@ public class SelectionManager : MonoBehaviour
                                 if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
                                 {
                                     string idToSend = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
-                                    NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, hit.point);
+                                    NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, groundHitPos);
                                 }
 
                                 if (u is WorkerUnit w)
                                 {
-                                    w.PlayerMoveCommand(hit.point);
+                                    w.PlayerMoveCommand(groundHitPos);
                                 }
                                 else if (u != null)
                                 {
-                                    u.MoveTo(hit.point);
+                                    u.MoveTo(groundHitPos);
                                 }
                             }
                         }
@@ -800,10 +824,11 @@ public class SelectionManager : MonoBehaviour
                 }
             }
 
-            Vector3 clickCenter = hasHit ? hit.point : groundHitPos;
+            Vector3 clickCenter = groundHitPos;
 
-            // Proximity snap check: If user clicked ground very close to a ResourceNode or Obelisk (within 1.8m)
-            Collider[] nearbyObjs = Physics.OverlapSphere(clickCenter, 1.8f);
+            // Proximity snap check: If user clicked ground very close to a ResourceNode or Obelisk (within 1.8m).
+            // A click on a building's upper half is an explicit ground order and never snaps.
+            Collider[] nearbyObjs = roofToGround ? System.Array.Empty<Collider>() : Physics.OverlapSphere(clickCenter, 1.8f);
             foreach (var c in nearbyObjs)
             {
                 ResourceNode nearbyRes = c.GetComponentInParent<ResourceNode>();
@@ -846,7 +871,7 @@ public class SelectionManager : MonoBehaviour
             }
 
             // Otherwise move to ground position in formation (Section 22)
-            IssueFormationMove(hasHit ? hit.point : groundHitPos, false);
+            IssueFormationMove(groundHitPos, false);
         }
     }
 
