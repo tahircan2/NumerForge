@@ -71,8 +71,9 @@ public class GridManager : MonoBehaviour
         FogOfWarManager.RegisterBuilding(building); // RefreshArea re-stamps only registered buildings; Start registers a frame late
         int footprint = GameData.GetBuilding(building.buildingType).footprintTiles;
         float halfExtent = footprint * nodeDiameter * 0.5f;
-        MarkFootprintUnwalkable(building.transform.position, new Vector3(halfExtent, 0f, halfExtent));
+        MarkFootprintUnwalkable(building.transform.position, new Vector3(halfExtent, 0f, halfExtent), true);
         RecomputeRegions();
+        FogOfWarManager.VisionChanged();
         Context?.IncrementNavigationRevision();
         Debug.Log($"[GridManager] 🏗️ Stamped obstacle footprint for {building.buildingType} ({building.teamId}) at {building.transform.position:F1}");
     }
@@ -103,7 +104,11 @@ public class GridManager : MonoBehaviour
             out int minX, out int maxX, out int minY, out int maxY);
         for (int x = minX; x <= maxX; x++)
             for (int y = minY; y <= maxY; y++)
+            {
                 grid[x, y].isWalkable = grid[x, y].terrainType != TerrainType.Water;
+                grid[x, y].blocksSight = false;
+            }
+        SightRevision++;
 
         // Any obstacle whose clearance ring reaches the rebuilt box is stamped again.
         Vector3 boxMin = grid[minX, minY].worldPosition, boxMax = grid[maxX, maxY].worldPosition;
@@ -114,17 +119,18 @@ public class GridManager : MonoBehaviour
             if (b == null || b.IsDestroyed || b.ObstacleCleared) continue;
             float half = GameData.GetBuilding(b.buildingType).footprintTiles * nodeDiameter * 0.5f;
             var fb = new Bounds(b.transform.position, new Vector3(half * 2f, 1000f, half * 2f));
-            if (box.Intersects(fb)) MarkFootprintUnwalkable(fb.center, new Vector3(half, 0f, half));
+            if (box.Intersects(fb)) MarkFootprintUnwalkable(fb.center, new Vector3(half, 0f, half), true);
         }
         foreach (var kv in _stampedObstacles)
         {
             Bounds ob = kv.Value;
             if (box.Intersects(new Bounds(ob.center, new Vector3(ob.size.x, 1000f, ob.size.z))))
-                MarkFootprintUnwalkable(ob.center, ob.extents);
+                MarkFootprintUnwalkable(ob.center, ob.extents, BlocksSight(kv.Key));
         }
 
         RecomputeRegions();
         Context?.IncrementNavigationRevision();
+        FogOfWarManager.VisionChanged();
     }
 
     /// <summary>Closest a unit centre gets to an obstacle surface: the obstacle push distance and the path
@@ -273,7 +279,7 @@ public class GridManager : MonoBehaviour
         {
             if (b == null || b.IsDestroyed) continue;
             float halfExtent = GameData.GetBuilding(b.buildingType).footprintTiles * nodeDiameter * 0.5f;
-            MarkFootprintUnwalkable(b.transform.position, new Vector3(halfExtent, 0f, halfExtent));
+            MarkFootprintUnwalkable(b.transform.position, new Vector3(halfExtent, 0f, halfExtent), true);
         }
 
         // 4. Resource nodes and obelisks: live collider bounds, tracked for later changes.
@@ -291,8 +297,10 @@ public class GridManager : MonoBehaviour
     {
         if (!TryGetObstacleBounds(c, out Bounds b)) return;
         _stampedObstacles[c] = b;
-        MarkFootprintUnwalkable(b.center, b.extents);
+        MarkFootprintUnwalkable(b.center, b.extents, BlocksSight(c));
     }
+
+    private static bool BlocksSight(Component c) => c is ResourceNode r && r.resourceType == ResourceType.Wood;
 
     /// <summary>
     /// Connected-component flood fill (Node.region). Lets Pathfinding immediately detect an
@@ -357,8 +365,12 @@ public class GridManager : MonoBehaviour
     // block exactly their own tiles; a resource blocks the tiles its collider bounds actually overlap.
     private const float OverlapSlack = 0.05f;
 
-    private void MarkFootprintUnwalkable(Vector3 center, Vector3 halfExtents)
+    /// <summary>Bumped whenever Node.blocksSight may have changed; fog caches its blocker table against it.</summary>
+    public int SightRevision { get; private set; }
+
+    private void MarkFootprintUnwalkable(Vector3 center, Vector3 halfExtents, bool blocksSight = false)
     {
+        if (blocksSight) SightRevision++;
         GetBoundingTileRange(center, halfExtents.x, halfExtents.z, out int minX, out int maxX, out int minY, out int maxY);
         float reach = nodeRadius - OverlapSlack;
         for (int x = minX; x <= maxX; x++)
@@ -367,7 +379,10 @@ public class GridManager : MonoBehaviour
             {
                 Vector3 p = grid[x, y].worldPosition;
                 if (Mathf.Abs(p.x - center.x) - halfExtents.x < reach && Mathf.Abs(p.z - center.z) - halfExtents.z < reach)
+                {
                     grid[x, y].isWalkable = false;
+                    grid[x, y].blocksSight |= blocksSight;
+                }
             }
         }
     }

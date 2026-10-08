@@ -55,8 +55,9 @@ public static class FogVisionChecks
             apply.Invoke(fog, null);
             Check(own.GetComponentsInChildren<Renderer>(true).All(r => !r.enabled), "Fog keeps own garrisoned unit undrawn");
             FogOfWarManager.UnregisterUnit(own); UnityEngine.Object.DestroyImmediate(own.gameObject);
-            Debug.Log("[FogVisionChecks] PASS");
-            return "PASS";
+            string cpu = LineOfSight(fog, spot, update);
+            Debug.Log("[FogVisionChecks] PASS " + cpu);
+            return "PASS " + cpu;
         }
         finally
         {
@@ -64,6 +65,70 @@ public static class FogVisionChecks
             if (site != null) { FogOfWarManager.UnregisterBuilding(site); UnityEngine.Object.DestroyImmediate(site.gameObject); }
             update.Invoke(fog, new[] { "Player1", grid });
         }
+    }
+
+    // FOG-02b: walls hide what is behind them, sight is symmetric, forests block until cut, buildings keep the circle.
+    private static string LineOfSight(FogOfWarManager fog, Vector3 spot, MethodInfo update)
+    {
+        var gm = GridManager.Instance;
+        var nodes = gm.Grid;
+        var los = typeof(FogOfWarManager).GetMethod("RevealLineOfSight", Any);
+        int sx = fog.SizeX, sy = fog.SizeY;
+        var revision = typeof(FogOfWarManager).GetField("sightRevision", Any);
+        FogState[,] See(int x, int y, int r)
+        {
+            revision.SetValue(fog, -1); // the fixture edits blocksSight directly, without a grid refresh
+            var g = new FogState[sx, sy];
+            los.Invoke(fog, new object[] { x, y, r, g });
+            return g;
+        }
+        var o = gm.NodeFromWorldPoint(spot);
+        int ox = o.gridX, oy = o.gridY, r = 8;
+        var area = new Bounds(o.worldPosition, Vector3.one * (r + 3) * 2f * gm.nodeRadius * 2f);
+        try
+        {
+            for (int x = ox - r - 2; x <= ox + r + 2; x++) for (int y = oy - r - 2; y <= oy + r + 2; y++) nodes[x, y].blocksSight = false;
+            var open = See(ox, oy, r);
+            int circle = 0, seen = 0;
+            for (int x = ox - r; x <= ox + r; x++) for (int y = oy - r; y <= oy + r; y++)
+            {
+                bool inCircle = (x - ox) * (x - ox) + (y - oy) * (y - oy) <= r * r;
+                if (inCircle) circle++;
+                if (open[x, y] == FogState.Visible) { seen++; Check(inCircle, "Open LOS stays inside the vision circle"); }
+            }
+            Check(seen == circle, $"Open LOS equals the plain circle ({seen}/{circle})");
+
+            for (int y = oy - 2; y <= oy + 2; y++) nodes[ox + 3, y].blocksSight = true; // 5-tile wall east
+            var walled = See(ox, oy, r);
+            Check(walled[ox + 3, oy] == FogState.Visible, "Wall tile itself is seen");
+            Check(walled[ox + 5, oy] != FogState.Visible && walled[ox + 4, oy + 1] != FogState.Visible, "Tiles behind the wall are hidden");
+            Check(walled[ox, oy + 5] == FogState.Visible && walled[ox - 5, oy] == FogState.Visible, "Wall does not hide other directions");
+
+            var rng = new System.Random(377);
+            for (int i = 0; i < 25; i++) nodes[ox + rng.Next(-r, r + 1), oy + rng.Next(-r, r + 1)].blocksSight = true;
+            nodes[ox, oy].blocksSight = false;
+            var fromO = See(ox, oy, r);
+            for (int x = ox - r; x <= ox + r; x++) for (int y = oy - r; y <= oy + r; y++)
+            {
+                if (nodes[x, y].blocksSight || (x - ox) * (x - ox) + (y - oy) * (y - oy) > r * r) continue;
+                bool back = See(x, y, r)[ox, oy] == FogState.Visible;
+                Check((fromO[x, y] == FogState.Visible) == back, $"Symmetric sight ({ox},{oy})<->({x},{y})");
+            }
+        }
+        finally { gm.RefreshArea(area); }
+
+        var wood = FogOfWarManager.RegisteredResources.First(n => n != null && !n.IsDepleted && n.resourceType == ResourceType.Wood);
+        var wn = gm.NodeFromWorldPoint(wood.transform.position);
+        Check(wn.blocksSight && !wn.isWalkable, "Standing forest tile blocks sight");
+        var river = nodes.Cast<Node>().FirstOrDefault(n => n.terrainType == TerrainType.Water);
+        Check(river == null || !river.blocksSight, "River never blocks sight");
+
+        var grid = typeof(FogOfWarManager).GetField("player1Fog", Any).GetValue(fog);
+        var sw = new System.Diagnostics.Stopwatch();
+        var ms = new System.Collections.Generic.List<double>();
+        for (int i = 0; i < 60; i++) { sw.Restart(); update.Invoke(fog, new[] { "Player1", grid }); ms.Add(sw.Elapsed.TotalMilliseconds); }
+        ms.Sort();
+        return $"fogUpdateP1 units={FogOfWarManager.RegisteredUnits.Count} p50={ms[30]:F3}ms p95={ms[56]:F3}ms";
     }
 
     private static void Check(bool ok, string name) { if (!ok) throw new Exception("[FogVisionChecks] FAIL " + name); }

@@ -6,6 +6,8 @@ public class Node
     public int gridY;
     public Vector3 worldPosition;
     public bool isWalkable;
+    // Live building footprint or forest (Wood node) tile: units cannot see past it (rules.md fog LOS).
+    public bool blocksSight;
 
     // Terrain classification (Section 19). Movement cost is derived from this via
     // PathCostPolicy.GetTerrainCostMultiplier — never cached here, so there is exactly

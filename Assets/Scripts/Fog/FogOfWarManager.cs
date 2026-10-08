@@ -466,10 +466,10 @@ public class FogOfWarManager : MonoBehaviour
 
             float weather = WeatherManager.Instance != null ? WeatherManager.Instance.GetVisionMultiplier(u.transform.position) : 1f;
             int uRadius = Mathf.RoundToInt(u.visionRange * weather); // units.json visionRadius (tiles)
-            RevealVisionRadius(centerNode.gridX, centerNode.gridY, uRadius, fogGrid);
+            RevealLineOfSight(centerNode.gridX, centerNode.gridY, uRadius, fogGrid);
         }
 
-        // Buildings grant vision — use registry
+        // Buildings grant vision over their own footprint, so they keep the plain circle — use registry
         foreach (var b in registeredBuildings)
         {
             // A construction site has no type behaviour, vision included, until it is finished (Building.Create).
@@ -661,6 +661,84 @@ public class FogOfWarManager : MonoBehaviour
         s.ghost.name = "LastSeenGhost_" + b.buildingType;
         s.ghost.transform.localScale = vr.lossyScale;
     }
+
+    // Unit vision: symmetric shadowcasting (Albert Ford, 2021) within the same circle as RevealVisionRadius.
+    // A blocking tile is itself seen, tiles behind it are not; A sees B exactly when B would see A. Slopes are
+    // exact integer fractions (2*col-1)/(2*depth), so the result never depends on float rounding.
+    private FogState[,] losGrid;
+    private int losX, losY, losR;
+    private bool[] sightBlock;   // flat x * sizeY + y
+    private int[] sightSum;      // 2D prefix sum of sightBlock, (sizeX+1) x (sizeY+1)
+    private Node[,] sightNodes;
+    private int sightRevision = -1;
+
+    private void RefreshSightBlockers()
+    {
+        var gm = GridManager.Instance;
+        var nodes = gm != null ? gm.Grid : null;
+        if (nodes == null) { sightNodes = null; return; }
+        if (ReferenceEquals(nodes, sightNodes) && gm.SightRevision == sightRevision) return;
+        sightNodes = nodes; sightRevision = gm.SightRevision;
+        int w = sizeX + 1, n = sizeX * sizeY;
+        if (sightBlock == null || sightBlock.Length != n) { sightBlock = new bool[n]; sightSum = new int[w * (sizeY + 1)]; }
+        for (int x = 0; x < sizeX; x++)
+            for (int y = 0; y < sizeY; y++)
+            {
+                bool blocked = x < nodes.GetLength(0) && y < nodes.GetLength(1) && nodes[x, y].blocksSight;
+                sightBlock[x * sizeY + y] = blocked;
+                sightSum[(x + 1) * (sizeY + 1) + y + 1] = (blocked ? 1 : 0) + sightSum[x * (sizeY + 1) + y + 1]
+                    + sightSum[(x + 1) * (sizeY + 1) + y] - sightSum[x * (sizeY + 1) + y];
+            }
+    }
+
+    private void RevealLineOfSight(int cx, int cy, int radius, FogState[,] fogGrid)
+    {
+        RefreshSightBlockers();
+        int x0 = Mathf.Max(0, cx - radius), x1 = Mathf.Min(sizeX - 1, cx + radius);
+        int y0 = Mathf.Max(0, cy - radius), y1 = Mathf.Min(sizeY - 1, cy + radius);
+        // No blocker in range (the common open-field case) is exactly the plain circle.
+        if (sightNodes == null || x0 > x1 || y0 > y1 || BlockersIn(x0, y0, x1, y1) == 0) { RevealVisionRadius(cx, cy, radius, fogGrid); return; }
+        losGrid = fogGrid; losX = cx; losY = cy; losR = radius;
+        if (cx >= 0 && cx < sizeX && cy >= 0 && cy < sizeY) fogGrid[cx, cy] = FogState.Visible;
+        for (int q = 0; q < 4; q++) Scan(q, 1, -1, 1, 1, 1);
+    }
+
+    private int BlockersIn(int x0, int y0, int x1, int y1)
+    {
+        int h = sizeY + 1;
+        return sightSum[(x1 + 1) * h + y1 + 1] - sightSum[x0 * h + y1 + 1] - sightSum[(x1 + 1) * h + y0] + sightSum[x0 * h + y0];
+    }
+
+    // Row `depth` of quadrant q between slopes startNum/startDen and endNum/endDen.
+    private void Scan(int q, int depth, int startNum, int startDen, int endNum, int endDen)
+    {
+        if (depth > losR) return;
+        int minCol = FloorDiv(2 * depth * startNum + startDen, 2 * startDen);
+        int maxCol = -FloorDiv(-(2 * depth * endNum - endDen), 2 * endDen);
+        int prev = -1; // -1 none, 0 floor, 1 wall
+        for (int col = minCol; col <= maxCol; col++)
+        {
+            int x, y;
+            switch (q)
+            {
+                case 0: x = losX + col; y = losY + depth; break;
+                case 1: x = losX + col; y = losY - depth; break;
+                case 2: x = losX + depth; y = losY + col; break;
+                default: x = losX - depth; y = losY + col; break;
+            }
+            bool inMap = x >= 0 && x < sizeX && y >= 0 && y < sizeY;
+            int here = !inMap || sightBlock[x * sizeY + y] ? 1 : 0; // off-map is opaque so a scan never walks past the edge
+            if (inMap && col * col + depth * depth <= losR * losR
+                && (here == 1 || (col * startDen >= depth * startNum && col * endDen <= depth * endNum)))
+                losGrid[x, y] = FogState.Visible;
+            if (prev == 1 && here == 0) { startNum = 2 * col - 1; startDen = 2 * depth; }
+            if (prev == 0 && here == 1) Scan(q, depth + 1, startNum, startDen, 2 * col - 1, 2 * depth);
+            prev = here;
+        }
+        if (prev == 0) Scan(q, depth + 1, startNum, startDen, endNum, endDen);
+    }
+
+    private static int FloorDiv(int a, int b) => a / b - ((a % b != 0 && (a < 0) != (b < 0)) ? 1 : 0);
 
     private void RevealVisionRadius(int cx, int cy, int radius, FogState[,] fogGrid)
     {
