@@ -486,6 +486,14 @@ def get_recent_events(session_id: str) -> list:
 # ── Tool 10: get_situation_brief ──────────────────────────────────────────
 
 MAX_BRIEF_ALERTS = 5
+
+
+def explore_zones(player: str) -> dict:
+    """Named zones a Scout can be sent to (MOVE_GROUP / TRAIN_UNIT target_zone): Player1 starts South, Player2 North
+    (MapEconomyGenerator spawn 0 / 1). Names only; what lies there stays fogged until a unit sees it."""
+    home, enemy = ("South", "North") if player == "Player1" else ("North", "South")
+    return {"home": [home + "Forest", home + "Mine"], "center": ["CentralWest", "CentralCenter", "CentralEast"],
+            "enemy_side": [enemy + "Forest", enemy + "Mine"]}
 MAX_SITES_PER_RESOURCE = 3
 
 
@@ -589,6 +597,7 @@ def get_situation_brief(session_id: str) -> dict:
             "resources_known": resources_known if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "resource_sites": resource_sites if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "base_tile": base_tile,
+            "explore_zones": explore_zones(player),
             "obelisk_proof": proof if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "alerts": alerts if isinstance(alerts, dict) else alerts[-MAX_BRIEF_ALERTS:],  # newest last
             "source": "live_unity_bridge",

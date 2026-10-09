@@ -466,3 +466,21 @@ def test_invented_target_tiles_are_caught():
         {"action_type": "BUILD", "building_type": "House", "target_tile": {"x": 1, "y": 1}},
     ]}
     assert agent_runner.invented_tiles(plan, known) == ["action 3: target_tile (40, 87) is not a tile from the tool data"]
+
+
+def test_gather_request_needs_a_known_node():
+    """Field run 2026-10-09: with no Wood known, gpt-4o-mini sent the worker to a build-site tile "to gather wood"."""
+    import agent_runner
+    assert agent_runner.gather_request("İşçimi odun toplamaya gönder") == ["Wood"]
+    assert agent_runner.gather_request("altına 2 işçi yolla") == ["Gold"]
+    assert agent_runner.gather_request("kışla kur") is None
+    brief = {"resource_sites": {"Wood": [{"x": 90, "y": 24}]}, "enemy_buildings": []}
+    move = lambda ids, x, y: {"actions": [{"action_type": "MOVE_GROUP", "unit_ids": ids, "target_tile": {"x": x, "y": y}}]}
+    assert agent_runner.gather_problem("odun topla", move(["w1"], 90, 24), brief, {"w1"}) is None
+    assert "no known Wood" in agent_runner.gather_problem("odun topla", move(["w1"], 75, 12), brief, {"w1"})
+    assert agent_runner.gather_problem("odun topla", move(["s1"], 75, 12), brief, {"w1"}) is None  # soldiers: not a gather order
+    assert "no known Gold" in agent_runner.gather_problem("altın topla", move(["w1"], 90, 24), brief, {"w1"})
+    zones = {"explore_zones": {"home": ["SouthForest", "SouthMine"]}}
+    scout = {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Scout", "count": 1}]}
+    agent_runner.send_idle_scouts("altın topla", scout, zones)
+    assert scout["actions"][0]["target_zone"] == "SouthMine"
