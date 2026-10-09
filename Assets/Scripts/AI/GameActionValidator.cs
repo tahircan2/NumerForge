@@ -269,6 +269,9 @@ public class GameActionValidator : MonoBehaviour
         if (count > freeSlots)
             return ValidationResult.Fail(RejectionReason.InvalidCount, $"Only {freeSlots} free {producer} queue slot(s) for {count}x {unitType}");
 
+        var destination = CheckDestination(action, required: false);
+        if (!destination.IsValid) return destination;
+
         // 5. Population cap check
         int totalPop = def.populationCost * count;
         if (state.currentPopulation + totalPop > state.populationCap)
@@ -407,28 +410,32 @@ public class GameActionValidator : MonoBehaviour
 
             if (foundUnit.teamId != playerId)
                 return ValidationResult.Fail(RejectionReason.NotAuthorized, $"Unit '{id}' is owned by '{foundUnit.teamId}', not '{playerId}'");
+
+            // A later order replaces an earlier one, so a second MOVE_GROUP for the same unit silently drops the first.
+            if (!state.plannedMovers.Add(id))
+                return ValidationResult.Fail(RejectionReason.InvalidCount, $"Unit '{id}' already has an order earlier in this plan (one order per unit)");
         }
 
-        // Target Destination Validation (Section 38 & 128)
-        Vector2Int targetTile = Vector2Int.zero;
-        bool hasTarget = false;
+        return CheckDestination(action, required: true);
+    }
 
+    // MOVE_GROUP destination, or a TRAIN_UNIT's optional rally target (Section 38 & 128).
+    private static ValidationResult CheckDestination(Dictionary<string, object> action, bool required)
+    {
+        Vector2Int targetTile;
         if (action.TryGetValue("target_tile", out object tileObj) && tileObj != null)
         {
             if (!TryParseTile(tileObj, out targetTile))
                 return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"Invalid target_tile format: '{tileObj}'");
-            hasTarget = true;
         }
         else if (action.TryGetValue("target_zone", out object zoneObj) && zoneObj != null)
         {
             string zoneId = zoneObj.ToString();
             if (!TryResolveZoneTile(zoneId, out targetTile))
                 return ValidationResult.Fail(RejectionReason.TargetNotFound, $"Semantic zone '{zoneId}' not found on dynamic map");
-            hasTarget = true;
         }
-
-        if (!hasTarget)
-            return ValidationResult.Fail(RejectionReason.TargetNotFound, "MOVE_GROUP needs target_zone or target_tile");
+        else
+            return required ? ValidationResult.Fail(RejectionReason.TargetNotFound, "MOVE_GROUP needs target_zone or target_tile") : ValidationResult.Ok();
 
         int mapW = (GridManager.Instance != null) ? GridManager.Instance.gridSizeX : 112;
         int mapH = (GridManager.Instance != null) ? GridManager.Instance.gridSizeY : 112;
@@ -713,6 +720,7 @@ public class AuthoritativePlayerState
     [NonSerialized] public Dictionary<BuildingType, int> plannedTrainSlots = new Dictionary<BuildingType, int>();
     [NonSerialized] public List<RectInt> plannedSites = new List<RectInt>();
     [NonSerialized] public int plannedBuilders;
+    [NonSerialized] public HashSet<string> plannedMovers = new HashSet<string>();
     [NonSerialized] public HashSet<(Unit, string)> plannedCasts = new HashSet<(Unit, string)>();
 
     public AuthoritativePlayerState Clone()

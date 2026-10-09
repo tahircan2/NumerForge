@@ -34,6 +34,8 @@ public class Building : MonoBehaviour
     public Transform spawnPoint;
     public bool HasRallyPoint;
     public Vector3 RallyPoint;
+    // Set by an approved AI TRAIN_UNIT with a target: soldiers fight their way to the rally instead of walking.
+    [NonSerialized] public bool RallyOrders;
 
     protected Queue<UnitType> buildQueue = new Queue<UnitType>();
     protected float buildTimer;
@@ -244,7 +246,12 @@ public class Building : MonoBehaviour
         Vector3 baseSpawn = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.back * offset;
         Unit unit = Unit.Create(type, teamId, FindSpiralSpawnPosition(baseSpawn));
         VfxPool.Play("Unit_Spawn", unit.transform.position);
-        if (HasRallyPoint) unit.MoveTo(RallyPoint);
+        // A worker rallied onto a resource or own site starts working there (AoE rule); see OrderAt.
+        if (HasRallyPoint)
+        {
+            if (RallyOrders || unit is WorkerUnit) NetworkedActionRequest.OrderAt(unit, RallyPoint, RallyPoint);
+            else unit.MoveTo(RallyPoint);
+        }
         Debug.Log($"[Building] {teamId} {buildingType} trained {type} at {unit.transform.position:F1}");
     }
 

@@ -75,7 +75,7 @@ public static class VisibilityService
                 value        = u.unitValue,
                 gridPosition = WorldToGrid(u.transform.position),
                 worldPosition = u.transform.position,
-                currentState = u.state.ToString().ToUpper()
+                currentState = Activity(u)
             });
         }
 
@@ -140,6 +140,23 @@ public static class VisibilityService
     /// Returns a named zone string for the given world position.
     /// Exact grid coordinates are intentionally withheld from the AI.
     /// </summary>
+    /// <summary>What an own unit is doing, for the AI: IDLE, MOVING, ATTACK_MOVING, ATTACKING, HOLDING, GARRISONED,
+    /// BUILDING, GATHERING_WOOD/FOOD/GOLD, CARRYING_WOOD/FOOD/GOLD.</summary>
+    public static string Activity(Unit u)
+    {
+        if (u.IsGarrisoned) return "GARRISONED";
+        if (u is WorkerUnit w)
+        {
+            if (w.isConstructing || u.state == UnitState.Constructing) return "BUILDING";
+            if (u.state == UnitState.Gathering) return "GATHERING_" + w.carriedResourceType.ToString().ToUpper();
+            if (u.state == UnitState.Carrying) return "CARRYING_" + w.carriedResourceType.ToString().ToUpper();
+        }
+        if (u.attackTarget != null || u.attackTargetBuilding != null || u.state == UnitState.Attacking) return "ATTACKING";
+        if (u.state == UnitState.Moving) return u.IsAttackMoving ? "ATTACK_MOVING" : "MOVING";
+        if (u.state == UnitState.Idle && u.holdGround) return "HOLDING";
+        return u.state.ToString().ToUpper();
+    }
+
     public static string GetZoneName(Vector3 worldPos)
     {
         Vector2Int grid = WorldToGrid(worldPos);

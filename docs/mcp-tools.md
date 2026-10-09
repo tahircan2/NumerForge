@@ -73,8 +73,10 @@ Output schema:
 
 ## `get_army_status`
 
-Get own unit counts by type and own units ({unit_id, unit_type, health, max_health, tile}).
-Use a unit_id from here as target_unit_id for friendly operations (ADD/MULTIPLY/POWER).
+Get own unit counts by type and own units ({unit_id, unit_type, health, max_health, value, tile, activity}).
+activity is what the unit does now: IDLE, MOVING, ATTACK_MOVING, ATTACKING, HOLDING, GARRISONED, BUILDING,
+GATHERING_<RESOURCE> or CARRYING_<RESOURCE>. Use unit_ids from here in MOVE_GROUP; use a unit_id from here as target_unit_id for friendly operations (ADD/MULTIPLY/POWER); value is the unit's own
+Value (Obelisk Proof sums the Values of non-worker units in the ring).
 
 Input schema:
 
@@ -109,6 +111,11 @@ Output schema:
     },
     "numeric_adept": {
       "title": "Numeric Adept",
+      "type": "integer"
+    },
+    "scout": {
+      "default": 0,
+      "title": "Scout",
       "type": "integer"
     },
     "worker": {
@@ -157,8 +164,18 @@ Output schema:
           "title": "Max Health",
           "type": "number"
         },
+        "value": {
+          "default": 0,
+          "title": "Value",
+          "type": "integer"
+        },
         "tile": {
           "$ref": "#/$defs/Tile"
+        },
+        "activity": {
+          "default": "",
+          "title": "Activity",
+          "type": "string"
         }
       },
       "required": [
@@ -804,8 +821,11 @@ Output schema:
 ## `get_situation_brief`
 
 One-call overview of your own side (fog-filtered): resources, population, age, army counts, own buildings and
-queues, visible-enemy counts by type and zone, weather, technology, last alerts, match time. A part that could not
-be read carries {"error"}. Use the single tools for unit ids, tiles and cost estimates.
+queues, army activity counts per unit type (idle workers etc.), visible-enemy counts by type and zone, known enemy buildings with tiles (visible or last seen; a MOVE_GROUP
+to that tile attacks the building), explored resource stock by type, nearest known resource tiles per type
+(resource_sites: workers sent there gather), own Town Center tile (base_tile), match_over once decided, Obelisk Proof state (target, your ring total,
+time left, score), weather, technology, last alerts, match time. A part that could not be read carries {"error"}.
+Use the single tools for unit ids, tiles and cost estimates.
 
 Input schema:
 
@@ -863,6 +883,65 @@ Output schema:
       "title": "Technology",
       "type": "object"
     },
+    "enemy_buildings": {
+      "anyOf": [
+        {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      ],
+      "default": [],
+      "title": "Enemy Buildings"
+    },
+    "resources_known": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Resources Known",
+      "type": "object"
+    },
+    "resource_sites": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Resource Sites",
+      "type": "object"
+    },
+    "base_tile": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Tile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "match_over": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Match Over"
+    },
+    "obelisk_proof": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Obelisk Proof",
+      "type": "object"
+    },
     "alerts": {
       "anyOf": [
         {
@@ -896,6 +975,26 @@ Output schema:
     "source"
   ],
   "type": "object",
+  "$defs": {
+    "Tile": {
+      "properties": {
+        "x": {
+          "title": "X",
+          "type": "integer"
+        },
+        "y": {
+          "title": "Y",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "Tile",
+      "type": "object"
+    }
+  },
   "title": "SituationBrief"
 }
 ```

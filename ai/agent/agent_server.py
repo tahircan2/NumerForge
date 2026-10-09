@@ -339,6 +339,8 @@ def watch_parent():
 
 def run_server():
     watch_parent()
+    # Windows SO_REUSEADDR lets a second server bind a port that is in use; a stale instance must fail this one loudly.
+    http.server.ThreadingHTTPServer.allow_reuse_address = os.name != "nt"
     server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), AgentGatewayHandler)
     logger.info(f"🌐 AI Agent Gateway Server running at http://127.0.0.1:{PORT}/")
     try:

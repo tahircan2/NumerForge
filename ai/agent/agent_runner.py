@@ -112,12 +112,24 @@ the host executes it.
 
 ## Plan rules
 - `actions`: 1-8 actions; each has `action_type` and a short non-empty `reason`.
-- TRAIN_UNIT: `unit_type`, `count` 1-20.
+- TRAIN_UNIT: `unit_type`, `count` 1-20. Optional `target_tile` or `target_zone`: every unit of this order goes
+  there as soon as it is trained (it sets the producer's rally point), with the same meaning as MOVE_GROUP below.
+  Use it whenever the player wants new units to do something ("train 2 workers for wood" → target a Wood tile from
+  `resource_sites`; "train spearmen and attack" → target the enemy). Units still in training have no id yet.
 - BUILD: `building_type` and `target_tile` {x, y}: a grid tile from `get_build_sites` for that building type, never
-  world coordinates, never invented.
-- MOVE_GROUP: `unit_ids` from `get_army_status`, and `target_zone` or a `target_tile` (an enemy's `tile` from
-  `get_visible_enemies` works). A `target_tile` of a building in the brief's `enemy_buildings` is an ATTACK order:
-  soldiers attack that building on arrival (workers only walk). Destroying the enemy Town Center wins the match.
+  world coordinates, never invented. The nearest free worker builds it.
+- MOVE_GROUP: `unit_ids` from `get_army_status`, and `target_zone` or a `target_tile`. The target decides the order:
+  - Workers on a tile from the brief's `resource_sites` GATHER that resource (they walk to it, gather and carry it
+    home by themselves); on an own building under construction they help build it; anywhere else they only walk.
+  - Soldiers ATTACK-MOVE: they fight every enemy they meet on the way and at the target, then hold there and keep
+    fighting what comes in range. An enemy's `tile` from `get_visible_enemies` is a valid target.
+  - A tile of a building in the brief's `enemy_buildings` is an ATTACK order on that building. Destroying the enemy
+    Town Center wins the match.
+  - Scouts only walk (they look, they do not fight).
+  - One order per unit per plan: a later order for the same unit replaces the earlier one, so the validator rejects
+    it. To attack a base, send the army to ONE building tile; it fights everything it meets there. The building the
+    player names is the target: "main building / base / ana bina / merkez / üs" = TownCenter, "kışla" = Barracks,
+    "okçuluk alanı" = ArcheryRange, "ahır" = Stable; with no building named, target the enemy TownCenter.
 - RESEARCH: `technology_id`.
 - CAST_OPERATION: `operation_type`, `target_unit_id` (own unit from `get_army_status` for ADD/MULTIPLY/POWER, visible
   enemy from `get_visible_enemies` for SUBTRACT/DIVIDE/DERIVATIVE/MEASURE), and `operation_value` (integer) for ADD,
@@ -132,6 +144,18 @@ the host executes it.
 - `resources_known`: explored, not yet depleted resource nodes by type. `remaining_last_seen` is stock as last seen
   (it may have been gathered since); only `remaining_visible` is current. Unexplored resources are fogged; suggest a
   Scout (Town Center, Age I, widest vision) to find more.
+
+## Unit activity
+`get_army_status` gives every own unit an `activity`: IDLE, MOVING, ATTACK_MOVING, ATTACKING, HOLDING, GARRISONED,
+BUILDING, GATHERING_<RESOURCE>, CARRYING_<RESOURCE>. The brief's `army.activity` counts them per unit type. Idle
+workers waste the economy: when asked what to do, put them to work (MOVE_GROUP to a `resource_sites` tile). To change
+what a unit does, give it a new MOVE_GROUP order; the new order replaces the old one.
+
+## How to play (when the player asks what to do)
+Keep workers busy and train more from the Town Center; build a House before population reaches the cap; open the
+production building for the counter you need; research the next age when affordable; attack with a counter army at
+the enemy units or buildings you know about; defend near `base_tile` when alerts say the base is under attack. If
+`match_over` is set the match has ended: answer, but propose no plan.
 
 ## Live situation and validation
 Each question comes with a fresh `get_situation_brief` result (below the rules). Use it for the overview; call the
@@ -286,6 +310,49 @@ async def _call_with_session(ctx: RunContext[Deps], call_tool, name: str, args: 
         ctx.deps.tool_trace.append({"tool": name, "ms": round((time.perf_counter() - start) * 1000)})
 
 
+TILE_SLACK = 2  # a target this close to a tool tile still names that thing (a spot beside a node or building)
+
+
+def _tiles_in(value: Any, out: set) -> set:
+    """Every {x, y} grid tile anywhere in tool data."""
+    if isinstance(value, dict):
+        if isinstance(value.get("x"), int) and isinstance(value.get("y"), int):
+            out.add((value["x"], value["y"]))
+        for v in value.values():
+            _tiles_in(v, out)
+    elif isinstance(value, list):
+        for v in value:
+            _tiles_in(v, out)
+    return out
+
+
+def invented_tiles(plan: dict, known: set) -> list[str]:
+    """MOVE_GROUP / TRAIN_UNIT targets that are not (near) a tile the tools reported: the model made them up."""
+    bad = []
+    for i, a in enumerate(plan.get("actions") or []):
+        t = a.get("target_tile") if a.get("action_type") in ("MOVE_GROUP", "TRAIN_UNIT") else None
+        if isinstance(t, dict) and not any(abs(t.get("x", -99) - x) <= TILE_SLACK and abs(t.get("y", -99) - y) <= TILE_SLACK
+                                           for x, y in known):
+            bad.append(f"action {i + 1}: target_tile ({t.get('x')}, {t.get('y')}) is not a tile from the tool data")
+    return bad
+
+
+def _known_tiles(ctx: RunContext[Deps]) -> set:
+    known = _tiles_in(ctx.deps.brief, set())
+    for m in ctx.messages:
+        for p in getattr(m, "parts", []):
+            if isinstance(p, ToolReturnPart):
+                _tiles_in(p.content if not isinstance(p.content, str) else _json_or_none(p.content), known)
+    return known
+
+
+def _json_or_none(text: str) -> Any:
+    try:
+        return json.loads(text)
+    except ValueError:
+        return None
+
+
 async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
     """Schema, then the host validator; problems go back to the model. On the last retry the reply passes on with its
     verdict (the gateway withholds a schema-invalid plan, the panel blocks approving a rejected one)."""
@@ -299,7 +366,10 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
     if not reply.plan:
         problem = "kind is 'plan' but `plan` is empty: add the ActionPlan or change kind."
     else:
-        problem = "; ".join(plan_schema_errors(reply.plan)[:5])
+        problem = "; ".join(plan_schema_errors(reply.plan)[:5] or invented_tiles(reply.plan, _known_tiles(ctx)))
+        if problem.startswith("action") and "tool data" in problem:
+            problem += (". Use an exact tile: an enemy_buildings / resource_sites / base_tile entry of the brief, a "
+                        "visible enemy's tile, or a get_build_sites tile; or use target_zone")
         if not problem:
             ctx.deps.validation = await asyncio.to_thread(validate_on_host, reply.plan, ctx.deps.session_id,
                                                            ctx.deps.ticket)

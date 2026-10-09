@@ -77,6 +77,7 @@ class OwnUnit(BaseModel):
     max_health: float
     value: int = 0
     tile: Tile
+    activity: str = ""
 
 
 class ArmyStatus(BaseModel):
@@ -170,6 +171,9 @@ class SituationBrief(BaseModel):
     technology: dict[str, Any]
     enemy_buildings: Union[list[dict[str, Any]], dict[str, Any]] = []
     resources_known: dict[str, Any] = {}
+    resource_sites: dict[str, Any] = {}
+    base_tile: Optional[Tile] = None
+    match_over: Optional[dict[str, Any]] = None
     obelisk_proof: dict[str, Any] = {}
     alerts: Union[list[dict[str, Any]], dict[str, Any]]
     source: str
@@ -208,8 +212,9 @@ def tool_get_player_resources(ctx: Context) -> PlayerResources:
 
 @mcp.tool(name="get_army_status")
 def tool_get_army_status(ctx: Context) -> ArmyStatus:
-    """Get own unit counts by type and own units ({unit_id, unit_type, health, max_health, value, tile}).
-    Use a unit_id from here as target_unit_id for friendly operations (ADD/MULTIPLY/POWER); value is the unit's own
+    """Get own unit counts by type and own units ({unit_id, unit_type, health, max_health, value, tile, activity}).
+    activity is what the unit does now: IDLE, MOVING, ATTACK_MOVING, ATTACKING, HOLDING, GARRISONED, BUILDING,
+    GATHERING_<RESOURCE> or CARRYING_<RESOURCE>. Use unit_ids from here in MOVE_GROUP; use a unit_id from here as target_unit_id for friendly operations (ADD/MULTIPLY/POWER); value is the unit's own
     Value (Obelisk Proof sums the Values of non-worker units in the ring)."""
     return ArmyStatus(**_checked(get_army_status(session_id=_session(ctx))))
 
@@ -261,8 +266,9 @@ def tool_get_build_sites(ctx: Context,
 @mcp.tool(name="get_situation_brief")
 def tool_get_situation_brief(ctx: Context) -> SituationBrief:
     """One-call overview of your own side (fog-filtered): resources, population, age, army counts, own buildings and
-    queues, visible-enemy counts by type and zone, known enemy buildings with tiles (visible or last seen; a MOVE_GROUP
-    to that tile attacks the building), explored resource stock by type, Obelisk Proof state (target, your ring total,
+    queues, army activity counts per unit type (idle workers etc.), visible-enemy counts by type and zone, known enemy buildings with tiles (visible or last seen; a MOVE_GROUP
+    to that tile attacks the building), explored resource stock by type, nearest known resource tiles per type
+    (resource_sites: workers sent there gather), own Town Center tile (base_tile), match_over once decided, Obelisk Proof state (target, your ring total,
     time left, score), weather, technology, last alerts, match time. A part that could not be read carries {"error"}.
     Use the single tools for unit ids, tiles and cost estimates."""
     return SituationBrief(**_checked(get_situation_brief(session_id=_session(ctx))))

@@ -486,6 +486,31 @@ public class FogOfWarManager : MonoBehaviour
             int bRadius = GameData.GetBuilding(b.buildingType).visionRadius; // buildings.json (tiles)
             RevealVisionRadius(centerNode.gridX, centerNode.gridY, bRadius, fogGrid);
         }
+
+        // A wood node blocks sight (FOG-02b), so line of sight reaches only its edge tiles, never the centre tile every
+        // resource check reads (render, stock memory, minimap, worker retarget, AI). Seeing an edge reveals the node.
+        foreach (var r in registeredResources)
+            if (r != null && r.resourceType == ResourceType.Wood) RevealNodeIfEdgeVisible(r, fogGrid);
+    }
+
+    private void RevealNodeIfEdgeVisible(ResourceNode r, FogState[,] fogGrid)
+    {
+        var gm = GridManager.Instance;
+        if (gm == null) return;
+        Bounds f = GridManager.ObstacleFootprint(r);
+        var inset = new Vector3(0.05f, 0f, 0.05f); // a bounds edge on a tile border must not pull in the neighbour tile
+        Node lo = gm.NodeFromWorldPoint(f.min + inset), hi = gm.NodeFromWorldPoint(f.max - inset);
+        if (lo == null || hi == null) return;
+        int x0 = Mathf.Max(0, lo.gridX), x1 = Mathf.Min(sizeX - 1, hi.gridX);
+        int y0 = Mathf.Max(0, lo.gridY), y1 = Mathf.Min(sizeY - 1, hi.gridY);
+        bool seen = false;
+        for (int x = x0; x <= x1 && !seen; x++)
+            for (int y = y0; y <= y1 && !seen; y++)
+                seen = fogGrid[x, y] == FogState.Visible;
+        if (!seen) return;
+        for (int x = x0; x <= x1; x++)
+            for (int y = y0; y <= y1; y++)
+                fogGrid[x, y] = FogState.Visible;
     }
 
     private void ApplyEntityVisibility()

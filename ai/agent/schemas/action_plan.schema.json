@@ -72,7 +72,7 @@
             "type": "object",
             "required": ["x", "y"],
             "additionalProperties": false,
-            "description": "Map grid tile (0-based). Required for BUILD (inside owned build region); MOVE_GROUP destination alternative to target_zone. Upper bound is the live map size, enforced by the Unity validator.",
+            "description": "Map grid tile (0-based). Required for BUILD (inside owned build region); MOVE_GROUP destination alternative to target_zone; optional TRAIN_UNIT rally target (new units go there when trained). Workers on a resource tile gather it, soldiers attack-move. Upper bound is the live map size, enforced by the Unity validator.",
             "properties": {
               "x": { "type": "integer", "minimum": 0 },
               "y": { "type": "integer", "minimum": 0 }
@@ -87,7 +87,7 @@
             "type": "string",
             "maxLength": 64,
             "enum": ["SouthGate", "NorthGate", "CentralCenter", "CentralWest", "CentralEast", "SouthForest", "NorthForest", "SouthMine", "NorthMine"],
-            "description": "Named semantic zone for MOVE_GROUP. AI cannot target unexplored coordinates (Section 59)."
+            "description": "Named semantic zone for MOVE_GROUP, or an optional TRAIN_UNIT rally target. AI cannot target unexplored coordinates (Section 59)."
           },
           "technology_id": {
             "type": "string",

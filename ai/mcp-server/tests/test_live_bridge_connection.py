@@ -109,7 +109,7 @@ def test_mock_unity_server_integration():
         army = get_army_status("Player1")
         assert army == {"spearman": 2, "archer": 1, "cavalry": 0, "siege": 0, "numeric_adept": 0, "scout": 0, "worker": 3,
                         "units": [{"unit_id": "5f0c1e2a-archer", "unit_type": "Archer", "health": 40, "max_health": 45, "value": 6,
-                                   "tile": {"x": 31, "y": 42}}],
+                                   "tile": {"x": 31, "y": 42}, "activity": "GATHERING_WOOD"}],
                         "source": "live_unity_bridge"}
 
         enemies = get_visible_enemies("Player1")
@@ -150,7 +150,13 @@ def test_mock_unity_server_integration():
                                             "by_zone": {"contested_center": 1, "p2_base": 1}}
         # Own buildings only: the enemy's last-seen Barracks is not counted.
         assert brief["buildings"] == {"Barracks": {"count": 1, "under_construction": 0, "queued": 2},
-                                      "House": {"count": 1, "under_construction": 1, "queued": 0}}
+                                      "House": {"count": 1, "under_construction": 1, "queued": 0},
+                                      "TownCenter": {"count": 1, "under_construction": 0, "queued": 0}}
+        assert brief["army"]["activity"] == {"Archer": {"GATHERING_WOOD": 1}}
+        # Nearest explored node first; the unexplored Gold node is never named.
+        assert brief["base_tile"] == {"x": 20, "y": 20}
+        assert brief["resource_sites"] == {"Wood": [{"x": 25, "y": 20}, {"x": 40, "y": 40}]}
+        assert brief["match_over"] is None
         assert brief["alerts"][-1]["event_type"] == "UNDER_ATTACK" and brief["weather"]["current_weather"] == "Rain"
 
         assert get_player_resources("Player2") == {"error": BRIDGE_SESSION_MISMATCH}
