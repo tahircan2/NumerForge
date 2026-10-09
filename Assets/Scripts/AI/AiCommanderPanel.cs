@@ -611,7 +611,9 @@ public class AiCommanderPanel : MonoBehaviour
                 {
                     var uDef = GameData.GetUnit(ut);
                     int cnt = Math.Max(1, action.count);
-                    return UiText.Format("ai.cost.train",uDef.cost.food*cnt,uDef.cost.wood*cnt,uDef.cost.gold*cnt,uDef.populationCost*cnt,UiText.Translate(uDef.trainedAt));
+                    string sendTo = TargetText(action);
+                    return UiText.Format("ai.cost.train",uDef.cost.food*cnt,uDef.cost.wood*cnt,uDef.cost.gold*cnt,uDef.populationCost*cnt,UiText.Translate(uDef.trainedAt))
+                           + (sendTo != "" ? $" → {sendTo}" : "");
                 }
                 return UiText.Translate("Cost: Unknown unit definition");
 
@@ -625,7 +627,7 @@ public class AiCommanderPanel : MonoBehaviour
 
             case "MOVE_GROUP":
                 int unitCount = action.unitIds != null ? action.unitIds.Count : 0;
-                return UiText.Format("ai.cost.move",unitCount,action.targetTile);
+                return UiText.Format("ai.cost.move",unitCount,TargetText(action));
 
             case "RESEARCH":
                 string tId = action.technologyId ?? "Tech";
@@ -906,22 +908,10 @@ public class AiCommanderPanel : MonoBehaviour
         queryInputField.caretPosition = queryInputField.text.Length;
     }
 
-    // GameActionValidator checks target_tile as a grid tile, so execution must use that same tile's world centre.
-    /// <summary>An enemy building `team` sees or remembers (last seen) whose footprint, plus a 3 m margin, holds `pos`.</summary>
-    private static Building KnownEnemyBuildingAt(string team, Vector3 pos)
-    {
-        var seen = FogOfWarManager.Instance != null ? FogOfWarManager.Instance.LastSeenBuildings(team) : null;
-        foreach (var b in FogOfWarManager.RegisteredBuildings)
-        {
-            if (b == null || b.IsDestroyed || string.IsNullOrEmpty(b.teamId) || b.teamId == team) continue;
-            if (!VisibilityService.IsBuildingVisible(team, b) && (seen == null || !seen.ContainsKey(b.buildingId))) continue;
-            var area = Building.FootprintBounds(b.buildingType, b.transform.position);
-            area.Expand(new Vector3(6f, 0f, 6f));
-            if (area.Contains(new Vector3(pos.x, area.center.y, pos.z))) return b;
-        }
-        return null;
-    }
+    private static string TargetText(ActionData a) =>
+        a.targetTile != ActionData.NoTile ? $"({a.targetTile.x}, {a.targetTile.y})" : a.targetZone ?? "";
 
+    // GameActionValidator checks target_tile as a grid tile, so execution must use that same tile's world centre.
     private static Vector3 TileToWorld(Vector2Int tile)
     {
         var gm = GridManager.Instance;
@@ -961,9 +951,22 @@ public class AiCommanderPanel : MonoBehaviour
                     Enum.TryParse(action.unitType, out UnitType unitType);
                     Enum.TryParse(GameData.GetUnit(unitType).trainedAt, out BuildingType bType);
                     int trainCount = Mathf.Max(1, action.count);
+                    // Optional target: the producer's rally sends each new unit there with OrderAt (gather / fight).
+                    Vector2Int rallyTile = action.targetTile;
+                    bool rally = rallyTile != ActionData.NoTile || GameActionValidator.TryResolveZoneTile(action.targetZone, out rallyTile);
                     ok = true;
                     for (int i = 0; i < trainCount; i++)
-                        ok &= net.ExecuteHostTrainValidation(team, bType, null, unitType);
+                    {
+                        Building producer = net.FindBestProductionBuilding(team, bType, unitType);
+                        bool queued = producer != null && net.ExecuteHostTrainValidation(team, bType, producer.buildingId, unitType);
+                        if (queued && rally)
+                        {
+                            producer.RallyPoint = TileToWorld(rallyTile);
+                            producer.HasRallyPoint = true;
+                            producer.RallyOrders = true;
+                        }
+                        ok &= queued;
+                    }
                     Debug.Log($"[AiCommander Execute] TRAIN_UNIT: {trainCount}x {action.unitType} queued at {bType}.");
                     break;
 
@@ -976,22 +979,14 @@ public class AiCommanderPanel : MonoBehaviour
 
                     var movers = new List<Unit>();
                     foreach (var u in FindObjectsByType<Unit>())
-                        if (u != null && u.teamId == team && action.unitIds.Contains(u.unitId)) movers.Add(u);
+                        if (u != null && !u.IsDead && u.teamId == team && action.unitIds.Contains(u.unitId)) movers.Add(u);
                     if (movers.Count == 0) break;
 
                     FormationType formation = local && SelectionManager.Instance != null ? SelectionManager.Instance.currentFormation : FormationType.Line;
-                    // Aimed at a known enemy building: soldiers attack it (a plain move arrives and stands idle).
-                    Building siegeTarget = KnownEnemyBuildingAt(team, targetPos);
-                    if (siegeTarget == null)
-                        ok = net.ExecuteHostGroupMoveValidation(team, action.unitIds, targetPos, formation, false);
-                    else
-                    {
-                        ok = true;
-                        foreach (var (u, slot) in SelectionManager.PlanGroupMove(movers, formation, targetPos, Vector3.zero, out float? speed))
-                            ok &= u.unitType != UnitType.Worker
-                                ? net.ExecuteHostAttackBuildingValidation(team, u.unitId, siegeTarget.buildingId)
-                                : net.ExecuteHostMoveValidation(team, u.unitId, slot, false, speed);
-                    }
+                    // A plain move would arrive and stand idle: workers gather/help build, soldiers attack what is there.
+                    foreach (var (u, slot) in SelectionManager.PlanGroupMove(movers, formation, targetPos, Vector3.zero, out float? speed))
+                        NetworkedActionRequest.OrderAt(u, slot, targetPos, speed);
+                    ok = true;
                     if (feedback != null) feedback.PlayMovePing(targetPos);
                     Debug.Log($"[AiCommander Execute] MOVE_GROUP: {movers.Count} units to {targetPos} in {formation} formation.");
                     break;

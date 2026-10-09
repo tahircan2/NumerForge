@@ -206,7 +206,15 @@ public class AiServiceHost : MonoBehaviour
     private void Stop()
     {
         if (process == null) return;
-        try { if (!process.HasExited) process.Kill(); }
+        try
+        {
+            // A venv python.exe is a launcher whose child is the real server: killing only the launcher leaves the
+            // child holding the port while the Editor (its watched parent) lives on, so kill the whole tree.
+            if (!process.HasExited && (Application.platform == RuntimePlatform.WindowsEditor || Application.platform == RuntimePlatform.WindowsPlayer))
+                using (var kill = Process.Start(new ProcessStartInfo("taskkill", $"/T /F /PID {process.Id}") { UseShellExecute = false, CreateNoWindow = true }))
+                    kill?.WaitForExit(3000);
+            if (!process.HasExited) process.Kill();
+        }
         catch (Exception) { }
         process.Dispose();
         process = null;

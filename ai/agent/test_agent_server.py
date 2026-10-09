@@ -452,3 +452,17 @@ def test_counter_question_direction_and_check():
     assert agent_runner.counter_question("Okçular neye karşı iyi?")[1] is None
     assert agent_runner.counter_problem("Okçulara karşı en iyi birim hangisi?", "En iyi birim Mızraklıdır.")
     assert agent_runner.counter_problem("Okçulara karşı en iyi birim hangisi?", "Süvariler okçuları yener.") is None
+
+
+def test_invented_target_tiles_are_caught():
+    """Field run 2026-10-09: gpt-4o-mini aimed an attack at (40, 87) although the brief named the TC at (32, 94)."""
+    import agent_runner
+    known = agent_runner._tiles_in({"enemy_buildings": [{"tile": {"x": 32, "y": 94}}], "resource_sites": {"Wood": [{"x": 90, "y": 24}]}}, set())
+    plan = {"actions": [
+        {"action_type": "MOVE_GROUP", "unit_ids": ["a"], "target_tile": {"x": 33, "y": 95}},
+        {"action_type": "TRAIN_UNIT", "unit_type": "Worker", "count": 1, "target_tile": {"x": 90, "y": 24}},
+        {"action_type": "MOVE_GROUP", "unit_ids": ["a"], "target_tile": {"x": 40, "y": 87}},
+        {"action_type": "MOVE_GROUP", "unit_ids": ["a"], "target_zone": "CentralCenter"},
+        {"action_type": "BUILD", "building_type": "House", "target_tile": {"x": 1, "y": 1}},
+    ]}
+    assert agent_runner.invented_tiles(plan, known) == ["action 3: target_tile (40, 87) is not a tile from the tool data"]

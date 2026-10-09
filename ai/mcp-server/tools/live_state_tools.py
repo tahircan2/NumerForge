@@ -151,6 +151,8 @@ def get_army_status(session_id: str) -> dict:
                 "max_health": u.get("max_hp", 0),
                 "value": u.get("value", 0),
                 "tile": {"x": u.get("grid_x", 0), "y": u.get("grid_y", 0)},
+                # IDLE, MOVING, ATTACK_MOVING, ATTACKING, HOLDING, GARRISONED, BUILDING, GATHERING_<RES>, CARRYING_<RES>
+                "activity": u.get("state", ""),
             } for u in live_data.get("units") or []]
             counts["source"] = "live_unity_bridge"
             _log(session_id, "get_army_status", time.time() - start, "OK", sum(counts[k] for k in keys))
@@ -484,6 +486,7 @@ def get_recent_events(session_id: str) -> list:
 # ── Tool 10: get_situation_brief ──────────────────────────────────────────
 
 MAX_BRIEF_ALERTS = 5
+MAX_SITES_PER_RESOURCE = 3
 
 
 def get_situation_brief(session_id: str) -> dict:
@@ -505,7 +508,15 @@ def get_situation_brief(session_id: str) -> dict:
             return {"error": result[0]["error"]} if isinstance(result, list) and result and "error" in result[0] else result
 
         army = get_army_status(session_id)
+        # What each unit type is doing ({"Worker": {"IDLE": 2, "GATHERING_WOOD": 3}}): idle workers and idle soldiers
+        # are the first thing to fix; unit ids per activity come from get_army_status.
+        activity = {}
+        for u in army.get("units") or []:
+            per_type = activity.setdefault(u["unit_type"], {})
+            per_type[u["activity"] or "UNKNOWN"] = per_type.get(u["activity"] or "UNKNOWN", 0) + 1
         army = {k: v for k, v in army.items() if k not in ("units", "source")}
+        if "error" not in army:
+            army["activity"] = activity
         enemies = part(get_visible_enemies(session_id))
         if isinstance(enemies, list):
             by_type, by_zone = {}, {}
@@ -544,6 +555,17 @@ def get_situation_brief(session_id: str) -> dict:
             if n.get("visible"):
                 entry["visible_nodes"] += 1
                 entry["remaining_visible"] += amount
+        own_tc = next((b for b in snap.get("buildings") or [] if b.get("team_id") == player
+                       and b.get("building_type") == "TownCenter" and not b.get("is_destroyed")), None)
+        base_tile = {"x": own_tc.get("grid_x", -1), "y": own_tc.get("grid_y", -1)} if own_tc else None
+        # Nearest known nodes per type: a MOVE_GROUP of workers (or a TRAIN_UNIT target) on one of these tiles gathers it.
+        resource_sites = {}
+        for n in known_nodes:
+            tile = {"x": n.get("grid_x", -1), "y": n.get("grid_y", -1)}
+            dist = abs(tile["x"] - base_tile["x"]) + abs(tile["y"] - base_tile["y"]) if base_tile else 0
+            resource_sites.setdefault(n.get("resource_type", "?"), []).append((dist, tile))
+        resource_sites = {k: [t for _, t in sorted(v, key=lambda e: e[0])[:MAX_SITES_PER_RESOURCE]]
+                          for k, v in resource_sites.items()}
         mine, theirs = (snap.get("proofs_p1", 0), snap.get("proofs_p2", 0)) if player == "Player1" else (snap.get("proofs_p2", 0), snap.get("proofs_p1", 0))
         proof = {"active": bool(snap.get("proof_active")), "my_proofs": mine, "enemy_proofs": theirs,
                  "proofs_to_win": _PROOF["proofsToWin"], "zone_radius_m": _PROOF["zoneRadius"], "hold_s": _PROOF["holdSeconds"]}
@@ -552,7 +574,10 @@ def get_situation_brief(session_id: str) -> dict:
                          remaining_s=round(float(snap.get("proof_remaining", 0)), 1))
         alerts = part(get_recent_events(session_id))
 
+        winner = snap.get("match_winner") or ""
         result = {
+            "match_over": {"winner_is_me": winner == player, "by_surrender": bool(snap.get("match_surrender")),
+                           "by_proof": bool(snap.get("match_proof"))} if winner else None,
             "match_time_s": round(float(health["match_time"]), 1) if isinstance(health, dict) and "match_time" in health else None,
             "economy": {k: v for k, v in economy.items() if k != "source"},
             "army": army,
@@ -562,6 +587,8 @@ def get_situation_brief(session_id: str) -> dict:
             "technology": {k: v for k, v in get_technology_status(session_id).items() if k not in ("source", "population_cap")},
             "enemy_buildings": enemy_buildings if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "resources_known": resources_known if snapshot else {"error": BRIDGE_UNAVAILABLE},
+            "resource_sites": resource_sites if snapshot else {"error": BRIDGE_UNAVAILABLE},
+            "base_tile": base_tile,
             "obelisk_proof": proof if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "alerts": alerts if isinstance(alerts, dict) else alerts[-MAX_BRIEF_ALERTS:],  # newest last
             "source": "live_unity_bridge",

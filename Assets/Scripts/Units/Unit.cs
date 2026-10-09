@@ -77,6 +77,7 @@ public class Unit : MonoBehaviour
     private bool chaseTarget = true;
     // Plan 8.6: engage enemies met on the way, then resume toward this point.
     private Vector3? attackMoveTarget;
+    public bool IsAttackMoving => attackMoveTarget.HasValue;
     private Vector3? leashOrigin;
     [System.NonSerialized] public float? formationMoveSpeed; // Synchronized group speed during formation movement
     [System.NonSerialized] public float chargeRun; // metres walked since it last stood still or struck (cavalry charge)

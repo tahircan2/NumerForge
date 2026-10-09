@@ -379,6 +379,72 @@ public class NetworkedActionRequest : MonoBehaviour
         return true;
     }
 
+    /// <summary>AI orders and AI rally spawns: the target means what `u`'s team knows is there. A worker gathers an
+    /// explored resource or helps build an own site there, else walks; a soldier attacks a known enemy building there,
+    /// else attack-moves (fights on the way and where it stops). `slot` is the unit's formation spot near `target`.</summary>
+    public static void OrderAt(Unit u, Vector3 slot, Vector3 target, float? formationSpeed = null)
+    {
+        if (u is WorkerUnit worker)
+        {
+            ResourceNode node = KnownResourceAt(u.teamId, target);
+            if (node != null) { worker.CommandGather(node); return; }
+            Building site = OwnBuildingAt(u.teamId, target);
+            if (site != null && site.IsUnderConstruction && worker.CommandHelpBuild(site)) return;
+            OrderMove(u, slot, false, formationSpeed);
+            return;
+        }
+        if (u.unitType == UnitType.Scout) { OrderMove(u, slot, false, formationSpeed); return; } // scouts look, they do not fight
+        Building enemy = KnownEnemyBuildingAt(u.teamId, target);
+        if (enemy != null)
+        {
+            u.AttackBuilding(enemy);
+            if (u.attackTargetBuilding == enemy) return;
+        }
+        OrderMove(u, slot, true, formationSpeed);
+    }
+
+    // Explored by `team` only: an AI order never reveals or uses a node the team has not seen.
+    private static ResourceNode KnownResourceAt(string team, Vector3 pos)
+    {
+        ResourceNode best = null;
+        float bestSq = 3f * 3f;
+        foreach (var n in FogOfWarManager.RegisteredResources)
+        {
+            if (n == null || n.IsDepleted || !VisibilityService.IsPositionExplored(team, n.transform.position)) continue;
+            Vector3 d = n.transform.position - pos;
+            d.y = 0f;
+            if (d.sqrMagnitude < bestSq) { bestSq = d.sqrMagnitude; best = n; }
+        }
+        return best;
+    }
+
+    private static Building OwnBuildingAt(string team, Vector3 pos)
+    {
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b == null || b.IsDestroyed || b.teamId != team) continue;
+            var area = Building.FootprintBounds(b.buildingType, b.transform.position);
+            area.Expand(new Vector3(2f, 0f, 2f));
+            if (area.Contains(new Vector3(pos.x, area.center.y, pos.z))) return b;
+        }
+        return null;
+    }
+
+    /// <summary>An enemy building `team` sees or remembers (last seen) whose footprint, plus a 3 m margin, holds `pos`.</summary>
+    public static Building KnownEnemyBuildingAt(string team, Vector3 pos)
+    {
+        var seen = FogOfWarManager.Instance != null ? FogOfWarManager.Instance.LastSeenBuildings(team) : null;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b == null || b.IsDestroyed || string.IsNullOrEmpty(b.teamId) || b.teamId == team) continue;
+            if (!VisibilityService.IsBuildingVisible(team, b) && (seen == null || !seen.ContainsKey(b.buildingId))) continue;
+            var area = Building.FootprintBounds(b.buildingType, b.transform.position);
+            area.Expand(new Vector3(6f, 0f, 6f));
+            if (area.Contains(new Vector3(pos.x, area.center.y, pos.z))) return b;
+        }
+        return null;
+    }
+
     private static void OrderMove(Unit u, Vector3 targetPos, bool attackMove, float? formationSpeed)
     {
         u.formationMoveSpeed = formationSpeed.HasValue && formationSpeed.Value > 0f
@@ -585,6 +651,7 @@ public class NetworkedActionRequest : MonoBehaviour
         if (b == null || b.teamId != requestingPlayerId || b.IsUnderConstruction || b.ProducedUnit == null) { HostRejectReason = "cannot set rally point"; return false; }
         b.RallyPoint = point;
         b.HasRallyPoint = true;
+        b.RallyOrders = false;
         return true;
     }
 
