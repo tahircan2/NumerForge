@@ -230,11 +230,10 @@ public class SoloBotController : MonoBehaviour
         if (group == null && TryProofAdjustment(proof, known.transform.position))
             group = ProofGroup(FogOfWarManager.RegisteredUnits, Team, proof.Target, known.transform.position, proof.Remaining);
         if (group == null) { ReleaseProofUnits(); return false; }
-        int region = SelectionManager.WalkableRegionAt(known.transform.position);
         var destinations = new List<(Unit, Vector3)>();
-        foreach (var slot in SelectionManager.PlanFormation(group, FormationType.Box, known.transform.position, Vector3.forward))
+        foreach (var slot in SelectionManager.PlanGroupMove(group, FormationType.Box, known.transform.position, Vector3.forward, out _))
         {
-            Vector3 destination = SelectionManager.AdjustTargetForObstacles(slot.Item2, region);
+            Vector3 destination = slot.Item2;
             Vector3 offset = destination - known.transform.position; offset.y = 0;
             if (offset.magnitude > c.zoneRadius) { ReleaseProofUnits(); return false; }
             destinations.Add((slot.Item1, destination));

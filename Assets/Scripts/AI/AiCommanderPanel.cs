@@ -980,29 +980,17 @@ public class AiCommanderPanel : MonoBehaviour
                     if (movers.Count == 0) break;
 
                     FormationType formation = local && SelectionManager.Instance != null ? SelectionManager.Instance.currentFormation : FormationType.Line;
-                    Vector3 avgPos = Vector3.zero;
-                    float groupSpeed = float.MaxValue;
-                    foreach (var u in movers)
-                    {
-                        avgPos += u.transform.position;
-                        groupSpeed = Mathf.Min(groupSpeed, u.moveSpeed);
-                    }
-                    avgPos /= movers.Count;
-                    Vector3 moveDir = targetPos - avgPos;
-                    moveDir.y = 0;
-                    moveDir = moveDir.sqrMagnitude > 0.001f ? moveDir.normalized : Vector3.forward;
-
-                    int region = SelectionManager.WalkableRegionAt(targetPos);
                     // Aimed at a known enemy building: soldiers attack it (a plain move arrives and stands idle).
                     Building siegeTarget = KnownEnemyBuildingAt(team, targetPos);
-                    ok = true;
-                    foreach (var (u, slot) in SelectionManager.PlanFormation(movers, formation, targetPos, moveDir))
+                    if (siegeTarget == null)
+                        ok = net.ExecuteHostGroupMoveValidation(team, action.unitIds, targetPos, formation, false);
+                    else
                     {
-                        u.formationMoveSpeed = groupSpeed;
-                        if (siegeTarget != null && u.unitType != UnitType.Worker)
-                            ok &= net.ExecuteHostAttackBuildingValidation(team, u.unitId, siegeTarget.buildingId);
-                        else
-                            ok &= net.ExecuteHostMoveValidation(team, u.unitId, SelectionManager.AdjustTargetForObstacles(slot, region));
+                        ok = true;
+                        foreach (var (u, slot) in SelectionManager.PlanGroupMove(movers, formation, targetPos, Vector3.zero, out float? speed))
+                            ok &= u.unitType != UnitType.Worker
+                                ? net.ExecuteHostAttackBuildingValidation(team, u.unitId, siegeTarget.buildingId)
+                                : net.ExecuteHostMoveValidation(team, u.unitId, slot, false, speed);
                     }
                     if (feedback != null) feedback.PlayMovePing(targetPos);
                     Debug.Log($"[AiCommander Execute] MOVE_GROUP: {movers.Count} units to {targetPos} in {formation} formation.");

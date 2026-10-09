@@ -172,15 +172,12 @@ public class SelectionManager : MonoBehaviour
 
         Vector3 groupCenter = Vector3.zero;
         int activeCount = 0;
-        float groupSpeed = float.MaxValue;
-
         foreach (var u in selectedUnits)
         {
             if (u != null && !u.IsDead)
             {
                 groupCenter += u.transform.position;
                 activeCount++;
-                if (u.moveSpeed < groupSpeed) groupSpeed = u.moveSpeed;
             }
         }
 
@@ -197,28 +194,8 @@ public class SelectionManager : MonoBehaviour
             else facingDir = Vector3.forward;
         }
 
-        // M4: one claimed-tile set per command so two units in the same formation never get
-        // assigned the exact same destination tile (which caused shoving and an early "occupied" stop).
-        var claimedTiles = new HashSet<Vector2Int>();
-        int region = WalkableRegionAt(groupCenter);
-        foreach (var (u, slot) in PlanFormation(selectedUnits, currentFormation, groupCenter, facingDir))
-        {
-            u.formationMoveSpeed = groupSpeed;
-            Vector3 unitTargetPos = ClaimUniqueWalkableTile(slot, claimedTiles, region);
-
-            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, u.unitId, unitTargetPos, formationSpeed: u.formationMoveSpeed);
-            }
-            else if (u is WorkerUnit worker)
-            {
-                worker.PlayerMoveCommand(unitTargetPos);
-            }
-            else
-            {
-                u.MoveTo(unitTargetPos);
-            }
-        }
+        if (NetworkedActionRequest.Instance != null)
+            NetworkedActionRequest.Instance.RequestGroupMoveAuthoritative(playerTeam, selectedUnits, groupCenter, currentFormation, false, facingDir);
 
         if (WorldClickFeedback.Instance != null)
         {
@@ -882,53 +859,35 @@ public class SelectionManager : MonoBehaviour
     private void IssueFormationMove(Vector3 targetPos, bool attackMove)
     {
         if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayMovePing(targetPos);
-        Vector3 groupCenter = Vector3.zero;
-        int activeCount = 0;
-        float groupSpeed = float.MaxValue;
-        foreach (var u in selectedUnits)
-        {
-            if (u != null && !u.IsDead)
-            {
-                groupCenter += u.transform.position;
-                activeCount++;
-                if (u.moveSpeed < groupSpeed) groupSpeed = u.moveSpeed;
-            }
-        }
-        if (activeCount > 0) groupCenter /= activeCount;
-        Vector3 moveDir = (targetPos - groupCenter);
-        moveDir.y = 0;
-        if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
-        else moveDir = Vector3.forward;
+        if (NetworkedActionRequest.Instance != null)
+            NetworkedActionRequest.Instance.RequestGroupMoveAuthoritative(playerTeam, selectedUnits, targetPos, currentFormation, attackMove);
+    }
 
-        // M4: one claimed-tile set per command (see RealignSelectedUnitsInFormation for why).
+    /// <summary>
+    /// NAV-01: the one group-move planner for manual, bot and AI orders. Formation slots, each claimed on a distinct
+    /// walkable tile in the anchor's region, and the group's slowest speed (none for a lone unit). Facing defaults to
+    /// the group centre → anchor direction.
+    /// </summary>
+    public static List<(Unit unit, Vector3 pos)> PlanGroupMove(List<Unit> units, FormationType formation, Vector3 anchor, Vector3 facing, out float? groupSpeed)
+    {
+        var live = units.FindAll(u => u != null && !u.IsDead);
+        groupSpeed = null;
+        Vector3 centre = Vector3.zero;
+        foreach (var u in live)
+        {
+            centre += u.transform.position;
+            if (live.Count > 1) groupSpeed = Mathf.Min(groupSpeed ?? float.MaxValue, u.moveSpeed);
+        }
+        // Box when None so several units never share one coordinate.
+        if (live.Count > 1 && formation == FormationType.None) formation = FormationType.Box;
+        if (live.Count > 0 && facing.sqrMagnitude <= 0.001f) facing = anchor - centre / live.Count;
+        facing.y = 0;
+
         var claimedTiles = new HashSet<Vector2Int>();
-        int region = WalkableRegionAt(targetPos);
-        FormationType activeFormation = (selectedUnits.Count > 1 && currentFormation == FormationType.None)
-            ? FormationType.Box // Default to Box if None, ensuring multiple units never share the exact same coordinate
-            : currentFormation;
-        foreach (var (u, slot) in PlanFormation(selectedUnits, activeFormation, targetPos, moveDir))
-        {
-            u.formationMoveSpeed = activeCount > 1 && activeFormation != FormationType.None ? groupSpeed : null;
-            Vector3 unitTargetPos = ClaimUniqueWalkableTile(slot, claimedTiles, region);
-
-            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-            {
-                string idToSend = !string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name;
-                NetworkedActionRequest.Instance.RequestMoveAuthoritative(playerTeam, idToSend, unitTargetPos, attackMove, u.formationMoveSpeed);
-            }
-            else if (u is WorkerUnit worker)
-            {
-                worker.PlayerMoveCommand(unitTargetPos);
-            }
-            else if (attackMove)
-            {
-                u.AttackMove(unitTargetPos);
-            }
-            else
-            {
-                u.MoveTo(unitTargetPos);
-            }
-        }
+        int region = WalkableRegionAt(anchor);
+        var plan = PlanFormation(live, formation, anchor, facing);
+        for (int i = 0; i < plan.Count; i++) plan[i] = (plan[i].unit, ClaimUniqueWalkableTile(plan[i].pos, claimedTiles, region));
+        return plan;
     }
 
     /// <summary>
@@ -983,7 +942,7 @@ public class SelectionManager : MonoBehaviour
             return adjusted;
         }
 
-        for (int r = 1; r <= 6; r++)
+        for (int r = 1; r <= 24; r++)
         {
             for (int dx = -r; dx <= r; dx++)
             {

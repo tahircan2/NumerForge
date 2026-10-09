@@ -379,6 +379,11 @@ public class FusionSession : MonoBehaviour
                 if (data.Length <= MaxAiQueryBytes) AiRequestRouter.OnPeerQuery(sender, TeamOf(runner, sender), Encoding.UTF8.GetString(data));
                 return;
             }
+            if (key == FusionCommands.CommandKey)
+            {
+                if (data.Length <= FusionCommands.MaxCommandBytes) FusionCommands.OnCommand(runner, sender, Encoding.UTF8.GetString(data));
+                return;
+            }
             if (key != PlanKey) return;
             if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame) return;
             if (!AiRequestRouter.TryReadDecision(data, out var decision))
@@ -446,7 +451,7 @@ public class FusionSession : MonoBehaviour
 public class FusionCommands : SimulationBehaviour
 {
     private static int nextRequestId;
-    // Host side: highest request id executed per connection; RPCs are reliable and ordered, so anything else is a replay.
+    // Host side: highest request id executed per connection; commands share one reliable ordered stream, so anything else is a replay.
     private static readonly Dictionary<PlayerRef, int> lastRequestId = new Dictionary<PlayerRef, int>();
 
     public static void ForgetPeer(PlayerRef p) => lastRequestId.Remove(p);
@@ -497,29 +502,36 @@ public class FusionCommands : SimulationBehaviour
         if (runner == null || !runner.IsRunning || runner.IsServer) return false;
         payload.player_id = null;
         payload.request_id = ++nextRequestId;
-        Rpc_Command(runner, JsonUtility.ToJson(payload));
+        byte[] data = Encoding.UTF8.GetBytes(JsonUtility.ToJson(payload));
+        if (data.Length > MaxCommandBytes) return false;
+        runner.SendReliableDataToServer(CommandKey, data);
         return true;
     }
 
-    // Static RPCs reach every peer; only the host acts, with the team of the sending connection, never the body's.
-    [Rpc(TickAligned = false)]
-    public static void Rpc_Command(NetworkRunner runner, string json, RpcInfo info = default)
+    // NAV-01: a group order's GUID list outgrows the 512 B RPC payload, so every command shares one ordered
+    // reliable stream (mixing channels could reorder a group move and a later stop).
+    internal static readonly ReliableKey CommandKey = ReliableKey.FromInts(8, 0, 0, 0);
+    internal const int MaxCommandBytes = 16384;
+
+    // Only the host acts, with the team of the sending connection, never the body's.
+    internal static void OnCommand(NetworkRunner runner, PlayerRef source, string json)
     {
-        if (!FusionSession.IsCurrentRunner(runner) || !runner.IsServer || info.Source == runner.LocalPlayer) return;
-        ActionRequestPayload req = JsonUtility.FromJson<ActionRequestPayload>(json);
+        if (!FusionSession.IsCurrentRunner(runner) || !runner.IsServer || source == runner.LocalPlayer) return;
+        ActionRequestPayload req;
+        try { req = JsonUtility.FromJson<ActionRequestPayload>(json); } catch (System.ArgumentException) { return; }
         if (req == null) return;
-        string team = FusionSession.TeamOf(runner, info.Source);
+        string team = FusionSession.TeamOf(runner, source);
         string id = $"{req.action_type} #{req.request_id}";
-        if (lastRequestId.TryGetValue(info.Source, out int last) && req.request_id <= last)
+        if (lastRequestId.TryGetValue(source, out int last) && req.request_id <= last)
         {
             Debug.LogWarning($"[FusionCommands] {id} from {team} rejected: replayed request id (last {last}).");
-            Rpc_Result(runner, info.Source, id, false, "replayed request");
+            Rpc_Result(runner, source, id, false, "replayed request");
             return;
         }
-        lastRequestId[info.Source] = req.request_id;
+        lastRequestId[source] = req.request_id;
         bool ok = NetworkedActionRequest.Instance != null && NetworkedActionRequest.Instance.ExecuteOnHost(req, team);
-        Debug.Log($"[FusionCommands] {id} from {info.Source} = {team} unit '{req.unit_id}': {(ok ? "PASS" : "REJECT")}");
-        Rpc_Result(runner, info.Source, id, ok, ok ? "" : NetworkedActionRequest.HostRejectReason ?? "rejected by host");
+        Debug.Log($"[FusionCommands] {id} from {source} = {team} unit '{req.unit_id}': {(ok ? "PASS" : "REJECT")}");
+        Rpc_Result(runner, source, id, ok, ok ? "" : NetworkedActionRequest.HostRejectReason ?? "rejected by host");
     }
 
     // The host's answer to one command or plan, sent only to the peer that asked.

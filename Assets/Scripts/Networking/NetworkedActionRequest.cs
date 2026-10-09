@@ -51,6 +51,29 @@ public class NetworkedActionRequest : MonoBehaviour
         return ExecuteHostMoveValidation(requestingPlayerId, unitNetworkId, targetPos, attackMove, formationSpeed);
     }
 
+    /// <summary>NAV-01: the client sends only intent (ids, anchor, formation, facing); the host plans slots and speed.</summary>
+    public bool RequestGroupMoveAuthoritative(string requestingPlayerId, System.Collections.Generic.List<Unit> units, Vector3 anchor,
+        FormationType formation, bool attackMove, Vector3 facing = default)
+    {
+        var ids = new System.Collections.Generic.List<string>(units.Count);
+        foreach (var u in units)
+            if (u != null && !u.IsDead && !string.IsNullOrEmpty(u.unitId)) ids.Add(u.unitId);
+        if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            SendActionRequest(new ActionRequestPayload
+            {
+                action_type = attackMove ? "ATTACK_MOVE_GROUP" : "MOVE_GROUP",
+                player_id = requestingPlayerId,
+                unit_ids = ids.ToArray(),
+                op_param = (int)formation,
+                target_x = anchor.x, target_y = anchor.y, target_z = anchor.z,
+                facing_x = facing.x, facing_z = facing.z
+            });
+            return true;
+        }
+        return ExecuteHostGroupMoveValidation(requestingPlayerId, ids, anchor, formation, attackMove, facing);
+    }
+
     public bool RequestStopAuthoritative(string requestingPlayerId, string unitNetworkId, bool? holdGround = null)
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
@@ -321,17 +344,48 @@ public class NetworkedActionRequest : MonoBehaviour
                 Debug.LogWarning($"[ActionRequest FAIL] Player '{requestingPlayerId}' cannot command unit '{unitNetworkId}' ({u.teamId})!");
                 return false;
             }
-
-            u.formationMoveSpeed = formationSpeed.HasValue && formationSpeed.Value > 0f
-                ? Mathf.Min(formationSpeed.Value, u.moveSpeed) : (float?)null;
-            if (u is WorkerUnit worker) worker.PlayerMoveCommand(targetPos); // workers just move (plan 8.6)
-            else if (attackMove) u.AttackMove(targetPos);
-            else u.MoveTo(targetPos);
+            OrderMove(u, targetPos, attackMove, formationSpeed);
             return true;
         }
 
         Debug.LogWarning($"[ActionRequest FAIL] Unit '{unitNetworkId}' not found on Host!");
         return false;
+    }
+
+    /// <summary>NAV-01: the one host group move for manual, client and AI orders. A foreign id rejects the whole
+    /// order; dead or missing units are skipped. Slots and the shared speed come from the host's own state.</summary>
+    public bool ExecuteHostGroupMoveValidation(string requestingPlayerId, System.Collections.Generic.IList<string> unitIds, Vector3 anchor,
+        FormationType formation, bool attackMove, Vector3 facing = default)
+    {
+        if (unitIds == null || !Enum.IsDefined(typeof(FormationType), formation)) return false;
+        var units = new System.Collections.Generic.List<Unit>(unitIds.Count);
+        var seen = new System.Collections.Generic.HashSet<string>();
+        foreach (var id in unitIds)
+        {
+            if (string.IsNullOrEmpty(id) || !seen.Add(id)) continue;
+            Unit u = FindUnitById(id);
+            if (u == null || u.IsDead) continue;
+            if (u.teamId != requestingPlayerId)
+            {
+                Debug.LogWarning($"[ActionRequest FAIL] Player '{requestingPlayerId}' cannot command unit '{id}' ({u.teamId})!");
+                HostRejectReason = "not your unit";
+                return false;
+            }
+            units.Add(u);
+        }
+        if (units.Count == 0) return false;
+        foreach (var (u, slot) in SelectionManager.PlanGroupMove(units, formation, anchor, facing, out float? speed))
+            OrderMove(u, slot, attackMove, speed);
+        return true;
+    }
+
+    private static void OrderMove(Unit u, Vector3 targetPos, bool attackMove, float? formationSpeed)
+    {
+        u.formationMoveSpeed = formationSpeed.HasValue && formationSpeed.Value > 0f
+            ? Mathf.Min(formationSpeed.Value, u.moveSpeed) : (float?)null;
+        if (u is WorkerUnit worker) worker.PlayerMoveCommand(targetPos); // workers just move (plan 8.6)
+        else if (attackMove) u.AttackMove(targetPos);
+        else u.MoveTo(targetPos);
     }
 
     public bool ExecuteHostStopValidation(string requestingPlayerId, string unitNetworkId, bool? holdGround)
@@ -614,6 +668,10 @@ public class NetworkedActionRequest : MonoBehaviour
         {
             case "MOVE": return ExecuteHostMoveValidation(team, req.unit_id, target, formationSpeed: req.formation_speed);
             case "ATTACK_MOVE": return ExecuteHostMoveValidation(team, req.unit_id, target, attackMove: true, formationSpeed: req.formation_speed);
+            case "MOVE_GROUP":
+            case "ATTACK_MOVE_GROUP":
+                return ExecuteHostGroupMoveValidation(team, req.unit_ids, target, (FormationType)req.op_param,
+                    req.action_type == "ATTACK_MOVE_GROUP", new Vector3(req.facing_x, 0f, req.facing_z));
             case "STOP": return ExecuteHostStopValidation(team, req.unit_id, null);
             case "HOLD_GROUND": return ExecuteHostStopValidation(team, req.unit_id, req.op_param != 0);
             case "SURRENDER":
@@ -652,7 +710,7 @@ public class NetworkedActionRequest : MonoBehaviour
 [Serializable]
 public class ActionRequestPayload
 {
-    public string action_type; // MOVE, STOP, HOLD_GROUND, SURRENDER, ATTACK_UNIT, ATTACK_BUILDING, GATHER, TRAIN, BUILD, RESEARCH, CAST_OPERATION, CANCEL_TRAIN, DEMOLISH, SET_RALLY, HELP_BUILD, GARRISON, UNLOAD
+    public string action_type; // MOVE, MOVE_GROUP, ATTACK_MOVE_GROUP, STOP, HOLD_GROUND, SURRENDER, ATTACK_UNIT, ATTACK_BUILDING, GATHER, TRAIN, BUILD, RESEARCH, CAST_OPERATION, CANCEL_TRAIN, DEMOLISH, SET_RALLY, HELP_BUILD, GARRISON, UNLOAD
     public string player_id;
     public string unit_id;
     public string target_id;
@@ -660,6 +718,9 @@ public class ActionRequestPayload
     public float target_y;
     public float target_z;
     public float formation_speed; // 0 clears formation; positive values are capped to the host unit's speed.
+    public string[] unit_ids; // MOVE_GROUP / ATTACK_MOVE_GROUP members; op_param carries the FormationType.
+    public float facing_x;
+    public float facing_z;
     public string building_type;
     public int op_param;
     public string caster_id;
