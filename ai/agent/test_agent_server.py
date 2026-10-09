@@ -484,3 +484,26 @@ def test_gather_request_needs_a_known_node():
     scout = {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Scout", "count": 1}]}
     agent_runner.send_idle_scouts("altın topla", scout, zones)
     assert scout["actions"][0]["target_zone"] == "SouthMine"
+
+
+def test_adviser_facts_block_redundant_house_and_scout():
+    """Owner report 2026-10-09: at 2/20 population the adviser said "build a House", and "train a Scout" with one owned."""
+    import agent_runner
+    brief = {"economy": {"current_population": 3, "max_population": 20, "food": 500, "wood": 200, "gold": 100},
+             "army": {"scout": 1, "worker": 1, "activity": {"Worker": {"IDLE": 1}}},
+             "in_production": {"Worker": 1},
+             "buildings": {"TownCenter": {"count": 1, "under_construction": 0, "queued": 1}},
+             "technology": {"current_age": 1}, "visible_enemies": {"count": 1, "by_type": {"Archer": 1}}}
+    facts = agent_runner.situation_facts(brief)
+    assert (facts["house_needed"], facts["scouts"], facts["workers"], facts["idle_workers"]) == (False, 1, 2, 1)
+    assert facts["next_age"] == {"key": "AgeII", "missing_resources": {"gold": 100}, "missing_buildings": ["Academy"]}
+    assert facts["counters"]["Archer"]
+    plan = {"actions": [{"action_type": "BUILD", "building_type": "House", "target_tile": {"x": 1, "y": 1}},
+                        {"action_type": "TRAIN_UNIT", "unit_type": "Scout", "count": 1}]}
+    assert "not needed" in agent_runner.redundant_problem("ne yapmalıyım", plan, brief)
+    assert "already has a Scout" in agent_runner.redundant_problem("bir ev kur ve keşif yap", plan, brief)
+    assert agent_runner.redundant_problem("ev kur ve keşifçi eğit", plan, brief) is None  # the player asked for both
+    brief["economy"]["current_population"] = 16
+    assert agent_runner.situation_facts(brief)["house_needed"]
+    brief["buildings"]["House"] = {"count": 1, "under_construction": 1, "queued": 0}  # +5 already coming
+    assert not agent_runner.situation_facts(brief)["house_needed"]

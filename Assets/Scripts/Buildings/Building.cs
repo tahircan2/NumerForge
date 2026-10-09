@@ -53,6 +53,8 @@ public class Building : MonoBehaviour
         : isTraining && buildQueue.Count > 0 ? Mathf.Max(0f, buildTimer) : -1f;
     public UnitType? TrainingUnit => HostQueueCount >= 0 ? HostTrainingUnit : buildQueue.Count > 0 ? buildQueue.Peek() : (UnitType?)null;
     public int QueueCount => HostQueueCount >= 0 ? HostQueueCount : (buildQueue != null ? buildQueue.Count : 0);
+    /// <summary>Host: every unit in the production queue, head first (empty on a network client).</summary>
+    public UnitType[] QueuedUnits => buildQueue.ToArray();
     public float ConstructionProgress => Mathf.Clamp01(ConstructionWork / Mathf.Max(0.01f, GameData.GetBuilding(buildingType).buildTime / GameData.DevProductionSpeed));
     public event Action<Building> OnBuildingDestroyed;
 
