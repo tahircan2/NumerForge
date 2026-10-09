@@ -38,9 +38,8 @@ from pydantic import BaseModel, Field, WithJsonSchema
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.profiles.openai import openai_model_profile
-from pydantic_ai.messages import (ModelRequest, ModelResponse, PartDeltaEvent, PartStartEvent, ToolCallPart,
-                                  ToolCallPartDelta, ToolReturnPart, UserPromptPart)
-from pydantic_core import from_json
+from pydantic_ai.messages import (ModelRequest, ModelResponse, PartStartEvent, ToolCallPart, ToolReturnPart,
+                                  UserPromptPart)
 from pydantic_ai.usage import UsageLimits
 
 logger = logging.getLogger(__name__)
@@ -258,6 +257,7 @@ class Deps:
     brief: Any = None
     validation: Optional[dict] = None
     first_plan_valid: Optional[bool] = None  # A7: plan validity before the validator loop corrected it
+    counter_fallback: bool = False  # AR-Q2: the model's counter stayed wrong, units.json's answer replaced it
 
 
 _TURKISH_WORDS = {"ne", "neden", "nasıl", "nasil", "kaç", "kac", "mi", "mı", "mu", "mü", "var", "hangi", "yap", "bir",
@@ -322,16 +322,30 @@ def _counter_instructions(ctx: RunContext[Deps]) -> str:
 
 
 def counter_problem(question: str, message: str) -> Optional[str]:
-    """Why `message` gets a "best unit against X" question wrong, or None."""
+    """Why `message` gets a "best unit against X" question wrong, or None. Wrong: no unit that beats X, or a unit X
+    beats named before the first one that beats X ("Spearmen or Cavalry" against Archers)."""
     _, target = counter_question(question)
     if not target:
         return None
     beaters = _beaters(target)
-    words = knowledge_base.tokens(message)
-    if not beaters or any(_unit_at(w) in beaters for w in words):
+    named = [u["name"] for u in (_unit_at(w) for w in knowledge_base.tokens(message)) if u]
+    first = next((i for i, n in enumerate(named) if n in {u["name"] for u in beaters}), None)
+    if not beaters or first is not None and not set(named[:first]) & set(target["counters"]):
         return None
     return (f"Wrong counter: the best unit against {target['name']} is "
-            f"{' or '.join(u['name'] for u in beaters)} (units.json). Rewrite `message` with that unit.")
+            f"{' or '.join(u['name'] for u in beaters)} (units.json); {target['name']} beats "
+            f"{', '.join(target['counters']) or 'nothing'}. Rewrite `message` with that unit.")
+
+
+def verified_counter_answer(question: str) -> str:
+    """The units.json answer that replaces a counter reply the model still got wrong on its last retry."""
+    _, target = counter_question(question)
+    beaters = _beaters(target)
+    if question_language(question) == "Turkish":
+        local = lambda u: (u.get("aliases") or [u["name"]])[0]
+        return (f"{local(target)} birimine karşı en iyi seçim: {' veya '.join(local(u) for u in beaters)} "
+                f"(units.json).")
+    return f"The best unit against {target['name']} is {' or '.join(u['name'] for u in beaters)} (units.json)."
 
 
 _RESOURCE_WORDS = {"Wood": ("odun", "agac", "orman", "wood", "tree", "lumber"),
@@ -621,6 +635,9 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
     wrong = counter_problem(str(ctx.prompt or ""), reply.message)
     if wrong and ctx.retry < ctx.max_retries:
         raise ModelRetry(wrong)
+    if wrong:  # fail closed: a wrong counter never reaches the player, nor a plan written around it
+        ctx.deps.counter_fallback = True
+        return AiReply(kind="answer", message=verified_counter_answer(str(ctx.prompt or "")))
     if reply.kind != "plan":
         reply.plan = None
         return reply
@@ -647,35 +664,51 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
     return reply
 
 
-def partial_message(args_json: str) -> Optional[str]:
-    """The `message` so far from an unfinished `final_result` argument string, or None."""
-    try:
-        data = from_json(args_json, allow_partial="trailing-strings")
-    except ValueError:
-        return None
-    message = data.get("message") if isinstance(data, dict) else None
-    return message if isinstance(message, str) and message else None
+_PROGRESS = {"Turkish": ("Oyun verisi okunuyor: {}…", "Cevap yazılıyor ve doğrulanıyor…", "Cevap düzeltiliyor…"),
+             "English": ("Reading game data: {}…", "Writing and checking the answer…", "Correcting the answer…")}
 
 
-def _message_streamer(on_partial: Callable[[str], None]):
-    """Reports the reply text while the model writes its `final_result` call; the run itself stays unchanged."""
+def progress_text(tool: str, language: str, answers_started: int) -> str:
+    reading, writing, fixing = _PROGRESS[language]
+    return reading.format(tool) if tool != "final_result" else writing if answers_started <= 1 else fixing
+
+
+def _progress_streamer(on_partial: Callable[[str], None]):
+    """AR-Q2: streams what the run is doing, never the reply text: that is unverified until _check_reply passes it.
+    One streamer per run; the handler runs once per model request."""
+    answers = [0]
+
     async def handler(ctx: RunContext[Deps], events):
-        args: dict[int, list] = {}
-        sent = None
+        language = question_language(str(ctx.prompt or ""))
         async for event in events:
             if isinstance(event, PartStartEvent) and isinstance(event.part, ToolCallPart):
-                args[event.index] = [event.part.tool_name, event.part.args if isinstance(event.part.args, str) else ""]
-            elif (isinstance(event, PartDeltaEvent) and isinstance(event.delta, ToolCallPartDelta) and event.index in args
-                  and isinstance(event.delta.args_delta, str)):
-                args[event.index][1] += event.delta.args_delta
-            else:
-                continue
-            name, text = args[event.index]
-            message = partial_message(text) if name == "final_result" else None
-            if message and message != sent:
-                sent = message
-                on_partial(message)
+                answers[0] += event.part.tool_name == "final_result"
+                on_partial(progress_text(event.part.tool_name, language, answers[0]))
     return handler
+
+
+QA_LOG_FIELDS = ("query", "kind", "response", "action_plan", "evidence", "assumptions", "tools_called", "step_count",
+                 "latency_ms", "model", "tokens", "schema_valid", "first_plan_valid", "counter_fallback")
+_qa_log_lock = threading.Lock()
+
+
+def log_qa(traced: dict, session_id: str) -> None:
+    """AR-Q2: with AI_QA_LOG set, one JSON line per answered question for later answer-quality review. Opt-in and
+    local; no ticket, no tool outputs (the brief is that team's view), no API key. A write failure never fails the
+    reply."""
+    path = os.getenv("AI_QA_LOG")
+    if not path:
+        return
+    validation = traced.get("validation")
+    row = dict({k: traced.get(k) for k in QA_LOG_FIELDS}, ts=time.strftime("%Y-%m-%dT%H:%M:%S"), team=session_id,
+               plan_valid=None if validation is None else bool(validation.get("all_valid")),
+               usd=round(cost_usd(traced.get("tokens") or {}, traced.get("model") or MODEL_NAME), 6))
+    try:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        with _qa_log_lock, open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
+    except OSError as e:
+        logger.warning(f"AI_QA_LOG not written: {e}")
 
 
 def _last_turns(messages: list, turns: int) -> list:
@@ -736,7 +769,7 @@ class AgentService:
                                 "auto": True})
         result = await self._agent.run(query, deps=deps, message_history=history,
                                        usage_limits=UsageLimits(request_limit=MAX_AGENT_STEPS),
-                                       event_stream_handler=_message_streamer(on_partial) if on_partial else None)
+                                       event_stream_handler=_progress_streamer(on_partial) if on_partial else None)
         latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
         if conversation_id:
             self._memory[session_id] = (conversation_id, _last_turns(result.all_messages(), MEMORY_TURNS))
@@ -750,7 +783,7 @@ class AgentService:
         schema_errors = plan_schema_errors(reply.plan) if reply.plan else []
         usage = result.usage
         record_spend(_tokens(usage))
-        return {
+        traced = {
             "query": query,
             "kind": reply.kind,
             "response": reply.message,
@@ -768,9 +801,12 @@ class AgentService:
             "schema_errors": schema_errors,
             "validation": deps.validation,
             "first_plan_valid": deps.first_plan_valid,
+            "counter_fallback": deps.counter_fallback,
             # A7 number-consistency source: everything the model was shown as data this turn.
             "tool_outputs": "\n".join([json.dumps(deps.brief, ensure_ascii=False, default=str), *returns]),
         }
+        log_qa(traced, session_id)
+        return traced
 
     def ask(self, query: str, session_id: str, conversation_id: Optional[str] = None, ticket: Optional[str] = None,
             on_partial: Optional[Callable[[str], None]] = None) -> dict:
