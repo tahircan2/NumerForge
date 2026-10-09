@@ -1,6 +1,7 @@
 """Summarize one native arena run. Python standard library only."""
 import argparse
 import json
+import math
 from collections import defaultdict
 from pathlib import Path
 
@@ -9,11 +10,21 @@ def event(value):
     return "never observed" if value < 0 else f"{value:.1f}"
 
 
+def wilson(wins, n, z=1.96):
+    """95 % Wilson score interval for a win rate; honest at small n, unlike the normal approximation."""
+    if n == 0:
+        return 0.0, 0.0
+    p, d = wins / n, 1 + z * z / n
+    c, h = (p + z * z / (2 * n)) / d, z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return max(0.0, c - h), min(1.0, c + h)
+
+
 def report(rows, run_id):
     rows = [row for row in rows if row["runId"] == run_id]
     if not rows:
         raise ValueError(f"No completed records for run {run_id}")
     counts = defaultdict(lambda: [0, 0, 0, 0])  # games, real wins, time-cap picks, draws
+    llm = defaultdict(lambda: [0, 0])  # directives, fallbacks
     lines = [f"# Bot tempo run {run_id}", "", f"Completed records: {len(rows)}. Raw source: metrics.jsonl.", "",
              "Accelerated Editor simulation; this is not a real-time performance or human usability test. Sampling uses approximately one simulation second; short states and final partial intervals may be missed.", "",
              "| Seed | P1 | P2 | Preset | Scale | Seconds | End | Winner |", "|---|---|---|---|---|---|---|---|"]
@@ -22,6 +33,8 @@ def report(rows, run_id):
         for team in ("player1", "player2"):
             data = row[team]
             counts[data["difficulty"]][0] += 1
+            llm[data["difficulty"]][0] += data.get("llmDirectives", 0)
+            llm[data["difficulty"]][1] += data.get("llmFallbacks", 0)
             if row["winner"] == data["team"]:
                 if row["reason"] in ("victory", "proof"):
                     counts[data["difficulty"]][1] += 1
@@ -29,9 +42,10 @@ def report(rows, run_id):
                     counts[data["difficulty"]][2] += 1
             elif not row["winner"] and row["reason"] == "timeout":
                 counts[data["difficulty"]][3] += 1
-    lines += ["", "| Difficulty | Games | Real victories | Time-cap score picks | Time-cap draws |", "|---|---|---|---|---|"]
+    lines += ["", "| Difficulty | Games | Real victories | Time-cap score picks | Time-cap draws | Real win rate (95% Wilson) | LLM directives / fallbacks |", "|---|---|---|---|---|---|---|"]
     for name, values in sorted(counts.items()):
-        lines.append(f'| {name} | ' + " | ".join(map(str, values)) + " |")
+        lo, hi = wilson(values[1], values[0])
+        lines.append(f'| {name} | ' + " | ".join(map(str, values)) + f" | {values[1] / values[0]:.0%} [{lo:.0%}, {hi:.0%}] | {llm[name][0]} / {llm[name][1]} |")
     lines += ["", "Small samples cannot establish a difficulty curve. Time-cap resource score picks are not victories.", "",
               "| Seed/team | First exploration/scout s | First combat s | First wave s | Longest wave gap s | Idle worker % | Food depleted s | Pop capped s | No military cost affordable s | Proofs / group decisions / adjustments | Cast success / attempts | Observed s |",
               "|---|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -66,7 +80,9 @@ def self_test():
         pass
     else:
         raise AssertionError("Missing samples must not generate a successful empty report")
-    print("PASS run isolation / timeout-victory distinction / absent events / empty samples")
+    lo, hi = wilson(10, 20)
+    assert round(lo, 3) == 0.299 and round(hi, 3) == 0.701
+    print("PASS Wilson interval / run isolation / timeout-victory distinction / absent events / empty samples")
 
 
 if __name__ == "__main__":

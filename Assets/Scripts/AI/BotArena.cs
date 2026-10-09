@@ -24,7 +24,7 @@ public class BotArena : MonoBehaviour
         public string team, difficulty;
         public float observedSeconds, workerSeconds, idleWorkerSeconds, foodDepletedSeconds, populationCappedSeconds, noMilitaryAffordableSeconds;
         public float firstCombatSeconds = -1, firstWaveSeconds = -1, longestWaveGapSeconds, firstScoutSeconds = -1;
-        public int samples, waves, scoutOrders, proofGroupDecisions, proofAdjustments, proofs, operationAttempts, operationSuccesses;
+        public int samples, waves, scoutOrders, proofGroupDecisions, proofAdjustments, proofs, operationAttempts, operationSuccesses, llmDirectives, llmFallbacks;
         private float lastWaveAt;
         public void Sample(float elapsed, float duration, int workers, int idle, bool foodDepleted, bool capped, bool noAffordable, bool combat, int waveCount)
         {
@@ -150,6 +150,7 @@ public class BotArena : MonoBehaviour
         metrics.difficulty = difficulty; metrics.firstScoutSeconds = bot.FirstScoutSeconds; metrics.scoutOrders = bot.ScoutOrders;
         metrics.proofGroupDecisions = bot.ProofGroupDecisions; metrics.proofAdjustments = bot.ProofAdjustments; metrics.proofs = proofs;
         metrics.operationAttempts = bot.OperationAttempts; metrics.operationSuccesses = bot.OperationSuccesses;
+        metrics.llmDirectives = bot.LlmDirectives; metrics.llmFallbacks = bot.LlmFallbacks;
     }
 
     private void Write(string winner, string winnerDifficulty, float minutes, string reason, int s1, int s2, SoloBotController p1, SoloBotController p2)

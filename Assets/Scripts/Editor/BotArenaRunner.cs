@@ -19,7 +19,8 @@ public static class BotArenaRunner
     private static readonly string[] Order = { "Easy", "Normal", "Hard" };
 
     /// <summary>Every unordered pair of the given difficulties, matchesPerPair times, sides alternating on a shared seed.</summary>
-    public static string Run(string difficulties = "Easy,Normal,Hard", int matchesPerPair = 2, float timeScale = 4f, float maxMinutes = 25f)
+    /// <param name="seedBase">Held-out runs use a base no tuning run used (development runs: 1000).</param>
+    public static string Run(string difficulties = "Easy,Normal,Hard", int matchesPerPair = 2, float timeScale = 4f, float maxMinutes = 25f, uint seedBase = 1000)
     {
         if (EditorApplication.isPlaying) return "exit Play Mode first";
         var names = difficulties.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToArray();
@@ -27,7 +28,7 @@ public static class BotArenaRunner
 
         var queue = new List<string>();
         string runId = System.DateTime.UtcNow.ToString("yyyyMMddTHHmmssfff");
-        uint seed = 1000;
+        uint seed = seedBase;
         for (int a = 0; a < names.Length; a++)
             for (int b = a + 1; b < names.Length; b++)
                 for (int i = 0; i < matchesPerPair; i++)
