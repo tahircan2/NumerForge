@@ -1114,23 +1114,28 @@
     },
     {
       "key": "command.formation.line",
-      "en": "Line Formation\n(L)",
-      "tr": "Hat düzeni\n(L)"
+      "en": "Line Formation",
+      "tr": "Hat düzeni"
     },
     {
       "key": "command.formation.box",
-      "en": "Box Formation\n(B)",
-      "tr": "Kutu düzeni\n(B)"
+      "en": "Box Formation",
+      "tr": "Kutu düzeni"
     },
     {
       "key": "command.formation.battle",
-      "en": "Battle Order\n(K)",
-      "tr": "Savaş düzeni\n(K)"
+      "en": "Battle Order",
+      "tr": "Savaş düzeni"
     },
     {
       "key": "command.formation.flank",
-      "en": "Flank Wings\n(F)",
-      "tr": "Kanat düzeni\n(F)"
+      "en": "Flank Wings",
+      "tr": "Kanat düzeni"
+    },
+    {
+      "key": "command.formation.drag",
+      "en": "Right-drag on the ground sets the front and facing.",
+      "tr": "Zeminde sağ tuşla sürükleme cepheyi ve yönü belirler."
     },
     {
       "key": "bld.barracks",

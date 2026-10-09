@@ -351,6 +351,17 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
             if (!winged) Debug.LogError($"[FormationCheck] Flank wings wrong (left {cavLeft}, right {cavRight})");
             ok &= ranked && winged;
 
+            // NAV-03b: a right-drag line is the front; its length sets the files, facing points away from the group.
+            int files = SelectionManager.FrontFromDrag(Vector3.zero, new Vector3(4.8f, 0f, 0f), new Vector3(2.4f, 0f, -10f), 9, out var front, out var facing);
+            int filesBack = SelectionManager.FrontFromDrag(Vector3.zero, new Vector3(4.8f, 0f, 0f), new Vector3(2.4f, 0f, 10f), 2, out _, out var facingBack);
+            var narrow = SelectionManager.PlanFormation(Make(UnitType.Spearman, 9, Vector3.zero), FormationType.Line, Vector3.zero, Vector3.forward, files);
+            var ranks = new HashSet<float>();
+            foreach (var e in narrow) ranks.Add(Mathf.Round(e.pos.z * 10f));
+            bool dragged = files == 4 && filesBack == 2 && Vector3.Distance(front, new Vector3(2.4f, 0f, 0f)) < 0.01f
+                && Vector3.Dot(facing, Vector3.forward) > 0.99f && Vector3.Dot(facingBack, Vector3.back) > 0.99f && ranks.Count == 3;
+            if (!dragged) Debug.LogError($"[FormationCheck] NAV-03b drag front wrong: files {files}/{filesBack}, facing {facing}, ranks {ranks.Count}");
+            ok &= dragged;
+
             // NAV-01: every group size and formation claims distinct walkable tiles in the anchor's region, also in a
             // crowded map corner, and moves at the slowest member's speed.
             var mixed = new[] { UnitType.Spearman, UnitType.Archer, UnitType.Cavalry, UnitType.Siege, UnitType.Worker };

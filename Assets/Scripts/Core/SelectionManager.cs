@@ -82,7 +82,6 @@ public class SelectionManager : MonoBehaviour
         if (!IsTypingInField)
         {
             HandleControlGroups();
-            HandleFormationHotkeys();
             if (HandleAttackMove()) return;
         }
         HandleSelectionInput();
@@ -127,16 +126,6 @@ public class SelectionManager : MonoBehaviour
         Ray ray = Camera.main.ScreenPointToRay(Mouse.current.position.ReadValue());
         if (PickGround(ray, out RaycastHit hit, 1000f)) IssueFormationMove(hit.point, true);
         return true;
-    }
-
-    private void HandleFormationHotkeys()
-    {
-        var kb = Keyboard.current;
-        if (kb == null || selectedUnits.Count <= 1) return;
-        if (kb.lKey.wasPressedThisFrame) SetFormation(FormationType.Line);
-        else if (kb.bKey.wasPressedThisFrame) SetFormation(FormationType.Box);
-        else if (kb.kKey.wasPressedThisFrame) SetFormation(FormationType.Battle);
-        else if (kb.fKey.wasPressedThisFrame) SetFormation(FormationType.Flank);
     }
 
     public static string FormationLabel(FormationType f) => f switch
@@ -605,9 +594,76 @@ public class SelectionManager : MonoBehaviour
 
     private Vector2 rightClickStartPos;
 
+    // NAV-03b: right-drag with a group selected draws the front line instead of panning the camera.
+    private bool frontDrag;
+    private Vector3 frontFrom, frontTo, frontAnchor, frontFacing;
+    private int frontFiles;
+    private List<(Unit unit, Vector3 pos)> frontPreview;
+
+    public static bool RightDragShapesFront => instance != null && instance.CanShapeFront();
+
+    private bool CanShapeFront() => selectedUnits.Count >= 2 && !attackMoveArmed && !EscMenuUI.IsOpen
+        && !(BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing) && !AoEHUDManager.OperationTargeting
+        && !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject());
+
+    /// <summary>A right-drag ground line is the front: anchor at its middle, one file per 1.6 m, facing away from the group.</summary>
+    public static int FrontFromDrag(Vector3 from, Vector3 to, Vector3 groupCentre, int members, out Vector3 anchor, out Vector3 facing)
+    {
+        Vector3 line = to - from;
+        line.y = 0f;
+        anchor = (from + to) * 0.5f;
+        facing = Vector3.Cross(line, Vector3.up).normalized;
+        if (Vector3.Dot(facing, anchor - groupCentre) < 0f) facing = -facing;
+        return Mathf.Clamp(Mathf.RoundToInt(line.magnitude / FormationSpacing) + 1, 1, Mathf.Max(1, members));
+    }
+
+    /// <summary>True when the release issued the dragged front; short right clicks fall through to the usual order.</summary>
+    private bool HandleFrontDrag()
+    {
+        var mouse = Mouse.current;
+        if (mouse.rightButton.wasPressedThisFrame)
+        {
+            frontPreview = null;
+            frontDrag = false;
+            if (CanShapeFront() && PickGround(Camera.main.ScreenPointToRay(mouse.position.ReadValue()), out RaycastHit hit, 1000f))
+            {
+                frontDrag = true;
+                frontFrom = frontTo = hit.point;
+            }
+            return false;
+        }
+        if (!frontDrag) return false;
+        bool released = mouse.rightButton.wasReleasedThisFrame;
+        if ((!released && !mouse.rightButton.isPressed) || selectedUnits.Count < 2 || (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame))
+        {
+            frontDrag = false;
+            frontPreview = null;
+            return false;
+        }
+        Vector2 at = mouse.position.ReadValue();
+        if (Vector2.Distance(rightClickStartPos, at) <= 16f) frontPreview = null;
+        else if (PickGround(Camera.main.ScreenPointToRay(at), out RaycastHit hit, 1000f) && (frontPreview == null || (hit.point - frontTo).sqrMagnitude > 0.04f))
+        {
+            frontTo = hit.point;
+            Vector3 centre = Vector3.zero;
+            foreach (var u in selectedUnits) centre += u.transform.position;
+            frontFiles = FrontFromDrag(frontFrom, frontTo, centre / selectedUnits.Count, selectedUnits.Count, out frontAnchor, out frontFacing);
+            frontPreview = PlanGroupMove(selectedUnits, currentFormation, frontAnchor, frontFacing, out _, frontFiles);
+        }
+        if (!released) return false;
+        frontDrag = false;
+        if (frontPreview == null) return false;
+        frontPreview = null;
+        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayMovePing(frontAnchor);
+        if (NetworkedActionRequest.Instance != null)
+            NetworkedActionRequest.Instance.RequestGroupMoveAuthoritative(playerTeam, selectedUnits, frontAnchor, currentFormation, false, frontFacing, frontFiles);
+        return true;
+    }
+
     private void HandleCommandInput()
     {
         if (Mouse.current == null) return;
+        if (HandleFrontDrag()) return;
         if (BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing) return;
         if (AoEHUDManager.OperationTargeting) return;
 
@@ -868,7 +924,8 @@ public class SelectionManager : MonoBehaviour
     /// walkable tile in the anchor's region, and the group's slowest speed (none for a lone unit). Facing defaults to
     /// the group centre → anchor direction.
     /// </summary>
-    public static List<(Unit unit, Vector3 pos)> PlanGroupMove(List<Unit> units, FormationType formation, Vector3 anchor, Vector3 facing, out float? groupSpeed)
+    public static List<(Unit unit, Vector3 pos)> PlanGroupMove(List<Unit> units, FormationType formation, Vector3 anchor, Vector3 facing, out float? groupSpeed,
+        int files = 0)
     {
         var live = units.FindAll(u => u != null && !u.IsDead);
         groupSpeed = null;
@@ -885,7 +942,7 @@ public class SelectionManager : MonoBehaviour
 
         var claimedTiles = new HashSet<Vector2Int>();
         int region = WalkableRegionAt(anchor);
-        var plan = PlanFormation(live, formation, anchor, facing);
+        var plan = PlanFormation(live, formation, anchor, facing, files);
         for (int i = 0; i < plan.Count; i++) plan[i] = (plan[i].unit, ClaimUniqueWalkableTile(plan[i].pos, claimedTiles, region));
         return plan;
     }
@@ -968,8 +1025,10 @@ public class SelectionManager : MonoBehaviour
     /// behind them inside their 4-6 m reach, slow siege and workers at the rear. Slots go to the unit already on
     /// that side of the group so paths do not cross, then the whole layout slides inside the map.
     /// </summary>
-    public static List<(Unit unit, Vector3 pos)> PlanFormation(List<Unit> units, FormationType formation, Vector3 anchor, Vector3 moveDir)
+    /// <param name="files">NAV-03b front width from a right-drag; 0 keeps each layout's own width.</param>
+    public static List<(Unit unit, Vector3 pos)> PlanFormation(List<Unit> units, FormationType formation, Vector3 anchor, Vector3 moveDir, int files = 0)
     {
+        int Files(int def) => files > 0 ? Mathf.Min(files, MaxFilesOnMap()) : def;
         var live = units.FindAll(u => u != null && !u.IsDead);
         Vector3 fwd = moveDir.sqrMagnitude > 0.001f ? moveDir.normalized : Vector3.forward;
         Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
@@ -978,9 +1037,9 @@ public class SelectionManager : MonoBehaviour
         if (live.Count <= 1 || formation == FormationType.None)
             foreach (var u in live) slots.Add((u, Vector2.zero));
         else if (formation == FormationType.Line)
-            AddBlock(slots, live, Mathf.Min(live.Count, MaxFilesOnMap()), 0f, 0, fwd, right);
+            AddBlock(slots, live, Files(Mathf.Min(live.Count, MaxFilesOnMap())), 0f, 0, fwd, right);
         else if (formation == FormationType.Box)
-            AddBlock(slots, live, Mathf.CeilToInt(Mathf.Sqrt(live.Count)), 0f, 0, fwd, right);
+            AddBlock(slots, live, Files(Mathf.CeilToInt(Mathf.Sqrt(live.Count))), 0f, 0, fwd, right);
         else
         {
             var cav = live.FindAll(u => u.unitType == UnitType.Cavalry);
@@ -992,14 +1051,14 @@ public class SelectionManager : MonoBehaviour
             if (formation == FormationType.Battle)
             {
                 // Cavalry charges first, spears hold the line behind it, ranged fire over both.
-                int cols = Mathf.Max(4, Mathf.CeilToInt(Mathf.Sqrt(2f * live.Count)));
+                int cols = Files(Mathf.Max(4, Mathf.CeilToInt(Mathf.Sqrt(2f * live.Count))));
                 foreach (var g in new[] { cav, spear, ranged, siege, rest }) rank += AddBlock(slots, g, cols, 0f, rank, fwd, right);
             }
             else
             {
                 // Hammer and anvil: spears pin the centre, cavalry wings hit the flanks and guard the archers' sides.
                 int centre = live.Count - cav.Count;
-                int cols = Mathf.Max(2, Mathf.CeilToInt(Mathf.Sqrt(2f * centre)));
+                int cols = Files(Mathf.Max(2, Mathf.CeilToInt(Mathf.Sqrt(2f * centre))));
                 foreach (var g in new[] { spear, ranged, siege, rest }) rank += AddBlock(slots, g, cols, 0f, rank, fwd, right);
                 cav.Sort((a, b) => ByAxis(a, b, right));
                 int half = cav.Count / 2;
@@ -1104,19 +1163,42 @@ public class SelectionManager : MonoBehaviour
 
     private Texture2D whiteTexture;
 
+    private void EnsureWhiteTexture()
+    {
+        if (whiteTexture != null) return;
+        whiteTexture = new Texture2D(1, 1);
+        whiteTexture.SetPixel(0, 0, Color.white);
+        whiteTexture.Apply();
+    }
+
+    private void DrawGuiDot(Camera cam, Vector3 world, float size)
+    {
+        Vector3 sp = cam.WorldToScreenPoint(world);
+        if (sp.z > 0f) GUI.DrawTexture(new Rect(sp.x - size * 0.5f, Screen.height - sp.y - size * 0.5f, size, size), whiteTexture);
+    }
+
     private void OnGUI()
     {
+        if (frontPreview != null && Camera.main != null)
+        {
+            EnsureWhiteTexture();
+            Color prev = GUI.color;
+            GUI.color = UiTheme.GoldText;
+            float front = 0f;
+            foreach (var s in frontPreview)
+            {
+                DrawGuiDot(Camera.main, s.pos, 9f);
+                front = Mathf.Max(front, Vector3.Dot(s.pos - frontAnchor, frontFacing));
+            }
+            for (float d = 0.8f; d <= 3.2f; d += 0.8f) DrawGuiDot(Camera.main, frontAnchor + frontFacing * (front + d), 6f);
+            GUI.color = prev;
+        }
         if (isDragging && Mouse.current != null)
         {
             Vector2 mousePos = Mouse.current.position.ReadValue();
             if (Vector2.Distance(dragStartPos, mousePos) > 10f)
             {
-                if (whiteTexture == null)
-                {
-                    whiteTexture = new Texture2D(1, 1);
-                    whiteTexture.SetPixel(0, 0, Color.white);
-                    whiteTexture.Apply();
-                }
+                EnsureWhiteTexture();
 
                 Rect guiRect = GetGuiRect(dragStartPos, mousePos);
 

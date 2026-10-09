@@ -53,7 +53,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     /// <summary>NAV-01: the client sends only intent (ids, anchor, formation, facing); the host plans slots and speed.</summary>
     public bool RequestGroupMoveAuthoritative(string requestingPlayerId, System.Collections.Generic.List<Unit> units, Vector3 anchor,
-        FormationType formation, bool attackMove, Vector3 facing = default)
+        FormationType formation, bool attackMove, Vector3 facing = default, int frontFiles = 0)
     {
         var ids = new System.Collections.Generic.List<string>(units.Count);
         foreach (var u in units)
@@ -67,11 +67,12 @@ public class NetworkedActionRequest : MonoBehaviour
                 unit_ids = ids.ToArray(),
                 op_param = (int)formation,
                 target_x = anchor.x, target_y = anchor.y, target_z = anchor.z,
-                facing_x = facing.x, facing_z = facing.z
+                facing_x = facing.x, facing_z = facing.z,
+                front_files = frontFiles
             });
             return true;
         }
-        return ExecuteHostGroupMoveValidation(requestingPlayerId, ids, anchor, formation, attackMove, facing);
+        return ExecuteHostGroupMoveValidation(requestingPlayerId, ids, anchor, formation, attackMove, facing, frontFiles);
     }
 
     public bool RequestStopAuthoritative(string requestingPlayerId, string unitNetworkId, bool? holdGround = null)
@@ -355,7 +356,7 @@ public class NetworkedActionRequest : MonoBehaviour
     /// <summary>NAV-01: the one host group move for manual, client and AI orders. A foreign id rejects the whole
     /// order; dead or missing units are skipped. Slots and the shared speed come from the host's own state.</summary>
     public bool ExecuteHostGroupMoveValidation(string requestingPlayerId, System.Collections.Generic.IList<string> unitIds, Vector3 anchor,
-        FormationType formation, bool attackMove, Vector3 facing = default)
+        FormationType formation, bool attackMove, Vector3 facing = default, int frontFiles = 0)
     {
         if (unitIds == null || !Enum.IsDefined(typeof(FormationType), formation)) return false;
         var units = new System.Collections.Generic.List<Unit>(unitIds.Count);
@@ -374,7 +375,7 @@ public class NetworkedActionRequest : MonoBehaviour
             units.Add(u);
         }
         if (units.Count == 0) return false;
-        var plan = SelectionManager.PlanGroupMove(units, formation, anchor, facing, out float? speed);
+        var plan = SelectionManager.PlanGroupMove(units, formation, anchor, facing, out float? speed, Mathf.Clamp(frontFiles, 0, units.Count));
         foreach (var (u, slot) in plan) OrderMove(u, slot, attackMove, speed);
         FormationMarch.Begin(plan, facing, speed);
         return true;
@@ -739,7 +740,7 @@ public class NetworkedActionRequest : MonoBehaviour
             case "MOVE_GROUP":
             case "ATTACK_MOVE_GROUP":
                 return ExecuteHostGroupMoveValidation(team, req.unit_ids, target, (FormationType)req.op_param,
-                    req.action_type == "ATTACK_MOVE_GROUP", new Vector3(req.facing_x, 0f, req.facing_z));
+                    req.action_type == "ATTACK_MOVE_GROUP", new Vector3(req.facing_x, 0f, req.facing_z), req.front_files);
             case "STOP": return ExecuteHostStopValidation(team, req.unit_id, null);
             case "HOLD_GROUND": return ExecuteHostStopValidation(team, req.unit_id, req.op_param != 0);
             case "SURRENDER":
@@ -789,6 +790,7 @@ public class ActionRequestPayload
     public string[] unit_ids; // MOVE_GROUP / ATTACK_MOVE_GROUP members; op_param carries the FormationType.
     public float facing_x;
     public float facing_z;
+    public int front_files; // NAV-03b right-drag front width; 0 = the formation's own width, host clamps to the group.
     public string building_type;
     public int op_param;
     public string caster_id;

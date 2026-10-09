@@ -186,8 +186,8 @@ public class RTSCameraController : MonoBehaviour
         bool rightPressedThisFrame = Mouse.current.rightButton.wasPressedThisFrame;
         bool middlePressedThisFrame = Mouse.current.middleButton.wasPressedThisFrame;
 
-        // Right-drag panning is allowed anytime (click moves units, drag pans the map)
-        bool canRightDrag = true;
+        // Right-drag pans unless a selected group is shaping its front (NAV-03b); middle-drag always pans.
+        bool canRightDrag = !rightPressedThisFrame || !SelectionManager.RightDragShapesFront;
 
         // 1. Mouse down: initiate potential drag if not over UI
         if ((rightPressedThisFrame && canRightDrag) || middlePressedThisFrame)

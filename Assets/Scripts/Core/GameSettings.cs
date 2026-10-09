@@ -47,7 +47,8 @@ public static class GameSettings
     public static bool ReducedFlashes { get => Int("reduceFlashes", 0) == 1; set => Store("reduceFlashes", value ? 1 : 0); }
     public static int Language { get => Mathf.Clamp(Int("language",0),0,1); set { Store("language",Mathf.Clamp(value,0,1)); UiTheme.RefreshLanguage(); } }
 
-    public static readonly Key[] CommandDefaults = { Key.Z, Key.X, Key.C, Key.R, Key.T, Key.Y, Key.G, Key.H, Key.V, Key.U, Key.I, Key.O, Key.P, Key.J };
+    public static readonly Key[] CommandDefaults = { Key.Z, Key.X, Key.C, Key.R, Key.T, Key.Y, Key.G, Key.H, Key.V, Key.U, Key.I, Key.O, Key.P, Key.J,
+        Key.L, Key.B, Key.K, Key.F }; // last four: formations (NAV-03b)
     private static Key[] commandKeys;
     public static int CommandBindingRevision { get; private set; }
     private static bool AllowedCommandKey(Key key) => CommandDefaults.Contains(key) || key == Key.N || key == Key.M || key == Key.Space;

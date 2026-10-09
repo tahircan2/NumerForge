@@ -31,7 +31,7 @@ public static class InputComfortChecks
             GameSettings.ResetCommandKeys();
             Check(GameSettings.TryBindCommand(Key.R,Key.T,out _),"Swap accepted");
             Check(GameSettings.CommandKey(Key.R)==Key.T && GameSettings.CommandKey(Key.T)==Key.R,"Slot swap preserves both commands");
-            Check(GameSettings.CommandDefaults.Select(GameSettings.CommandKey).Distinct().Count()==14,"Unique mapped keys");
+            Check(GameSettings.CommandDefaults.Select(GameSettings.CommandKey).Distinct().Count()==GameSettings.CommandDefaults.Length,"Unique mapped keys");
             Check(!GameSettings.TryBindCommand(Key.R,Key.W,out _) && GameSettings.CommandKey(Key.R)==Key.T,"Camera key rejected without mutation");
             Check(GameSettings.TryBindCommand(Key.R,Key.Space,out _) && GameSettings.CommandKeyLabel(Key.Space)=="SP","Compact Space binding");
             cache.SetValue(null,null);
