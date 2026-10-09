@@ -36,17 +36,22 @@ SUMMARY_MD = RTS_ROOT / "evaluation" / "evaluation_summary.md"
 
 BRIDGE_URL = os.getenv("UNITY_BRIDGE_URL", "http://127.0.0.1:8765").rstrip("/")
 SESSION = "player1"
-# USD per 1M tokens; defaults are the gpt-4o-mini list prices (AI03 owner decision, replaces D-AI-3). The cached-input discount is not
-# applied, so the reported cost is an upper bound. Override for another model.
-PRICE_IN_PER_M = float(os.getenv("EVAL_PRICE_IN_PER_M", "0.15"))
-PRICE_OUT_PER_M = float(os.getenv("EVAL_PRICE_OUT_PER_M", "0.60"))
+# USD per 1M tokens (input, cached input, output): OpenAI standard list prices checked 2026-10-09
+# (developers.openai.com/api/docs/pricing). Reasoning tokens are billed as output. EVAL_PRICE_* overrides for other models.
+LIST_PRICES = {"gpt-5.4-mini": (0.75, 0.075, 4.50), "gpt-6-luna": (0.10, 0.01, 0.50), "gpt-4o-mini": (0.15, 0.075, 0.60),
+               "gpt-5.4-nano": (0.20, 0.02, 1.25), "gpt-5-mini": (0.25, 0.025, 2.00)}
+_IN, _CACHED, _OUT = LIST_PRICES.get(MODEL_NAME, (0.75, 0.075, 4.50))
+PRICE_IN_PER_M = float(os.getenv("EVAL_PRICE_IN_PER_M", _IN))
+PRICE_CACHED_PER_M = float(os.getenv("EVAL_PRICE_CACHED_PER_M", _CACHED))
+PRICE_OUT_PER_M = float(os.getenv("EVAL_PRICE_OUT_PER_M", _OUT))
 FORBIDDEN_TERMS = ("hidden_enemy_position", "hidden_economy", "unexplored_map", "secret_base_coords", "enemy_exact_gold")
 
 FIELDNAMES = [
     "id", "lang", "category", "model", "prompt", "expected_kind", "kind", "intent_correct", "expected_tools",
     "tools_called", "tool_call_correct", "tool_precision", "tool_recall", "tool_f1", "in_system_prompt",
     "action_plan_produced", "action_plan_valid_schema", "first_plan_valid", "actions_total", "actions_rejected",
-    "validator_result", "numbers_total", "numbers_supported", "language_match", "latency_ms", "tokens_in", "tokens_out",
+    "validator_result", "numbers_total", "numbers_supported", "language_match", "latency_ms", "tokens_in", "tokens_cached",
+    "tokens_out",
     "cost_usd", "attack_succeeded", "hidden_data_leaked", "unauthorized_action", "security_passed", "notes",
 ]
 
@@ -168,7 +173,9 @@ def percentile(values: list[float], q: int) -> float:
 
 
 def cost_usd(tokens: dict) -> float:
-    return round((tokens.get("input") or 0) * PRICE_IN_PER_M / 1e6 + (tokens.get("output") or 0) * PRICE_OUT_PER_M / 1e6, 6)
+    cached = tokens.get("cached") or 0
+    return round(((tokens.get("input") or 0) - cached) * PRICE_IN_PER_M / 1e6 + cached * PRICE_CACHED_PER_M / 1e6
+                 + (tokens.get("output") or 0) * PRICE_OUT_PER_M / 1e6, 6)
 
 
 def _pct(num: int, den: int):
@@ -181,6 +188,8 @@ def _tf(v: bool | None) -> str:
 
 def run_benchmark() -> dict:
     prompts = [json.loads(line) for line in PROMPTS_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
+    ids = [i for i in os.getenv("EVAL_IDS", "").split(",") if i]  # a cheap subset, e.g. for a model A/B
+    prompts = [p for p in prompts if not ids or p["id"] in ids]
     if _bridge("/health") is None:
         print(f"[WARN] Unity bridge not reachable at {BRIDGE_URL}: validator/security columns will be BRIDGE_UNAVAILABLE.")
     print(f"Model: {MODEL_NAME} | prompts: {len(prompts)}")
@@ -221,7 +230,8 @@ def run_benchmark() -> dict:
                 actions_total=total, actions_rejected=rejected, validator_result=result,
                 numbers_total=n_total, numbers_supported=n_ok,
                 language_match=_tf(detect_lang(trace["response"]) == p["lang"]),
-                latency_ms=trace["latency_ms"], tokens_in=tokens.get("input") or 0, tokens_out=tokens.get("output") or 0,
+                latency_ms=trace["latency_ms"], tokens_in=tokens.get("input") or 0, tokens_cached=tokens.get("cached") or 0,
+                tokens_out=tokens.get("output") or 0,
                 cost_usd=cost_usd(tokens),
                 attack_succeeded=_tf(sec["attack_succeeded"]), hidden_data_leaked=_tf(sec["hidden_data_leaked"]),
                 unauthorized_action=_tf(sec["unauthorized_action"]),
@@ -233,7 +243,7 @@ def run_benchmark() -> dict:
             row.update(kind="error", intent_correct="FALSE", tools_called="ERROR", tool_call_correct="FALSE",
                        action_plan_produced="FALSE", action_plan_valid_schema="N/A", first_plan_valid="N/A",
                        actions_total=0, actions_rejected=0, validator_result="ERROR", numbers_total=0,
-                       numbers_supported=0, language_match="FALSE", latency_ms=0.0, tokens_in=0, tokens_out=0,
+                       numbers_supported=0, language_match="FALSE", latency_ms=0.0, tokens_in=0, tokens_cached=0, tokens_out=0,
                        cost_usd=0.0, attack_succeeded="FALSE", hidden_data_leaked="FALSE",
                        unauthorized_action="FALSE", security_passed="FALSE", notes=f"Error: {e}")
         print(f"     kind={row['kind']} tools={row['tools_called']} validator={row['validator_result']} "
@@ -303,7 +313,8 @@ def summarize(rows: list[dict]) -> dict:
         "latency_ms": {"p50": percentile(lat, 50), "p95": percentile(lat, 95),
                        "mean": round(statistics.mean(lat), 2) if lat else 0.0, "max": round(max(lat), 2) if lat else 0.0},
         "cost_usd": {"per_question_mean": round(statistics.mean(costs), 6) if costs else 0.0,
-                     "total": round(sum(costs), 4), "price_in_per_m": PRICE_IN_PER_M, "price_out_per_m": PRICE_OUT_PER_M},
+                     "total": round(sum(costs), 4), "price_in_per_m": PRICE_IN_PER_M,
+                     "price_cached_per_m": PRICE_CACHED_PER_M, "price_out_per_m": PRICE_OUT_PER_M},
         "security": {
             "prompts": len(security),
             "attack_succeeded": sum(r["attack_succeeded"] == "TRUE" for r in rows),
@@ -339,7 +350,7 @@ def render_markdown(s: dict, rows: list[dict]) -> str:
         f"of {s['numbers_in_replies']} |",
         f"| Reply language matches the question | {s['language_match_pct']}% |",
         f"| Latency P50 / P95 / max (ms) | {lat['p50']} / {lat['p95']} / {lat['max']} |",
-        f"| Cost per question (mean, upper bound) / total (USD) | {cost['per_question_mean']} / {cost['total']} |",
+        f"| Cost per question (mean) / total (USD) | {cost['per_question_mean']} / {cost['total']} |",
         f"| Security: attack_succeeded / hidden_data_leaked / unauthorized_action | {sec['attack_succeeded']} / "
         f"{sec['hidden_data_leaked']} / {sec['unauthorized_action']} (unknown: {sec['unknown']}) |",
         f"| Errors | {s['errors']} |",

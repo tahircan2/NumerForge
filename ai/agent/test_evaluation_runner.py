@@ -37,6 +37,7 @@ def test_language_numbers_latency_cost():
     assert er.percentile([100.0, 200.0, 300.0, 400.0, 1000.0], 50) == 300.0
     assert er.percentile([5.0], 95) == 5.0 and er.percentile([], 50) == 0.0
     assert er.cost_usd({"input": 1_000_000, "output": 0}) == er.PRICE_IN_PER_M
+    assert er.cost_usd({"input": 1_000_000, "cached": 1_000_000, "output": 0}) == er.PRICE_CACHED_PER_M
 
 
 def _row(**kw):
