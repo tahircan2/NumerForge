@@ -499,8 +499,8 @@ MAX_SITES_PER_RESOURCE = 3
 
 def get_situation_brief(session_id: str) -> dict:
     """
-    One fog-filtered overview: own economy, army counts, own buildings and queues, visible-enemy counts by type and
-    zone, known enemy buildings (visible or last seen), explored resource stock, Obelisk Proof state, weather,
+    One fog-filtered overview: own economy, army counts, own buildings and queues (unit types in production),
+    visible-enemy counts by type and zone, known enemy buildings (visible or last seen), explored resource stock, Obelisk Proof state, weather,
     technology, recent alerts, match time. Built from the same bridge views as the single tools, so it
     carries nothing they would not; without the bridge it is an error, never zeros.
     """
@@ -534,7 +534,7 @@ def get_situation_brief(session_id: str) -> dict:
             enemies = {"count": len(enemies), "by_type": by_type, "by_zone": by_zone}
 
         snapshot = _fetch_from_bridge(f"snapshot?player_id={player}")
-        buildings = {}
+        buildings, in_production = {}, {}
         for b in (snapshot or {}).get("buildings") or []:
             if b.get("team_id") != player or b.get("is_destroyed"):
                 continue
@@ -542,6 +542,12 @@ def get_situation_brief(session_id: str) -> dict:
             entry["count"] += 1
             entry["under_construction"] += int(bool(b.get("is_under_construction")))
             entry["queued"] += int(b.get("queue_count", 0)) + int(b.get("research_queue_count", 0))
+            # Units already paid for and queued (their population is counted): the adviser must not suggest them again.
+            for unit in b.get("queue_units") or []:
+                entry.setdefault("training", {})[unit] = entry.get("training", {}).get(unit, 0) + 1
+                in_production[unit] = in_production.get(unit, 0) + 1
+            if b.get("research"):
+                entry["researching"] = b["research"]
         health = _fetch_from_bridge("health")
         snap = snapshot or {}
         # Bridge already limits enemy buildings to visible or last seen; tile is a valid MOVE_GROUP target (= attack it).
@@ -589,6 +595,7 @@ def get_situation_brief(session_id: str) -> dict:
             "match_time_s": round(float(health["match_time"]), 1) if isinstance(health, dict) and "match_time" in health else None,
             "economy": {k: v for k, v in economy.items() if k != "source"},
             "army": army,
+            "in_production": in_production if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "buildings": buildings if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "visible_enemies": enemies,
             "weather": {k: v for k, v in get_weather_forecast(session_id).items() if k != "source"},
