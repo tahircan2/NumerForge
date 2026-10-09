@@ -218,7 +218,8 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 # Metadata only: on the host this may be the other player's question (plan §7).
                 logger.info(f"Query from session '{session_id}' ({len(query)} chars, ticket={'yes' if ticket else 'no'})")
 
-                # AI04: with "stream": true the reply text arrives as NDJSON {"partial"} lines before the final JSON line.
+                # AI04/AR-Q2: with "stream": true progress lines (never unverified reply text) arrive as NDJSON {"partial"}
+                # before the final JSON line.
                 # The 200 header goes out with the first partial; until then errors keep their status codes.
                 lock = threading.Lock()
                 state = {"open": False, "closed": False}

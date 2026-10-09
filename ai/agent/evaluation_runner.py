@@ -31,6 +31,8 @@ from agent_runner import LIST_PRICES, MODEL_NAME, RULE_SUMMARY, SYSTEM_PROMPT, r
 
 PROMPTS_FILE = RTS_ROOT / "evaluation" / "prompts.jsonl"
 RESULTS_CSV = RTS_ROOT / "evaluation" / "results.csv"
+# AR-Q2: every benchmark answer is kept for answer-text review (evaluation/logs is git-ignored).
+os.environ.setdefault("AI_QA_LOG", str(RTS_ROOT / "evaluation" / "logs" / "qa.jsonl"))
 REPORT_JSON = RTS_ROOT / "evaluation" / "evaluation_report.json"
 SUMMARY_MD = RTS_ROOT / "evaluation" / "evaluation_summary.md"
 

@@ -168,7 +168,12 @@ def _scripted_service(reply_for):
         if not any(isinstance(p, ToolReturnPart) and p.tool_name == "get_player_resources" for p in messages[-1].parts):
             return ModelResponse(parts=[ToolCallPart("get_player_resources", {})])
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, reply_for(prompts))])
-    return agent_runner.AgentService(model=FunctionModel(fn))
+
+    async def stream(messages, info):  # "stream": true runs the model streamed
+        from pydantic_ai.models.function import DeltaToolCall
+        part = fn(messages, info).parts[0]
+        yield {0: DeltaToolCall(name=part.tool_name, json_args=json.dumps(part.args))}
+    return agent_runner.AgentService(model=FunctionModel(fn, stream_function=stream))
 
 
 def _with_bridge_and_gateway(service, body):
@@ -438,11 +443,35 @@ def test_question_language_turkish_without_special_letters():
     assert agent_runner.question_language("Am I falling behind in technology?") == "English"
 
 
-def test_partial_message_reads_unfinished_reply_text():
-    import agent_runner
-    assert agent_runner.partial_message('{"kind":"answer","message":"Okçulara kar') == "Okçulara kar"
-    assert agent_runner.partial_message('{"kind":"ans') is None
-    assert agent_runner.partial_message('{"message":"ok","evidence":[{"to') == "ok"
+def test_wrong_counter_fails_closed_streams_progress_and_logs():
+    """AR-Q2: a counter still wrong after the last retry becomes the units.json answer (its plan dropped), the stream
+    carries progress only, never the unverified text, and AI_QA_LOG keeps the question without ticket/tool outputs."""
+    import tempfile
+    wrong = {"kind": "plan", "message": "Okçulara karşı Mızrakçı veya Süvari eğit.", "plan": _plan(1)}
+    log = os.path.join(tempfile.mkdtemp(), "qa", "qa.jsonl")
+    saved = os.environ.get("AI_QA_LOG")
+    os.environ["AI_QA_LOG"] = log
+
+    def body(url, svc):
+        payload = {"query": "Okçulara karşı en iyi birim hangisi?", "session_id": "Player1", "stream": True,
+                   "ticket": "a" * 32}
+        req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            lines = [json.loads(x) for x in resp.read().decode("utf-8").splitlines() if x.strip()]
+        partials, final = [x["partial"] for x in lines[:-1]], lines[-1]
+        assert "Oyun verisi okunuyor: get_player_resources…" in partials and "Cevap düzeltiliyor…" in partials, partials
+        assert not any("Mızrakçı" in x for x in partials), partials
+        assert final["kind"] == "answer" and final["action_plan"] is None, final
+        assert final["response"] == "Okçu birimine karşı en iyi seçim: Süvari (units.json).", final
+        row = json.loads(open(log, encoding="utf-8").read().splitlines()[-1])
+        assert row["counter_fallback"] and row["response"] == final["response"] and row["team"] == "Player1", row
+        assert not {"ticket", "tool_outputs", "tool_calls"} & set(row), row
+    try:
+        _with_bridge_and_gateway(lambda: _scripted_service(lambda prompts: wrong), body)
+    finally:
+        if saved is None: os.environ.pop("AI_QA_LOG", None)
+        else: os.environ["AI_QA_LOG"] = saved
 
 
 def test_counter_question_direction_and_check():
@@ -452,6 +481,9 @@ def test_counter_question_direction_and_check():
     assert agent_runner.counter_question("Okçular neye karşı iyi?")[1] is None
     assert agent_runner.counter_problem("Okçulara karşı en iyi birim hangisi?", "En iyi birim Mızraklıdır.")
     assert agent_runner.counter_problem("Okçulara karşı en iyi birim hangisi?", "Süvariler okçuları yener.") is None
+    # AR-Q2: a unit the target beats, named before the right one, is a contradiction; named after it is context.
+    assert agent_runner.counter_problem("Okçulara karşı en iyi birim hangisi?", "Mızraklı veya Süvari kullan.")
+    assert agent_runner.counter_problem("Best unit against archers?", "Cavalry; spearmen lose to archers.") is None
 
 
 def test_invented_target_tiles_are_caught():
