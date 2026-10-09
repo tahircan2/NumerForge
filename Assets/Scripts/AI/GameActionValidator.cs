@@ -332,10 +332,10 @@ public class GameActionValidator : MonoBehaviour
             }
         }
 
-        // 6. One distinct living worker per BUILD: the executor never reuses one, since a second order cancels the first.
+        // 6. One distinct living worker per BUILD, never one already building: a new order cancels its current site.
         int workers = 0;
         foreach (var w in Object.FindObjectsByType<WorkerUnit>())
-            if (w != null && !w.IsDead && w.teamId == playerId) workers++;
+            if (w != null && !w.IsDead && !w.isConstructing && w.teamId == playerId) workers++;
         if (state.plannedBuilders >= workers)
             return ValidationResult.Fail(RejectionReason.TargetNotFound, $"No free living Worker to build '{btype}'");
 

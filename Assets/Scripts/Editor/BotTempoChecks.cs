@@ -31,7 +31,23 @@ public static class BotTempoChecks
         Check(copy.reason == "timeout" && copy.winner == "Player1" && copy.runId == "test" && copy.player1.idleWorkerSeconds == 5,
             "Time-cap tiebreak identity remains distinct from victory in native JSON output.");
         CheckRepairs();
+        CheckBuilderPick();
         Debug.Log("[BotTempoChecks] PASS");
+    }
+    // AR-Q6a: a BUILD order sent to the worker already building cancelled its site; the bot re-planned it each tick forever.
+    private static void CheckBuilderPick()
+    {
+        var root = new GameObject("BuilderPick"); root.SetActive(false);
+        try
+        {
+            var builder = root.AddComponent<WorkerUnit>(); builder.teamId = "Player1"; builder.currentHealth = 1; builder.isConstructing = true;
+            builder.state = UnitState.Moving;
+            var none = new HashSet<WorkerUnit>();
+            Check(AiCommanderPanel.PickBuilder(new[] { builder }, "Player1", Vector3.zero, none) == null, "The only worker is building: no builder, no cancelled site.");
+            var gatherer = root.AddComponent<WorkerUnit>(); gatherer.teamId = "Player1"; gatherer.currentHealth = 1; gatherer.state = UnitState.Gathering;
+            Check(AiCommanderPanel.PickBuilder(new[] { builder, gatherer }, "Player1", Vector3.zero, none) == gatherer, "A busy non-builder is taken before the builder.");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(root); }
     }
     private static void CheckRepairs()
     {
