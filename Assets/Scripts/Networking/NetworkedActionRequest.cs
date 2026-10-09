@@ -374,8 +374,9 @@ public class NetworkedActionRequest : MonoBehaviour
             units.Add(u);
         }
         if (units.Count == 0) return false;
-        foreach (var (u, slot) in SelectionManager.PlanGroupMove(units, formation, anchor, facing, out float? speed))
-            OrderMove(u, slot, attackMove, speed);
+        var plan = SelectionManager.PlanGroupMove(units, formation, anchor, facing, out float? speed);
+        foreach (var (u, slot) in plan) OrderMove(u, slot, attackMove, speed);
+        FormationMarch.Begin(plan, facing, speed);
         return true;
     }
 

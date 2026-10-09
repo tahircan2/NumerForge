@@ -190,6 +190,106 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
         return ok;
     }
 
+    /// <summary>NAV-03: a march on an L-shaped route keeps every slot walkable and 1.6 m apart through the turn, walks
+    /// at the slowest member's speed, stops for a lagging member (3 s at most), survives a death and arrives. Members are placed
+    /// on their slots by hand (edit mode does not tick). Needs the scene's GridManager.</summary>
+    [ContextMenu("Run March Check")]
+    public static bool RunMarchCheck()
+    {
+        var gm = GridManager.Instance;
+        if (gm == null) { Debug.LogError("[MarchCheck] no GridManager in the open scene"); return false; }
+        bool Open(Vector3 a, Vector3 b)
+        {
+            for (float t = 0f; t <= 1f; t += 0.02f)
+            {
+                var n = gm.NodeFromWorldPoint(Vector3.Lerp(a, b, t));
+                if (n == null || !n.isWalkable) return false;
+            }
+            return true;
+        }
+        float half = gm.gridSizeX * gm.nodeRadius - 6f;
+        Vector3 p0 = default;
+        bool found = false;
+        for (float x = -half; x <= half - 14f && !found; x += 2f)
+            for (float z = -half; z <= half - 14f && !found; z += 2f)
+            {
+                p0 = new Vector3(x, 0f, z);
+                // Open ground 4 m either side of both legs (up the z leg, then along x), so no slot falls back.
+                found = true;
+                foreach (float off in new[] { -4f, 0f, 4f })
+                    found &= Open(p0 + new Vector3(off, 0f, -4f), p0 + new Vector3(off, 0f, 14f))
+                        && Open(p0 + new Vector3(-4f, 0f, 10f + off), p0 + new Vector3(14f, 0f, 10f + off));
+            }
+        if (!found) { Debug.LogError("[MarchCheck] no open L-shaped area on this map"); return false; }
+        var route = new List<Vector3> { p0, p0 + new Vector3(0f, 0f, 10f), p0 + new Vector3(10f, 0f, 10f) };
+
+        var made = new List<GameObject>();
+        var group = new List<Unit>();
+        var types = new[] { UnitType.Spearman, UnitType.Archer, UnitType.Cavalry, UnitType.Siege };
+        for (int i = 0; i < 12; i++)
+        {
+            var go = new GameObject("MarchCheck") { hideFlags = HideFlags.HideAndDontSave };
+            go.SetActive(false);
+            made.Add(go);
+            var u = go.AddComponent<Unit>();
+            u.unitType = types[i % types.Length];
+            u.unitId = "march" + i;
+            u.currentHealth = 1;
+            u.moveSpeed = 2f + i % 3;
+            u.state = UnitState.Moving;
+            go.transform.position = p0 + new Vector3(i % 4 - 1.5f, 0f, -i / 4) * 1.6f;
+            group.Add(u);
+        }
+        bool ok = true;
+        try
+        {
+            var plan = SelectionManager.PlanGroupMove(group, FormationType.Box, route[2], Vector3.right, out float? speed);
+            var march = FormationMarch.ForRoute(plan, route, Vector3.right, speed.Value);
+            bool calm = WeatherManager.Instance == null;
+            bool walkable = true, spread = true, paced = true;
+            march.Advance(0f);
+            for (int step = 0; step < 400 && !march.Arrived; step++)
+            {
+                float minGap = float.MaxValue;
+                foreach (var u in group)
+                {
+                    if (!march.Contains(u)) continue;
+                    Vector3 slot = march.SlotOf(u);
+                    var n = gm.NodeFromWorldPoint(slot);
+                    walkable &= n != null && n.isWalkable;
+                    u.transform.position = slot;
+                    foreach (var o in group)
+                        if (o != u && march.Contains(o)) minGap = Mathf.Min(minGap, Vector3.Distance(slot, march.SlotOf(o)));
+                }
+                spread &= minGap > 1.5f;
+                march.Advance(0.1f);
+                paced &= march.Arrived || (calm ? Mathf.Approximately(march.Pace, 2f) : march.Pace > 0f && march.Pace <= 2f);
+
+                if (step == 30)
+                {
+                    float before = march.Progress;
+                    group[5].transform.position += Vector3.left * 5f; // trails its slot by 5 m: the anchor waits
+                    march.Advance(0.1f);
+                    paced &= march.Pace == 0f && march.Progress == before;
+                    for (int k = 0; k < 40; k++) march.Advance(0.1f); // a wedged member is waited for 3 s, no longer
+                    paced &= march.Pace > 0f && march.Progress > before;
+                    group[5].transform.position = march.SlotOf(group[5]);
+                    group[7].currentHealth = 0;
+                    march.Advance(0.1f);
+                    paced &= march.Count == 11 && !march.Contains(group[7]);
+                }
+            }
+            ok = walkable && spread && paced && march.Arrived && march.Count == 11;
+            if (!ok) Debug.LogError($"[MarchCheck] walkable {walkable}, spread {spread}, paced {paced}, arrived {march.Arrived} ({march.Progress:F1}/{march.Length:F1}), members {march.Count}");
+        }
+        finally
+        {
+            foreach (var go in made) Object.DestroyImmediate(go);
+        }
+        Debug.Log($"[MarchCheck] {(ok ? "PASS" : "FAIL")}");
+        return ok;
+    }
+
     /// <summary>P-07: formations stay whole at the map edge and Battle/Flank rank units by role. Needs the scene's
     /// GridManager; builds inactive bare units, so nothing ticks.</summary>
     [ContextMenu("Run Formation Check")]
