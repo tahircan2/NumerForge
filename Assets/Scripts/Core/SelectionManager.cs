@@ -1001,7 +1001,7 @@ public class SelectionManager : MonoBehaviour
                 int centre = live.Count - cav.Count;
                 int cols = Mathf.Max(2, Mathf.CeilToInt(Mathf.Sqrt(2f * centre)));
                 foreach (var g in new[] { spear, ranged, siege, rest }) rank += AddBlock(slots, g, cols, 0f, rank, fwd, right);
-                cav.Sort((a, b) => Vector3.Dot(a.transform.position, right).CompareTo(Vector3.Dot(b.transform.position, right)));
+                cav.Sort((a, b) => ByAxis(a, b, right));
                 int half = cav.Count / 2;
                 int wingCols = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(cav.Count - half)));
                 int centreFiles = Mathf.Min(cols, Mathf.Max(spear.Count, ranged.Count, siege.Count, rest.Count));
@@ -1025,9 +1025,8 @@ public class SelectionManager : MonoBehaviour
     {
         if (group.Count == 0) return 0;
         cols = Mathf.Clamp(cols, 1, group.Count);
-        var byRight = Comparer<Unit>.Create((a, b) =>
-            Vector3.Dot(a.transform.position, right).CompareTo(Vector3.Dot(b.transform.position, right)));
-        group.Sort((a, b) => Vector3.Dot(b.transform.position, fwd).CompareTo(Vector3.Dot(a.transform.position, fwd)));
+        var byRight = Comparer<Unit>.Create((a, b) => ByAxis(a, b, right));
+        group.Sort((a, b) => ByAxis(b, a, fwd));
         int ranks = Mathf.CeilToInt(group.Count / (float)cols);
         for (int r = 0; r < ranks; r++)
         {
@@ -1036,6 +1035,13 @@ public class SelectionManager : MonoBehaviour
             for (int c = 0; c < n; c++) slots.Add((group[r * cols + c], new Vector2(x0 + c - (n - 1) * 0.5f, rank0 + r)));
         }
         return ranks;
+    }
+
+    // NAV-03: equal positions break the tie by id, so the same group always gets the same slots.
+    private static int ByAxis(Unit a, Unit b, Vector3 axis)
+    {
+        int c = Vector3.Dot(a.transform.position, axis).CompareTo(Vector3.Dot(b.transform.position, axis));
+        return c != 0 ? c : string.CompareOrdinal(a.unitId, b.unitId);
     }
 
     // One tile of margin from the edge, where off-map slots used to pile up and break the formation.

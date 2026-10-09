@@ -71,7 +71,7 @@ public class Unit : MonoBehaviour
         foreach (var c in GetComponentsInChildren<Collider>(true)) c.enabled = !hidden;
         FogOfWarManager.InvalidateVisuals(gameObject);
         FogOfWarManager.VisionChanged();
-        if (hidden && CombatSystem.IsAuthority) { CancelPathRequest(); currentPath = null; attackTarget = null; attackTargetBuilding = null; attackMoveTarget = null; state = UnitState.Idle; }
+        if (hidden && CombatSystem.IsAuthority) { CancelPathRequest(); currentPath = null; attackTarget = null; attackTargetBuilding = null; attackMoveTarget = null; march = null; state = UnitState.Idle; }
     }
     public bool holdGround;
     private bool chaseTarget = true;
@@ -80,6 +80,9 @@ public class Unit : MonoBehaviour
     public bool IsAttackMoving => attackMoveTarget.HasValue;
     private Vector3? leashOrigin;
     [System.NonSerialized] public float? formationMoveSpeed; // Synchronized group speed during formation movement
+    [System.NonSerialized] public FormationMarch march; // NAV-03: host-side marching formation walking this unit, if any
+    public bool IsPlainMove => state == UnitState.Moving && attackTarget == null && attackTargetBuilding == null && !IsDead && !IsGarrisoned;
+    public bool IsMarching => march != null && IsPlainMove;
     [System.NonSerialized] public float chargeRun; // metres walked since it last stood still or struck (cavalry charge)
 
     public Vector3 GetPerimeterApproachPoint(Vector3 center, Vector3 halfExtents)
@@ -118,6 +121,7 @@ public class Unit : MonoBehaviour
         state = UnitState.Idle;
         currentPath = null;
         formationMoveSpeed = null;
+        march = null;
         attackTarget = null;
         attackTargetBuilding = null;
         leashOrigin = null;
@@ -137,6 +141,8 @@ public class Unit : MonoBehaviour
         leashOrigin = null;
         currentPath = null;
         state = UnitState.Idle;
+        // NAV-03: after a fight on the way, back to its slot while the march still walks.
+        if (attackMoveTarget.HasValue && march != null && march.Contains(this)) { state = UnitState.Moving; return; }
         if (attackMoveTarget.HasValue) AttackMove(attackMoveTarget.Value);
     }
 
@@ -356,7 +362,7 @@ public class Unit : MonoBehaviour
 
     // A client replica has no path (it never plans one); the host's Moving state drives its walk animation.
     protected bool IsWalking => CombatSystem.IsAuthority
-        ? currentPath != null && currentPathIndex < currentPath.Count
+        ? currentPath != null && currentPathIndex < currentPath.Count || IsMarching && velocity.sqrMagnitude > 0.04f
         : state == UnitState.Moving;
 
     // Separation pushes are not grid-checked off the map (NodeFromWorldPoint clamps), so keep units on the grid.
@@ -671,7 +677,7 @@ public class Unit : MonoBehaviour
     {
         // A client replica never simulates (host position/state arrive by snapshot), so it never searches a path.
         if (IsDead || IsGarrisoned || !CombatSystem.IsAuthority) return;
-        if (changeState) { attackMoveTarget = null; leashOrigin = null; }
+        if (changeState) { attackMoveTarget = null; leashOrigin = null; march = null; }
         PlanPath(targetPos, changeState, resetStuck: true);
     }
 
@@ -759,6 +765,7 @@ public class Unit : MonoBehaviour
 
     protected virtual void UpdateMovement()
     {
+        if (IsMarching && MarchStep()) return;
         if (currentPath == null || currentPathIndex >= currentPath.Count)
         {
             if (state == UnitState.Moving)
@@ -879,9 +886,56 @@ public class Unit : MonoBehaviour
         }
 
         float baseSpeed = formationMoveSpeed.HasValue ? formationMoveSpeed.Value : moveSpeed;
-        float actualSpeed = baseSpeed * (WeatherManager.Instance != null ? WeatherManager.Instance.GetSpeedMultiplier(transform.position) : 1.0f);
+        float actualSpeed = baseSpeed * WeatherSpeed;
         if (isFinalWaypoint) actualSpeed = Mathf.Min(actualSpeed, Mathf.Max(0.5f, distToWaypoint * ArriveSlowdown));
+        SteerToward(targetNodePos, baseSpeed, actualSpeed);
+    }
 
+    private float WeatherSpeed => WeatherManager.Instance != null ? WeatherManager.Instance.GetSpeedMultiplier(transform.position) : 1.0f;
+
+    // NAV-03: heads for the slot the march holds. False hands the frame to the unit's own path: the shared route is
+    // still pending, or no clear line reaches the slot. Once the anchor arrives the unit walks its own path to its
+    // final slot and leaves the march.
+    private bool MarchStep()
+    {
+        if (!march.TryGetTarget(this, out Vector3 target, out bool final))
+        {
+            if (!march.Contains(this)) { march = null; return false; }
+            return currentPath == null || currentPathIndex >= currentPath.Count;
+        }
+        if (final)
+        {
+            march = null;
+            PlanPath(target, changeState: false, resetStuck: true);
+            return true;
+        }
+        if (Time.time >= nextMarchLineCheck)
+        {
+            nextMarchLineCheck = Time.time + 0.25f;
+            marchLineClear = Pathfinding.Instance != null && Pathfinding.Instance.HasClearLine(transform.position, target);
+        }
+        if (!marchLineClear)
+        {
+            if (currentPath == null || Time.time >= nextMarchRepath)
+            {
+                nextMarchRepath = Time.time + 1f;
+                PlanPath(target, changeState: false, resetStuck: false);
+            }
+            return currentPath == null;
+        }
+        currentPath = null;
+        target.y = transform.position.y;
+        float dist = FlatDistance(transform.position, target);
+        // Keeps pace with the slot and closes the gap, never above its own (weather) speed.
+        SteerToward(target, moveSpeed, Mathf.Min(moveSpeed * WeatherSpeed, march.Pace + dist * ArriveSlowdown));
+        return true;
+    }
+
+    private float nextMarchLineCheck, nextMarchRepath;
+    private bool marchLineClear;
+
+    private void SteerToward(Vector3 targetNodePos, float baseSpeed, float actualSpeed)
+    {
         Vector3 moveDir = (targetNodePos - transform.position);
         moveDir.y = 0;
         moveDir = moveDir.sqrMagnitude > 0.001f ? moveDir.normalized : Vector3.zero;
@@ -971,6 +1025,7 @@ public class Unit : MonoBehaviour
     {
         currentPath = null;
         velocity = Vector3.zero;
+        if (IsMarching) return; // NAV-03: the march, not the end of a catch-up path, ends this walk
         if (state == UnitState.Moving)
         {
             state = UnitState.Idle;
@@ -1030,6 +1085,7 @@ public class Unit : MonoBehaviour
         attackTargetBuilding = null;
         attackMoveTarget = null;
         leashOrigin = null;
+        march = null;
         formationMoveSpeed = null; // the chase runs at this unit's own speed, not the group's slowest
         attackTarget = target;
         state = UnitState.Attacking;
@@ -1045,9 +1101,11 @@ public class Unit : MonoBehaviour
     private void AutoEngage(Unit target)
     {
         var resumeTo = attackMoveTarget;
+        var marchTo = march;
         Vector3 origin = leashOrigin ?? transform.position;
         Attack(target);
         attackMoveTarget = resumeTo;
+        march = marchTo;
         if (attackTarget != target) return;
         leashOrigin = origin;
         if (!holdGround) return;
@@ -1065,6 +1123,7 @@ public class Unit : MonoBehaviour
         attackTarget = null;
         attackMoveTarget = null;
         leashOrigin = null;
+        march = null;
         formationMoveSpeed = null;
         attackTargetBuilding = target;
         attackTargetBuildingPos = target.transform.position;
