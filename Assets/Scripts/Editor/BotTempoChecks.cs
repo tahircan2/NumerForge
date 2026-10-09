@@ -32,6 +32,7 @@ public static class BotTempoChecks
             "Time-cap tiebreak identity remains distinct from victory in native JSON output.");
         CheckRepairs();
         CheckBuilderPick();
+        CheckSiteId();
         Debug.Log("[BotTempoChecks] PASS");
     }
     // AR-Q6a: a BUILD order sent to the worker already building cancelled its site; the bot re-planned it each tick forever.
@@ -48,6 +49,13 @@ public static class BotTempoChecks
             Check(AiCommanderPanel.PickBuilder(new[] { builder, gatherer }, "Player1", Vector3.zero, none) == gatherer, "A busy non-builder is taken before the builder.");
         }
         finally { UnityEngine.Object.DestroyImmediate(root); }
+    }
+    // AR-Q6b: a site registered by its obstacle stamp before Start had a null id, and fog lookups threw on it.
+    private static void CheckSiteId()
+    {
+        var site = Building.Create(BuildingType.House, "Player2", Vector3.zero, underConstruction: true);
+        try { Check(!string.IsNullOrEmpty(site.buildingId), "A new site has its id before Start."); }
+        finally { UnityEngine.Object.DestroyImmediate(site.gameObject); }
     }
     private static void CheckRepairs()
     {
