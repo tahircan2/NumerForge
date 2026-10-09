@@ -224,6 +224,37 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
             if (!winged) Debug.LogError($"[FormationCheck] Flank wings wrong (left {cavLeft}, right {cavRight})");
             ok &= ranked && winged;
 
+            // NAV-01: every group size and formation claims distinct walkable tiles in the anchor's region, also in a
+            // crowded map corner, and moves at the slowest member's speed.
+            var mixed = new[] { UnitType.Spearman, UnitType.Archer, UnitType.Cavalry, UnitType.Siege, UnitType.Worker };
+            float cell = gm.nodeRadius * 2f;
+            foreach (int count in new[] { 1, 8, 20, 40 })
+            {
+                var group = new List<Unit>();
+                for (int i = 0; i < count; i++)
+                {
+                    var u = Make(mixed[i % mixed.Length], 1, new Vector3(i % 8, 0f, -10f - i / 8))[0];
+                    u.moveSpeed = 2f + i % 3;
+                    group.Add(u);
+                }
+                foreach (FormationType f in System.Enum.GetValues(typeof(FormationType)))
+                foreach (var anchor in new[] { Vector3.zero, new Vector3(half, 0f, half) })
+                {
+                    var plan = SelectionManager.PlanGroupMove(group, f, anchor, Vector3.zero, out float? speed);
+                    int region = SelectionManager.WalkableRegionAt(anchor);
+                    var tiles = new HashSet<Vector2Int>();
+                    bool good = plan.Count == count && speed == (count > 1 ? 2f : (float?)null);
+                    foreach (var (_, pos) in plan)
+                    {
+                        var tile = CoordinateUtility.WorldToGrid(pos, gm.gridSizeX, gm.gridSizeY, cell);
+                        var n = gm.GetNode(tile.x, tile.y);
+                        good &= n != null && n.isWalkable && n.region == region && tiles.Add(tile);
+                    }
+                    if (!good) Debug.LogError($"[FormationCheck] NAV-01 {count}x {f} at {anchor}: duplicate, blocked or cross-region slot, or speed {speed}");
+                    ok &= good;
+                }
+            }
+
             // P-08 formation combat: everything is placed before the first neighbour query (bucketed once per frame).
             Unit At(UnitType type, float x, float z, float faceZ)
             {
