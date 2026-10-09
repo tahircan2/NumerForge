@@ -753,7 +753,9 @@ public class UnityLiveStateBridge : MonoBehaviour
                 construction_progress = b.IsUnderConstruction ? b.ConstructionProgress : 0f,
                 pos_x = b.transform.position.x,
                 pos_y = b.transform.position.y,
-                pos_z = b.transform.position.z
+                pos_z = b.transform.position.z,
+                visible = true,
+                seen_at = Time.timeAsDouble
             };
             SetTile(b.transform.position, out dto.grid_x, out dto.grid_y);
             if (b.teamId == team)
@@ -789,7 +791,10 @@ public class UnityLiveStateBridge : MonoBehaviour
             if (VisibilityService.IsEnemyVisible(team, new Vector3(ghost.pos_x, ghost.pos_y, ghost.pos_z)))
                 (gone ??= new List<string>()).Add(kv.Key);
             else
+            {
+                ghost.visible = false;  // stays the snapshot taken at seen_at, not the building's current state
                 list.Add(ghost);
+            }
         }
         if (gone != null) foreach (var id in gone) seen.Remove(id);
         return list;
@@ -948,6 +953,8 @@ public class UnityLiveStateBridge : MonoBehaviour
         public float pos_x;
         public float pos_y;
         public float pos_z;
+        public bool visible;                  // false: enemy building as last seen at `seen_at` (simulation_time clock)
+        public double seen_at;
     }
 
     [Serializable]

@@ -121,6 +121,10 @@ def test_stamp_plan_metadata():
         agent_server._fetch_from_bridge = lambda e, timeout=0.5: None
         assert agent_server.stamp_action_plan(_plan_reply(),
                                               "Player1")["action_plan"]["snapshot_version"] == 0
+        # AR-Q4/E05: the plan carries the revision it was planned on, not a later one.
+        seen.clear()
+        assert agent_server.stamp_action_plan(_plan_reply(), "Player1", 7)["action_plan"]["snapshot_version"] == 7
+        assert seen == []
     finally:
         agent_server._fetch_from_bridge = saved
     print("Plan metadata stamping passed! ✅")
@@ -498,6 +502,18 @@ def test_invented_target_tiles_are_caught():
         {"action_type": "BUILD", "building_type": "House", "target_tile": {"x": 1, "y": 1}},
     ]}
     assert agent_runner.invented_tiles(plan, known) == ["action 3: target_tile (40, 87) is not a tile from the tool data"]
+
+
+def test_known_tiles_are_this_questions_only():
+    """AR-Q4/E05: a tile from an earlier turn's tool data (an army that has since moved) is not a valid target now."""
+    import agent_runner
+    from types import SimpleNamespace
+    from pydantic_ai.messages import ModelRequest, ToolReturnPart, UserPromptPart
+    old = ModelRequest(parts=[ToolReturnPart("get_visible_enemies", [{"tile": {"x": 10, "y": 10}}], "c1")])
+    now = ModelRequest(parts=[ToolReturnPart("get_visible_enemies", [{"tile": {"x": 50, "y": 50}}], "c2")])
+    ctx = SimpleNamespace(deps=SimpleNamespace(brief={"base_tile": {"x": 1, "y": 1}}), messages=[
+        ModelRequest(parts=[UserPromptPart("q1")]), old, ModelRequest(parts=[UserPromptPart("q2")]), now])
+    assert agent_runner._known_tiles(ctx) == {(1, 1), (50, 50)}
 
 
 def test_gather_request_needs_a_known_node():
