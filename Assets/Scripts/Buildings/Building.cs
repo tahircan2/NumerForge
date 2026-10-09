@@ -156,7 +156,8 @@ public class Building : MonoBehaviour
         b.buildingType = type;
         b.teamId = teamId;
         b.IsUnderConstruction = underConstruction;
-        if (!string.IsNullOrEmpty(buildingId)) b.buildingId = buildingId;
+        // Id from birth: StampBuildingObstacle registers a new site before Start, and fog lookups key on this id.
+        b.buildingId = string.IsNullOrEmpty(buildingId) ? System.Guid.NewGuid().ToString() : buildingId;
         obj.SetActive(true);
 
         WorldDecorator.Instance?.DecorateBuilding(b);
