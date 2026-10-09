@@ -1,0 +1,69 @@
+{
+  "task": "AI-PLAN-02",
+  "date": "2026-10-09",
+  "baseline_commit": "3650c4f4bc9ee8179236061ad564e08a07b10563",
+  "source": {
+    "path": "C:/Users/user/Desktop/Yeni Metin Belgesi.txt",
+    "bytes": 108080,
+    "lines": 1448,
+    "sha256": "A1D2996BC862504D79986727877902E35EE8740F508C2576EC5A17EE08E185AB",
+    "original_preserved": true
+  },
+  "adviser": {
+    "line_numbers": [
+      519,
+      1210
+    ],
+    "latency_ms": [
+      22626,
+      6472
+    ],
+    "exact_questions_present": false,
+    "exact_answers_present": false
+  },
+  "strategy": {
+    "line_numbers": [
+      383,
+      421,
+      559,
+      740,
+      855,
+      1139,
+      1270,
+      1412
+    ],
+    "latency_ms": [
+      2424,
+      1720,
+      1087,
+      1035,
+      1408,
+      1577,
+      1122,
+      1117
+    ],
+    "median_ms": 1265,
+    "min_ms": 1035,
+    "max_ms": 2424
+  },
+  "approval_log_line": 629,
+  "primetween_capacity_warning_line": 24,
+  "hidden_data_leak": "unconfirmed: host diagnostics are not model input; exact question/reply/outbound trace missing",
+  "runtime_model": "unverified: gateway /health connection refused at inspection",
+  "source_default_model": "gpt-5.4-mini",
+  "requested_model": "gpt-4o-mini",
+  "cost_usd": null,
+  "note": "Provider token usage is absent from supplied console; no live API calls were made.",
+  "investigation_type": "read-only log/code/research plus planning documents",
+  "gameplay_changes": false,
+  "document_validation": {
+    "result": "PASS",
+    "utf8_files": 5,
+    "local_markdown_links": 8,
+    "verified_log_traces": 10,
+    "original_source_sha256_preserved": true,
+    "original_ops_text_preserved": true,
+    "runtime_tests_run": false,
+    "paid_api_calls": 0
+  }
+}
