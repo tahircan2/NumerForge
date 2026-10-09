@@ -14,8 +14,11 @@ public class FogComposite : MonoBehaviour
     public static float BaseHaze = 0.009f; // haze extinction (1/m) below the haze top: aerial depth
     private const float ReducedHaze = 0.4f;
     private const float ExploredDesaturation = 0.7f;
-    private static readonly Color Shroud = new Color(0.17f, 0.155f, 0.11f); // sRGB, unlit; warm so PP_Global's cool lift lands neutral (~30,29,33)
-    public static readonly Color32 ShroudOnScreen = new Color32(31, 29, 33, 255); // the shroud as displayed; UI (minimap) uses it directly
+    public static readonly Color32 ShroudOnScreen = new Color32(33, 32, 38, 255); // mean displayed colour of the cloud shroud; UI (minimap) uses it directly
+    private const float ShroudFloor = 0.010f; // linear buffer level of the deepest shroud
+    private const float MistLevel = 0.020f;    // cloud body brightness above the floor
+    private const float RimLevel = 0.04f;      // soft glow where the shroud meets the visible world
+    private const float CloudWarp = 0.3f;     // domain warp of the cloud noise: low = soft billows, high = marbled swirls
     private const float LayerHeight = 3f;   // m: thin fog layer the edge rises into
     private const float WallStrength = 0.6f; // how much of the layer's own mask covers what is seen through it
     private const float EdgeWarp = 1.8f;     // m: noise displacement of the mask edge
@@ -36,7 +39,8 @@ public class FogComposite : MonoBehaviour
     public static void ApplyLook(Material m)
     {
         m.SetVector("_FogGrade", new Vector4(ExploredGain, ExploredDesaturation));
-        m.SetColor("_FogShroud", Linear ? Shroud.linear : Shroud);
+        m.SetVector("_FogLook", new Vector4(ShroudFloor, MistLevel, RimLevel, CloudWarp));
+        m.SetColor("_FogMistTint", new Color(1f, 0.92f, 0.82f));
         m.SetVector("_FogWall", new Vector4(LayerHeight, WallStrength, EdgeWarp, GameSettings.ReducedMotion ? 0f : 1f));
     }
 
