@@ -707,7 +707,7 @@ class AgentService:
             "step_count": usage.requests,
             "latency_ms": latency_ms,
             "model": self.model_name,
-            "tokens": {"input": usage.input_tokens, "output": usage.output_tokens},
+            "tokens": {"input": usage.input_tokens, "cached": usage.cache_read_tokens, "output": usage.output_tokens},
             "schema_valid": None if reply.plan is None else not schema_errors,
             "schema_errors": schema_errors,
             "validation": deps.validation,

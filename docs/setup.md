@@ -106,7 +106,8 @@ security, follow-up, stale plan) and writes `evaluation/results.csv` (one row pe
 and `evaluation/evaluation_summary.md`: intent accuracy, strict tool P/R/F1, plan validity before/after the validator
 loop, numbers grounded in tool data, reply language, P50/P95 latency, cost per question and the security fields. Plans
 are validated by the real Unity `GameActionValidator` through the bridge `/validate_plan` endpoint (validation only,
-never executed). Cost uses `EVAL_PRICE_IN_PER_M` / `EVAL_PRICE_OUT_PER_M` (USD per 1M tokens; defaults are the
-`gpt-5.4-mini` list prices) — set them when you change `OPENAI_MODEL`.
+never executed). Cost uses the list price of `OPENAI_MODEL` (`LIST_PRICES` in `evaluation_runner.py`, cached input
+counted separately); `EVAL_PRICE_IN_PER_M` / `EVAL_PRICE_CACHED_PER_M` / `EVAL_PRICE_OUT_PER_M` override it for other
+models. `EVAL_IDS=TR-K1,EN-L2,...` runs only those prompts (cheap model A/B).
 
 Never commit `.env` files, `Library/` or `Builds/`.
