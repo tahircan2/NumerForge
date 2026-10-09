@@ -228,7 +228,7 @@ public class VisualBenchmark : MonoBehaviour
                 yield return null;
                 SelectionManager.Instance.SelectUnits(group);
             }
-            foreach (var condition in focus == "weather-zone" ? new[] { WeatherType.Clear, WeatherType.Storm, WeatherType.Heatwave } : new[] { WeatherType.Clear })
+            foreach (var condition in focus == "weather-zone" ? new[] { WeatherType.Clear, WeatherType.Rain, WeatherType.Storm, WeatherType.Heatwave } : new[] { WeatherType.Clear })
             {
                 weather.SetWeather(condition);
                 for (int zoom = 0; zoom < 3; zoom++)

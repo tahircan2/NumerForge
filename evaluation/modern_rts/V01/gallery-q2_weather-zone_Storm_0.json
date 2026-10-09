@@ -1,0 +1,27 @@
+{
+    "focus": "weather-zone",
+    "weather": "Storm",
+    "screenshot": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\evaluation\\modern_rts\\V01\\gallery-q2_weather-zone_Storm_0.png",
+    "width": 1920,
+    "height": 1080,
+    "units": 52,
+    "zoom": 0,
+    "insideWeatherZone": true,
+    "transitioning": false,
+    "captured": true,
+    "target": {
+        "x": 0.5,
+        "y": 0.0,
+        "z": 0.5
+    },
+    "cameraPosition": {
+        "x": 0.5,
+        "y": 8.0,
+        "z": -7.135806560516357
+    },
+    "cameraRotation": {
+        "x": 50.0000114440918,
+        "y": 0.0,
+        "z": 0.0
+    }
+}
