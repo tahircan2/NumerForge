@@ -10,9 +10,10 @@ public class CommandBindingsPanel : MonoBehaviour
     public static bool IsCapturing => IsOpen && active.capture >= 0;
     private int capture = -1;
     private TMP_Text hint;
-    private readonly TMP_Text[] keys = new TMP_Text[14];
+    private readonly TMP_Text[] keys = new TMP_Text[GameSettings.CommandDefaults.Length];
     private static readonly string[] Labels = { "Durdur", "Saldır", "Konumu koru", "Topla / Kaynak", "Çıkar / Dikilitaş", "Ölç / Yük bırak",
-        "Çarp / Kışla", "Böl / Okçuluk", "Kare / Ahır", "Sıfırla / Kuşatma", "Gözlemevi", "Akademi", "Ev", "Toplama kampı" };
+        "Çarp / Kışla", "Böl / Okçuluk", "Kare / Ahır", "Sıfırla / Kuşatma", "Gözlemevi", "Akademi", "Ev", "Toplama kampı",
+        "Hat düzeni", "Kutu düzeni", "Savaş düzeni", "Kanat düzeni" };
 
     public static GameObject Build(GameObject parent)
     {
@@ -26,7 +27,7 @@ public class CommandBindingsPanel : MonoBehaviour
         for(int i=0;i<GameSettings.CommandDefaults.Length;i++)
         {
             int slot=i; int col=i%3; int row=i/3;
-            var btn=UiTheme.Button(panel,"Slot_"+i,new Vector2(.04f+col*.31f,.65f-row*.105f),new Vector2(.34f+col*.31f,.75f-row*.105f),
+            var btn=UiTheme.Button(panel,"Slot_"+i,new Vector2(.04f+col*.31f,.68f-row*.088f),new Vector2(.34f+col*.31f,.76f-row*.088f),
                 Labels[i],UiTheme.ButtonWood,()=>control.BeginCapture(slot),16);
             var label=(RectTransform)btn.transform.Find("Label"); label.offsetMax=new Vector2(-52,-3);
             control.keys[i]=UiTheme.Text(btn.gameObject,"Key",new Vector2(1,0),Vector2.one,new Vector2(-48,0),new Vector2(-6,0),20,

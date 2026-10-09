@@ -210,6 +210,7 @@ public class AoEHUDManager : MonoBehaviour
     private int casterIndex, casterCount;
     private readonly List<(Button btn, int n)> paramButtons = new();
     private readonly Dictionary<Key, Button> commandShortcuts = new();
+    private readonly List<(FormationType f, Button btn)> formationButtons = new();
     private static readonly Key[] OperationKeys = { Key.R, Key.T, Key.Y, Key.G, Key.H, Key.V, Key.U };
     private static readonly Key[] BuildKeys = { Key.G, Key.H, Key.V, Key.U, Key.I, Key.O, Key.P, Key.J };
     private GameData.OperationDef pendingOp;
@@ -816,6 +817,8 @@ public class AoEHUDManager : MonoBehaviour
         UpdateHealthBar(totalHP, maxHP);
 
         string formStr = (SelectionManager.Instance != null) ? SelectionManager.Instance.currentFormation.ToString() : "Line";
+        foreach (var (f, btn) in formationButtons)
+            if (btn != null) btn.targetGraphic.color = f.ToString() == formStr ? UiTheme.Gold : UiTheme.ButtonWood;
         if (combatStatsText != null) combatStatsText.text = UiText.Format("group.formation",units.Count,UiText.Translate(formStr));
         if (arithmeticValueText != null) arithmeticValueText.text = "Multiple arithmetic entities";
         SetStatus(UiText.Format("group.ready",UiText.Translate(formStr)));
@@ -1365,10 +1368,12 @@ public class AoEHUDManager : MonoBehaviour
         }
 
         // Master Spec Section 22: Formation Commands
-        foreach (var (f, label, icon) in new[] {
-            (FormationType.Line, "Line Formation\n(L)", "➖"), (FormationType.Box, "Box Formation\n(B)", "🔲"),
-            (FormationType.Battle, "Battle Order\n(K)", "🐎"), (FormationType.Flank, "Flank Wings\n(F)", "🦅") })
-            CreateGridButton(label, icon, () => SelectionManager.Instance?.SetFormation(f));
+        formationButtons.Clear();
+        foreach (var (f, label, icon, key) in new[] {
+            (FormationType.Line, "Line Formation", "➖", Key.L), (FormationType.Box, "Box Formation", "🔲", Key.B),
+            (FormationType.Battle, "Battle Order", "🐎", Key.K), (FormationType.Flank, "Flank Wings", "🦅", Key.F) })
+            formationButtons.Add((f, CreateGridButton($"{UiText.Translate(label)}\n({GameSettings.CommandKeyLabel(GameSettings.CommandKey(key))})",
+                icon, () => SelectionManager.Instance?.SetFormation(f), key: key, info: UiText.Translate("Right-drag on the ground sets the front and facing."))));
 
         CreateGridButton("Stop All\n(Halt)", "⏹️", () =>
         {
