@@ -507,3 +507,27 @@ def test_adviser_facts_block_redundant_house_and_scout():
     assert agent_runner.situation_facts(brief)["house_needed"]
     brief["buildings"]["House"] = {"count": 1, "under_construction": 1, "queued": 0}  # +5 already coming
     assert not agent_runner.situation_facts(brief)["house_needed"]
+    # AR-Q3b: a unit whose production building is missing is named, so the model does not loop over tools.
+    assert "Worker" in facts["trainable_now"] and facts["needs_building"]["Archer"] == "ArcheryRange"
+
+
+def test_spend_ledger_counts_paid_calls_and_caps():
+    """AR-Q3b: every paid call adds its list-price cost; an unlisted model is priced at the dearest list price."""
+    import agent_runner
+    saved = dict(agent_runner._spend), agent_runner.BUDGET_USD
+    try:
+        agent_runner._spend.update(calls=0, input=0, cached=0, output=0, usd=0.0)
+        agent_runner.BUDGET_USD = 0.001
+        tokens = {"input": 10_000, "cached": 8_000, "output": 500}
+        assert abs(agent_runner.cost_usd(tokens, "gpt-6-luna") - (2_000 * 0.10 + 8_000 * 0.01 + 500 * 0.50) / 1e6) < 1e-12
+        assert agent_runner.cost_usd(tokens, "unknown-model") == agent_runner.cost_usd(tokens, "gpt-5.4-mini")
+        agent_runner.record_spend(tokens)
+        assert agent_runner.spend()["calls"] == 1 and agent_runner.spend()["cached"] == 8_000
+        assert agent_runner.budget_exhausted() == (agent_runner.spend()["usd"] >= 0.001)
+        agent_runner.record_spend({"input": 1_000_000, "output": 0})
+        assert agent_runner.budget_exhausted()
+        agent_runner.BUDGET_USD = None
+        assert not agent_runner.budget_exhausted()
+    finally:
+        agent_runner._spend.update(saved[0])
+        agent_runner.BUDGET_USD = saved[1]

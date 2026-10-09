@@ -56,6 +56,51 @@ MODEL_NAME = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")  # presentation model (ow
 REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "low")
 
 
+# USD per 1M tokens (input, cached input, output): OpenAI standard list prices checked 2026-10-09
+# (developers.openai.com/api/docs/pricing). Reasoning tokens are billed as output.
+LIST_PRICES = {"gpt-5.4-mini": (0.75, 0.075, 4.50), "gpt-6-luna": (0.10, 0.01, 0.50), "gpt-4o-mini": (0.15, 0.075, 0.60),
+               "gpt-5.4-nano": (0.20, 0.02, 1.25), "gpt-5-mini": (0.25, 0.025, 2.00)}
+# An unlisted model is charged at the dearest listed price: unknown cost is never counted as cheap.
+_FALLBACK_PRICE = max(LIST_PRICES.values(), key=lambda p: p[2])
+
+
+def cost_usd(tokens: dict, model: str = MODEL_NAME) -> float:
+    price_in, price_cached, price_out = LIST_PRICES.get(model, _FALLBACK_PRICE)
+    cached = tokens.get("cached") or 0
+    return ((tokens.get("input") or 0) - cached) * price_in / 1e6 + cached * price_cached / 1e6 \
+        + (tokens.get("output") or 0) * price_out / 1e6
+
+
+# Every paid call of this service run (questions, bot strategy, self-test, their retries) goes through record_spend.
+# AI_BUDGET_USD caps it; unset means no cap. ponytail: checked before a call, not reserved, so calls already in flight
+# can pass the cap by one call each; reserve per call if a hard cap is ever required.
+BUDGET_USD = float(os.getenv("AI_BUDGET_USD") or 0) or None
+_spend = {"calls": 0, "input": 0, "cached": 0, "output": 0, "usd": 0.0}
+_spend_lock = threading.Lock()
+
+
+def _tokens(usage) -> dict:
+    return {"input": usage.input_tokens, "cached": usage.cache_read_tokens, "output": usage.output_tokens}
+
+
+def record_spend(tokens: dict) -> None:
+    with _spend_lock:
+        _spend["calls"] += 1
+        for k in ("input", "cached", "output"):
+            _spend[k] += tokens.get(k) or 0
+        _spend["usd"] += cost_usd(tokens)
+
+
+def spend() -> dict:
+    with _spend_lock:
+        return dict(_spend, usd=round(_spend["usd"], 6), budget_usd=BUDGET_USD, model=MODEL_NAME)
+
+
+def budget_exhausted() -> bool:
+    with _spend_lock:
+        return BUDGET_USD is not None and _spend["usd"] >= BUDGET_USD
+
+
 def _model_settings(effort: str) -> dict:
     """A non-reasoning model (gpt-4o-mini, gpt-4.1) answers HTTP 400 to any reasoning effort, so send it only when
     the model supports one."""
@@ -416,6 +461,10 @@ def situation_facts(brief: Any) -> dict:
         lacks = [b for b in nxt.get("prerequisites") or [] if b in _BUILDINGS
                  and buildings.get(b, {}).get("count", 0) - buildings.get(b, {}).get("under_construction", 0) < 1]
         facts["next_age"] = {"key": nxt["key"], "missing_resources": missing, "missing_buildings": lacks}
+    finished = {b for b, e in buildings.items() if e.get("count", 0) - e.get("under_construction", 0) > 0}
+    age = int(_part(brief, "technology").get("current_age") or eco.get("current_age") or 1)
+    facts["trainable_now"] = [u["name"] for u in _UNITS if u["trainedAt"] in finished and u["minAge"] <= age]
+    facts["needs_building"] = {u["name"]: u["trainedAt"] for u in _UNITS if u["trainedAt"] not in finished}
     seen = _part(brief, "visible_enemies").get("by_type") or {}
     facts["counters"] = {t: [u["name"] for u in _beaters(_UNIT_BY_NAME[t])]
                          for t in seen if t in _UNIT_BY_NAME and _beaters(_UNIT_BY_NAME[t])}
@@ -440,6 +489,9 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
                  f"gathering: {facts['gatherers'] or 'none'}.")
     if facts["town_center_idle"]:
         lines.append("- The Town Center is not training anything.")
+    lines.append(f"- Trainable now: {', '.join(facts['trainable_now']) or 'nothing'}. Not trainable until the building "
+                 "is built (TRAIN_UNIT would be rejected; say so and offer to BUILD it): "
+                 + (", ".join(f"{u} needs {b}" for u, b in facts["needs_building"].items()) or "none") + ".")
     nxt = facts.get("next_age")
     if nxt:
         need = [f"{v} more {k}" for k, v in nxt["missing_resources"].items()]
@@ -654,7 +706,10 @@ class AgentService:
                             instructions=[SYSTEM_PROMPT, RULE_SUMMARY, _brief_instructions, _facts_instructions, _language_instructions,
                                           _counter_instructions, _resource_instructions],
                             deps_type=Deps, retries=2,
-                            toolsets=[self._toolset.filtered(lambda ctx, _: ctx.run_step <= TOOL_STEPS)], defer_model_check=True,
+                            # The brief already comes with every question; a second copy only costs a request.
+                            toolsets=[self._toolset.filtered(lambda ctx, t: ctx.run_step <= TOOL_STEPS
+                                                             and t.name != "get_situation_brief")],
+                            defer_model_check=True,
                             model_settings=_model_settings(REASONING_EFFORT))
         self._agent.output_validator(_check_reply)
         self._memory: dict[str, tuple[str, list]] = {}
@@ -694,6 +749,7 @@ class AgentService:
         reply: AiReply = result.output
         schema_errors = plan_schema_errors(reply.plan) if reply.plan else []
         usage = result.usage
+        record_spend(_tokens(usage))
         return {
             "query": query,
             "kind": reply.kind,
@@ -707,7 +763,7 @@ class AgentService:
             "step_count": usage.requests,
             "latency_ms": latency_ms,
             "model": self.model_name,
-            "tokens": {"input": usage.input_tokens, "cached": usage.cache_read_tokens, "output": usage.output_tokens},
+            "tokens": _tokens(usage),
             "schema_valid": None if reply.plan is None else not schema_errors,
             "schema_errors": schema_errors,
             "validation": deps.validation,
@@ -768,7 +824,7 @@ def selftest() -> dict:
     probe = Agent(f"openai:{MODEL_NAME}", instructions="Reply with the single word OK.", defer_model_check=True,
                   model_settings=_model_settings("low"))
     try:
-        asyncio.run(asyncio.wait_for(probe.run("ping"), timeout=30))
+        record_spend(_tokens(asyncio.run(asyncio.wait_for(probe.run("ping"), timeout=30)).usage))
     except Exception as e:
         return {"ok": False, "error_code": _error_code(e), "model": MODEL_NAME}
     return {"ok": True, "model": MODEL_NAME, "latency_ms": round((time.time() - start) * 1000.0, 1)}
@@ -797,7 +853,9 @@ def strategy_directive(situation: dict, postures: list[dict], model=None) -> dic
     prompt = json.dumps({"postures": postures, "situation": situation}, ensure_ascii=False)
     start = time.time()
     try:
-        out = asyncio.run(asyncio.wait_for(agent.run(prompt), timeout=STRATEGY_TIMEOUT_S)).output
+        result = asyncio.run(asyncio.wait_for(agent.run(prompt), timeout=STRATEGY_TIMEOUT_S))
+        record_spend(_tokens(result.usage))
+        out = result.output
     except Exception as e:
         return {"ok": False, "error_code": _error_code(e), "model": MODEL_NAME}
     return {"ok": True, "posture": out.posture, "reason": out.reason, "model": MODEL_NAME,
