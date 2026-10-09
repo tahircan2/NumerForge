@@ -71,7 +71,7 @@ public class Unit : MonoBehaviour
         foreach (var c in GetComponentsInChildren<Collider>(true)) c.enabled = !hidden;
         FogOfWarManager.InvalidateVisuals(gameObject);
         FogOfWarManager.VisionChanged();
-        if (hidden && CombatSystem.IsAuthority) { currentPath = null; attackTarget = null; attackTargetBuilding = null; attackMoveTarget = null; state = UnitState.Idle; }
+        if (hidden && CombatSystem.IsAuthority) { CancelPathRequest(); currentPath = null; attackTarget = null; attackTargetBuilding = null; attackMoveTarget = null; state = UnitState.Idle; }
     }
     public bool holdGround;
     private bool chaseTarget = true;
@@ -120,7 +120,7 @@ public class Unit : MonoBehaviour
         attackTarget = null;
         attackTargetBuilding = null;
         leashOrigin = null;
-        pendingMove = null;
+        CancelPathRequest();
     }
 
     public void AttackMove(Vector3 targetPos)
@@ -304,12 +304,8 @@ public class Unit : MonoBehaviour
         // RunStateMachine (not Update) for its Gathering/Carrying/Constructing states so it always
         // gets both without duplicating (or skipping) either.
         ApplyCollisionAvoidance();
-        if (pendingMove.HasValue)
-        {
-            PlanPath(pendingMove.Value, pendingChangeState, pendingResetStuck);
-            // Still over this frame's budget: no state logic may run (and replace the order) until it is planned.
-            if (pendingMove.HasValue) { UpdateGroundAndBridgeHeight(); return; }
-        }
+        // Path still queued: no state logic may run (and replace the order) until it is planned.
+        if (pendingMove.HasValue) { UpdateGroundAndBridgeHeight(); return; }
         RunStateMachine();
         UpdateGroundAndBridgeHeight();
     }
@@ -678,21 +674,12 @@ public class Unit : MonoBehaviour
         PlanPath(targetPos, changeState, resetStuck: true);
     }
 
-    // A 50-unit group order cost ~76 ms of A* in one frame; searches beyond this budget wait for a later frame.
-    // ponytail: served in Update order, not FIFO; queue the requests if a unit is ever seen starving.
-    private const int PathsPerFrame = 8;
-    private static int pathBudgetFrame = -1;
-    private static int pathsThisFrame;
+    // NAV-02: paths come from the one Pathfinding queue (FIFO, per-frame time budget). While a request is pending
+    // the unit's state logic waits, so an idle-only reaction (retaliation) can't replace the order before it is planned.
     private Vector3? pendingMove;
     private bool pendingChangeState, pendingResetStuck;
-
-    private static bool TryTakePathBudget()
-    {
-        if (pathBudgetFrame != Time.frameCount) { pathBudgetFrame = Time.frameCount; pathsThisFrame = 0; }
-        if (pathsThisFrame >= PathsPerFrame) return false;
-        pathsThisFrame++;
-        return true;
-    }
+    private Vector3 pendingFrom;
+    private System.Action<List<Vector3>> onPathResult;
 
     private void PlanPath(Vector3 targetPos, bool changeState, bool resetStuck)
     {
@@ -701,48 +688,71 @@ public class Unit : MonoBehaviour
         // If already within arrival distance of target, consider arrived
         if (Vector3.Distance(transform.position, targetPos) <= 0.35f)
         {
+            CancelPathRequest();
             currentPath = null;
             currentPathIndex = 0;
             if (changeState && state == UnitState.Moving) state = UnitState.Idle;
             return;
         }
 
-        if (Pathfinding.Instance != null && !TryTakePathBudget())
+        if (Pathfinding.Instance == null)
         {
-            // Moving now, so an idle-only reaction (retaliation) can't replace the order before it is planned.
-            pendingMove = targetPos;
-            pendingChangeState = changeState;
-            pendingResetStuck = resetStuck;
+            Debug.LogWarning($"[Unit] {unitType} ({teamId}): no Pathfinding — unit stays put.");
+            return;
+        }
+
+        if (string.IsNullOrEmpty(unitId)) unitId = System.Guid.NewGuid().ToString();
+        pendingMove = targetPos;
+        pendingChangeState = changeState;
+        pendingResetStuck = resetStuck;
+        pendingFrom = transform.position;
+        if (changeState) state = UnitState.Moving;
+        onPathResult ??= ApplyPath;
+        Pathfinding.Instance.RequestPath(unitId, pendingFrom, targetPos, onPathResult);
+    }
+
+    private void CancelPathRequest()
+    {
+        if (!pendingMove.HasValue) return;
+        pendingMove = null;
+        Pathfinding.Instance?.CancelRequest(unitId);
+    }
+
+    private void ApplyPath(List<Vector3> path)
+    {
+        if (!pendingMove.HasValue || IsDead || IsGarrisoned || !CombatSystem.IsAuthority) { pendingMove = null; return; }
+        Vector3 targetPos = pendingMove.Value;
+        bool changeState = pendingChangeState, resetStuck = pendingResetStuck;
+
+        // Pushed more than about a tile while waiting: the route's start no longer fits, so ask again.
+        if (FlatDistance(transform.position, pendingFrom) > 1f)
+        {
+            PlanPath(targetPos, changeState, resetStuck);
+            return;
+        }
+        pendingMove = null;
+
+        if (path != null && path.Count > 0)
+        {
+            currentPath = path;
+            // path[0] is the centre of the tile the unit already stands in; walking back to it first
+            // makes a unit near a tile edge step backwards. A far path[0] is a substituted start
+            // (unit stood on an unwalkable tile) and must be reached first.
+            Vector3 first = path[0];
+            currentPathIndex = (path.Count > 1 &&
+                new Vector2(first.x - transform.position.x, first.z - transform.position.z).sqrMagnitude < 0.75f * 0.75f) ? 1 : 0;
+            lastPathTargetPos = targetPos;
+            pathNavigationRevision = CurrentNavigationRevision();
+            stuckCheckPos = transform.position;
+            stuckCheckTime = Time.time + StuckCheckInterval;
+            if (resetStuck) { stuckRepathAttempts = 0; queueWaitChecks = 0; }
             if (changeState) state = UnitState.Moving;
             return;
         }
 
-        if (Pathfinding.Instance != null)
-        {
-            // Pathfinding.FindPath already decides whether the final waypoint should be the exact
-            // sub-tile targetPos or a substituted/fallback node — see its targetSubstituted logic.
-            List<Vector3> path = Pathfinding.Instance.FindPath(transform.position, targetPos);
-            if (path != null && path.Count > 0)
-            {
-                currentPath = path;
-                // path[0] is the centre of the tile the unit already stands in; walking back to it first
-                // makes a unit near a tile edge step backwards. A far path[0] is a substituted start
-                // (unit stood on an unwalkable tile) and must be reached first.
-                Vector3 first = path[0];
-                currentPathIndex = (path.Count > 1 &&
-                    new Vector2(first.x - transform.position.x, first.z - transform.position.z).sqrMagnitude < 0.75f * 0.75f) ? 1 : 0;
-                lastPathTargetPos = targetPos;
-                pathNavigationRevision = CurrentNavigationRevision();
-                stuckCheckPos = transform.position;
-                stuckCheckTime = Time.time + StuckCheckInterval;
-                if (resetStuck) { stuckRepathAttempts = 0; queueWaitChecks = 0; }
-                if (changeState) state = UnitState.Moving;
-                return;
-            }
-        }
-
-        // P0-2 Fix: A* failed — DO NOT use direct line. The target may be blocked by a building.
-        // Unit stays put. changeState is intentionally NOT applied.
+        // P0-2: no route — never a direct line (the target may be inside a building), and never the old route either.
+        currentPath = null;
+        if (changeState) StopWalking();
         Debug.LogWarning($"[Unit] {unitType} ({teamId}): A* path to {targetPos:F1} returned null — unit stays put.");
     }
 
@@ -1232,11 +1242,16 @@ public class Unit : MonoBehaviour
     protected virtual bool CanRetaliate => state == UnitState.Idle;
 
     // Die() unregisters a killed unit; a unit destroyed any other way (scene reload, client despawn) must not stay in the static set.
-    private void OnDestroy() => FogOfWarManager.UnregisterUnit(this);
+    private void OnDestroy()
+    {
+        FogOfWarManager.UnregisterUnit(this);
+        CancelPathRequest();
+    }
 
     protected virtual void Die()
     {
         state = UnitState.Idle;
+        CancelPathRequest();
         FogOfWarManager.UnregisterUnit(this);
         PlayerEconomy.Instance?.ReleasePopulation(populationCost, teamId);
 

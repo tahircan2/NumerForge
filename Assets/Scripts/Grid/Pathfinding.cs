@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+// After units: a path requested in a unit's Update is usually searched and applied in the same frame.
+[DefaultExecutionOrder(100)]
 public class Pathfinding : MonoBehaviour
 {
     private static Pathfinding instance;
@@ -79,7 +81,10 @@ public class Pathfinding : MonoBehaviour
     private readonly Queue<PathRequest> requestQueue = new Queue<PathRequest>();
     private readonly Dictionary<string, PathRequest> pendingByRequester = new Dictionary<string, PathRequest>();
     public int QueueDepth => requestQueue.Count;
-    public int maxPathsPerFrame = 8;
+    // One queue serves every unit path. A 50-unit group order cost ~76 ms of A* in one frame, so searches stop once
+    // this frame's time budget is spent (always at least one, so the queue keeps moving) or the count cap is hit.
+    public int maxPathsPerFrame = 32;
+    public float frameBudgetMs = 2f;
 
     public PathRequest RequestPath(string requesterId, Vector3 startPos, Vector3 targetPos, System.Action<List<Vector3>> callback)
     {
@@ -113,13 +118,17 @@ public class Pathfinding : MonoBehaviour
 
     private void Update()
     {
-        ProcessQueue(maxPathsPerFrame);
+        ProcessQueue(maxPathsPerFrame, frameBudgetMs);
     }
 
-    public int ProcessQueue(int maxCount)
+    public int ProcessQueue(int maxCount, float budgetMs = float.PositiveInfinity)
     {
         int processed = 0;
-        while (requestQueue.Count > 0 && processed < maxCount)
+        long budgetTicks = float.IsPositiveInfinity(budgetMs) ? long.MaxValue
+            : (long)(budgetMs * System.Diagnostics.Stopwatch.Frequency / 1000.0);
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (requestQueue.Count > 0 && processed < maxCount
+            && (processed == 0 || System.Diagnostics.Stopwatch.GetTimestamp() - start < budgetTicks))
         {
             var req = requestQueue.Dequeue();
             if (req.isCancelled)
