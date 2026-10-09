@@ -911,6 +911,22 @@ public class AiCommanderPanel : MonoBehaviour
     private static string TargetText(ActionData a) =>
         a.targetTile != ActionData.NoTile ? $"({a.targetTile.x}, {a.targetTile.y})" : a.targetZone ?? "";
 
+    /// <summary>Nearest idle worker, else any free one; never one already building, whose site a new order would cancel (AR-Q6a loop).</summary>
+    public static WorkerUnit PickBuilder(IEnumerable<WorkerUnit> workers, string team, Vector3 buildPos, ICollection<WorkerUnit> taken)
+    {
+        WorkerUnit best = null;
+        float shortestDist = float.MaxValue;
+        foreach (var w in workers)
+        {
+            // A second build order would cancel this plan's earlier site; the validator reserved one worker per BUILD.
+            if (w == null || w.teamId != team || w.IsDead || w.isConstructing || taken.Contains(w)) continue;
+            float d = Vector3.Distance(w.transform.position, buildPos);
+            if (w.state == UnitState.Idle && d < shortestDist) { best = w; shortestDist = d; }
+            else if (best == null) best = w;
+        }
+        return best;
+    }
+
     // GameActionValidator checks target_tile as a grid tile, so execution must use that same tile's world centre.
     private static Vector3 TileToWorld(Vector2Int tile)
     {
@@ -998,23 +1014,7 @@ public class AiCommanderPanel : MonoBehaviour
                     Enum.TryParse(action.buildingType, out BuildingType buildType);
                     Vector3 buildPos = TileToWorld(action.targetTile);
 
-                    WorkerUnit assignedWorker = null;
-                    float shortestDist = float.MaxValue;
-                    foreach (var w in FindObjectsByType<WorkerUnit>())
-                    {
-                        // A second build order would cancel this plan's earlier site; the validator reserved one worker per BUILD.
-                        if (w == null || w.teamId != team || w.IsDead || planBuilders.Contains(w)) continue;
-                        float d = Vector3.Distance(w.transform.position, buildPos);
-                        if (w.state == UnitState.Idle && !w.isConstructing && d < shortestDist)
-                        {
-                            assignedWorker = w;
-                            shortestDist = d;
-                        }
-                        else if (assignedWorker == null)
-                        {
-                            assignedWorker = w;
-                        }
-                    }
+                    WorkerUnit assignedWorker = PickBuilder(FindObjectsByType<WorkerUnit>(), team, buildPos, planBuilders);
 
                     ok = assignedWorker != null && net.ExecuteHostBuildValidation(team, assignedWorker.unitId, buildType, buildPos);
                     if (ok) planBuilders.Add(assignedWorker);

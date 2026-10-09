@@ -134,7 +134,7 @@ public class SoloBotController : MonoBehaviour
 
         AssignIdleWorkers(tc);
 
-        if (eco.maxPopulation - eco.currentPopulation <= 3 && Count(BuildingType.House) < difficulty.maxHouses) TryBuild(BuildingType.House, tc);
+        if (eco.maxPopulation - eco.currentPopulation <= 3 && Count(BuildingType.House) < difficulty.maxHouses && !AnySiteUnderConstruction(BuildingType.House)) TryBuild(BuildingType.House, tc);
         if (CountWorkers() < Mathf.Max(4, difficulty.workerTarget + posture.workerDelta)) TryTrain(UnitType.Worker, 1);
 
         if (!AnySiteUnderConstruction())
@@ -826,10 +826,10 @@ public class SoloBotController : MonoBehaviour
         return n;
     }
 
-    private bool AnySiteUnderConstruction()
+    private bool AnySiteUnderConstruction(BuildingType? type = null)
     {
         foreach (var b in FogOfWarManager.RegisteredBuildings)
-            if (b != null && b.teamId == Team && !b.IsDestroyed && b.IsUnderConstruction) return true;
+            if (b != null && b.teamId == Team && !b.IsDestroyed && b.IsUnderConstruction && (type == null || b.buildingType == type)) return true;
         return false;
     }
 
