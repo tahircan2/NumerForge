@@ -290,6 +290,109 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
         return ok;
     }
 
+    /// <summary>NAV-04: a 3 m gap walled into a strip opened through the map centre. A Box files into a column of at most two before the gap,
+    /// every slot stays walkable and apart, the layout opens again past it and arrives; an opposing friendly march
+    /// holds while the first is inside, for 12 s at most. Walls are restored afterwards.</summary>
+    [ContextMenu("Run Choke Check")]
+    public static bool RunChokeCheck()
+    {
+        var gm = GridManager.Instance;
+        if (gm == null) { Debug.LogError("[ChokeCheck] no GridManager in the open scene"); return false; }
+        // A 10 x 36 m strip through the map centre, opened and walled by hand; every node is restored afterwards.
+        // Cell indices, not Node.worldPosition: the edit-mode grid leaves node positions unset.
+        gm.NodeFromWorldPoint(Vector3.zero); // builds the grid if no check has yet
+        float cell = gm.nodeRadius * 2f;
+        Vector2Int c0 = CoordinateUtility.WorldToGrid(new Vector3(0f, 0f, -14f), gm.gridSizeX, gm.gridSizeY, cell);
+        Vector3 p0 = CoordinateUtility.GridToWorld(c0, gm.gridSizeX, gm.gridSizeY, cell);
+        p0.y = 0f;
+        var saved = new Dictionary<Node, bool>();
+        int perMetre = Mathf.Max(1, Mathf.RoundToInt(1f / cell));
+        for (int dx = -5 * perMetre; dx <= 5 * perMetre; dx++)
+            for (int dz = -4 * perMetre; dz <= 32 * perMetre; dz++)
+            {
+                var n = gm.GetNode(c0.x + dx, c0.y + dz);
+                if (n == null) continue;
+                saved[n] = n.isWalkable;
+                n.isWalkable = !(dz * cell >= 13f && dz * cell <= 17f && Mathf.Abs(dx * cell) > 1.5f);
+            }
+        var made = new List<GameObject>();
+        List<Unit> Group(int count, Vector3 at, Vector3 back)
+        {
+            var list = new List<Unit>();
+            for (int i = 0; i < count; i++)
+            {
+                var go = new GameObject("ChokeCheck") { hideFlags = HideFlags.HideAndDontSave };
+                go.SetActive(false);
+                made.Add(go);
+                var u = go.AddComponent<Unit>();
+                u.unitType = UnitType.Spearman;
+                u.unitId = "choke" + made.Count;
+                u.teamId = "ChokeTeam";
+                u.currentHealth = 1;
+                u.moveSpeed = 2f;
+                u.state = UnitState.Moving;
+                go.transform.position = at + new Vector3(i % 3 - 1f, 0f, 0f) * 1.6f + back * (i / 3 * 1.6f);
+                list.Add(u);
+            }
+            return list;
+        }
+        FormationMarch Start(List<Unit> group, Vector3 from, Vector3 to)
+        {
+            var dir = (to - from).normalized;
+            var plan = SelectionManager.PlanFormation(group, FormationType.Box, to, dir);
+            return FormationMarch.ForRoute(plan, new List<Vector3> { from, to }, dir, 2f);
+        }
+        void Place(FormationMarch march, List<Unit> group) { foreach (var u in group) if (march.Contains(u)) u.transform.position = march.SlotOf(u); }
+        bool ok;
+        try
+        {
+            var a = Group(8, p0, Vector3.back);
+            var march = Start(a, p0, p0 + new Vector3(0f, 0f, 30f));
+            bool walkable = true, spread = true, columned = false, reopened = false;
+            march.Advance(0f);
+            for (int step = 0; step < 400 && !march.Arrived; step++)
+            {
+                float minGap = float.MaxValue;
+                foreach (var u in a)
+                {
+                    if (!march.Contains(u)) continue;
+                    Vector3 slot = march.SlotOf(u);
+                    var n = gm.NodeFromWorldPoint(slot);
+                    walkable &= n != null && n.isWalkable;
+                    foreach (var o in a) if (o != u && march.Contains(o)) minGap = Mathf.Min(minGap, Vector3.Distance(slot, march.SlotOf(o)));
+                }
+                spread &= minGap > 1.5f;
+                columned |= march.ColumnFiles is 1 or 2;
+                reopened |= columned && march.ColumnFiles == 0;
+                Place(march, a);
+                march.Advance(0.1f);
+            }
+            bool through = walkable && spread && columned && reopened && march.Arrived && march.Count == a.Count;
+            if (!through) Debug.LogError($"[ChokeCheck] walkable {walkable}, spread {spread}, column {columned}, reopened {reopened}, arrived {march.Arrived}, members {march.Count}/{a.Count}");
+
+            // Opposing friendly traffic: the march inside goes first; the other waits, but not for ever.
+            var first = Group(6, p0, Vector3.back);
+            var inside = Start(first, p0, p0 + new Vector3(0f, 0f, 30f));
+            for (int step = 0; step < 400 && inside.Progress < 14.5f; step++) { inside.Advance(0.1f); Place(inside, first); }
+            var second = Group(6, p0 + new Vector3(0f, 0f, 26f), Vector3.forward);
+            var waiting = Start(second, p0 + new Vector3(0f, 0f, 26f), p0 + new Vector3(0f, 0f, -3f));
+            waiting.Advance(0.1f);
+            inside.Advance(0.1f);
+            bool yielded = waiting.Yielding && waiting.Pace == 0f && !inside.Yielding && inside.Pace > 0f;
+            for (int k = 0; k < 125; k++) waiting.Advance(0.1f);
+            bool bounded = !waiting.Yielding && waiting.Pace > 0f;
+            if (!yielded || !bounded) Debug.LogError($"[ChokeCheck] traffic: yielded {yielded}, bounded wait {bounded}");
+            ok = through && yielded && bounded;
+        }
+        finally
+        {
+            foreach (var e in saved) e.Key.isWalkable = e.Value;
+            foreach (var go in made) Object.DestroyImmediate(go);
+        }
+        Debug.Log($"[ChokeCheck] {(ok ? "PASS" : "FAIL")}");
+        return ok;
+    }
+
     /// <summary>P-07: formations stay whole at the map edge and Battle/Flank rank units by role. Needs the scene's
     /// GridManager; builds inactive bare units, so nothing ticks.</summary>
     [ContextMenu("Run Formation Check")]
