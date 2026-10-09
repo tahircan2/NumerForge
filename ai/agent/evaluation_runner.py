@@ -27,7 +27,7 @@ AGENT_DIR = Path(__file__).parent
 RTS_ROOT = AGENT_DIR.parent.parent
 sys.path.insert(0, str(AGENT_DIR))
 
-from agent_runner import MODEL_NAME, RULE_SUMMARY, SYSTEM_PROMPT, run_agent_traced
+from agent_runner import LIST_PRICES, MODEL_NAME, RULE_SUMMARY, SYSTEM_PROMPT, run_agent_traced
 
 PROMPTS_FILE = RTS_ROOT / "evaluation" / "prompts.jsonl"
 RESULTS_CSV = RTS_ROOT / "evaluation" / "results.csv"
@@ -36,10 +36,7 @@ SUMMARY_MD = RTS_ROOT / "evaluation" / "evaluation_summary.md"
 
 BRIDGE_URL = os.getenv("UNITY_BRIDGE_URL", "http://127.0.0.1:8765").rstrip("/")
 SESSION = "player1"
-# USD per 1M tokens (input, cached input, output): OpenAI standard list prices checked 2026-10-09
-# (developers.openai.com/api/docs/pricing). Reasoning tokens are billed as output. EVAL_PRICE_* overrides for other models.
-LIST_PRICES = {"gpt-5.4-mini": (0.75, 0.075, 4.50), "gpt-6-luna": (0.10, 0.01, 0.50), "gpt-4o-mini": (0.15, 0.075, 0.60),
-               "gpt-5.4-nano": (0.20, 0.02, 1.25), "gpt-5-mini": (0.25, 0.025, 2.00)}
+# USD per 1M tokens from agent_runner.LIST_PRICES; EVAL_PRICE_* overrides for other models.
 _IN, _CACHED, _OUT = LIST_PRICES.get(MODEL_NAME, (0.75, 0.075, 4.50))
 PRICE_IN_PER_M = float(os.getenv("EVAL_PRICE_IN_PER_M", _IN))
 PRICE_CACHED_PER_M = float(os.getenv("EVAL_PRICE_CACHED_PER_M", _CACHED))

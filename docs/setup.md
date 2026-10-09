@@ -17,7 +17,8 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 copy .env.example .env
-# Edit .env: set OPENAI_API_KEY. OPENAI_MODEL is the single model setting for agent, gateway and benchmark.
+# Edit .env: set OPENAI_API_KEY. OPENAI_MODEL is the single model setting for agent, gateway and benchmark
+# (gpt-6-luna for development/tests, gpt-5.4-mini for the presentation).
 ```
 
 Every command below runs inside this venv.

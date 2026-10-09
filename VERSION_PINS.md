@@ -30,8 +30,8 @@
 | Item | Value |
 |------|-------|
 | Provider | OpenAI |
-| Model | `gpt-5.4-mini` (owner D-AI-3, 2026-10-02; frozen for agent, gateway and benchmark) |
-| Model config | `OPENAI_MODEL` in `ai/mcp-server/.env` → `agent_runner.MODEL_NAME` (single source) |
+| Model | `gpt-5.4-mini` presentation/play (code default, owner D-AI-3); `gpt-6-luna` development/tests (owner 2026-10-09, AR-Q3) |
+| Model config | `OPENAI_MODEL` in `ai/mcp-server/.env` → `agent_runner.MODEL_NAME` (single source per run) |
 | API Key env var | `OPENAI_API_KEY` |
 
 ## MCP Protocol
