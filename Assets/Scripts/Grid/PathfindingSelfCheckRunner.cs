@@ -163,6 +163,33 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
         return failed == 0;
     }
 
+    /// <summary>NAV-02: the one runtime path queue serves FIFO, never applies a superseded or cancelled request, and
+    /// a spent time budget still serves one search per frame. Needs the scene's Pathfinding.</summary>
+    [ContextMenu("Run Path Queue Check")]
+    public static bool RunQueueCheck()
+    {
+        var pf = Pathfinding.Instance;
+        if (pf == null) { Debug.LogError("[QueueCheck] no Pathfinding in the open scene"); return false; }
+        pf.ProcessQueue(int.MaxValue);
+        var served = new List<string>();
+        void Req(string who) => pf.RequestPath(who, Vector3.zero, new Vector3(3f, 0f, 3f), _ => served.Add(who));
+
+        Req("A"); Req("B"); Req("C"); Req("A");
+        pf.CancelRequest("C");
+        int n = pf.ProcessQueue(int.MaxValue);
+        bool ok = n == 2 && served.Count == 2 && served[0] == "B" && served[1] == "A";
+
+        served.Clear();
+        for (int i = 0; i < 5; i++) Req("Q" + i);
+        ok &= pf.ProcessQueue(3, 0f) == 1 && served.Count == 1 && served[0] == "Q0";
+        ok &= pf.ProcessQueue(3) == 3 && served[3] == "Q3";
+        pf.ProcessQueue(int.MaxValue);
+        ok &= served.Count == 5 && pf.QueueDepth == 0;
+
+        Debug.Log(ok ? "[QueueCheck] PASS" : $"[QueueCheck] FAIL served={string.Join(",", served)}");
+        return ok;
+    }
+
     /// <summary>P-07: formations stay whole at the map edge and Battle/Flank rank units by role. Needs the scene's
     /// GridManager; builds inactive bare units, so nothing ticks.</summary>
     [ContextMenu("Run Formation Check")]
