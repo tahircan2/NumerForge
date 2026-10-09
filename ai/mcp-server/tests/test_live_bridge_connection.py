@@ -157,6 +157,7 @@ def test_mock_unity_server_integration():
         assert brief["base_tile"] == {"x": 20, "y": 20}
         assert brief["resource_sites"] == {"Wood": [{"x": 25, "y": 20}, {"x": 40, "y": 40}]}
         assert brief["match_over"] is None
+        assert brief["explore_zones"]["home"] == ["SouthForest", "SouthMine"]
         assert brief["alerts"][-1]["event_type"] == "UNDER_ATTACK" and brief["weather"]["current_weather"] == "Rain"
 
         assert get_player_resources("Player2") == {"error": BRIDGE_SESSION_MISMATCH}

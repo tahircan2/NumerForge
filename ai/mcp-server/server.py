@@ -173,6 +173,7 @@ class SituationBrief(BaseModel):
     resources_known: dict[str, Any] = {}
     resource_sites: dict[str, Any] = {}
     base_tile: Optional[Tile] = None
+    explore_zones: dict[str, Any] = {}
     match_over: Optional[dict[str, Any]] = None
     obelisk_proof: dict[str, Any] = {}
     alerts: Union[list[dict[str, Any]], dict[str, Any]]
@@ -268,7 +269,7 @@ def tool_get_situation_brief(ctx: Context) -> SituationBrief:
     """One-call overview of your own side (fog-filtered): resources, population, age, army counts, own buildings and
     queues, army activity counts per unit type (idle workers etc.), visible-enemy counts by type and zone, known enemy buildings with tiles (visible or last seen; a MOVE_GROUP
     to that tile attacks the building), explored resource stock by type, nearest known resource tiles per type
-    (resource_sites: workers sent there gather), own Town Center tile (base_tile), match_over once decided, Obelisk Proof state (target, your ring total,
+    (resource_sites: workers sent there gather), own Town Center tile (base_tile), zones to send a Scout to (explore_zones), match_over once decided, Obelisk Proof state (target, your ring total,
     time left, score), weather, technology, last alerts, match time. A part that could not be read carries {"error"}.
     Use the single tools for unit ids, tiles and cost estimates."""
     return SituationBrief(**_checked(get_situation_brief(session_id=_session(ctx))))

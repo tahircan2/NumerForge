@@ -823,7 +823,7 @@ Output schema:
 One-call overview of your own side (fog-filtered): resources, population, age, army counts, own buildings and
 queues, army activity counts per unit type (idle workers etc.), visible-enemy counts by type and zone, known enemy buildings with tiles (visible or last seen; a MOVE_GROUP
 to that tile attacks the building), explored resource stock by type, nearest known resource tiles per type
-(resource_sites: workers sent there gather), own Town Center tile (base_tile), match_over once decided, Obelisk Proof state (target, your ring total,
+(resource_sites: workers sent there gather), own Town Center tile (base_tile), zones to send a Scout to (explore_zones), match_over once decided, Obelisk Proof state (target, your ring total,
 time left, score), weather, technology, last alerts, match time. A part that could not be read carries {"error"}.
 Use the single tools for unit ids, tiles and cost estimates.
 
@@ -922,6 +922,12 @@ Output schema:
         }
       ],
       "default": null
+    },
+    "explore_zones": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Explore Zones",
+      "type": "object"
     },
     "match_over": {
       "anyOf": [
