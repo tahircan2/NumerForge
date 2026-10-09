@@ -68,8 +68,8 @@ public class SoloBotController : MonoBehaviour
     private class Situation
     {
         public float minutes;
-        public int age, food, wood, gold, population, maxPopulation, workers, army, waveSize, attacksSoFar;
-        public string[] seenEnemies;
+        public int age, food, wood, gold, population, maxPopulation, workers, idleWorkers, army, armyHpPercent, waveSize, attacksSoFar;
+        public string[] seenEnemies, ownArmy;
         public string weather, currentPosture;
     }
 
@@ -340,6 +340,7 @@ public class SoloBotController : MonoBehaviour
     {
         llmPending = true;
         int match = matchId;
+        var asked = posture;
         var postures = new List<PostureOption>();
         foreach (var name in difficulty.postures) postures.Add(new PostureOption { name = name, label = GameData.GetBotPosture(name).label });
         string body = JsonUtility.ToJson(new StrategyRequest { situation = BuildSituation(eco), postures = postures.ToArray() });
@@ -366,14 +367,21 @@ public class SoloBotController : MonoBehaviour
         if (difficulty == null || match != matchId) yield break;
 
         var chosen = error == null && System.Array.IndexOf(difficulty.postures, reply.posture) >= 0 ? GameData.GetBotPosture(reply.posture) : null;
-        if (chosen == null)
+        // E09: the reply answers the state at request time; a raid or rule switch since then outranks it.
+        int threats = ThreatsNow();
+        bool stale = chosen != null && (threats > 0 || posture != asked);
+        if (chosen == null || stale)
         {
-            LlmFallbacks++;
-            Debug.Log($"[SoloBot] LLM strategist failed ({error ?? $"posture '{reply?.posture}' not allowed"}) → rule-based");
-            if (!llmFailing) HudOverlay.Toast("Bot: LLM stratejist ulaşılamadı — kural tabanlı");
-            llmFailing = true;
+            if (stale) Debug.Log($"[SoloBot] LLM posture {chosen.name} dropped: state changed while waiting (threat {threats}, posture {asked?.name ?? "-"} → {posture?.name ?? "-"})");
+            else
+            {
+                LlmFallbacks++;
+                Debug.Log($"[SoloBot] LLM strategist failed ({error ?? $"posture '{reply?.posture}' not allowed"}) → rule-based");
+                if (!llmFailing) HudOverlay.Toast("Bot: LLM stratejist ulaşılamadı — kural tabanlı");
+                llmFailing = true;
+            }
             var now = PlayerEconomy.Instance?.GetEconomy(Team);
-            if (now != null) ChoosePosture(now, 0);
+            if (now != null) ChoosePosture(now, threats);
             yield break;
         }
         LlmDirectives++;
@@ -382,19 +390,41 @@ public class SoloBotController : MonoBehaviour
         if (chosen != posture) SetPosture(chosen);
     }
 
+    private int ThreatsNow()
+    {
+        TownCenter tc = OwnBuilding<TownCenter>();
+        if (tc == null) return 0;
+        Scout(tc.transform.position, BaseRadius(), out int threats);
+        return threats;
+    }
+
+    // Own state is fully known; enemies only as remembered sightings with their age (not seen ≠ absent).
     private Situation BuildSituation(TeamEconomyData eco)
     {
-        var seen = new Dictionary<UnitType, int>();
-        foreach (var e in seenEnemies.Values) seen[e.type] = seen.TryGetValue(e.type, out int c) ? c + 1 : 1;
+        var seen = new Dictionary<UnitType, (int count, float lastSeen)>();
+        foreach (var e in seenEnemies.Values)
+            seen[e.type] = seen.TryGetValue(e.type, out var c) ? (c.count + 1, Mathf.Max(c.lastSeen, e.seenAt)) : (1, e.seenAt);
         var seenList = new List<string>();
-        foreach (var kv in seen) seenList.Add($"{kv.Key} x{kv.Value}");
+        foreach (var kv in seen) seenList.Add($"{kv.Key} x{kv.Value.count} (seen {Mathf.RoundToInt(Time.time - kv.Value.lastSeen)}s ago)");
+        var own = new Dictionary<UnitType, int>();
+        int hp = 0, maxHp = 0, idle = 0;
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+        {
+            if (u == null || u.IsDead || u.teamId != Team) continue;
+            if (u.unitType == UnitType.Worker) { if (u.state == UnitState.Idle && !u.IsGarrisoned) idle++; continue; }
+            own[u.unitType] = own.TryGetValue(u.unitType, out int c) ? c + 1 : 1;
+            hp += u.currentHealth; maxHp += u.maxHealth;
+        }
+        var ownList = new List<string>();
+        foreach (var kv in own) ownList.Add($"{kv.Key} x{kv.Value}");
         return new Situation
         {
             minutes = Mathf.Round((Time.time - matchStart) / 6f) / 10f,
             age = eco.currentAge, food = eco.food, wood = eco.wood, gold = eco.gold,
             population = eco.currentPopulation, maxPopulation = eco.maxPopulation,
-            workers = CountWorkers(), army = Army().Count, waveSize = difficulty.waveSize,
-            seenEnemies = seenList.ToArray(),
+            workers = CountWorkers(), idleWorkers = idle, army = Army().Count, waveSize = difficulty.waveSize,
+            armyHpPercent = maxHp > 0 ? 100 * hp / maxHp : 100,
+            seenEnemies = seenList.ToArray(), ownArmy = ownList.ToArray(),
             weather = WeatherManager.Instance != null ? WeatherManager.Instance.currentWeather.ToString() : "",
             currentPosture = posture?.name ?? "", attacksSoFar = AttackCount
         };
@@ -538,7 +568,8 @@ public class SoloBotController : MonoBehaviour
         for (int pass = 0; pass < 2 && goal == null; pass++)
             foreach (var node in grid.Grid)
             {
-                if (!node.isWalkable || (pass == 0 && !bounds.Contains(new Vector2Int(node.gridX, node.gridY)))
+                // E11: static terrain only; isWalkable also marks buildings, which would leak hidden enemy footprints.
+                if (node.terrainType == TerrainType.Water || (pass == 0 && !bounds.Contains(new Vector2Int(node.gridX, node.gridY)))
                     || fog.GetTileState(Team, node.gridX, node.gridY) != FogState.Unexplored) continue;
                 float distance = (node.worldPosition - unit.transform.position).sqrMagnitude;
                 if (distance < best) { best = distance; goal = node; }
