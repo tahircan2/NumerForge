@@ -1017,7 +1017,7 @@ public class SelectionManager : MonoBehaviour
         return adjusted; // extremely crowded — fall back to the shared spot rather than block the command
     }
 
-    private const float FormationSpacing = 1.6f;
+    public const float FormationSpacing = 1.6f;
 
     /// <summary>
     /// World slot of every live unit for a group move to anchor facing moveDir (Section 22). Battle and Flank rank

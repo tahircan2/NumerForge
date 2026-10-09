@@ -218,6 +218,8 @@ public class GridManager : MonoBehaviour
 
     private void CreateGrid()
     {
+        // Edit-mode self-checks build the grid lazily without Awake; a zero diameter mapped every point to one node.
+        if (nodeDiameter <= 0f) nodeDiameter = nodeRadius * 2f;
         grid = new Node[gridSizeX, gridSizeY];
 
         // 1. Initialize all nodes with their world positions using CoordinateUtility (Section 28)
