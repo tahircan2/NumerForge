@@ -226,7 +226,10 @@ def _brief_bridge(endpoint, timeout=0.5):
         return {"wood": 1, "food": 2, "gold": 3, "number_essence": 0}
     if endpoint.startswith("snapshot"):
         return {"buildings": [
-                    {"building_type": "TownCenter", "team_id": "Player2", "grid_x": 80, "grid_y": 90, "hp": 900, "max_hp": 1000},
+                    {"building_type": "TownCenter", "team_id": "Player2", "grid_x": 80, "grid_y": 90, "hp": 900, "max_hp": 1000,
+                     "visible": True, "seen_at": 300.0},
+                    {"building_type": "Barracks", "team_id": "Player2", "grid_x": 70, "grid_y": 85, "hp": 400, "max_hp": 600,
+                     "visible": False, "seen_at": 175.0},
                     {"building_type": "House", "team_id": "Player1", "grid_x": 5, "grid_y": 5},
                     {"building_type": "TownCenter", "team_id": "Player1", "grid_x": 6, "grid_y": 6, "queue_count": 2,
                      "queue_units": ["Worker", "Scout"]}],
@@ -234,13 +237,19 @@ def _brief_bridge(endpoint, timeout=0.5):
                     {"resource_type": "Gold", "explored": True, "visible": True, "amount_remaining": 300},
                     {"resource_type": "Gold", "explored": True, "amount_remaining": 200},
                     {"resource_type": "Gold", "explored": False, "amount_remaining": 800}],
+                "simulation_time": 300.4, "snapshot_version": 12,
                 "proof_active": True, "proof_target": 9, "proof_ring_total": 4, "proof_remaining": 30, "proofs_p1": 1}
     return None
 
 
 def test_get_situation_brief_carries_known_enemy_buildings_resources_and_proof():
     result = with_bridge_fn(_brief_bridge, lambda: get_situation_brief(session_id=TEST_SESSION))
-    assert result["enemy_buildings"] == [{"building_type": "TownCenter", "tile": {"x": 80, "y": 90}, "health": 900, "max_health": 1000}]
+    # AR-Q4/E02: a building out of sight is labelled last seen with its age, never as current.
+    assert result["enemy_buildings"] == [
+        {"building_type": "TownCenter", "tile": {"x": 80, "y": 90}, "health": 900, "max_health": 1000, "visibility": "visible"},
+        {"building_type": "Barracks", "tile": {"x": 70, "y": 85}, "health": 400, "max_health": 600,
+         "visibility": "last_seen", "seen_s_ago": 125}]
+    assert result["snapshot_version"] == 12
     # Unexplored node stays fogged; the unseen node's stock counts only as last seen.
     assert result["in_production"] == {"Worker": 1, "Scout": 1}
     assert result["buildings"]["TownCenter"]["training"] == {"Worker": 1, "Scout": 1}

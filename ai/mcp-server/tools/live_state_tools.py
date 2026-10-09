@@ -497,10 +497,22 @@ def explore_zones(player: str) -> dict:
 MAX_SITES_PER_RESOURCE = 3
 
 
+def _enemy_building(b: dict, now) -> dict:
+    """A building not marked visible is a last-seen record: its HP and existence are as of `seen_s_ago`."""
+    entry = {"building_type": b.get("building_type", "?"), "tile": {"x": b.get("grid_x", -1), "y": b.get("grid_y", -1)},
+             "health": b.get("hp", 0), "max_health": b.get("max_hp", 0),
+             "visibility": "visible" if b.get("visible") is True else "last_seen"}
+    if entry["visibility"] == "last_seen":
+        seen_at = b.get("seen_at")
+        entry["seen_s_ago"] = (round(max(0.0, float(now) - float(seen_at))) if isinstance(now, (int, float))
+                               and isinstance(seen_at, (int, float)) and seen_at > 0 else None)
+    return entry
+
+
 def get_situation_brief(session_id: str) -> dict:
     """
     One fog-filtered overview: own economy, army counts, own buildings and queues (unit types in production),
-    visible-enemy counts by type and zone, known enemy buildings (visible or last seen), explored resource stock, Obelisk Proof state, weather,
+    visible-enemy counts by type and zone, known enemy buildings (visible, or last seen with its age), explored resource stock, Obelisk Proof state, weather,
     technology, recent alerts, match time. Built from the same bridge views as the single tools, so it
     carries nothing they would not; without the bridge it is an error, never zeros.
     """
@@ -551,12 +563,8 @@ def get_situation_brief(session_id: str) -> dict:
         health = _fetch_from_bridge("health")
         snap = snapshot or {}
         # Bridge already limits enemy buildings to visible or last seen; tile is a valid MOVE_GROUP target (= attack it).
-        enemy_buildings = [{
-            "building_type": b.get("building_type", "?"),
-            "tile": {"x": b.get("grid_x", -1), "y": b.get("grid_y", -1)},
-            "health": b.get("hp", 0),
-            "max_health": b.get("max_hp", 0),
-        } for b in snap.get("buildings") or [] if b.get("team_id") not in (player, "", None) and not b.get("is_destroyed")]
+        enemy_buildings = [_enemy_building(b, snap.get("simulation_time")) for b in snap.get("buildings") or []
+                           if b.get("team_id") not in (player, "", None) and not b.get("is_destroyed")]
         # Bridge sends stock as last seen; only `visible` nodes are current. Unknown stock is never reported as zero.
         known_nodes = [n for n in snap.get("resource_nodes") or [] if n.get("explored") and not n.get("is_depleted")]
         resources_known = {}
@@ -592,6 +600,7 @@ def get_situation_brief(session_id: str) -> dict:
         result = {
             "match_over": {"winner_is_me": winner == player, "by_surrender": bool(snap.get("match_surrender")),
                            "by_proof": bool(snap.get("match_proof"))} if winner else None,
+            "snapshot_version": snap.get("snapshot_version"),
             "match_time_s": round(float(health["match_time"]), 1) if isinstance(health, dict) and "match_time" in health else None,
             "economy": {k: v for k, v in economy.items() if k != "source"},
             "army": army,

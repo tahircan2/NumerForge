@@ -187,6 +187,9 @@ the host executes it.
   move in or out, or which ADD / MULTIPLY to cast.
 - `resources_known`: explored, not yet depleted resource nodes by type. `remaining_last_seen` is stock as last seen
   (it may have been gathered since); only `remaining_visible` is current.
+- `enemy_buildings`: `visibility` "visible" is current; "last_seen" is how it looked `seen_s_ago` seconds ago (null =
+  age unknown): it may be damaged, repaired or destroyed since. Say "last seen N s ago" for it and never state its
+  health or existence as current. `visible_enemies` are current; an enemy army not in them is unknown, not absent.
 
 ## Exploring (fog of war)
 Resources and the enemy base are hidden until a unit sees them; nothing reveals them for free. When `resource_sites`
@@ -613,9 +616,13 @@ def invented_tiles(plan: dict, known: set) -> list[str]:
 
 
 def _known_tiles(ctx: RunContext[Deps]) -> set:
+    """Tiles from this question's brief and tool calls; an earlier turn's tool data may be stale (a moved army)."""
     known = _tiles_in(ctx.deps.brief, set())
     for m in ctx.messages:
-        for p in getattr(m, "parts", []):
+        parts = getattr(m, "parts", [])
+        if any(isinstance(p, UserPromptPart) for p in parts):
+            known = _tiles_in(ctx.deps.brief, set())
+        for p in parts:
             if isinstance(p, ToolReturnPart):
                 _tiles_in(p.content if not isinstance(p.content, str) else _json_or_none(p.content), known)
     return known
@@ -802,6 +809,7 @@ class AgentService:
             "validation": deps.validation,
             "first_plan_valid": deps.first_plan_valid,
             "counter_fallback": deps.counter_fallback,
+            "snapshot_version": deps.brief.get("snapshot_version") if isinstance(deps.brief, dict) else None,
             # A7 number-consistency source: everything the model was shown as data this turn.
             "tool_outputs": "\n".join([json.dumps(deps.brief, ensure_ascii=False, default=str), *returns]),
         }

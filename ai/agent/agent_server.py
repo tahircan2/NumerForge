@@ -55,15 +55,18 @@ def gate_action_plan(response_data: dict) -> dict:
         response_data["schema_errors"] = errors
     return response_data
 
-def stamp_action_plan(response_data: dict, player: str) -> dict:
-    """The gateway, not the model, sets plan metadata: live snapshot version and a fresh plan_id."""
+def stamp_action_plan(response_data: dict, player: str, planned_on: int | None = None) -> dict:
+    """The gateway, not the model, sets plan metadata: the snapshot version the plan was made from (the brief's;
+    a later snapshot only without one) and a fresh plan_id. The host revalidates against current state anyway."""
     plan = response_data.get("action_plan")
     if isinstance(plan, dict):
-        try:
-            snap = _fetch_from_bridge(f"snapshot?player_id={player}")
-        except Exception:
-            snap = None
-        version = snap.get("snapshot_version") if isinstance(snap, dict) else None
+        version = planned_on
+        if not isinstance(version, int):
+            try:
+                snap = _fetch_from_bridge(f"snapshot?player_id={player}")
+            except Exception:
+                snap = None
+            version = snap.get("snapshot_version") if isinstance(snap, dict) else None
         plan["snapshot_version"] = version if isinstance(version, int) and version >= 0 else 0
         plan["plan_id"] = uuid.uuid4().hex
     return response_data
@@ -280,7 +283,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                     "status": "success",
                     "engine": "pydantic_ai"
                 }
-                response_data = gate_action_plan(stamp_action_plan(response_data, session_id))
+                response_data = gate_action_plan(stamp_action_plan(response_data, session_id, traced.get("snapshot_version")))
                 # A string, not an object: JsonUtility turns a null object into a default one (all_valid false).
                 verdict = response_data["validation"] if response_data["action_plan"] else None
                 response_data["validation_status"] = ("unchecked" if verdict is None else
