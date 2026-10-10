@@ -46,6 +46,21 @@ public static class ObjectiveBotChecks
             Check(SoloBotController.ProofGroup(all, "Player1", target, Vector3.zero, 10) == null, "Unreachable-in-time group is rejected.");
             a.transform.position = Vector3.zero; a.moveSpeed = 0;
             Check(SoloBotController.ProofGroup(all, "Player1", target, Vector3.zero, 100) != null, "A stationary unit already in the zone counts.");
+            // AR-Q7: cast target is the best one an Adept reaches, in the current age, without reading hidden Values.
+            GameObject Body(Vector3 at) { var go = new GameObject("cast"); go.transform.SetParent(root.transform); go.transform.position = at; return go; }
+            Unit Placed(string id, int value, string team, Vector3 at) { var u = Body(at).AddComponent<Unit>(); u.unitId = id; u.teamId = team; u.unitType = UnitType.Spearman; u.currentHealth = u.maxHealth = 100; u.unitValue = value; return u; }
+            var adept = Placed("adept", 1, "Player1", Vector3.zero); adept.unitType = UnitType.NumericAdept;
+            var sub = GameData.GetOperation("SUBTRACT");
+            var far = Placed("far", 9, "Player2", Vector3.right * (sub.range + 5)); far.isValueRevealed = true;
+            var near = Placed("near", 3, "Player2", Vector3.right * (sub.range - 1)); near.isValueRevealed = true;
+            var adepts = new System.Collections.Generic.List<Unit> { adept };
+            Check(SoloBotController.CastTarget(sub, new[] { far, near }, e => e.isValueRevealed, adepts, "Player1", sub.age) == near, "Reachable target wins over a stronger far one.");
+            Check(SoloBotController.CastTarget(sub, new[] { far }, e => e.isValueRevealed, adepts, "Player1", sub.age) == null, "No reachable target, no cast attempt.");
+            var div = GameData.GetOperation("DIVIDE");
+            Check(div.age < 2 || SoloBotController.CastTarget(div, new[] { near }, e => true, adepts, "Player1", div.age - 1) == null, "An operation above the current age is not tried.");
+            var meas = GameData.GetOperation("MEASURE");
+            var hidA = Placed("hidA", 1, "Player2", Vector3.right); var hidB = Placed("hidB", 9, "Player2", Vector3.left);
+            Check(SoloBotController.CastTarget(meas, new[] { hidA, hidB }, e => !e.isValueRevealed, adepts, "Player1", meas.age) == hidA, "Hidden Values are not compared.");
             foreach (var unit in all) FogOfWarManager.RegisterUnit(unit);
             var obelisk = root.AddComponent<ArithmeticObelisk>(); FogOfWarManager.RegisterObelisk(obelisk);
             var proof = root.AddComponent<ObeliskProofManager>();

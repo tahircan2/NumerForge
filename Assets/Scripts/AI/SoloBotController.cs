@@ -775,23 +775,47 @@ public class SoloBotController : MonoBehaviour
     // fighter in combat. One cast per tactical tick; the validator picks an in-range, ready Adept and checks essence and fog.
     private void CastOperation()
     {
-        if (proofUnits.Count > 0 || Adepts().Count == 0 || visibleEnemies.Count == 0) return;
-        Unit revealed = null, hidden = null, ally = null;
-        foreach (var e in visibleEnemies)
-        {
-            if (e.unitType == UnitType.Worker) continue;
-            if (e.isValueRevealed) { if (revealed == null || e.unitValue > revealed.unitValue) revealed = e; }
-            else if (hidden == null) hidden = e;
-        }
+        if (proofUnits.Count > 0 || visibleEnemies.Count == 0) return;
+        var adepts = new List<Unit>();
+        var allies = new List<Unit>();
         foreach (var u in FogOfWarManager.RegisteredUnits)
-            if (u != null && !u.IsDead && !u.IsGarrisoned && u.teamId == Team && u.attackTarget != null && u.unitType != UnitType.Worker
-                && u.unitType != UnitType.NumericAdept && (ally == null || u.unitValue > ally.unitValue)) ally = u;
+        {
+            if (u == null || u.IsDead || u.IsGarrisoned || u.teamId != Team || u.unitType == UnitType.Worker) continue;
+            if (u.unitType == UnitType.NumericAdept) adepts.Add(u);
+            else if (u.attackTarget != null) allies.Add(u);
+        }
+        var eco = PlayerEconomy.Instance?.GetEconomy(Team);
+        if (adepts.Count == 0 || eco == null) return;
+        int age = eco.currentAge;
 
-        if (revealed != null && revealed.unitValue >= 4 && Cast("DIVIDE", revealed, 2)) return;
-        if (revealed != null && revealed.unitValue >= 2 && Cast("SUBTRACT", revealed, 3)) return;
-        if (hidden != null && Cast("MEASURE", hidden, 0)) return;
-        if (ally != null && ally.unitValue <= 5 && Cast("MULTIPLY", ally, 2)) return;
-        if (ally != null && ally.unitValue < 10) Cast("ADD", ally, 3);
+        if (CastBest("DIVIDE", visibleEnemies, e => e.isValueRevealed && e.unitValue >= 4, 2, adepts, age)) return;
+        if (CastBest("SUBTRACT", visibleEnemies, e => e.isValueRevealed && e.unitValue >= 2, 3, adepts, age)) return;
+        if (CastBest("MEASURE", visibleEnemies, e => !e.isValueRevealed, 0, adepts, age)) return;
+        if (CastBest("MULTIPLY", allies, a => a.unitValue <= 5, 2, adepts, age)) return;
+        CastBest("ADD", allies, a => a.unitValue < 10, 3, adepts, age);
+    }
+
+    // AR-Q7: only an operation this age allows, on the highest-Value wanted target an Adept already reaches; a far or
+    // locked choice is a certain rejection that also hid a reachable target. Hidden Values are never compared (fog).
+    private bool CastBest(string op, List<Unit> pool, System.Func<Unit, bool> wanted, int n, List<Unit> adepts, int age)
+    {
+        var target = CastTarget(GameData.GetOperation(op), pool, wanted, adepts, Team, age);
+        return target != null && Cast(op, target, n);
+    }
+
+    public static Unit CastTarget(GameData.OperationDef def, IEnumerable<Unit> pool, System.Func<Unit, bool> wanted, List<Unit> adepts, string team, int age)
+    {
+        if (def == null || def.age > age) return null;
+        Unit best = null;
+        foreach (var t in pool)
+        {
+            if (t == null || t.IsDead || t.unitType == UnitType.Worker || !wanted(t)) continue;
+            bool knownValue = t.teamId == team || t.isValueRevealed;
+            if (best != null && (!knownValue || t.unitValue <= best.unitValue)) continue;
+            foreach (var a in adepts)
+                if (Vector3.Distance(a.transform.position, t.transform.position) <= def.range) { best = t; break; }
+        }
+        return best;
     }
 
     private bool Cast(string op, Unit target, int n)
