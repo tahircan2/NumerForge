@@ -59,6 +59,7 @@
       "retreatHealth": 0.35,
       "scoutSeconds": 45,
       "llmStrategist": true,
+      "postureHoldSeconds": 90,
       "postures": ["Boom", "Rush", "Timing", "Tech", "Defend"]
     }
   ],

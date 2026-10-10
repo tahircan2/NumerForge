@@ -31,6 +31,7 @@ public class SoloBotController : MonoBehaviour
     private float matchStart;
     private float nextDecision;
     private float nextStrategy;
+    private float llmHoldUntil;
     private float nextWave;
     private int planCounter;
     private int mixIndex;
@@ -98,7 +99,7 @@ public class SoloBotController : MonoBehaviour
         difficulty = GameData.GetBotDifficulty(difficultyName) ?? GameData.GetBotDifficulty("Normal");
         posture = null;
         matchStart = Time.time;
-        nextDecision = nextStrategy = Time.time;
+        nextDecision = nextStrategy = llmHoldUntil = Time.time;
         nextWave = Time.time + difficulty.waveCooldownSeconds;
         mixIndex = 0;
         nextTactic = Time.time;
@@ -128,7 +129,8 @@ public class SoloBotController : MonoBehaviour
             nextStrategy = Time.time + difficulty.strategistSeconds;
             // LLM Komutan: the opening and a base under attack stay rule-based (fast path); the model sets the rest.
             if (posture == null || threatCount > 0 || !difficulty.llmStrategist) ChoosePosture(eco, threatCount);
-            if (difficulty.llmStrategist && threatCount == 0 && !llmPending) StartCoroutine(AskLlmStrategist(eco));
+            // AR-Q9: the LLM path's counterpart of SwitchMargin — a model switch is held so an attack posture can mass a wave.
+            if (difficulty.llmStrategist && threatCount == 0 && !llmPending && Time.time >= llmHoldUntil) StartCoroutine(AskLlmStrategist(eco));
         }
         if (posture == null) return;
 
@@ -403,7 +405,9 @@ public class SoloBotController : MonoBehaviour
         LlmDirectives++;
         llmFailing = false;
         Debug.Log($"[SoloBot] LLM posture {posture?.name ?? "-"} → {chosen.name} ({reply.latency_ms:0} ms): {reply.reason}");
-        if (chosen != posture) SetPosture(chosen);
+        if (chosen == posture) yield break;
+        SetPosture(chosen);
+        llmHoldUntil = Time.time + difficulty.postureHoldSeconds;
     }
 
     private int ThreatsNow()
