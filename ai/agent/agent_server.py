@@ -97,7 +97,10 @@ def parse_strategy_request(data: dict) -> tuple[dict, list[dict]]:
         name, label = p.get("name"), p.get("label", "")
         if not (isinstance(name, str) and POSTURE_NAME.match(name)) or not isinstance(label, str) or len(label) > 40:
             raise ValueError("posture needs a plain name and a short label")
-        clean.append({"name": name, "label": label})
+        effects = {k: p[k] for k in ("attacks", "advanceAge", "research") if isinstance(p.get(k), bool)}
+        if isinstance(p.get("workerDelta"), int) and not isinstance(p.get("workerDelta"), bool) and -20 <= p["workerDelta"] <= 20:
+            effects["workerDelta"] = p["workerDelta"]
+        clean.append({"name": name, "label": label, **effects})
     return situation, clean
 
 

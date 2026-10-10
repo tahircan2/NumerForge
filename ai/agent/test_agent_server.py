@@ -396,6 +396,16 @@ def test_strategy_endpoint():
         server.shutdown()
 
 
+def test_strategy_request_keeps_posture_effects():
+    """AR-Q8: posture effects from bot_profiles reach the model; wrongly typed effects are dropped, not passed on."""
+    from agent_server import parse_strategy_request
+    _, postures = parse_strategy_request({"situation": {}, "postures": [
+        {"name": "Timing", "label": "Zamanlama", "attacks": True, "advanceAge": True, "research": False, "workerDelta": 0},
+        {"name": "Boom", "label": "Ekonomi", "attacks": "yes", "workerDelta": True}]})
+    assert postures[0] == {"name": "Timing", "label": "Zamanlama", "attacks": True, "advanceAge": True, "research": False, "workerDelta": 0}
+    assert postures[1] == {"name": "Boom", "label": "Ekonomi"}
+
+
 def test_strategy_directive_only_allowed_postures():
     """A6-03: a posture outside the allowed list is retried, then reported as bad_reply, never passed on."""
     import agent_runner

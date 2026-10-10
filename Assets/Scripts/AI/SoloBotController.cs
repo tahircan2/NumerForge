@@ -61,7 +61,7 @@ public class SoloBotController : MonoBehaviour
     private bool llmFailing;
     private int matchId;
 
-    [System.Serializable] private class PostureOption { public string name; public string label; }
+    [System.Serializable] private class PostureOption { public string name; public string label; public bool attacks, advanceAge, research; public int workerDelta; }
     [System.Serializable] private class StrategyRequest { public Situation situation; public PostureOption[] postures; }
     [System.Serializable] private class StrategyReply { public bool ok; public string posture; public string reason; public string error_code; public float latency_ms; }
     [System.Serializable]
@@ -300,8 +300,7 @@ public class SoloBotController : MonoBehaviour
     {
         int workers = CountWorkers();
         int ownArmy = Army().Count;
-        int enemyArmy = 0;
-        foreach (var e in seenEnemies.Values) if (e.type != UnitType.Worker) enemyArmy++;
+        int enemyArmy = SeenEnemyArmy();
         int bank = eco.food + eco.wood + eco.gold;
         float minutes = (Time.time - matchStart) / 60f;
 
@@ -312,7 +311,7 @@ public class SoloBotController : MonoBehaviour
             var p = GameData.GetBotPosture(name);
             float score = name switch
             {
-                "Defend" => threatCount > 0 ? 2f + 0.5f * threatCount : enemyArmy > ownArmy * 1.5f + 2 ? 1.2f : 0.1f,
+                "Defend" => threatCount > 0 ? 2f + 0.5f * threatCount : Outnumbered(ownArmy, enemyArmy) ? 1.2f : 0.1f,
                 "Boom" => (workers < difficulty.workerTarget ? 1f + (difficulty.workerTarget - workers) / (float)difficulty.workerTarget : 0.4f) * (enemyArmy > ownArmy ? 0.5f : 1f),
                 "Rush" => eco.currentAge == 1 && minutes < 5f ? 1.2f - 0.1f * enemyArmy : 0.2f,
                 "Timing" => eco.currentAge >= 2 || ownArmy >= difficulty.waveSize ? 1f + 0.5f * ownArmy / Mathf.Max(1, difficulty.waveSize) : 0.4f,
@@ -328,6 +327,15 @@ public class SoloBotController : MonoBehaviour
         SetPosture(best);
     }
 
+    private int SeenEnemyArmy()
+    {
+        int n = 0;
+        foreach (var e in seenEnemies.Values) if (e.type != UnitType.Worker) n++;
+        return n;
+    }
+
+    private static bool Outnumbered(int ownArmy, int enemyArmy) => enemyArmy > ownArmy * 1.5f + 2;
+
     private void SetPosture(GameData.BotPosture p)
     {
         posture = p;
@@ -342,7 +350,15 @@ public class SoloBotController : MonoBehaviour
         int match = matchId;
         var asked = posture;
         var postures = new List<PostureOption>();
-        foreach (var name in difficulty.postures) postures.Add(new PostureOption { name = name, label = GameData.GetBotPosture(name).label });
+        // AR-Q8: the model is only asked with no threat at the base, where Defend (no attack, age or research) is a stall
+        // unless the rule path would also defend against a larger seen army. Effects come from bot_profiles.json.
+        bool outnumbered = Outnumbered(Army().Count, SeenEnemyArmy());
+        foreach (var name in difficulty.postures)
+        {
+            var p = GameData.GetBotPosture(name);
+            if (name == "Defend" && !outnumbered) continue;
+            postures.Add(new PostureOption { name = name, label = p.label, attacks = p.attacks, advanceAge = p.advanceAge, research = p.research, workerDelta = p.workerDelta });
+        }
         string body = JsonUtility.ToJson(new StrategyRequest { situation = BuildSituation(eco), postures = postures.ToArray() });
 
         StrategyReply reply = null;
