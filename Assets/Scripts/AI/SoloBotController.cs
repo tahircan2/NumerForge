@@ -91,6 +91,7 @@ public class SoloBotController : MonoBehaviour
         public string[] seenEnemies, ownArmy, seenEnemyBuildings;
         public int secondsSinceScout;
         public string weather, currentPosture, currentInvest, currentFocus;
+        public int investFoodLeft, investWoodLeft, investGoldLeft;
     }
 
     private void Update()
@@ -602,7 +603,10 @@ public class SoloBotController : MonoBehaviour
             seenEnemies = seenList.ToArray(), ownArmy = ownList.ToArray(), seenEnemyBuildings = buildingList.ToArray(),
             secondsSinceScout = lastScoutAt >= 0f ? Mathf.RoundToInt(Time.time - lastScoutAt) : -1,
             weather = WeatherManager.Instance != null ? WeatherManager.Instance.currentWeather.ToString() : "",
-            currentPosture = posture?.name ?? "", currentInvest = investGoal?.key ?? "", currentFocus = focusUnit?.ToString() ?? "", attacksSoFar = AttackCount,
+            currentPosture = posture?.name ?? "", currentInvest = investGoal?.key ?? "", currentFocus = focusUnit?.ToString() ?? "",
+            investFoodLeft = investGoal == null ? 0 : Mathf.Max(0, investGoal.cost.food - eco.food),
+            investWoodLeft = investGoal == null ? 0 : Mathf.Max(0, investGoal.cost.wood - eco.wood),
+            investGoldLeft = investGoal == null ? 0 : Mathf.Max(0, investGoal.cost.gold - eco.gold), attacksSoFar = AttackCount,
             workerTarget = WorkerBase(eco), secondsSinceWave = AttackCount > 0 ? Mathf.RoundToInt(Time.time - lastWave) : -1
         };
     }
@@ -729,13 +733,14 @@ public class SoloBotController : MonoBehaviour
             else if ((w.state == UnitState.Gathering || w.state == UnitState.Carrying) && System.Array.IndexOf(types, w.TargetResource != null ? w.TargetResource.resourceType : w.carriedResourceType) is int k && k >= 0) { gatherers[k]++; busy[k].Add(w); }
         }
         // AR-Q11: idle-only assignment never moved a gatherer, so wood/gold piled up while food (spent on every unit and
-        // Age II) sat near zero. A stockpile covering the largest single cost of its resource is "full" (until it falls
-        // below half) and drops out of the split; one gatherer per tick moves from the most over-staffed resource.
+        // Age II) sat near zero. A stockpile covering the largest single cost of its resource that is buyable at this age
+        // is "full" (until it falls below half) and drops out of the split; one gatherer per tick moves from the most
+        // over-staffed resource.
         int[] stock = { eco.food, eco.wood, eco.gold };
         float openShare = 0;
         for (int i = 0; i < types.Length; i++)
         {
-            int cap = LargestCost(types[i]);
+            int cap = LargestCost(types[i], eco.currentAge);
             stockFull[i] = stock[i] >= cap || (stockFull[i] && stock[i] >= cap / 2);
             if (!stockFull[i]) openShare += posture.gatherShare[i];
         }
@@ -766,17 +771,21 @@ public class SoloBotController : MonoBehaviour
     }
 
     private readonly bool[] stockFull = new bool[3];
-    private static readonly Dictionary<ResourceType, int> largestCost = new Dictionary<ResourceType, int>();
+    private static readonly Dictionary<(ResourceType, int), int> largestCost = new Dictionary<(ResourceType, int), int>();
 
-    /// <summary>Largest single unit/building/technology cost in this resource (knowledge files).</summary>
-    private static int LargestCost(ResourceType type)
+    /// <summary>Largest single cost in this resource of what is buyable at `age` (units/buildings by minAge, this age's
+    /// technologies, the next age) — AR-Q16b: whole-game maxima (Age III gold 400) kept gold/wood gatherers too long.</summary>
+    private static int LargestCost(ResourceType type, int age)
     {
-        if (largestCost.TryGetValue(type, out int max)) return max;
+        if (largestCost.TryGetValue((type, age), out int max)) return max;
         int Of(ResourceCost c) => type == ResourceType.Food ? c.food : type == ResourceType.Wood ? c.wood : c.gold;
-        foreach (UnitType u in System.Enum.GetValues(typeof(UnitType))) max = Mathf.Max(max, Of(GameData.GetUnit(u).cost));
-        foreach (BuildingType b in System.Enum.GetValues(typeof(BuildingType))) max = Mathf.Max(max, Of(GameData.GetBuilding(b).cost));
-        foreach (var t in GameData.Technologies) max = Mathf.Max(max, Of(t.cost));
-        return largestCost[type] = max;
+        foreach (UnitType u in System.Enum.GetValues(typeof(UnitType)))
+            if (GameData.GetUnit(u).minAge <= age) max = Mathf.Max(max, Of(GameData.GetUnit(u).cost));
+        foreach (BuildingType b in System.Enum.GetValues(typeof(BuildingType)))
+            if (GameData.GetBuilding(b).minAge <= age) max = Mathf.Max(max, Of(GameData.GetBuilding(b).cost));
+        foreach (var t in GameData.Technologies)
+            if (t.IsAge ? t.age == age + 1 : t.age <= age) max = Mathf.Max(max, Of(t.cost));
+        return largestCost[(type, age)] = max;
     }
 
     private static ResourceNode NearestNode(string team, Vector3 from, ResourceType? type)
