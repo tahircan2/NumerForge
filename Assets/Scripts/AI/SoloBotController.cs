@@ -59,6 +59,7 @@ public class SoloBotController : MonoBehaviour
 
     private static readonly string StrategyUrl = new System.Uri(new System.Uri(AiRequestRouter.GatewayUrl), "/strategy").ToString();
     private bool llmPending;
+    public bool LlmPending => llmPending;
     private bool llmFailing;
     private int matchId;
 
@@ -134,10 +135,11 @@ public class SoloBotController : MonoBehaviour
         }
         if (posture == null) return;
 
-        AssignIdleWorkers(tc);
+        AssignIdleWorkers(tc, eco);
 
         if (eco.maxPopulation - eco.currentPopulation <= 3 && Count(BuildingType.House) < difficulty.maxHouses && !AnySiteUnderConstruction(BuildingType.House)) TryBuild(BuildingType.House, tc);
-        if (CountWorkers() < Mathf.Max(4, difficulty.workerTarget + posture.workerDelta)) TryTrain(UnitType.Worker, 1);
+        bool needWorkers = CountWorkers() < Mathf.Max(4, difficulty.workerTarget + posture.workerDelta);
+        if (needWorkers) TryTrain(UnitType.Worker, 1);
 
         if (!AnySiteUnderConstruction())
             foreach (var type in posture.Builds)
@@ -146,7 +148,9 @@ public class SoloBotController : MonoBehaviour
         if (posture.advanceAge && eco.currentAge < 3) TryResearchNext(eco, ages: true);
         if (posture.research) TryResearchNext(eco, ages: false);
 
-        TrainMilitary(tc, threatCount > 0);
+        // AR-Q11: below the worker goal, food goes to workers; a 40-food archer used to win every tick and the
+        // economy never grew past a few gatherers.
+        if (threatCount > 0 || !needWorkers) TrainMilitary(tc, threatCount > 0);
         SendScout(tc);
 
         var army = Army();
@@ -536,7 +540,7 @@ public class SoloBotController : MonoBehaviour
         }
     }
 
-    private void AssignIdleWorkers(TownCenter tc)
+    private void AssignIdleWorkers(TownCenter tc, TeamEconomyData eco)
     {
         var net = NetworkedActionRequest.Instance;
         if (net == null) return;
@@ -544,23 +548,63 @@ public class SoloBotController : MonoBehaviour
         // sent every worker to food and the bot never had wood to build.
         var types = new[] { ResourceType.Food, ResourceType.Wood, ResourceType.Gold };
         var gatherers = new int[types.Length];
+        var busy = new List<WorkerUnit>[] { new List<WorkerUnit>(), new List<WorkerUnit>(), new List<WorkerUnit>() };
         var idle = new List<WorkerUnit>();
         foreach (var w in FindObjectsByType<WorkerUnit>())
         {
             if (w == null || w.teamId != Team || w.IsDead || w.IsGarrisoned || w.isConstructing) continue;
             if (w.state == UnitState.Idle) idle.Add(w);
-            else if ((w.state == UnitState.Gathering || w.state == UnitState.Carrying) && System.Array.IndexOf(types, w.carriedResourceType) is int k && k >= 0) gatherers[k]++;
+            else if ((w.state == UnitState.Gathering || w.state == UnitState.Carrying) && System.Array.IndexOf(types, w.TargetResource != null ? w.TargetResource.resourceType : w.carriedResourceType) is int k && k >= 0) { gatherers[k]++; busy[k].Add(w); }
         }
+        // AR-Q11: idle-only assignment never moved a gatherer, so wood/gold piled up while food (spent on every unit and
+        // Age II) sat near zero. A stockpile covering the largest single cost of its resource is "full" (until it falls
+        // below half) and drops out of the split; one gatherer per tick moves from the most over-staffed resource.
+        int[] stock = { eco.food, eco.wood, eco.gold };
+        float openShare = 0;
+        for (int i = 0; i < types.Length; i++)
+        {
+            int cap = LargestCost(types[i]);
+            stockFull[i] = stock[i] >= cap || (stockFull[i] && stock[i] >= cap / 2);
+            if (!stockFull[i]) openShare += posture.gatherShare[i];
+        }
+        bool Open(int i) => openShare <= 0 || !stockFull[i];
+        int Pick()
+        {
+            int pick = -1;
+            for (int i = 0; i < types.Length; i++)
+                if (Open(i) && (pick < 0 || gatherers[i] * posture.gatherShare[pick] < gatherers[pick] * posture.gatherShare[i])) pick = i;
+            return pick;
+        }
+        int total = gatherers[0] + gatherers[1] + gatherers[2] + idle.Count, from = -1;
+        float worst = 1f;
+        for (int i = 0; i < types.Length; i++)
+        {
+            float excess = gatherers[i] - (Open(i) ? total * posture.gatherShare[i] / (openShare > 0 ? openShare : 100f) : 0f);
+            if (excess >= worst && busy[i].Count > 0) { worst = excess; from = i; }
+        }
+        if (from >= 0 && Pick() != from) { idle.Add(busy[from][0]); gatherers[from]--; }
         foreach (var w in idle)
         {
-            int pick = 0;
-            for (int i = 1; i < types.Length; i++)
-                if (gatherers[i] * posture.gatherShare[pick] < gatherers[pick] * posture.gatherShare[i]) pick = i;
+            int pick = Pick();
             ResourceNode node = NearestNode(Team, tc.transform.position, types[pick]);
             if (node == null && Explore(w, false)) continue;
             if (node == null) node = NearestNode(Team, tc.transform.position, null);
             if (node != null && net.ExecuteHostGatherValidation(Team, w.unitId, node.name) && System.Array.IndexOf(types, node.resourceType) is int k && k >= 0) gatherers[k]++;
         }
+    }
+
+    private readonly bool[] stockFull = new bool[3];
+    private static readonly Dictionary<ResourceType, int> largestCost = new Dictionary<ResourceType, int>();
+
+    /// <summary>Largest single unit/building/technology cost in this resource (knowledge files).</summary>
+    private static int LargestCost(ResourceType type)
+    {
+        if (largestCost.TryGetValue(type, out int max)) return max;
+        int Of(ResourceCost c) => type == ResourceType.Food ? c.food : type == ResourceType.Wood ? c.wood : c.gold;
+        foreach (UnitType u in System.Enum.GetValues(typeof(UnitType))) max = Mathf.Max(max, Of(GameData.GetUnit(u).cost));
+        foreach (BuildingType b in System.Enum.GetValues(typeof(BuildingType))) max = Mathf.Max(max, Of(GameData.GetBuilding(b).cost));
+        foreach (var t in GameData.Technologies) max = Mathf.Max(max, Of(t.cost));
+        return largestCost[type] = max;
     }
 
     private static ResourceNode NearestNode(string team, Vector3 from, ResourceType? type)

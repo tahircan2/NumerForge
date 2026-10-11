@@ -14,6 +14,7 @@ public class WorkerUnit : Unit
     public int carriedAmount = 0;
 
     private ResourceNode targetResource;
+    public ResourceNode TargetResource => targetResource;
     private Building targetDropOff;
     private float nextGatherTime;
     private GameObject carryVisualObj;
