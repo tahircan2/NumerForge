@@ -68,6 +68,9 @@ public class BotArena : MonoBehaviour
         p1.Team = "Player1";
         p1.DifficultyOverride = player1Difficulty;
 
+        // AR-Q11: bots wait for the AI service so an LLM side's first decision is not a start-up fallback.
+        bool llm = GameData.GetBotDifficulty(player1Difficulty)?.llmStrategist == true || GameData.GetBotDifficulty(player2Difficulty)?.llmStrategist == true;
+        p1.enabled = p2.enabled = false;
         LobbyNetworkUI.SelectedSeed = seed;
         net.ConfigureSolo();
         net.StartSoloMatch(withBot: true);
@@ -77,12 +80,21 @@ public class BotArena : MonoBehaviour
             yield break;
         }
 
+        if (llm)
+        {
+            Time.timeScale = 0f;
+            float giveUp = Time.unscaledTime + 60f;
+            while ((AiServiceHost.Instance == null || !AiServiceHost.Instance.IsReady) && Time.unscaledTime < giveUp) yield return null;
+        }
+        p1.enabled = p2.enabled = true;
         Time.timeScale = timeScale;
         var victory = GameVictoryManager.Instance;
         float sampledAt = 0;
         while (!(victory != null && victory.IsGameEnded) && RTSNetworkManager.MatchElapsed < maxMinutes * 60f)
         {
             victory = victory != null ? victory : GameVictoryManager.Instance;
+            // AR-Q11: a pending model call costs the game time it would at 1× play, not timeScale× more.
+            Time.timeScale = p1.LlmPending || p2.LlmPending ? 1f : timeScale;
             float elapsed = RTSNetworkManager.MatchElapsed;
             if (elapsed - sampledAt >= 1f)
             {
