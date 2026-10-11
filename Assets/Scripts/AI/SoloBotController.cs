@@ -186,6 +186,7 @@ public class SoloBotController : MonoBehaviour
         if (threatCount > 0 || !needWorkers) TrainMilitary(tc, threatCount > 0);
         SendScout(tc);
         Rescout(tc, threatCount);
+        if (threatCount == 0 && !needWorkers) { HelpBuild(); HarvestEssence(eco); }
 
         var army = Army();
         if (threatCount > 0)
@@ -904,6 +905,45 @@ public class SoloBotController : MonoBehaviour
         if (scouted) { RecordScout(); Debug.Log($"[SoloBot] scout {scout.unitId} sent"); }
     }
 
+    // AR-Q17: a second worker joins a non-House site so production buildings come up sooner (HELP_BUILD).
+    private void HelpBuild()
+    {
+        var net = NetworkedActionRequest.Instance;
+        if (net == null) return;
+        Building site = null;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b != null && b.teamId == Team && !b.IsDestroyed && b.IsUnderConstruction && b.buildingType != BuildingType.House) { site = b; break; }
+        if (site == null) return;
+        int builders = 0;
+        WorkerUnit helper = null;
+        foreach (var w in FindObjectsByType<WorkerUnit>())
+        {
+            if (w == null || w.teamId != Team || w.IsDead || w.IsGarrisoned) continue;
+            if (w.isConstructing) builders++;
+            else if (helper == null && (w.state == UnitState.Gathering || w.state == UnitState.Idle)) helper = w;
+        }
+        if (builders == 1 && helper != null) net.ExecuteHostHelpBuildValidation(Team, helper.unitId, site.buildingId);
+    }
+
+    // AR-Q17: with Adepts and little Number Essence, one worker harvests a known (explored) Obelisk (HARVEST_OBELISK).
+    private void HarvestEssence(TeamEconomyData eco)
+    {
+        var net = NetworkedActionRequest.Instance;
+        if (net == null || Adepts().Count == 0 || eco.numberEssence >= GameData.GetOperation("DERIVATIVE").essenceCost) return;
+        ArithmeticObelisk known = null;
+        foreach (var o in FogOfWarManager.RegisteredObelisks)
+            if (o != null && VisibilityService.IsPositionExplored(Team, o.transform.position)) { known = o; break; }
+        if (known == null) return;
+        WorkerUnit pick = null;
+        foreach (var w in FindObjectsByType<WorkerUnit>())
+        {
+            if (w == null || w.teamId != Team || w.IsDead || w.IsGarrisoned || w.isConstructing) continue;
+            if (w.carriedResourceType == ResourceType.NumberEssence && (w.state == UnitState.Gathering || w.state == UnitState.Carrying)) return;
+            if (pick == null && w.state == UnitState.Gathering) pick = w;
+        }
+        if (pick != null) net.ExecuteHostHarvestObeliskValidation(Team, pick.unitId, known.name);
+    }
+
     // AR-Q15: a Scout unit revisits the enemy base every rescoutSeconds while home is safe; one is trained when none
     // is alive (after the worker goal, so food goes to the economy first).
     private void Rescout(TownCenter tc, int threatCount)
@@ -1063,9 +1103,12 @@ public class SoloBotController : MonoBehaviour
         if (adepts.Count == 0 || eco == null) return;
         int age = eco.currentAge;
 
+        // AR-Q17: the Age III operations (area effects) before the single-target ones; the validator checks age/essence.
+        if (CastBest("DERIVATIVE", visibleEnemies, e => e.isValueRevealed && e.unitValue >= 5, 0, adepts, age)) return;
         if (CastBest("DIVIDE", visibleEnemies, e => e.isValueRevealed && e.unitValue >= 4, 2, adepts, age)) return;
         if (CastBest("SUBTRACT", visibleEnemies, e => e.isValueRevealed && e.unitValue >= 2, 3, adepts, age)) return;
         if (CastBest("MEASURE", visibleEnemies, e => !e.isValueRevealed, 0, adepts, age)) return;
+        if (CastBest("POWER", allies, a => a.unitValue >= 2 && a.unitValue <= 3, 0, adepts, age)) return;
         if (CastBest("MULTIPLY", allies, a => a.unitValue <= 5, 2, adepts, age)) return;
         CastBest("ADD", allies, a => a.unitValue < 10, 3, adepts, age);
     }
