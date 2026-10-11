@@ -913,6 +913,8 @@ needs army near the Obelisk, not only waves at the enemy base.
 `invest` names one to save for: the bot builds what is missing, holds back army/building/other research spending
 until it can pay, then researches it. You do not need the resources now: choosing it starts the saving. "" keeps the
 current goal (`currentInvest`) until it is researched; "none" drops it. Weigh the effect against the delay to the army.
+`invest*Left` is what the current goal still needs. Dropping a goal before it is researched wastes what was saved, so
+drop it only when the situation changed (an attack is coming, the enemy nears a Proof win), not because it is not ready.
 `focus` names the unit type to mass now from `units` (each lists what it `counters`); "" lets the bot counter the most
 expected enemy type itself. Anticipate: the enemy's units and buildings (a production building means that unit can come)
 tell you what to counter before its army arrives.
