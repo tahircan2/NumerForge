@@ -85,8 +85,8 @@ POSTURE_NAME = re.compile(r"^[A-Za-z]{1,32}$")
 MAX_SITUATION_CHARS = 4000
 
 
-def parse_strategy_request(data: dict) -> tuple[dict, list[dict]]:
-    """/strategy body → (situation, postures); ValueError on anything the bot would not send."""
+def parse_strategy_request(data: dict) -> tuple[dict, list[dict], list[dict]]:
+    """/strategy body → (situation, postures, investments); ValueError on anything the bot would not send."""
     situation, postures = data.get("situation"), data.get("postures")
     if not isinstance(situation, dict) or len(json.dumps(situation)) > MAX_SITUATION_CHARS:
         raise ValueError("situation must be an object of at most 4000 characters")
@@ -101,7 +101,19 @@ def parse_strategy_request(data: dict) -> tuple[dict, list[dict]]:
         if isinstance(p.get("workerDelta"), int) and not isinstance(p.get("workerDelta"), bool) and -20 <= p["workerDelta"] <= 20:
             effects["workerDelta"] = p["workerDelta"]
         clean.append({"name": name, "label": label, **effects})
-    return situation, clean
+    # AR-Q13: age-ups/technologies the host offers to save for, with cost, effect and still-missing prerequisites.
+    investments = data.get("investments", [])
+    if not isinstance(investments, list) or len(investments) > 12:
+        raise ValueError("investments must list at most 12 options")
+    invest = []
+    for t in investments:
+        key, kind, effect, missing = t.get("key"), t.get("kind"), t.get("effect", ""), t.get("missing", [])
+        if not (isinstance(key, str) and POSTURE_NAME.match(key)) or kind not in ("age", "technology")                 or not isinstance(effect, str) or len(effect) > 300 or not isinstance(missing, list)                 or not all(isinstance(m, str) and POSTURE_NAME.match(m) for m in missing):
+            raise ValueError("investment needs a plain key, kind age|technology, a short effect and plain missing names")
+        cost = {r: t[r] for r in ("food", "wood", "gold")
+                if isinstance(t.get(r), int) and not isinstance(t.get(r), bool) and 0 <= t[r] <= 10000}
+        invest.append({"key": key, "kind": kind, **cost, "effect": effect, "missing": missing})
+    return situation, clean, invest
 
 
 AGENT_ERRORS = {
@@ -170,7 +182,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
             # LLM Komutan (A6-03): the host's solo bot asks for a posture from its own fog-fair situation.
             try:
                 data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8") or "{}")
-                situation, postures = parse_strategy_request(data)
+                situation, postures, investments = parse_strategy_request(data)
             except (ValueError, TypeError, AttributeError) as e:
                 self._send_json(400, {"ok": False, "error": str(e), "error_code": "bad_request"})
                 return
@@ -178,7 +190,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
             if blocked is not None:
                 self._send_json(503, {"ok": False, "error": blocked[1], "error_code": blocked[0]})
                 return
-            result = strategy_directive(situation, postures)
+            result = strategy_directive(situation, postures, investments)
             logger.info(f"Strategy {result.get('posture') if result['ok'] else result['error_code']} "
                         f"({result.get('latency_ms', '-')} ms)")
             self._send_json(200 if result["ok"] else 502, result)

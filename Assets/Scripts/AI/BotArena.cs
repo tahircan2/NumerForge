@@ -24,7 +24,7 @@ public class BotArena : MonoBehaviour
         public string team, difficulty;
         public float observedSeconds, workerSeconds, idleWorkerSeconds, foodDepletedSeconds, populationCappedSeconds, noMilitaryAffordableSeconds;
         public float firstCombatSeconds = -1, firstWaveSeconds = -1, longestWaveGapSeconds, firstScoutSeconds = -1;
-        public int samples, waves, scoutOrders, proofGroupDecisions, proofAdjustments, proofs, operationAttempts, operationSuccesses, llmDirectives, llmFallbacks;
+        public int samples, waves, scoutOrders, proofGroupDecisions, proofAdjustments, proofs, operationAttempts, operationSuccesses, llmDirectives, llmFallbacks, investments, finalAge;
         private float lastWaveAt;
         public void Sample(float elapsed, float duration, int workers, int idle, bool foodDepleted, bool capped, bool noAffordable, bool combat, int waveCount)
         {
@@ -163,6 +163,7 @@ public class BotArena : MonoBehaviour
         metrics.proofGroupDecisions = bot.ProofGroupDecisions; metrics.proofAdjustments = bot.ProofAdjustments; metrics.proofs = proofs;
         metrics.operationAttempts = bot.OperationAttempts; metrics.operationSuccesses = bot.OperationSuccesses;
         metrics.llmDirectives = bot.LlmDirectives; metrics.llmFallbacks = bot.LlmFallbacks;
+        metrics.investments = bot.Investments; metrics.finalAge = PlayerEconomy.Instance?.GetEconomy(metrics.team)?.currentAge ?? 0;
     }
 
     private void Write(string winner, string winnerDifficulty, float minutes, string reason, int s1, int s2, SoloBotController p1, SoloBotController p2)
