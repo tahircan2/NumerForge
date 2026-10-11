@@ -85,8 +85,8 @@ POSTURE_NAME = re.compile(r"^[A-Za-z]{1,32}$")
 MAX_SITUATION_CHARS = 4000
 
 
-def parse_strategy_request(data: dict) -> tuple[dict, list[dict], list[dict]]:
-    """/strategy body → (situation, postures, investments); ValueError on anything the bot would not send."""
+def parse_strategy_request(data: dict) -> tuple[dict, list[dict], list[dict], list[dict]]:
+    """/strategy body → (situation, postures, investments, units); ValueError on anything the bot would not send."""
     situation, postures = data.get("situation"), data.get("postures")
     if not isinstance(situation, dict) or len(json.dumps(situation)) > MAX_SITUATION_CHARS:
         raise ValueError("situation must be an object of at most 4000 characters")
@@ -113,7 +113,20 @@ def parse_strategy_request(data: dict) -> tuple[dict, list[dict], list[dict]]:
         cost = {r: t[r] for r in ("food", "wood", "gold")
                 if isinstance(t.get(r), int) and not isinstance(t.get(r), bool) and 0 <= t[r] <= 10000}
         invest.append({"key": key, "kind": kind, **cost, "effect": effect, "missing": missing})
-    return situation, clean, invest
+    # AR-Q16: military units the bot can train now, with what each counters (units.json), for the `focus` choice.
+    units = data.get("units", [])
+    if not isinstance(units, list) or len(units) > 12:
+        raise ValueError("units must list at most 12 options")
+    trainable = []
+    for u in units:
+        name, counters = u.get("unit"), u.get("counters", [])
+        if not (isinstance(name, str) and POSTURE_NAME.match(name)) or not isinstance(counters, list) \
+                or not all(isinstance(c, str) and POSTURE_NAME.match(c) for c in counters):
+            raise ValueError("unit option needs a plain name and plain counter names")
+        cost = {r: u[r] for r in ("food", "wood", "gold")
+                if isinstance(u.get(r), int) and not isinstance(u.get(r), bool) and 0 <= u[r] <= 10000}
+        trainable.append({"unit": name, "counters": counters, **cost})
+    return situation, clean, invest, trainable
 
 
 AGENT_ERRORS = {
@@ -182,7 +195,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
             # LLM Komutan (A6-03): the host's solo bot asks for a posture from its own fog-fair situation.
             try:
                 data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8") or "{}")
-                situation, postures, investments = parse_strategy_request(data)
+                situation, postures, investments, units = parse_strategy_request(data)
             except (ValueError, TypeError, AttributeError) as e:
                 self._send_json(400, {"ok": False, "error": str(e), "error_code": "bad_request"})
                 return
@@ -190,7 +203,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
             if blocked is not None:
                 self._send_json(503, {"ok": False, "error": blocked[1], "error_code": blocked[0]})
                 return
-            result = strategy_directive(situation, postures, investments)
+            result = strategy_directive(situation, postures, investments, units)
             log_strategy(data.get("trace"), situation, postures, investments, result)
             logger.info(f"Strategy {result.get('posture') if result['ok'] else result['error_code']} "
                         f"({result.get('latency_ms', '-')} ms)")

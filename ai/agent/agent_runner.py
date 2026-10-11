@@ -730,7 +730,7 @@ def log_strategy(trace, situation: dict, postures: list[dict], investments: list
            if isinstance(trace.get(k), t) and not isinstance(trace.get(k), bool) and len(str(trace[k])) <= 40}
     row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "trace": tag, "situation": situation,
            "postures": [p["name"] for p in postures], "investments": investments,
-           **{k: result.get(k) for k in ("ok", "posture", "invest", "reason", "error_code", "latency_ms", "model", "usd")}}
+           **{k: result.get(k) for k in ("ok", "posture", "invest", "focus", "reason", "error_code", "latency_ms", "model", "usd")}}
     try:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with _qa_log_lock, open(path, "a", encoding="utf-8") as f:
@@ -913,24 +913,31 @@ needs army near the Obelisk, not only waves at the enemy base.
 `invest` names one to save for: the bot builds what is missing, holds back army/building/other research spending
 until it can pay, then researches it. You do not need the resources now: choosing it starts the saving. "" keeps the
 current goal (`currentInvest`) until it is researched; "none" drops it. Weigh the effect against the delay to the army.
+`focus` names the unit type to mass now from `units` (each lists what it `counters`); "" lets the bot counter the most
+expected enemy type itself. Anticipate: the enemy's units and buildings (a production building means that unit can come)
+tell you what to counter before its army arrives.
 `reason`: one short Turkish sentence naming the facts behind the choice."""
 
 
-def strategy_directive(situation: dict, postures: list[dict], investments: list[dict] = (), model=None) -> dict:
+def strategy_directive(situation: dict, postures: list[dict], investments: list[dict] = (), units: list[dict] = (),
+                       model=None) -> dict:
     """LLM Komutan (A6-03): a typed StrategyDirective whose posture can only be one of `postures` (the host sends them
     from bot_profiles.json). No tools, no bridge: the model sees only what the bot itself sent.
     Returns {"ok", "posture", "reason", "model", "latency_ms"} or {"ok": False, "error_code"}."""
     names = tuple(p["name"] for p in postures)
     keys = tuple(i["key"] for i in investments) + ("", "none")
+    focuses = tuple(u["unit"] for u in units) + ("",)
 
     class StrategyDirective(BaseModel):
         posture: Literal[names]  # type: ignore[valid-type]
         invest: Literal[keys] = ""  # type: ignore[valid-type]
+        focus: Literal[focuses] = ""  # type: ignore[valid-type]
         reason: str = Field(max_length=200)
 
     agent = Agent(model or f"openai:{MODEL_NAME}", output_type=StrategyDirective, retries=1, defer_model_check=True,
                   instructions=[STRATEGY_PROMPT, RULE_SUMMARY], model_settings=_model_settings("low"))
-    prompt = json.dumps({"postures": postures, "investments": list(investments), "situation": situation}, ensure_ascii=False)
+    prompt = json.dumps({"postures": postures, "investments": list(investments), "units": list(units), "situation": situation},
+                        ensure_ascii=False)
     start = time.time()
     try:
         result = asyncio.run(asyncio.wait_for(agent.run(prompt), timeout=STRATEGY_TIMEOUT_S))
@@ -939,7 +946,7 @@ def strategy_directive(situation: dict, postures: list[dict], investments: list[
         out = result.output
     except Exception as e:
         return {"ok": False, "error_code": _error_code(e), "model": MODEL_NAME}
-    return {"ok": True, "posture": out.posture, "invest": out.invest, "reason": out.reason, "model": MODEL_NAME,
+    return {"ok": True, "posture": out.posture, "invest": out.invest, "focus": out.focus, "reason": out.reason, "model": MODEL_NAME,
             "usd": round(cost_usd(tokens, MODEL_NAME), 6),
             "latency_ms": round((time.time() - start) * 1000.0, 1)}
 

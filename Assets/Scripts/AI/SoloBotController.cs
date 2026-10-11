@@ -68,6 +68,7 @@ public class SoloBotController : MonoBehaviour
     private static readonly string StrategyUrl = new System.Uri(new System.Uri(AiRequestRouter.GatewayUrl), "/strategy").ToString();
     private bool llmPending;
     private GameData.TechDef investGoal;
+    private UnitType? focusUnit;
     private bool underThreat;
     public int Investments { get; private set; }
     public bool LlmPending => llmPending;
@@ -77,8 +78,9 @@ public class SoloBotController : MonoBehaviour
     [System.Serializable] private class PostureOption { public string name; public string label; public bool attacks, advanceAge, research; public int workerDelta; }
     [System.Serializable] private class InvestOption { public string key, kind, effect; public int food, wood, gold; public string[] missing; }
     [System.Serializable] private class Trace { public string runId, team; public int seed; }
-    [System.Serializable] private class StrategyRequest { public Situation situation; public PostureOption[] postures; public InvestOption[] investments; public Trace trace; }
-    [System.Serializable] private class StrategyReply { public bool ok; public string posture; public string invest; public string reason; public string error_code; public float latency_ms; }
+    [System.Serializable] private class UnitOption { public string unit; public string[] counters; public int food, wood, gold; }
+    [System.Serializable] private class StrategyRequest { public Situation situation; public PostureOption[] postures; public InvestOption[] investments; public UnitOption[] units; public Trace trace; }
+    [System.Serializable] private class StrategyReply { public bool ok; public string posture; public string invest; public string focus; public string reason; public string error_code; public float latency_ms; }
     [System.Serializable]
     private class Situation
     {
@@ -88,7 +90,7 @@ public class SoloBotController : MonoBehaviour
         public int proofsOwn, proofsEnemy, proofsToWin, proofTarget, proofSecondsLeft;
         public string[] seenEnemies, ownArmy, seenEnemyBuildings;
         public int secondsSinceScout;
-        public string weather, currentPosture, currentInvest;
+        public string weather, currentPosture, currentInvest, currentFocus;
     }
 
     private void Update()
@@ -134,6 +136,7 @@ public class SoloBotController : MonoBehaviour
         FirstScoutSeconds = -1;
         llmFailing = false;
         investGoal = null;
+        focusUnit = null;
         Investments = 0;
         matchId++;
         Debug.Log($"[SoloBot] {Team} difficulty {difficulty.name}");
@@ -396,7 +399,7 @@ public class SoloBotController : MonoBehaviour
             if (name == "Defend" && !outnumbered) continue;
             postures.Add(new PostureOption { name = name, label = p.label, attacks = p.attacks, advanceAge = p.advanceAge, research = p.research, workerDelta = p.workerDelta });
         }
-        string body = JsonUtility.ToJson(new StrategyRequest { situation = BuildSituation(eco), postures = postures.ToArray(), investments = InvestOptions(eco),
+        string body = JsonUtility.ToJson(new StrategyRequest { situation = BuildSituation(eco), postures = postures.ToArray(), investments = InvestOptions(eco), units = UnitOptions(eco),
             trace = new Trace { runId = TraceRunId ?? "", team = Team, seed = TraceSeed } });
 
         StrategyReply reply = null;
@@ -434,6 +437,7 @@ public class SoloBotController : MonoBehaviour
                 if (!llmFailing) HudOverlay.Toast("Bot: LLM stratejist ulaşılamadı — kural tabanlı");
                 llmFailing = true;
                 investGoal = null;
+                focusUnit = null;
             }
             var now = PlayerEconomy.Instance?.GetEconomy(Team);
             if (now != null) ChoosePosture(now, threats);
@@ -450,6 +454,7 @@ public class SoloBotController : MonoBehaviour
             if (goal != null) Investments++;
             investGoal = goal;
         }
+        focusUnit = System.Enum.TryParse(reply.focus, out UnitType f) ? f : (UnitType?)null;
         if (chosen == posture) yield break;
         SetPosture(chosen);
         llmHoldUntil = Time.time + difficulty.postureHoldSeconds;
@@ -472,6 +477,20 @@ public class SoloBotController : MonoBehaviour
             string effect = (t.description + (effects.Count > 0 ? " (" + string.Join(", ", effects) + ")" : "")).Trim();
             list.Add(new InvestOption { key = t.key, kind = t.IsAge ? "age" : "technology", food = t.cost.food, wood = t.cost.wood, gold = t.cost.gold,
                 effect = effect.Length > 300 ? effect.Substring(0, 300) : effect, missing = missing.ToArray() });
+        }
+        return list.ToArray();
+    }
+
+    // AR-Q16: military units this team can train now (age reached, production building owned), with units.json counters.
+    private UnitOption[] UnitOptions(TeamEconomyData eco)
+    {
+        var list = new List<UnitOption>();
+        foreach (UnitType u in System.Enum.GetValues(typeof(UnitType)))
+        {
+            if (u == UnitType.Worker || u == UnitType.Scout) continue;
+            var d = GameData.GetUnit(u);
+            if (d.minAge > eco.currentAge || !System.Enum.TryParse(d.trainedAt, out BuildingType at) || Count(at) == 0) continue;
+            list.Add(new UnitOption { unit = u.ToString(), counters = d.counters ?? new string[0], food = d.cost.food, wood = d.cost.wood, gold = d.cost.gold });
         }
         return list.ToArray();
     }
@@ -583,7 +602,7 @@ public class SoloBotController : MonoBehaviour
             seenEnemies = seenList.ToArray(), ownArmy = ownList.ToArray(), seenEnemyBuildings = buildingList.ToArray(),
             secondsSinceScout = lastScoutAt >= 0f ? Mathf.RoundToInt(Time.time - lastScoutAt) : -1,
             weather = WeatherManager.Instance != null ? WeatherManager.Instance.currentWeather.ToString() : "",
-            currentPosture = posture?.name ?? "", currentInvest = investGoal?.key ?? "", attacksSoFar = AttackCount,
+            currentPosture = posture?.name ?? "", currentInvest = investGoal?.key ?? "", currentFocus = focusUnit?.ToString() ?? "", attacksSoFar = AttackCount,
             workerTarget = WorkerBase(eco), secondsSinceWave = AttackCount > 0 ? Mathf.RoundToInt(Time.time - lastWave) : -1
         };
     }
@@ -647,6 +666,7 @@ public class SoloBotController : MonoBehaviour
                 return;
             }
         }
+        if (focusUnit is UnitType focus && difficulty.llmStrategist && !llmFailing && TryTrain(focus, 2)) return;
         if (difficulty.counterComposition && MostSeenEnemy() is UnitType enemy)
             foreach (UnitType u in System.Enum.GetValues(typeof(UnitType)))
             {
@@ -665,11 +685,17 @@ public class SoloBotController : MonoBehaviour
             }
     }
 
+    // AR-Q16: seen enemy units, plus one expected unit per seen enemy production building (a Stable means Cavalry can
+    // come), so counters start before that army is seen; actual sightings outweigh the building prior.
     private UnitType? MostSeenEnemy()
     {
         var counts = new Dictionary<UnitType, int>();
         foreach (var e in seenEnemies.Values)
             if (e.type != UnitType.Worker) counts[e.type] = counts.TryGetValue(e.type, out int c) ? c + 1 : 1;
+        foreach (var b in seenBuildings.Values)
+            foreach (UnitType u in System.Enum.GetValues(typeof(UnitType)))
+                if (u != UnitType.Worker && u != UnitType.Scout && GameData.GetUnit(u).trainedAt == b.type.ToString())
+                    counts[u] = counts.TryGetValue(u, out int c) ? c + 1 : 1;
         UnitType? best = null;
         int bestCount = 0;
         foreach (var kv in counts) if (kv.Value > bestCount) { bestCount = kv.Value; best = kv.Key; }

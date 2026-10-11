@@ -382,9 +382,9 @@ def test_strategy_endpoint():
         assert _post_error(url, {"situation": "x", "postures": _POSTURES}) == (400, "bad_request")
         assert _post_error(url, good) == (503, "no_api_key")
         os.environ["OPENAI_API_KEY"] = "test"
-        agent_server.strategy_directive = lambda s, p, i: {"ok": False, "error_code": "bad_reply", "model": "m"}
+        agent_server.strategy_directive = lambda s, p, i, u: {"ok": False, "error_code": "bad_reply", "model": "m"}
         assert _post_error(url, good) == (502, "bad_reply")
-        agent_server.strategy_directive = lambda s, p, i: {"ok": True, "posture": p[1]["name"], "reason": "r", "model": "m"}
+        agent_server.strategy_directive = lambda s, p, i, u: {"ok": True, "posture": p[1]["name"], "reason": "r", "model": "m"}
         req = urllib.request.Request(url, data=json.dumps(good).encode("utf-8"), headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=5) as resp:
             assert json.loads(resp.read().decode("utf-8"))["posture"] == "Rush"
@@ -399,7 +399,7 @@ def test_strategy_endpoint():
 def test_strategy_request_keeps_posture_effects():
     """AR-Q8: posture effects from bot_profiles reach the model; wrongly typed effects are dropped, not passed on."""
     from agent_server import parse_strategy_request
-    _, postures, _ = parse_strategy_request({"situation": {}, "postures": [
+    _, postures, _, _ = parse_strategy_request({"situation": {}, "postures": [
         {"name": "Timing", "label": "Zamanlama", "attacks": True, "advanceAge": True, "research": False, "workerDelta": 0},
         {"name": "Boom", "label": "Ekonomi", "attacks": "yes", "workerDelta": True}]})
     assert postures[0] == {"name": "Timing", "label": "Zamanlama", "attacks": True, "advanceAge": True, "research": False, "workerDelta": 0}
@@ -426,6 +426,28 @@ def test_strategy_log_row():
             os.environ["AI_STRATEGY_LOG"] = saved
 
 
+def test_strategy_focus_only_offered_units():
+    """AR-Q16: unit options are type-checked; `focus` may only name an offered unit or "" (automatic counter)."""
+    import agent_runner
+    from agent_server import parse_strategy_request
+    from pydantic_ai.models.function import FunctionModel
+    from pydantic_ai.messages import ModelResponse, ToolCallPart
+    _, _, _, units = parse_strategy_request({"situation": {}, "postures": _POSTURES, "units": [
+        {"unit": "Spearman", "counters": ["Cavalry"], "food": 60, "gold": 20}]})
+    assert units == [{"unit": "Spearman", "counters": ["Cavalry"], "food": 60, "gold": 20}]
+    try:
+        parse_strategy_request({"situation": {}, "postures": _POSTURES, "units": [{"unit": "Spear man"}]})
+        raise AssertionError("bad unit accepted")
+    except ValueError:
+        pass
+
+    def model_focusing(unit):
+        return FunctionModel(lambda messages, info: ModelResponse(
+            parts=[ToolCallPart(info.output_tools[0].name, {"posture": "Boom", "focus": unit, "reason": "atlı geliyor"})]))
+    assert agent_runner.strategy_directive({}, _POSTURES, [], units, model=model_focusing("Spearman"))["focus"] == "Spearman"
+    assert not agent_runner.strategy_directive({}, _POSTURES, [], units, model=model_focusing("Cavalry"))["ok"]
+
+
 def test_strategy_investments_validated_and_chosen():
     """AR-Q13: offered investments are type-checked; the model may only name one of them or none."""
     import agent_runner
@@ -434,7 +456,7 @@ def test_strategy_investments_validated_and_chosen():
     from pydantic_ai.messages import ModelResponse, ToolCallPart
     body = {"situation": {}, "postures": _POSTURES, "investments": [
         {"key": "AgeII", "kind": "age", "food": 400, "gold": 200, "wood": True, "effect": "Unlocks Cavalry", "missing": ["Academy"]}]}
-    _, _, inv = parse_strategy_request(body)
+    _, _, inv, _ = parse_strategy_request(body)
     assert inv == [{"key": "AgeII", "kind": "age", "food": 400, "gold": 200, "effect": "Unlocks Cavalry", "missing": ["Academy"]}]
     for bad in ({"key": "AgeII; x", "kind": "age"}, {"key": "AgeII", "kind": "spell"}, {"key": "AgeII", "kind": "age", "missing": ["a b"]}):
         try:
