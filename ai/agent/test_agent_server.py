@@ -636,6 +636,10 @@ def test_adviser_facts_block_redundant_house_and_scout():
     assert not agent_runner.situation_facts(brief)["house_needed"]
     # AR-Q3b: a unit whose production building is missing is named, so the model does not loop over tools.
     assert "Worker" in facts["trainable_now"] and facts["needs_building"]["Archer"] == "ArcheryRange"
+    # AR-Q18 live test: with 20 food and 100 wood a Spearman lacks food only (the Barracks' 150 wood is not its cost).
+    brief["economy"].update(food=20, wood=100, gold=156)
+    brief["buildings"]["Barracks"] = {"count": 1, "under_construction": 0, "queued": 0}
+    assert agent_runner.situation_facts(brief)["short"]["Spearman"] == {"food": 40}
 
 
 def test_spend_ledger_counts_paid_calls_and_caps():
