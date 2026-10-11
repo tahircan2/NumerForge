@@ -735,14 +735,14 @@ public class SoloBotController : MonoBehaviour
         }
         // AR-Q11: idle-only assignment never moved a gatherer, so wood/gold piled up while food (spent on every unit and
         // Age II) sat near zero. A stockpile covering the largest single cost of its resource that is buyable at this age
-        // is "full" (until it falls below half) and drops out of the split; one gatherer per tick moves from the most
-        // over-staffed resource.
+        // is "full" and drops out of the split; one gatherer per tick moves from the most over-staffed resource. No band
+        // below the cap: with one (cap/2) the LLM sat at 100 of 150 wood all match with no wood gatherer (AR-Q18 live).
         int[] stock = { eco.food, eco.wood, eco.gold };
         float openShare = 0;
         for (int i = 0; i < types.Length; i++)
         {
             int cap = LargestCost(types[i], eco.currentAge);
-            stockFull[i] = stock[i] >= cap || (stockFull[i] && stock[i] >= cap / 2);
+            stockFull[i] = stock[i] >= cap;
             if (!stockFull[i]) openShare += posture.gatherShare[i];
         }
         bool Open(int i) => openShare <= 0 || !stockFull[i];
@@ -954,7 +954,8 @@ public class SoloBotController : MonoBehaviour
             if (u != null && !u.IsDead && !u.IsGarrisoned && u.teamId == Team && u.unitType == UnitType.Scout) { scout = u; break; }
         if (scout == null)
         {
-            if (!economyFirst) TryTrain(UnitType.Scout, 1);
+            // A Scout in training is not on the field yet; wait before checking again so a second is not queued.
+            if (!economyFirst && TryTrain(UnitType.Scout, 1)) nextRescout = Time.time + 30f;
             return;
         }
         if (!TryPlan("Rescout", new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string> { scout.unitId }, targetTile = EnemyBase(tc, GridManager.Instance) })) return;

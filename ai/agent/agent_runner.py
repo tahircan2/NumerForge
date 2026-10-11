@@ -481,6 +481,9 @@ def situation_facts(brief: Any) -> dict:
     finished = {b for b, e in buildings.items() if e.get("count", 0) - e.get("under_construction", 0) > 0}
     age = int(_part(brief, "technology").get("current_age") or eco.get("current_age") or 1)
     facts["trainable_now"] = [u["name"] for u in _UNITS if u["trainedAt"] in finished and u["minAge"] <= age]
+    # AR-Q18: what each trainable unit still lacks, so a building's cost is never read as a unit's (live test).
+    facts["short"] = {n: short for n in facts["trainable_now"]
+                      if (short := {k: v - int(eco.get(k, 0)) for k, v in _UNIT_BY_NAME[n]["cost"].items() if v > int(eco.get(k, 0))})}
     facts["needs_building"] = {u["name"]: u["trainedAt"] for u in _UNITS if u["trainedAt"] not in finished}
     seen = _part(brief, "visible_enemies").get("by_type") or {}
     facts["counters"] = {t: [u["name"] for u in _beaters(_UNIT_BY_NAME[t])]
@@ -506,7 +509,9 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
                  f"gathering: {facts['gatherers'] or 'none'}.")
     if facts["town_center_idle"]:
         lines.append("- The Town Center is not training anything.")
-    lines.append(f"- Trainable now: {', '.join(facts['trainable_now']) or 'nothing'}. Not trainable until the building "
+    trainable = [n + (" (needs " + ", ".join(f"{v} more {k}" for k, v in facts["short"][n].items()) + ")"
+                      if n in facts["short"] else " (affordable)") for n in facts["trainable_now"]]
+    lines.append(f"- Trainable now (unit costs only, not building costs): {', '.join(trainable) or 'nothing'}. Not trainable until the building "
                  "is built (TRAIN_UNIT would be rejected; say so and offer to BUILD it): "
                  + (", ".join(f"{u} needs {b}" for u, b in facts["needs_building"].items()) or "none") + ".")
     nxt = facts.get("next_age")

@@ -35,7 +35,7 @@ public class ResourceCounterTween : MonoBehaviour
 
     public void Pulse()
     {
-        if (GameSettings.ReducedMotion) { transform.localScale = Vector3.one; return; }
+        if (GameSettings.ReducedMotion || !isActiveAndEnabled) { transform.localScale = Vector3.one; return; }
         Tween.Custom(this, new TweenSettings<float>(PulseScale, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiNormal)),
             (c, s) => c.transform.localScale = new Vector3(s, s, 1f));
     }
