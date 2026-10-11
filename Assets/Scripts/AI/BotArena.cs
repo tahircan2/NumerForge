@@ -67,6 +67,8 @@ public class BotArena : MonoBehaviour
         var p1 = new GameObject("SoloBotController (Player1)").AddComponent<SoloBotController>();
         p1.Team = "Player1";
         p1.DifficultyOverride = player1Difficulty;
+        p1.TraceRunId = p2.TraceRunId = runId;
+        p1.TraceSeed = p2.TraceSeed = (int)seed;
 
         // AR-Q11: bots wait for the AI service so an LLM side's first decision is not a start-up fallback.
         bool llm = GameData.GetBotDifficulty(player1Difficulty)?.llmStrategist == true || GameData.GetBotDifficulty(player2Difficulty)?.llmStrategist == true;

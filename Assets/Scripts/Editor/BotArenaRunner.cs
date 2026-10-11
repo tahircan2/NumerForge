@@ -26,6 +26,8 @@ public static class BotArenaRunner
         var names = difficulties.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToArray();
         foreach (var n in names) if (GameData.GetBotDifficulty(n) == null) return $"unknown difficulty '{n}'";
 
+        // AR-Q15c: the gateway the match starts inherits this; every LLM decision lands in a local, git-ignored log.
+        System.Environment.SetEnvironmentVariable("AI_STRATEGY_LOG", System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "evaluation", "logs", "strategy.jsonl")));
         var queue = new List<string>();
         string runId = System.DateTime.UtcNow.ToString("yyyyMMddTHHmmssfff");
         uint seed = seedBase;
