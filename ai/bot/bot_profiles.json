@@ -43,6 +43,7 @@
       "tacticSeconds": 0.25,
       "retreatHealth": 0.35,
       "scoutSeconds": 45,
+      "rescoutSeconds": 120,
       "postures": ["Boom", "Rush", "Timing", "Tech", "Defend"]
     },
     {
@@ -58,6 +59,7 @@
       "tacticSeconds": 0.25,
       "retreatHealth": 0.35,
       "scoutSeconds": 45,
+      "rescoutSeconds": 120,
       "llmStrategist": true,
       "postureHoldSeconds": 90,
       "postures": ["Boom", "Rush", "Timing", "Tech", "Defend"]
