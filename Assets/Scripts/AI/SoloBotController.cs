@@ -149,7 +149,7 @@ public class SoloBotController : MonoBehaviour
         AssignIdleWorkers(tc, eco);
 
         if (eco.maxPopulation - eco.currentPopulation <= 3 && Count(BuildingType.House) < difficulty.maxHouses && !AnySiteUnderConstruction(BuildingType.House)) TryBuild(BuildingType.House, tc);
-        bool needWorkers = CountWorkers() < Mathf.Max(4, difficulty.workerTarget + posture.workerDelta);
+        bool needWorkers = CountWorkers() < Mathf.Max(4, WorkerBase(eco) + posture.workerDelta);
         if (needWorkers) TryTrain(UnitType.Worker, 1);
 
         if (!AnySiteUnderConstruction())
@@ -335,7 +335,7 @@ public class SoloBotController : MonoBehaviour
             float score = name switch
             {
                 "Defend" => threatCount > 0 ? 2f + 0.5f * threatCount : Outnumbered(ownArmy, enemyArmy) ? 1.2f : 0.1f,
-                "Boom" => (workers < difficulty.workerTarget ? 1f + (difficulty.workerTarget - workers) / (float)difficulty.workerTarget : 0.4f) * (enemyArmy > ownArmy ? 0.5f : 1f),
+                "Boom" => (workers < WorkerBase(eco) ? 1f + (WorkerBase(eco) - workers) / (float)WorkerBase(eco) : 0.4f) * (enemyArmy > ownArmy ? 0.5f : 1f),
                 "Rush" => eco.currentAge == 1 && minutes < 5f ? 1.2f - 0.1f * enemyArmy : 0.2f,
                 "Timing" => eco.currentAge >= 2 || ownArmy >= difficulty.waveSize ? 1f + 0.5f * ownArmy / Mathf.Max(1, difficulty.waveSize) : 0.4f,
                 "Tech" => eco.currentAge < 3 && bank > 600 ? 1.3f : 0.5f,
@@ -553,7 +553,7 @@ public class SoloBotController : MonoBehaviour
             seenEnemies = seenList.ToArray(), ownArmy = ownList.ToArray(),
             weather = WeatherManager.Instance != null ? WeatherManager.Instance.currentWeather.ToString() : "",
             currentPosture = posture?.name ?? "", currentInvest = investGoal?.key ?? "", attacksSoFar = AttackCount,
-            workerTarget = difficulty.workerTarget, secondsSinceWave = AttackCount > 0 ? Mathf.RoundToInt(Time.time - lastWave) : -1
+            workerTarget = WorkerBase(eco), secondsSinceWave = AttackCount > 0 ? Mathf.RoundToInt(Time.time - lastWave) : -1
         };
     }
 
@@ -1024,6 +1024,15 @@ public class SoloBotController : MonoBehaviour
         foreach (var b in FogOfWarManager.RegisteredBuildings)
             if (b != null && b.teamId == Team && !b.IsDestroyed && b.IsUnderConstruction && (type == null || b.buildingType == type)) return true;
         return false;
+    }
+
+    // AR-Q14: workerTarget is the worker count at the starting population cap; the goal keeps that share of the current
+    // cap (Houses, ages), so the economy grows with the army instead of stopping at a fixed count.
+    private int WorkerBase(TeamEconomyData eco)
+    {
+        int startCap = 0;
+        foreach (var t in GameData.Technologies) if (t.IsAge && t.age == 1) startCap = t.populationCap;
+        return startCap > 0 ? Mathf.RoundToInt(difficulty.workerTarget * eco.maxPopulation / (float)startCap) : difficulty.workerTarget;
     }
 
     private int CountWorkers()

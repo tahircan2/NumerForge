@@ -1,14 +1,14 @@
 # Bot arena summary (A6-04)
 
-Matches: 221 (time-cap decisions: 25). Draw counts ½. Source: `evaluation/bot_arena/results.csv`.
+Matches: 243 (time-cap decisions: 25). Draw counts ½. Source: `evaluation/bot_arena/results.csv`.
 
 Historical aggregate; includes resource-score picks at the time cap. Use run-filtered metrics.jsonl reports for current validation.
 
 | Difficulty | Matches | Score outcome share (incl. timeout) |
 |---|---|---|
 | Easy | 16 | %19 |
-| Normal | 21 | %52 |
-| Hard | 211 | %57 |
-| LLM | 194 | %44 |
+| Normal | 23 | %52 |
+| Hard | 233 | %58 |
+| LLM | 214 | %43 |
 
 Historical outcome-order diagnostic Easy < Normal < Hard: **ordered**. This is not a certified difficulty curve.
