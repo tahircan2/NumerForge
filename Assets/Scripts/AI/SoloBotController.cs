@@ -46,6 +46,10 @@ public class SoloBotController : MonoBehaviour
 
     // Fog-fair memory: enemy units this team has seen, keyed by id, forgotten after EnemyMemorySeconds unseen.
     private readonly Dictionary<string, (UnitType type, float seenAt)> seenEnemies = new Dictionary<string, (UnitType, float)>();
+    // AR-Q15: enemy buildings this team has seen, kept until it sees the spot empty (same rule as the fog ghosts).
+    private readonly Dictionary<string, (BuildingType type, Vector3 pos, float seenAt)> seenBuildings = new Dictionary<string, (BuildingType, Vector3, float)>();
+    private float nextRescout, lastScoutAt;
+    private bool economyFirst;
 
     public readonly List<string> PostureHistory = new List<string>();
     public int AttackCount { get; private set; }
@@ -78,7 +82,8 @@ public class SoloBotController : MonoBehaviour
         public int age, food, wood, gold, population, maxPopulation, workers, idleWorkers, army, armyHpPercent, waveSize, attacksSoFar;
         public int workerTarget, secondsSinceWave;
         public int proofsOwn, proofsEnemy, proofsToWin, proofTarget, proofSecondsLeft;
-        public string[] seenEnemies, ownArmy;
+        public string[] seenEnemies, ownArmy, seenEnemyBuildings;
+        public int secondsSinceScout;
         public string weather, currentPosture, currentInvest;
     }
 
@@ -116,6 +121,9 @@ public class SoloBotController : MonoBehaviour
         retreated.Clear();
         proofUnits.Clear();
         seenEnemies.Clear();
+        seenBuildings.Clear();
+        nextRescout = Time.time + difficulty.rescoutSeconds;
+        lastScoutAt = -1f;
         PostureHistory.Clear();
         AttackCount = LlmDirectives = LlmFallbacks = 0;
         ScoutOrders = ProofGroupDecisions = ProofAdjustments = OperationAttempts = OperationSuccesses = 0;
@@ -151,6 +159,7 @@ public class SoloBotController : MonoBehaviour
         if (eco.maxPopulation - eco.currentPopulation <= 3 && Count(BuildingType.House) < difficulty.maxHouses && !AnySiteUnderConstruction(BuildingType.House)) TryBuild(BuildingType.House, tc);
         bool needWorkers = CountWorkers() < Mathf.Max(4, WorkerBase(eco) + posture.workerDelta);
         if (needWorkers) TryTrain(UnitType.Worker, 1);
+        economyFirst = needWorkers;
 
         if (!AnySiteUnderConstruction())
             foreach (var type in posture.Builds)
@@ -168,6 +177,7 @@ public class SoloBotController : MonoBehaviour
         // economy never grew past a few gatherers.
         if (threatCount > 0 || !needWorkers) TrainMilitary(tc, threatCount > 0);
         SendScout(tc);
+        Rescout(tc, threatCount);
 
         var army = Army();
         if (threatCount > 0)
@@ -473,19 +483,28 @@ public class SoloBotController : MonoBehaviour
         if (investGoal.prerequisites != null)
             foreach (var pre in investGoal.prerequisites)
                 if (System.Enum.TryParse(pre, out BuildingType b) && Count(b) == 0 && !AnySiteUnderConstruction()) TryBuild(b, tc);
-        TryPlan($"Research {investGoal.key}", new ActionData { actionType = "RESEARCH", technologyId = investGoal.key });
+        if (!GoalQueued()) TryPlan($"Research {investGoal.key}", new ActionData { actionType = "RESEARCH", technologyId = investGoal.key });
+    }
+
+    // A queued goal is already paid: holding the reserve through its research time starved the army (AR-Q15 trial).
+    private bool GoalQueued()
+    {
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b is Academy a && !a.IsDestroyed && a.teamId == Team && a.IsResearchQueued(investGoal.key)) return true;
+        return false;
     }
 
     // AR-Q13: while saving, a spend may not dip below the goal's cost in any resource the goal needs. Workers (bounded by
     // the worker goal), Houses, the goal's own prerequisites and anything under attack are exempt.
     private bool KeepsReserve(ActionData a)
     {
-        if (investGoal == null || underThreat) return true;
+        if (investGoal == null || underThreat || GoalQueued()) return true;
         ResourceCost cost;
         switch (a.actionType)
         {
             case "TRAIN_UNIT":
-                if (!System.Enum.TryParse(a.unitType, out UnitType u) || u == UnitType.Worker) return true;
+                // A minimum army (half a wave) is kept while saving; with none the saving bot was overrun (F-Q14-1).
+                if (!System.Enum.TryParse(a.unitType, out UnitType u) || u == UnitType.Worker || Army().Count < difficulty.waveSize / 2) return true;
                 var c = GameData.GetUnit(u).cost;
                 int n = Mathf.Max(1, a.count);
                 cost = new ResourceCost { food = c.food * n, wood = c.wood * n, gold = c.gold * n };
@@ -533,6 +552,11 @@ public class SoloBotController : MonoBehaviour
             own[u.unitType] = own.TryGetValue(u.unitType, out int c) ? c + 1 : 1;
             hp += u.currentHealth; maxHp += u.maxHealth;
         }
+        var buildings = new Dictionary<BuildingType, (int count, float lastSeen)>();
+        foreach (var b in seenBuildings.Values)
+            buildings[b.type] = buildings.TryGetValue(b.type, out var c) ? (c.count + 1, Mathf.Max(c.lastSeen, b.seenAt)) : (1, b.seenAt);
+        var buildingList = new List<string>();
+        foreach (var kv in buildings) buildingList.Add($"{kv.Key} x{kv.Value.count} (seen {Mathf.RoundToInt(Time.time - kv.Value.lastSeen)}s ago)");
         var ownList = new List<string>();
         foreach (var kv in own) ownList.Add($"{kv.Key} x{kv.Value}");
         // Public Obelisk score (both HUDs show it); proofTarget 0 = no event running.
@@ -550,7 +574,8 @@ public class SoloBotController : MonoBehaviour
             population = eco.currentPopulation, maxPopulation = eco.maxPopulation,
             workers = CountWorkers(), idleWorkers = idle, army = Army().Count, waveSize = difficulty.waveSize,
             armyHpPercent = maxHp > 0 ? 100 * hp / maxHp : 100,
-            seenEnemies = seenList.ToArray(), ownArmy = ownList.ToArray(),
+            seenEnemies = seenList.ToArray(), ownArmy = ownList.ToArray(), seenEnemyBuildings = buildingList.ToArray(),
+            secondsSinceScout = lastScoutAt >= 0f ? Mathf.RoundToInt(Time.time - lastScoutAt) : -1,
             weather = WeatherManager.Instance != null ? WeatherManager.Instance.currentWeather.ToString() : "",
             currentPosture = posture?.name ?? "", currentInvest = investGoal?.key ?? "", attacksSoFar = AttackCount,
             workerTarget = WorkerBase(eco), secondsSinceWave = AttackCount > 0 ? Mathf.RoundToInt(Time.time - lastWave) : -1
@@ -588,6 +613,18 @@ public class SoloBotController : MonoBehaviour
         var stale = new List<string>();
         foreach (var kv in seenEnemies) if (Time.time - kv.Value.seenAt > EnemyMemorySeconds) stale.Add(kv.Key);
         foreach (var id in stale) seenEnemies.Remove(id);
+
+        var visibleNow = new HashSet<string>();
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b == null || b.IsDestroyed || string.IsNullOrEmpty(b.teamId) || b.teamId == Team || !VisibilityService.IsBuildingVisible(Team, b)) continue;
+            seenBuildings[b.buildingId] = (b.buildingType, b.transform.position, Time.time);
+            visibleNow.Add(b.buildingId);
+        }
+        stale.Clear();
+        foreach (var kv in seenBuildings)
+            if (!visibleNow.Contains(kv.Key) && VisibilityService.IsEnemyVisible(Team, kv.Value.pos)) stale.Add(kv.Key);
+        foreach (var id in stale) seenBuildings.Remove(id);
         return threat;
     }
 
@@ -763,7 +800,7 @@ public class SoloBotController : MonoBehaviour
     {
         var gm = GridManager.Instance;
         if (gm == null) return;
-        Vector2Int target = VisibleEnemyTile() ?? Mirror(tc, gm);
+        Vector2Int target = VisibleEnemyTile() ?? EnemyBase(tc, gm);
         if (minSize > 1) army.RemoveAll(retreated.Contains);
         if (army.Count < minSize) return;
         foreach (var id in Adepts()) if (!proofUnits.Contains(id)) army.Add(id);
@@ -787,7 +824,7 @@ public class SoloBotController : MonoBehaviour
     {
         var army = new List<string>();
         foreach (var u in FogOfWarManager.RegisteredUnits)
-            if (u != null && !u.IsDead && !u.IsGarrisoned && u.teamId == Team && u.unitType != UnitType.Worker && u.unitType != UnitType.NumericAdept)
+            if (u != null && !u.IsDead && !u.IsGarrisoned && u.teamId == Team && u.unitType != UnitType.Worker && u.unitType != UnitType.NumericAdept && u.unitType != UnitType.Scout)
                 army.Add(u.unitId);
         return army;
     }
@@ -822,13 +859,42 @@ public class SoloBotController : MonoBehaviour
         foreach (var w in FindObjectsByType<WorkerUnit>())
             if (w != null && w.teamId == Team && !w.IsDead && !w.IsGarrisoned && !w.isConstructing && (scout == null || w.state == UnitState.Idle)) scout = w;
         if (scout == null) return;
-        scouted = TryPlan("Scout", new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string> { scout.unitId }, targetTile = Mirror(tc, GridManager.Instance) });
+        scouted = TryPlan("Scout", new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string> { scout.unitId }, targetTile = EnemyBase(tc, GridManager.Instance) });
         if (scouted) { RecordScout(); Debug.Log($"[SoloBot] scout {scout.unitId} sent"); }
+    }
+
+    // AR-Q15: a Scout unit revisits the enemy base every rescoutSeconds while home is safe; one is trained when none
+    // is alive (after the worker goal, so food goes to the economy first).
+    private void Rescout(TownCenter tc, int threatCount)
+    {
+        if (difficulty.rescoutSeconds <= 0f || threatCount > 0 || Time.time < nextRescout || GridManager.Instance == null) return;
+        Unit scout = null;
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+            if (u != null && !u.IsDead && !u.IsGarrisoned && u.teamId == Team && u.unitType == UnitType.Scout) { scout = u; break; }
+        if (scout == null)
+        {
+            if (!economyFirst) TryTrain(UnitType.Scout, 1);
+            return;
+        }
+        if (!TryPlan("Rescout", new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string> { scout.unitId }, targetTile = EnemyBase(tc, GridManager.Instance) })) return;
+        nextRescout = Time.time + difficulty.rescoutSeconds;
+        RecordScout();
+    }
+
+    /// <summary>The enemy Town Center this team last saw, else the mirrored start guess.</summary>
+    private Vector2Int EnemyBase(TownCenter tc, GridManager gm)
+    {
+        float best = -1f; Vector3 pos = default;
+        foreach (var kv in seenBuildings)
+            if (kv.Value.type == BuildingType.TownCenter && kv.Value.seenAt > best) { best = kv.Value.seenAt; pos = kv.Value.pos; }
+        Node n = best >= 0f ? gm.NodeFromWorldPoint(pos) : null;
+        return n != null ? new Vector2Int(n.gridX, n.gridY) : Mirror(tc, gm);
     }
 
     private void RecordScout()
     {
         ScoutOrders++;
+        lastScoutAt = Time.time;
         if (FirstScoutSeconds < 0) FirstScoutSeconds = Time.time - matchStart;
     }
 
