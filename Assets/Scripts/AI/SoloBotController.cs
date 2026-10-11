@@ -60,13 +60,17 @@ public class SoloBotController : MonoBehaviour
 
     private static readonly string StrategyUrl = new System.Uri(new System.Uri(AiRequestRouter.GatewayUrl), "/strategy").ToString();
     private bool llmPending;
+    private GameData.TechDef investGoal;
+    private bool underThreat;
+    public int Investments { get; private set; }
     public bool LlmPending => llmPending;
     private bool llmFailing;
     private int matchId;
 
     [System.Serializable] private class PostureOption { public string name; public string label; public bool attacks, advanceAge, research; public int workerDelta; }
-    [System.Serializable] private class StrategyRequest { public Situation situation; public PostureOption[] postures; }
-    [System.Serializable] private class StrategyReply { public bool ok; public string posture; public string reason; public string error_code; public float latency_ms; }
+    [System.Serializable] private class InvestOption { public string key, kind, effect; public int food, wood, gold; public string[] missing; }
+    [System.Serializable] private class StrategyRequest { public Situation situation; public PostureOption[] postures; public InvestOption[] investments; }
+    [System.Serializable] private class StrategyReply { public bool ok; public string posture; public string invest; public string reason; public string error_code; public float latency_ms; }
     [System.Serializable]
     private class Situation
     {
@@ -75,7 +79,7 @@ public class SoloBotController : MonoBehaviour
         public int workerTarget, secondsSinceWave;
         public int proofsOwn, proofsEnemy, proofsToWin, proofTarget, proofSecondsLeft;
         public string[] seenEnemies, ownArmy;
-        public string weather, currentPosture;
+        public string weather, currentPosture, currentInvest;
     }
 
     private void Update()
@@ -117,6 +121,8 @@ public class SoloBotController : MonoBehaviour
         ScoutOrders = ProofGroupDecisions = ProofAdjustments = OperationAttempts = OperationSuccesses = 0;
         FirstScoutSeconds = -1;
         llmFailing = false;
+        investGoal = null;
+        Investments = 0;
         matchId++;
         Debug.Log($"[SoloBot] {Team} difficulty {difficulty.name}");
     }
@@ -129,6 +135,7 @@ public class SoloBotController : MonoBehaviour
         if (tc == null) return;
 
         Vector2Int? threat = Scout(tc.transform.position, BaseRadius(), out int threatCount);
+        underThreat = threatCount > 0;
         if (Time.time >= nextStrategy || (threatCount > 0 && posture?.name != "Defend"))
         {
             nextStrategy = Time.time + difficulty.strategistSeconds;
@@ -149,8 +156,13 @@ public class SoloBotController : MonoBehaviour
             foreach (var type in posture.Builds)
                 if (Count(type) == 0 && TryBuild(type, tc)) break;
 
-        if (posture.advanceAge && eco.currentAge < 3) TryResearchNext(eco, ages: true);
-        if (posture.research) TryResearchNext(eco, ages: false);
+        // AR-Q13: the LLM Komutan researches only what it chose to save for; the rule path keeps posture research.
+        if (difficulty.llmStrategist && !llmFailing) PursueInvestment(eco, tc);
+        else
+        {
+            if (posture.advanceAge && eco.currentAge < 3) TryResearchNext(eco, ages: true);
+            if (posture.research) TryResearchNext(eco, ages: false);
+        }
 
         // AR-Q11: below the worker goal, food goes to workers; a 40-food archer used to win every tick and the
         // economy never grew past a few gatherers.
@@ -370,7 +382,7 @@ public class SoloBotController : MonoBehaviour
             if (name == "Defend" && !outnumbered) continue;
             postures.Add(new PostureOption { name = name, label = p.label, attacks = p.attacks, advanceAge = p.advanceAge, research = p.research, workerDelta = p.workerDelta });
         }
-        string body = JsonUtility.ToJson(new StrategyRequest { situation = BuildSituation(eco), postures = postures.ToArray() });
+        string body = JsonUtility.ToJson(new StrategyRequest { situation = BuildSituation(eco), postures = postures.ToArray(), investments = InvestOptions(eco) });
 
         StrategyReply reply = null;
         string error;
@@ -406,6 +418,7 @@ public class SoloBotController : MonoBehaviour
                 Debug.Log($"[SoloBot] LLM strategist failed ({error ?? $"posture '{reply?.posture}' not allowed"}) → rule-based");
                 if (!llmFailing) HudOverlay.Toast("Bot: LLM stratejist ulaşılamadı — kural tabanlı");
                 llmFailing = true;
+                investGoal = null;
             }
             var now = PlayerEconomy.Instance?.GetEconomy(Team);
             if (now != null) ChoosePosture(now, threats);
@@ -414,9 +427,85 @@ public class SoloBotController : MonoBehaviour
         LlmDirectives++;
         llmFailing = false;
         Debug.Log($"[SoloBot] LLM posture {posture?.name ?? "-"} → {chosen.name} ({reply.latency_ms:0} ms): {reply.reason}");
+        // "" keeps the current goal so a saving plan survives turns; "none" drops it.
+        var goal = string.IsNullOrEmpty(reply.invest) ? investGoal : reply.invest == "none" ? null : GameData.FindTechnology(reply.invest);
+        if (goal != investGoal)
+        {
+            Debug.Log($"[SoloBot] {Team} invest {investGoal?.key ?? "-"} → {goal?.key ?? "-"}");
+            if (goal != null) Investments++;
+            investGoal = goal;
+        }
         if (chosen == posture) yield break;
         SetPosture(chosen);
         llmHoldUntil = Time.time + difficulty.postureHoldSeconds;
+    }
+
+    // AR-Q13: what the model may save for now — the next age and this age's unresearched technologies, with the
+    // prerequisite buildings still missing (the bot builds them). Numbers and text come from technologies.json.
+    private InvestOption[] InvestOptions(TeamEconomyData eco)
+    {
+        var list = new List<InvestOption>();
+        foreach (var t in GameData.Technologies)
+        {
+            if (t.IsAge ? t.age != eco.currentAge + 1 : t.age > eco.currentAge || eco.HasResearched(t.key)) continue;
+            var missing = new List<string>();
+            if (t.prerequisites != null)
+                foreach (var pre in t.prerequisites)
+                    if (System.Enum.TryParse(pre, out BuildingType b) && Count(b) == 0) missing.Add(pre);
+            var effects = new List<string>();
+            if (t.effects != null) foreach (var e in t.effects) effects.Add($"{e.target} {e.stat} +{e.add} x{e.multiply}");
+            string effect = (t.description + (effects.Count > 0 ? " (" + string.Join(", ", effects) + ")" : "")).Trim();
+            list.Add(new InvestOption { key = t.key, kind = t.IsAge ? "age" : "technology", food = t.cost.food, wood = t.cost.wood, gold = t.cost.gold,
+                effect = effect.Length > 300 ? effect.Substring(0, 300) : effect, missing = missing.ToArray() });
+        }
+        return list.ToArray();
+    }
+
+    private void PursueInvestment(TeamEconomyData eco, TownCenter tc)
+    {
+        if (investGoal == null) return;
+        if (investGoal.IsAge ? eco.currentAge >= investGoal.age : eco.HasResearched(investGoal.key))
+        {
+            Debug.Log($"[SoloBot] {Team} invest {investGoal.key} done");
+            investGoal = null;
+            return;
+        }
+        if (investGoal.prerequisites != null)
+            foreach (var pre in investGoal.prerequisites)
+                if (System.Enum.TryParse(pre, out BuildingType b) && Count(b) == 0 && !AnySiteUnderConstruction()) TryBuild(b, tc);
+        TryPlan($"Research {investGoal.key}", new ActionData { actionType = "RESEARCH", technologyId = investGoal.key });
+    }
+
+    // AR-Q13: while saving, a spend may not dip below the goal's cost in any resource the goal needs. Workers (bounded by
+    // the worker goal), Houses, the goal's own prerequisites and anything under attack are exempt.
+    private bool KeepsReserve(ActionData a)
+    {
+        if (investGoal == null || underThreat) return true;
+        ResourceCost cost;
+        switch (a.actionType)
+        {
+            case "TRAIN_UNIT":
+                if (!System.Enum.TryParse(a.unitType, out UnitType u) || u == UnitType.Worker) return true;
+                var c = GameData.GetUnit(u).cost;
+                int n = Mathf.Max(1, a.count);
+                cost = new ResourceCost { food = c.food * n, wood = c.wood * n, gold = c.gold * n };
+                break;
+            case "BUILD":
+                if (!System.Enum.TryParse(a.buildingType, out BuildingType b) || b == BuildingType.House
+                    || (investGoal.prerequisites != null && System.Array.IndexOf(investGoal.prerequisites, b.ToString()) >= 0)) return true;
+                cost = GameData.GetBuilding(b).cost;
+                break;
+            case "RESEARCH":
+                var t = GameData.FindTechnology(a.technologyId);
+                if (t == null || t == investGoal) return true;
+                cost = t.cost;
+                break;
+            default: return true;
+        }
+        var eco = PlayerEconomy.Instance?.GetEconomy(Team);
+        if (eco == null) return true;
+        var g = investGoal.cost;
+        return (g.food == 0 || eco.food - cost.food >= g.food) && (g.wood == 0 || eco.wood - cost.wood >= g.wood) && (g.gold == 0 || eco.gold - cost.gold >= g.gold);
     }
 
     private int ThreatsNow()
@@ -463,8 +552,8 @@ public class SoloBotController : MonoBehaviour
             armyHpPercent = maxHp > 0 ? 100 * hp / maxHp : 100,
             seenEnemies = seenList.ToArray(), ownArmy = ownList.ToArray(),
             weather = WeatherManager.Instance != null ? WeatherManager.Instance.currentWeather.ToString() : "",
-            currentPosture = posture?.name ?? "", attacksSoFar = AttackCount,
-            workerTarget = difficulty.workerTarget, secondsSinceWave = Mathf.RoundToInt(Time.time - lastWave)
+            currentPosture = posture?.name ?? "", currentInvest = investGoal?.key ?? "", attacksSoFar = AttackCount,
+            workerTarget = difficulty.workerTarget, secondsSinceWave = AttackCount > 0 ? Mathf.RoundToInt(Time.time - lastWave) : -1
         };
     }
 
@@ -910,6 +999,7 @@ public class SoloBotController : MonoBehaviour
     {
         var plan = new ActionPlanData { summary = summary, confidence = 1f, plan_id = $"bot-{++planCounter}" };
         plan.actions.Add(action);
+        if (!KeepsReserve(action)) return false;
         if (!GameActionValidator.ValidatePlan(plan.actions, null, Team).AllValid) return false;
         return AiCommanderPanel.ExecutePlanOnHost(plan, Team, out _);
     }
