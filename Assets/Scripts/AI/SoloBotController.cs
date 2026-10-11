@@ -508,8 +508,9 @@ public class SoloBotController : MonoBehaviour
         switch (a.actionType)
         {
             case "TRAIN_UNIT":
-                // A minimum army (half a wave) is kept while saving; with none the saving bot was overrun (F-Q14-1).
-                if (!System.Enum.TryParse(a.unitType, out UnitType u) || u == UnitType.Worker || Army().Count < difficulty.waveSize / 2) return true;
+                // A full wave is kept while saving: with none the saving bot was overrun (F-Q14-1), with half a wave its
+                // army stalled one unit short of attacking (F-Q15-2).
+                if (!System.Enum.TryParse(a.unitType, out UnitType u) || u == UnitType.Worker || Army().Count < difficulty.waveSize) return true;
                 var c = GameData.GetUnit(u).cost;
                 int n = Mathf.Max(1, a.count);
                 cost = new ResourceCost { food = c.food * n, wood = c.wood * n, gold = c.gold * n };
