@@ -446,6 +446,11 @@ def test_strategy_focus_only_offered_units():
             parts=[ToolCallPart(info.output_tools[0].name, {"posture": "Boom", "focus": unit, "reason": "atlı geliyor"})]))
     assert agent_runner.strategy_directive({}, _POSTURES, [], units, model=model_focusing("Spearman"))["focus"] == "Spearman"
     assert not agent_runner.strategy_directive({}, _POSTURES, [], units, model=model_focusing("Cavalry"))["ok"]
+    # AR-Q18b live match: Spearman against 8 seen Archers is retried, then rejected; 2 Archers is not enough evidence.
+    seen = {"seenEnemies": ["Archer x8 (seen 0s ago)"]}
+    assert "countered by the 8 seen Archer" in agent_runner.focus_problem("Spearman", seen)
+    assert agent_runner.focus_problem("Spearman", {"seenEnemies": ["Archer x2 (seen 0s ago)"]}) is None
+    assert not agent_runner.strategy_directive(seen, _POSTURES, [], units, model=model_focusing("Spearman"))["ok"]
 
 
 def test_strategy_investments_validated_and_chosen():

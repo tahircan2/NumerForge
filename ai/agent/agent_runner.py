@@ -926,6 +926,21 @@ tell you what to counter before its army arrives.
 `reason`: one short Turkish sentence naming the facts behind the choice."""
 
 
+def focus_problem(focus: str, situation: dict) -> Optional[str]:
+    """AR-Q18b: why massing `focus` is wrong, or None — an enemy type seen at least 3 times counters it (units.json).
+    Live 1x match: against 8 Archers the model wrote "spearmen are weak here" and still chose Spearman."""
+    unit = _UNIT_BY_NAME.get(focus)
+    if not unit:
+        return None
+    for seen in situation.get("seenEnemies") or []:
+        m = re.match(r"(\w+) x(\d+)", str(seen))
+        enemy = _UNIT_BY_NAME.get(m.group(1)) if m else None
+        if enemy and int(m.group(2)) >= 3 and focus in enemy.get("counters", []):
+            return (f"focus {focus} is countered by the {m.group(2)} seen {enemy['name']} ({enemy['name']} beats "
+                    f"{', '.join(enemy['counters'])}, units.json). Pick another focus or \"\".")
+    return None
+
+
 def strategy_directive(situation: dict, postures: list[dict], investments: list[dict] = (), units: list[dict] = (),
                        model=None) -> dict:
     """LLM Komutan (A6-03): a typed StrategyDirective whose posture can only be one of `postures` (the host sends them
@@ -943,6 +958,14 @@ def strategy_directive(situation: dict, postures: list[dict], investments: list[
 
     agent = Agent(model or f"openai:{MODEL_NAME}", output_type=StrategyDirective, retries=1, defer_model_check=True,
                   instructions=[STRATEGY_PROMPT, RULE_SUMMARY], model_settings=_model_settings("low"))
+
+    @agent.output_validator
+    def _check_focus(out: StrategyDirective) -> StrategyDirective:
+        wrong = focus_problem(out.focus, situation)
+        if wrong:
+            raise ModelRetry(wrong)
+        return out
+
     prompt = json.dumps({"postures": postures, "investments": list(investments), "units": list(units), "situation": situation},
                         ensure_ascii=False)
     start = time.time()
