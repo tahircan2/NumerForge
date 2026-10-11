@@ -33,6 +33,7 @@ public class SoloBotController : MonoBehaviour
     private float nextStrategy;
     private float llmHoldUntil;
     private float nextWave;
+    private float lastWave;
     private int planCounter;
     private int mixIndex;
     private float nextTactic;
@@ -71,6 +72,8 @@ public class SoloBotController : MonoBehaviour
     {
         public float minutes;
         public int age, food, wood, gold, population, maxPopulation, workers, idleWorkers, army, armyHpPercent, waveSize, attacksSoFar;
+        public int workerTarget, secondsSinceWave;
+        public int proofsOwn, proofsEnemy, proofsToWin, proofTarget, proofSecondsLeft;
         public string[] seenEnemies, ownArmy;
         public string weather, currentPosture;
     }
@@ -102,6 +105,7 @@ public class SoloBotController : MonoBehaviour
         matchStart = Time.time;
         nextDecision = nextStrategy = llmHoldUntil = Time.time;
         nextWave = Time.time + difficulty.waveCooldownSeconds;
+        lastWave = Time.time;
         mixIndex = 0;
         nextTactic = Time.time;
         scouted = sheltering = false;
@@ -165,7 +169,8 @@ public class SoloBotController : MonoBehaviour
             TryProof(tc);
             army.RemoveAll(proofUnits.Contains);
             if (Time.time >= nextWave && army.Count > 0 && Starved(tc, eco)) TryAttackWave(tc, army, 1);
-            else if (posture.attacks && Time.time >= nextWave && army.Count >= difficulty.waveSize) TryAttackWave(tc, army, difficulty.waveSize);
+            // AR-Q12: a non-attacking posture still commits an army twice the wave size instead of idling it at home.
+            else if (Time.time >= nextWave && army.Count >= difficulty.waveSize * (posture.attacks ? 1 : 2)) TryAttackWave(tc, army, difficulty.waveSize);
         }
     }
 
@@ -441,8 +446,16 @@ public class SoloBotController : MonoBehaviour
         }
         var ownList = new List<string>();
         foreach (var kv in own) ownList.Add($"{kv.Key} x{kv.Value}");
+        // Public Obelisk score (both HUDs show it); proofTarget 0 = no event running.
+        var proof = ObeliskProofManager.Instance;
+        bool p1 = Team == "Player1";
         return new Situation
         {
+            proofsOwn = proof == null ? 0 : p1 ? proof.ProofsP1 : proof.ProofsP2,
+            proofsEnemy = proof == null ? 0 : p1 ? proof.ProofsP2 : proof.ProofsP1,
+            proofsToWin = GameData.Constants.obeliskProof.proofsToWin,
+            proofTarget = proof != null && proof.Active ? proof.Target : 0,
+            proofSecondsLeft = proof != null && proof.Active ? Mathf.CeilToInt(proof.Remaining) : 0,
             minutes = Mathf.Round((Time.time - matchStart) / 6f) / 10f,
             age = eco.currentAge, food = eco.food, wood = eco.wood, gold = eco.gold,
             population = eco.currentPopulation, maxPopulation = eco.maxPopulation,
@@ -450,7 +463,8 @@ public class SoloBotController : MonoBehaviour
             armyHpPercent = maxHp > 0 ? 100 * hp / maxHp : 100,
             seenEnemies = seenList.ToArray(), ownArmy = ownList.ToArray(),
             weather = WeatherManager.Instance != null ? WeatherManager.Instance.currentWeather.ToString() : "",
-            currentPosture = posture?.name ?? "", attacksSoFar = AttackCount
+            currentPosture = posture?.name ?? "", attacksSoFar = AttackCount,
+            workerTarget = difficulty.workerTarget, secondsSinceWave = Mathf.RoundToInt(Time.time - lastWave)
         };
     }
 
@@ -667,6 +681,7 @@ public class SoloBotController : MonoBehaviour
         if (TryPlan("Attack wave", new ActionData { actionType = "MOVE_GROUP", unitIds = army, targetTile = target }))
         {
             nextWave = Time.time + difficulty.waveCooldownSeconds;
+            lastWave = Time.time;
             AttackCount++;
         }
     }
