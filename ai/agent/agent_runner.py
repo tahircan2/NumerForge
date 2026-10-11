@@ -718,6 +718,27 @@ def log_qa(traced: dict, session_id: str) -> None:
         logger.warning(f"AI_QA_LOG not written: {e}")
 
 
+def log_strategy(trace, situation: dict, postures: list[dict], investments: list[dict], result: dict) -> None:
+    """AR-Q15c: with AI_STRATEGY_LOG set, one JSON line per /strategy decision (the bot's own fog-fair situation, the
+    offered options, the answer) so prompt changes can be replayed offline and decisions joined to arena outcomes by
+    trace (run, seed, team). Opt-in and local; a write failure never fails the reply."""
+    path = os.getenv("AI_STRATEGY_LOG")
+    if not path:
+        return
+    trace = trace if isinstance(trace, dict) else {}
+    tag = {k: trace[k] for k, t in (("runId", str), ("team", str), ("seed", int))
+           if isinstance(trace.get(k), t) and not isinstance(trace.get(k), bool) and len(str(trace[k])) <= 40}
+    row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "trace": tag, "situation": situation,
+           "postures": [p["name"] for p in postures], "investments": investments,
+           **{k: result.get(k) for k in ("ok", "posture", "invest", "reason", "error_code", "latency_ms", "model", "usd")}}
+    try:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        with _qa_log_lock, open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
+    except OSError as e:
+        logger.warning(f"AI_STRATEGY_LOG not written: {e}")
+
+
 def _last_turns(messages: list, turns: int) -> list:
     """Keep the last `turns` question/answer turns; cut only at a user prompt so tool calls stay paired."""
     starts = [i for i, m in enumerate(messages)
@@ -913,11 +934,13 @@ def strategy_directive(situation: dict, postures: list[dict], investments: list[
     start = time.time()
     try:
         result = asyncio.run(asyncio.wait_for(agent.run(prompt), timeout=STRATEGY_TIMEOUT_S))
-        record_spend(_tokens(result.usage))
+        tokens = _tokens(result.usage)
+        record_spend(tokens)
         out = result.output
     except Exception as e:
         return {"ok": False, "error_code": _error_code(e), "model": MODEL_NAME}
     return {"ok": True, "posture": out.posture, "invest": out.invest, "reason": out.reason, "model": MODEL_NAME,
+            "usd": round(cost_usd(tokens, MODEL_NAME), 6),
             "latency_ms": round((time.time() - start) * 1000.0, 1)}
 
 

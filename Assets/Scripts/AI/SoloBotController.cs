@@ -22,6 +22,9 @@ public class SoloBotController : MonoBehaviour
     // A6-04: the bot-vs-bot arena runs a second controller as Player1 with its own difficulty.
     public string Team = "Player2";
     public string DifficultyOverride;
+    // AR-Q15c: arena run/seed tag for the gateway's decision log (not sent to the model).
+    public string TraceRunId;
+    public int TraceSeed;
     private const int BuildSearchRadius = 14;
     private const float EnemyMemorySeconds = 90f;
     private const float SwitchMargin = 1.15f;
@@ -73,7 +76,8 @@ public class SoloBotController : MonoBehaviour
 
     [System.Serializable] private class PostureOption { public string name; public string label; public bool attacks, advanceAge, research; public int workerDelta; }
     [System.Serializable] private class InvestOption { public string key, kind, effect; public int food, wood, gold; public string[] missing; }
-    [System.Serializable] private class StrategyRequest { public Situation situation; public PostureOption[] postures; public InvestOption[] investments; }
+    [System.Serializable] private class Trace { public string runId, team; public int seed; }
+    [System.Serializable] private class StrategyRequest { public Situation situation; public PostureOption[] postures; public InvestOption[] investments; public Trace trace; }
     [System.Serializable] private class StrategyReply { public bool ok; public string posture; public string invest; public string reason; public string error_code; public float latency_ms; }
     [System.Serializable]
     private class Situation
@@ -392,7 +396,8 @@ public class SoloBotController : MonoBehaviour
             if (name == "Defend" && !outnumbered) continue;
             postures.Add(new PostureOption { name = name, label = p.label, attacks = p.attacks, advanceAge = p.advanceAge, research = p.research, workerDelta = p.workerDelta });
         }
-        string body = JsonUtility.ToJson(new StrategyRequest { situation = BuildSituation(eco), postures = postures.ToArray(), investments = InvestOptions(eco) });
+        string body = JsonUtility.ToJson(new StrategyRequest { situation = BuildSituation(eco), postures = postures.ToArray(), investments = InvestOptions(eco),
+            trace = new Trace { runId = TraceRunId ?? "", team = Team, seed = TraceSeed } });
 
         StrategyReply reply = null;
         string error;

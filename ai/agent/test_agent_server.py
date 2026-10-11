@@ -406,6 +406,26 @@ def test_strategy_request_keeps_posture_effects():
     assert postures[1] == {"name": "Boom", "label": "Ekonomi"}
 
 
+def test_strategy_log_row():
+    """AR-Q15c: AI_STRATEGY_LOG keeps one decision row with a sanitized trace tag; unset, nothing is written."""
+    import agent_runner, tempfile
+    path = os.path.join(tempfile.mkdtemp(), "logs", "strategy.jsonl")
+    result = {"ok": True, "posture": "Boom", "invest": "", "reason": "r", "latency_ms": 5, "model": "m", "usd": 0.0001}
+    saved = os.environ.pop("AI_STRATEGY_LOG", None)
+    try:
+        agent_runner.log_strategy({"runId": "R1"}, {}, _POSTURES, [], result)
+        assert not os.path.exists(path)
+        os.environ["AI_STRATEGY_LOG"] = path
+        agent_runner.log_strategy({"runId": "R1", "seed": 7, "team": "Player2", "key": "sk-x"}, {"army": 3}, _POSTURES, [], result)
+        row = json.loads(open(path, encoding="utf-8").read().splitlines()[0])
+        assert row["trace"] == {"runId": "R1", "team": "Player2", "seed": 7}, row
+        assert row["situation"] == {"army": 3} and row["posture"] == "Boom" and row["usd"] == 0.0001
+    finally:
+        os.environ.pop("AI_STRATEGY_LOG", None)
+        if saved is not None:
+            os.environ["AI_STRATEGY_LOG"] = saved
+
+
 def test_strategy_investments_validated_and_chosen():
     """AR-Q13: offered investments are type-checked; the model may only name one of them or none."""
     import agent_runner

@@ -76,7 +76,7 @@ AGENT_IMPORT_ERROR = None
 MODEL_NAME = None
 try:
     from agent_runner import (MODEL_NAME, _error_code, budget_exhausted, rejection_reasons, run_agent_traced, selftest,
-                              spend, strategy_directive)
+                              spend, strategy_directive, log_strategy)
 except Exception as e:
     AGENT_IMPORT_ERROR = str(e)
     logger.error(f"Could not import agent_runner ({e}); /query answers 503 until it loads.")
@@ -191,6 +191,7 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json(503, {"ok": False, "error": blocked[1], "error_code": blocked[0]})
                 return
             result = strategy_directive(situation, postures, investments)
+            log_strategy(data.get("trace"), situation, postures, investments, result)
             logger.info(f"Strategy {result.get('posture') if result['ok'] else result['error_code']} "
                         f"({result.get('latency_ms', '-')} ms)")
             self._send_json(200 if result["ok"] else 502, result)
