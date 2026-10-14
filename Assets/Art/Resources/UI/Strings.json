@@ -2167,6 +2167,24 @@
       "keyed": true
     },
     {
+      "key": "victory.summary",
+      "en": "Kills {0}–{1}   Losses {2}–{3}   Gathered {4}–{5}",
+      "tr": "Öldürme {0}–{1}   Kayıp {2}–{3}   Toplanan {4}–{5}",
+      "keyed": true
+    },
+    {
+      "key": "victory.graph.gather",
+      "en": "Resources gathered",
+      "tr": "Toplanan kaynak",
+      "keyed": true
+    },
+    {
+      "key": "victory.graph.army",
+      "en": "Army size",
+      "tr": "Ordu büyüklüğü",
+      "keyed": true
+    },
+    {
       "key": "feedback.extra.0",
       "en": "Thinking…",
       "tr": "Düşünüyor…"

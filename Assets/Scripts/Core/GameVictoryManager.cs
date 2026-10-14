@@ -48,6 +48,7 @@ public class GameVictoryManager : MonoBehaviour
         var net = RTSNetworkManager.Instance;
         if (net != null && net.lobbyState != NetworkLobbyState.InGame) return;
         nextEliminationCheck = Time.time + 1f;
+        MatchStats.Tick(RTSNetworkManager.MatchElapsed);
         if (RTSNetworkManager.MatchElapsed < 10f) return;
         foreach (string team in new[] { "Player1", "Player2" })
         {

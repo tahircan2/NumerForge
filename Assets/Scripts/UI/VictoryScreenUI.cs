@@ -18,6 +18,8 @@ public class VictoryScreenUI : MonoBehaviour
     private TextMeshProUGUI statsText;
     private Image bgImage;
     private Image glowImage;
+    private RawImage gatherGraph, armyGraph;
+    private TextMeshProUGUI gatherCaption, armyCaption;
 
     private void Awake()
     {
@@ -107,7 +109,47 @@ public class VictoryScreenUI : MonoBehaviour
                              (byProof ? UiText.Translate("Zafer yolu: İspat") : opponentLeft ? UiText.Format("victory.left",loser) : bySurrender ? UiText.Format("victory.surrendered",loser) : UiText.Format("victory.tc",winner=="Draw"?UiText.Translate("İkisi"):loser));
             var bot = RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.soloBot ? FindAnyObjectByType<SoloBotController>() : null;
             if (bot != null) statsText.text += "\n" + bot.Summary;
+            var ms = MatchStats.Current;
+            statsText.text += "\n" + UiText.Format("victory.summary", ms.kills[0], ms.kills[1], ms.lost[0], ms.lost[1], ms.gathered[0], ms.gathered[1]);
         }
+        DrawGraph(gatherGraph, MatchStats.Current.gatherSamples);
+        DrawGraph(armyGraph, MatchStats.Current.armySamples);
+        if (gatherCaption != null) gatherCaption.text = UiText.Format("victory.graph.gather");
+        if (armyCaption != null) armyCaption.text = UiText.Format("victory.graph.army");
+    }
+
+    // Two polylines (P1, P2 team colours) on one CPU-drawn texture; `samples` is interleaved P1,P2. Under two samples stays empty.
+    private static void DrawGraph(RawImage target, System.Collections.Generic.List<int> samples)
+    {
+        if (target == null) return;
+        const int W = 256, H = 96;
+        var tex = target.texture as Texture2D;
+        if (tex == null) { tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear }; target.texture = tex; }
+        var px = new Color32[W * H];
+        for (int i = 0; i < px.Length; i++) px[i] = new Color32(0, 0, 0, 110);
+        int n = samples.Count / 2, max = 1;
+        foreach (int v in samples) max = Mathf.Max(max, v);
+        for (int team = 0; team < 2 && n >= 2; team++)
+        {
+            Color32 c = TeamColors.Of(team == 0 ? "Player1" : "Player2");
+            int x0 = 0, y0 = 0;
+            for (int k = 0; k < n; k++)
+            {
+                int x = Mathf.RoundToInt(k * (W - 1f) / (n - 1)), y = Mathf.RoundToInt(samples[k * 2 + team] * (H - 3f) / max) + 1;
+                if (k > 0)
+                {
+                    int steps = Mathf.Max(Mathf.Abs(x - x0), Mathf.Abs(y - y0), 1);
+                    for (int st = 0; st <= steps; st++)
+                    {
+                        int lx = x0 + (x - x0) * st / steps, ly = y0 + (y - y0) * st / steps;
+                        for (int dy = 0; dy < 2; dy++) px[Mathf.Clamp(ly + dy, 0, H - 1) * W + lx] = c;
+                    }
+                }
+                x0 = x; y0 = y;
+            }
+        }
+        tex.SetPixels32(px);
+        tex.Apply(false);
     }
 
     // ── UI Builder ───────────────────────────────────────────────────
@@ -124,28 +166,33 @@ public class VictoryScreenUI : MonoBehaviour
 
         UiTheme.ModalBackdrop(canvasObj, "Overlay", 0.5f);
 
-        panel = UiTheme.Rect(canvasObj, "VictoryPanel", new Vector2(0.27f, 0.2f), new Vector2(0.73f, 0.82f)).gameObject;
+        panel = UiTheme.Rect(canvasObj, "VictoryPanel", new Vector2(0.25f, 0.12f), new Vector2(0.75f, 0.9f)).gameObject;
         glowImage = UiTheme.Light(panel, "GlowBG", new Vector2(-0.2f, -0.3f), new Vector2(1.2f, 1.3f), Color.clear);
         bgImage = UiTheme.Panel(panel, "PanelBG", Vector2.zero, Vector2.one);
 
-        titleText = UiTheme.Text(panel, "TitleText", new Vector2(0.05f, 0.72f), new Vector2(0.95f, 0.93f), Vector2.zero, Vector2.zero,
+        titleText = UiTheme.Text(panel, "TitleText", new Vector2(0.05f, 0.85f), new Vector2(0.95f, 0.97f), Vector2.zero, Vector2.zero,
             60f, UiTheme.GoldText, "ZAFER", TextAlignmentOptions.Center, true);
-        subtitleText = UiTheme.Text(panel, "SubtitleText", new Vector2(0.05f, 0.6f), new Vector2(0.95f, 0.72f), Vector2.zero,
+        subtitleText = UiTheme.Text(panel, "SubtitleText", new Vector2(0.05f, 0.76f), new Vector2(0.95f, 0.85f), Vector2.zero,
             Vector2.zero, 24f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
         subtitleText.fontStyle = FontStyles.Italic;
-        UiTheme.Divider(panel, "Divider", new Vector2(0.1f, 0.565f), new Vector2(0.9f, 0.595f));
-        statsText = UiTheme.Text(panel, "StatsText", new Vector2(0.05f, 0.3f), new Vector2(0.95f, 0.57f), Vector2.zero, Vector2.zero,
+        UiTheme.Divider(panel, "Divider", new Vector2(0.1f, 0.745f), new Vector2(0.9f, 0.76f));
+        statsText = UiTheme.Text(panel, "StatsText", new Vector2(0.05f, 0.5f), new Vector2(0.95f, 0.74f), Vector2.zero, Vector2.zero,
             22f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
         statsText.enableAutoSizing = true; // bot matches add up to two summary lines
         statsText.fontSizeMin = 14f;
         statsText.fontSizeMax = 22f;
 
-        UiTheme.Button(panel, "RestartBtn", new Vector2(0.1f, 0.08f), new Vector2(0.48f, 0.25f), "Rövanş", UiTheme.Approve, () =>
+        gatherCaption = UiTheme.Text(panel, "GatherCaption", new Vector2(0.04f, 0.44f), new Vector2(0.49f, 0.5f), Vector2.zero, Vector2.zero, 16f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
+        armyCaption = UiTheme.Text(panel, "ArmyCaption", new Vector2(0.51f, 0.44f), new Vector2(0.96f, 0.5f), Vector2.zero, Vector2.zero, 16f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
+        gatherGraph = UiTheme.Rect(panel, "GatherGraph", new Vector2(0.04f, 0.2f), new Vector2(0.49f, 0.44f)).gameObject.AddComponent<RawImage>();
+        armyGraph = UiTheme.Rect(panel, "ArmyGraph", new Vector2(0.51f, 0.2f), new Vector2(0.96f, 0.44f)).gameObject.AddComponent<RawImage>();
+
+        UiTheme.Button(panel, "RestartBtn", new Vector2(0.1f, 0.04f), new Vector2(0.48f, 0.17f), "Rövanş", UiTheme.Approve, () =>
         {
             panel.SetActive(false);
             RTSNetworkManager.Instance?.ReturnToLobby();
         }, 24f);
-        UiTheme.Button(panel, "QuitBtn", new Vector2(0.52f, 0.08f), new Vector2(0.9f, 0.25f), "Çık", UiTheme.Reject, () =>
+        UiTheme.Button(panel, "QuitBtn", new Vector2(0.52f, 0.04f), new Vector2(0.9f, 0.17f), "Çık", UiTheme.Reject, () =>
         {
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
