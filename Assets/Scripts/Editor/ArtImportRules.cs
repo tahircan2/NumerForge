@@ -29,6 +29,31 @@ public class ArtImportRules : AssetPostprocessor
         bool rigged = assetPath.Contains("/Characters/") || assetPath.Contains("/Animations/");
         m.animationType = rigged ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
         m.importAnimation = rigged;
+        // OV-01: Mixamo clips retarget onto the Polytope Humanoid avatar.
+        if (assetPath.Contains("/Mixamo/"))
+        {
+            m.animationType = ModelImporterAnimationType.Human;
+            m.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            m.importAnimation = true;
+        }
+    }
+
+    // Mixamo locomotion and idles loop; strikes, hits and deaths play once. Root motion is baked: the unit moves itself.
+    private void OnPreprocessAnimation()
+    {
+        if (!assetPath.StartsWith(SourceRoot + "Mixamo/") || !assetImporter.importSettingsMissing) return;
+        var m = (ModelImporter)assetImporter;
+        string n = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+        bool loop = n.EndsWith("Idle") || n.Contains("Walk") || n.EndsWith("Run") || n.EndsWith("Aim") || n.EndsWith("Gather");
+        var clips = m.defaultClipAnimations;
+        foreach (var c in clips)
+        {
+            c.name = n;
+            c.loopTime = loop;
+            c.lockRootRotation = c.lockRootHeightY = c.lockRootPositionXZ = true;
+            c.keepOriginalOrientation = c.keepOriginalPositionY = c.keepOriginalPositionXZ = true;
+        }
+        m.clipAnimations = clips;
     }
 
     private void OnPreprocessTexture()
