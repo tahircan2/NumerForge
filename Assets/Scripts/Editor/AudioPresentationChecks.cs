@@ -94,10 +94,10 @@ public static class AudioPresentationChecks
         banks["Worker/Select"] = new[] { spoken };
         try
         {
-            AudioService.PlayVoice(UnitType.Worker, "Select");
+            AudioService.PlayVoice("Worker", "Select");
             if (line.clip != spoken) throw new Exception("Unit voice line did not play from its bank.");
             line.Stop(); line.clip = null;
-            AudioService.PlayVoice(UnitType.Worker, "Nonexistent");
+            AudioService.PlayVoice("Worker", "Nonexistent");
             if (line.clip != null) throw new Exception("A missing voice bank must stay silent.");
         }
         finally { line.Stop(); line.clip = null; banks.Remove("Worker/Select"); UnityEngine.Object.DestroyImmediate(spoken); }

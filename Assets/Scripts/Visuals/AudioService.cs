@@ -123,15 +123,15 @@ public class AudioService : MonoBehaviour
     }
 
     /// <summary>
-    /// Unit acknowledgement ("Select", "Move", "Attack", "Gather"). Clips are optional files
-    /// <c>Resources/Audio/Voice/{UnitType}/{Kind}*</c>, falling back to <c>Voice/Any</c>; no clips, no sound.
+    /// Unit acknowledgement ("Select", "Move", "Attack", "Gather") or building select sound (<c>Select</c> under a
+    /// <see cref="BuildingType"/> name). Clips are optional files <c>Resources/Audio/Voice/{UnitType|BuildingType}/{Kind}*</c>, falling back to <c>Voice/Any</c>; no clips, no sound.
     /// One voice line at a time, never the same clip twice in a row.
     /// </summary>
-    public static void PlayVoice(UnitType unit, string kind)
+    public static void PlayVoice(string unit, string kind)
     {
         if (instance == null) return;
-        var bank = instance.VoiceBank(unit.ToString(), kind);
-        if (bank.Length == 0 && kind == "Gather") bank = instance.VoiceBank(unit.ToString(), "Move");
+        var bank = instance.VoiceBank(unit, kind);
+        if (bank.Length == 0 && kind == "Gather") bank = instance.VoiceBank(unit, "Move");
         if (bank.Length == 0) return;
         var clip = bank[Random.Range(0, bank.Length)];
         if (bank.Length > 1 && clip == instance.lastVoice) clip = bank[(System.Array.IndexOf(bank, clip) + 1) % bank.Length];

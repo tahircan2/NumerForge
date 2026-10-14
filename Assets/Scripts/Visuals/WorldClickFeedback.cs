@@ -40,6 +40,12 @@ public class WorldClickFeedback : MonoBehaviour
     // Acknowledgement lines follow the player's own selection; AI and debug orders pass voice:false so units stay silent for them.
     public void PlaySelectVoice() => UnitVoice("Select");
 
+    public void PlayBuildingSelect(Building b)
+    {
+        var sel = SelectionManager.Instance;
+        if (b != null && sel != null && b.teamId == sel.playerTeam) AudioService.PlayVoice(b.buildingType.ToString(), "Select");
+    }
+
     private static void UnitVoice(string kind)
     {
         var sel = SelectionManager.Instance;
@@ -48,7 +54,7 @@ public class WorldClickFeedback : MonoBehaviour
         for (int tries = 0; tries < 3 && units.Count > 0; tries++)
         {
             var u = units[Random.Range(0, units.Count)];
-            if (u != null && !u.IsDead) { AudioService.PlayVoice(u.unitType, kind); return; }
+            if (u != null && !u.IsDead) { AudioService.PlayVoice(u.unitType.ToString(), kind); return; }
         }
     }
 
