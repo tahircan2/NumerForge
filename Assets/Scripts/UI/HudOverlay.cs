@@ -15,13 +15,13 @@ public class HudOverlay : MonoBehaviour
     private RectTransform toastRoot, tip, canvasRect;
     private TMP_Text tipText;
 
-    private const float AlertSeconds = 5f, AlertMergeRadius = 8f, AlertInterval = 0.25f;
+    private const float AlertSeconds = 5f, AlertMergeRadius = 8f, AlertInterval = 0.25f, AlertVoiceGap = 12f;
     private readonly Dictionary<Object, int> lastHealth = new Dictionary<Object, int>();
     private readonly List<(Vector3 pos, float until)> alerts = new List<(Vector3, float)>();
     private readonly List<Object> gone = new List<Object>();
     private readonly List<Image> arrows = new List<Image>();
     private Sprite arrowSprite;
-    private float nextAlertPoll;
+    private float nextAlertPoll, nextAlertVoice;
 
     public static void Toast(string msg) { if (Instance != null) Instance.AddToast(msg); }
 
@@ -115,7 +115,13 @@ public class HudOverlay : MonoBehaviour
         {
             float until = Time.unscaledTime + AlertSeconds;
             int i = alerts.FindIndex(a => (a.pos - pos).sqrMagnitude < AlertMergeRadius * AlertMergeRadius);
-            if (i >= 0) alerts[i] = (pos, until); else { alerts.Add((pos, until)); MiniMapController.Current?.Ping(pos, new Color(1f, 0.2f, 0.2f, 0.9f)); }
+            if (i >= 0) alerts[i] = (pos, until);
+            else
+            {
+                alerts.Add((pos, until));
+                MiniMapController.Current?.Ping(pos, new Color(1f, 0.2f, 0.2f, 0.9f));
+                if (Time.unscaledTime >= nextAlertVoice) { nextAlertVoice = Time.unscaledTime + AlertVoiceGap; AudioService.PlayVoice("Alert", "UnderAttack"); }
+            }
         }
         lastHealth[o] = hp;
     }
