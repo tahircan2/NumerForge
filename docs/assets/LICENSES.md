@@ -485,3 +485,51 @@ This establishes package/source provenance, not an account purchase-receipt expo
 Source: tools/blender/ov02_siege_staff.py (original geometry, no third-party asset); outputs Assets/Art/Source/OV02/OV_{siege,staff,pack,tack}.fbx
 License: project-owned
 Where used in project: PF_UNIT_Siege, PF_UNIT_NumericAdept (staff), PF_UNIT_Worker (backpack), PF_UNIT_Cavalry (saddle, stirrups, team blanket)
+
+### OpenGameArt voice packs (OV-14, unit voices, deaths, alerts)
+
+```text
+Asset: Voice Clip Pack - Male Adventurer RPG
+Source URL: https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg
+Download date: 2026-10-14
+Creator: wolfwoot (credit "Brandon Song")
+License: CC0 1.0
+Commercial use allowed?: yes
+Attribution required?: no (credited in credits)
+Used files: greet0, yes0, yes1, attack1/3/5/6/7, attackbig0/1/3, death0, death1
+Where used in project: Assets/Art/Resources/Audio/Voice/{Any,Siege}
+Notes: OV-14
+
+Asset: Steampunk Fantasy Voices (Meatshield set)
+Source URL: https://opengameart.org/content/steampunk-fantasy-voices
+Download date: 2026-10-14
+Creator: xathien
+License: CC0 1.0
+Commercial use allowed?: yes
+Attribution required?: no (credited in credits)
+Used files: Pikeman/Archer/Crossbowman/Knight/Paladin/Guard/Hero Attack, Taunt, Die, See clips
+Where used in project: Assets/Art/Resources/Audio/Voice/{Spearman,Archer,Cavalry,Siege,NumericAdept,Alert}
+Notes: OV-14. Cheesy caricature voices; "See" clips used as under-attack alerts.
+
+Asset: Shop Owner Voice
+Source URL: https://opengameart.org/content/shop-owner-voice
+Download date: 2026-10-14
+Creator: Happii Gamer Studio (HappiiGamer)
+License: CC0 1.0
+Commercial use allowed?: yes
+Attribution required?: no (credited in credits)
+Used files: hey_there, hmm, hey_may_I_help, good_choice, thanks, welcome_0..2
+Where used in project: Assets/Art/Resources/Audio/Voice/{Worker,TownCenter}
+Notes: OV-14. Goblin shopkeeper voice used as a peasant stand-in.
+
+Asset: Death Sounds (exewinDeathSoundsPack)
+Source URL: https://opengameart.org/content/death-sounds-0
+Download date: 2026-10-14
+Creator: Exewin
+License: CC0 1.0
+Commercial use allowed?: yes
+Attribution required?: no (credited in credits)
+Used files: 1, 2, 3
+Where used in project: Assets/Art/Resources/Audio/Voice/Any (Death_exewin1-3)
+Notes: OV-14
+```
