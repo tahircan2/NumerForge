@@ -461,6 +461,26 @@ public static class OverhaulPrototypeBuilder
         return "ok";
     }
 
+    /// <summary>OV-04 check: both team farms with a worker, game camera and close views.</summary>
+    public static string PreviewFarm()
+    {
+        string previous = BeginPreview();
+        if (previous == null) return "active scene has unsaved changes; not replacing it";
+        for (int i = 0; i < 2; i++)
+        {
+            var farm = (GameObject)PrefabUtility.InstantiatePrefab(Resources.Load<GameObject>("Buildings/PF_BLD_Farm_" + (i == 0 ? "Blue" : "Red")));
+            farm.transform.position = new Vector3(i * 4.2f - 2.1f, 0f, 0f);
+            var w = (GameObject)PrefabUtility.InstantiatePrefab(Resources.Load<GameObject>("Units/PF_UNIT_Worker"));
+            w.transform.SetPositionAndRotation(new Vector3(i * 4.2f - 2.1f, 0f, -2.2f), Quaternion.Euler(0f, 0f, 0f));
+            TeamColors.Apply(w, i == 0 ? "Player1" : "Player2");
+        }
+        Shot("../OV-04/farm_close", new Vector3(0f, 4.5f, -7.5f), new Vector3(0f, 0.4f, 0f), 45f);
+        Shot("../OV-04/farm_game_camera", new Vector3(0f, 20f, -17f), new Vector3(0f, 0f, 0f), 40f);
+        Shot("../OV-04/farm_side", new Vector3(-7f, 2.2f, 2f), new Vector3(-2.1f, 0.5f, 0f), 40f);
+        if (!string.IsNullOrEmpty(previous)) EditorSceneManager.OpenScene(previous);
+        return "ok";
+    }
+
     private static void Shot(string name, Vector3 from, Vector3 at, float fov)
     {
         var cam = new GameObject("ShotCam").AddComponent<Camera>();

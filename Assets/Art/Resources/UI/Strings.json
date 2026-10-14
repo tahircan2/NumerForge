@@ -2991,6 +2991,17 @@
       "keyed": true
     },
     {
+      "key": "bld.farm",
+      "en": "Farm",
+      "tr": "Çiftlik"
+    },
+    {
+      "key": "desc.Farm",
+      "en": "Renewable food: a finished Farm never runs out. Up to 2 own Workers gather from it at 75% of the normal gather rate; deliver to the Town Center or a Gathering Camp. Only its owner can work it; enemies can attack it. Available from Age I. Requires Town Center.",
+      "tr": "Yenilenebilir yiyecek: biten Çiftlik hiç tükenmez. En fazla 2 kendi işçin normal toplama hızının %75'iyle yiyecek toplar; Ana Kale'ye veya Toplama Kampı'na teslim eder. Yalnız sahibi çalışabilir, düşman saldırabilir. Çağ I'den itibaren. Ana Kale gerekir.",
+      "keyed": true
+    },
+    {
       "key": "desc.GatheringCamp",
       "en": "Extra drop-off point: workers deliver food, wood and gold here instead of walking back to the Town Center. Available from Age I. Requires Town Center.",
       "tr": "Ek bırakma noktası: işçiler yiyecek, odun ve altını Ana Kale'ye yürümek yerine buraya bırakır. Çağ I'den itibaren. Ana Kale gerekir.",

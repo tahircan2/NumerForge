@@ -151,6 +151,7 @@ public class Building : MonoBehaviour
             BuildingType.Academy       => obj.AddComponent<Academy>(),
             BuildingType.House         => obj.AddComponent<House>(),
             BuildingType.GatheringCamp => obj.AddComponent<GatheringCamp>(),
+            BuildingType.Farm          => obj.AddComponent<Farm>(),
             _                          => obj.AddComponent<Building>(),
         };
         b.buildingType = type;
