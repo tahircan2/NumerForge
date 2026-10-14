@@ -88,6 +88,19 @@ public static class AudioPresentationChecks
             type.GetField("crowdVolume", flags).SetValue(service, savedVolume);
             foreach (var unit in created) UnityEngine.Object.DestroyImmediate(unit.gameObject);
         }
+        var banks = (Dictionary<string, AudioClip[]>)type.GetField("voiceBanks", flags).GetValue(service);
+        var line = (AudioSource)type.GetField("voiceLine", flags).GetValue(service);
+        var spoken = AudioClip.Create("VoiceLineCheck", 4410, 1, 44100, false);
+        banks["Worker/Select"] = new[] { spoken };
+        try
+        {
+            AudioService.PlayVoice(UnitType.Worker, "Select");
+            if (line.clip != spoken) throw new Exception("Unit voice line did not play from its bank.");
+            line.Stop(); line.clip = null;
+            AudioService.PlayVoice(UnitType.Worker, "Nonexistent");
+            if (line.clip != null) throw new Exception("A missing voice bank must stay silent.");
+        }
+        finally { line.Stop(); line.clip = null; banks.Remove("Worker/Select"); UnityEngine.Object.DestroyImmediate(spoken); }
         Debug.Log("[AudioPresentationChecks] PASS 60 events / 20 replaceable clips; hidden/garrisoned crowd independence");
     }
 }
