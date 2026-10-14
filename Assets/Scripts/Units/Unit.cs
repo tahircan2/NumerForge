@@ -249,6 +249,7 @@ public class Unit : MonoBehaviour
             case "attackDamage": attackDamage = Mathf.RoundToInt(attackDamage * e.multiply + e.add); break;
             case "armor":        armor = Mathf.RoundToInt(armor * e.multiply + e.add); break;
             case "attackRange":  attackRange = attackRange * e.multiply + e.add; break;
+            case "maxHealth":    { int grown = Mathf.RoundToInt(maxHealth * e.multiply + e.add); currentHealth += grown - maxHealth; maxHealth = grown; break; }
             case "moveSpeed":    moveSpeed = moveSpeed * e.multiply + e.add; break;
         }
     }
