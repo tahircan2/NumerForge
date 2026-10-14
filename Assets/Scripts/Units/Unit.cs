@@ -425,11 +425,25 @@ public class Unit : MonoBehaviour
     }
 
     /// <summary>Upper-body hit reaction (Spearman: block) and hit VFX; visual only (host damage, client HP drop).</summary>
-    public void PlayHit()
+    public void PlayHit(Vector3? attackerPos = null)
     {
         if (IsDead) return;
         if (unitAnimator != null) unitAnimator.SetTrigger("Hit");
-        VfxPool.Play(unitType == UnitType.Spearman ? "Block_Spark" : "Hit_Flash", transform.position + Vector3.up);
+        Vector3 at = transform.position + Vector3.up;
+        bool blocked = unitType == UnitType.Spearman;
+        if (attackerPos.HasValue)
+        {
+            // The burst is spherical, so direction comes from where it appears: on the face the blow landed on.
+            Vector3 toward = attackerPos.Value - transform.position;
+            toward.y = 0f;
+            if (toward.sqrMagnitude > 0.01f)
+            {
+                toward.Normalize();
+                at += toward * 0.45f;
+                blocked &= !IsWalking && Vector3.Dot(transform.forward, toward) > 0.3f; // shield only answers blows from the front
+            }
+        }
+        VfxPool.Play(blocked ? "Block_Spark" : "Hit_Flash", at);
     }
 
     public void PlayCast()
@@ -1297,7 +1311,7 @@ public class Unit : MonoBehaviour
             return;
         }
 
-        PlayHit();
+        PlayHit(source != null ? source.transform.position : (Vector3?)null);
         if (CanRetaliate && source != null && CombatSystem.IsAuthority)
             AutoEngage(source);
     }
