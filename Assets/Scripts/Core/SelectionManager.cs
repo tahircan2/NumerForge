@@ -344,7 +344,7 @@ public class SelectionManager : MonoBehaviour
         if (b != null)
         {
             SelectedBuilding = b;
-            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+            if (WorldClickFeedback.Instance != null) { WorldClickFeedback.Instance.PlaySelectSound(); WorldClickFeedback.Instance.PlayBuildingSelect(b); }
             return;
         }
 
@@ -565,6 +565,7 @@ public class SelectionManager : MonoBehaviour
         else SelectedObelisk = hit.collider.GetComponentInParent<ArithmeticObelisk>();
         if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
         if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectVoice();
+        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayBuildingSelect(SelectedBuilding);
     }
 
     private void SelectInDragBox()
