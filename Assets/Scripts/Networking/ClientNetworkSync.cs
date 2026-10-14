@@ -160,6 +160,7 @@ public class ClientNetworkSync : MonoBehaviour
 
             if (!string.IsNullOrEmpty(snap.match_winner) && GameVictoryManager.Instance != null)
             {
+                if (!GameVictoryManager.Instance.IsGameEnded) MatchStats.Apply(snap.match_stats);
                 GameVictoryManager.Instance.ApplyHostResult(snap.match_winner, snap.match_surrender, snap.match_proof);
             }
 

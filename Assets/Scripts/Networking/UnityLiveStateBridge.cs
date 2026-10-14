@@ -584,6 +584,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             match_winner = GameVictoryManager.Instance != null ? GameVictoryManager.Instance.Winner ?? "" : "",
             match_surrender = GameVictoryManager.Instance != null && GameVictoryManager.Instance.EndedBySurrender,
             match_proof = GameVictoryManager.Instance != null && GameVictoryManager.Instance.EndedByProof,
+            match_stats = GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded ? MatchStats.ToJson() : "",
             proof_active = ObeliskProofManager.Instance != null && ObeliskProofManager.Instance.Active,
             proof_target = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.Target : 0,
             proof_remaining = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.Remaining : 0f,
@@ -910,6 +911,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public string match_winner;
         public bool match_surrender;
         public bool match_proof;
+        public string match_stats;
         public bool proof_active;
         public int proof_target;
         public float proof_remaining;
