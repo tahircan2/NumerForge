@@ -72,6 +72,9 @@ public static class GameData
         public string[] produces;
         public bool isStartingBuilding;
         public int populationBonus;
+        public bool renewableFood;     // a farm: its food never runs out
+        public int maxGatherers;       // workers that can work one farm at once
+        public float gatherYield = 1f; // share of the normal gather amount a farm delivers
         public int arrowDamage;
         public float arrowRange;
         public float arrowIntervalSeconds;
@@ -217,6 +220,7 @@ public static class GameData
         public float strategistSeconds;
         public int workerTarget;
         public int maxHouses;
+        public int maxFarms;          // farms built once wild food is gone (0 = never)
         public int waveSize;
         public float waveCooldownSeconds;
         public bool counterComposition;

@@ -40,7 +40,8 @@ public enum BuildingType
     Observatory,
     Academy,
     House,
-    GatheringCamp
+    GatheringCamp,
+    Farm
 }
 
 public enum UnitState

@@ -297,6 +297,7 @@ public class WorkerUnit : Unit
         if (siteDamage > 0) built.currentHealth = Mathf.Max(1, built.maxHealth - siteDamage);
         isConstructing = false;
         state = UnitState.Idle;
+        if (built is Farm farm) CommandGather(farm.Field);   // the builder starts working the new field
         Debug.Log($"[WorkerUnit] 🏗️ {teamId} Worker completed building: {site.buildingType}!");
     }
 
@@ -368,7 +369,7 @@ public class WorkerUnit : Unit
 
     public void CommandGather(ResourceNode node)
     {
-        if (node == null || node.IsDepleted) return;
+        if (node == null || node.IsDepleted || !node.UsableBy(teamId)) return;
 
         CancelConstruction();
         targetObelisk = null; // Clear obelisk target when assigned to a resource node
@@ -480,8 +481,13 @@ public class WorkerUnit : Unit
         }
         else
         {
-            // Reached resource node — gather!
+            // Reached resource node — gather! A farm with every slot taken sends the worker to a free one.
             currentPath = null;
+            if (!targetResource.TryOccupy(this))
+            {
+                if (RetargetSameTypeNode()) StartGatheringSequence();
+                return;
+            }
             Vector3 dir = (targetResource.transform.position - transform.position).normalized;
             dir.y = 0;
             if (dir != Vector3.zero) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
@@ -568,7 +574,7 @@ public class WorkerUnit : Unit
 
         foreach (var node in FindObjectsByType<ResourceNode>())
         {
-            if (node == targetResource || node.IsDepleted || node.resourceType != type) continue;
+            if (node == targetResource || node.IsDepleted || node.IsFull || node.resourceType != type || !node.UsableBy(teamId)) continue;
             if (FogOfWarManager.Instance != null &&
                 FogOfWarManager.Instance.GetTileStateAtWorldPos(teamId, node.transform.position) == FogState.Unexplored) continue;
             float d = Vector3.Distance(from, node.transform.position);

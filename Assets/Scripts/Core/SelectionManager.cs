@@ -732,7 +732,7 @@ public class SelectionManager : MonoBehaviour
 
                 // Check if clicked resource node
                 ResourceNode resNode = hit.collider.GetComponentInParent<ResourceNode>();
-                if (resNode != null)
+                if (resNode != null && resNode.UsableBy(playerTeam))   // an enemy farm falls through to the building attack below
                 {
                     if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayGatherPing(resNode.transform.position);
                     foreach (var u in selectedUnits)

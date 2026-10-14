@@ -165,6 +165,9 @@ public class SoloBotController : MonoBehaviour
         AssignIdleWorkers(tc, eco);
 
         if (eco.maxPopulation - eco.currentPopulation <= 3 && Count(BuildingType.House) < difficulty.maxHouses && !AnySiteUnderConstruction(BuildingType.House)) TryBuild(BuildingType.House, tc);
+        // Wild food gone: farm it instead (renewable). One farm per ~3 workers, capped by the level.
+        if (difficulty.maxFarms > 0 && NearestNode(Team, tc.transform.position, ResourceType.Food) == null && Count(BuildingType.Farm) < Mathf.Min(difficulty.maxFarms, Mathf.Max(2, (CountWorkers() + 2) / 3))
+            && !AnySiteUnderConstruction(BuildingType.Farm)) TryBuild(BuildingType.Farm, tc);
         bool needWorkers = CountWorkers() < Mathf.Max(4, WorkerBase(eco) + posture.workerDelta);
         if (needWorkers) TryTrain(UnitType.Worker, 1);
         economyFirst = needWorkers;
@@ -764,7 +767,8 @@ public class SoloBotController : MonoBehaviour
         foreach (var w in idle)
         {
             int pick = Pick();
-            ResourceNode node = NearestNode(Team, tc.transform.position, types[pick]);
+            ResourceNode node = types[pick] == ResourceType.Food ? OwnFarm(w.transform.position) : null;
+            node ??= NearestNode(Team, tc.transform.position, types[pick]);
             if (node == null && Explore(w, false)) continue;
             if (node == null) node = NearestNode(Team, tc.transform.position, null);
             if (node != null && net.ExecuteHostGatherValidation(Team, w.unitId, node.name) && System.Array.IndexOf(types, node.resourceType) is int k && k >= 0) gatherers[k]++;
@@ -787,6 +791,19 @@ public class SoloBotController : MonoBehaviour
         foreach (var t in GameData.Technologies)
             if (t.IsAge ? t.age == age + 1 : t.age <= age) max = Mathf.Max(max, Of(t.cost));
         return largestCost[(type, age)] = max;
+    }
+
+    // A finished own farm with a free slot, nearest first; farms are not in the fog registry (they are buildings the team owns).
+    private ResourceNode OwnFarm(Vector3 from)
+    {
+        ResourceNode best = null; float bestD = float.MaxValue;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b is Farm f && f.teamId == Team && !f.IsDestroyed && !f.IsUnderConstruction && f.Field != null && !f.Field.IsFull)
+            {
+                float d = Vector3.Distance(from, f.transform.position);
+                if (d < bestD) { bestD = d; best = f.Field; }
+            }
+        return best;
     }
 
     private static ResourceNode NearestNode(string team, Vector3 from, ResourceType? type)

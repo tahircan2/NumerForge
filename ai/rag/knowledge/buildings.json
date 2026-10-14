@@ -238,5 +238,26 @@
       "ResourceDropOff"
     ],
     "description": "Extra drop-off point: workers deliver food, wood and gold here instead of walking back to the Town Center. Available from Age I. Requires Town Center."
+  },
+  {
+    "id": "building_farm_v1",
+    "type": "building",
+    "version": 1,
+    "name": "Farm",
+    "aliases": ["Çiftlik", "Tarla", "Farms"],
+    "cost": { "food": 0, "wood": 60, "gold": 0 },
+    "hp": 180,
+    "armor": 0,
+    "buildTime": 15,
+    "visionRadius": 3,
+    "footprintTiles": 3,
+    "minAge": 1,
+    "prerequisites": ["TownCenter"],
+    "produces": [],
+    "renewableFood": true,
+    "maxGatherers": 2,
+    "gatherYield": 0.75,
+    "specialEffects": ["RenewableFood"],
+    "description": "Renewable food: a finished Farm never runs out. Up to 2 own Workers gather from it at 75% of the normal gather rate; deliver to the Town Center or a Gathering Camp. Only its owner can work it; enemies can attack it. Available from Age I. Requires Town Center."
   }
 ]
