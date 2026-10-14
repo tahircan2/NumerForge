@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -275,10 +276,163 @@ public static class OverhaulPrototypeBuilder
         return null;
     }
 
+    // The horse plays Idle in the game; previews must pose it the same way or seat/tack calibration looks wrong.
+    private static void PoseMount(GameObject unit)
+    {
+        var mount = unit.transform.Find("Mount");
+        if (mount == null) return;
+        var idle = AssetDatabase.LoadAllAssetsAtPath("Assets/Art/Source/Quaternius_FarmAnimals/Characters/Horse.fbx").OfType<AnimationClip>().First(c => c.name.EndsWith("|Idle"));
+        AnimationMode.SampleAnimationClip(mount.gameObject, idle, 0f);
+    }
+
     private static void Sample(GameObject go, AnimationClip clip, float t)
     {
         var a = go.GetComponentInChildren<Animator>();
         if (clip != null && a != null) AnimationMode.SampleAnimationClip(a.gameObject, clip, t * clip.length);
+    }
+
+    // Empty preview scene with the game's sky, sun and ground; returns the scene to reopen afterwards (null = refused).
+    private static string BeginPreview()
+    {
+        if (EditorSceneManager.GetActiveScene().isDirty) return null;
+        string previous = EditorSceneManager.GetActiveScene().path;
+        var skybox = RenderSettings.skybox;
+        var mainSun = RenderSettings.sun != null ? RenderSettings.sun : Object.FindAnyObjectByType<Light>();
+        Quaternion sunRot = mainSun != null ? mainSun.transform.rotation : Quaternion.Euler(50f, 330f, 0f);
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        RenderSettings.skybox = skybox;
+        RenderSettings.ambientIntensity = WorldLighting.AmbientBoost;
+        var sun = new GameObject("Sun").AddComponent<Light>();
+        sun.type = LightType.Directional; sun.color = new Color(1f, 0.95f, 0.84f); sun.shadows = LightShadows.Soft;
+        sun.transform.rotation = sunRot; RenderSettings.sun = sun;
+        DynamicGI.UpdateEnvironment();
+        var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        ground.transform.localScale = Vector3.one * 4f;
+        ground.GetComponent<Renderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(Dir + "M_OV_Ground.mat");
+        return previous ?? "";
+    }
+
+    /// <summary>OV-02 check: every PF_UNIT_ in a rest pose (Player1, back row) and its strike (Player2, front row).</summary>
+    public static string PreviewUnits()
+    {
+        string previous = BeginPreview();
+        if (previous == null) return "active scene has unsaved changes; not replacing it";
+        var poses = new (string unit, string rest, string strike)[]
+        {
+            ("Worker", "MX_Common_Idle", "MX_Worker_StrikeDown"), ("Spearman", "MX_Shield_Idle", "MX_Spear_Thrust1"),
+            ("Archer", "MX_Bow_Idle", "MX_Bow_Aim"), ("NumericAdept", "MX_Bow_Idle", "MX_Adept_Cast1"),
+            ("Cavalry", "Ride", "Ride"), ("Siege", "Siege_Move", "Siege_Fire"),
+        };
+        var placed = new List<(GameObject go, AnimationClip clip, float t)>();
+        for (int i = 0; i < poses.Length; i++)
+            for (int row = 0; row < 2; row++)
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(Resources.Load<GameObject>("Units/PF_UNIT_" + poses[i].unit));
+                go.transform.SetPositionAndRotation(new Vector3(-9f + i * 3.6f, 0f, row == 0 ? 2.5f : -1.5f), Quaternion.Euler(0f, 160f, 0f));
+                TeamColors.Apply(go, row == 0 ? "Player1" : "Player2");
+                string name = row == 0 ? poses[i].rest : poses[i].strike;
+                var clip = name == null ? null : name == "Ride" || name.StartsWith("Siege_") ? AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Art/Animation/AN_UNIT_" + name + ".anim") : Clip(name);
+                placed.Add((go, clip, row == 0 ? 0.2f : 0.45f));
+            }
+        AnimationMode.StartAnimationMode();
+        try
+        {
+            AnimationMode.BeginSampling();
+            foreach (var (go, clip, t) in placed)
+            {
+                if (clip == null) continue;
+                foreach (var a in go.GetComponentsInChildren<Animator>())
+                    if (a.name == "Model") AnimationMode.SampleAnimationClip(a.gameObject, clip, t * clip.length);
+            }
+            foreach (var (go, _, _) in placed) PoseMount(go);
+            AnimationMode.EndSampling();
+            Shot("../OV-02/lineup", new Vector3(0f, 6f, -14f), new Vector3(0f, 1.2f, 0.5f), 45f);
+            Shot("../OV-02/close_spear_archer", new Vector3(-3.6f, 3f, -6.5f), new Vector3(-3.6f, 1.3f, 0.5f), 40f);
+            Shot("../OV-02/close_cavalry", new Vector3(5.4f, 3f, -6.5f), new Vector3(5.4f, 1.4f, 0.5f), 40f);
+            Shot("../OV-02/close_siege", new Vector3(15.5f, 3.2f, 0.5f), new Vector3(9f, 1.2f, 0.5f), 40f);
+            Shot("../OV-02/close_worker_back", new Vector3(-9f, 2.6f, 7f), new Vector3(-9f, 1.3f, 1f), 40f);
+            Shot("../OV-02/close_adept", new Vector3(1.8f, 2.4f, -5.5f), new Vector3(1.8f, 1.3f, 0.5f), 40f);
+            Shot("../OV-02/game_camera", new Vector3(0f, 20f, -17f), new Vector3(0f, 0f, 0.5f), 40f);
+        }
+        finally { AnimationMode.StopAnimationMode(); }
+        if (!string.IsNullOrEmpty(previous)) EditorSceneManager.OpenScene(previous);
+        return "ok";
+    }
+
+    /// <summary>OV-02 check: one unit over time in a clip (controller clip name or Mixamo MX_ name), side-by-side frames.</summary>
+    public static string PreviewStrip(string unit, string clipName, string outName, int frames = 6, float yaw = 150f)
+    {
+        string previous = BeginPreview();
+        if (previous == null) return "active scene has unsaved changes; not replacing it";
+        float gap = unit == "Cavalry" || unit == "Siege" ? 4.2f : 2.3f;
+        var placed = new List<GameObject>();
+        AnimationClip clip = null;
+        for (int i = 0; i < frames; i++)
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(Resources.Load<GameObject>("Units/PF_UNIT_" + unit));
+            go.transform.SetPositionAndRotation(new Vector3((i - (frames - 1) / 2f) * gap, 0f, 0f), Quaternion.Euler(0f, yaw, 0f));
+            TeamColors.Apply(go, "Player1");
+            placed.Add(go);
+        }
+        for (float h = 0f; h <= 3f; h += 0.5f)   // height ruler beside the first unit: a cube every 0.5 m
+        {
+            var mark = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            mark.transform.SetPositionAndRotation(new Vector3(-gap * 0.5f + (frames - 1) * -gap / 2f, h, -1.5f), Quaternion.identity);
+            mark.transform.localScale = Vector3.one * (Mathf.Approximately(h % 1f, 0f) ? 0.14f : 0.08f);
+        }
+        clip = clipName.StartsWith("MX_") ? Clip(clipName) : FindClip(placed[0], clipName)
+            ?? AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Art/Animation/AN_UNIT_" + clipName + ".anim");
+        AnimationMode.StartAnimationMode();
+        try
+        {
+            AnimationMode.BeginSampling();
+            for (int i = 0; i < frames; i++)
+                foreach (var a in placed[i].GetComponentsInChildren<Animator>())
+                    if (a.name == "Model") AnimationMode.SampleAnimationClip(a.gameObject, clip, clip.length * i / frames);
+            foreach (var go in placed) PoseMount(go);
+            AnimationMode.EndSampling();
+            float span = (frames - 1) * gap;
+            Shot("../OV-02/" + outName, new Vector3(0f, 2.6f, -(span * 0.62f + 4f)), new Vector3(0f, 1.2f, 0f), 40f);
+        }
+        finally { AnimationMode.StopAnimationMode(); }
+        if (!string.IsNullOrEmpty(previous)) EditorSceneManager.OpenScene(previous);
+        return "ok";
+    }
+
+    /// <summary>OV-02 tuning: cavalry seat variants (spread, hip flex, knee bend, hip height, seat z, horse scale) side by side.</summary>
+    public static string PreviewSeats(float[][] variants, string outName, float yaw = 90f)
+    {
+        string previous = BeginPreview();
+        if (previous == null) return "active scene has unsaved changes; not replacing it";
+        var idle = Clip("MX_Common_Idle");
+        var placed = new List<GameObject>();
+        for (int i = 0; i < variants.Length; i++)
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(Resources.Load<GameObject>("Units/PF_UNIT_Cavalry"));
+            go.transform.SetPositionAndRotation(new Vector3((i - (variants.Length - 1) / 2f) * 4.6f, 0f, 0f), Quaternion.Euler(0f, yaw, 0f));
+            TeamColors.Apply(go, "Player1");
+            placed.Add(go);
+        }
+        AnimationMode.StartAnimationMode();
+        try
+        {
+            AnimationMode.BeginSampling();
+            for (int i = 0; i < variants.Length; i++)
+            {
+                var v = variants[i];
+                var model = placed[i].GetComponentsInChildren<Animator>().First(a => a.name == "Model");
+                AnimationMode.SampleAnimationClip(model.gameObject, UnitAnimatorBuilder.RideClip(idle, v[1], v[0], v[2]), 0f);
+                float riderScale = model.transform.lossyScale.x;   // the rider hangs off a horse bone: keep its world size when the horse scale changes
+                placed[i].transform.Find("Mount").localScale = Vector3.one * v[5];
+                model.transform.localScale *= riderScale / model.transform.lossyScale.x;
+                model.transform.position = placed[i].transform.TransformPoint(new Vector3(0f, v[3] - 1.26f, v[4])); // v[3] = hip height, v[4] = seat z (unit root metres)
+            }
+            AnimationMode.EndSampling();
+            Shot("../OV-02/" + outName, new Vector3(0f, 2.6f, -(variants.Length * 2.4f + 4f)), new Vector3(0f, 1.5f, 0f), 40f);
+        }
+        finally { AnimationMode.StopAnimationMode(); }
+        if (!string.IsNullOrEmpty(previous)) EditorSceneManager.OpenScene(previous);
+        return "ok";
     }
 
     private static void Shot(string name, Vector3 from, Vector3 at, float fov)

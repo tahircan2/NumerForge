@@ -5,7 +5,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
-/// <summary>Offline batching of the KayKit body's identical material/rig; team cape and equipment stay separate.</summary>
+/// <summary>Offline batching of the Polytope body parts (one material, one rig); "_Team" parts and equipment stay separate.</summary>
 public static class UnitMeshBatching
 {
     [MenuItem("Tools/CSE377/Art/Verify Batched Unit Poses")]
@@ -18,8 +18,7 @@ public static class UnitMeshBatching
             {
                 var merged = root.GetComponentsInChildren<SkinnedMeshRenderer>().FirstOrDefault(x => x.name == "CombinedBody");
                 if (merged == null) continue;
-                string character = merged.sharedMaterial.name.Split('_').Last();
-                var source = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/KayKit_Adventurers/Characters/" + character + ".fbx");
+                var source = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Polytope Studio/Lowpoly_Characters/Prefabs/Modular_Armors/PT_Lowpoly_Armors_Male_Moduar_Free.prefab");
                 var parts = new List<SkinnedMeshRenderer>();
                 foreach (var original in source.GetComponentsInChildren<SkinnedMeshRenderer>())
                 {
@@ -34,16 +33,6 @@ public static class UnitMeshBatching
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
         }
-        var spear = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Resources/Units/PF_UNIT_Spearman.prefab")
-            .GetComponentsInChildren<MeshFilter>().Single(x => x.name == "Spear");
-        var sourceSpear = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/Quaternius_MedievalWeapons/Spear.fbx")
-            .GetComponentInChildren<MeshFilter>().sharedMesh;
-        var mesh = spear.sharedMesh;
-        if (mesh.subMeshCount != 2 || spear.GetComponent<MeshRenderer>().sharedMaterials.Select(x => x.name).Distinct().Count() != 2 ||
-            !mesh.vertices.SequenceEqual(sourceSpear.vertices) || !mesh.normals.SequenceEqual(sourceSpear.normals) || !mesh.uv.SequenceEqual(sourceSpear.uv) ||
-            !mesh.GetIndices(0).SequenceEqual(sourceSpear.GetIndices(0).Concat(sourceSpear.GetIndices(1))) ||
-            !mesh.GetIndices(1).SequenceEqual(sourceSpear.GetIndices(2).Concat(sourceSpear.GetIndices(3))))
-            throw new Exception("Spear material merge changed geometry/UVs or retained duplicate material draws.");
         Debug.Log("[UnitMeshBatching] PASS all batched prefab vertices across every clip / three phases");
     }
 
@@ -56,6 +45,12 @@ public static class UnitMeshBatching
         if (parts.Length < 2) return;
         var first = parts[0];
         var bones = first.bones;
+        // ponytail: Polytope parts with a different bone list stay separate draws; remap bone weights to merge them.
+        if (parts.Any(x => !x.bones.SequenceEqual(bones) || x.sharedMesh.subMeshCount != 1 || x.sharedMaterial != first.sharedMaterial))
+        {
+            Debug.Log("[UnitMeshBatching] " + root.name + ": parts do not share one rig/material; not merged.");
+            return;
+        }
         var bindposes = first.sharedMesh.bindposes;
         var combine = new CombineInstance[parts.Length];
         var bounds = new Bounds();

@@ -11,7 +11,11 @@ public static class TeamColors
 
     private static readonly int ColorId = Shader.PropertyToID("_Color");
     private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
-    private static MaterialPropertyBlock block;
+    // OV-02: Polytope armor shader paints cloth and coat of arms from a mask; those two colours are the team colour.
+    private static readonly int Cloth1Id = Shader.PropertyToID("_CLOTH1COLOR");
+    private static readonly int Cloth2Id = Shader.PropertyToID("_CLOTH2COLOR");
+    private static readonly int ArmsId = Shader.PropertyToID("_COATOFARMSCOLOR");
+    private static MaterialPropertyBlock block, maskBlock;
 
     public static Color Of(string teamId) => teamId == "Player2" ? Player2 : Player1;
     public static string PlayerLabel(string teamId) => teamId == "Player1" ? "P1" : teamId == "Player2" ? "P2" : "-";
@@ -25,16 +29,26 @@ public static class TeamColors
         block ??= new MaterialPropertyBlock();
         block.SetColor(ColorId, Of(teamId));
         block.SetTexture(MainTexId, Texture2D.whiteTexture);
+        maskBlock ??= new MaterialPropertyBlock();
+        Color team = Of(teamId);
+        maskBlock.SetColor(Cloth1Id, team);
+        maskBlock.SetColor(Cloth2Id, team * 0.7f);
+        maskBlock.SetColor(ArmsId, team);
         foreach (var r in visual.GetComponentsInChildren<Renderer>())
             if (r.name.EndsWith("_Team")) r.SetPropertyBlock(block);
+            else if (r.sharedMaterial != null && r.sharedMaterial.HasProperty(Cloth1Id)) r.SetPropertyBlock(maskBlock);
     }
 
     /// <summary>Multiplies the colour of the non-team parts, e.g. to tell a reused model apart.</summary>
     public static void Tint(GameObject visual, Color tint)
     {
         var tintBlock = new MaterialPropertyBlock();
-        tintBlock.SetColor(ColorId, tint);
         foreach (var r in visual.GetComponentsInChildren<Renderer>())
-            if (!r.name.EndsWith("_Team")) r.SetPropertyBlock(tintBlock);
+        {
+            if (r.name.EndsWith("_Team")) continue;
+            r.GetPropertyBlock(tintBlock); // keep a team mask colour already on this renderer
+            tintBlock.SetColor(ColorId, tint);
+            r.SetPropertyBlock(tintBlock);
+        }
     }
 }

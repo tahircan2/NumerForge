@@ -1,25 +1,34 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// V2 unit art (docs/assets/ART_PIPELINE.md §6): visual-only prefabs from KayKit Adventurers 2.0 (Rig_Medium, so the
-/// KayKit clips play without retarget). Weapons sit on the rig's handslot bones; team colour parts end in "_Team".
-/// V4: Cavalry rides a Quaternius Farm Animals horse ("Mount"); Siege is the De Alpe catapult with its arm on a pivot.
+/// OV-02 unit art (art direction A, tasks/active/OV-02-unit-art.md): Polytope Modular Armors on a Humanoid avatar,
+/// animated by Mixamo clips (UnitAnimatorBuilder). Each unit keeps its pre-overhaul body height (owner, 2026-10-14).
+/// Weapons sit on Humanoid bones; team colour is the Polytope cloth/coat-of-arms mask, set by TeamColors.Apply.
+/// V4: Cavalry rides a Quaternius Farm Animals horse ("Mount"). Siege and the Adept staff are own Blender work
+/// (tools/blender/ov02_siege_staff.py): catapult Model → Body → {frame, wheels, Panels_Team, ArmPivot → Arm}; no flags.
 /// </summary>
 public static class UnitArtBuilder
 {
-    private const string Src = "Assets/Art/Source/KayKit_Adventurers/";
-    private const string SpearFile = "Assets/Art/Source/Quaternius_MedievalWeapons/Spear.fbx";
+    private const string Pt = "Assets/Polytope Studio/";
+    private const string PtMale = Pt + "Lowpoly_Characters/Prefabs/Modular_Armors/PT_Lowpoly_Armors_Male_Moduar_Free.prefab";
+    private const string PtAvatar = Pt + "Lowpoly_Characters/Sources/Modular_Armors/Meshes/PT_Lowpoly_Armors_Male_Moduar_Free.fbx";
+    private const string PtWeapons = Pt + "Lowpoly_Weapons/Prefabs/";
+    private const string StaffFbx = "Assets/Art/Source/OV02/OV_staff.fbx";
+    private const string PackFbx = "Assets/Art/Source/OV02/OV_pack.fbx";
+    private const string TackFbx = "Assets/Art/Source/OV02/OV_tack.fbx";
+    private const string SiegeFbx = "Assets/Art/Source/OV02/OV_siege.fbx";
     private const string MatDir = "Assets/Art/Materials/";
     private const string UnitDir = "Assets/Art/Resources/Units/";
-    private const float ModelScale = 0.7f;
-    private const float SpearLength = 2.2f;
+    private const float BodyHeight = 2.45f;   // head top of the pre-overhaul KayKit units at unitScale 1
     private const string HorseFile = "Assets/Art/Source/Quaternius_FarmAnimals/Characters/Horse.fbx";
-    private const string SiegeSrc = "Assets/Art/Source/DeAlpe_SiegePack/";
-    private const string FlagFile = "Assets/Art/Source/KayKit_MedievalHexagon/Props/flag_blue.fbx";
-    private const float HorseScale = 0.28f;   // 10.2-unit horse → ~2.9 m long, back ~1.1 m (chibi rider)
-    private const float SiegeLength = 2.8f;
+    public static float HorseScale = 0.32f;   // sized against the 2.45 m rider: rider head clear above the horse's, legs along the flank
+    private const float SiegeLength = 3.0f;
+
+    public static float PikeSlide = 0.33f;   // hand a third of the way up from the butt (butt at +1.32, tip at -1.51 in pike units)
 
     [MenuItem("Tools/CSE377/Art/Build V2 Units")]
     public static void Build()
@@ -27,65 +36,127 @@ public static class UnitArtBuilder
         Directory.CreateDirectory(MatDir);
         Directory.CreateDirectory(UnitDir);
 
-        Save(BuildUnit("Worker", "Rogue", Weapon("axe_1handed", "r", turn: Quaternion.Euler(0f, 180f, 0f))));
-        Save(BuildUnit("Spearman", "Barbarian", Weapon("shield_round", "l", team: true), Spear()));
-        Save(BuildUnit("Archer", "Ranger", Weapon("bow_withString", "l", turn: Quaternion.Euler(0f, 0f, 180f))));
-        Save(Mount(BuildUnit("Cavalry", "Knight", Weapon("sword_1handed", "r"), Weapon("shield_badge", "l", team: true))));
-        Save(BuildUnit("NumericAdept", "Mage", Weapon("staff", "r")));
+        Save(BuildUnit("Worker", Look("cloth_00", "head_01", "hair_01", "beard_01"),
+            Weapon("PT_ShortWaraxe_01_a", HumanBodyBones.RightHand, Grip.Axe),
+            new Held(Load(PackFbx), HumanBodyBones.UpperChest, Grip.Pack, 0.85f)));
+        Save(BuildUnit("Spearman", Look("01_A", "head_01"),
+            Weapon("PT_Pike_01_a", HumanBodyBones.RightHand, Grip.Pike, 0.8f, PikeSlide),
+            Weapon("PT_Shield_01_a", HumanBodyBones.LeftLowerArm, Grip.Shield)));
+        Save(BuildUnit("Archer", Look("05_C", "head_10"),
+            Weapon("PT_Bow_01_a", HumanBodyBones.LeftHand, Grip.Bow),
+            Weapon("PT_Quiver_01_a", HumanBodyBones.UpperChest, Grip.Quiver)));
+        Save(Mount(BuildUnit("Cavalry", Look("01_A", "head_01"),
+            Weapon("PT_Longsword_01_a", HumanBodyBones.RightHand, Grip.Sword),
+            Weapon("PT_Shield_06_a", HumanBodyBones.LeftLowerArm, Grip.Shield))));
+        Save(BuildUnit("NumericAdept", Look("cloth_00", "head_10", "hair_20", "beard_20", "05_C_cape"),
+            new Held(Load(StaffFbx), HumanBodyBones.RightHand, Grip.Staff, 0.85f)));
         Save(BuildSiege());
 
         AssetDatabase.SaveAssets();
         UnitAnimatorBuilder.AssignToPrefabs();
         UnitMeshBatching.VerifyPrefabs();
-        Debug.Log("[UnitArtBuilder] V2 unit prefabs built.");
+        Debug.Log("[UnitArtBuilder] OV-02 unit prefabs built.");
+    }
+
+    // Polytope part names: PT_Male_Armor_<set>_<slot> for a full armor set, PT_Male_Armor_<part> for single parts.
+    private static string[] Look(string set, params string[] parts)
+    {
+        var keep = new List<string>();
+        foreach (string slot in new[] { "body", "boots", "gauntlets", "legs" }) keep.Add($"PT_Male_Armor_{set}_{slot}");
+        if (set != "cloth_00") keep.Add($"PT_Male_Armor_{set}_helmet");
+        foreach (string p in parts) keep.Add("PT_Male_Armor_" + p);
+        return keep.ToArray();
+    }
+
+    /// <summary>Weapon grips in the bone's local space (Polytope skeleton), tuned on preview renders.</summary>
+    public static class Grip
+    {
+        // Polytope weapons keep their business end at -Y. Pike tip along the hand's -Z: measured in rig space, the Mixamo spear
+        // thrust drives the hand 1 m forward with that axis pointing forward, and the idle/walk stances carry it up and forward.
+        public static Pose Pike = new Pose(new Vector3(0f, 0.08f, 0.02f), Quaternion.Euler(90f, 0f, 0f));
+        public static Pose Sword = new Pose(new Vector3(0f, 0.08f, 0.02f), Quaternion.Euler(0f, 0f, 90f));
+        public static Pose Axe = new Pose(new Vector3(0f, 0.08f, 0.02f), Quaternion.Euler(0f, 0f, 90f));
+        // Right hand: measured on the Mixamo clips (sampled hand axis vs world up) the bow stance clips keep this tilt near vertical
+        // (idle/walk/run 0.8-0.99) and Cast1 keeps it above horizontal on average; the free left hand does the casting.
+        public static Pose Staff = new Pose(new Vector3(0f, 0.06f, 0.02f), Quaternion.Euler(0f, 0f, -20f));
+        public static Pose Shield = new Pose(new Vector3(0f, 0.15f, -0.06f), Quaternion.Euler(0f, 90f, 0f));
+        public static Pose Bow = new Pose(new Vector3(0f, 0.06f, 0.02f), Quaternion.Euler(0f, 90f, 0f));
+        public static Pose Pack = new Pose(new Vector3(0f, 0.02f, -0.17f), Quaternion.identity);
+        public static Pose Quiver = new Pose(new Vector3(0.1f, 0.05f, -0.18f), Quaternion.Euler(0f, 0f, 20f));
     }
 
     private readonly struct Held
     {
-        public readonly GameObject Model; public readonly string Hand; public readonly bool Team; public readonly Quaternion Turn;
-        public Held(GameObject model, string hand, bool team, Quaternion turn) { Model = model; Hand = hand; Team = team; Turn = turn; }
+        public readonly GameObject Model; public readonly HumanBodyBones Bone; public readonly Pose Grip; public readonly float Scale, Slide;
+        // Slide: where the hand holds the weapon, in its own metres along its long axis (weapon origin = 0).
+        public Held(GameObject model, HumanBodyBones bone, Pose grip, float scale = 1f, float slide = 0f) { Model = model; Bone = bone; Grip = grip; Scale = scale; Slide = slide; }
     }
 
-    // turn: extra local rotation in the hand slot (axe blade down, bow belly toward the archer).
-    private static Held Weapon(string file, string hand, bool team = false, Quaternion? turn = null) =>
-        new Held(Load(Src + "Weapons/" + file + ".fbx"), hand, team, turn ?? Quaternion.identity);
-
-    private static Held Spear() => new Held(Load(SpearFile), "r", false, Quaternion.identity);
+    private static Held Weapon(string prefab, HumanBodyBones bone, Pose grip, float scale = 1f, float slide = 0f) =>
+        new Held(Load(PtWeapons + prefab + ".prefab"), bone, grip, scale, slide);
 
     private static GameObject Load(string path) =>
         AssetDatabase.LoadAssetAtPath<GameObject>(path) ?? throw new FileNotFoundException(path);
 
-    private static GameObject BuildUnit(string unitType, string character, params Held[] held)
+    private static GameObject BuildUnit(string unitType, string[] look, params Held[] held)
     {
-        Material mat = SaveMaterial("M_KayKit_Adventurers_" + character, AssetDatabase.LoadAssetAtPath<Texture2D>(
-            Src + character.ToLowerInvariant() + "_texture.png"));
-
+        Material armor = ArmorMaterial();
         var root = new GameObject("PF_UNIT_" + unitType);
-        var model = (GameObject)PrefabUtility.InstantiatePrefab(Load(Src + "Characters/" + character + ".fbx"), root.transform);
+        var model = (GameObject)PrefabUtility.InstantiatePrefab(Load(PtMale), root.transform);
         PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
         model.name = "Model";
-        model.transform.localScale = Vector3.one * ModelScale;
-        if (model.TryGetComponent(out Animator animator)) animator.applyRootMotion = false;
+        var keep = new HashSet<string>(look) { "PT_Hips" };
+        var drop = new List<GameObject>();
+        foreach (Transform t in model.transform) if (!keep.Contains(t.name)) drop.Add(t.gameObject);
+        foreach (var g in drop) Object.DestroyImmediate(g);
+        if (model.transform.childCount != keep.Count) throw new MissingReferenceException($"{unitType}: a Polytope part is missing ({string.Join(", ", look)})");
+
+        if (!model.TryGetComponent(out Animator animator)) animator = model.AddComponent<Animator>();
+        animator.avatar = AssetDatabase.LoadAssetAtPath<Avatar>(PtAvatar);
+        animator.applyRootMotion = false;
+        foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>()) r.sharedMaterial = armor;
+
+        float top = 0f;
+        foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>()) top = Mathf.Max(top, r.bounds.max.y);
+        model.transform.localScale *= BodyHeight / top;
 
         foreach (var h in held)
         {
-            Transform slot = FindDeep(model.transform, "handslot." + h.Hand) ?? throw new MissingReferenceException("handslot." + h.Hand);
-            var w = (GameObject)PrefabUtility.InstantiatePrefab(h.Model, slot);
+            Transform bone = animator.GetBoneTransform(h.Bone) ?? throw new MissingReferenceException(h.Bone.ToString());
+            var w = (GameObject)PrefabUtility.InstantiatePrefab(h.Model);
             PrefabUtility.UnpackPrefabInstance(w, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
-            if (h.Model.name == "Spear") FitSpear(w);
-            w.transform.localRotation = h.Turn * w.transform.localRotation;
-            if (h.Team) w.name += "_Team";
-        }
-
-        foreach (var r in root.GetComponentsInChildren<Renderer>())
-        {
-            if (r.name.EndsWith("_Cape")) r.name += "_Team";
-            if (r.sharedMaterial != null && r.sharedMaterial.name.StartsWith("M_Weapon_")) continue;
-            var mats = new Material[r.sharedMaterials.Length];
-            for (int i = 0; i < mats.Length; i++) mats[i] = mat;
-            r.sharedMaterials = mats;
+            w.transform.SetParent(bone, false);
+            w.transform.localRotation = h.Grip.rotation;
+            // Bones carry the rig's import scale; the weapon keeps its authored size relative to the body.
+            w.transform.localScale = Vector3.one * (h.Scale * model.transform.lossyScale.x / bone.lossyScale.x);
+            w.transform.localPosition = h.Grip.position - h.Grip.rotation * new Vector3(0f, h.Slide * w.transform.localScale.x, 0f);
+            if (h.Model.name == "OV_staff") PaintBlenderParts(w, StaffSlots);
+            else if (h.Model.name == "OV_pack") PaintBlenderParts(w, PackSlots);
         }
         return root;
+    }
+
+    // Polytope mask shader: worn steel instead of the demo gold, plain leather and linen. Cloth and coat of arms are
+    // the team mask (TeamColors.Apply writes them per renderer), so one shared material serves both teams.
+    private static Material ArmorMaterial()
+    {
+        string path = MatDir + "M_PT_Armors.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat == null)
+        {
+            mat = new Material(AssetDatabase.LoadAssetAtPath<Material>(Pt + "Lowpoly_Characters/Sources/Modular_Armors/Materials/PT_Armors_Material.mat"));
+            AssetDatabase.CreateAsset(mat, path);
+        }
+        mat.SetColor("_METAL1COLOR", new Color(0.52f, 0.53f, 0.56f));
+        mat.SetColor("_METAL2COLOR", new Color(0.38f, 0.39f, 0.42f));
+        mat.SetColor("_METAL3COLOR", new Color(0.30f, 0.30f, 0.32f));
+        mat.SetFloat("_METAL1SMOOTHNESS", 0.55f);
+        mat.SetColor("_LEATHER1COLOR", new Color(0.33f, 0.21f, 0.13f));
+        mat.SetColor("_LEATHER2COLOR", new Color(0.27f, 0.17f, 0.11f));
+        mat.SetColor("_CLOTH3COLOR", new Color(0.62f, 0.56f, 0.45f));
+        mat.enableInstancing = true;
+        EditorUtility.SetDirty(mat);
+        return mat;
     }
 
     private static void Save(GameObject root)
@@ -103,6 +174,64 @@ public static class UnitArtBuilder
         return go;
     }
 
+    // Bay horse with black points: the coat submesh is split by the bone that dominates each triangle (lower legs, muzzle)
+    // and by facing (belly), so the flat palette mesh reads as one animal instead of a brown block. Mane/tail/hooves keep
+    // their own submesh.
+    private static readonly (string name, Color color)[] HorseCoat =
+    {
+        ("M_Quaternius_Horse_Coat", new Color(0.36f, 0.22f, 0.13f)), ("M_Quaternius_Horse_Mane", new Color(0.13f, 0.12f, 0.12f)),
+        ("M_Quaternius_Horse_Socks", new Color(0.15f, 0.11f, 0.09f)), ("M_Quaternius_Horse_Muzzle", new Color(0.24f, 0.18f, 0.15f)),
+        ("M_Quaternius_Horse_Belly", new Color(0.5f, 0.37f, 0.26f)),
+    };
+
+    private static void PaintHorse(SkinnedMeshRenderer smr, Transform horse)
+    {
+        Mesh src = smr.sharedMesh;
+        int body = src.GetIndexCount(0) >= src.GetIndexCount(1) ? 0 : 1; // coat has more triangles than mane/hooves
+        var mesh = Object.Instantiate(src);
+        mesh.name = "PF_UNIT_Cavalry_Horse";
+        var verts = src.vertices;
+        var weights = src.boneWeights;
+        string[] bones = smr.bones.Select(b => b.name).ToArray();
+        Vector3 head = smr.transform.InverseTransformPoint(FindDeep(horse, "Head").position);
+        Vector3 snout = smr.transform.InverseTransformPoint(FindDeep(horse, "Head_end").position);
+        Vector3 up = smr.transform.InverseTransformDirection(Vector3.up).normalized;
+
+        var tris = src.GetTriangles(body);
+        var split = new List<int>[5];
+        for (int i = 0; i < split.Length; i++) split[i] = new List<int>();
+        for (int t = 0; t < tris.Length; t += 3)
+        {
+            int a = tris[t], b = tris[t + 1], c = tris[t + 2];
+            var weight = new Dictionary<string, float>();
+            foreach (int v in new[] { a, b, c })
+                foreach (var (idx, w) in new[] { (weights[v].boneIndex0, weights[v].weight0), (weights[v].boneIndex1, weights[v].weight1) })
+                    weight[bones[idx]] = weight.GetValueOrDefault(bones[idx]) + w;
+            string dom = weight.OrderByDescending(x => x.Value).First().Key;
+            Vector3 centre = (verts[a] + verts[b] + verts[c]) / 3f;
+            Vector3 normal = Vector3.Cross(verts[b] - verts[a], verts[c] - verts[a]).normalized;
+            int slot = body == 0 ? 0 : 1;
+            if (dom.Contains("LowLeg") || dom.Contains("Foot")) slot = 2;
+            else if (dom == "Head" && (centre - snout).magnitude < 0.45f * (snout - head).magnitude) slot = 3;
+            else if ((dom == "Body" || dom == "Torso" || dom == "Hips") && Vector3.Dot(normal, up) < -0.5f) slot = 4;
+            split[slot].AddRange(new[] { a, b, c });
+        }
+        // Submesh order = material order: 0 coat, 1 mane/hooves (untouched), 2 socks, 3 muzzle, 4 belly.
+        mesh.subMeshCount = 5;
+        mesh.SetTriangles(split[0], 0);
+        mesh.SetTriangles(src.GetTriangles(1 - body), 1);
+        for (int i = 2; i < 5; i++) mesh.SetTriangles(split[i], i);
+        if (body == 1) throw new System.InvalidOperationException("Horse submesh order changed: coat is expected at index 0.");
+        mesh.RecalculateBounds();
+
+        string path = UnitDir + "PF_UNIT_Cavalry_Horse.asset";
+        var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        if (existing == null) AssetDatabase.CreateAsset(mesh, path);
+        else { EditorUtility.CopySerialized(mesh, existing); Object.DestroyImmediate(mesh); mesh = existing; }
+        smr.sharedMesh = mesh;
+        smr.sharedMaterials = HorseCoat.Select(h => SaveMaterial(h.name, null, h.color)).ToArray();
+    }
+
     // The rider's Model moves onto the horse's Torso bone so it follows the gallop; Unit finds the horse Animator by
     // the "Mount" name. Seat height/offset are in horse-root metres, tuned by preview render.
     private static GameObject Mount(GameObject root)
@@ -114,84 +243,81 @@ public static class UnitArtBuilder
         animator.applyRootMotion = false;
 
         var smr = horse.GetComponentInChildren<SkinnedMeshRenderer>();
-        Mesh mesh = smr.sharedMesh;
-        int body = mesh.GetIndexCount(0) >= mesh.GetIndexCount(1) ? 0 : 1; // coat has more triangles than mane/hooves
-        var mats = new Material[2];
-        mats[body] = SaveMaterial("M_Quaternius_Horse_Coat", null, new Color(0.36f, 0.22f, 0.13f));
-        mats[1 - body] = SaveMaterial("M_Quaternius_Horse_Mane", null, new Color(0.15f, 0.15f, 0.15f));
-        smr.sharedMaterials = mats;
+        PaintHorse(smr, horse.transform);
+        // The horse spends its life in Idle/Walk/Run, not the bind pose: seat and tack are calibrated against the Idle pose.
+        AssetDatabase.LoadAllAssetsAtPath(HorseFile).OfType<AnimationClip>().First(c => c.name.EndsWith("|Idle")).SampleAnimation(horse, 0f);
 
         Transform rider = root.transform.Find("Model");
         rider.SetParent(FindDeep(horse.transform, "Torso"), true);
         rider.position = root.transform.TransformPoint(SeatOffset);
         rider.rotation = root.transform.rotation;
+
+        var tack = Instance(TackFbx, null);
+        PaintBlenderParts(tack, TackSlots);
+        foreach (Transform part in tack.transform.Cast<Transform>().ToList()) part.SetParent(FindDeep(horse.transform, "Torso"), true);
+        Object.DestroyImmediate(tack);
+        foreach (var part in FindDeep(horse.transform, "Torso").Cast<Transform>().Where(t => t.name == "Tack" || t.name == "Blanket_Team"))
+            part.position = root.transform.TransformPoint(TackOffset);
         return root;
     }
 
-    private static readonly Vector3 SeatOffset = new Vector3(0f, 0.8f, -0.15f);
+    public static Vector3 SeatOffset = new Vector3(0f, 0.48f, 0.10f);  // rider Model origin (feet); hips land 1.26 m higher, on the saddle
+    public static Vector3 TackOffset = new Vector3(0f, 1.69f, 0.10f);  // top of the horse's back at the saddle (unit root metres)
 
-    // Catapult faces +Z (the cocked arm's cup points back, -Z). Model → Body (rock/sink) → ArmPivot (throw) at the axle.
+    // Catapult faces +Z; its throwing arm rests tilted down to the rear. Model → Body (rock/sink) → ArmPivot (throw).
     private static GameObject BuildSiege()
     {
-        string texPath = SiegeSrc + "LowPolySiegeEngine_Texture.png";
-        var ti = (TextureImporter)AssetImporter.GetAtPath(texPath);
-        if (ti.npotScale != TextureImporterNPOTScale.None) // pack ReadMe: 1x5 palette texture, no filtering or rescale
-        {
-            ti.filterMode = FilterMode.Point;
-            ti.mipmapEnabled = false;
-            ti.npotScale = TextureImporterNPOTScale.None;
-            ti.textureCompression = TextureImporterCompression.Uncompressed;
-            ti.SaveAndReimport();
-        }
-        Material mat = SaveMaterial("M_DeAlpe_Siege", AssetDatabase.LoadAssetAtPath<Texture2D>(texPath));
         var root = new GameObject("PF_UNIT_Siege");
         var model = new GameObject("Model");
         model.transform.SetParent(root.transform, false);
         var bodyT = new GameObject("Body").transform;
         bodyT.SetParent(model.transform, false);
 
-        var pack = Instance(SiegeSrc + "LowPolySiegePack.fbx", null);
-        Transform cat = pack.transform.Find("Catapult");
-        cat.SetParent(bodyT, false);
-        Object.DestroyImmediate(pack);
-        cat.localPosition = Vector3.zero;
-        foreach (var r in cat.GetComponentsInChildren<Renderer>()) r.sharedMaterial = mat;
-
-        Bounds all = cat.GetComponent<Renderer>().bounds;
-        model.transform.localScale = Vector3.one * (SiegeLength / all.size.z);
-        all = cat.GetComponent<Renderer>().bounds;
-        cat.position -= new Vector3(all.center.x, all.min.y, all.center.z);
-
-        Transform arm = cat.Find("CatapultArm");
-        Bounds ab = arm.GetComponent<Renderer>().bounds;
+        var pack = Instance(SiegeFbx, null);
+        Transform arm = pack.transform.Find("Arm");
         var pivot = new GameObject("ArmPivot").transform;
         pivot.SetParent(bodyT, false);
-        pivot.position = new Vector3(ab.center.x, ab.center.y, ab.max.z - ab.size.z * 0.08f);
-        arm.SetParent(pivot, true);
+        pivot.localPosition = arm.localPosition;
+        arm.SetParent(pivot, false);
+        arm.localPosition = Vector3.zero;
+        foreach (Transform part in pack.transform.Cast<Transform>().ToList()) part.SetParent(bodyT, false);
+        Object.DestroyImmediate(pack);
+        PaintBlenderParts(model, SiegeSlots);
 
-        all = cat.GetComponent<Renderer>().bounds;
-        var flag = Instance(FlagFile, bodyT);
-        flag.name = "Flag_Team";
-        flag.transform.position = new Vector3(all.max.x * 0.8f, all.min.y, all.min.z * 0.85f);
-        flag.transform.localScale = Vector3.one * (0.6f / 0.28f / model.transform.localScale.x); // 0.28 m prop → 0.6 m
-        flag.GetComponentInChildren<Renderer>().sharedMaterial = mat;
+        Bounds all = default; bool first = true;
+        foreach (var r in model.GetComponentsInChildren<Renderer>()) { if (first) all = r.bounds; else all.Encapsulate(r.bounds); first = false; }
+        model.transform.localScale = Vector3.one * (SiegeLength / all.size.z);
         return root;
     }
 
-    // Quaternius spear: centimetre FBX with 4 colour submeshes; fit to KayKit weapon size, grip 40% up the shaft.
-    private static void FitSpear(GameObject spear)
+    // The FBX keeps Blender's material slots but not their names, so slot order is the contract (see the .py header).
+    private static readonly string[] SiegeSlots = { "wood", "wood_dark", "iron", "rope" };
+    private static readonly string[] TackSlots = { "leather", "iron", "wood_dark" };
+    private static readonly string[] PackSlots = { "leather", "rope", "wood_dark", "iron" };
+    private static readonly string[] StaffSlots = { "wood_dark", "leather", "iron", "crystal" };
+    private static readonly Dictionary<string, Color> PartColors = new()
     {
-        var mf = spear.GetComponentInChildren<MeshFilter>();
-        Bounds b = mf.sharedMesh.bounds;
-        float s = SpearLength / b.size.z;
-        spear.transform.localScale = Vector3.one * s;
-        spear.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
-        spear.transform.localPosition = Vector3.down * ((b.min.z + b.size.z * 0.4f) * s);
-        var mats = new Material[mf.sharedMesh.subMeshCount];
-        Material wood = SaveMaterial("M_Weapon_Wood", null, new Color(0.45f, 0.3f, 0.18f));
-        Material metal = SaveMaterial("M_Weapon_Metal", null, new Color(0.62f, 0.64f, 0.68f));
-        for (int i = 0; i < mats.Length; i++) mats[i] = i < 2 ? wood : metal;
-        mf.GetComponent<Renderer>().sharedMaterials = mats;
+        ["wood"] = new Color(0.55f, 0.38f, 0.21f), ["wood_dark"] = new Color(0.34f, 0.22f, 0.13f), ["iron"] = new Color(0.28f, 0.29f, 0.32f),
+        ["rope"] = new Color(0.64f, 0.54f, 0.36f), ["leather"] = new Color(0.30f, 0.19f, 0.11f), ["crystal"] = new Color(0.25f, 0.9f, 0.95f),
+        ["white"] = Color.white,
+    };
+
+    // Flat-colour Standard materials shared by siege and staff; "_Team" parts stay plain white for TeamColors.Apply.
+    private static void PaintBlenderParts(GameObject root, string[] slots)
+    {
+        foreach (var r in root.GetComponentsInChildren<Renderer>())
+        {
+            var mats = new Material[r.sharedMaterials.Length];
+            for (int i = 0; i < mats.Length; i++)
+            {
+                string key = r.name.EndsWith("_Team") ? "white" : slots[i];
+                Color c = PartColors[key];
+                var m = SaveMaterial("M_OV_" + key, null, c);
+                if (key == "crystal") { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * 2.2f); m.SetFloat("_Glossiness", 0.7f); }
+                mats[i] = m;
+            }
+            r.sharedMaterials = mats;
+        }
     }
 
     private static Transform FindDeep(Transform t, string name)

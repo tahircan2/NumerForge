@@ -121,7 +121,7 @@ Commercial use allowed?: yes (per the itch.io page)
 Attribution required?: not stated; credit "De Alpe Game Art" in V12 credits
 Used files: Models/LowPolySiegePack.fbx (Catapult + CatapultArm only), LowPolySiegeEngine_Texture.png, ReadMe.txt
 Excluded paid files: none
-Where used in project: PF_UNIT_Siege + AC_UNIT_Siege
+Where used in project: not used since OV-02 (2026-10-14): PF_UNIT_Siege is now an original Blender model (tools/blender/ov02_siege_staff.py). Pack files stay unused in Assets/Art/Source/DeAlpe_SiegePack.
 Notes: V4; siege tower, rams, ladders, stones and the .glb are not used
 ```
 
@@ -480,3 +480,8 @@ The six renamed runtime grass footsteps match payload hashes in the MGWSoundDesi
 `Q04_RUNTIME_DEPENDENCIES_2026-10-05.txt` records the 75 original-pack dependencies of MainScene and all project Resources assets.
 Modified materials/prefabs retain their source record; a modified payload is not incorrectly marked as byte-identical.
 This establishes package/source provenance, not an account purchase-receipt export.
+
+### Own work — catapult, Numeric Adept staff, worker backpack, horse tack (OV-02)
+Source: tools/blender/ov02_siege_staff.py (original geometry, no third-party asset); outputs Assets/Art/Source/OV02/OV_{siege,staff,pack,tack}.fbx
+License: project-owned
+Where used in project: PF_UNIT_Siege, PF_UNIT_NumericAdept (staff), PF_UNIT_Worker (backpack), PF_UNIT_Cavalry (saddle, stirrups, team blanket)
