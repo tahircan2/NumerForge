@@ -153,11 +153,45 @@ public static class UnitStance
         }
     }
 
+    /// <summary>A bow whose rigged string is pulled to the drawing hand: the string bone follows the hand once it is behind the nock.</summary>
+    public sealed class BowString
+    {
+        public string prefab; public Grip grip; public Vector3 pinch = new Vector3(-0.10f, -0.03f, 0f);   // right-hand-local point the string rests on
+        public Func<float, float> pull = u => 1f;   // 0 = string at rest, 1 = on the hand (per clip phase)
+        internal Transform bone, parent, bow; internal Vector3 restLocal; internal string path; internal float maxW, maxBehind, lat;
+        internal AnimationCurve[] curves = { new AnimationCurve(), new AnimationCurve(), new AnimationCurve() };
+
+        internal void Attach(Rig r)
+        {
+            var go = (GameObject)UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(prefab), r.Bone(HumanBodyBones.LeftHand), false);
+            go.name = System.IO.Path.GetFileNameWithoutExtension(prefab);
+            var (pos, rot) = Place(grip, true);
+            go.transform.localRotation = rot; go.transform.localScale = Vector3.one * grip.scale; go.transform.localPosition = pos;
+            bow = go.transform;
+            bone = go.GetComponentsInChildren<Transform>().First(t => t.name.EndsWith("_string") && t.childCount == 0 && t.name.Contains("bow_01"));
+            parent = bone.parent; restLocal = bone.localPosition;
+            path = AnimationUtility.CalculateTransformPath(bone, r.go.transform);
+        }
+
+        internal void Key(Rig r, float t, float u)
+        {
+            Transform hand = r.Bone(HumanBodyBones.RightHand);
+            Vector3 rest = parent.TransformPoint(restLocal), target = hand.TransformPoint(pinch);
+            Vector3 toward = -bow.right, d = target - rest;
+            float behind = Vector3.Dot(d, toward), lateral = (d - toward * behind).magnitude;
+            float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.06f, 0.18f, behind)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.7f, lateral))) * pull(u);
+            Vector3 local = parent.InverseTransformPoint(Vector3.Lerp(rest, target, w));
+            if (w > maxW) maxW = w; if (Mathf.Abs(behind) > Mathf.Abs(maxBehind)) { maxBehind = behind; lat = lateral; }
+            for (int i = 0; i < 3; i++) curves[i].AddKey(new Keyframe(t, local[i]));
+        }
+    }
+
     // ---- bake ------------------------------------------------------------------------------------------------------------
-    public sealed class Hand { public Grip grip; public Func<float, Spec> stance; public float[] curl; public Func<float, float> grab; }
+    public sealed class Hand { public Grip grip; public Func<float, Spec> stance; public Func<Rig, float, Spec> live;   // live: spec from the current pose (e.g. aim along the hands)
+         public float[] curl; public Func<float, float> grab; }
 
     /// <summary>Samples <paramref name="source"/> at 30 fps, replaces the arms by the weapon stances, closes the fingers and writes the muscle clip.</summary>
-    public static AnimationClip Bake(string name, AnimationClip source, Hand right, Hand left, bool loop, float[] impactTimes = null, Legs legs = null)
+    public static AnimationClip Bake(string name, AnimationClip source, Hand right, Hand left, bool loop, float[] impactTimes = null, Legs legs = null, BowString bowString = null)
     {
         Directory.CreateDirectory(OutDir);
         var muscleNames = HumanTrait.MuscleName;
@@ -173,13 +207,14 @@ public static class UnitStance
 
         using (var rig = new Rig())
         {
+            bowString?.Attach(rig);
             for (int f = 0; f < n; f++)
             {
                 float t = Mathf.Min(f / Fps, source.length), u = t / Mathf.Max(0.0001f, source.length);
                 source.SampleAnimation(rig.go, t);
                 if (legs != null) SolveLegs(rig, legs);
-                if (right?.stance != null) Solve(rig, right.grip, false, right.stance(u), poleR);
-                if (left?.stance != null) Solve(rig, left.grip, true, left.stance(u), poleL);
+                if (right?.live != null) Solve(rig, right.grip, false, right.live(rig, u), poleR); else if (right?.stance != null) Solve(rig, right.grip, false, right.stance(u), poleR);
+                if (left?.live != null) Solve(rig, left.grip, true, left.live(rig, u), poleL); else if (left?.stance != null) Solve(rig, left.grip, true, left.stance(u), poleL);
                 var pose = new HumanPose();
                 rig.handler.GetHumanPose(ref pose);
                 ApplyFingers(pose.muscles, fingerIdx, right, false, u);
@@ -196,6 +231,7 @@ public static class UnitStance
                     float e = (hb.position + hb.rotation * Side(hd.grip, isLeft).palm - gw).magnitude;
                     if (e > maxErr) { maxErr = e; worst = $"{(isLeft ? "L" : "R")} t={t:F2}"; }
                 }
+                bowString?.Key(rig, t, u);
                 for (int i = 0; i < muscleNames.Length; i++) curves[i].AddKey(new Keyframe(t, pose.muscles[i]));
                 Vector3 p = pose.bodyPosition; Quaternion q = pose.bodyRotation;
                 if (f > 0 && Quaternion.Dot(q, prevQ) < 0f) q = new Quaternion(-q.x, -q.y, -q.z, -q.w);
@@ -204,12 +240,15 @@ public static class UnitStance
                 for (int i = 0; i < 7; i++) root[i].AddKey(new Keyframe(t, v[i]));
             }
         }
+        if (bowString != null) Debug.Log($"[UnitStance] {name}: string pull max {bowString.maxW:F2} (behind {bowString.maxBehind:F2} m, lateral {bowString.lat:F2} m)");
         if (maxErr > 0.03f) Debug.LogWarning($"[UnitStance] {name}: weapon leaves the palm by {maxErr * 100f:F1} cm at {worst} (arm too short or beyond muscle limits)");
         else Debug.Log($"[UnitStance] {name}: max grip error {maxErr * 100f:F1} cm");
         var clip = new AnimationClip { name = name, frameRate = Fps };
         for (int i = 0; i < muscleNames.Length; i++) clip.SetCurve("", typeof(Animator), muscleNames[i], curves[i]);
         string[] rn = { "RootT.x", "RootT.y", "RootT.z", "RootQ.x", "RootQ.y", "RootQ.z", "RootQ.w" };
         for (int i = 0; i < 7; i++) clip.SetCurve("", typeof(Animator), rn[i], root[i]);
+        if (bowString != null)
+            for (int i = 0; i < 3; i++) clip.SetCurve(bowString.path, typeof(Transform), "localPosition." + "xyz"[i], bowString.curves[i]);
         var settings = AnimationUtility.GetAnimationClipSettings(clip);
         settings.loopTime = loop;
         AnimationUtility.SetAnimationClipSettings(clip, settings);
