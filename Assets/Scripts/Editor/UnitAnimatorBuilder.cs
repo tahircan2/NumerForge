@@ -32,11 +32,11 @@ public static class UnitAnimatorBuilder
 
     private static readonly Dictionary<string, Dictionary<string, string>> Overrides = new()
     {
-        ["Worker"] = new(),
+        ["Worker"] = new() { ["AttackIdle"] = "MX_Common_Idle" },
         ["Spearman"] = new()
         {
-            ["Idle"] = "MX_Shield_Idle", ["Walk"] = "MX_Shield_Walk", ["Run"] = "MX_Shield_Run", ["AttackIdle"] = "MX_Shield_Idle",
-            ["Strike"] = "MX_Spear_Thrust1", ["Hit"] = "MX_Shield_Hit", ["Die"] = "MX_Shield_Death1",
+            ["Idle"] = "ST_Spearman_Idle", ["Walk"] = "ST_Spearman_Walk", ["Run"] = "ST_Spearman_Run", ["AttackIdle"] = "ST_Spearman_AttackIdle",
+            ["Strike"] = "ST_Spearman_Strike", ["Hit"] = "ST_Spearman_Hit", ["Die"] = "ST_Spearman_Die", ["Brace"] = "ST_Spearman_Brace",
         },
         ["Archer"] = new()
         {
@@ -46,12 +46,14 @@ public static class UnitAnimatorBuilder
         // Staff in the left hand: the bow stance clips keep that hand upright through idle, walk and run.
         ["NumericAdept"] = new()
         {
-            ["Idle"] = "MX_Bow_Idle", ["Walk"] = "MX_Bow_Walk", ["Run"] = "MX_Bow_Run", ["AttackIdle"] = "MX_Bow_Idle",
-            ["Strike"] = "MX_Adept_Cast1", ["Die"] = "MX_Common_Death2",
+            ["Idle"] = "ST_NumericAdept_Idle", ["Walk"] = "ST_NumericAdept_Walk", ["Run"] = "ST_NumericAdept_Run", ["AttackIdle"] = "ST_NumericAdept_AttackIdle",
+            ["Strike"] = "ST_NumericAdept_Strike", ["Hit"] = "ST_NumericAdept_Hit", ["Die"] = "ST_NumericAdept_Die", ["Channel"] = "ST_NumericAdept_Channel",
         },
     };
 
     // Loops: everything that holds a state (locomotion, idles, work); strikes loop too so a work state can reuse them.
+    internal static bool LoopsClip(string clip) => Loops(clip);
+
     private static bool Loops(string clip) =>
         !(clip.Contains("Death") || clip.EndsWith("Hit") || clip.Contains("Cast") || clip.Contains("Cheer") || clip.Contains("PickUp")
           || clip.EndsWith("Fire") || clip.EndsWith("Draw") || clip.Contains("Thrust") || clip.Contains("Attack"));
@@ -73,7 +75,12 @@ public static class UnitAnimatorBuilder
             // Two slots may share a template clip (Mine/Build/Strike); override by clip, so the unit's choice wins.
             var swap = new Dictionary<string, AnimationClip>();
             foreach (var (slot, clip) in Template)
-                if (unit.Value.TryGetValue(slot, out var mine)) swap[clip] = clips[mine];
+            {
+                string mine = unit.Value.TryGetValue(slot, out var o) ? o : clip;
+                // weapon-aware baked clip (UnitMotion) when one exists for this unit, else the Mixamo clip
+                if (clips.TryGetValue("ST_" + unit.Key + "_" + mine, out var baked)) swap[clip] = baked;
+                else if (clips.TryGetValue(mine, out var plain) && mine != clip) swap[clip] = plain;
+            }
             for (int i = 0; i < overrides.Count; i++)
                 if (swap.TryGetValue(overrides[i].Key.name, out var c)) overrides[i] = new KeyValuePair<AnimationClip, AnimationClip>(overrides[i].Key, c);
             aoc.ApplyOverrides(overrides);
@@ -162,12 +169,18 @@ public static class UnitAnimatorBuilder
         return result;
     }
 
-    private static Dictionary<string, AnimationClip> LoadClips()
+    internal static Dictionary<string, AnimationClip> LoadClips()
     {
         var clips = new Dictionary<string, AnimationClip>();
         foreach (var file in Directory.GetFiles(Mx, "MX_*.fbx"))
             foreach (var c in AssetDatabase.LoadAllAssetsAtPath(file.Replace('\\', '/')).OfType<AnimationClip>())
                 if (!c.name.StartsWith("__")) clips[c.name] = c;
+        if (Directory.Exists(UnitStance.OutDir))   // baked weapon-aware clips (UnitMotion)
+            foreach (var file in Directory.GetFiles(UnitStance.OutDir, "ST_*.anim"))
+            {
+                var c = AssetDatabase.LoadAssetAtPath<AnimationClip>(file.Replace('\\', '/'));
+                if (c != null) clips[c.name] = c;
+            }
         return clips;
     }
 
@@ -210,7 +223,6 @@ public static class UnitAnimatorBuilder
         Link(empty, brace, false, ("IsBracing", true));
         Link(brace, empty, false, ("IsBracing", false));
         Link(brace, upper[0], false, ("Hit", null));
-        HandsLayer(ac);
         EditorUtility.SetDirty(ac);
         return ac;
     }
@@ -265,13 +277,13 @@ public static class UnitAnimatorBuilder
     {
         var ac = NewUnitController("AC_UNIT_Rider");
         var sm = ac.layers[0].stateMachine;
-        var ride = sm.AddState("Ride"); ride.motion = BuildRideClip(clips["MX_Common_Idle"]);
+        AnimationClip Baked(string st, string mx) => clips.TryGetValue(st, out var c) ? c : clips[mx];
+        var ride = sm.AddState("Ride"); ride.motion = clips.TryGetValue("ST_Cavalry_Ride", out var rc) ? rc : BuildRideClip(clips["MX_Common_Idle"]);
         sm.defaultState = ride;
-        sm.AddState("Die").motion = clips["MX_Common_Death2"];
+        sm.AddState("Die").motion = Baked("ST_Cavalry_Die", "MX_Common_Death2");
         var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(OutDir + "AM_UNIT_UpperBody.mask");
-        var strike = UpperLayer(ac, mask, ("Strike", clips[RiderStrike], "Strike"), ("Hit", clips["MX_Shield_Hit"], "Hit"))[0];
+        var strike = UpperLayer(ac, mask, ("Strike", Baked("ST_Cavalry_Strike", RiderStrike), "Strike"), ("Hit", Baked("ST_Cavalry_Hit", "MX_Shield_Hit"), "Hit"))[0];
         strike.speedParameter = "StrikeSpeed"; strike.speedParameterActive = true;
-        HandsLayer(ac);
         EditorUtility.SetDirty(ac);
     }
 
