@@ -168,6 +168,9 @@ public class SoloBotController : MonoBehaviour
         // Wild food gone: farm it instead (renewable). One farm per ~3 workers, capped by the level.
         if (difficulty.maxFarms > 0 && NearestNode(Team, tc.transform.position, ResourceType.Food) == null && Count(BuildingType.Farm) < Mathf.Min(difficulty.maxFarms, Mathf.Max(2, (CountWorkers() + 2) / 3))
             && !AnySiteUnderConstruction(BuildingType.Farm)) TryBuild(BuildingType.Farm, tc);
+        // Age II onward, once the first soldiers stand, a watchtower a few tiles out from the Town Center (never walls: the bot does not wall in).
+        if (difficulty.maxTowers > 0 && eco.currentAge >= 2 && Army().Count >= 6 && Count(BuildingType.Tower) < difficulty.maxTowers
+            && !AnySiteUnderConstruction(BuildingType.Tower)) TryBuild(BuildingType.Tower, tc, 6);
         bool needWorkers = CountWorkers() < Mathf.Max(4, WorkerBase(eco) + posture.workerDelta);
         if (needWorkers) TryTrain(UnitType.Worker, 1);
         economyFirst = needWorkers;
@@ -845,12 +848,12 @@ public class SoloBotController : MonoBehaviour
         TryPlan($"Train {count} {unit}", new ActionData { actionType = "TRAIN_UNIT", unitType = unit.ToString(), count = count })
         || (count > 1 && TryPlan($"Train 1 {unit}", new ActionData { actionType = "TRAIN_UNIT", unitType = unit.ToString(), count = 1 }));
 
-    private bool TryBuild(BuildingType type, TownCenter tc)
+    private bool TryBuild(BuildingType type, TownCenter tc, int minRadius = 1)
     {
         Node node = GridManager.Instance != null ? GridManager.Instance.NodeFromWorldPoint(tc.transform.position) : null;
         if (node == null) return false;
         var origin = new Vector2Int(node.gridX, node.gridY);
-        foreach (var tile in BuildingPlacementManager.ValidTilesAround(type, Team, origin, BuildSearchRadius))
+        foreach (var tile in BuildingPlacementManager.ValidTilesAround(type, Team, origin, BuildSearchRadius, minRadius))
             return TryPlan($"Build {type}", new ActionData { actionType = "BUILD", buildingType = type.ToString(), targetTile = tile });
         return false;
     }

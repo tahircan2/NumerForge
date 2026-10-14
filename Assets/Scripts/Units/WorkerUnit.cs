@@ -125,6 +125,7 @@ public class WorkerUnit : Unit
     [Header("Construction")]
     public bool isConstructing = false;
     private Building constructionTarget = null;
+    private readonly Queue<Building> wallQueue = new Queue<Building>();   // wall segments laid in one drag-free chain; built one after another
     private Bounds pendingFootprintBounds;
 
     public void PlayerMoveCommand(Vector3 targetPos)
@@ -142,7 +143,8 @@ public class WorkerUnit : Unit
     /// </summary>
     public bool CommandBuildBuilding(BuildingType buildingType, Vector3 worldPosition)
     {
-        CancelConstruction(); // a second build order replaces the first — refund and destroy its ghost
+        bool chainWall = buildingType == BuildingType.Wall && isConstructing && constructionTarget != null && constructionTarget.buildingType == BuildingType.Wall;
+        if (!chainWall) CancelConstruction(); // a second build order replaces the first — refund and destroy its ghost
 
         // Every BUILD path (HUD, AI plan, network request) ends here, so the data-driven gate and the
         // position gate both live here too — a network client's build request reaches this method
@@ -169,7 +171,7 @@ public class WorkerUnit : Unit
         // Stamp now, not in next frame's Start: a second BUILD in the same frame (AI plan) must see these tiles taken.
         GridManager.Instance?.StampBuildingObstacle(site);
 
-        JoinConstruction(site);
+        if (chainWall) wallQueue.Enqueue(site); else JoinConstruction(site);
         Debug.Log($"[WorkerUnit] {teamId} Worker heading to build {buildingType} at {worldPosition}");
         return true;
     }
@@ -202,18 +204,38 @@ public class WorkerUnit : Unit
     public void CancelConstruction()
     {
         var site = constructionTarget;
-        if (isConstructing && site != null && site.IsUnderConstruction && !site.IsDestroyed && --site.ConstructionWorkers <= 0)
+        if (isConstructing && site != null && site.IsUnderConstruction && !site.IsDestroyed && --site.ConstructionWorkers <= 0) AbandonSite(site);
+        while (wallQueue.Count > 0)   // any new order drops the segments still waiting
         {
-            // Last worker left: the site dies and its cost comes back exactly once.
-            site.IsUnderConstruction = false;
-            Destroy(site.gameObject);
-            ResourceCost cost = GameData.GetBuilding(site.buildingType).cost;
-            PlayerEconomy.Instance.Refund(cost, 0, teamId);
-            Debug.Log($"[WorkerUnit] ↩️ Cancelled construction of {site.buildingType} for {teamId}. Refunded {GameData.FormatCost(cost)}.");
+            var queued = wallQueue.Dequeue();
+            if (queued != null && queued.IsUnderConstruction && !queued.IsDestroyed && queued.ConstructionWorkers <= 0) AbandonSite(queued);
         }
         isConstructing = false;
         constructionTarget = null;
         if (state == UnitState.Constructing) state = UnitState.Idle; // a failed follow-up order must not leave it stuck
+    }
+
+    /// <summary>Last worker left: the site dies and its cost comes back exactly once.</summary>
+    private void AbandonSite(Building site)
+    {
+        site.IsUnderConstruction = false;
+        Destroy(site.gameObject);
+        ResourceCost cost = GameData.GetBuilding(site.buildingType).cost;
+        PlayerEconomy.Instance.Refund(cost, 0, teamId);
+        Debug.Log($"[WorkerUnit] ↩️ Cancelled construction of {site.buildingType} for {teamId}. Refunded {GameData.FormatCost(cost)}.");
+    }
+
+    /// <summary>Walks on to the next queued wall segment that still exists.</summary>
+    private bool JoinNextQueuedSite()
+    {
+        while (wallQueue.Count > 0)
+        {
+            var next = wallQueue.Dequeue();
+            if (next == null || !next.IsUnderConstruction || next.IsDestroyed) continue;
+            JoinConstruction(next);
+            return true;
+        }
+        return false;
     }
 
     private float nextSiteRepathTime;
@@ -237,7 +259,7 @@ public class WorkerUnit : Unit
         // A cleared flag means another worker already completed (or cancelled) this site this frame.
         if (constructionTarget == null || !constructionTarget.IsUnderConstruction || constructionTarget.IsDestroyed)
         {
-            isConstructing = false; constructionTarget = null; state = UnitState.Idle; return;
+            isConstructing = false; constructionTarget = null; state = UnitState.Idle; JoinNextQueuedSite(); return;
         }
 
         Vector3 surface = pendingFootprintBounds.ClosestPoint(transform.position);
@@ -297,7 +319,7 @@ public class WorkerUnit : Unit
         if (siteDamage > 0) built.currentHealth = Mathf.Max(1, built.maxHealth - siteDamage);
         isConstructing = false;
         state = UnitState.Idle;
-        if (built is Farm farm) CommandGather(farm.Field);   // the builder starts working the new field
+        if (!JoinNextQueuedSite() && built is Farm farm) CommandGather(farm.Field);   // the builder starts working the new field
         Debug.Log($"[WorkerUnit] 🏗️ {teamId} Worker completed building: {site.buildingType}!");
     }
 
