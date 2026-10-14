@@ -1220,6 +1220,36 @@
       "tr": "Pul Zırh"
     },
     {
+      "key": "tech.VeteranSpearman",
+      "en": "Veteran Spearmen",
+      "tr": "Kıdemli Mızrakçılar"
+    },
+    {
+      "key": "tech.EliteSpearman",
+      "en": "Elite Spearmen",
+      "tr": "Elit Mızrakçılar"
+    },
+    {
+      "key": "tech.VeteranArcher",
+      "en": "Veteran Archers",
+      "tr": "Kıdemli Okçular"
+    },
+    {
+      "key": "tech.EliteArcher",
+      "en": "Elite Archers",
+      "tr": "Elit Okçular"
+    },
+    {
+      "key": "tech.VeteranCavalry",
+      "en": "Veteran Cavalry",
+      "tr": "Kıdemli Süvariler"
+    },
+    {
+      "key": "tech.EliteCavalry",
+      "en": "Elite Cavalry",
+      "tr": "Elit Süvariler"
+    },
+    {
       "key": "unit.stats",
       "en": "ATK:{0}  ARM:{1}  SPD:{2:F1}  RNG:{3:F1}m",
       "tr": "SAL:{0}  ZRH:{1}  HIZ:{2:F1}  MEN:{3:F1}m",
@@ -3141,6 +3171,42 @@
       "key": "desc.ScaleArmor",
       "en": "Advanced Age III armor for every military unit (all units except Workers).",
       "tr": "İşçiler dışındaki bütün askeri birimler için Çağ III zırhı.",
+      "keyed": true
+    },
+    {
+      "key": "desc.VeteranSpearman",
+      "en": "Veteran tier for Spearmen: attack +1 and 15% more health. Researched at the Academy from Age II; requires a Barracks.",
+      "tr": "Mızrakçılar için kıdemli kademe: saldırı +1 ve %15 daha fazla can. Çağ II'ten Akademi'de, Barracks gerekir.",
+      "keyed": true
+    },
+    {
+      "key": "desc.EliteSpearman",
+      "en": "Elite tier for Spearmen: attack +1, armor +1 and 15% more health. Researched at the Academy from Age III; requires a Barracks and Veteran Spearmen.",
+      "tr": "Mızrakçılar için elit kademe: saldırı +1, zırh +1 ve %15 daha fazla can. Çağ III'ten Akademi'de, Barracks gerekir; önce Kıdemli Mızrakçılar araştırılmalı.",
+      "keyed": true
+    },
+    {
+      "key": "desc.VeteranArcher",
+      "en": "Veteran tier for Archers: attack +1 and 15% more health. Researched at the Academy from Age II; requires a ArcheryRange.",
+      "tr": "Okçular için kıdemli kademe: saldırı +1 ve %15 daha fazla can. Çağ II'ten Akademi'de, ArcheryRange gerekir.",
+      "keyed": true
+    },
+    {
+      "key": "desc.EliteArcher",
+      "en": "Elite tier for Archers: attack +1, armor +1 and 15% more health. Researched at the Academy from Age III; requires a ArcheryRange and Veteran Archers.",
+      "tr": "Okçular için elit kademe: saldırı +1, zırh +1 ve %15 daha fazla can. Çağ III'ten Akademi'de, ArcheryRange gerekir; önce Kıdemli Okçular araştırılmalı.",
+      "keyed": true
+    },
+    {
+      "key": "desc.VeteranCavalry",
+      "en": "Veteran tier for Cavalry: attack +1 and 15% more health. Researched at the Academy from Age II; requires a Stable.",
+      "tr": "Süvariler için kıdemli kademe: saldırı +1 ve %15 daha fazla can. Çağ II'ten Akademi'de, Stable gerekir.",
+      "keyed": true
+    },
+    {
+      "key": "desc.EliteCavalry",
+      "en": "Elite tier for Cavalry: attack +1, armor +1 and 15% more health. Researched at the Academy from Age III; requires a Stable and Veteran Cavalry.",
+      "tr": "Süvariler için elit kademe: saldırı +1, zırh +1 ve %15 daha fazla can. Çağ III'ten Akademi'de, Stable gerekir; önce Kıdemli Süvariler araştırılmalı.",
       "keyed": true
     },
     {
