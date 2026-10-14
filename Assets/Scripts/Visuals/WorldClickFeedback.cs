@@ -37,8 +37,23 @@ public class WorldClickFeedback : MonoBehaviour
 
     private static void Ping(string fx, Vector3 worldPos) => VfxPool.Play(fx, OnGround(worldPos, 0.1f), 1f, true);
 
-    public void PlayMovePing(Vector3 worldPos) => Ping("Ping_Move", worldPos);
-    public void PlayAttackPing(Vector3 worldPos) => Ping("Ping_Attack", worldPos);
-    public void PlayGatherPing(Vector3 worldPos) => Ping("Ping_Gather", worldPos);
+    // Acknowledgement lines follow the player's own selection; AI and debug orders pass voice:false so units stay silent for them.
+    public void PlaySelectVoice() => UnitVoice("Select");
+
+    private static void UnitVoice(string kind)
+    {
+        var sel = SelectionManager.Instance;
+        if (sel == null) return;
+        var units = sel.SelectedUnits;
+        for (int tries = 0; tries < 3 && units.Count > 0; tries++)
+        {
+            var u = units[Random.Range(0, units.Count)];
+            if (u != null && !u.IsDead) { AudioService.PlayVoice(u.unitType, kind); return; }
+        }
+    }
+
+    public void PlayMovePing(Vector3 worldPos, bool voice = true) { Ping("Ping_Move", worldPos); if (voice) UnitVoice("Move"); }
+    public void PlayAttackPing(Vector3 worldPos) { Ping("Ping_Attack", worldPos); UnitVoice("Attack"); }
+    public void PlayGatherPing(Vector3 worldPos) { Ping("Ping_Gather", worldPos); UnitVoice("Gather"); }
     public void PlayObeliskPing(Vector3 worldPos) => Ping("Ping_Obelisk", worldPos);
 }

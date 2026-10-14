@@ -1004,7 +1004,7 @@ public class AiCommanderPanel : MonoBehaviour
                     foreach (var (u, slot) in slots) NetworkedActionRequest.OrderAt(u, slot, targetPos, speed);
                     FormationMarch.Begin(slots, Vector3.zero, speed); // only the plain movers march; gatherers/attackers stay out
                     ok = true;
-                    if (feedback != null) feedback.PlayMovePing(targetPos);
+                    if (feedback != null) feedback.PlayMovePing(targetPos, false);
                     Debug.Log($"[AiCommander Execute] MOVE_GROUP: {movers.Count} units to {targetPos} in {formation} formation.");
                     break;
                 }

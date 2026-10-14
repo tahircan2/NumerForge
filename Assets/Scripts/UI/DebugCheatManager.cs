@@ -757,7 +757,7 @@ public class DebugCheatManager : MonoBehaviour
 
         if (WorldClickFeedback.Instance != null)
         {
-            WorldClickFeedback.Instance.PlayMovePing(targetPos);
+            WorldClickFeedback.Instance.PlayMovePing(targetPos, false);
         }
         SetStatus($"Dispatched {teamUnits.Count} units to ({targetTile.x}, {targetTile.y}) in {formation} formation!");
     }

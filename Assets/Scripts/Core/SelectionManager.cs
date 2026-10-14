@@ -317,7 +317,7 @@ public class SelectionManager : MonoBehaviour
     {
         DeselectAll();
         foreach (var u in units) if (u != null && u.teamId == playerTeam && !u.IsDead) selectedUnits.Add(u);
-        if (selectedUnits.Count > 0 && WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+        if (selectedUnits.Count > 0 && WorldClickFeedback.Instance != null) { WorldClickFeedback.Instance.PlaySelectSound(); WorldClickFeedback.Instance.PlaySelectVoice(); }
     }
 
     public void SelectEntity(GameObject go)
@@ -336,6 +336,7 @@ public class SelectionManager : MonoBehaviour
                 SelectedEnemyUnit = u;
             }
             if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+            if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectVoice();
             return;
         }
 
@@ -563,6 +564,7 @@ public class SelectionManager : MonoBehaviour
         else if (hit.collider.GetComponentInParent<ResourceNode>() is ResourceNode resNode) SelectedResourceNode = resNode;
         else SelectedObelisk = hit.collider.GetComponentInParent<ArithmeticObelisk>();
         if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
+        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectVoice();
     }
 
     private void SelectInDragBox()
@@ -588,6 +590,7 @@ public class SelectionManager : MonoBehaviour
         if (selectedUnits.Count > 0 && WorldClickFeedback.Instance != null)
         {
             WorldClickFeedback.Instance.PlaySelectSound();
+            WorldClickFeedback.Instance.PlaySelectVoice();
         }
         Debug.Log($"[SelectionManager] Selected {selectedUnits.Count} units via drag box.");
     }

@@ -77,7 +77,9 @@ public class AudioService : MonoBehaviour
     private readonly List<AudioSource> voices = new List<AudioSource>();
     private AudioMixer mixer;
     private AudioMixerGroup music, sfx, ambience, ui;
-    private AudioSource ui2D, stinger;
+    private AudioSource ui2D, stinger, voiceLine;
+    private AudioClip lastVoice;
+    private readonly Dictionary<string, AudioClip[]> voiceBanks = new Dictionary<string, AudioClip[]>();
     private AudioSource[] beds = new AudioSource[2];
     private readonly Dictionary<string, AudioSource> amb = new Dictionary<string, AudioSource>();
     private int bed, voice;
@@ -120,6 +122,44 @@ public class AudioService : MonoBehaviour
         instance.ui2D.PlayOneShot(c, vol);
     }
 
+    /// <summary>
+    /// Unit acknowledgement ("Select", "Move", "Attack", "Gather"). Clips are optional files
+    /// <c>Resources/Audio/Voice/{UnitType}/{Kind}*</c>, falling back to <c>Voice/Any</c>; no clips, no sound.
+    /// One voice line at a time, never the same clip twice in a row.
+    /// </summary>
+    public static void PlayVoice(UnitType unit, string kind)
+    {
+        if (instance == null) return;
+        var bank = instance.VoiceBank(unit.ToString(), kind);
+        if (bank.Length == 0 && kind == "Gather") bank = instance.VoiceBank(unit.ToString(), "Move");
+        if (bank.Length == 0) return;
+        var clip = bank[Random.Range(0, bank.Length)];
+        if (bank.Length > 1 && clip == instance.lastVoice) clip = bank[(System.Array.IndexOf(bank, clip) + 1) % bank.Length];
+        instance.lastVoice = clip;
+        var s = instance.voiceLine;
+        s.clip = clip;
+        s.volume = 0.9f * instance.quiet;
+        s.Play();
+    }
+
+    private AudioClip[] VoiceBank(string unit, string kind)
+    {
+        string key = unit + "/" + kind;
+        if (voiceBanks.TryGetValue(key, out var bank)) return bank;
+        bank = LoadVoices(unit, kind);
+        if (bank.Length == 0) bank = LoadVoices("Any", kind);
+        voiceBanks[key] = bank;
+        return bank;
+    }
+
+    private static AudioClip[] LoadVoices(string folder, string kind)
+    {
+        var list = new List<AudioClip>();
+        foreach (var c in Resources.LoadAll<AudioClip>("Audio/Voice/" + folder))
+            if (c.name.StartsWith(kind, System.StringComparison.OrdinalIgnoreCase)) list.Add(c);
+        return list.ToArray();
+    }
+
     private void Awake()
     {
         mixer = Resources.Load<AudioMixer>("Audio/MasterMixer");
@@ -130,6 +170,7 @@ public class AudioService : MonoBehaviour
         for (int i = 0; i < Voices; i++) voices.Add(Make("Voice" + i, sfx, true));
         ui2D = Make("UI", ui, false);
         stinger = Make("Stinger", music, false);
+        voiceLine = Make("VoiceLine", sfx, false);
         for (int i = 0; i < beds.Length; i++) beds[i] = Make("Music" + i, music, false);
         for (int i = 0; i < StepVoices; i++) stepVoices.Add(Make("Step" + i, sfx, true));
         river = Make("amb_river", ambience, true);
