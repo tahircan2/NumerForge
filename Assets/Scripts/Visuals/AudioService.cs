@@ -82,7 +82,7 @@ public class AudioService : MonoBehaviour
     private readonly Dictionary<string, AudioClip[]> voiceBanks = new Dictionary<string, AudioClip[]>();
     private AudioSource[] beds = new AudioSource[2];
     private readonly Dictionary<string, AudioSource> amb = new Dictionary<string, AudioSource>();
-    private int bed, voice;
+    private int bed, voice, deathFrame = -1;
     private readonly List<AudioSource> stepVoices = new List<AudioSource>();
     private readonly Dictionary<Unit, (Vector3 pos, float dist)> strides = new Dictionary<Unit, (Vector3, float)>();
     private readonly List<Unit> staleUnits = new List<Unit>();
@@ -109,6 +109,7 @@ public class AudioService : MonoBehaviour
     {
         if (instance == null) return;
         if (CombatVfx.Contains(vfxName)) instance.lastCombat = Time.time;
+        if (vfxName == "Death_Dust" && instance.deathFrame == Time.frameCount) return;
         if (vfxName == "Age_Up") instance.PlayStinger("mus_ageup");
         if (Map.TryGetValue(vfxName, out var e)) instance.Play(vfxName, e.clips, pos, e.vol, e.pitch);
     }
@@ -139,6 +140,27 @@ public class AudioService : MonoBehaviour
         var s = instance.voiceLine;
         s.clip = clip;
         s.volume = 0.9f * instance.quiet;
+        s.Play();
+    }
+
+    /// <summary>
+    /// Optional per-type death cry (<c>Voice/{UnitType}/Death*</c>), heard under the same fog and view rules as the
+    /// generic death sound, which it replaces. No clip, no change.
+    /// </summary>
+    public static void PlayDeath(string unit, Vector3 pos)
+    {
+        if (instance == null) return;
+        var bank = instance.VoiceBank(unit, "Death");
+        var sel = SelectionManager.Instance;
+        if (bank.Length == 0 || sel == null || !LookPoint(out var look)) return;
+        if (Flat(pos, look) > SfxRadius || !VisibilityService.IsEnemyVisible(sel.playerTeam, pos)) return;
+        instance.deathFrame = Time.frameCount;
+        var s = instance.voices[instance.voice];
+        instance.voice = (instance.voice + 1) % instance.voices.Count;
+        s.transform.position = pos;
+        s.pitch = 1f + Random.Range(-0.08f, 0.08f);
+        s.clip = bank[Random.Range(0, bank.Length)];
+        s.volume = 0.8f * Mathf.Lerp(WorldMinZoomGain, 1f, ZoomIn());
         s.Play();
     }
 
@@ -192,6 +214,15 @@ public class AudioService : MonoBehaviour
             s.loop = true;
             s.clip = Clip("Ambience/" + n);
             amb[n] = s;
+        }
+        // Optional battle crowd loop: absent file, silent layer (no warning).
+        var crowd = Resources.Load<AudioClip>("Audio/Ambience/amb_battle");
+        if (crowd != null)
+        {
+            var s = Make("amb_battle", ambience, false);
+            s.loop = true;
+            s.clip = crowd;
+            amb["amb_battle"] = s;
         }
     }
 
@@ -359,6 +390,8 @@ public class AudioService : MonoBehaviour
         Bed("amb_rain", weather == WeatherType.Rain || weather == WeatherType.Storm ? (inZone ? 0.6f : 0.2f) : 0f);
         Bed("amb_storm", weather == WeatherType.Storm ? 0.8f : 0f);
         Bed("amb_heat", weather == WeatherType.Heatwave ? 0.5f : 0f);
+        // lastCombat is stamped only by fought-over spots the player can see, so this never reveals hidden fighting.
+        Bed("amb_battle", inMatch && Time.time - lastCombat < 4f ? Mathf.Lerp(0.3f, 0.7f, ZoomIn()) : 0f);
     }
 
     private void Bed(string n, float target)
