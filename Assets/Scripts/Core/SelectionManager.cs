@@ -124,7 +124,12 @@ public class SelectionManager : MonoBehaviour
 
         attackMoveArmed = false;
         Ray ray = Camera.main.ScreenPointToRay(Mouse.current.position.ReadValue());
-        if (PickGround(ray, out RaycastHit hit, 1000f)) IssueFormationMove(hit.point, true);
+        if (PickGround(ray, out RaycastHit hit, 1000f))
+        {
+            OrderQueue.Cancel(selectedUnits);
+            if (kb != null && kb.shiftKey.isPressed) StartPatrol(hit.point);
+            else IssueFormationMove(hit.point, true);
+        }
         return true;
     }
 
@@ -710,6 +715,8 @@ public class SelectionManager : MonoBehaviour
             bool hasHit = Pick(ray, out RaycastHit hit, 1000f, Physics.DefaultRaycastLayers, playerTeam, 0f, out bool roofToGround);
             if (!PickGround(ray, out RaycastHit groundHit, 1000f)) return;
             Vector3 groundHitPos = groundHit.point;
+            bool queueing = Keyboard.current != null && Keyboard.current.shiftKey.isPressed;
+            if (!queueing) OrderQueue.Cancel(selectedUnits);
 
             if (hasHit && !IsHiddenEnemy(hit.collider, rememberedTargetable: true))
             {
@@ -910,9 +917,31 @@ public class SelectionManager : MonoBehaviour
                 }
             }
 
-            // Otherwise move to ground position in formation (Section 22)
-            IssueFormationMove(groundHitPos, false);
+            // Otherwise move to ground position in formation (Section 22); Shift chains it after the current leg.
+            if (queueing)
+            {
+                if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayMovePing(groundHitPos);
+                OrderQueue.Enqueue(selectedUnits, groundHitPos);
+            }
+            else IssueFormationMove(groundHitPos, false);
         }
+    }
+
+    private void StartPatrol(Vector3 to)
+    {
+        Vector3 from = Vector3.zero;
+        int n = 0;
+        foreach (var u in selectedUnits) if (u != null && !u.IsDead) { from += u.transform.position; n++; }
+        if (n == 0) return;
+        if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlayMovePing(to);
+        OrderQueue.Patrol(selectedUnits, from / n, to);
+    }
+
+    /// <summary>One leg of a queued order for <paramref name="units"/> (not necessarily the selection).</summary>
+    public void IssueMoveFor(List<Unit> units, Vector3 targetPos, bool attackMove)
+    {
+        if (NetworkedActionRequest.Instance != null)
+            NetworkedActionRequest.Instance.RequestGroupMoveAuthoritative(playerTeam, units, targetPos, currentFormation, attackMove);
     }
 
     /// <summary>Formation move (Section 22); attackMove engages enemies met on the way (plan 8.6, workers just move).</summary>

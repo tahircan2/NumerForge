@@ -1177,6 +1177,7 @@ public class AoEHUDManager : MonoBehaviour
 
     private static void IssueStop(Unit u, bool? holdGround = null)
     {
+        OrderQueue.Cancel(u);
         // Give immediate toggle feedback; the next snapshot confirms the host's stance.
         if (holdGround.HasValue) u.holdGround = holdGround.Value;
         if (NetworkedActionRequest.Instance != null)
@@ -1381,6 +1382,7 @@ public class AoEHUDManager : MonoBehaviour
             {
                 if (u != null)
                 {
+                    OrderQueue.Cancel(u);
                     if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
                     {
                         NetworkedActionRequest.Instance?.RequestStopAuthoritative(u.teamId, u.unitId);
