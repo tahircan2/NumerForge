@@ -27,7 +27,18 @@ public static class UnitMotion
     public static readonly Grip Bow = new Grip { rot = Quaternion.AngleAxis(120f, new Vector3(1f, 1f, 1f)), canon = Quaternion.Euler(0f, -90f, 0f) * Quaternion.Euler(180f, 0f, 0f), hold = Vector3.zero };
     public static readonly float[] Open = { -0.12f, -0.15f, -0.18f, -0.2f, 0f };
 
-    static Hand Fists(Grip g, Func<float, Spec> s = null, float[] curl = null) => new Hand { grip = g, stance = s, curl = curl };
+    static Hand Fists(Grip g, Func<float, Spec> s = null, float[] curl = null, Func<Rig, float, Spec> live = null) => new Hand { grip = g, stance = s, curl = curl, live = live };
+
+    // The bow points along the line from the drawing hand to the bow hand (that is where the arrow flies), limbs upright.
+    static readonly Func<Rig, float, Spec> AimAlongHands = (rig, u) =>
+    {
+        var (o, fq) = Frame(rig);
+        Vector3 line = rig.Bone(HumanBodyBones.LeftHand).position - rig.Bone(HumanBodyBones.RightHand).position;
+        Vector3 face = Quaternion.Inverse(fq) * line;
+        face.y = 0f;
+        if (face.sqrMagnitude < 0.01f || face.magnitude > 1.5f) face = Vector3.forward;
+        return new Spec(Vector3.zero, Vector3.up, face.normalized, 1f, true);
+    };
     static Hand Free(float[] curl = null) => new Hand { curl = curl ?? Relaxed };
 
     static Dictionary<string, AnimationClip> clips = new Dictionary<string, AnimationClip>();
@@ -64,8 +75,17 @@ public static class UnitMotion
         // (limbs vertical, belly toward the archer), the string hand closes into a hook.
         var upright = Track((0f, new Spec(Vector3.zero, Vector3.up, Vector3.forward, 1f, true)), (1f, new Spec(Vector3.zero, Vector3.up, Vector3.forward, 1f, true)));
         var hook = new[] { -0.55f, -0.6f, -0.7f, -0.75f, -0.35f };
-        foreach (string mx in new[] { "MX_Bow_Idle", "MX_Bow_Walk", "MX_Bow_Run", "MX_Bow_Aim", "MX_Bow_Fire", "MX_Bow_Draw" })
-            Bake($"ST_Archer_{mx}", Src(mx), Free(hook), Fists(Bow, upright), UnitAnimatorBuilder.LoopsClip(mx), mx == "MX_Bow_Fire" ? ImpactOf(mx) : null);
+        float release = ImpactOf("MX_Bow_Fire").FirstOrDefault();
+        var phase = new Dictionary<string, Func<float, float>>
+        {
+            ["MX_Bow_Idle"] = u => 0f, ["MX_Bow_Walk"] = u => 0f, ["MX_Bow_Run"] = u => 0f,
+            ["MX_Bow_Aim"] = u => 1f,
+            ["MX_Bow_Draw"] = u => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.1f, 0.6f, u)),
+            ["MX_Bow_Fire"] = u => u < release ? 1f : 1f - Mathf.InverseLerp(release, release + 0.04f, u),   // string snaps home on release
+        };
+        foreach (var kv in phase)
+            Bake($"ST_Archer_{kv.Key}", Src(kv.Key), Free(hook), Fists(Bow, null, null, AimAlongHands), UnitAnimatorBuilder.LoopsClip(kv.Key), kv.Key == "MX_Bow_Fire" ? ImpactOf(kv.Key) : null, null,
+                new BowString { prefab = "Assets/Polytope Studio/Lowpoly_Weapons/Prefabs/PT_Bow_01_a.prefab", grip = Bow, pull = kv.Value });
         foreach (string mx in new[] { "MX_Bow_Death", "MX_Common_Hit", "MX_Adept_Cast2", "MX_Shield_Block", "MX_Worker_WalkTool", "MX_Worker_StrikeSide", "MX_Worker_StrikeDown", "MX_Worker_Gather" })
             Fingers("Archer", mx, Free(hook), Fists(Bow));
         return "archer baked";
