@@ -37,19 +37,19 @@ public static class UnitArtBuilder
         Directory.CreateDirectory(UnitDir);
 
         Save(BuildUnit("Worker", Look("cloth_00", "head_01", "hair_01", "beard_01"),
-            Weapon("PT_ShortWaraxe_01_a", HumanBodyBones.RightHand, Grip.Axe),
+            new Held(Load(PtWeapons + "PT_ShortWaraxe_01_a.prefab"), UnitMotion.Axe, false),
             new Held(Load(PackFbx), HumanBodyBones.UpperChest, Grip.Pack, 0.85f)));
         Save(BuildUnit("Spearman", Look("01_A", "head_01"),
-            Weapon("PT_Pike_01_a", HumanBodyBones.RightHand, Grip.Pike, 0.8f, PikeSlide),
-            Weapon("PT_Shield_01_a", HumanBodyBones.LeftLowerArm, Grip.Shield)));
+            new Held(Load(PtWeapons + "PT_Pike_01_a.prefab"), UnitMotion.Pike, false),
+            new Held(Load(PtWeapons + "PT_Shield_01_a.prefab"), UnitMotion.Shield, true)));
         Save(BuildUnit("Archer", Look("05_C", "head_10"),
-            Weapon("PT_Bow_01_a", HumanBodyBones.LeftHand, Grip.Bow),
+            new Held(Load(PtWeapons + "PT_Bow_01_a.prefab"), UnitMotion.Bow, true),
             Weapon("PT_Quiver_01_a", HumanBodyBones.UpperChest, Grip.Quiver)));
         Save(Mount(BuildUnit("Cavalry", Look("01_A", "head_01"),
-            Weapon("PT_Longsword_01_a", HumanBodyBones.RightHand, Grip.Sword),
-            Weapon("PT_Shield_06_a", HumanBodyBones.LeftLowerArm, Grip.Shield))));
+            new Held(Load(PtWeapons + "PT_Longsword_01_a.prefab"), UnitMotion.Sword, false),
+            new Held(Load(PtWeapons + "PT_Shield_06_a.prefab"), UnitMotion.Shield06, true))));
         Save(BuildUnit("NumericAdept", Look("cloth_00", "head_10", "hair_20", "beard_20", "05_C_cape"),
-            new Held(Load(StaffFbx), HumanBodyBones.RightHand, Grip.Staff, 0.85f)));
+            new Held(Load(StaffFbx), UnitMotion.Staff, false)));
         Save(BuildSiege());
 
         AssetDatabase.SaveAssets();
@@ -88,8 +88,10 @@ public static class UnitArtBuilder
     private readonly struct Held
     {
         public readonly GameObject Model; public readonly HumanBodyBones Bone; public readonly Pose Grip; public readonly float Scale, Slide;
+        public readonly UnitStance.Grip Fist; public readonly bool Left;   // set: the weapon is gripped by this hand (UnitStance), Grip/Slide unused
         // Slide: where the hand holds the weapon, in its own metres along its long axis (weapon origin = 0).
-        public Held(GameObject model, HumanBodyBones bone, Pose grip, float scale = 1f, float slide = 0f) { Model = model; Bone = bone; Grip = grip; Scale = scale; Slide = slide; }
+        public Held(GameObject model, HumanBodyBones bone, Pose grip, float scale = 1f, float slide = 0f) { Model = model; Bone = bone; Grip = grip; Scale = scale; Slide = slide; Fist = null; Left = false; }
+        public Held(GameObject model, UnitStance.Grip fist, bool left) { Model = model; Bone = left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand; Grip = default; Scale = fist.scale; Slide = 0f; Fist = fist; Left = left; }
     }
 
     private static Held Weapon(string prefab, HumanBodyBones bone, Pose grip, float scale = 1f, float slide = 0f) =>
@@ -126,10 +128,11 @@ public static class UnitArtBuilder
             var w = (GameObject)PrefabUtility.InstantiatePrefab(h.Model);
             PrefabUtility.UnpackPrefabInstance(w, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             w.transform.SetParent(bone, false);
-            w.transform.localRotation = h.Grip.rotation;
+            w.transform.localRotation = h.Fist != null ? UnitStance.Place(h.Fist, h.Left).rot : h.Grip.rotation;
             // Bones carry the rig's import scale; the weapon keeps its authored size relative to the body.
             w.transform.localScale = Vector3.one * (h.Scale * model.transform.lossyScale.x / bone.lossyScale.x);
-            w.transform.localPosition = h.Grip.position - h.Grip.rotation * new Vector3(0f, h.Slide * w.transform.localScale.x, 0f);
+            w.transform.localPosition = h.Fist != null ? UnitStance.Place(h.Fist, h.Left).pos * (model.transform.lossyScale.x / bone.lossyScale.x)
+                : h.Grip.position - h.Grip.rotation * new Vector3(0f, h.Slide * w.transform.localScale.x, 0f);
             if (h.Model.name == "OV_staff") PaintBlenderParts(w, StaffSlots);
             else if (h.Model.name == "OV_pack") PaintBlenderParts(w, PackSlots);
         }

@@ -265,8 +265,9 @@ public static class OverhaulPrototypeBuilder
         if (body > 0.01f) go.transform.localScale *= height / body;
     }
 
-    private static AnimationClip Clip(string file) =>
-        AssetDatabase.LoadAssetAtPath<AnimationClip>(Mx + file + ".fbx") ?? throw new FileNotFoundException(Mx + file + ".fbx");
+    private static AnimationClip Clip(string file) => file.StartsWith("ST_")
+        ? AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Art/Animation/Baked/" + file + ".anim") ?? throw new FileNotFoundException(file)
+        : AssetDatabase.LoadAssetAtPath<AnimationClip>(Mx + file + ".fbx") ?? throw new FileNotFoundException(Mx + file + ".fbx");
 
     private static AnimationClip FindClip(GameObject go, string name)
     {
@@ -319,9 +320,9 @@ public static class OverhaulPrototypeBuilder
         if (previous == null) return "active scene has unsaved changes; not replacing it";
         var poses = new (string unit, string rest, string strike)[]
         {
-            ("Worker", "MX_Common_Idle", "MX_Worker_StrikeDown"), ("Spearman", "MX_Shield_Idle", "MX_Spear_Thrust1"),
-            ("Archer", "MX_Bow_Idle", "MX_Bow_Aim"), ("NumericAdept", "MX_Bow_Idle", "MX_Adept_Cast1"),
-            ("Cavalry", "Ride", "Ride"), ("Siege", "Siege_Move", "Siege_Fire"),
+            ("Worker", "ST_Worker_MX_Common_Idle", "ST_Worker_MX_Worker_StrikeDown"), ("Spearman", "ST_Spearman_Idle", "ST_Spearman_Strike"),
+            ("Archer", "ST_Archer_MX_Bow_Idle", "ST_Archer_MX_Bow_Aim"), ("NumericAdept", "ST_NumericAdept_Idle", "ST_NumericAdept_Strike"),
+            ("Cavalry", "ST_Cavalry_Ride", "ST_Cavalry_Ride"), ("Siege", "Siege_Move", "Siege_Fire"),
         };
         var placed = new List<(GameObject go, AnimationClip clip, float t)>();
         for (int i = 0; i < poses.Length; i++)
@@ -331,7 +332,7 @@ public static class OverhaulPrototypeBuilder
                 go.transform.SetPositionAndRotation(new Vector3(-9f + i * 3.6f, 0f, row == 0 ? 2.5f : -1.5f), Quaternion.Euler(0f, 160f, 0f));
                 TeamColors.Apply(go, row == 0 ? "Player1" : "Player2");
                 string name = row == 0 ? poses[i].rest : poses[i].strike;
-                var clip = name == null ? null : name == "Ride" || name.StartsWith("Siege_") ? AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Art/Animation/AN_UNIT_" + name + ".anim") : Clip(name);
+                var clip = name == null ? null : name.StartsWith("Siege_") ? AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Art/Animation/AN_UNIT_" + name + ".anim") : Clip(name);
                 placed.Add((go, clip, row == 0 ? 0.2f : 0.45f));
             }
         AnimationMode.StartAnimationMode();
@@ -380,7 +381,7 @@ public static class OverhaulPrototypeBuilder
             mark.transform.SetPositionAndRotation(new Vector3(-gap * 0.5f + (frames - 1) * -gap / 2f, h, -1.5f), Quaternion.identity);
             mark.transform.localScale = Vector3.one * (Mathf.Approximately(h % 1f, 0f) ? 0.14f : 0.08f);
         }
-        clip = clipName.StartsWith("MX_") ? Clip(clipName) : FindClip(placed[0], clipName)
+        clip = clipName.StartsWith("MX_") ? Clip(clipName) : AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Art/Animation/Baked/" + clipName + ".anim") ?? FindClip(placed[0], clipName)
             ?? AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Art/Animation/AN_UNIT_" + clipName + ".anim");
         AnimationMode.StartAnimationMode();
         try
@@ -429,6 +430,31 @@ public static class OverhaulPrototypeBuilder
             }
             AnimationMode.EndSampling();
             Shot("../OV-02/" + outName, new Vector3(0f, 2.6f, -(variants.Length * 2.4f + 4f)), new Vector3(0f, 1.5f, 0f), 40f);
+        }
+        finally { AnimationMode.StopAnimationMode(); }
+        if (!string.IsNullOrEmpty(previous)) EditorSceneManager.OpenScene(previous);
+        return "ok";
+    }
+
+    /// <summary>OV-02 check: close-up of one bone (a hand) of a unit in a clip, from the front and from the side.</summary>
+    public static string PreviewBone(string unit, string clipName, float t01, string outName, HumanBodyBones bone, float dist = 0.9f)
+    {
+        string previous = BeginPreview();
+        if (previous == null) return "active scene has unsaved changes; not replacing it";
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(Resources.Load<GameObject>("Units/PF_UNIT_" + unit));
+        go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(0f, 160f, 0f));
+        TeamColors.Apply(go, "Player1");
+        var clip = clipName.StartsWith("MX_") ? Clip(clipName) : AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Art/Animation/Baked/" + clipName + ".anim") ?? FindClip(go, clipName);
+        AnimationMode.StartAnimationMode();
+        try
+        {
+            AnimationMode.BeginSampling();
+            AnimationMode.SampleAnimationClip(go.GetComponentsInChildren<Animator>().First(a => a.name == "Model").gameObject, clip, t01 * clip.length);
+            PoseMount(go);
+            AnimationMode.EndSampling();
+            Vector3 p = go.GetComponentsInChildren<Animator>().First(a => a.name == "Model").GetBoneTransform(bone).position;
+            Shot("../OV-02/" + outName + "_a", p + new Vector3(0.3f, 0.35f, -1f).normalized * dist, p, 30f);
+            Shot("../OV-02/" + outName + "_b", p + new Vector3(-1f, 0.2f, 0.3f).normalized * dist, p, 30f);
         }
         finally { AnimationMode.StopAnimationMode(); }
         if (!string.IsNullOrEmpty(previous)) EditorSceneManager.OpenScene(previous);
