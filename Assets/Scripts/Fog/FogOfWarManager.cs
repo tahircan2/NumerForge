@@ -275,7 +275,7 @@ public class FogOfWarManager : MonoBehaviour
 
     private void ReleaseMaskRTs()
     {
-        foreach (var rt in new[] { maskTemp, maskA, maskB }) if (rt != null) { rt.Release(); Destroy(rt); }
+        foreach (var rt in new[] { maskTemp, maskA, maskB }) if (rt != null) { if (RenderTexture.active == rt) RenderTexture.active = null; rt.Release(); Destroy(rt); }
         if (blurMat != null) Destroy(blurMat);
         maskTemp = maskA = maskB = null;
         blurMat = null;

@@ -840,7 +840,7 @@ public class SoloBotController : MonoBehaviour
                 float distance = (node.worldPosition - unit.transform.position).sqrMagnitude;
                 if (distance < best) { best = distance; goal = node; }
             }
-        if (goal == null || NetworkedActionRequest.Instance == null || !NetworkedActionRequest.Instance.ExecuteHostMoveValidation(Team, unit.unitId, goal.worldPosition)) return false;
+        if (goal == null || string.IsNullOrEmpty(unit.unitId) || NetworkedActionRequest.Instance == null || !NetworkedActionRequest.Instance.ExecuteHostMoveValidation(Team, unit.unitId, goal.worldPosition)) return false;
         RecordScout(); return true;
     }
 

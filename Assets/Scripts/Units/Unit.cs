@@ -155,7 +155,8 @@ public class Unit : MonoBehaviour
     private void FindAnimators()
     {
         foreach (var a in GetComponentsInChildren<Animator>())
-            if (a.name == "Mount") mountAnimator = a; else unitAnimator = a;
+            if (a.name == "Mount") mountAnimator = a;
+            else if (unitAnimator == null || a.name == "Model") unitAnimator = a; // props (the bow) carry their own Animator; the rig holder is "Model"
         if (unitAnimator != null) unitAnimator.fireEvents = false; // Impact is a timing marker, not a callback
     }
 
