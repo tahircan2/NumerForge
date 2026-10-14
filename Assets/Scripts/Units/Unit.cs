@@ -1316,6 +1316,7 @@ public class Unit : MonoBehaviour
         PlayerEconomy.Instance?.ReleasePopulation(populationCost, teamId);
 
         foreach (var col in GetComponentsInChildren<Collider>()) col.enabled = false;
+        AudioService.PlayDeath(unitType.ToString(), transform.position);
         VfxPool.Play("Death_Dust", transform.position);
         if (unitAnimator == null) FindAnimators();
         if (mountAnimator != null) mountAnimator.Play("Die");
