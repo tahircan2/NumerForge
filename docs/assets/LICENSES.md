@@ -224,6 +224,45 @@ Where used in project: PF_NAT_*, PF_NODE_Wood_*, PF_NODE_Gold_* (gold-tinted), P
 Notes: E1; Q04 source/package evidence verified 2026-10-05; see evidence section below
 ```
 
+### Polytope Studio — Low Poly Modular Armors – Free (OV-01)
+
+```text
+Asset: Low Poly Modular Armors – Free, LOWPOLY MEDIEVAL FANTASY SERIES (Assets/Polytope Studio/Lowpoly_Characters, Lowpoly_Weapons)
+Source URL: https://assetstore.unity.com/packages/3d/characters/low-poly-modular-armors-free-lowpoly-medieval-fantasy-series-199890
+Download date: 2026-10-14 (owner's Asset Store account, "My Assets")
+Creator: Polytope Studio
+License: Standard Unity Asset Store EULA (https://unity.com/legal/as-terms, Appendix 1); modification allowed
+Commercial use allowed?: yes, incorporated into a licensed game under the EULA
+Attribution required?: no; publisher credit retained
+Used files: PT_Lowpoly_Armors_Male_Moduar_Free (Armor_01_A, head_01), PT_Pike_01_a, PT_Shield_01_a, PT_Armors_Material (recoloured copy)
+Where used in project: OV-01 prototype only (Assets/Art/Prototypes/OV01); URP sub-packages, demo scene and chest prop not imported
+Notes: Humanoid rig, Mixamo-compatible
+```
+
+### Adobe Mixamo — animations (OV-01)
+
+```text
+Asset: 32 animation clips + X Bot T-pose (Assets/Art/Source/Mixamo/MX_*.fbx), FBX for Unity, 30 fps, in place, without skin
+Source URL: https://www.mixamo.com
+Download date: 2026-10-14 (owner's Adobe account)
+Creator: Adobe
+License: Adobe General Terms / Mixamo FAQ: royalty-free use in personal, commercial and non-profit projects; raw files may not be redistributed on their own
+Commercial use allowed?: yes, inside the game
+Attribution required?: no
+Used files: MX_Common_*, MX_Worker_*, MX_Shield_*, MX_Spear_*, MX_Bow_*, MX_Adept_*
+Where used in project: AOC_OV_Spearman (OV-01 prototype)
+Notes: Humanoid import rule in ArtImportRules; do not ship the FBX files outside the build
+```
+
+### KayKit Medieval Hexagon — modified house (OV-01)
+
+```text
+Asset: OV_home_B.fbx and hexagons_medieval_realistic.png (Assets/Art/Source/Overhaul), derived from building_home_B_blue.fbx and hexagons_medieval.png
+License: CC0 1.0 (source License.txt in Assets/Art/Source/KayKit_MedievalHexagon/); modification allowed
+Changes: lower plinth, 1.25x width, 1.1x depth (Blender 5.2, headless); earthy atlas palette, team colour moved from the roof to a banner
+Where used in project: PF_OV_BLD_House_* (OV-01 prototype)
+```
+
 ### Kenney — Castle Kit 2.0
 
 ```text
