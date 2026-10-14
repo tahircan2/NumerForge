@@ -6,46 +6,61 @@ using UnityEditor.Animations;
 using UnityEngine;
 
 /// <summary>
-/// V3 unit animation (docs/assets/ART_PIPELINE.md §6): one template controller from KayKit Character Animations
-/// (Rig_Medium, Generic) and one override controller per humanoid unit, assigned on each PF_UNIT_ Model Animator.
+/// Unit animation (docs/assets/ART_PIPELINE.md §6; OV-02): one Humanoid template controller from Mixamo clips and one
+/// override controller per foot unit, assigned on each PF_UNIT_ Model Animator (Polytope avatar).
 /// Strike clips get an "Impact" marker at peak hand speed; Unit reads it to time host damage (events never fire).
-/// V4: Cavalry = AC_UNIT_Rider (seated Knight) on AC_UNIT_Horse ("Mount"); Siege = AC_UNIT_Siege with built clips.
+/// V4: Cavalry = AC_UNIT_Rider (seated pose) on AC_UNIT_Horse ("Mount"); Siege = AC_UNIT_Siege with built clips.
 /// </summary>
 public static class UnitAnimatorBuilder
 {
-    private const string AnimSrc = "Assets/Art/Source/KayKit_CharacterAnimations/Animations/Rig_Medium_";
-    private const string SampleRig = "Assets/Art/Source/KayKit_Adventurers/Characters/Rogue.fbx";
+    private const string Mx = "Assets/Art/Source/Mixamo/";
+    private const string SampleRig = "Assets/Polytope Studio/Lowpoly_Characters/Prefabs/Modular_Armors/PT_Lowpoly_Armors_Male_Moduar_Free.prefab";
     private const string OutDir = "Assets/Art/Animation/";
     private const string UnitDir = "Assets/Art/Resources/Units/";
     private const string HorseFile = "Assets/Art/Source/Quaternius_FarmAnimals/Characters/Horse.fbx";
     public const string ImpactEvent = "Impact";
-    private const string RiderStrike = "Melee_1H_Attack_Slice_Diagonal";
+    private const string RiderStrike = "MX_Shield_Attack1";
 
     // Template slot → Worker clip; the template plays these, overrides swap them per unit.
     private static readonly (string slot, string clip)[] Template =
     {
-        ("Idle", "Idle_A"), ("Walk", "Walking_A"), ("Run", "Running_A"), ("Carry", "Walking_C"),
-        ("Chop", "Chopping"), ("Mine", "Pickaxing"), ("Gather", "Interact"), ("Build", "Hammering"),
-        ("AttackIdle", "Melee_Unarmed_Idle"), ("Strike", "Melee_1H_Attack_Chop"),
-        ("Hit", "Hit_A"), ("Die", "Death_A"), ("Channel", "Ranged_Magic_Spellcasting_Long"),
+        ("Idle", "MX_Common_Idle"), ("Walk", "MX_Common_Walk"), ("Run", "MX_Common_Run"), ("Carry", "MX_Worker_WalkTool"),
+        ("Chop", "MX_Worker_StrikeSide"), ("Mine", "MX_Worker_StrikeDown"), ("Gather", "MX_Worker_Gather"), ("Build", "MX_Worker_StrikeDown"),
+        ("AttackIdle", "MX_Shield_Idle"), ("Strike", "MX_Worker_StrikeDown"), // distinct from Idle: overrides are keyed by clip
+        ("Hit", "MX_Common_Hit"), ("Die", "MX_Common_Death1"), ("Channel", "MX_Adept_Cast2"), ("Brace", "MX_Shield_Block"),
     };
 
     private static readonly Dictionary<string, Dictionary<string, string>> Overrides = new()
     {
         ["Worker"] = new(),
-        ["Spearman"] = new() { ["AttackIdle"] = "Melee_Blocking", ["Strike"] = "Melee_1H_Attack_Stab", ["Hit"] = "Melee_Block_Hit" },
-        ["Archer"] = new() { ["Idle"] = "Ranged_Bow_Idle", ["AttackIdle"] = "Ranged_Bow_Aiming_Idle", ["Strike"] = "Ranged_Bow_Release" },
-        ["NumericAdept"] = new() { ["AttackIdle"] = "Idle_B", ["Strike"] = "Ranged_Magic_Shoot" },
+        ["Spearman"] = new()
+        {
+            ["Idle"] = "MX_Shield_Idle", ["Walk"] = "MX_Shield_Walk", ["Run"] = "MX_Shield_Run", ["AttackIdle"] = "MX_Shield_Idle",
+            ["Strike"] = "MX_Spear_Thrust1", ["Hit"] = "MX_Shield_Hit", ["Die"] = "MX_Shield_Death1",
+        },
+        ["Archer"] = new()
+        {
+            ["Idle"] = "MX_Bow_Idle", ["Walk"] = "MX_Bow_Walk", ["Run"] = "MX_Bow_Run", ["AttackIdle"] = "MX_Bow_Aim",
+            ["Strike"] = "MX_Bow_Fire", ["Die"] = "MX_Bow_Death",
+        },
+        // Staff in the left hand: the bow stance clips keep that hand upright through idle, walk and run.
+        ["NumericAdept"] = new()
+        {
+            ["Idle"] = "MX_Bow_Idle", ["Walk"] = "MX_Bow_Walk", ["Run"] = "MX_Bow_Run", ["AttackIdle"] = "MX_Bow_Idle",
+            ["Strike"] = "MX_Adept_Cast1", ["Die"] = "MX_Common_Death2",
+        },
     };
 
-    private static readonly string[] Files = { "General", "MovementBasic", "CombatMelee", "CombatRanged", "Tools", "Simulation" };
-    private static readonly HashSet<string> OneShot = new() { "Hit_A", "Death_A", "Melee_Block_Hit", "Ranged_Magic_Spellcasting_Long" };
+    // Loops: everything that holds a state (locomotion, idles, work); strikes loop too so a work state can reuse them.
+    private static bool Loops(string clip) =>
+        !(clip.Contains("Death") || clip.EndsWith("Hit") || clip.Contains("Cast") || clip.Contains("Cheer") || clip.Contains("PickUp")
+          || clip.EndsWith("Fire") || clip.EndsWith("Draw") || clip.Contains("Thrust") || clip.Contains("Attack"));
 
     [MenuItem("Tools/CSE377/Art/Build V3 Animators")]
     public static void Build()
     {
         Directory.CreateDirectory(OutDir);
-        var strikes = new HashSet<string>(Overrides.Values.Select(o => o.TryGetValue("Strike", out var s) ? s : "Melee_1H_Attack_Chop")) { RiderStrike };
+        var strikes = new HashSet<string>(Overrides.Values.Select(o => o.TryGetValue("Strike", out var s) ? s : Template.First(x => x.slot == "Strike").clip)) { RiderStrike };
         ConfigureImports(strikes);
 
         var clips = LoadClips();
@@ -53,8 +68,15 @@ public static class UnitAnimatorBuilder
         foreach (var unit in Overrides)
         {
             var aoc = new AnimatorOverrideController(controller) { name = "AOC_UNIT_" + unit.Key };
+            var overrides = new List<KeyValuePair<AnimationClip, AnimationClip>>();
+            aoc.GetOverrides(overrides);
+            // Two slots may share a template clip (Mine/Build/Strike); override by clip, so the unit's choice wins.
+            var swap = new Dictionary<string, AnimationClip>();
             foreach (var (slot, clip) in Template)
-                if (unit.Value.TryGetValue(slot, out var swap)) aoc[clips[clip]] = clips[swap];
+                if (unit.Value.TryGetValue(slot, out var mine)) swap[clip] = clips[mine];
+            for (int i = 0; i < overrides.Count; i++)
+                if (swap.TryGetValue(overrides[i].Key.name, out var c)) overrides[i] = new KeyValuePair<AnimationClip, AnimationClip>(overrides[i].Key, c);
+            aoc.ApplyOverrides(overrides);
             string path = OutDir + aoc.name + ".overrideController";
             AssetDatabase.DeleteAsset(path);
             AssetDatabase.CreateAsset(aoc, path);
@@ -64,7 +86,7 @@ public static class UnitAnimatorBuilder
         BuildSiege();
         AssetDatabase.SaveAssets();
         AssignToPrefabs();
-        Debug.Log("[UnitAnimatorBuilder] V3/V4 animators built.");
+        Debug.Log("[UnitAnimatorBuilder] Mixamo animators built.");
     }
 
     /// <summary>Puts each unit's controller on its prefab's Model (parent of the rig) and Mount; root motion off.</summary>
@@ -97,14 +119,16 @@ public static class UnitAnimatorBuilder
     private static void ConfigureImports(HashSet<string> strikes)
     {
         var impact = SampleImpacts(strikes);
-        foreach (var file in Files)
+        foreach (var file in Directory.GetFiles(Mx, "MX_*.fbx"))
         {
-            var importer = (ModelImporter)AssetImporter.GetAtPath(AnimSrc + file + ".fbx");
-            var clips = importer.defaultClipAnimations;
+            var importer = (ModelImporter)AssetImporter.GetAtPath(file.Replace('\\', '/'));
+            string name = Path.GetFileNameWithoutExtension(file);
+            var clips = importer.clipAnimations.Length > 0 ? importer.clipAnimations : importer.defaultClipAnimations;
             foreach (var c in clips)
             {
-                c.loopTime = !OneShot.Contains(c.name) && !strikes.Contains(c.name) && !c.name.StartsWith("Death");
-                c.events = impact.TryGetValue(c.name, out float t)
+                c.name = name;
+                c.loopTime = Loops(name);
+                c.events = impact.TryGetValue(name, out float t)
                     ? new[] { new AnimationEvent { functionName = ImpactEvent, time = t } }
                     : new AnimationEvent[0];
             }
@@ -118,7 +142,8 @@ public static class UnitAnimatorBuilder
     {
         var result = new Dictionary<string, float>();
         var rig = (GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(SampleRig));
-        Transform hand = rig.GetComponentsInChildren<Transform>().First(t => t.name == "handslot.r");
+        var animator = rig.GetComponent<Animator>();
+        Transform hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
         foreach (var clip in LoadClips().Values.Where(c => strikes.Contains(c.name)))
         {
             float best = 0f, bestT = clip.length * 0.5f, dt = 1f / 60f;
@@ -140,8 +165,8 @@ public static class UnitAnimatorBuilder
     private static Dictionary<string, AnimationClip> LoadClips()
     {
         var clips = new Dictionary<string, AnimationClip>();
-        foreach (var file in Files)
-            foreach (var c in AssetDatabase.LoadAllAssetsAtPath(AnimSrc + file + ".fbx").OfType<AnimationClip>())
+        foreach (var file in Directory.GetFiles(Mx, "MX_*.fbx"))
+            foreach (var c in AssetDatabase.LoadAllAssetsAtPath(file.Replace('\\', '/')).OfType<AnimationClip>())
                 if (!c.name.StartsWith("__")) clips[c.name] = c;
         return clips;
     }
@@ -177,18 +202,18 @@ public static class UnitAnimatorBuilder
 
         var die = sm.AddState("Die"); die.motion = C("Die"); // Unit.Die plays it by name
 
-        // Upper body over whatever the legs do: Hit (Spearman: Block) and the Adept operation Channel.
+        // Upper body over whatever the legs do: Hit and the Adept operation Channel.
         var upper = UpperLayer(ac, BuildUpperMask(), ("Hit", C("Hit"), "Hit"), ("Channel", C("Channel"), "Cast"));
-        // Shield wall: the shield stays raised while IsBracing (only Spearman sets it); a hit still plays the block.
+        // Shield wall: the shield stays raised while IsBracing (only Spearman sets it); a hit still plays.
         var empty = ac.layers[1].stateMachine.defaultState;
-        var brace = ac.layers[1].stateMachine.AddState("Brace"); brace.motion = clips["Melee_Blocking"];
+        var brace = ac.layers[1].stateMachine.AddState("Brace"); brace.motion = C("Brace");
         Link(empty, brace, false, ("IsBracing", true));
         Link(brace, empty, false, ("IsBracing", false));
         Link(brace, upper[0], false, ("Hit", null));
+        HandsLayer(ac);
         EditorUtility.SetDirty(ac);
         return ac;
     }
-
     // Same parameter set on every unit controller, so Unit/WorkerUnit never set a missing parameter.
     private static AnimatorController NewUnitController(string name)
     {
@@ -234,43 +259,86 @@ public static class UnitAnimatorBuilder
         }).ToArray();
     }
 
-    // KayKit has no riding clip: the seat is Sit_Chair_Idle with the thighs spread over the horse. Sword strike and
-    // hit play on the upper body; Death on the base layer.
+    // Mixamo has no riding clip: the seat is the Idle pose with hips flexed, thighs spread and knees bent (Humanoid
+    // muscles). Sword strike and hit play on the upper body; Death on the base layer.
     private static void BuildRider(Dictionary<string, AnimationClip> clips)
     {
         var ac = NewUnitController("AC_UNIT_Rider");
         var sm = ac.layers[0].stateMachine;
-        var ride = sm.AddState("Ride"); ride.motion = BuildRideClip(clips["Sit_Chair_Idle"]);
+        var ride = sm.AddState("Ride"); ride.motion = BuildRideClip(clips["MX_Common_Idle"]);
         sm.defaultState = ride;
-        sm.AddState("Die").motion = clips["Death_A"];
+        sm.AddState("Die").motion = clips["MX_Common_Death2"];
         var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(OutDir + "AM_UNIT_UpperBody.mask");
-        var strike = UpperLayer(ac, mask, ("Strike", clips[RiderStrike], "Strike"), ("Hit", clips["Hit_A"], "Hit"))[0];
+        var strike = UpperLayer(ac, mask, ("Strike", clips[RiderStrike], "Strike"), ("Hit", clips["MX_Shield_Hit"], "Hit"))[0];
         strike.speedParameter = "StrikeSpeed"; strike.speedParameterActive = true;
+        HandsLayer(ac);
         EditorUtility.SetDirty(ac);
     }
 
-    private const float ThighSpread = 28f, ThighDrop = 30f;
+    // Mixamo clips animate open hands; every unit holds something, so a fingers-only layer closes both fists.
+    public static float FistCurl = -0.8f;
 
-    private static AnimationClip BuildRideClip(AnimationClip sit)
+    private static void HandsLayer(AnimatorController ac)
+    {
+        string maskPath = OutDir + "AM_UNIT_Fingers.mask";
+        var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(maskPath);
+        if (mask == null) { mask = new AvatarMask(); AssetDatabase.CreateAsset(mask, maskPath); }
+        for (var part = AvatarMaskBodyPart.Root; part < AvatarMaskBodyPart.LastBodyPart; part++)
+            mask.SetHumanoidBodyPartActive(part, part == AvatarMaskBodyPart.LeftFingers || part == AvatarMaskBodyPart.RightFingers);
+        EditorUtility.SetDirty(mask);
+
+        // Updated in place: both the template and the rider controller reference this one asset.
+        string clipPath = OutDir + "AN_UNIT_Fist.anim";
+        var fist = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
+        if (fist == null) { fist = new AnimationClip { name = "Fist" }; AssetDatabase.CreateAsset(fist, clipPath); }
+        foreach (string n in HumanTrait.MuscleName)
+            if (n.Contains("Stretched")) fist.SetCurve("", typeof(Animator), n, AnimationCurve.Constant(0f, 1f, FistCurl));
+        var settings = AnimationUtility.GetAnimationClipSettings(fist);
+        settings.loopTime = true;
+        AnimationUtility.SetAnimationClipSettings(fist, settings);
+        EditorUtility.SetDirty(fist);
+
+        ac.AddLayer("Hands");
+        var layers = ac.layers;
+        var hands = layers[layers.Length - 1];
+        hands.defaultWeight = 1f;
+        hands.avatarMask = mask;
+        ac.layers = layers;
+        hands.stateMachine.AddState("Fist").motion = fist;
+    }
+
+    // Muscle targets (-1..1) for a seated rider; tuned on preview renders.
+    public static float HipFlex = 0.5f, ThighSpread = 1f, KneeBend = -0.5f;
+
+    private static AnimationClip BuildRideClip(AnimationClip idle) => SaveClip(RideClip(idle, HipFlex, ThighSpread, KneeBend), true);
+
+    public static AnimationClip RideClip(AnimationClip idle, float hipFlex, float thighSpread, float kneeBend)
     {
         var rig = (GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(SampleRig));
-        sit.SampleAnimation(rig, 0f);
-        foreach (var leg in rig.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("upperleg.")))
+        var animator = rig.GetComponent<Animator>();
+        idle.SampleAnimation(rig, 0f);
+        var handler = new HumanPoseHandler(animator.avatar, rig.transform);
+        var pose = new HumanPose();
+        handler.GetHumanPose(ref pose);
+        string[] names = HumanTrait.MuscleName;
+        for (int i = 0; i < names.Length; i++)
         {
-            leg.RotateAround(leg.position, Vector3.up, Mathf.Sign(leg.position.x) * ThighSpread);
-            leg.RotateAround(leg.position, Vector3.right, ThighDrop);
+            string n = names[i];
+            if (n.EndsWith("Upper Leg Front-Back")) pose.muscles[i] = hipFlex;
+            else if (n.EndsWith("Upper Leg In-Out")) pose.muscles[i] = thighSpread;
+            else if (n.EndsWith("Lower Leg Stretch")) pose.muscles[i] = kneeBend;
         }
         var clip = new AnimationClip { name = "Ride" };
-        foreach (var t in rig.transform.Find("Rig_Medium").GetComponentsInChildren<Transform>())
-        {
-            string path = AnimationUtility.CalculateTransformPath(t, rig.transform);
-            Vector3 p = t.localPosition; Quaternion q = t.localRotation;
-            float[] v = { p.x, p.y, p.z, q.x, q.y, q.z, q.w };
-            string[] props = { "localPosition.x", "localPosition.y", "localPosition.z", "localRotation.x", "localRotation.y", "localRotation.z", "localRotation.w" };
-            for (int i = 0; i < v.Length; i++) clip.SetCurve(path, typeof(Transform), props[i], AnimationCurve.Constant(0f, 1f, v[i]));
-        }
+        for (int i = 0; i < names.Length; i++)
+            clip.SetCurve("", typeof(Animator), names[i], AnimationCurve.Constant(0f, 1f, pose.muscles[i]));
+        // Body stays where the idle pose keeps it; the seat offset (UnitArtBuilder) lowers the rider onto the saddle.
+        Vector3 t = pose.bodyPosition; Quaternion q = pose.bodyRotation;
+        float[] v = { t.x, t.y, t.z, q.x, q.y, q.z, q.w };
+        string[] root = { "RootT.x", "RootT.y", "RootT.z", "RootQ.x", "RootQ.y", "RootQ.z", "RootQ.w" };
+        for (int i = 0; i < v.Length; i++) clip.SetCurve("", typeof(Animator), root[i], AnimationCurve.Constant(0f, 1f, v[i]));
+        handler.Dispose();
         Object.DestroyImmediate(rig);
-        return SaveClip(clip, true);
+        return clip;
     }
 
     private static AnimationClip SaveClip(AnimationClip clip, bool loop)
@@ -304,7 +372,11 @@ public static class UnitAnimatorBuilder
         EditorUtility.SetDirty(ac);
     }
 
-    // Catapult clips on the prefab's own parts (Model → Body → ArmPivot); times in seconds, offsets in metres.
+    // Catapult clips on the prefab's own parts (Model → Body → ArmPivot, wheels); times in seconds, offsets in metres.
+    // The arm rests tilted down to the rear; a positive X turn lifts it over the top and it stops near vertical.
+    private static readonly string[] Wheels = { "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR" };
+    public static float ThrowAngle = 114f;
+
     private static void BuildSiege()
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(UnitDir + "PF_UNIT_Siege.prefab");
@@ -312,19 +384,22 @@ public static class UnitAnimatorBuilder
         float m = 1f / prefab.transform.Find("Model").localScale.x; // metres → Model-local units
 
         var idle = SaveClip(Clip("Siege_Idle", ("Body/ArmPivot", "x", new[] { 0f, 0f, 1f, 0f })), true);
-        var move = SaveClip(Clip("Siege_Move",
-            ("Body", "z", new[] { 0f, 0f, 0.3f, 1.5f, 0.6f, 0f, 0.9f, -1.5f, 1.2f, 0f }),
-            ("Body", "localPosition.y", new[] { 0f, 0f, 0.3f, 0.03f * m, 0.6f, 0f, 0.9f, 0.03f * m, 1.2f, 0f })), true);
-        // Throw: the cocked arm swings up past vertical; the stone leaves (Impact) near the top of the swing.
+        // One wheel turn per period; at the wheel radius and unit speed (units.json Siege 2) that is rolling without slip.
+        var spin = Wheels.Select(w => ("Body/" + w, "x", new[] { 0f, 0f, 0.6f, 180f, 1.2f, 360f })).ToList();
+        spin.Add(("Body", "z", new[] { 0f, 0f, 0.3f, 1.2f, 0.6f, 0f, 0.9f, -1.2f, 1.2f, 0f }));
+        spin.Add(("Body", "localPosition.y", new[] { 0f, 0f, 0.3f, 0.025f * m, 0.6f, 0f, 0.9f, 0.025f * m, 1.2f, 0f }));
+        var move = SaveClip(Clip("Siege_Move", spin.ToArray()), true);
+        // Throw: the cocked arm swings up to the stop bar; the stone leaves (Impact) at the start of the swing.
         var fire = Clip("Siege_Fire",
-            ("Body/ArmPivot", "x", new[] { 0f, 0f, 0.25f, 105f, 0.7f, 105f, 1.8f, 0f, 2f, 0f }),
-            ("Body", "x", new[] { 0f, 0f, 0.25f, -4f, 0.5f, 0f }));
+            ("Body/ArmPivot", "x", new[] { 0f, 0f, 0.25f, ThrowAngle, 0.32f, ThrowAngle - 5f, 0.7f, ThrowAngle, 1.8f, 0f, 2f, 0f }),
+            ("Body", "x", new[] { 0f, 0f, 0.25f, -3f, 0.5f, 0f }));
         AnimationUtility.SetAnimationEvents(fire, new[] { new AnimationEvent { functionName = ImpactEvent, time = 0.2f } });
         SaveClip(fire, false);
         var destroyed = SaveClip(Clip("Siege_Destroyed",
-            ("Body", "z", new[] { 0f, 0f, 1f, 30f }),
-            ("Body", "localPosition.y", new[] { 0f, 0f, 1f, -0.35f * m }),
-            ("Body/ArmPivot", "x", new[] { 0f, 0f, 0.6f, 60f })), false);
+            ("Body", "z", new[] { 0f, 0f, 1f, 14f }),
+            ("Body", "localPosition.y", new[] { 0f, 0f, 1f, -0.12f * m }),
+            ("Body/ArmPivot", "x", new[] { 0f, 0f, 0.6f, 40f }),
+            ("Body/Wheel_FL", "z", new[] { 0f, 0f, 1f, -22f })), false);
 
         var ac = NewUnitController("AC_UNIT_Siege");
         var loco = Locomotion(ac, (idle, 0f), (move, 2f)); // units.json Siege speed 2
@@ -374,15 +449,17 @@ public static class UnitAnimatorBuilder
         }
     }
 
-    // Generic mask: spine and everything under it; legs and hips stay on the base layer.
+    // Humanoid mask: spine, head and arms; root, legs and foot IK stay on the base layer.
     private static AvatarMask BuildUpperMask()
     {
         string path = OutDir + "AM_UNIT_UpperBody.mask";
         AssetDatabase.DeleteAsset(path);
-        var rig = AssetDatabase.LoadAssetAtPath<GameObject>(SampleRig);
         var mask = new AvatarMask();
-        mask.AddTransformPath(rig.transform, true);
-        for (int i = 0; i < mask.transformCount; i++) mask.SetTransformActive(i, mask.GetTransformPath(i).Contains("/spine"));
+        for (var part = AvatarMaskBodyPart.Root; part < AvatarMaskBodyPart.LastBodyPart; part++)
+            mask.SetHumanoidBodyPartActive(part, part == AvatarMaskBodyPart.Body || part == AvatarMaskBodyPart.Head
+                || part == AvatarMaskBodyPart.LeftArm || part == AvatarMaskBodyPart.RightArm
+                || part == AvatarMaskBodyPart.LeftFingers || part == AvatarMaskBodyPart.RightFingers
+                || part == AvatarMaskBodyPart.LeftHandIK || part == AvatarMaskBodyPart.RightHandIK);
         AssetDatabase.CreateAsset(mask, path);
         return mask;
     }
