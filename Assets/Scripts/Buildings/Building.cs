@@ -86,6 +86,30 @@ public class Building : MonoBehaviour
     private void StampGround(Bounds footprint) =>
         TerrainPathGenerator.StampPad(transform.position, new Vector2(footprint.extents.x, footprint.extents.z), 1.4f);
 
+    /// <summary>Host: shoots <paramref name="arrows"/> arrows at the nearest enemy units in buildings.json arrowRange (shared by Town Center and Tower).</summary>
+    protected void FireArrows(GameData.BuildingDef def, int arrows, float originHeight)
+    {
+        var targets = new List<(float d, Unit u)>();
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+        {
+            if (u == null || u.IsDead || u.IsGarrisoned || u.teamId == teamId) continue;
+            Vector3 off = u.transform.position - transform.position;
+            off.y = 0f;
+            if (off.magnitude <= def.arrowRange) targets.Add((off.magnitude, u));
+        }
+        if (targets.Count == 0) return;
+        targets.Sort((a, b) => a.d.CompareTo(b.d));
+
+        for (int i = 0; i < arrows; i++)
+        {
+            Unit t = targets[i % targets.Count].u;
+            if (t == null || t.IsDead) continue;
+            VfxPool.Fly("Arrow", transform.position + Vector3.up * originHeight, t.transform.position + Vector3.up * 0.8f, 24f, 0.4f, "Arrow_Impact");
+            t.lastAttackerTeam = teamId;
+            t.TakeDamage(CombatSystem.ComputeArrowDamage(transform.position, def.arrowDamage, t));
+        }
+    }
+
     protected virtual void Update()
     {
         if (IsDestroyed) return;
@@ -152,6 +176,7 @@ public class Building : MonoBehaviour
             BuildingType.House         => obj.AddComponent<House>(),
             BuildingType.GatheringCamp => obj.AddComponent<GatheringCamp>(),
             BuildingType.Farm          => obj.AddComponent<Farm>(),
+            BuildingType.Tower         => obj.AddComponent<Tower>(),
             _                          => obj.AddComponent<Building>(),
         };
         b.buildingType = type;

@@ -216,6 +216,7 @@ public class BuildingPlacementManager : MonoBehaviour
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
         {
             NetworkedActionRequest.Instance?.RequestBuildAuthoritative(workerToUse.teamId, workerToUse.unitId, typeToBuild, position);
+            if (typeToBuild == BuildingType.Wall) StartPlacement(typeToBuild, workerToUse);
             if (AoEHUDManager.Instance != null)
             {
                 AoEHUDManager.Instance.ShowStatusMessage($"🏗️ {workerToUse.teamId} Worker dispatched to construct {typeToBuild} at ({position.x:F0}, {position.z:F0})!");
@@ -224,6 +225,7 @@ public class BuildingPlacementManager : MonoBehaviour
         }
 
         bool success = workerToUse.CommandBuildBuilding(typeToBuild, position);
+        if (success && typeToBuild == BuildingType.Wall) StartPlacement(typeToBuild, workerToUse); // keep laying the wall until cancelled or broke
         if (success && AoEHUDManager.Instance != null)
         {
             AoEHUDManager.Instance.ShowStatusMessage($"🏗️ {workerToUse.teamId} Worker dispatched to construct {typeToBuild} at ({position.x:F0}, {position.z:F0})!");
@@ -278,9 +280,9 @@ public class BuildingPlacementManager : MonoBehaviour
     }
 
     /// <summary>Valid placement tiles in square rings around <paramref name="origin"/>, nearest ring first.</summary>
-    public static IEnumerable<Vector2Int> ValidTilesAround(BuildingType type, string teamId, Vector2Int origin, int maxRadius)
+    public static IEnumerable<Vector2Int> ValidTilesAround(BuildingType type, string teamId, Vector2Int origin, int maxRadius, int minRadius = 1)
     {
-        for (int r = 1; r <= maxRadius; r++)
+        for (int r = minRadius; r <= maxRadius; r++)
             for (int dx = -r; dx <= r; dx++)
                 for (int dy = -r; dy <= r; dy++)
                 {
@@ -375,7 +377,7 @@ public class BuildingPlacementManager : MonoBehaviour
 
         // The grid blocks only footprints, so keep a free ring to the next obstacle: models never merge and
         // units can always pass between two buildings.
-        int gap = GridManager.BuildingGapTiles;
+        int gap = type == BuildingType.Wall ? 0 : GridManager.BuildingGapTiles; // wall segments are meant to touch
         for (int fx = minX - gap; fx < minX + footprint + gap; fx++)
         {
             for (int fy = minY - gap; fy < minY + footprint + gap; fy++)

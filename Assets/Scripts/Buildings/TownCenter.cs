@@ -96,26 +96,6 @@ public class TownCenter : Building
         if (nextVolley > 0f) return;
         var def = Def;
         nextVolley = def.arrowIntervalSeconds;
-
-        var targets = new List<(float d, Unit u)>();
-        foreach (var u in FogOfWarManager.RegisteredUnits)
-        {
-            if (u == null || u.IsDead || u.IsGarrisoned || u.teamId == teamId) continue;
-            Vector3 off = u.transform.position - transform.position;
-            off.y = 0f;
-            if (off.magnitude <= def.arrowRange) targets.Add((off.magnitude, u));
-        }
-        if (targets.Count == 0) return;
-        targets.Sort((a, b) => a.d.CompareTo(b.d));
-
-        int arrows = 1 + GarrisonCount * def.arrowsPerGarrisoned;
-        for (int i = 0; i < arrows; i++)
-        {
-            Unit t = targets[i % targets.Count].u;
-            if (t == null || t.IsDead) continue;
-            VfxPool.Fly("Arrow", transform.position + Vector3.up * 3f, t.transform.position + Vector3.up * 0.8f, 24f, 0.4f, "Arrow_Impact");
-            t.lastAttackerTeam = teamId;
-            t.TakeDamage(CombatSystem.ComputeArrowDamage(transform.position, def.arrowDamage, t));
-        }
+        FireArrows(def, 1 + GarrisonCount * def.arrowsPerGarrisoned, 3f);
     }
 }

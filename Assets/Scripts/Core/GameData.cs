@@ -220,6 +220,7 @@ public static class GameData
         public float strategistSeconds;
         public int workerTarget;
         public int maxHouses;
+        public int maxTowers;         // watchtowers built near the Town Center from Age II (0 = never)
         public int maxFarms;          // farms built once wild food is gone (0 = never)
         public int waveSize;
         public float waveCooldownSeconds;

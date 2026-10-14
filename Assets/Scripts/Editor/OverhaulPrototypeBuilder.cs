@@ -481,6 +481,36 @@ public static class OverhaulPrototypeBuilder
         return "ok";
     }
 
+    /// <summary>OV-05 check: a palisade run with a tower at each end and a worker for scale, game camera and close views.</summary>
+    public static string PreviewDefenses()
+    {
+        string previous = BeginPreview();
+        if (previous == null) return "active scene has unsaved changes; not replacing it";
+        GameObject Place(string name, Vector3 pos, float footprint)
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(Resources.Load<GameObject>("Buildings/" + name));
+            var rs = go.GetComponentsInChildren<Renderer>();
+            var b = rs[0].bounds;
+            foreach (var r in rs) b.Encapsulate(r.bounds);
+            go.transform.localScale *= footprint / Mathf.Max(b.size.x, b.size.z);   // WorldDecorator.FitToFootprint
+            go.transform.position = pos;
+            return go;
+        }
+        for (int i = 0; i < 7; i++) Place("PF_BLD_Wall_Blue", new Vector3(-3f + i, 0f, 0.5f), 1f);
+        for (int i = 1; i < 4; i++) Place("PF_BLD_Wall_Blue", new Vector3(-3f, 0f, 0.5f - i), 1f);
+        Place("PF_BLD_Tower_Blue", new Vector3(-5.5f, 0f, 0.5f), 2f);
+        Place("PF_BLD_Tower_Red", new Vector3(5.5f, 0f, 0.5f), 2f);
+        var w = (GameObject)PrefabUtility.InstantiatePrefab(Resources.Load<GameObject>("Units/PF_UNIT_Worker"));
+        w.transform.position = new Vector3(0f, 0f, -1.4f);
+        TeamColors.Apply(w, "Player1");
+        Shot("../OV-05/defenses_game_camera", new Vector3(0f, 18f, -15f), new Vector3(0f, 0f, 0f), 40f);
+        Shot("../OV-05/wall_close", new Vector3(-1f, 2.2f, -4.5f), new Vector3(-1f, 0.9f, 0.5f), 40f);
+        Shot("../OV-05/tower_close", new Vector3(-8.5f, 3.5f, -6.5f), new Vector3(-5.5f, 2.6f, 0.5f), 45f);
+        Shot("../OV-05/tower_red", new Vector3(8.5f, 3.5f, -6.5f), new Vector3(5.5f, 2.6f, 0.5f), 45f);
+        if (!string.IsNullOrEmpty(previous)) EditorSceneManager.OpenScene(previous);
+        return "ok";
+    }
+
     private static void Shot(string name, Vector3 from, Vector3 at, float fov)
     {
         var cam = new GameObject("ShotCam").AddComponent<Camera>();

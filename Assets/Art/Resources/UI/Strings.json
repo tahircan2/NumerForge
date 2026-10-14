@@ -2991,6 +2991,28 @@
       "keyed": true
     },
     {
+      "key": "bld.tower",
+      "en": "Tower",
+      "tr": "Gözetleme Kulesi"
+    },
+    {
+      "key": "desc.Tower",
+      "en": "Defensive Watchtower. Fires 1 arrow (10 damage minus armor, range 10) every 2 s at the nearest enemy unit and sees far. Cannot shelter units. Available from Age II. Requires Town Center.",
+      "tr": "Savunma kulesi. En yakın düşman birime 2 sn'de bir ok atar (10 hasar eksi zırh, menzil 10) ve uzağı görür. Birim barındırmaz. Çağ II'den itibaren. Ana Kale gerekir.",
+      "keyed": true
+    },
+    {
+      "key": "bld.wall",
+      "en": "Wall",
+      "tr": "Çit Sur"
+    },
+    {
+      "key": "desc.Wall",
+      "en": "Palisade segment: one tile of log wall that blocks movement for everyone. Place several side by side to wall off a line; enemies must break through it, so cover it with Towers. No gate yet: leave a gap to get out. Available from Age I. Requires Town Center.",
+      "tr": "Çit sur parçası: herkesin geçişini engelleyen bir karo kütük duvar. Bir hattı kapatmak için yan yana koy; düşman yıkmak zorunda kalır, kuleyle destekle. Henüz kapı yok: çıkmak için boşluk bırak. Çağ I'den itibaren. Ana Kale gerekir.",
+      "keyed": true
+    },
+    {
       "key": "bld.farm",
       "en": "Farm",
       "tr": "Çiftlik"

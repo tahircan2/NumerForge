@@ -41,7 +41,9 @@ public enum BuildingType
     Academy,
     House,
     GatheringCamp,
-    Farm
+    Farm,
+    Tower,
+    Wall
 }
 
 public enum UnitState
