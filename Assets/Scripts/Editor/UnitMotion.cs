@@ -45,9 +45,11 @@ public static class UnitMotion
     static AnimationClip Src(string name) => clips[name];
 
     // Finger-only bake: the Mixamo arm motion stays, the hands close (weapon hand) or relax (free hand).
+    // The source's Impact marker is kept: Unit times host damage from it (a strike without one lands on frame 0).
     static void Fingers(string unit, string mx, Hand r, Hand l, bool? loop = null)
     {
-        Bake($"ST_{unit}_{mx}", Src(mx), r, l, loop ?? UnitAnimatorBuilder.LoopsClip(mx));
+        var impact = ImpactOf(mx);
+        Bake($"ST_{unit}_{mx}", Src(mx), r, l, loop ?? UnitAnimatorBuilder.LoopsClip(mx), impact.Length > 0 ? impact : null);
     }
 
     public static string BakeAll()
@@ -105,7 +107,8 @@ public static class UnitMotion
         Hand L() => Free(Open);
         var plant = Track((0f, K(0.27f, -0.40f, 0.20f, 0.04f, 1f, 0.12f)), (1f, K(0.27f, -0.40f, 0.20f, 0.04f, 1f, 0.12f)));
         Bake("ST_NumericAdept_Idle", Src("MX_Common_Idle"), R(Sway(plant, 1, new Vector3(0f, 0.008f, 0f))), L(), true);
-        Bake("ST_NumericAdept_Walk", Src("MX_Common_Walk"), R(Sway(plant, 1, new Vector3(0f, 0.015f, 0.07f), 0.18f)), L(), true);
+        // The empty-handed Mixamo walk swings the free forearm up to the chest on this rig; the tool walk swings it low.
+        Bake("ST_NumericAdept_Walk", Src("MX_Worker_WalkTool"), R(Sway(plant, 1, new Vector3(0f, 0.015f, 0.07f), 0.18f)), L(), true);
         var run = Track((0f, K(0.26f, -0.34f, 0.22f, 0.2f, 0.9f, 0.55f)), (1f, K(0.26f, -0.34f, 0.22f, 0.2f, 0.9f, 0.55f)));
         Bake("ST_NumericAdept_Run", Src("MX_Common_Run"), R(Sway(run, 1, new Vector3(0f, 0.025f, 0.05f), 0.15f)), L(), true);
         Bake("ST_NumericAdept_AttackIdle", Src("MX_Common_Idle"), R(Sway(plant, 1, new Vector3(0f, 0.008f, 0f))), L(), true);
@@ -128,7 +131,8 @@ public static class UnitMotion
         Hand L(Func<float, Spec> s) => Fists(Shield06, s);
         var ride = UnitAnimatorBuilder.RideClip(Src("MX_Common_Idle"), UnitAnimatorBuilder.HipFlex, UnitAnimatorBuilder.ThighSpread, UnitAnimatorBuilder.KneeBend);
         ride.name = "Ride";
-        var sword = K(0.27f, -0.28f, 0.28f, 0.12f, 1f, 0.35f, 1f, 0f, 0f);
+        // Blade slanted forward, not upright: a vertical sword towers over the helmet and crosses the next rider's.
+        var sword = K(0.27f, -0.28f, 0.28f, 0.2f, 0.8f, 0.6f, 1f, 0f, 0f);
         var guard = K(-0.25f, -0.24f, 0.30f, 0f, -1f, 0f, -0.35f, 0.05f, 0.94f);
         var rideSword = Track((0f, sword), (1f, sword));
         var rideGuard = Track((0f, guard), (1f, guard));

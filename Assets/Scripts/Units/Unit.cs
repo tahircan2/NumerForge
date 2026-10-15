@@ -1299,7 +1299,9 @@ public class Unit : MonoBehaviour
         if (!IsRanged) return;
         bool siege = unitType == UnitType.Siege;
         string fx = siege ? "Siege" : unitType == UnitType.Archer ? "Arrow" : "Bolt";
-        VfxPool.Fly(fx, transform.position + Vector3.up * 1.2f, targetPos + Vector3.up * 0.8f, siege ? 14f : 24f, siege ? 2.5f : 0.4f, fx + "_Impact");
+        // The stone leaves the catapult's bucket, which is mid-swing at the Impact point.
+        var cup = siege && unitAnimator != null ? unitAnimator.transform.Find("Body/ArmPivot/Cup") : null;
+        VfxPool.Fly(fx, cup != null ? cup.position : transform.position + Vector3.up * 1.2f, targetPos + Vector3.up * 0.8f, siege ? 14f : 24f, siege ? 2.5f : 0.4f, fx + "_Impact");
     }
 
     /// <summary>Team of the last hit (unit or Town Center arrow); decides who loots a killed worker's load.</summary>

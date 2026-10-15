@@ -283,6 +283,7 @@ public static class UnitArtBuilder
         pivot.localPosition = arm.localPosition;
         arm.SetParent(pivot, false);
         arm.localPosition = Vector3.zero;
+        AddCup(pivot);
         foreach (Transform part in pack.transform.Cast<Transform>().ToList()) part.SetParent(bodyT, false);
         Object.DestroyImmediate(pack);
         PaintBlenderParts(model, SiegeSlots);
@@ -291,6 +292,21 @@ public static class UnitArtBuilder
         foreach (var r in model.GetComponentsInChildren<Renderer>()) { if (first) all = r.bounds; else all.Encapsulate(r.bounds); first = false; }
         model.transform.localScale = Vector3.one * (SiegeLength / all.size.z);
         return root;
+    }
+
+    /// <summary>"Cup" = the arm vertex farthest from the pivot (the bucket); Unit launches the stone from it.</summary>
+    public static void AddCup(Transform pivot)
+    {
+        var arm = pivot.Find("Arm");
+        Vector3 far = Vector3.zero;
+        foreach (var v in arm.GetComponent<MeshFilter>().sharedMesh.vertices)
+        {
+            Vector3 p = pivot.InverseTransformPoint(arm.TransformPoint(v));
+            if (p.sqrMagnitude > far.sqrMagnitude) far = p;
+        }
+        var cup = pivot.Find("Cup") ?? new GameObject("Cup").transform;
+        cup.SetParent(pivot, false);
+        cup.localPosition = new Vector3(0f, far.y, far.z);
     }
 
     // The FBX keeps Blender's material slots but not their names, so slot order is the contract (see the .py header).
