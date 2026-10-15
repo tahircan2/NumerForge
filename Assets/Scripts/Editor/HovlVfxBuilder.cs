@@ -60,6 +60,8 @@ public static class HovlVfxBuilder
         Make("Ping_Obelisk", Cyan, 0.7f, 1f, false, "Magic circles/Magic circle 2");
     }
 
+    // OV-31 edited the saved Select_* prefabs directly (the Hovl pack is no longer in the project): the rising "Sides" ring
+    // is removed, rim sparks are 0.5× speed, 0.6× size and 0.4× count of what this build made.
     [MenuItem("Tools/CSE377/Art/Rebuild Selection VFX")]
     public static void BuildSelection()
     {

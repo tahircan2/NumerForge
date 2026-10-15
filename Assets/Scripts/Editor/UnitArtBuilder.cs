@@ -133,7 +133,11 @@ public static class UnitArtBuilder
             w.transform.localPosition = h.Fist != null ? UnitStance.Place(h.Fist, h.Left).pos * (model.transform.lossyScale.x / bone.lossyScale.x)
                 : h.Grip.position - h.Grip.rotation * new Vector3(0f, h.Slide * w.transform.localScale.x, 0f);
             if (h.Model.name == "OV_staff") PaintBlenderParts(w, StaffSlots);
-            else if (h.Model.name == "OV_pack") PaintBlenderParts(w, PackSlots);
+            else if (h.Model.name == "OV_pack")
+            {
+                PaintBlenderParts(w, PackSlots);
+                w.transform.rotation = root.transform.rotation;   // square on the back: the chest bone's own axes are rolled and turned
+            }
         }
         return root;
     }

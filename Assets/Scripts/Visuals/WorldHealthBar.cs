@@ -57,7 +57,7 @@ public class WorldHealthBar : MonoBehaviour
     {
         targetUnit = unit;
         lastHealth = unit.currentHealth;
-        SetupCanvas(unit.transform, 2.3f);
+        SetupCanvas(unit.transform, 2.65f);
     }
 
     public void Initialize(Building building)
@@ -65,6 +65,22 @@ public class WorldHealthBar : MonoBehaviour
         targetBuilding = building;
         lastHealth = building.currentHealth;
         SetupCanvas(building.transform, 3.6f);
+    }
+
+    // Above the head (a rider's too) whatever the model's size; long weapons and fog-disabled renderers do not count.
+    // Units without a humanoid rig (siege) use their renderer bounds.
+    private static float TopOf(Transform t, float fallback)
+    {
+        float top = float.MinValue;
+        foreach (var a in t.GetComponentsInChildren<Animator>(true))
+            if (a.isHuman && a.GetBoneTransform(HumanBodyBones.Head) is Transform head) top = Mathf.Max(top, head.position.y + 0.55f * a.transform.lossyScale.y);
+        if (top > float.MinValue)   // helmets and plumes: the skinned body reaches higher than the head bone suggests
+            foreach (var r in t.GetComponentsInChildren<SkinnedMeshRenderer>())
+                if (r.enabled) top = Mathf.Max(top, r.bounds.max.y + 0.15f);
+        if (top == float.MinValue)
+            foreach (var r in t.GetComponentsInChildren<Renderer>(true))
+                if (!(r is ParticleSystemRenderer) && !(r is LineRenderer)) top = Mathf.Max(top, r.bounds.max.y);
+        return top > float.MinValue ? (top - t.position.y) / Mathf.Max(0.01f, t.lossyScale.y) : fallback;
     }
 
     private void SetupCanvas(Transform parent, float heightOffset)
@@ -153,8 +169,16 @@ public class WorldHealthBar : MonoBehaviour
         valueBadgeObj.SetActive(isMilitary);
     }
 
+    private bool placed;
+
     private void LateUpdate()
     {
+        // The model is attached after Initialize: the bar takes its height from the head once the rig exists.
+        if (!placed && targetUnit != null && canvasObj != null)
+        {
+            float h = TopOf(targetUnit.transform, -1f);
+            if (h > 0f) { canvasObj.transform.localPosition = new Vector3(0f, h, 0f); placed = true; }
+        }
         if (camTransform == null && Camera.main != null)
         {
             camTransform = Camera.main.transform;

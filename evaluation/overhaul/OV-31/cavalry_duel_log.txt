@@ -1,0 +1,12 @@
+t=0,81 spearman hit 50->44 d=1,40 yawOff=40
+t=2,06 spearman hit 44->38 d=1,40 yawOff=40
+t=2,16 worker hit 30->24
+t=3,25 spearman hit 38->32 d=1,40 yawOff=40
+t=3,66 worker hit 24->18
+t=4,49 spearman hit 32->26 d=1,40 yawOff=40
+t=5,16 worker hit 18->12
+t=5,75 spearman hit 26->20 d=1,40 yawOff=40
+t=6,67 worker hit 12->6
+t=7,00 spearman hit 20->14 d=1,40 yawOff=40
+t=8,18 worker hit 6->0
+t=8,20 spearman hit 14->8 d=1,40 yawOff=40
