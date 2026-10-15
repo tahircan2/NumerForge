@@ -227,10 +227,11 @@ public static class UnitArtBuilder
         mesh.normals = SmoothNormals(mesh, 180f);
         mesh.RecalculateBounds();
 
+        // Recreated, not overwritten: a skinned mesh changed in place keeps the editor's old skinning buffers (stale normals,
+        // "vertex stride" errors). Only this prefab, rebuilt in the same pass, references it.
         string path = UnitDir + "PF_UNIT_Cavalry_Horse.asset";
-        var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-        if (existing == null) AssetDatabase.CreateAsset(mesh, path);
-        else { EditorUtility.CopySerialized(mesh, existing); Object.DestroyImmediate(mesh); mesh = existing; mesh.UploadMeshData(false); }
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(mesh, path);
         smr.sharedMesh = mesh;
         smr.sharedMaterials = HorseCoat.Select(h => SaveMaterial(h.name, null, h.color)).ToArray();
     }
@@ -295,19 +296,24 @@ public static class UnitArtBuilder
 
         Vector3 Foot(HumanBodyBones b) => root.transform.InverseTransformPoint(riderAnimator.GetBoneTransform(b).position);
         var parts = CavalryFit.Tack(fit, s, Foot(HumanBodyBones.LeftToes), Foot(HumanBodyBones.RightToes));
-        string path = UnitDir + "PF_UNIT_Cavalry_Tack.asset";
-        var old = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().ToDictionary(m => m.name);
-        foreach (var part in parts)
+        // Two skinned draws per horse instead of seven: the team cloth (TeamColors paints it whole) and everything else,
+        // one submesh per material.
+        var cloth = parts.Where(p => p.name.EndsWith("_Team")).ToList();
+        var gear = parts.Except(cloth).GroupBy(p => p.material).ToList();
+        var mats = gear.Select(g => g.Key).ToArray();
+        var tack = CavalryFit.Merge("Tack", gear.Select(g => g.Select(p => p.mesh).ToArray()).ToArray());
+        string path = UnitDir + "PF_UNIT_Cavalry_Tack.asset";   // recreated for the same reason as the horse mesh
+        AssetDatabase.DeleteAsset(path);
+        // The tack mesh is the file's main object (its name matches the file), the cloth a sub-asset.
+        foreach (var (name, mesh, materials) in new[] { ("Tack", tack, mats), (cloth[0].name, cloth[0].mesh, new[] { cloth[0].material }) })
         {
-            Mesh mesh = part.mesh;
-            if (old.TryGetValue(mesh.name, out var kept)) { EditorUtility.CopySerialized(mesh, kept); Object.DestroyImmediate(mesh); mesh = kept; mesh.UploadMeshData(false); }
-            else if (!System.IO.File.Exists(path)) AssetDatabase.CreateAsset(mesh, path);
+            if (!System.IO.File.Exists(path)) AssetDatabase.CreateAsset(mesh, path);
             else AssetDatabase.AddObjectToAsset(mesh, path);
-            var go = new GameObject(part.name);
+            var go = new GameObject(name);
             go.transform.SetParent(smr.transform.parent, false);
             var r = go.AddComponent<SkinnedMeshRenderer>();
             r.sharedMesh = mesh; r.bones = smr.bones; r.rootBone = smr.rootBone;
-            r.sharedMaterial = PartMaterial(part.material);
+            r.sharedMaterials = materials.Select(PartMaterial).ToArray();
         }
         AssetDatabase.SaveAssets();
         return root;

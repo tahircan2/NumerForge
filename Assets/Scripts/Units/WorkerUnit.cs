@@ -97,12 +97,15 @@ public class WorkerUnit : Unit
     private int lastWorkState;
     private static readonly Dictionary<AnimationClip, float[]> ContactTimes = new Dictionary<AnimationClip, float[]>();
 
+    private static readonly List<AnimatorClipInfo> ClipInfo = new List<AnimatorClipInfo>();
+
     private void WorkContacts(bool working)
     {
+        if (!working || unitAnimator.IsInTransition(0)) { lastWorkTime = -1f; return; }
         var st = unitAnimator.GetCurrentAnimatorStateInfo(0);
-        var info = unitAnimator.GetCurrentAnimatorClipInfo(0);
-        if (!working || info.Length == 0 || unitAnimator.IsInTransition(0)) { lastWorkTime = -1f; return; }
-        var clip = info[0].clip;
+        unitAnimator.GetCurrentAnimatorClipInfo(0, ClipInfo);
+        if (ClipInfo.Count == 0) { lastWorkTime = -1f; return; }
+        var clip = ClipInfo[0].clip;
         if (!ContactTimes.TryGetValue(clip, out var contacts))
         {
             var list = new List<float>();

@@ -408,6 +408,33 @@ public static class CavalryFit
         return new Part { name = name, material = material, mesh = mesh };
     }
 
+    /// <summary>One skinned mesh, one submesh per group (same bind poses: all tack is weighted to the horse skeleton).</summary>
+    public static Mesh Merge(string name, Mesh[][] groups)
+    {
+        var verts = new List<Vector3>(); var weights = new List<BoneWeight>(); var subs = new List<int[]>();
+        foreach (var group in groups)
+        {
+            var tris = new List<int>();
+            foreach (var m in group)
+            {
+                int o = verts.Count;
+                verts.AddRange(m.vertices); weights.AddRange(m.boneWeights);
+                tris.AddRange(m.triangles.Select(i => i + o));
+            }
+            subs.Add(tris.ToArray());
+        }
+        var mesh = new Mesh { name = "PF_UNIT_Cavalry_" + name };
+        mesh.SetVertices(verts);
+        mesh.subMeshCount = subs.Count;
+        for (int i = 0; i < subs.Count; i++) mesh.SetTriangles(subs[i], i);
+        mesh.boneWeights = weights.ToArray();
+        mesh.bindposes = groups[0][0].bindposes;
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        foreach (var m in groups.SelectMany(g => g)) UnityEngine.Object.DestroyImmediate(m);
+        return mesh;
+    }
+
     static Matrix4x4 Scale(Matrix4x4 m, float w) { for (int i = 0; i < 16; i++) m[i] *= w; return m; }
     static Matrix4x4 Add(Matrix4x4 a, Matrix4x4 b) { for (int i = 0; i < 16; i++) a[i] += b[i]; return a; }
 }
