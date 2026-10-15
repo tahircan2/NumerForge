@@ -155,6 +155,8 @@ public static class UnitArtBuilder
         mat.SetFloat("_METAL1SMOOTHNESS", 0.55f);
         mat.SetColor("_LEATHER1COLOR", new Color(0.33f, 0.21f, 0.13f));
         mat.SetColor("_LEATHER2COLOR", new Color(0.27f, 0.17f, 0.11f));
+        // The pack default is a saturated red-brown on straps, belts and the archer's coat: a blue unit read red (OV-17 #1).
+        mat.SetColor("_LEATHER3COLOR", new Color(0.2f, 0.15f, 0.11f));
         mat.SetColor("_CLOTH3COLOR", new Color(0.62f, 0.56f, 0.45f));
         mat.enableInstancing = true;
         EditorUtility.SetDirty(mat);
