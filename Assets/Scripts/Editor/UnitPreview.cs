@@ -16,7 +16,8 @@ public static class UnitPreview
     public static System.Action<GameObject> Tweak;   // experiments: runs on each posed unit before the render
 
     /// <summary>
-    /// <paramref name="clip"/> on the rig ("Model"), <paramref name="horse"/> (Quaternius clip name, e.g. "Run") on the Mount.
+    /// <paramref name="clip"/> on the rig ("Model"), <paramref name="horse"/> (Quaternius clip name, e.g. "Run", or a clip
+    /// asset path) on the Mount.
     /// yaw: unit facing (90 = to the right of the camera). focus: a bone name to frame a close-up instead of the row.
     /// </summary>
     public static string Sheet(string unit, string clip, int n, string file, float yaw = 90f, string horse = null,
@@ -27,7 +28,7 @@ public static class UnitPreview
             .OfType<AnimationClip>().Where(c => !c.name.StartsWith("__")).ToDictionary(c => c.name.Substring(c.name.IndexOf('|') + 1));
         AnimationClip c1 = clip == null ? null : all.TryGetValue(clip, out var a) ? a : AssetDatabase.LoadAssetAtPath<AnimationClip>(clip);
         if (clip != null && c1 == null) return "no clip " + clip;
-        AnimationClip h1 = horse == null ? null : horseClips[horse];
+        AnimationClip h1 = horse == null ? null : horseClips.TryGetValue(horse, out var h) ? h : AssetDatabase.LoadAssetAtPath<AnimationClip>(horse);
 
         var scene = EditorSceneManager.NewPreviewScene();
         var made = new List<GameObject>();
