@@ -310,6 +310,9 @@ Excluded paid files: none
 Where used in project: AudioService (combat, building, economy, operation, weather SFX and ambience beds)
 Notes: the raw bundle stays in _downloads/ (license forbids redistributing the raw library); the repo holds only
   short 16-bit mono excerpts.
+OV-30 (`build_v9_audio.py ov30`): sword_cut1-3 / wood_hit1-3 (more takes of the sword and spear samples),
+  boom_heavy and collapse (EffectiveTrailer_Booms_Vol2 075/214 under boom.wav; collapse adds the Board Reset wood
+  pieces resampled lower), mus_battle_start (Jake Fielding Cinematic Horn Braam -67, 7 s).
 ```
 
 ### Music (self-composed)
@@ -507,9 +510,12 @@ Creator: xathien
 License: CC0 1.0
 Commercial use allowed?: yes
 Attribution required?: no (credited in credits)
-Used files: Pikeman/Archer/Crossbowman/Knight/Paladin/Guard/Hero Attack, Taunt, Die, See clips
+Used files: Pikeman/Archer/Crossbowman/Knight/Paladin/Guard/Hero Attack, Taunt, Die, See, Overwhelmed, Bomb clips
 Where used in project: Assets/Art/Resources/Audio/Voice/{Spearman,Archer,Cavalry,Siege,NumericAdept,Alert}
-Notes: OV-14. Cheesy caricature voices; "See" clips used as under-attack alerts.
+Notes: OV-14. Cheesy caricature voices. OV-30: lines picked by transcript (gpt-4o-mini-transcribe): under-attack =
+  "Taking fire! Need assistance!" / "No! Get back!" / "Watch out!"; attack adds "Enemy in my sights.", "Shields up!",
+  "Bring it on.", "Come forth!"; dropped "It's my lucky day!", "You are nothing.", "You don't stand a chance!" (alert),
+  "Taste my blade!" (staff mage), "Got anything else?", "Not enough RPM.".
 
 Asset: Death Sounds (exewinDeathSoundsPack)
 Source URL: https://opengameart.org/content/death-sounds-0
