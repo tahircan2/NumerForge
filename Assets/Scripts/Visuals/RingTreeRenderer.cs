@@ -83,7 +83,7 @@ public class RingTreeRenderer : MonoBehaviour
     private void LateUpdate()
     {
         var cam = Camera.main;
-        if (cam == null || Count == 0) return;
+        if (cam == null || Count == 0 || !SystemInfo.supportsInstancing) return;   // a -nographics host draws nothing
         GeometryUtility.CalculateFrustumPlanes(cam, frustum);
         Vector3 cp = cam.transform.position;
         float metric = QualitySettings.lodBias / (2f * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
