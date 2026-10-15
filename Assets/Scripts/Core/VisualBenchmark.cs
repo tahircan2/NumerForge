@@ -17,7 +17,7 @@ public class VisualBenchmark : MonoBehaviour
     }
     [Serializable] private class Report
     {
-        public string utc, unity, version, ssot, cpu, gpu, api, os, quality, workload, screenshot;
+        public string utc, unity, version, ssot, cpu, gpu, api, os, quality, postAa, workload, screenshot;
         public int width, height, ramMb, graphicsCapacityMb, requestedUnits, startUnits, endUnits, frameCap, vsync, msaa;
         public uint seed;
         public float seconds, uiScale;
@@ -95,6 +95,15 @@ public class VisualBenchmark : MonoBehaviour
         QualitySettings.SetQualityLevel(Number("-bench-quality", 5, 0, QualitySettings.names.Length - 1), true);
         QualitySettings.vSyncCount = 0; // The tier resets VSync; preserve the launch frame cap for a reproducible capture.
         foreach (var aa in FindObjectsByType<QualityAntiAliasing>()) aa.Apply();
+        var post = Camera.main.GetComponent<UnityEngine.Rendering.PostProcessing.PostProcessLayer>();
+        switch (Arg("-bench-aa", "auto"))
+        {
+            case "auto": break;
+            case "smaa": post.antialiasingMode = UnityEngine.Rendering.PostProcessing.PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing; break;
+            case "taa": post.antialiasingMode = UnityEngine.Rendering.PostProcessing.PostProcessLayer.Antialiasing.TemporalAntialiasing; break;
+            case "none": post.antialiasingMode = UnityEngine.Rendering.PostProcessing.PostProcessLayer.Antialiasing.None; break;
+            default: throw new ArgumentException("Unknown diagnostic -bench-aa mode");
+        }
         LobbyNetworkUI.SelectedPresetId = MapPresetId.Small_1v1; LobbyNetworkUI.SelectedSeed = seed;
         var net = RTSNetworkManager.Instance; net.ConfigureSolo();
         UnityEngine.Random.InitState(unchecked((int)seed)); // Opt-in diagnostic: identical cosmetic scatter, not just map topology.
@@ -175,7 +184,7 @@ public class VisualBenchmark : MonoBehaviour
         var report = new Report { utc = DateTime.UtcNow.ToString("o"), unity = Application.unityVersion, version = Application.version,
             ssot = GameData.ContentFingerprint, cpu = SystemInfo.processorType, gpu = SystemInfo.graphicsDeviceName,
             api = SystemInfo.graphicsDeviceType.ToString(), os = SystemInfo.operatingSystem,
-            quality = QualitySettings.names[QualitySettings.GetQualityLevel()], workload = "Small fixed-camera native mixed army, movement every 5s; no bot/combat; disabled=" + disabled, screenshot = shot,
+            quality = QualitySettings.names[QualitySettings.GetQualityLevel()], postAa = post.antialiasingMode.ToString(), workload = "Small fixed-camera native mixed army, movement every 5s; no bot/combat; disabled=" + disabled, screenshot = shot,
             width = Screen.width, height = Screen.height, ramMb = SystemInfo.systemMemorySize, graphicsCapacityMb = SystemInfo.graphicsMemorySize,
             requestedUnits = count, startUnits = startUnits, endUnits = FogOfWarManager.RegisteredUnits.Count, seed = seed,
             frameCap = Application.targetFrameRate, vsync = QualitySettings.vSyncCount, msaa = QualitySettings.antiAliasing,

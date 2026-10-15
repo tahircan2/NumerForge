@@ -17,7 +17,8 @@ public static class UnitMeshBatching
             try
             {
                 var merged = root.GetComponentsInChildren<SkinnedMeshRenderer>().FirstOrDefault(x => x.name == "CombinedBody");
-                if (merged == null) continue;
+                if (merged == null && root.name == "PF_UNIT_Siege") continue;
+                if (merged == null) throw new InvalidOperationException("Missing batched body: " + root.name);
                 var source = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Polytope Studio/Lowpoly_Characters/Prefabs/Modular_Armors/PT_Lowpoly_Armors_Male_Moduar_Free.prefab");
                 var parts = new List<SkinnedMeshRenderer>();
                 foreach (var original in source.GetComponentsInChildren<SkinnedMeshRenderer>())
@@ -41,7 +42,7 @@ public static class UnitMeshBatching
         MergeRepeatedMaterials(root);
         var model = root.GetComponentsInChildren<Animator>().FirstOrDefault(x => x.name == "Model");
         if (model == null) return; // Siege has no skinned body.
-        var parts = model.GetComponentsInChildren<SkinnedMeshRenderer>().Where(x => !x.name.EndsWith("_Team")).ToArray();
+        var parts = model.GetComponentsInChildren<SkinnedMeshRenderer>().Where(x => x.transform.parent == model.transform && !x.name.EndsWith("_Team")).ToArray();
         if (parts.Length < 2) return;
         var first = parts[0];
         var bones = first.bones;
@@ -85,6 +86,7 @@ public static class UnitMeshBatching
         combinedMesh.CombineMeshes(combine, true, true);
         combinedMesh.bindposes = bindposes;
         combinedMesh.boneWeights = parts.SelectMany(x => x.sharedMesh.boneWeights).ToArray();
+        combinedMesh.normals = UnitArtBuilder.SmoothNormals(combinedMesh, 60f);
         var go = new GameObject("CombinedBody");
         go.transform.SetParent(first.transform.parent, false);
         go.transform.localPosition = first.transform.localPosition;
