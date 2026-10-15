@@ -51,6 +51,20 @@ public static class UiText
     {
         Load(); return string.Format(CultureInfo.InvariantCulture,Local(keys[key]),values);
     }
+    /// <summary>The HUD font has no emoji or symbol glyphs: text shown in it drops them instead of drawing boxes and logging a warning per frame.</summary>
+    public static string Plain(string s)
+    {
+        if(string.IsNullOrEmpty(s)) return s;
+        var sb=new System.Text.StringBuilder(s.Length);
+        for(int i=0;i<s.Length;i++)
+        {
+            char c=s[i];
+            if(char.IsHighSurrogate(c) && i+1<s.Length){ i++; continue; }
+            if((c>='←' && c<='⯿') || c=='️' || c=='‍') continue;
+            sb.Append(c);
+        }
+        return sb.ToString().Trim();
+    }
     public static string Reason(string source)
     {
         if(string.IsNullOrEmpty(source)) return source;

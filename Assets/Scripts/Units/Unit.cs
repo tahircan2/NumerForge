@@ -379,12 +379,20 @@ public class Unit : MonoBehaviour
         return p;
     }
 
+    // Animation only. A path that exists for a single frame (re-approach, retarget) must not drop a gatherer out of its
+    // work pose and back; walking has to hold for WalkDebounce to show, and ends at once.
+    private const float WalkDebounce = 0.15f;
+    private float walkingFor;
+    protected bool animWalking;
+
     protected virtual void UpdateAnimationState()
     {
         if (unitAnimator == null) FindAnimators();
+        walkingFor = IsWalking ? walkingFor + Time.deltaTime : 0f;
+        animWalking = walkingFor > 0f && (animWalking || walkingFor >= WalkDebounce);
         if (unitAnimator != null)
         {
-            bool isMoving = IsWalking;
+            bool isMoving = animWalking;
             if (mountAnimator != null) mountAnimator.SetFloat("Speed", isMoving ? moveSpeed : 0f);
             bool attacking = state == UnitState.Attacking && !isMoving;
             unitAnimator.SetFloat("Speed", isMoving ? moveSpeed : 0f);

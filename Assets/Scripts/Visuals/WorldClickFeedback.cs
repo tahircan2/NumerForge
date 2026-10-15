@@ -43,7 +43,7 @@ public class WorldClickFeedback : MonoBehaviour
     public void PlayBuildingSelect(Building b)
     {
         var sel = SelectionManager.Instance;
-        if (b != null && sel != null && b.teamId == sel.playerTeam) AudioService.PlayVoice(b.buildingType.ToString(), "Select");
+        if (b != null && sel != null && b.teamId == sel.playerTeam) AudioService.PlayVoice(b.buildingType.ToString(), "Select", anyFallback: false);
     }
 
     private static void UnitVoice(string kind)

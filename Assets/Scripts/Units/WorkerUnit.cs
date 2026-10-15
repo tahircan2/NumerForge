@@ -82,7 +82,7 @@ public class WorkerUnit : Unit
         base.UpdateAnimationState();
         if (unitAnimator != null)
         {
-            bool isMoving = IsWalking;
+            bool isMoving = animWalking;
             bool isHarvestingOrBuilding = !isMoving && (state == UnitState.Gathering || state == UnitState.Constructing || isConstructing);
             unitAnimator.SetBool("IsGathering", isHarvestingOrBuilding);
             unitAnimator.SetInteger("WorkKind", WorkKind);

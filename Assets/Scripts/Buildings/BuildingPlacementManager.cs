@@ -98,7 +98,7 @@ public class BuildingPlacementManager : MonoBehaviour
 
         if (AoEHUDManager.Instance != null)
         {
-            AoEHUDManager.Instance.ShowStatusMessage($"📍 Left-click to place {type}. Right-click or ESC to cancel.");
+            AoEHUDManager.Instance.ShowStatusMessage($"Left-click to place {type}. Right-click or ESC to cancel.");
         }
     }
 
