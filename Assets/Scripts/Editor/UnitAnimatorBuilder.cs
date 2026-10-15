@@ -28,6 +28,7 @@ public static class UnitAnimatorBuilder
         ("Chop", "MX_Worker_StrikeSide"), ("Mine", "MX_Worker_StrikeDown"), ("Gather", "MX_Worker_Gather"), ("Build", "MX_Worker_StrikeDown"),
         ("AttackIdle", "MX_Shield_Idle"), ("Strike", "MX_Worker_StrikeDown"), // distinct from Idle: overrides are keyed by clip
         ("Hit", "MX_Common_Hit"), ("Die", "MX_Common_Death1"), ("Channel", "MX_Adept_Cast2"), ("Brace", "MX_Shield_Block"),
+        ("Reload", "MX_Bow_Draw"), // after each strike; units without a reload override play their AttackIdle here
     };
 
     private static readonly Dictionary<string, Dictionary<string, string>> Overrides = new()
@@ -42,10 +43,9 @@ public static class UnitAnimatorBuilder
         ["Archer"] = new()
         {
             ["Idle"] = "MX_Bow_Idle", ["Walk"] = "MX_Bow_Walk", ["Run"] = "MX_Bow_Run", ["AttackIdle"] = "MX_Bow_Aim",
-            ["Strike"] = "MX_Bow_Fire", ["Die"] = "MX_Bow_Death",
+            ["Strike"] = "MX_Bow_Fire", ["Reload"] = "MX_Bow_Draw", ["Die"] = "MX_Bow_Death",
         },
-        // Staff in the left hand: the bow stance clips keep that hand upright through idle, walk and run.
-        ["NumericAdept"] = new()
+                ["NumericAdept"] = new()
         {
             ["Idle"] = "ST_NumericAdept_Idle", ["Walk"] = "ST_NumericAdept_Walk", ["Run"] = "ST_NumericAdept_Run", ["AttackIdle"] = "ST_NumericAdept_AttackIdle",
             ["Strike"] = "ST_NumericAdept_Strike", ["Hit"] = "ST_NumericAdept_Hit", ["Die"] = "ST_NumericAdept_Die", ["Channel"] = "ST_NumericAdept_Channel",
@@ -77,7 +77,9 @@ public static class UnitAnimatorBuilder
             var swap = new Dictionary<string, AnimationClip>();
             foreach (var (slot, clip) in Template)
             {
-                string mine = unit.Value.TryGetValue(slot, out var o) ? o : clip;
+                string mine = unit.Value.TryGetValue(slot, out var o) ? o
+                    : slot == "Reload" ? (unit.Value.TryGetValue("AttackIdle", out var ai) ? ai : Template.First(x => x.slot == "AttackIdle").clip)
+                    : clip;
                 // weapon-aware baked clip (UnitMotion) when one exists for this unit, else the Mixamo clip
                 if (clips.TryGetValue("ST_" + unit.Key + "_" + mine, out var baked)) swap[clip] = baked;
                 else if (clips.TryGetValue(mine, out var plain) && mine != clip) swap[clip] = plain;
@@ -211,8 +213,15 @@ public static class UnitAnimatorBuilder
         strike.speedParameter = "StrikeSpeed"; strike.speedParameterActive = true;
         Link(loco, attackIdle, false, ("IsAttacking", true));
         Link(attackIdle, loco, false, ("IsAttacking", false));
+        // Fire is only the release: the bow is drawn again (Reload) before the held aim, never snapped back to full draw.
+        var reload = sm.AddState("Reload"); reload.motion = C("Reload");
+        reload.speed = 1.3f; // Fire 0.7 s + Draw 1.03 s/1.3 fits the Archer's 1.5 s cooldown (units.json), so no draw is cut short
+        reload.speedParameter = "StrikeSpeed"; reload.speedParameterActive = true;
         Link(attackIdle, strike, false, ("Strike", null));
-        Link(strike, attackIdle, true);
+        Link(strike, reload, true);
+        Link(reload, attackIdle, true);
+        Link(reload, strike, false, ("Strike", null));
+        Link(reload, loco, false, ("IsAttacking", false));
 
         var die = sm.AddState("Die"); die.motion = C("Die"); // Unit.Die plays it by name
 
