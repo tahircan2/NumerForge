@@ -15,6 +15,9 @@ public class UnitSilhouette : MonoBehaviour
     private Material mat, selectedMat;
     private readonly HashSet<Unit> selected = new HashSet<Unit>();
     private readonly Dictionary<Unit, Renderer[]> cache = new Dictionary<Unit, Renderer[]>();
+    // Every renderer of the unit that is not a main one (cape, shield, weapon, helmet plume): they only mark the unit as
+    // visible so they never read as cover.
+    private readonly Dictionary<Unit, Renderer[]> trimCache = new Dictionary<Unit, Renderer[]>();
     private readonly List<Material> slots = new List<Material>();
     private readonly List<(Renderer, int, bool)> drawn = new List<(Renderer, int, bool)>();
     private readonly Plane[] planes = new Plane[6];
@@ -66,6 +69,14 @@ public class UnitSilhouette : MonoBehaviour
 
     private static float Volume(Renderer r) { var s = r.bounds.size; return s.x * s.y * s.z; }
 
+    private bool Mark(Renderer r)
+    {
+        if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || !GeometryUtility.TestPlanesAABB(planes, r.bounds)) return false;
+        r.GetSharedMaterials(slots);
+        for (int s = 0; s < slots.Count; s++) cb.DrawRenderer(r, mat, s, 0);
+        return true;
+    }
+
     private void LateUpdate()
     {
         var main = Camera.main;
@@ -87,7 +98,7 @@ public class UnitSilhouette : MonoBehaviour
         cb.Clear();
         var sel = SelectionManager.Instance;
         if (sel == null || FogOfWarManager.RegisteredUnits == null) return;
-        if (Time.unscaledTime >= nextCacheReset) { cache.Clear(); nextCacheReset = Time.unscaledTime + 2f; }
+        if (Time.unscaledTime >= nextCacheReset) { cache.Clear(); trimCache.Clear(); nextCacheReset = Time.unscaledTime + 2f; }
 
         mat.SetColor("_Color", CoverColor(sel.playerTeam, false));
         selectedMat.SetColor("_Color", CoverColor(sel.playerTeam, true));
@@ -97,14 +108,20 @@ public class UnitSilhouette : MonoBehaviour
         GeometryUtility.CalculateFrustumPlanes(cam, planes);
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
-            if (u == null || u.IsDead || u.IsGarrisoned || u.teamId != sel.playerTeam) continue;
+            if (u == null || u.IsDead || u.IsGarrisoned) continue;
+            bool own = u.teamId == sel.playerTeam;
             if (!cache.TryGetValue(u, out var rends))
+            {
                 cache[u] = rends = MainRenderers(u.gameObject);
+                trimCache[u] = System.Array.FindAll(u.GetComponentsInChildren<Renderer>(),
+                    r => (r is MeshRenderer || r is SkinnedMeshRenderer) && !r.name.Contains("UCX") && System.Array.IndexOf(rends, r) < 0);
+            }
+            // Pass 0 for every unit, own or not, trim parts included: a body is only "covered" by scenery, never by
+            // another unit or by its own shield, cape or weapon.
+            foreach (var r in trimCache[u]) Mark(r);
             foreach (var r in rends)
             {
-                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || !GeometryUtility.TestPlanesAABB(planes, r.bounds)) continue;
-                r.GetSharedMaterials(slots);
-                for (int s = 0; s < slots.Count; s++) cb.DrawRenderer(r, mat, s, 0);
+                if (!Mark(r) || !own) continue;
                 drawn.Add((r, slots.Count, selected.Contains(u)));
             }
         }

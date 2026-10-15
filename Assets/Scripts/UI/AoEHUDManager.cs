@@ -1480,11 +1480,11 @@ public class AoEHUDManager : MonoBehaviour
     public void ShowStatusMessage(string msg)
     {
         statusHoldUntil = Time.unscaledTime + 3f;
-        if (unitStatusText != null) unitStatusText.text = UiText.Reason(msg);
+        if (unitStatusText != null) unitStatusText.text = UiText.Plain(UiText.Reason(msg));
     }
 
     private void SetStatus(string msg)
     {
-        if (unitStatusText != null && Time.unscaledTime >= statusHoldUntil) unitStatusText.text = UiText.Reason(msg);
+        if (unitStatusText != null && Time.unscaledTime >= statusHoldUntil) unitStatusText.text = UiText.Plain(UiText.Reason(msg));
     }
 }

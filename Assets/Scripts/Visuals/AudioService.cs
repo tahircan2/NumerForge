@@ -32,17 +32,17 @@ public class AudioService : MonoBehaviour
         ["Death_Dust"] = (new[] { "death" }, 0.7f, 0f),
         ["Building_Collapse"] = (new[] { "boom" }, 1f, -0.3f),
         ["Building_Complete"] = (new[] { "build_done" }, 0.8f, 0f),
-        ["Construction_Dust"] = (new[] { "build_start" }, 0.6f, 0f),
-        ["Hammer_Spark"] = (new[] { "hammer" }, 0.5f, 0f),
+        ["Construction_Dust"] = (new[] { "build_start" }, 0.8f, 0f),
+        ["Hammer_Spark"] = (new[] { "hammer" }, 0.8f, 0f),
         ["Unit_Spawn"] = (new[] { "spawn" }, 0.6f, 0f),
         ["Age_Up"] = (new[] { "age_up" }, 1f, 0f),
         ["Tech_Done"] = (new[] { "tech_done" }, 0.8f, 0f),
-        ["Deposit_Gold"] = (new[] { "coin" }, 0.6f, 0f),
-        ["Deposit_Food"] = (new[] { "deposit" }, 0.6f, 0f),
-        ["Deposit_Wood"] = (new[] { "deposit" }, 0.6f, 0f),
-        ["Gather_Wood"] = (new[] { "gather_wood" }, 0.5f, 0f),
-        ["Gather_Gold"] = (new[] { "gather_stone" }, 0.5f, 0f),
-        ["Gather_Food"] = (new[] { "gather_food" }, 0.5f, 0f),
+        ["Deposit_Gold"] = (new[] { "coin" }, 0.8f, 0f),
+        ["Deposit_Food"] = (new[] { "deposit" }, 0.8f, 0f),
+        ["Deposit_Wood"] = (new[] { "deposit" }, 0.8f, 0f),
+        ["Gather_Wood"] = (new[] { "gather_wood" }, 0.8f, 0f),
+        ["Gather_Gold"] = (new[] { "gather_stone" }, 0.8f, 0f),
+        ["Gather_Food"] = (new[] { "gather_food" }, 0.8f, 0f),
         ["Op_Add"] = (new[] { "op_cast" }, 0.8f, 0.1f),
         ["Op_Subtract"] = (new[] { "op_cast" }, 0.8f, -0.1f),
         ["Op_Multiply"] = (new[] { "op_cast" }, 0.9f, 0.2f),
@@ -67,7 +67,7 @@ public class AudioService : MonoBehaviour
           "Op_Add", "Op_Subtract", "Op_Multiply", "Op_Divide", "Op_Power", "Op_Derivative", "Op_Measure" };
 
     private const float WorkZoomStart = 0.15f;   // zoom-in below this gets only the faint floor gain
-    private const float WorkMinGain = 0.18f;     // work sounds at full zoom-out, relative to full zoom-in
+    private const float WorkMinGain = 0.35f;     // work sounds at full zoom-out, relative to full zoom-in
     private const float WorkMinGap = 0.15f;      // seconds between any two work sounds
     private const float WorldMinZoomGain = 0.45f; // combat/world sounds at full zoom-out, relative to full zoom-in
 
@@ -80,6 +80,7 @@ public class AudioService : MonoBehaviour
     private AudioSource ui2D, stinger, voiceLine;
     private AudioClip lastVoice;
     private readonly Dictionary<string, AudioClip[]> voiceBanks = new Dictionary<string, AudioClip[]>();
+    private readonly Dictionary<string, float> voiceGate = new Dictionary<string, float>();
     private AudioSource[] beds = new AudioSource[2];
     private readonly Dictionary<string, AudioSource> amb = new Dictionary<string, AudioSource>();
     private int bed, voice, deathFrame = -1;
@@ -128,12 +129,17 @@ public class AudioService : MonoBehaviour
     /// <see cref="BuildingType"/> name). Clips are optional files <c>Resources/Audio/Voice/{UnitType|BuildingType}/{Kind}*</c>, falling back to <c>Voice/Any</c>; no clips, no sound.
     /// One voice line at a time, never the same clip twice in a row.
     /// </summary>
-    public static void PlayVoice(string unit, string kind)
+    public static void PlayVoice(string unit, string kind, bool anyFallback = true)
     {
         if (instance == null) return;
-        var bank = instance.VoiceBank(unit, kind);
-        if (bank.Length == 0 && kind == "Gather") bank = instance.VoiceBank(unit, "Move");
+        var bank = instance.VoiceBank(unit, kind, anyFallback);
+        if (bank.Length == 0 && kind == "Gather") bank = instance.VoiceBank(unit, "Move", anyFallback);
         if (bank.Length == 0) return;
+        // A voice line is an answer, not a click sound: spaced per kind, and a command line never cuts one still playing.
+        float now = Time.unscaledTime;
+        if (instance.voiceGate.TryGetValue(kind, out float until) && now < until) return;
+        if (kind != "Select" && instance.voiceLine.isPlaying) return;
+        instance.voiceGate[kind] = now + (kind == "Select" ? 1f : kind == "Gather" ? 5f : kind == "UnderAttack" ? 0f : 3f);
         var clip = bank[Random.Range(0, bank.Length)];
         if (bank.Length > 1 && clip == instance.lastVoice) clip = bank[(System.Array.IndexOf(bank, clip) + 1) % bank.Length];
         instance.lastVoice = clip;
@@ -164,12 +170,12 @@ public class AudioService : MonoBehaviour
         s.Play();
     }
 
-    private AudioClip[] VoiceBank(string unit, string kind)
+    private AudioClip[] VoiceBank(string unit, string kind, bool anyFallback = true)
     {
-        string key = unit + "/" + kind;
+        string key = unit + "/" + kind + (anyFallback ? "" : "!");
         if (voiceBanks.TryGetValue(key, out var bank)) return bank;
         bank = LoadVoices(unit, kind);
-        if (bank.Length == 0) bank = LoadVoices("Any", kind);
+        if (bank.Length == 0 && anyFallback) bank = LoadVoices("Any", kind);
         voiceBanks[key] = bank;
         return bank;
     }
@@ -261,6 +267,13 @@ public class AudioService : MonoBehaviour
         return 1f - Mathf.InverseLerp(rig.minHeight, rig.maxHeight, cam.transform.position.y);
     }
 
+    // GLSL smoothstep(edge0, edge1, x). Mathf.SmoothStep's third argument is a 0..1 ratio, not a position between two edges.
+    private static float Edge(float edge0, float edge1, float x)
+    {
+        float t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
+        return t * t * (3f - 2f * t);
+    }
+
     private static float Flat(Vector3 a, Vector3 b) => Mathf.Sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
 
     private void Play(string vfxName, string[] names, Vector3 pos, float vol, float pitchOffset)
@@ -281,12 +294,12 @@ public class AudioService : MonoBehaviour
                     // Faint when zoomed out, swelling as the view closes in on the worker; only the middle of the view is heard.
                     float r = Mathf.Lerp(24f, 44f, zoom);
                     gain = Mathf.Lerp(WorkMinGain, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(WorkZoomStart, 1f, zoom)))
-                        * (1f - Mathf.SmoothStep(r * 0.4f, r, d));
+                        * (1f - Edge(r * 0.4f, r, d));
                     if (gain < 0.03f) return;
                 }
                 else
                 {
-                    gain = Mathf.Lerp(WorldMinZoomGain, 1f, zoom) * Mathf.Lerp(1f, 0.4f, Mathf.SmoothStep(SfxRadius * 0.2f, SfxRadius, d));
+                    gain = Mathf.Lerp(WorldMinZoomGain, 1f, zoom) * Mathf.Lerp(1f, 0.4f, Edge(SfxRadius * 0.2f, SfxRadius, d));
                 }
             }
         }

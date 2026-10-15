@@ -511,17 +511,6 @@ Used files: Pikeman/Archer/Crossbowman/Knight/Paladin/Guard/Hero Attack, Taunt, 
 Where used in project: Assets/Art/Resources/Audio/Voice/{Spearman,Archer,Cavalry,Siege,NumericAdept,Alert}
 Notes: OV-14. Cheesy caricature voices; "See" clips used as under-attack alerts.
 
-Asset: Shop Owner Voice
-Source URL: https://opengameart.org/content/shop-owner-voice
-Download date: 2026-10-14
-Creator: Happii Gamer Studio (HappiiGamer)
-License: CC0 1.0
-Commercial use allowed?: yes
-Attribution required?: no (credited in credits)
-Used files: hey_there, hmm, hey_may_I_help, good_choice, thanks, welcome_0..2
-Where used in project: Assets/Art/Resources/Audio/Voice/{Worker,TownCenter}
-Notes: OV-14. Goblin shopkeeper voice used as a peasant stand-in.
-
 Asset: Death Sounds (exewinDeathSoundsPack)
 Source URL: https://opengameart.org/content/death-sounds-0
 Download date: 2026-10-14
