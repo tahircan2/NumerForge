@@ -38,14 +38,28 @@ public static class TeamCueChecks
             var pixels=new Color32[49]; Set("texW",7); Set("texH",7); Set("cellSize",1f); Set("markerScale",1); Set("mapPixels",pixels);
             var plot=typeof(MiniMapController).GetMethod("PlotMarker",BindingFlags.NonPublic|BindingFlags.Instance);
             var gray=new Color32(100,100,100,255);
-            plot.Invoke(map,new object[]{Vector3.zero,gray,2,false});
+            plot.Invoke(map,new object[]{Vector3.zero,gray,2,false,true});
             Check(pixels.Count(p=>p.a>0)==25,"Friendly square in grayscale");
             Array.Clear(pixels,0,pixels.Length);
-            plot.Invoke(map,new object[]{Vector3.zero,gray,2,true});
+            plot.Invoke(map,new object[]{Vector3.zero,gray,2,true,true});
             Check(pixels.Count(p=>p.a>0)==13 && pixels[24].r==255,"Enemy diamond and light center in same grayscale");
             Array.Clear(pixels,0,pixels.Length);
-            plot.Invoke(map,new object[]{new Vector3(-100,0,-100),gray,3,true});
+            plot.Invoke(map,new object[]{new Vector3(-100,0,-100),gray,3,true,true});
             Check(pixels[0].r==255 && pixels.Count(p=>p.a>0)==10,"Edge clipped without index error");
+            // OV-20: the shield face, plume and tunic carry the team; the pike sharing the shield's wood region does not.
+            var spear=UnityEngine.Object.Instantiate(Resources.Load<GameObject>("Units/PF_UNIT_Spearman"),go.transform);
+            Color Block(string part,string prop)
+            {
+                var b=new MaterialPropertyBlock();
+                spear.GetComponentsInChildren<Renderer>().First(r=>r.name.Contains(part)).GetPropertyBlock(b);
+                return b.GetColor(prop);
+            }
+            TeamColors.Apply(spear,"Player1");
+            Check(Block("CombinedBody","_CLOTH3COLOR").b>Block("CombinedBody","_CLOTH3COLOR").r,"Blue tunic over warm linen");
+            TeamColors.Apply(spear,"Player2");
+            Check(Block("Shield_01_a_body","_WOOD1COLOR")==TeamColors.Player2*0.8f,"Shield face is team");
+            Check(Block("Pike","_WOOD1COLOR")==default,"Pike shaft stays wood");
+            Check(Block("CombinedBody","_FEATHERS1COLOR")==TeamColors.Player2,"Plume is team");
             Debug.Log("[TeamCueChecks] PASS");
         }
         finally

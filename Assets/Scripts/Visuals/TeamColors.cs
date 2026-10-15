@@ -15,7 +15,16 @@ public static class TeamColors
     private static readonly int Cloth1Id = Shader.PropertyToID("_CLOTH1COLOR");
     private static readonly int Cloth2Id = Shader.PropertyToID("_CLOTH2COLOR");
     private static readonly int ArmsId = Shader.PropertyToID("_COATOFARMSCOLOR");
-    private static MaterialPropertyBlock block, maskBlock;
+    // OV-20: the tunic/robe linen (Worker, Adept), the archer's coat leather (only the archer set uses LEATHER2), a dye
+    // on the dark leather (the archer's shoulders seen from the camera; boots and straps elsewhere) and the helmet plume
+    // carry the team too. On the weapons shader only a shield's wood face does (the pike shaft, bow and axe handle share
+    // that wood region but are other renderers).
+    private static readonly int Cloth3Id = Shader.PropertyToID("_CLOTH3COLOR");
+    private static readonly int Leather2Id = Shader.PropertyToID("_LEATHER2COLOR");
+    private static readonly int Leather3Id = Shader.PropertyToID("_LEATHER3COLOR");
+    private static readonly int PlumeId = Shader.PropertyToID("_FEATHERS1COLOR");
+    private static readonly int WoodId = Shader.PropertyToID("_WOOD1COLOR");
+    private static MaterialPropertyBlock block, maskBlock, shieldBlock;
 
     public static Color Of(string teamId) => teamId == "Player2" ? Player2 : Player1;
     public static string PlayerLabel(string teamId) => teamId == "Player1" ? "P1" : teamId == "Player2" ? "P2" : "-";
@@ -32,11 +41,25 @@ public static class TeamColors
         maskBlock ??= new MaterialPropertyBlock();
         Color team = Of(teamId);
         maskBlock.SetColor(Cloth1Id, team);
-        maskBlock.SetColor(Cloth2Id, team * 0.7f);
+        maskBlock.SetColor(Cloth2Id, team * 0.85f);
         maskBlock.SetColor(ArmsId, team);
+        maskBlock.SetColor(PlumeId, team);
+        shieldBlock ??= new MaterialPropertyBlock();
+        shieldBlock.SetColor(WoodId, team * 0.8f);
         foreach (var r in visual.GetComponentsInChildren<Renderer>())
+        {
+            var mat = r.sharedMaterial;
             if (r.name.EndsWith("_Team")) r.SetPropertyBlock(block);
-            else if (r.sharedMaterial != null && r.sharedMaterial.HasProperty(Cloth1Id)) r.SetPropertyBlock(maskBlock);
+            else if (mat == null) continue;
+            else if (mat.HasProperty(Cloth1Id))
+            {
+                maskBlock.SetColor(Cloth3Id, Color.Lerp(mat.GetColor(Cloth3Id), team, 0.75f));
+                maskBlock.SetColor(Leather2Id, Color.Lerp(mat.GetColor(Leather2Id), team, 0.45f));
+                maskBlock.SetColor(Leather3Id, Color.Lerp(mat.GetColor(Leather3Id), team, 0.35f));
+                r.SetPropertyBlock(maskBlock);
+            }
+            else if (r.name.Contains("Shield") && mat.HasProperty(WoodId)) r.SetPropertyBlock(shieldBlock);
+        }
     }
 
     /// <summary>Multiplies the colour of the non-team parts, e.g. to tell a reused model apart.</summary>
