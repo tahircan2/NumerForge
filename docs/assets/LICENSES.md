@@ -103,7 +103,7 @@ License: CC0 1.0 (License.txt in the pack, copied to Assets/Art/Source/Quaterniu
 Free tier used?: yes (pack is free)
 Commercial use allowed?: yes
 Attribution required?: no (credit "Quaternius" appreciated; add to V12 credits)
-Used files: FBX/Horse.fbx
+Used files: Characters/Horse.fbx (animation source); Characters/Horse_Polished.fbx (OV-21 derived mesh with smoothed silhouette, eyes, nostrils and mouth)
 Excluded paid files: none
 Where used in project: PF_UNIT_Cavalry mount + AC_UNIT_Horse
 Notes: V4; other animals, Blends and OBJ not copied

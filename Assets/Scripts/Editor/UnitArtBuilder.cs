@@ -23,7 +23,7 @@ public static class UnitArtBuilder
     private const string MatDir = "Assets/Art/Materials/";
     private const string UnitDir = "Assets/Art/Resources/Units/";
     private const float BodyHeight = 2.45f;   // head top of the pre-overhaul KayKit units at unitScale 1
-    private const string HorseFile = "Assets/Art/Source/Quaternius_FarmAnimals/Characters/Horse.fbx";
+    private const string HorseFile = "Assets/Art/Source/Quaternius_FarmAnimals/Characters/Horse_Polished.fbx";
     public static float HorseScale = 0.32f;   // sized against the 2.45 m rider: rider head clear above the horse's, legs along the flank
     private const float SiegeLength = 3.0f;
 
