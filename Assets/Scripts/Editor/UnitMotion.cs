@@ -6,154 +6,45 @@ using UnityEngine;
 using static UnitStance;
 
 /// <summary>
-/// OV-02 weapon grips and stances (see UnitStance). Positions are metres in the chest frame of the 1.8 m Polytope rig:
-/// x right, y up the spine, z forward, origin between the shoulders; an arm reaches about 0.58 m. Weapon orientation is
-/// "tip" (the business end, weapon -Y) and "face" (weapon +Z, canonical).
+/// Per-unit clip recipes (OV-19). Actions come from KayKit Character Animations (authored for props in the hand slot),
+/// legs from the Mixamo shield walk/run mocap blended into one "March" at the game's marching speed. IK only where a clip cannot
+/// know the prop: long weapons carried upright, the off hand on a two-handed tool, the bow string, the rider's legs.
+/// Stance positions are metres in the chest frame of the 1.8 m Polytope rig (x right, y up the spine, z forward, origin
+/// between the shoulders); tip = slot +Y (the business end), face = slot +Z (the back of the hand).
 /// </summary>
 public static class UnitMotion
 {
-    // ---- grips (weapon-local hold point, rotation in the hand, finger curl) -------------------------------------------------
-    public static readonly Grip Pike = new Grip { scale = 0.8f, hold = new Vector3(0f, 0.33f, 0f) };
-    // Shield handle is vertical (weapon Y) behind the face (z -0.064..0.039); the face looks away from the palm.
-    public static readonly Grip Shield = new Grip { rot = Quaternion.Euler(-90f, 0f, 0f), hold = new Vector3(0.004f, 0f, -0.012f), curl = new[] { -0.9f, -0.9f, -0.9f, -0.9f, -0.5f } };
+    // ---- grips: weapon-local business end turned onto the slot's +Y, the point the fist closes on -------------------------
+    static readonly Quaternion DownToUp = Quaternion.Euler(180f, 0f, 0f);   // Polytope weapons point their business end at -Y
+    public static readonly Grip Axe = new Grip { weapon = DownToUp, hold = new Vector3(0f, 0.035f, 0f), scale = 1.35f };
+    public static readonly Grip Pike = new Grip { weapon = DownToUp, hold = new Vector3(0f, 0.36f, 0f), scale = 0.8f, curl = new[] { -0.78f, -0.8f, -0.82f, -0.84f, -0.5f } };
+    public static readonly Grip Sword = new Grip { weapon = DownToUp, hold = new Vector3(0f, 0.1f, 0f) };
+    // Shield handle runs along Y behind the board; the board faces the back of the hand.
+    public static readonly Grip Shield = new Grip { hold = new Vector3(0.004f, 0f, -0.012f), curl = new[] { -0.9f, -0.9f, -0.9f, -0.9f, -0.5f } };
+    public static readonly Grip Shield06 = new Grip { hold = new Vector3(0.003f, 0f, 0f), curl = Shield.curl };
+    // KayKit bows lie in the slot with the limbs along Z; the Polytope bow has its limbs along Y and its string on -X, which
+    // must face the archer: a quarter turn about X (Y → Z) puts it there in every KayKit bow pose.
+    public static readonly Grip Bow = new Grip { weapon = Quaternion.Euler(90f, 0f, 0f), hold = Vector3.zero, curl = new[] { -0.8f, -0.82f, -0.85f, -0.88f, -0.45f } };
+    // Crystal end is weapon +Y; the fist closes a third of the way up from the foot.
+    public static readonly Grip Staff = new Grip { scale = 0.85f, hold = new Vector3(0f, -0.2f, 0f) };
 
-    // Polytope axe head hangs at -Y with its edge on +X; the edge turns away from the knuckles (fingers run -X in the hand).
-    public static readonly Grip Axe = new Grip { rot = Quaternion.Euler(0f, 0f, 180f) * Quaternion.Euler(90f, 0f, 0f), hold = new Vector3(0f, 0.02f, 0f) };
-    public static readonly Grip Sword = new Grip { hold = new Vector3(0f, 0.08f, 0f) };
-    public static readonly Grip Shield06 = new Grip { rot = Quaternion.Euler(-90f, 0f, 0f), hold = new Vector3(0.003f, 0f, 0f), curl = Shield.curl };
-    // Crystal end is weapon +Y: canonical tip (-Y) is the crystal; the fist closes a third of the way up from the foot.
-    public static readonly Grip Staff = new Grip { scale = 0.85f, rot = Quaternion.Euler(-90f, 0f, 0f), canon = Quaternion.Euler(180f, 0f, 0f), hold = new Vector3(0f, -0.2f, 0f) };
-    // Bow limbs run along Y and bulge toward the archer (-X): the riser's back (+X) faces the target, away from the palm.
-    public static readonly Grip Bow = new Grip { rot = Quaternion.AngleAxis(120f, new Vector3(1f, 1f, 1f)), canon = Quaternion.Euler(0f, -90f, 0f) * Quaternion.Euler(180f, 0f, 0f), hold = Vector3.zero };
-    public static readonly float[] Open = { -0.12f, -0.15f, -0.18f, -0.2f, 0f };
-
-    static Hand Fists(Grip g, Func<float, Spec> s = null, float[] curl = null, Func<Rig, float, Spec> live = null) => new Hand { grip = g, stance = s, curl = curl, live = live };
-
-    // The bow points along the line from the drawing hand to the bow hand (that is where the arrow flies), limbs upright.
-    static readonly Func<Rig, float, Spec> AimAlongHands = (rig, u) =>
-    {
-        var (o, fq) = Frame(rig);
-        Vector3 line = rig.Bone(HumanBodyBones.LeftHand).position - rig.Bone(HumanBodyBones.RightHand).position;
-        Vector3 face = Quaternion.Inverse(fq) * line;
-        face.y = 0f;
-        if (face.sqrMagnitude < 0.01f || face.magnitude > 1.5f) face = Vector3.forward;
-        return new Spec(Vector3.zero, Vector3.up, face.normalized, 1f, true);
-    };
-    static Hand Free(float[] curl = null) => new Hand { curl = curl ?? Relaxed };
+    // The shield walk/run are the only Mixamo locomotion takes whose pelvis faces the stride: Common/Bow/WalkTool turn the
+    // hips 25–75° off the line the feet travel, which the body-oriented root turns into feet sliding sideways (OV-19).
+    const string Walk = "MX_Shield_Walk", Run = "MX_Shield_Run";
+    /// <summary>Rig speed of the March clips (m/s at the 1.8 m rig). Units march at 3 m/s; their models are 1.22–1.32× the rig,
+    /// so 2.35 lands every unit within ±5% and the runtime rate covers the rest.</summary>
+    public const float MarchSpeed = 2.35f;
+    const float MarchBlend = 0.32f;   // run share in the march: a brisk, weighted stride rather than a stroll or a sprint
 
     static Dictionary<string, AnimationClip> clips = new Dictionary<string, AnimationClip>();
-    static AnimationClip Src(string name) => clips[name];
+    static AnimationClip Mx(string name) => clips[name];
+    static AnimationClip KK(string name) => KayKit.Clip(name);
 
-    // Finger-only bake: the Mixamo arm motion stays, the hands close (weapon hand) or relax (free hand).
-    // The source's Impact marker is kept: Unit times host damage from it (a strike without one lands on frame 0).
-    static void Fingers(string unit, string mx, Hand r, Hand l, bool? loop = null)
-    {
-        var impact = ImpactOf(mx);
-        Bake($"ST_{unit}_{mx}", Src(mx), r, l, loop ?? UnitAnimatorBuilder.LoopsClip(mx), impact.Length > 0 ? impact : null);
-    }
+    static Hand Held(Grip g, Func<float, Spec> stance = null) => new Hand { grip = g, stance = stance };
+    static Spec K(float x, float y, float z, float tx, float ty, float tz, float fx, float fy, float fz, float w = 1f) =>
+        new Spec(new Vector3(x, y, z), new Vector3(tx, ty, tz).normalized, new Vector3(fx, fy, fz).normalized, w);
 
-    public static string BakeAll()
-    {
-        clips = UnitAnimatorBuilder.LoadClips();
-        BakeSpearman();
-        BakeWorker(); BakeArcher(); BakeAdept(); BakeCavalry();
-        AssetDatabase.SaveAssets();
-        return "all baked";
-    }
-
-    public static string BakeWorker()
-    {
-        clips = UnitAnimatorBuilder.LoadClips();
-        foreach (string mx in new[] { "MX_Common_Idle", "MX_Common_Walk", "MX_Common_Run", "MX_Worker_WalkTool", "MX_Worker_StrikeSide", "MX_Worker_StrikeDown", "MX_Worker_Gather",
-            "MX_Shield_Idle", "MX_Common_Hit", "MX_Common_Death1", "MX_Adept_Cast2", "MX_Shield_Block" })
-            Fingers("Worker", mx, Fists(Axe), Free());
-        return "worker baked";
-    }
-
-    public static string BakeArcher()
-    {
-        clips = UnitAnimatorBuilder.LoadClips();
-        // The Mixamo bow clips place both hands; the left hand is only turned so the bow stands upright in the fist
-        // (limbs vertical, belly toward the archer), the string hand closes into a hook.
-        var upright = Track((0f, new Spec(Vector3.zero, Vector3.up, Vector3.forward, 1f, true)), (1f, new Spec(Vector3.zero, Vector3.up, Vector3.forward, 1f, true)));
-        var hook = new[] { -0.55f, -0.6f, -0.7f, -0.75f, -0.35f };
-        float release = ImpactOf("MX_Bow_Fire").FirstOrDefault();
-        var phase = new Dictionary<string, Func<float, float>>
-        {
-            ["MX_Bow_Idle"] = u => 0f, ["MX_Bow_Walk"] = u => 0f, ["MX_Bow_Run"] = u => 0f,
-            ["MX_Bow_Aim"] = u => 1f,
-            ["MX_Bow_Draw"] = u => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.1f, 0.6f, u)),
-            ["MX_Bow_Fire"] = u => u < release ? 1f : 1f - Mathf.InverseLerp(release, release + 0.04f, u),   // string snaps home on release
-        };
-        foreach (var kv in phase)
-            Bake($"ST_Archer_{kv.Key}", Src(kv.Key), Free(hook), Fists(Bow, null, null, AimAlongHands), UnitAnimatorBuilder.LoopsClip(kv.Key), kv.Key == "MX_Bow_Fire" ? ImpactOf(kv.Key) : null, null,
-                new BowString { prefab = "Assets/Polytope Studio/Lowpoly_Weapons/Prefabs/PT_Bow_01_a.prefab", grip = Bow, pull = kv.Value });
-        foreach (string mx in new[] { "MX_Bow_Death", "MX_Common_Hit", "MX_Adept_Cast2", "MX_Shield_Block", "MX_Worker_WalkTool", "MX_Worker_StrikeSide", "MX_Worker_StrikeDown", "MX_Worker_Gather" })
-            Fingers("Archer", mx, Free(hook), Fists(Bow));
-        return "archer baked";
-    }
-
-    // Normalised Impact time already stored on the Mixamo clip by UnitAnimatorBuilder (importer events).
-    static float[] ImpactOf(string mx)
-    {
-        var ev = AnimationUtility.GetAnimationEvents(Src(mx));
-        return ev.Where(e => e.functionName == UnitAnimatorBuilder.ImpactEvent).Select(e => e.time / Src(mx).length).ToArray();
-    }
-
-    public static string BakeAdept()
-    {
-        clips = UnitAnimatorBuilder.LoadClips();
-        Hand R(Func<float, Spec> s) => Fists(Staff, s);
-        Hand L() => Free(Open);
-        var plant = Track((0f, K(0.27f, -0.40f, 0.20f, 0.04f, 1f, 0.12f)), (1f, K(0.27f, -0.40f, 0.20f, 0.04f, 1f, 0.12f)));
-        Bake("ST_NumericAdept_Idle", Src("MX_Common_Idle"), R(Sway(plant, 1, new Vector3(0f, 0.008f, 0f))), L(), true);
-        // The empty-handed Mixamo walk swings the free forearm up to the chest on this rig; the tool walk swings it low.
-        Bake("ST_NumericAdept_Walk", Src("MX_Worker_WalkTool"), R(Sway(plant, 1, new Vector3(0f, 0.015f, 0.07f), 0.18f)), L(), true);
-        var run = Track((0f, K(0.26f, -0.34f, 0.22f, 0.2f, 0.9f, 0.55f)), (1f, K(0.26f, -0.34f, 0.22f, 0.2f, 0.9f, 0.55f)));
-        Bake("ST_NumericAdept_Run", Src("MX_Common_Run"), R(Sway(run, 1, new Vector3(0f, 0.025f, 0.05f), 0.15f)), L(), true);
-        Bake("ST_NumericAdept_AttackIdle", Src("MX_Common_Idle"), R(Sway(plant, 1, new Vector3(0f, 0.008f, 0f))), L(), true);
-        // Cast: crystal lifted overhead, then driven forward at the target; the free hand keeps the clip's casting gesture.
-        var cast = Track((0f, K(0.27f, -0.40f, 0.20f, 0.04f, 1f, 0.12f)), (0.3f, K(0.22f, 0.12f, 0.30f, 0.02f, 1f, 0.35f)),
-            (0.5f, K(0.22f, -0.08f, 0.46f, 0.02f, 0.45f, 1f)), (0.75f, K(0.22f, -0.08f, 0.46f, 0.02f, 0.45f, 1f)), (1f, K(0.27f, -0.40f, 0.20f, 0.04f, 1f, 0.12f)));
-        Bake("ST_NumericAdept_Strike", Src("MX_Adept_Cast1"), R(cast), L(), false, new[] { 0.5f });
-        Bake("ST_NumericAdept_Channel", Src("MX_Adept_Cast2"), R(Track((0f, K(0.27f, -0.40f, 0.20f, 0.04f, 1f, 0.12f)), (0.35f, K(0.20f, 0.18f, 0.28f, 0.02f, 1f, 0.2f)), (1f, K(0.20f, 0.18f, 0.28f, 0.02f, 1f, 0.2f)))), L(), false);
-        Bake("ST_NumericAdept_Hit", Src("MX_Common_Hit"), R(null), L(), false);
-        Bake("ST_NumericAdept_Die", Src("MX_Common_Death2"), R(null), L(), false);
-        return "adept baked";
-    }
-
-    public static readonly Legs Stirrups = new Legs();
-
-    public static string BakeCavalry()
-    {
-        clips = UnitAnimatorBuilder.LoadClips();
-        Hand R(Func<float, Spec> s) => Fists(Sword, s);
-        Hand L(Func<float, Spec> s) => Fists(Shield06, s);
-        var ride = UnitAnimatorBuilder.RideClip(Src("MX_Common_Idle"), UnitAnimatorBuilder.HipFlex, UnitAnimatorBuilder.ThighSpread, UnitAnimatorBuilder.KneeBend);
-        ride.name = "Ride";
-        // Blade slanted forward, not upright: a vertical sword towers over the helmet and crosses the next rider's.
-        var sword = K(0.27f, -0.28f, 0.28f, 0.2f, 0.8f, 0.6f, 1f, 0f, 0f);
-        var guard = K(-0.25f, -0.24f, 0.30f, 0f, -1f, 0f, -0.35f, 0.05f, 0.94f);
-        var rideSword = Track((0f, sword), (1f, sword));
-        var rideGuard = Track((0f, guard), (1f, guard));
-        Bake("ST_Cavalry_Ride", ride, R(Sway(rideSword, 1, new Vector3(0f, 0.01f, 0f))), L(Sway(rideGuard, 1, new Vector3(0f, 0.008f, 0f))), true, null, Stirrups);
-        // Slash: raise the blade back over the shoulder, cut across the body to the left front, recover.
-        var slash = Track((0f, sword), (0.3f, K(0.34f, 0.05f, 0.05f, 0.5f, 0.9f, -0.35f)), (0.5f, K(0.06f, -0.22f, 0.42f, -0.55f, 0.25f, 0.8f)),
-            (0.66f, K(0.06f, -0.22f, 0.42f, -0.55f, 0.25f, 0.8f)), (1f, sword));
-        Bake("ST_Cavalry_Strike", Src("MX_Shield_Attack1"), R(slash), L(rideGuard), false, new[] { 0.5f });
-        Bake("ST_Cavalry_Hit", Src("MX_Shield_Hit"), R(null), L(null), false);
-        Bake("ST_Cavalry_Die", Src("MX_Common_Death2"), R(null), L(null), false);
-        return "cavalry baked";
-    }
-
-    static readonly Vector3 V = Vector3.up;
-
-    static Vector3 N(float x, float y, float z) => new Vector3(x, y, z).normalized;
-
-    static Spec K(float x, float y, float z, float tx, float ty, float tz, float fx = 1f, float fy = 0f, float fz = 0f, float w = 1f) =>
-        new Spec(new Vector3(x, y, z), N(tx, ty, tz), N(fx, fy, fz), w);
-
-    /// <summary>Eased key-frame track over normalized time; a looping track wraps its last key to its first.</summary>
+    /// <summary>Eased key-frame track over normalized time.</summary>
     public static Func<float, Spec> Track(params (float u, Spec s)[] keys) => u =>
     {
         u = Mathf.Clamp01(u);
@@ -163,46 +54,231 @@ public static class UnitMotion
         return Spec.Lerp(keys[i].s, keys[i + 1].s, t * t * (3f - 2f * t));
     };
 
-    /// <summary>Periodic sway added to a stance: the carried weapon rides the body's step, not a fixed mount.</summary>
-    public static Func<float, Spec> Sway(Func<float, Spec> baseTrack, float cycles, Vector3 amplitude, float tipTilt = 0f)
+    static Func<float, Spec> Hold(Spec s) => u => s;
+
+    /// <summary>A carried weapon rides the body's step: bob twice per stride cycle, tip swaying fore and aft once.</summary>
+    static Func<float, Spec> Step(Spec s, float bob, float swing) => u =>
     {
-        return u =>
-        {
-            Spec s = baseTrack(u);
-            float a = Mathf.Sin(u * cycles * Mathf.PI * 2f);
-            Vector3 tip = (s.tip + new Vector3(0f, 0f, a * tipTilt)).normalized;
-            return new Spec(s.pos + amplitude * a, tip, s.face, s.w);
-        };
+        float a = Mathf.Sin(u * Mathf.PI * 4f), b = Mathf.Sin(u * Mathf.PI * 2f);
+        return new Spec(s.pos + new Vector3(0f, bob * a, swing * b * 0.5f), (s.tip + new Vector3(0f, 0f, swing * b)).normalized, s.face, s.w);
+    };
+
+    // spine: the torso comes with the arms (a free-armed unit must not carry the shield walk's turned shoulders)
+    static Take March(string unit, Hand right, Hand left, AnimationClip arms, bool spine = false) =>
+        new Take { name = $"ST_{unit}_March", source = Mx(Walk), blend = Mx(Run), blendWeight = MarchBlend, speed = MarchSpeed, arms = arms, spine = spine, loop = true, right = right, left = left };
+
+    static Take Run_(string unit, Hand right, Hand left, AnimationClip arms, bool spine = false) =>
+        new Take { name = $"ST_{unit}_Run", source = Mx(Run), arms = arms, spine = spine, speed = 3.77f, loop = true, right = right, left = left };
+
+    static Take One(string name, AnimationClip src, bool loop, Hand right, Hand left, float[] impacts = null, float timeScale = 1f) =>
+        new Take { name = name, source = src, loop = loop, right = right, left = left, impacts = impacts, timeScale = timeScale };
+
+    static void BakeAll(IEnumerable<Take> takes) { foreach (var t in takes) Bake(t); }
+
+    public static string BakeAll()
+    {
+        clips = UnitAnimatorBuilder.LoadClips();
+        BakeWorker(); BakeSpearman(); BakeArcher(); BakeAdept(); BakeCavalry();
+        AssetDatabase.SaveAssets();
+        return "all baked";
     }
 
-    // ---- Spearman ------------------------------------------------------------------------------------------------------------
-    static readonly Spec PikeCarry = K(0.27f, -0.38f, 0.28f, 0.12f, 0.93f, 0.35f);
-    static readonly Spec PikeReady = K(0.24f, -0.40f, 0.26f, 0.05f, 0.30f, 0.95f);
-    static readonly Spec ShieldGuard = K(-0.25f, -0.26f, 0.30f, 0f, -1f, 0f, -0.35f, 0.05f, 0.94f);
+    // ---- Worker: axe in the right hand, pack on the back --------------------------------------------------------------------
+    public static string BakeWorker()
+    {
+        clips = UnitAnimatorBuilder.LoadClips();
+        Hand R() => Held(Axe);
+        string u = "Worker";
+        BakeAll(new[]
+        {
+            One("ST_Worker_Idle", KK("Idle_A"), true, R(), null),
+            March(u, R(), null, KK("Walking_A"), true),
+            Run_(u, R(), null, KK("Running_A"), true),
+            new Take { name = "ST_Worker_Chop", source = KK("Chopping"), loop = true, right = R(), contacts = Contacts("Chopping") },
+            new Take { name = "ST_Worker_Mine", source = KK("Pickaxing"), loop = true, right = R(), twoHandY = 0.12f, contacts = Contacts("Pickaxing") },
+            new Take { name = "ST_Worker_Gather", source = KK("Interact"), loop = true, right = R(), contacts = Contacts("Interact") },
+            new Take { name = "ST_Worker_Build", source = KK("Hammering"), loop = true, right = R(), contacts = Contacts("Hammering") },
+            One("ST_Worker_AttackIdle", KK("Melee_Unarmed_Idle"), true, R(), null),
+            One("ST_Worker_Strike", KK("Melee_1H_Attack_Chop"), false, R(), null, StrikeImpact("Melee_1H_Attack_Chop")),
+            One("ST_Worker_Hit", KK("Hit_A"), false, R(), null),
+            One("ST_Worker_Die", KK("Death_A"), false, R(), null),
+        });
+        return "worker baked";
+    }
+
+    // ---- Spearman: pike in the right hand, shield on the left ----------------------------------------------------------------
+    // Carried upright, butt near the ground beside the right foot, a little forward of the body.
+    static readonly Spec PikeUp = K(0.27f, -0.36f, 0.24f, 0.08f, 1f, 0.22f, 1f, 0f, 0.1f);
 
     public static string BakeSpearman()
     {
-        var clips = UnitAnimatorBuilder.LoadClips();
-        Hand R(Func<float, Spec> s) => new Hand { grip = Pike, stance = s };
-        Hand L(Func<float, Spec> s) => new Hand { grip = Shield, stance = s };
-        var guard = Track((0f, ShieldGuard), (1f, ShieldGuard));
-        var carry = Track((0f, PikeCarry), (1f, PikeCarry));
-        var ready = Track((0f, PikeReady), (1f, PikeReady));
-
-        Bake("ST_Spearman_Idle", clips["MX_Shield_Idle"], R(Sway(carry, 1, new Vector3(0f, 0.012f, 0f))), L(Sway(guard, 1, new Vector3(0f, 0.01f, 0f))), true);
-        Bake("ST_Spearman_Walk", clips["MX_Shield_Walk"], R(Sway(carry, 1, new Vector3(0f, 0.02f, 0.03f), 0.08f)), L(Sway(guard, 2, new Vector3(0f, 0.015f, 0f))), true);
-        Bake("ST_Spearman_Run", clips["MX_Shield_Run"], R(Sway(Track((0f, K(0.26f, -0.38f, 0.24f, 0.12f, 0.70f, 0.70f)), (1f, K(0.26f, -0.38f, 0.24f, 0.12f, 0.70f, 0.70f))), 1, new Vector3(0f, 0.03f, 0.04f), 0.1f)),
-            L(Sway(guard, 2, new Vector3(0f, 0.02f, 0f))), true);
-        Bake("ST_Spearman_AttackIdle", clips["MX_Shield_Idle"], R(Sway(ready, 1, new Vector3(0f, 0.01f, 0f))), L(Sway(guard, 1, new Vector3(0f, 0.01f, 0f))), true);
-        var thrust = Track(
-            (0f, PikeReady), (0.28f, K(0.22f, -0.42f, 0.06f, 0.03f, 0.28f, 0.96f)), (0.46f, K(0.21f, -0.30f, 0.38f, 0.02f, 0.14f, 0.99f)),
-            (0.62f, K(0.21f, -0.30f, 0.38f, 0.02f, 0.14f, 0.99f)), (1f, PikeReady));
-        Bake("ST_Spearman_Strike", clips["MX_Spear_Thrust1"], R(thrust), L(guard), false, new[] { 0.46f });
-        Bake("ST_Spearman_Hit", clips["MX_Shield_Hit"], R(null), L(null), false);
-        Bake("ST_Spearman_Die", clips["MX_Shield_Death1"], R(null), L(null), false);
-        Bake("ST_Spearman_Brace", clips["MX_Shield_Block"], R(Sway(ready, 1, new Vector3(0f, 0.008f, 0f))),
-            L(Track((0f, ShieldGuard), (0.2f, K(-0.14f, 0.02f, 0.40f, 0f, -1f, 0.1f, -0.05f, 0.05f, 1f)), (1f, K(-0.14f, 0.02f, 0.40f, 0f, -1f, 0.1f, -0.05f, 0.05f, 1f)))), true);
-        AssetDatabase.SaveAssets();
+        clips = UnitAnimatorBuilder.LoadClips();
+        Hand R(Func<float, Spec> s = null) => Held(Pike, s);
+        Hand L() => Held(Shield);
+        string u = "Spearman";
+        BakeAll(new[]
+        {
+            One("ST_Spearman_Idle", KK("Idle_A"), true, R(Hold(PikeUp)), L()),
+            March(u, R(Step(PikeUp, 0.012f, 0.06f)), L(), Mx("MX_Shield_Walk")),
+            Run_(u, R(Step(K(0.26f, -0.34f, 0.24f, 0.1f, 0.8f, 0.6f, 1f, 0f, 0.1f), 0.02f, 0.06f)), L(), Mx("MX_Shield_Run")),
+            One("ST_Spearman_AttackIdle", KK("Melee_Blocking"), true, R(), L()),
+            One("ST_Spearman_Strike", KK("Melee_1H_Attack_Stab"), false, R(), L(), StrikeImpact("Melee_1H_Attack_Stab")),
+            One("ST_Spearman_Brace", KK("Melee_Blocking"), true, R(), L()),
+            One("ST_Spearman_Hit", KK("Melee_Block_Hit"), false, R(), L()),
+            One("ST_Spearman_Die", KK("Death_A"), false, R(), L()),
+        });
         return "spearman baked";
+    }
+
+    // ---- Archer: bow in the left hand, quiver on the back ---------------------------------------------------------------------
+    const string BowPrefab = "Assets/Polytope Studio/Lowpoly_Weapons/Prefabs/PT_Bow_01_a.prefab";
+
+    public static string BakeArcher()
+    {
+        clips = UnitAnimatorBuilder.LoadClips();
+        Hand L() => Held(Bow);
+        Hand R() => new Hand { curl = new[] { -0.5f, -0.55f, -0.62f, -0.7f, -0.3f } };   // string hand: hooked fingers
+        BowString S(Func<float, float> pull) => new BowString { prefab = BowPrefab, grip = Bow, pull = pull };
+        float release = StrikeImpact("Ranged_Bow_Release")[0];
+        string u = "Archer";
+        BakeAll(new[]
+        {
+            One("ST_Archer_Idle", KK("Ranged_Bow_Idle"), true, R(), L()),
+            March(u, R(), L(), Mx("MX_Shield_Walk")),
+            Run_(u, R(), L(), Mx("MX_Shield_Run")),
+            new Take { name = "ST_Archer_AttackIdle", source = KK("Ranged_Bow_Aiming_Idle"), loop = true, right = R(), left = L(), bow = S(x => 1f) },
+            new Take { name = "ST_Archer_Strike", source = KK("Ranged_Bow_Release"), right = R(), left = L(), impacts = new[] { release },
+                bow = S(x => x < release ? 1f : 1f - Mathf.InverseLerp(release, release + 0.04f, x)) },
+            new Take { name = "ST_Archer_Reload", source = KK("Ranged_Bow_Draw"), right = R(), left = L(), bow = S(x => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 0.8f, x))) },
+            One("ST_Archer_Hit", KK("Hit_A"), false, R(), L()),
+            One("ST_Archer_Die", KK("Death_B"), false, R(), L()),
+        });
+        return "archer baked";
+    }
+
+    // ---- Numeric Adept: staff in the right hand ---------------------------------------------------------------------------------
+    // Planted like a walking stick beside the right foot, crystal up.
+    static readonly Spec StaffUp = K(0.28f, -0.34f, 0.2f, 0.04f, 1f, 0.12f, 1f, 0f, 0.15f);
+
+    public static string BakeAdept()
+    {
+        clips = UnitAnimatorBuilder.LoadClips();
+        Hand R(Func<float, Spec> s = null) => Held(Staff, s);
+        string u = "NumericAdept";
+        BakeAll(new[]
+        {
+            One("ST_NumericAdept_Idle", KK("Idle_A"), true, R(Hold(StaffUp)), null),
+            March(u, R(Step(StaffUp, 0.015f, 0.12f)), null, KK("Walking_A"), true),
+            Run_(u, R(Step(K(0.27f, -0.3f, 0.22f, 0.1f, 0.9f, 0.45f, 1f, 0f, 0.15f), 0.02f, 0.1f)), null, KK("Running_A"), true),
+            One("ST_NumericAdept_AttackIdle", KK("Idle_B"), true, R(Hold(StaffUp)), null),
+            One("ST_NumericAdept_Strike", KK("Ranged_Magic_Shoot"), false, R(), null, StrikeImpact("Ranged_Magic_Shoot")),
+            One("ST_NumericAdept_Channel", KK("Ranged_Magic_Raise"), false, R(), null),
+            One("ST_NumericAdept_Hit", KK("Hit_A"), false, R(), null),
+            One("ST_NumericAdept_Die", KK("Death_A"), false, R(), null),
+        });
+        return "adept baked";
+    }
+
+    // ---- Cavalry rider: sword right, shield left, legs around the horse (CavalryFit) ---------------------------------------------
+    public static string BakeCavalry()
+    {
+        clips = UnitAnimatorBuilder.LoadClips();
+        Hand R() => Held(Sword);
+        Hand L() => Held(Shield06);
+        var prefab = Resources.Load<GameObject>("Units/PF_UNIT_Cavalry");
+        float s = prefab.GetComponentsInChildren<Animator>(true).First(a => a.name == "Model").transform.lossyScale.x;
+        var horse = CavalryFit.MeasureTemp(UnitArtBuilder.HorseScale);
+        var seated = UnitAnimatorBuilder.RideClip(Mx("MX_Common_Idle"), UnitAnimatorBuilder.HipFlex, UnitAnimatorBuilder.ThighSpread, UnitAnimatorBuilder.KneeBend);
+        seated.name = "Ride";
+        // Legs are solved once on the seated pose; every rider clip keeps them, so the seat never shifts under a swing.
+        string[] names = HumanTrait.MuscleName;
+        int[] legIdx = Enumerable.Range(0, names.Length).Where(i => names[i].Contains(" Leg ") || names[i].Contains(" Foot ") || names[i].Contains(" Toes ")).ToArray();
+        float[] legVal; float worst;
+        using (var rig = new Rig())
+        {
+            seated.SampleAnimation(rig.go, 0f);
+            var pose = new HumanPose();
+            rig.handler.GetHumanPose(ref pose);
+            float drop = CavalryFit.PelvisDrop(rig, "PT_Male_Armor_01_A_legs");
+            worst = CavalryFit.SolveLegs(rig, ref pose, horse, s, drop);
+            drop = CavalryFit.PelvisDrop(rig, "PT_Male_Armor_01_A_legs");
+            worst = CavalryFit.SolveLegs(rig, ref pose, horse, s, drop);
+            legVal = legIdx.Select(i => pose.muscles[i]).ToArray();
+        }
+        Debug.Log($"[UnitMotion] rider legs solved, worst penetration {worst * 100f:F1} cm");
+        void Seat(float[] m) { for (int i = 0; i < legIdx.Length; i++) m[legIdx[i]] = legVal[i]; }
+        Take Seated(string name, AnimationClip upper, bool loop, float[] impacts = null) => new Take
+        {
+            name = name, source = seated, arms = upper, spine = true, loop = loop, length = upper.length, muscles = Seat,
+            right = R(), left = L(), impacts = impacts,
+        };
+        // At rest the blade lies back against the right shoulder: compact, readable, never across a neighbour's.
+        var shoulder = K(0.2f, -0.24f, 0.22f, 0.12f, 0.8f, -0.58f, 0.85f, 0.25f, 0.45f);
+        var ride = Seated("ST_Cavalry_Ride", KK("Idle_B"), true);
+        ride.right = Held(Sword, Step(shoulder, 0.008f, 0f));
+        BakeAll(new[]
+        {
+            ride,
+            Seated("ST_Cavalry_Strike", KK("Melee_1H_Attack_Slice_Diagonal"), false, StrikeImpact("Melee_1H_Attack_Slice_Diagonal")),
+            Seated("ST_Cavalry_Hit", KK("Hit_A"), false),
+            Seated("ST_Cavalry_Die", KK("Hit_B"), false),
+        });
+        return "cavalry baked";
+    }
+
+    /// <summary>Tool contacts of a work loop: the right hand's speed peaks (each a swing meeting its target), at least 0.3 s
+    /// apart and above half the fastest one.</summary>
+    public static float[] Contacts(string kayKitClip)
+    {
+        var clip = KK(kayKitClip);
+        KayKit kay = null;
+        using var rig = new Rig();
+        const int n = 120;
+        var v = new float[n + 1];
+        Vector3 prev = default;
+        for (int i = 0; i <= n; i++)
+        {
+            SamplePose(rig, clip, clip.length * i / n, ref kay);
+            Vector3 r = rig.Bone(HumanBodyBones.RightHand).position;
+            v[i] = i == 0 ? 0f : (r - prev).magnitude;
+            prev = r;
+        }
+        kay?.Dispose();
+        v[0] = v[n];   // the loop wraps
+        float max = v.Max(), gap = 0.3f / clip.length;
+        var peaks = new List<float>();
+        for (int i = 1; i < n; i++)
+            if (v[i] >= max * 0.5f && v[i] >= v[i - 1] && v[i] >= v[i + 1])
+            {
+                float u = i / (float)n;
+                if (peaks.Count > 0 && u - peaks[peaks.Count - 1] < gap) { if (v[i] > v[Mathf.RoundToInt(peaks[peaks.Count - 1] * n)]) peaks[peaks.Count - 1] = u; }
+                else peaks.Add(u);
+            }
+        return peaks.ToArray();
+    }
+
+    /// <summary>Impact = the frame the faster hand moves fastest (10–90% of the clip): the blow lands, the string is loosed.</summary>
+    public static float[] StrikeImpact(string kayKitClip)
+    {
+        var clip = KK(kayKitClip);
+        KayKit kay = null;
+        using var rig = new Rig();
+        float best = 0f, bestU = 0.5f;
+        Vector3 pr = default, pl = default;
+        const int n = 90;
+        for (int i = 0; i <= n; i++)
+        {
+            float u = i / (float)n;
+            SamplePose(rig, clip, u * clip.length, ref kay);
+            Vector3 r = rig.Bone(HumanBodyBones.RightHand).position, l = rig.Bone(HumanBodyBones.LeftHand).position;
+            if (i > 0 && u > 0.1f && u < 0.9f)
+            {
+                float v = Mathf.Max((r - pr).sqrMagnitude, (l - pl).sqrMagnitude);
+                if (v > best) { best = v; bestU = u; }
+            }
+            pr = r; pl = l;
+        }
+        kay?.Dispose();
+        return new[] { bestU };
     }
 }

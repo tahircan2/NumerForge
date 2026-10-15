@@ -157,8 +157,16 @@ public class Unit : MonoBehaviour
         foreach (var a in GetComponentsInChildren<Animator>())
             if (a.name == "Mount") mountAnimator = a;
             else if (unitAnimator == null || a.name == "Model") unitAnimator = a; // props (the bow) carry their own Animator; the rig holder is "Model"
-        if (unitAnimator != null) unitAnimator.fireEvents = false; // Impact is a timing marker, not a callback
+        if (unitAnimator == null) return;
+        unitAnimator.fireEvents = false; // Impact is a timing marker, not a callback
+        // A crowd that starts every cycle on the same frame moves like one machine: each unit starts somewhere in its loop.
+        float phase = UnityEngine.Random.Range(0f, 4f);
+        unitAnimator.Update(phase);
+        if (mountAnimator != null) mountAnimator.Update(phase);
     }
+
+    public Animator RigAnimator => unitAnimator;
+    public Animator MountAnimator => mountAnimator;
 
     // M5: minimum time between attack-chase repaths, so a fast-moving target can't trigger a new
     // A* search every single frame.
@@ -385,17 +393,47 @@ public class Unit : MonoBehaviour
     private float walkingFor;
     protected bool animWalking;
 
+    // Feet must not slide: locomotion is driven by the ground the unit really covers. Speed is the measured planar speed in
+    // the animated model's own units (world speed / its scale); the blend tree thresholds are the clips' no-slide speeds
+    // (UnitAnimatorBuilder), so stride and cadence follow speed, slope slow-downs and tech bonuses alike.
+    private Vector3 lastAnimPos;
+    private float groundSpeed;
+    private const float SpeedSmoothing = 0.12f; // seconds: one corrective nudge never reads as a stride
+
+    private static void DriveLocomotion(Animator a, float worldSpeed)
+    {
+        float s = worldSpeed / Mathf.Max(0.01f, a.transform.lossyScale.x);
+        float walk = a.GetFloat(WalkNaturalId), run = a.GetFloat(RunNaturalId);
+        a.SetFloat(SpeedId, s);
+        a.SetFloat(LocoRateId, run > 0.01f && s > run ? s / run : 1f); // past the run clip, play it faster
+        a.SetFloat(CarryRateId, walk > 0.01f ? Mathf.Clamp(s / walk, 0.6f, 1.8f) : 1f);
+    }
+
+    private static readonly int SpeedId = Animator.StringToHash("Speed"), LocoRateId = Animator.StringToHash("LocoRate"),
+        CarryRateId = Animator.StringToHash("CarryRate"), WalkNaturalId = Animator.StringToHash("WalkNatural"),
+        RunNaturalId = Animator.StringToHash("RunNatural");
+
     protected virtual void UpdateAnimationState()
     {
         if (unitAnimator == null) FindAnimators();
         walkingFor = IsWalking ? walkingFor + Time.deltaTime : 0f;
         animWalking = walkingFor > 0f && (animWalking || walkingFor >= WalkDebounce);
+        Vector3 pos = transform.position, step = pos - lastAnimPos;
+        step.y = 0f;
+        lastAnimPos = pos;
+        float dt = Time.deltaTime;
+        if (dt > 0f)
+        {
+            float measured = step.magnitude / dt;
+            if (measured > moveSpeed * 3f + 1f) measured = 0f; // a snap (spawn, teleport, resync) is not a stride
+            groundSpeed = Mathf.Lerp(groundSpeed, animWalking ? measured : 0f, 1f - Mathf.Exp(-dt / SpeedSmoothing));
+        }
         if (unitAnimator != null)
         {
             bool isMoving = animWalking;
-            if (mountAnimator != null) mountAnimator.SetFloat("Speed", isMoving ? moveSpeed : 0f);
+            if (mountAnimator != null) DriveLocomotion(mountAnimator, groundSpeed);
             bool attacking = state == UnitState.Attacking && !isMoving;
-            unitAnimator.SetFloat("Speed", isMoving ? moveSpeed : 0f);
+            DriveLocomotion(unitAnimator, groundSpeed);
             unitAnimator.SetBool("IsAttacking", attacking);
             unitAnimator.SetFloat("StrikeSpeed", StrikeSpeed);
             // Raised shield; while attacking the Spearman's AttackIdle is already the block pose.
@@ -405,15 +443,21 @@ public class Unit : MonoBehaviour
             {
                 nextAttackTime = Time.time + attackCooldown;
                 unitAnimator.SetTrigger("Strike");
-                // A client does not know the target; the nearest visible enemy is close enough for a visual.
-                if (IsRanged)
-                {
-                    Unit near = FindNearestEnemy(WeatherAttackRange + 1f);
-                    if (near != null) FireProjectile(near.transform.position);
-                }
+                float untilImpact = StrikeTiming.y / StrikeSpeed;
+                if (IsRanged) clientShotAt = Time.time + untilImpact;   // loosed with the animation, not when the draw starts
+                else AudioService.PlaySwing(transform.position + Vector3.up, untilImpact);
+            }
+            // A client does not know the target; the nearest visible enemy is close enough for a visual.
+            if (clientShotAt > 0f && Time.time >= clientShotAt)
+            {
+                clientShotAt = -1f;
+                Unit near = FindNearestEnemy(WeatherAttackRange + 1f);
+                if (near != null) FireProjectile(near.transform.position);
             }
         }
     }
+
+    private float clientShotAt = -1f;
 
     /// <summary>rules.md "Formation Combat": standing Spearman with enough standing Spearmen of its team beside it.</summary>
     // ponytail: GatherNearbyUnits reaches >= 2 m, enough for shieldWallRadius 2; a larger radius needs a wider query.
@@ -497,6 +541,7 @@ public class Unit : MonoBehaviour
             nextAttackTime = Time.time + attackCooldown;
             impactAt = Time.time + StrikeTiming.y / StrikeSpeed;
             if (unitAnimator != null) unitAnimator.SetTrigger("Strike");
+            if (!IsRanged) AudioService.PlaySwing(transform.position + Vector3.up, impactAt - Time.time);
         }
         if (impactAt < 0f || Time.time < impactAt) return false;
         impactAt = -1f;
@@ -1299,9 +1344,11 @@ public class Unit : MonoBehaviour
         if (!IsRanged) return;
         bool siege = unitType == UnitType.Siege;
         string fx = siege ? "Siege" : unitType == UnitType.Archer ? "Arrow" : "Bolt";
-        // The stone leaves the catapult's bucket, which is mid-swing at the Impact point.
-        var cup = siege && unitAnimator != null ? unitAnimator.transform.Find("Body/ArmPivot/Cup") : null;
-        VfxPool.Fly(fx, cup != null ? cup.position : transform.position + Vector3.up * 1.2f, targetPos + Vector3.up * 0.8f, siege ? 14f : 24f, siege ? 2.5f : 0.4f, fx + "_Impact");
+        // The stone leaves the catapult's bucket (mid-swing at the Impact point), the arrow the bow hand, the bolt the staff hand.
+        Transform from = unitAnimator == null ? null
+            : siege ? unitAnimator.transform.Find("Body/ArmPivot/Cup")
+            : unitAnimator.isHuman ? unitAnimator.GetBoneTransform(unitType == UnitType.Archer ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand) : null;
+        VfxPool.Fly(fx, from != null ? from.position : transform.position + Vector3.up * 1.2f, targetPos + Vector3.up * 0.8f, siege ? 14f : 24f, siege ? 2.5f : 0.4f, fx + "_Impact");
     }
 
     /// <summary>Team of the last hit (unit or Town Center arrow); decides who loots a killed worker's load.</summary>
@@ -1344,17 +1391,34 @@ public class Unit : MonoBehaviour
 
         foreach (var col in GetComponentsInChildren<Collider>()) col.enabled = false;
         AudioService.PlayDeath(unitType.ToString(), transform.position);
-        VfxPool.Play("Death_Dust", transform.position);
         if (unitAnimator == null) FindAnimators();
-        if (mountAnimator != null) mountAnimator.Play("Die");
+        if (mountAnimator != null) mountAnimator.CrossFadeInFixedTime("Die", 0.2f);
         if (unitAnimator != null)
         {
             // AnyState -> Attack on IsAttacking would otherwise override Die.
             unitAnimator.SetBool("IsAttacking", false);
-            unitAnimator.Play("Die");
-            Destroy(gameObject, 1.5f);
+            unitAnimator.CrossFadeInFixedTime("Die", 0.12f);
+            StartCoroutine(Corpse());
         }
-        else Destroy(gameObject, 0.2f);
+        else { VfxPool.Play("Death_Dust", transform.position); Destroy(gameObject, 0.2f); }
+    }
+
+    // The body falls (dust and thud when it reaches the ground: Death_A ~0.5 s, the archer's forward dive ~1.5 s, a horse
+    // ~0.9 s) and lies still for a moment, then sinks out of sight; it never blinks out mid-fall.
+    private System.Collections.IEnumerator Corpse()
+    {
+        float landed = unitType == UnitType.Archer ? 1.5f : unitType == UnitType.Cavalry ? 0.9f : unitType == UnitType.Siege ? 0.6f : 0.5f;
+        yield return new WaitForSeconds(landed);
+        VfxPool.Play("Death_Dust", transform.position);
+        yield return new WaitForSeconds(2.6f - landed);
+        Transform visual = transform.Find("VisualRoot");
+        float sink = unitType == UnitType.Cavalry || unitType == UnitType.Siege ? 1.4f : 0.9f;
+        for (float t = 0f; t < 1f && visual != null; t += Time.deltaTime / 1.2f)
+        {
+            visual.localPosition = Vector3.down * (sink * t * t);
+            yield return null;
+        }
+        Destroy(gameObject);
     }
 
     /// <summary>

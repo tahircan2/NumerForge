@@ -1,12 +1,12 @@
 # OV-02: original low-poly wheeled catapult and the Numeric Adept staff (own work, no third-party asset). Run:
-#   blender -b --factory-startup -P tools/blender/ov02_siege_staff.py -- <siege.fbx> <staff.fbx> <pack.fbx> <tack.fbx>
+#   blender -b --factory-startup -P tools/blender/ov02_siege_staff.py -- <siege.fbx> <staff.fbx> <pack.fbx>
 # Worker backpack (Pack): back of the wearer = Blender +Y; slots 0 leather, 1 rope (bedroll cloth), 2 dark wood, 3 iron.
 # Siege: +Y is forward, Z up, metres. Separate objects so Unity can animate them: Body, Arm (origin = pivot),
 # four Wheel_* (origin = hub), Panels_Team (the only team-coloured part). Material slots: 0 wood, 1 dark wood, 2 iron, 3 rope.
 import bpy, bmesh, math, sys
 from mathutils import Vector, Matrix, Euler
 
-siege_out, staff_out, pack_out, tack_out = sys.argv[sys.argv.index("--") + 1:]
+siege_out, staff_out, pack_out = sys.argv[sys.argv.index("--") + 1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 COLORS = {"wood": (0.55, 0.38, 0.21), "wood_dark": (0.34, 0.22, 0.13), "iron": (0.28, 0.29, 0.32), "rope": (0.64, 0.54, 0.36),
@@ -171,30 +171,5 @@ bpy.ops.export_scene.fbx(filepath=pack_out, use_selection=True, apply_unit_scale
                          bake_space_transform=True, axis_forward='-Z', axis_up='Y', object_types={'MESH'},
                          mesh_smooth_type='FACE', add_leaf_bones=False)
 
-# ---------------------------------------------------------------- Horse tack: saddle, stirrups, girth + team-coloured blanket
-# Origin = top of the horse's back at the saddle; horse forward = +Y (turned to Unity +Z on export). Metres at final size.
-for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-obj, bm = new_object("Tack", ["leather", "iron", "wood_dark"])
-box(bm, 0, (0, 0.0, 0.05), (0.30, 0.46, 0.07))                                 # seat
-box(bm, 0, (0, 0.25, 0.12), (0.2, 0.06, 0.15))                                 # pommel
-box(bm, 0, (0, -0.25, 0.11), (0.3, 0.07, 0.13))                                # cantle
-for sx in (-1, 1):
-    box(bm, 0, (sx * 0.22, 0.0, -0.02), (0.07, 0.42, 0.04), (0, -sx * 0.5, 0))     # saddle skirts
-    beam(bm, 0, (sx * 0.24, 0.03, 0.0), (sx * 0.5, 0.03, -0.44), 0.03, 0.025)  # stirrup leathers
-    box(bm, 1, (sx * 0.51, 0.03, -0.48), (0.11, 0.13, 0.025))                  # stirrup
-    beam(bm, 0, (sx * 0.23, 0.14, -0.04), (sx * 0.46, 0.14, -0.5), 0.045, 0.02) # girth straps
-    box(bm, 1, (sx * 0.43, 0.14, -0.42), (0.05, 0.05, 0.03))                    # girth buckle
-box(bm, 0, (0, 0.14, -0.02), (0.18, 0.045, 0.02))
-finish(obj, bm)
-obj, bm = new_object("Blanket_Team", ["white"])
-box(bm, 0, (0, 0.0, -0.01), (0.34, 0.82, 0.02))                                # blanket under the saddle
-for sx in (-1, 1):
-    box(bm, 0, (sx * 0.34, 0.0, -0.22), (0.02, 0.82, 0.46), (0, -sx * math.radians(32), 0))   # flaps hanging down the ribs
-finish(obj, bm)
-half_turn = Matrix.Rotation(math.pi, 4, 'Z')
-for o in bpy.data.objects:
-    o.data.transform(half_turn); o.location = half_turn @ o.location
-bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.fbx(filepath=tack_out, use_selection=True, apply_unit_scale=True, apply_scale_options='FBX_SCALE_ALL',
-                         bake_space_transform=True, axis_forward='-Z', axis_up='Y', object_types={'MESH'},
-                         mesh_smooth_type='FACE', add_leaf_bones=False)
+# Horse tack is generated in Unity on the horse's own skin (Assets/Scripts/Editor/CavalryFit.cs, OV-19).
+

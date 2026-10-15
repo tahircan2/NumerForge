@@ -14,14 +14,15 @@ public class AudioService : MonoBehaviour
 {
     private const int Voices = 20;
     private const float Crossfade = 2f;
-    private const int StepVoices = 8;
-    private const float StepStride = 1.4f, StepRadius = 45f;
-    private const int StepsPerTick = 3, GrassVariants = 6;
+    private const int StepVoices = 10;
+    private const float StepRadius = 45f;
+    private const int StepsPerFrame = 3, GrassVariants = 6;
 
     // vfx name -> (clips picked at random, volume, pitch spread). Pitch spread keeps repeats from sounding machine-gunned.
     private static readonly Dictionary<string, (string[] clips, float vol, float pitch)> Map = new Dictionary<string, (string[], float, float)>
     {
         ["Hit_Flash"] = (new[] { "sword_hit", "blunt_hit" }, 0.8f, 0f),
+        ["Swing"] = (new[] { "swing" }, 0.45f, 0.08f),
         ["Block_Spark"] = (new[] { "metal_hit" }, 0.7f, 0f),
         ["Arrow"] = (new[] { "arrow_shot" }, 0.5f, 0f),
         ["Arrow_Impact"] = (new[] { "arrow_hit" }, 0.7f, 0f),
@@ -85,13 +86,12 @@ public class AudioService : MonoBehaviour
     private readonly Dictionary<string, AudioSource> amb = new Dictionary<string, AudioSource>();
     private int bed, voice, deathFrame = -1;
     private readonly List<AudioSource> stepVoices = new List<AudioSource>();
-    private readonly Dictionary<Unit, (Vector3 pos, float dist)> strides = new Dictionary<Unit, (Vector3, float)>();
     private readonly List<Unit> staleUnits = new List<Unit>();
     private AudioSource river;
     private readonly AudioSource[] fires = new AudioSource[2];
     private AudioLowPassFilter pauseFilter;
     private float quiet = 1f;
-    private float nextStepTick, crowdVolume = 0.4f;
+    private float crowdVolume = 0.4f;
     private string bedState = "";
     private string bedClip = "";
     private float lastCombat = -100f, lastWork = -100f;
@@ -113,6 +113,17 @@ public class AudioService : MonoBehaviour
         if (vfxName == "Death_Dust" && instance.deathFrame == Time.frameCount) return;
         if (vfxName == "Age_Up") instance.PlayStinger("mus_ageup");
         if (Map.TryGetValue(vfxName, out var e)) instance.Play(vfxName, e.clips, pos, e.vol, e.pitch);
+    }
+
+    /// <summary>
+    /// Weapon whoosh, scheduled on the audio clock so its peak (~0.09 s into the clip) falls just before the blow lands
+    /// <paramref name="untilImpact"/> seconds from now. Same fog and view rules as the hit it precedes.
+    /// </summary>
+    public static void PlaySwing(Vector3 pos, float untilImpact)
+    {
+        if (instance == null || !VfxPool.Visible(pos)) return;
+        var e = Map["Swing"];
+        instance.Play("Swing", e.clips, pos, e.vol, e.pitch, Mathf.Max(0f, untilImpact - 0.12f));
     }
 
     public static void PlayUi(string clip, float vol, float pitch = 1f)
@@ -276,7 +287,7 @@ public class AudioService : MonoBehaviour
 
     private static float Flat(Vector3 a, Vector3 b) => Mathf.Sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
 
-    private void Play(string vfxName, string[] names, Vector3 pos, float vol, float pitchOffset)
+    private void Play(string vfxName, string[] names, Vector3 pos, float vol, float pitchOffset, float delay = 0f)
     {
         // World sounds only count when the local player can see the spot and it is near the view; an enemy building
         // site across the map must not be heard.
@@ -319,7 +330,8 @@ public class AudioService : MonoBehaviour
         s.pitch = 1f + pitchOffset + Random.Range(-0.08f, 0.08f);
         s.clip = clip;
         s.volume = vol;
-        s.Play(); // One playing clip per pooled source: PlayOneShot could accumulate unbounded overlapping voices.
+        // One playing clip per pooled source: PlayOneShot could accumulate unbounded overlapping voices.
+        if (delay > 0f) s.PlayScheduled(AudioSettings.dspTime + delay); else s.Play();
     }
 
     private void PlayStinger(string name)
@@ -492,58 +504,94 @@ public class AudioService : MonoBehaviour
         else if (river.volume == 0f && river.isPlaying) river.Stop();
     }
 
-    // Footstep per StepStride metres walked, only for units near the view that the local player can see.
-    // Voices are a fixed pool of StepVoices; when all are busy the step is dropped rather than queued.
+    // A footstep sounds the frame a foot comes down: each foot (hoof) of a walking unit near the view is tracked against
+    // the unit's ground; it "lands" when it drops back into the lowest fifth of its own swing. Animation, not distance,
+    // decides when, so steps stay on the feet at any speed. Voices are a fixed pool; when all are busy a step is dropped.
+    private sealed class Gait
+    {
+        public Transform[] feet; public float[] low, high; public bool[] lifted; public bool hoof;
+    }
+    private readonly Dictionary<Unit, Gait> gaits = new Dictionary<Unit, Gait>();
+    private static readonly int SpeedParam = Animator.StringToHash("Speed");
+
+    private static Gait GaitOf(Unit u)
+    {
+        Animator mount = u.MountAnimator, rig = u.RigAnimator;
+        Transform[] feet;
+        if (mount != null)
+        {
+            var list = new List<Transform>();
+            foreach (var t in mount.GetComponentsInChildren<Transform>())
+                if (t.name == "FrontFoot.L" || t.name == "FrontFoot.R" || t.name == "BackFoot.L" || t.name == "BackFoot.R") list.Add(t);
+            feet = list.ToArray();
+        }
+        else if (rig != null && rig.isHuman) feet = new[] { rig.GetBoneTransform(HumanBodyBones.LeftFoot), rig.GetBoneTransform(HumanBodyBones.RightFoot) };
+        else return null;   // the siege rolls
+        if (feet.Length == 0 || System.Array.IndexOf(feet, null) >= 0) return null;
+        return new Gait { feet = feet, low = new float[feet.Length], high = new float[feet.Length], lifted = new bool[feet.Length], hoof = mount != null };
+    }
+
     private void UpdateSteps()
     {
-        if (Time.time < nextStepTick) return;
-        nextStepTick = Time.time + 0.1f;
         var sel = SelectionManager.Instance;
         if (sel == null || !LookPoint(out var look)) return;
         var w = WeatherManager.Instance;
         bool wet = w != null && !w.IsTransitioning && (w.currentWeather == WeatherType.Rain || w.currentWeather == WeatherType.Storm);
-
-        // A marching group would otherwise fire in unison and clip: stagger each unit's stride, cap the steps per tick,
-        // and lower the volume as more units walk near the view.
         int walkers = 0, played = 0;
         float stepRadius = Mathf.Lerp(StepRadius * 0.45f, StepRadius, ZoomIn()); // zoomed out, only the middle of the view is heard
+        float relax = Time.deltaTime * 0.5f;
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
             if (u == null) continue;
-            if (u.IsDead || u.IsGarrisoned || (u.teamId != sel.playerTeam && !VisibilityService.IsEnemyVisible(sel.playerTeam, u.transform.position)))
+            Vector3 pos = u.transform.position;
+            if (u.IsDead || u.IsGarrisoned || (pos - look).sqrMagnitude > stepRadius * stepRadius
+                || (u.teamId != sel.playerTeam && !VisibilityService.IsEnemyVisible(sel.playerTeam, pos)))
             {
-                strides.Remove(u);
+                gaits.Remove(u);
                 continue;
             }
-            Vector3 pos = u.transform.position;
-            strides.TryGetValue(u, out var st);
-            float moved = st.pos == default ? 0f : Vector3.Distance(new Vector3(pos.x, 0f, pos.z), new Vector3(st.pos.x, 0f, st.pos.z));
-            float d = st.pos == default ? Random.Range(0f, StepStride) : st.dist + moved;
-            bool near = (pos - look).sqrMagnitude < stepRadius * stepRadius;
-            if (near && moved > 0.001f) walkers++;
-            if (near && d >= StepStride && played < StepsPerTick)
+            Animator drive = u.MountAnimator != null ? u.MountAnimator : u.RigAnimator;
+            if (drive == null || drive.GetFloat(SpeedParam) < 0.2f) { gaits.Remove(u); continue; }
+            if (!gaits.TryGetValue(u, out var g))
             {
-                played++;
-                d = -Random.Range(0f, 0.4f);
-                string surface = BridgeCrossing.TryGetBridgeSurfaceY(pos, out _) ? "wood"
-                    : w != null && w.IsInWeatherZone(pos) ? (wet ? "mud" : "dirt") : "grass";
-                bool hoof = u.unitType == UnitType.Cavalry;
-                PlayStep($"SFX/step_{(hoof ? "hoof" : surface)}{Random.Range(1, !hoof && surface == "grass" ? GrassVariants + 1 : 4)}", pos);
+                g = GaitOf(u);
+                if (g == null) continue;
+                gaits[u] = g;
+                for (int i = 0; i < g.feet.Length; i++) g.low[i] = g.high[i] = g.feet[i].position.y - pos.y;
+                continue;
             }
-            strides[u] = (pos, near ? d : 0f);
+            walkers++;
+            for (int i = 0; i < g.feet.Length; i++)
+            {
+                float h = g.feet[i].position.y - pos.y;
+                // the swing range adapts to the clip and the ground; it relaxes slowly so a slope does not freeze it
+                g.low[i] = Mathf.Min(g.low[i] + relax * (g.high[i] - g.low[i]), h);
+                g.high[i] = Mathf.Max(g.high[i] - relax * (g.high[i] - g.low[i]), h);
+                float range = g.high[i] - g.low[i];
+                if (range < 0.04f) continue;
+                if (g.lifted[i] && h < g.low[i] + range * 0.1f)
+                {
+                    g.lifted[i] = false;
+                    if (played >= StepsPerFrame) continue;
+                    played++;
+                    Vector3 at = g.feet[i].position;
+                    string surface = BridgeCrossing.TryGetBridgeSurfaceY(at, out _) ? "wood"
+                        : w != null && w.IsInWeatherZone(at) ? (wet ? "mud" : "dirt") : "grass";
+                    PlayStep($"SFX/step_{(g.hoof ? "hoof" : surface)}{Random.Range(1, !g.hoof && surface == "grass" ? GrassVariants + 1 : 4)}", at, g.hoof ? 0.55f : 1f);
+                }
+                else if (!g.lifted[i] && h > g.low[i] + range * 0.5f) g.lifted[i] = true;
+            }
         }
-
         crowdVolume = 0.4f / Mathf.Sqrt(Mathf.Max(1f, walkers / 3f)) * Mathf.Lerp(0.3f, 1f, ZoomIn());
-
-        if (strides.Count > FogOfWarManager.RegisteredUnits.Count + 16)
+        if (gaits.Count > FogOfWarManager.RegisteredUnits.Count + 16)
         {
             staleUnits.Clear();
-            foreach (var k in strides.Keys) if (k == null || k.IsDead) staleUnits.Add(k);
-            foreach (var k in staleUnits) strides.Remove(k);
+            foreach (var k in gaits.Keys) if (k == null || k.IsDead) staleUnits.Add(k);
+            foreach (var k in staleUnits) gaits.Remove(k);
         }
     }
 
-    private void PlayStep(string path, Vector3 pos)
+    private void PlayStep(string path, Vector3 pos, float gain)
     {
         var clip = Clip(path);
         if (clip == null) return;
@@ -553,7 +601,7 @@ public class AudioService : MonoBehaviour
             s.transform.position = pos;
             s.pitch = Random.Range(0.9f, 1.1f);
             s.clip = clip;
-            s.volume = crowdVolume * GameSettings.StepVolume;
+            s.volume = crowdVolume * gain * GameSettings.StepVolume;
             s.Play();
             return;
         }

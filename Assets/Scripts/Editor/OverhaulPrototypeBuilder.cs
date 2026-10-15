@@ -320,8 +320,8 @@ public static class OverhaulPrototypeBuilder
         if (previous == null) return "active scene has unsaved changes; not replacing it";
         var poses = new (string unit, string rest, string strike)[]
         {
-            ("Worker", "ST_Worker_MX_Common_Idle", "ST_Worker_MX_Worker_StrikeDown"), ("Spearman", "ST_Spearman_Idle", "ST_Spearman_Strike"),
-            ("Archer", "ST_Archer_MX_Bow_Idle", "ST_Archer_MX_Bow_Aim"), ("NumericAdept", "ST_NumericAdept_Idle", "ST_NumericAdept_Strike"),
+            ("Worker", "ST_Worker_Idle", "ST_Worker_Strike"), ("Spearman", "ST_Spearman_Idle", "ST_Spearman_Strike"),
+            ("Archer", "ST_Archer_Idle", "ST_Archer_AttackIdle"), ("NumericAdept", "ST_NumericAdept_Idle", "ST_NumericAdept_Strike"),
             ("Cavalry", "ST_Cavalry_Ride", "ST_Cavalry_Ride"), ("Siege", "Siege_Move", "Siege_Fire"),
         };
         var placed = new List<(GameObject go, AnimationClip clip, float t)>();

@@ -125,14 +125,22 @@ public class ArtImportRules : AssetPostprocessor
     {
         if (!assetPath.StartsWith("Assets/Art/Resources/Audio/") || !assetImporter.importSettingsMissing) return;
         var a = (AudioImporter)assetImporter;
-        bool longClip = assetPath.Contains("/Music/") || assetPath.Contains("/Ambience/");
         a.forceToMono = true;
-        a.defaultSampleSettings = new AudioImporterSampleSettings
+        a.defaultSampleSettings = AudioSettingsFor(assetPath);
+    }
+
+    // A one-shot must be decoded before the frame that plays it: without preload, the first Play() of every clip
+    // waits for its data to load and the sound lands after the hit it belongs to.
+    public static AudioImporterSampleSettings AudioSettingsFor(string path)
+    {
+        bool longClip = path.Contains("/Music/") || path.Contains("/Ambience/");
+        return new AudioImporterSampleSettings
         {
             loadType = longClip ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad,
-            compressionFormat = AudioCompressionFormat.Vorbis,
+            compressionFormat = longClip ? AudioCompressionFormat.Vorbis : AudioCompressionFormat.ADPCM,
             quality = 0.5f,
             sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate,
+            preloadAudioData = !longClip,
         };
     }
 }

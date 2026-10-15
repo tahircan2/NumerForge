@@ -6,10 +6,12 @@ using UnityEditor.Animations;
 using UnityEngine;
 
 /// <summary>
-/// Unit animation (docs/assets/ART_PIPELINE.md §6; OV-02): one Humanoid template controller from Mixamo clips and one
-/// override controller per foot unit, assigned on each PF_UNIT_ Model Animator (Polytope avatar).
-/// Strike clips get an "Impact" marker at peak hand speed; Unit reads it to time host damage (events never fire).
-/// V4: Cavalry = AC_UNIT_Rider (seated pose) on AC_UNIT_Horse ("Mount"); Siege = AC_UNIT_Siege with built clips.
+/// Unit animation (docs/assets/ART_PIPELINE.md §6; OV-02, OV-19): one Humanoid template controller and one override
+/// controller per foot unit, all slots filled with the baked ST_&lt;Unit&gt;_&lt;Slot&gt; clips (UnitMotion).
+/// Locomotion blends Idle → March → Run by "Speed" in rig metres/s; thresholds are the clips' no-slide speeds, which every
+/// controller also carries as the WalkNatural/RunNatural parameter defaults for the runtime rate (Unit.UpdateAnimationState).
+/// Strike clips carry an "Impact" marker; Unit reads it to time host damage (events never fire).
+/// Cavalry = AC_UNIT_Rider on AC_UNIT_Horse ("Mount"); Siege = AC_UNIT_Siege with built clips.
 /// </summary>
 public static class UnitAnimatorBuilder
 {
@@ -19,40 +21,27 @@ public static class UnitAnimatorBuilder
     private const string UnitDir = "Assets/Art/Resources/Units/";
     private const string HorseFile = "Assets/Art/Source/Quaternius_FarmAnimals/Characters/Horse.fbx";
     public const string ImpactEvent = "Impact";
-    private const string RiderStrike = "MX_Shield_Attack1";
+    public const string ContactEvent = "Contact";
+    private const float RunNatural = 3.77f;   // UnitMotion bakes the Run clips to this no-slide speed
 
-    // Template slot → Worker clip; the template plays these, overrides swap them per unit.
+    // Template slot → placeholder clip. Each slot has its own clip: an override controller swaps clips, not states.
     private static readonly (string slot, string clip)[] Template =
     {
         ("Idle", "MX_Common_Idle"), ("Walk", "MX_Common_Walk"), ("Run", "MX_Common_Run"), ("Carry", "MX_Worker_WalkTool"),
-        ("Chop", "MX_Worker_StrikeSide"), ("Mine", "MX_Worker_StrikeDown"), ("Gather", "MX_Worker_Gather"), ("Build", "MX_Worker_StrikeDown"),
-        ("AttackIdle", "MX_Shield_Idle"), ("Strike", "MX_Worker_StrikeDown"), // distinct from Idle: overrides are keyed by clip
+        ("Chop", "MX_Worker_StrikeSide"), ("Mine", "MX_Worker_StrikeDown"), ("Gather", "MX_Worker_Gather"), ("Build", "MX_Worker_PickUp"),
+        ("AttackIdle", "MX_Shield_Idle"), ("Strike", "MX_Shield_Attack1"), ("Reload", "MX_Bow_Draw"),
         ("Hit", "MX_Common_Hit"), ("Die", "MX_Common_Death1"), ("Channel", "MX_Adept_Cast2"), ("Brace", "MX_Shield_Block"),
-        ("Reload", "MX_Bow_Draw"), // after each strike; units without a reload override play their AttackIdle here
     };
+    private static readonly string[] Units = { "Worker", "Spearman", "Archer", "NumericAdept" };
 
-    private static readonly Dictionary<string, Dictionary<string, string>> Overrides = new()
+    // A slot a unit does not bake falls back along this chain (a Spearman never chops; Reload is the held aim for melee).
+    private static readonly Dictionary<string, string[]> Fallback = new()
     {
-        // The empty-handed Mixamo walk leaves the axe arm raised and the other arm stiff on this rig; the tool walk reads correctly.
-        ["Worker"] = new() { ["AttackIdle"] = "MX_Common_Idle", ["Walk"] = "MX_Worker_WalkTool", ["Run"] = "MX_Worker_WalkTool" },
-        ["Spearman"] = new()
-        {
-            ["Idle"] = "ST_Spearman_Idle", ["Walk"] = "ST_Spearman_Walk", ["Run"] = "ST_Spearman_Run", ["AttackIdle"] = "ST_Spearman_AttackIdle",
-            ["Strike"] = "ST_Spearman_Strike", ["Hit"] = "ST_Spearman_Hit", ["Die"] = "ST_Spearman_Die", ["Brace"] = "ST_Spearman_Brace",
-        },
-        ["Archer"] = new()
-        {
-            ["Idle"] = "MX_Bow_Idle", ["Walk"] = "MX_Bow_Walk", ["Run"] = "MX_Bow_Run", ["AttackIdle"] = "MX_Bow_Aim",
-            ["Strike"] = "MX_Bow_Fire", ["Reload"] = "MX_Bow_Draw", ["Die"] = "MX_Bow_Death",
-        },
-                ["NumericAdept"] = new()
-        {
-            ["Idle"] = "ST_NumericAdept_Idle", ["Walk"] = "ST_NumericAdept_Walk", ["Run"] = "ST_NumericAdept_Run", ["AttackIdle"] = "ST_NumericAdept_AttackIdle",
-            ["Strike"] = "ST_NumericAdept_Strike", ["Hit"] = "ST_NumericAdept_Hit", ["Die"] = "ST_NumericAdept_Die", ["Channel"] = "ST_NumericAdept_Channel",
-        },
+        ["Walk"] = new[] { "March" }, ["Carry"] = new[] { "March" }, ["Reload"] = new[] { "AttackIdle" }, ["Brace"] = new[] { "AttackIdle" },
+        ["Channel"] = new[] { "AttackIdle" }, ["Chop"] = new[] { "AttackIdle" }, ["Mine"] = new[] { "AttackIdle" },
+        ["Gather"] = new[] { "AttackIdle" }, ["Build"] = new[] { "AttackIdle" }, ["Hit"] = new[] { "Idle" }, ["Run"] = new[] { "March" },
     };
 
-    // Loops: everything that holds a state (locomotion, idles, work); strikes loop too so a work state can reuse them.
     internal static bool LoopsClip(string clip) => Loops(clip);
 
     private static bool Loops(string clip) =>
@@ -63,26 +52,20 @@ public static class UnitAnimatorBuilder
     public static void Build()
     {
         Directory.CreateDirectory(OutDir);
-        var strikes = new HashSet<string>(Overrides.Values.Select(o => o.TryGetValue("Strike", out var s) ? s : Template.First(x => x.slot == "Strike").clip)) { RiderStrike };
-        ConfigureImports(strikes);
-
+        ConfigureImports();
+        UnitMotion.BakeAll();
         var clips = LoadClips();
         var controller = BuildTemplate(clips);
-        foreach (var unit in Overrides)
+        foreach (string unit in Units)
         {
-            var aoc = new AnimatorOverrideController(controller) { name = "AOC_UNIT_" + unit.Key };
+            var aoc = new AnimatorOverrideController(controller) { name = "AOC_UNIT_" + unit };
             var overrides = new List<KeyValuePair<AnimationClip, AnimationClip>>();
             aoc.GetOverrides(overrides);
-            // Two slots may share a template clip (Mine/Build/Strike); override by clip, so the unit's choice wins.
             var swap = new Dictionary<string, AnimationClip>();
             foreach (var (slot, clip) in Template)
             {
-                string mine = unit.Value.TryGetValue(slot, out var o) ? o
-                    : slot == "Reload" ? (unit.Value.TryGetValue("AttackIdle", out var ai) ? ai : Template.First(x => x.slot == "AttackIdle").clip)
-                    : clip;
-                // weapon-aware baked clip (UnitMotion) when one exists for this unit, else the Mixamo clip
-                if (clips.TryGetValue("ST_" + unit.Key + "_" + mine, out var baked)) swap[clip] = baked;
-                else if (clips.TryGetValue(mine, out var plain) && mine != clip) swap[clip] = plain;
+                var mine = Baked(clips, unit, slot) ?? throw new FileNotFoundException($"ST_{unit}_{slot}");
+                swap[clip] = mine;
             }
             for (int i = 0; i < overrides.Count; i++)
                 if (swap.TryGetValue(overrides[i].Key.name, out var c)) overrides[i] = new KeyValuePair<AnimationClip, AnimationClip>(overrides[i].Key, c);
@@ -96,13 +79,22 @@ public static class UnitAnimatorBuilder
         BuildSiege();
         AssetDatabase.SaveAssets();
         AssignToPrefabs();
-        Debug.Log("[UnitAnimatorBuilder] Mixamo animators built.");
+        Debug.Log("[UnitAnimatorBuilder] Unit animators built.");
+    }
+
+    private static AnimationClip Baked(Dictionary<string, AnimationClip> clips, string unit, string slot)
+    {
+        string s = slot == "Walk" ? "March" : slot;
+        if (clips.TryGetValue($"ST_{unit}_{s}", out var c)) return c;
+        if (Fallback.TryGetValue(slot, out var chain))
+            foreach (var f in chain) if (clips.TryGetValue($"ST_{unit}_{f}", out c)) return c;
+        return null;
     }
 
     /// <summary>Puts each unit's controller on its prefab's Model (parent of the rig) and Mount; root motion off.</summary>
     public static void AssignToPrefabs()
     {
-        var map = Overrides.Keys.Select(u => (u, "Model", "AOC_UNIT_" + u + ".overrideController")).Concat(new[]
+        var map = Units.Select(u => (u, "Model", "AOC_UNIT_" + u + ".overrideController")).Concat(new[]
         {
             ("Cavalry", "Model", "AC_UNIT_Rider.controller"), ("Cavalry", "Mount", "AC_UNIT_Horse.controller"),
             ("Siege", "Model", "AC_UNIT_Siege.controller"),
@@ -125,54 +117,28 @@ public static class UnitAnimatorBuilder
         }
     }
 
-    // Loop flags and Impact markers live on the importer so a reimport keeps them.
-    private static void ConfigureImports(HashSet<string> strikes)
+    // Mixamo placeholders only need a name and loop flag now; the shipped clips are baked.
+    private static void ConfigureImports()
     {
-        var impact = SampleImpacts(strikes);
         foreach (var file in Directory.GetFiles(Mx, "MX_*.fbx"))
         {
             var importer = (ModelImporter)AssetImporter.GetAtPath(file.Replace('\\', '/'));
             string name = Path.GetFileNameWithoutExtension(file);
             var clips = importer.clipAnimations.Length > 0 ? importer.clipAnimations : importer.defaultClipAnimations;
+            bool dirty = false;
             foreach (var c in clips)
             {
+                dirty |= c.name != name || c.loopTime != Loops(name);
                 c.name = name;
                 c.loopTime = Loops(name);
-                c.events = impact.TryGetValue(name, out float t)
-                    ? new[] { new AnimationEvent { functionName = ImpactEvent, time = t } }
-                    : new AnimationEvent[0];
             }
+            if (!dirty) continue;
             importer.clipAnimations = clips;
             importer.SaveAndReimport();
         }
     }
 
-    // Impact = the frame where the weapon hand moves fastest (ignoring the first/last 10% of the clip).
-    private static Dictionary<string, float> SampleImpacts(HashSet<string> strikes)
-    {
-        var result = new Dictionary<string, float>();
-        var rig = (GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(SampleRig));
-        var animator = rig.GetComponent<Animator>();
-        Transform hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
-        foreach (var clip in LoadClips().Values.Where(c => strikes.Contains(c.name)))
-        {
-            float best = 0f, bestT = clip.length * 0.5f, dt = 1f / 60f;
-            clip.SampleAnimation(rig, 0f);
-            Vector3 prev = hand.position;
-            for (float t = dt; t <= clip.length; t += dt)
-            {
-                clip.SampleAnimation(rig, t);
-                float v = (hand.position - prev).sqrMagnitude;
-                prev = hand.position;
-                if (t > clip.length * 0.1f && t < clip.length * 0.9f && v > best) { best = v; bestT = t; }
-            }
-            result[clip.name] = bestT / clip.length; // importer events take normalized time
-        }
-        Object.DestroyImmediate(rig);
-        return result;
-    }
-
-    internal static Dictionary<string, AnimationClip> LoadClips()
+    public static Dictionary<string, AnimationClip> LoadClips()
     {
         var clips = new Dictionary<string, AnimationClip>();
         foreach (var file in Directory.GetFiles(Mx, "MX_*.fbx"))
@@ -189,62 +155,69 @@ public static class UnitAnimatorBuilder
 
     private static AnimatorController BuildTemplate(Dictionary<string, AnimationClip> clips)
     {
-        var ac = NewUnitController("AC_UNIT_Humanoid");
+        var ac = NewUnitController("AC_UNIT_Humanoid", UnitMotion.MarchSpeed, RunNatural);
         AnimationClip C(string slot) => clips[Template.First(x => x.slot == slot).clip];
 
         var sm = ac.layers[0].stateMachine;
-        var loco = Locomotion(ac, (C("Idle"), 0f), (C("Walk"), 3f), (C("Run"), 5.5f)); // units.json: foot 3 m/s, cavalry 5.5
+        var loco = Locomotion(ac, (C("Idle"), 0f), (C("Walk"), UnitMotion.MarchSpeed), (C("Run"), RunNatural));
 
         var carry = sm.AddState("Carry"); carry.motion = C("Carry");
-        Link(loco, carry, false, ("IsCarrying", true), ("Speed>", 0.1f));
-        Link(carry, loco, false, ("IsCarrying", false));
-        Link(carry, loco, false, ("Speed<", 0.1f));
+        carry.speedParameter = "CarryRate"; carry.speedParameterActive = true;
+        Link(loco, carry, 0.15f, ("IsCarrying", true), ("Speed>", 0.3f));
+        Link(carry, loco, 0.15f, ("IsCarrying", false));
+        Link(carry, loco, 0.2f, ("Speed<", 0.3f));
 
         string[] work = { "Chop", "Mine", "Gather", "Build" }; // WorkerUnit WorkKind order
         for (int i = 0; i < work.Length; i++)
         {
             var s = sm.AddState(work[i]); s.motion = C(work[i]);
-            Link(loco, s, false, ("IsGathering", true), ("WorkKind=", i));
-            Link(s, loco, false, ("IsGathering", false));
+            Link(loco, s, 0.25f, ("IsGathering", true), ("WorkKind=", i));
+            Link(s, loco, 0.25f, ("IsGathering", false));
         }
 
         var attackIdle = sm.AddState("AttackIdle"); attackIdle.motion = C("AttackIdle");
         var strike = sm.AddState("Strike"); strike.motion = C("Strike");
         strike.speedParameter = "StrikeSpeed"; strike.speedParameterActive = true;
-        Link(loco, attackIdle, false, ("IsAttacking", true));
-        Link(attackIdle, loco, false, ("IsAttacking", false));
-        // Fire is only the release: the bow is drawn again (Reload) before the held aim, never snapped back to full draw.
+        Link(loco, attackIdle, 0.25f, ("IsAttacking", true));
+        Link(attackIdle, loco, 0.25f, ("IsAttacking", false));
+        // After each strike the unit recovers (Reload: the bow is drawn again, melee returns to guard), never snaps back.
         var reload = sm.AddState("Reload"); reload.motion = C("Reload");
-        reload.speed = 1.3f; // Fire 0.7 s + Draw 1.03 s/1.3 fits the Archer's 1.5 s cooldown (units.json), so no draw is cut short
         reload.speedParameter = "StrikeSpeed"; reload.speedParameterActive = true;
-        Link(attackIdle, strike, false, ("Strike", null));
-        Link(strike, reload, true);
-        Link(reload, attackIdle, true);
-        Link(reload, strike, false, ("Strike", null));
-        Link(reload, loco, false, ("IsAttacking", false));
+        Link(attackIdle, strike, 0.08f, ("Strike", null));
+        Exit(strike, reload, 0.15f);
+        Exit(reload, attackIdle, 0.2f);
+        Link(reload, strike, 0.1f, ("Strike", null));
+        Link(reload, loco, 0.25f, ("IsAttacking", false));
+        Link(strike, loco, 0.3f, ("Speed>", 0.6f)); // pushed or ordered away mid-swing: walk, don't finish the swing in place
 
-        var die = sm.AddState("Die"); die.motion = C("Die"); // Unit.Die plays it by name
+        var die = sm.AddState("Die"); die.motion = C("Die"); // Unit.Die cross-fades to it by name
 
         // Upper body over whatever the legs do: Hit and the Adept operation Channel.
         var upper = UpperLayer(ac, BuildUpperMask(), ("Hit", C("Hit"), "Hit"), ("Channel", C("Channel"), "Cast"));
         // Shield wall: the shield stays raised while IsBracing (only Spearman sets it); a hit still plays.
         var empty = ac.layers[1].stateMachine.defaultState;
         var brace = ac.layers[1].stateMachine.AddState("Brace"); brace.motion = C("Brace");
-        Link(empty, brace, false, ("IsBracing", true));
-        Link(brace, empty, false, ("IsBracing", false));
-        Link(brace, upper[0], false, ("Hit", null));
+        Link(empty, brace, 0.25f, ("IsBracing", true));
+        Link(brace, empty, 0.25f, ("IsBracing", false));
+        Link(brace, upper[0], 0.1f, ("Hit", null));
         EditorUtility.SetDirty(ac);
         return ac;
     }
+
     // Same parameter set on every unit controller, so Unit/WorkerUnit never set a missing parameter.
-    private static AnimatorController NewUnitController(string name)
+    private static AnimatorController NewUnitController(string name, float walkNatural, float runNatural)
     {
         string path = OutDir + name + ".controller";
         AssetDatabase.DeleteAsset(path);
         var ac = AnimatorController.CreateAnimatorControllerAtPath(path);
-        ac.AddParameter("Speed", AnimatorControllerParameterType.Float);
-        ac.AddParameter("StrikeSpeed", AnimatorControllerParameterType.Float);
-        ac.parameters = ac.parameters.Select(p => { if (p.name == "StrikeSpeed") p.defaultFloat = 1f; return p; }).ToArray();
+        foreach (var f in new[] { "Speed", "StrikeSpeed", "LocoRate", "CarryRate", "WalkNatural", "RunNatural" }) ac.AddParameter(f, AnimatorControllerParameterType.Float);
+        ac.parameters = ac.parameters.Select(p =>
+        {
+            if (p.name is "StrikeSpeed" or "LocoRate" or "CarryRate") p.defaultFloat = 1f;
+            if (p.name == "WalkNatural") p.defaultFloat = walkNatural;
+            if (p.name == "RunNatural") p.defaultFloat = runNatural;
+            return p;
+        }).ToArray();
         foreach (var b in new[] { "IsAttacking", "IsGathering", "IsCarrying", "IsBracing" }) ac.AddParameter(b, AnimatorControllerParameterType.Bool);
         ac.AddParameter("WorkKind", AnimatorControllerParameterType.Int);
         foreach (var t in new[] { "Strike", "Hit", "Cast" }) ac.AddParameter(t, AnimatorControllerParameterType.Trigger);
@@ -257,6 +230,7 @@ public static class UnitAnimatorBuilder
         tree.blendParameter = "Speed";
         tree.useAutomaticThresholds = false;
         foreach (var (clip, speed) in children) tree.AddChild(clip, speed);
+        loco.speedParameter = "LocoRate"; loco.speedParameterActive = true;
         ac.layers[0].stateMachine.defaultState = loco;
         return loco;
     }
@@ -275,64 +249,28 @@ public static class UnitAnimatorBuilder
         return states.Select(x =>
         {
             var s = upper.AddState(x.name); s.motion = x.clip;
-            Link(empty, s, false, (x.trigger, null));
-            Link(s, empty, true);
+            Link(empty, s, 0.08f, (x.trigger, null));
+            Exit(s, empty, 0.2f);
             return s;
         }).ToArray();
     }
 
-    // Mixamo has no riding clip: the seat is the Idle pose with hips flexed, thighs spread and knees bent (Humanoid
-    // muscles). Sword strike and hit play on the upper body; Death on the base layer.
+    // Seated rider: the baked ST_Cavalry_Ride (legs in the stirrups); strike and hit on the upper body, Death on the base layer.
     private static void BuildRider(Dictionary<string, AnimationClip> clips)
     {
-        var ac = NewUnitController("AC_UNIT_Rider");
+        var ac = NewUnitController("AC_UNIT_Rider", 1f, 1f);
         var sm = ac.layers[0].stateMachine;
-        AnimationClip Baked(string st, string mx) => clips.TryGetValue(st, out var c) ? c : clips[mx];
-        var ride = sm.AddState("Ride"); ride.motion = clips.TryGetValue("ST_Cavalry_Ride", out var rc) ? rc : BuildRideClip(clips["MX_Common_Idle"]);
+        var ride = sm.AddState("Ride"); ride.motion = clips["ST_Cavalry_Ride"];
         sm.defaultState = ride;
-        sm.AddState("Die").motion = Baked("ST_Cavalry_Die", "MX_Common_Death2");
+        sm.AddState("Die").motion = clips["ST_Cavalry_Die"];
         var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(OutDir + "AM_UNIT_UpperBody.mask");
-        var strike = UpperLayer(ac, mask, ("Strike", Baked("ST_Cavalry_Strike", RiderStrike), "Strike"), ("Hit", Baked("ST_Cavalry_Hit", "MX_Shield_Hit"), "Hit"))[0];
+        var strike = UpperLayer(ac, mask, ("Strike", clips["ST_Cavalry_Strike"], "Strike"), ("Hit", clips["ST_Cavalry_Hit"], "Hit"))[0];
         strike.speedParameter = "StrikeSpeed"; strike.speedParameterActive = true;
         EditorUtility.SetDirty(ac);
     }
 
-    // Mixamo clips animate open hands; every unit holds something, so a fingers-only layer closes both fists.
-    public static float FistCurl = -0.8f;
-
-    private static void HandsLayer(AnimatorController ac)
-    {
-        string maskPath = OutDir + "AM_UNIT_Fingers.mask";
-        var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(maskPath);
-        if (mask == null) { mask = new AvatarMask(); AssetDatabase.CreateAsset(mask, maskPath); }
-        for (var part = AvatarMaskBodyPart.Root; part < AvatarMaskBodyPart.LastBodyPart; part++)
-            mask.SetHumanoidBodyPartActive(part, part == AvatarMaskBodyPart.LeftFingers || part == AvatarMaskBodyPart.RightFingers);
-        EditorUtility.SetDirty(mask);
-
-        // Updated in place: both the template and the rider controller reference this one asset.
-        string clipPath = OutDir + "AN_UNIT_Fist.anim";
-        var fist = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
-        if (fist == null) { fist = new AnimationClip { name = "Fist" }; AssetDatabase.CreateAsset(fist, clipPath); }
-        foreach (string n in HumanTrait.MuscleName)
-            if (n.Contains("Stretched")) fist.SetCurve("", typeof(Animator), n, AnimationCurve.Constant(0f, 1f, FistCurl));
-        var settings = AnimationUtility.GetAnimationClipSettings(fist);
-        settings.loopTime = true;
-        AnimationUtility.SetAnimationClipSettings(fist, settings);
-        EditorUtility.SetDirty(fist);
-
-        ac.AddLayer("Hands");
-        var layers = ac.layers;
-        var hands = layers[layers.Length - 1];
-        hands.defaultWeight = 1f;
-        hands.avatarMask = mask;
-        ac.layers = layers;
-        hands.stateMachine.AddState("Fist").motion = fist;
-    }
-
     // Muscle targets (-1..1) for a seated rider; tuned on preview renders.
     public static float HipFlex = 0.5f, ThighSpread = 1f, KneeBend = -0.5f;
-
-    private static AnimationClip BuildRideClip(AnimationClip idle) => SaveClip(RideClip(idle, HipFlex, ThighSpread, KneeBend), true);
 
     public static AnimationClip RideClip(AnimationClip idle, float hipFlex, float thighSpread, float kneeBend)
     {
@@ -353,7 +291,6 @@ public static class UnitAnimatorBuilder
         var clip = new AnimationClip { name = "Ride" };
         for (int i = 0; i < names.Length; i++)
             clip.SetCurve("", typeof(Animator), names[i], AnimationCurve.Constant(0f, 1f, pose.muscles[i]));
-        // Body stays where the idle pose keeps it; the seat offset (UnitArtBuilder) lowers the rider onto the saddle.
         Vector3 t = pose.bodyPosition; Quaternion q = pose.bodyRotation;
         float[] v = { t.x, t.y, t.z, q.x, q.y, q.z, q.w };
         string[] root = { "RootT.x", "RootT.y", "RootT.z", "RootQ.x", "RootQ.y", "RootQ.z", "RootQ.w" };
@@ -374,7 +311,7 @@ public static class UnitAnimatorBuilder
         return clip;
     }
 
-    // Quaternius horse (Generic): Idle/Walk/Run by the unit's Speed, Death. Unit drives it via the "Mount" Animator.
+    // Quaternius horse (Generic): Idle/Walk/Run by Speed (horse-local metres/s at their no-slide speeds), Death.
     private static void BuildHorse()
     {
         var importer = (ModelImporter)AssetImporter.GetAtPath(HorseFile);
@@ -384,14 +321,58 @@ public static class UnitAnimatorBuilder
         importer.SaveAndReimport();
         var clips = AssetDatabase.LoadAllAssetsAtPath(HorseFile).OfType<AnimationClip>()
             .Where(c => !c.name.StartsWith("__")).ToDictionary(c => c.name.Substring(c.name.IndexOf('|') + 1));
+        float walk = HorseGait(clips["Walk"]), run = HorseGait(clips["Run"]);
+        Debug.Log($"[UnitAnimatorBuilder] horse no-slide speeds (horse-local): walk {walk:F2}, run {run:F2}");
 
         string path = OutDir + "AC_UNIT_Horse.controller";
         AssetDatabase.DeleteAsset(path);
         var ac = AnimatorController.CreateAnimatorControllerAtPath(path);
-        ac.AddParameter("Speed", AnimatorControllerParameterType.Float);
-        Locomotion(ac, (clips["Idle"], 0f), (clips["Walk"], 2.5f), (clips["Run"], 5.5f));
+        foreach (var f in new[] { "Speed", "LocoRate", "CarryRate", "WalkNatural", "RunNatural" }) ac.AddParameter(f, AnimatorControllerParameterType.Float);
+        ac.parameters = ac.parameters.Select(p =>
+        {
+            if (p.name is "LocoRate" or "CarryRate") p.defaultFloat = 1f;
+            if (p.name == "WalkNatural") p.defaultFloat = walk;
+            if (p.name == "RunNatural") p.defaultFloat = run;
+            return p;
+        }).ToArray();
+        Locomotion(ac, (clips["Idle"], 0f), (clips["Walk"], walk), (clips["Run"], run));
         ac.layers[0].stateMachine.AddState("Die").motion = clips["Death"];
         EditorUtility.SetDirty(ac);
+    }
+
+    /// <summary>No-slide speed of a horse clip: a planted hoof moves back relative to the body at the ground speed.</summary>
+    private static float HorseGait(AnimationClip clip)
+    {
+        var horse = (GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(HorseFile));
+        var hooves = horse.GetComponentsInChildren<Transform>().Where(t => t.name.EndsWith("Foot.L") || t.name.EndsWith("Foot.R")).ToArray();
+        Transform body = horse.GetComponentsInChildren<Transform>().First(t => t.name == "Body");
+        const int n = 120;
+        var pos = new Vector3[hooves.Length, n + 1];
+        for (int i = 0; i <= n; i++)
+        {
+            clip.SampleAnimation(horse, clip.length * i / n);
+            Vector3 b = body.position; b.y = 0f;
+            for (int h = 0; h < hooves.Length; h++) pos[h, i] = hooves[h].position - b;
+        }
+        Object.DestroyImmediate(horse);
+        // The pack's hooves slide back in bursts while planted and rest the remainder of the stance: the ground speed is the
+        // planted travel over the time the planted hoof is actually moving (a per-frame median would read the rests as 0).
+        float travel = 0f, moving = 0f, dt = clip.length / n;
+        for (int h = 0; h < hooves.Length; h++)
+        {
+            float min = float.MaxValue, max = float.MinValue;
+            for (int i = 0; i <= n; i++) { min = Mathf.Min(min, pos[h, i].y); max = Mathf.Max(max, pos[h, i].y); }
+            float tol = 0.12f * (max - min);   // the hoof is planted while within the lowest eighth of its lift
+            for (int i = 1; i <= n; i++)
+                if (pos[h, i].y < min + tol && pos[h, i - 1].y < min + tol)
+                {
+                    Vector3 d = pos[h, i] - pos[h, i - 1]; d.y = 0f;
+                    if (d.magnitude < 1e-4f) continue;
+                    travel += d.magnitude;
+                    moving += dt;
+                }
+        }
+        return moving > 0f ? travel / moving : 1f;
     }
 
     // Catapult clips on the prefab's own parts (Model → Body → ArmPivot, wheels); times in seconds, offsets in metres.
@@ -423,13 +404,14 @@ public static class UnitAnimatorBuilder
             ("Body/ArmPivot", "x", new[] { 0f, 0f, 0.6f, 40f }),
             ("Body/Wheel_FL", "z", new[] { 0f, 0f, 1f, -22f })), false);
 
-        var ac = NewUnitController("AC_UNIT_Siege");
-        var loco = Locomotion(ac, (idle, 0f), (move, 2f)); // units.json Siege speed 2
+        // Speed is in Model-local units: the move clip rolls without slip at 2 m/s of the unit, i.e. 2·m Model units.
+        var ac = NewUnitController("AC_UNIT_Siege", 2f * m, 2f * m);
+        var loco = Locomotion(ac, (idle, 0f), (move, 2f * m));
         var sm = ac.layers[0].stateMachine;
         var strike = sm.AddState("Strike"); strike.motion = fire;
         strike.speedParameter = "StrikeSpeed"; strike.speedParameterActive = true;
-        Link(loco, strike, false, ("Strike", null));
-        Link(strike, loco, true);
+        Link(loco, strike, 0.1f, ("Strike", null));
+        Exit(strike, loco, 0.2f);
         sm.AddState("Die").motion = destroyed;
         EditorUtility.SetDirty(ac);
     }
@@ -455,12 +437,14 @@ public static class UnitAnimatorBuilder
         return clip;
     }
 
-    private static void Link(AnimatorState from, AnimatorState to, bool exitTime, params (string p, object v)[] conds)
+    /// <summary>Conditional transition, cross-faded over <paramref name="seconds"/>.</summary>
+    private static void Link(AnimatorState from, AnimatorState to, float seconds, params (string p, object v)[] conds)
     {
         var t = from.AddTransition(to);
-        t.hasExitTime = exitTime;
-        t.exitTime = 0.9f;
-        t.duration = 0.1f;
+        t.hasExitTime = false;
+        t.hasFixedDuration = true;
+        t.duration = seconds;
+        t.interruptionSource = TransitionInterruptionSource.Destination;
         foreach (var (p, v) in conds)
         {
             if (p.EndsWith(">")) t.AddCondition(AnimatorConditionMode.Greater, (float)v, p.TrimEnd('>'));
@@ -469,6 +453,17 @@ public static class UnitAnimatorBuilder
             else if (v == null) t.AddCondition(AnimatorConditionMode.If, 0f, p);
             else t.AddCondition((bool)v ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0f, p);
         }
+    }
+
+    /// <summary>When the clip ends, cross-fade out so the blend finishes exactly at its last frame.</summary>
+    private static void Exit(AnimatorState from, AnimatorState to, float seconds)
+    {
+        var t = from.AddTransition(to);
+        t.hasExitTime = true;
+        t.hasFixedDuration = true;
+        t.duration = seconds;
+        float len = from.motion is AnimationClip c && c.length > 0f ? c.length : 1f;
+        t.exitTime = Mathf.Clamp01(1f - seconds / len);
     }
 
     // Humanoid mask: spine, head and arms; root, legs and foot IK stay on the base layer.

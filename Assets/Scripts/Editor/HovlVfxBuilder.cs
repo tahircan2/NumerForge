@@ -46,7 +46,7 @@ public static class HovlVfxBuilder
         Make("Hit_Flash", null, 0.6f, 1f, false, "Hits and explosions/Stones hit");
         Make("Block_Spark", null, 0.6f, 1f, false, "Sparks/Sparks explode white");
         Make("Hammer_Spark", null, 0.5f, 1f, false, "Sparks/Sparks explode yellow");
-        Make("Death_Dust", null, 1f, 1f, false, "Smoke effects/Dust puff");
+        Make("Death_Dust", null, 0.35f, 1f, false, "Smoke effects/Dust puff");   // a puff at the feet, not a smoke screen over the squad
         Make("Construction_Dust", null, 1f, 1f, false, "Smoke effects/Dust ground");
         Make("Gather_Gold", null, 0.5f, 1f, false, "Sparks/Sparks explode yellow");
         Make("Gather_Food", null, 0.5f, 1f, false, "Sparks/Sparks explode green");
