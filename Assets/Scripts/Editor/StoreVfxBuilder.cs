@@ -24,8 +24,11 @@ public static class StoreVfxBuilder
         Looping("Building_Smoke", Fire + "VFX_Fire_01_Medium_Smoke.prefab", "Flames", "Flames Secondary", "Burning", "Burning Dark", "Sparkles", "Sparkles Handler", "Lights", "Heat Distortion");
 
         // One-shots (VfxPool): non-looping, scaled by the caller on top of the baked scale.
+        // OV-30 edited the saved Siege_Impact prefab directly (the Particle Pack is no longer in the project): this smoke plus
+        // the collapse's DustExplosion at 0.75 (life 0.7-1.4 s, 26 puffs) and its SandParticle as 40 falling clods.
         OneShot("Siege_Impact", Pack + "SmallExplosion.prefab", 0.7f, "Shockwave");
         OneShot("Building_Collapse", Pack + "DustExplosion.prefab", 1f, "Embers", "Shockwave");
+        LingerDust("Building_Collapse");
         OneShot("Death_Dust", Pack + "DustExplosion.prefab", 0.6f, "Embers", "Shockwave", "SmallExplosion", "SandParticle");
 
         AssetDatabase.SaveAssets();
@@ -64,6 +67,24 @@ public static class StoreVfxBuilder
         }
         foreach (var r in inner.GetComponentsInChildren<ParticleSystemRenderer>(true)) r.sharedMaterial = Builtin(r.sharedMaterial);
         Save(root, name);
+    }
+
+    // OV-30: the destroyed model sinks for ~1.6 s (BuildingFeedbackTween.Sink); the pack's 0.5-1 s puff was gone before it
+    // started to fall. Slower, larger, longer-lived dust with two follow-up bursts keeps the cloud over the whole sink.
+    private static void LingerDust(string name)
+    {
+        string path = Out + "PF_VFX_" + name + ".prefab";
+        var root = PrefabUtility.LoadPrefabContents(path);
+        var ps = root.transform.Find("DustExplosion").GetComponent<ParticleSystem>();
+        var m = ps.main;
+        m.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 2.6f);
+        m.startSize = new ParticleSystem.MinMaxCurve(2.5f, 4.5f);
+        m.startSpeed = new ParticleSystem.MinMaxCurve(1.5f, 3.5f);
+        m.gravityModifier = -0.03f;
+        var e = ps.emission;
+        e.SetBursts(new[] { new ParticleSystem.Burst(0f, 30), new ParticleSystem.Burst(0.3f, 18), new ParticleSystem.Burst(0.7f, 12) });
+        PrefabUtility.SaveAsPrefabAsset(root, path);
+        PrefabUtility.UnloadPrefabContents(root);
     }
 
     private static void Drop(Transform root, string[] names)

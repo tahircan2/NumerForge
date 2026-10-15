@@ -1,0 +1,11 @@
+t=1,5 battle=True bed=mus_game stinger=mus_battle_start blows4s=12 alive=6/6
+t=4,5 battle=True bed=mus_game stinger=mus_battle_start blows4s=36 alive=6/6
+t=9,5 battle=True bed=mus_game stinger=- blows4s=45 alive=6/6
+t=14,5 battle=True bed=mus_game stinger=- blows4s=48 alive=6/6
+t=19,5 battle=True bed=mus_game stinger=- blows4s=38 alive=4/4
+t=24,5 battle=True bed=mus_game stinger=- blows4s=10 alive=2/2
+t=29,5 battle=True bed=mus_game stinger=- blows4s=7 alive=0/1
+t=34,5 battle=True bed=mus_game stinger=- blows4s=1 alive=0/0
+t=39,5 battle=True bed=mus_game stinger=- blows4s=0 alive=0/0
+t=43,0 battle=False bed=mus_game stinger=- blows4s=0 alive=0/0
+t=44,5 battle=False bed=mus_game stinger=- blows4s=0 alive=0/0

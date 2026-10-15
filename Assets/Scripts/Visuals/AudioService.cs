@@ -21,7 +21,7 @@ public class AudioService : MonoBehaviour
     // vfx name -> (clips picked at random, volume, pitch spread). Pitch spread keeps repeats from sounding machine-gunned.
     private static readonly Dictionary<string, (string[] clips, float vol, float pitch)> Map = new Dictionary<string, (string[], float, float)>
     {
-        ["Hit_Flash"] = (new[] { "sword_hit", "blunt_hit" }, 0.8f, 0f),
+        ["Hit_Flash"] = (new[] { "sword_hit", "blunt_hit", "sword_cut1", "sword_cut2", "sword_cut3", "wood_hit1", "wood_hit2", "wood_hit3" }, 0.8f, 0f),
         ["Swing"] = (new[] { "swing" }, 0.45f, 0.08f),
         ["Block_Spark"] = (new[] { "metal_hit" }, 0.7f, 0f),
         ["Arrow"] = (new[] { "arrow_shot" }, 0.5f, 0f),
@@ -29,9 +29,9 @@ public class AudioService : MonoBehaviour
         ["Bolt"] = (new[] { "bolt_shot" }, 0.6f, 0f),
         ["Bolt_Impact"] = (new[] { "metal_hit" }, 0.5f, 0f),
         ["Siege"] = (new[] { "siege_fire" }, 0.9f, 0f),
-        ["Siege_Impact"] = (new[] { "boom" }, 1f, 0f),
+        ["Siege_Impact"] = (new[] { "boom", "boom_heavy" }, 1f, 0f),
         ["Death_Dust"] = (new[] { "death" }, 0.7f, 0f),
-        ["Building_Collapse"] = (new[] { "boom" }, 1f, -0.3f),
+        ["Building_Collapse"] = (new[] { "collapse" }, 1f, 0f),
         ["Building_Complete"] = (new[] { "build_done" }, 0.8f, 0f),
         ["Construction_Dust"] = (new[] { "build_start" }, 0.8f, 0f),
         ["Hammer_Spark"] = (new[] { "hammer" }, 0.8f, 0f),
@@ -71,6 +71,10 @@ public class AudioService : MonoBehaviour
     private const float WorkMinGain = 0.35f;     // work sounds at full zoom-out, relative to full zoom-in
     private const float WorkMinGap = 0.15f;      // seconds between any two work sounds
     private const float WorldMinZoomGain = 0.45f; // combat/world sounds at full zoom-out, relative to full zoom-in
+    // A battle is a run of visible blows, not one stray arrow: BattleHits combat events within BattleWindow seconds start
+    // it, BattleCalm seconds without one end it. The horn marks a new battle at most once per HornGap.
+    private const int BattleHits = 6;
+    private const float BattleWindow = 4f, BattleCalm = 12f, HornGap = 60f;
 
     private static AudioService instance;
     private readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
@@ -94,8 +98,9 @@ public class AudioService : MonoBehaviour
     private float crowdVolume = 0.4f;
     private string bedState = "";
     private string bedClip = "";
-    private float lastCombat = -100f, lastWork = -100f;
-    private bool ended;
+    private float lastCombat = -100f, lastWork = -100f, lastHorn = -100f;
+    private readonly Queue<float> blows = new Queue<float>();
+    private bool ended, battle, battleBed;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -109,7 +114,7 @@ public class AudioService : MonoBehaviour
     public static void OnVfx(string vfxName, Vector3 pos)
     {
         if (instance == null) return;
-        if (CombatVfx.Contains(vfxName)) instance.lastCombat = Time.time;
+        if (CombatVfx.Contains(vfxName)) { instance.lastCombat = Time.time; instance.blows.Enqueue(Time.time); }
         if (vfxName == "Death_Dust" && instance.deathFrame == Time.frameCount) return;
         if (vfxName == "Age_Up") instance.PlayStinger("mus_ageup");
         if (Map.TryGetValue(vfxName, out var e)) instance.Play(vfxName, e.clips, pos, e.vol, e.pitch);
@@ -211,6 +216,7 @@ public class AudioService : MonoBehaviour
         stinger = Make("Stinger", music, false);
         voiceLine = Make("VoiceLine", sfx, false);
         for (int i = 0; i < beds.Length; i++) beds[i] = Make("Music" + i, music, false);
+        battleBed = Resources.Load<AudioClip>("Audio/Music/mus_battle") != null;   // optional: without it the match bed plays on
         for (int i = 0; i < StepVoices; i++) stepVoices.Add(Make("Step" + i, sfx, true));
         river = Make("amb_river", ambience, true);
         river.loop = true;
@@ -355,8 +361,9 @@ public class AudioService : MonoBehaviour
         }
         if (!inGame) lastCombat = -100f;
         ended = over;
+        UpdateBattle(inGame && !over);
 
-        string state = over ? "" : !inGame ? "menu" : "game";
+        string state = over ? "" : !inGame ? "menu" : battle ? "battle" : "game";
         UpdateMusic(state);
         UpdateAmbience(inGame && !over);
         UpdateRiver(inGame && !over);
@@ -372,13 +379,28 @@ public class AudioService : MonoBehaviour
         }
     }
 
+    // lastCombat/blows are stamped only by fights the local player can see (VfxPool's fog check), so the music never
+    // reveals a hidden battle.
+    private void UpdateBattle(bool inMatch)
+    {
+        while (blows.Count > 0 && Time.time - blows.Peek() > BattleWindow) blows.Dequeue();
+        bool was = battle;
+        battle = inMatch && (battle ? Time.time - lastCombat < BattleCalm : blows.Count >= BattleHits);
+        if (battle && !was && Time.time - lastHorn > HornGap)
+        {
+            lastHorn = Time.time;
+            PlayStinger("mus_battle_start");
+        }
+    }
+
     private void UpdateMusic(string state)
     {
-        // Pick a new track when the state changes or the current one ends; the old bed fades out under it.
+        // Pick a new track when the state changes or the current one ends; the old bed fades out under it. A state with
+        // the same track (battle without a battle bed) keeps the bed playing instead of restarting it.
         if (state != bedState || (state != "" && !beds[bed].isPlaying))
         {
             bedState = state;
-            if (state != "")
+            if (state != "" && (Pick(state) != bedClip || !beds[bed].isPlaying))
             {
                 string next = Pick(state);
                 bed = 1 - bed;
@@ -399,7 +421,7 @@ public class AudioService : MonoBehaviour
 
     private string Pick(string state)
     {
-        return state == "menu" ? "mus_menu" : "mus_game";
+        return state == "menu" ? "mus_menu" : state == "battle" && battleBed ? "mus_battle" : "mus_game";
     }
 
     private void UpdateAmbience(bool inMatch)

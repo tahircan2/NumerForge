@@ -20,4 +20,19 @@ public static class BuildingFeedbackTween
     public static void Complete(Transform visual) => Pop(visual, 0.85f, PrimeTweenDefaults.Camera, Ease.OutBack);
     public static void Damage(Transform visual) => Pop(visual, 0.97f, PrimeTweenDefaults.Impact);
     public static void Collapse(Transform rubble) => Pop(rubble, 0.3f, PrimeTweenDefaults.Camera, Ease.OutBounce, yOnly: true);
+
+    /// <summary>A destroyed building's detached model falls into its dust: slow start, leaning a few degrees, then gone.</summary>
+    public static void Sink(Transform visual, float depth)
+    {
+        if (visual == null) return;
+        Tween.StopAll(onTarget: visual);
+        Vector3 from = visual.position;
+        Quaternion rest = visual.rotation;
+        Vector3 axis = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.right;
+        Tween.Custom(visual, new TweenSettings<float>(0f, 1f, PrimeTweenDefaults.World(1.6f, Ease.InQuad)), (t, k) =>
+        {
+            t.position = from + Vector3.down * (depth * k);
+            t.rotation = Quaternion.AngleAxis(8f * k, axis) * rest;
+        }).OnComplete(visual, t => Object.Destroy(t.gameObject));
+    }
 }

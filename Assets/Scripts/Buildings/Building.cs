@@ -389,6 +389,16 @@ public class Building : MonoBehaviour
             if (col != null) col.enabled = false;
         }
 
+        // OV-30: a collapse the local player sees sinks the detached model into the dust; anywhere else the model just
+        // goes (a hidden enemy building must not be shown falling).
+        var visual = transform.Find("VisualRoot");
+        if (visual != null && (FogOfWarManager.Instance == null || FogOfWarManager.Instance.ShowsLive(this)))
+        {
+            float height = TryGetComponent(out BoxCollider box) ? box.size.y : 2f;
+            visual.SetParent(null, true);
+            BuildingFeedbackTween.Sink(visual, height * 1.05f);
+        }
+
         // Hide renderers and destroy overhead health bar immediately
         Renderer[] rends = GetComponentsInChildren<Renderer>();
         foreach (var r in rends)
