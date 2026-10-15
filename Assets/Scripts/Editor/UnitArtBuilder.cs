@@ -19,7 +19,6 @@ public static class UnitArtBuilder
     private const string PtWeapons = Pt + "Lowpoly_Weapons/Prefabs/";
     private const string StaffFbx = "Assets/Art/Source/OV02/OV_staff.fbx";
     private const string PackFbx = "Assets/Art/Source/OV02/OV_pack.fbx";
-    private const string TackFbx = "Assets/Art/Source/OV02/OV_tack.fbx";
     private const string SiegeFbx = "Assets/Art/Source/OV02/OV_siege.fbx";
     private const string MatDir = "Assets/Art/Materials/";
     private const string UnitDir = "Assets/Art/Resources/Units/";
@@ -225,18 +224,49 @@ public static class UnitArtBuilder
         mesh.SetTriangles(src.GetTriangles(1 - body), 1);
         for (int i = 2; i < 5; i++) mesh.SetTriangles(split[i], i);
         if (body == 1) throw new System.InvalidOperationException("Horse submesh order changed: coat is expected at index 0.");
+        mesh.normals = SmoothNormals(mesh, 180f);
         mesh.RecalculateBounds();
 
         string path = UnitDir + "PF_UNIT_Cavalry_Horse.asset";
         var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
         if (existing == null) AssetDatabase.CreateAsset(mesh, path);
-        else { EditorUtility.CopySerialized(mesh, existing); Object.DestroyImmediate(mesh); mesh = existing; }
+        else { EditorUtility.CopySerialized(mesh, existing); Object.DestroyImmediate(mesh); mesh = existing; mesh.UploadMeshData(false); }
         smr.sharedMesh = mesh;
         smr.sharedMaterials = HorseCoat.Select(h => SaveMaterial(h.name, null, h.color)).ToArray();
     }
 
-    // The rider's Model moves onto the horse's Torso bone so it follows the gallop; Unit finds the horse Animator by
-    // the "Mount" name. Seat height/offset are in horse-root metres, tuned by preview render.
+    // The pack's faces are split per triangle (flat facets); next to the smooth-shaded Polytope rider that reads as a
+    // paper model. Normals of coincident vertices are averaged across faces that meet at less than the crease angle
+    // (180 = one normal per point: per-corner creases disagree between neighbouring corners and leave facets).
+    private static Vector3[] SmoothNormals(Mesh mesh, float creaseDeg)
+    {
+        var v = mesh.vertices; var t = mesh.triangles;
+        var faceN = new Vector3[t.Length / 3];
+        for (int f = 0; f < faceN.Length; f++)
+            faceN[f] = Vector3.Cross(v[t[f * 3 + 1]] - v[t[f * 3]], v[t[f * 3 + 2]] - v[t[f * 3]]);   // area-weighted
+        var faces = new Dictionary<Vector3Int, List<int>>();
+        Vector3Int Key(Vector3 p) => Vector3Int.RoundToInt(p * 10000f);
+        for (int i = 0; i < t.Length; i++)
+        {
+            var key = Key(v[t[i]]);
+            if (!faces.TryGetValue(key, out var list)) faces[key] = list = new List<int>();
+            list.Add(i / 3);
+        }
+        var normals = new Vector3[v.Length];
+        float cos = Mathf.Cos(creaseDeg * Mathf.Deg2Rad);
+        for (int i = 0; i < t.Length; i++)
+        {
+            Vector3 own = faceN[i / 3].normalized, sum = Vector3.zero;
+            foreach (int f in faces[Key(v[t[i]])]) if (Vector3.Dot(faceN[f].normalized, own) >= cos) sum += faceN[f];
+            normals[t[i]] += sum.normalized;   // a vertex shared by several triangles of one face group adds the same direction
+        }
+        for (int i = 0; i < normals.Length; i++) normals[i] = normals[i].sqrMagnitude > 0f ? normals[i].normalized : Vector3.up;
+        return normals;
+    }
+
+    // The rider's Model moves onto the horse's Torso bone so it follows the gallop; Unit finds the horse Animator by the
+    // "Mount" name. CavalryFit measures the horse: the rider's hip joint goes where the pelvis rests on the saddle (in the
+    // baked seated pose, whose legs were solved around this same barrel), and the tack is generated on the horse's skin.
     private static GameObject Mount(GameObject root)
     {
         var horse = Instance(HorseFile, root.transform);
@@ -247,25 +277,57 @@ public static class UnitArtBuilder
 
         var smr = horse.GetComponentInChildren<SkinnedMeshRenderer>();
         PaintHorse(smr, horse.transform);
-        // The horse spends its life in Idle/Walk/Run, not the bind pose: seat and tack are calibrated against the Idle pose.
-        AssetDatabase.LoadAllAssetsAtPath(HorseFile).OfType<AnimationClip>().First(c => c.name.EndsWith("|Idle")).SampleAnimation(horse, 0f);
+        // The horse spends its life in Idle/Walk/Run, not the bind pose: seat and tack are fitted to the Idle pose.
+        CavalryFit.Idle().SampleAnimation(horse, 0f);
+        var fit = new CavalryFit.Horse(smr, root.transform);
 
+        Transform torso = FindDeep(horse.transform, "Torso");
         Transform rider = root.transform.Find("Model");
-        rider.SetParent(FindDeep(horse.transform, "Torso"), true);
-        rider.position = root.transform.TransformPoint(SeatOffset);
+        rider.SetParent(torso, true);
         rider.rotation = root.transform.rotation;
+        var ride = AssetDatabase.LoadAssetAtPath<AnimationClip>(UnitStance.OutDir + "ST_Cavalry_Ride.anim");
+        var riderAnimator = rider.GetComponent<Animator>();
+        ride.SampleAnimation(rider.gameObject, 0f);
+        Transform hips = riderAnimator.GetBoneTransform(HumanBodyBones.Hips);
+        float s = rider.lossyScale.x;
+        float drop = SeatDepth(rider, hips) / s;
+        rider.position += root.transform.TransformPoint(CavalryFit.HipsAt(fit, s, drop)) - hips.position;
 
-        var tack = Instance(TackFbx, null);
-        PaintBlenderParts(tack, TackSlots);
-        foreach (Transform part in tack.transform.Cast<Transform>().ToList()) part.SetParent(FindDeep(horse.transform, "Torso"), true);
-        Object.DestroyImmediate(tack);
-        foreach (var part in FindDeep(horse.transform, "Torso").Cast<Transform>().Where(t => t.name == "Tack" || t.name == "Blanket_Team"))
-            part.position = root.transform.TransformPoint(TackOffset);
+        Vector3 Foot(HumanBodyBones b) => root.transform.InverseTransformPoint(riderAnimator.GetBoneTransform(b).position);
+        var parts = CavalryFit.Tack(fit, s, Foot(HumanBodyBones.LeftToes), Foot(HumanBodyBones.RightToes));
+        string path = UnitDir + "PF_UNIT_Cavalry_Tack.asset";
+        var old = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().ToDictionary(m => m.name);
+        foreach (var part in parts)
+        {
+            Mesh mesh = part.mesh;
+            if (old.TryGetValue(mesh.name, out var kept)) { EditorUtility.CopySerialized(mesh, kept); Object.DestroyImmediate(mesh); mesh = kept; mesh.UploadMeshData(false); }
+            else if (!System.IO.File.Exists(path)) AssetDatabase.CreateAsset(mesh, path);
+            else AssetDatabase.AddObjectToAsset(mesh, path);
+            var go = new GameObject(part.name);
+            go.transform.SetParent(smr.transform.parent, false);
+            var r = go.AddComponent<SkinnedMeshRenderer>();
+            r.sharedMesh = mesh; r.bones = smr.bones; r.rootBone = smr.rootBone;
+            r.sharedMaterial = PartMaterial(part.material);
+        }
+        AssetDatabase.SaveAssets();
         return root;
     }
 
-    public static Vector3 SeatOffset = new Vector3(0f, 0.48f, 0.10f);  // rider Model origin (feet); hips land 1.26 m higher, on the saddle
-    public static Vector3 TackOffset = new Vector3(0f, 1.69f, 0.10f);  // top of the horse's back at the saddle (unit root metres)
+    // Seat contact below the hip joint (world metres): the lowest vertex of the legs/pelvis part under the hips.
+    private static float SeatDepth(Transform rider, Transform hips)
+    {
+        var legs = rider.GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name.EndsWith("_legs"));
+        var baked = new Mesh();
+        legs.BakeMesh(baked);
+        float lowest = 0f;
+        foreach (var v in baked.vertices)
+        {
+            Vector3 d = legs.transform.position + legs.transform.rotation * Vector3.Scale(v, legs.transform.lossyScale) - hips.position;
+            if (Mathf.Abs(d.x) < 0.1f * rider.lossyScale.x && Mathf.Abs(d.z) < 0.1f * rider.lossyScale.x) lowest = Mathf.Min(lowest, d.y);
+        }
+        Object.DestroyImmediate(baked);
+        return -lowest;
+    }
 
     // Catapult faces +Z; its throwing arm rests tilted down to the rear. Model → Body (rock/sink) → ArmPivot (throw).
     private static GameObject BuildSiege()
@@ -311,15 +373,17 @@ public static class UnitArtBuilder
 
     // The FBX keeps Blender's material slots but not their names, so slot order is the contract (see the .py header).
     private static readonly string[] SiegeSlots = { "wood", "wood_dark", "iron", "rope" };
-    private static readonly string[] TackSlots = { "leather", "iron", "wood_dark" };
     private static readonly string[] PackSlots = { "leather", "rope", "wood_dark", "iron" };
     private static readonly string[] StaffSlots = { "wood_dark", "leather", "iron", "crystal" };
     private static readonly Dictionary<string, Color> PartColors = new()
     {
         ["wood"] = new Color(0.55f, 0.38f, 0.21f), ["wood_dark"] = new Color(0.34f, 0.22f, 0.13f), ["iron"] = new Color(0.28f, 0.29f, 0.32f),
         ["rope"] = new Color(0.64f, 0.54f, 0.36f), ["leather"] = new Color(0.30f, 0.19f, 0.11f), ["crystal"] = new Color(0.25f, 0.9f, 0.95f),
+        ["leather_dark"] = new Color(0.17f, 0.11f, 0.07f),
         ["white"] = Color.white,
     };
+
+    private static Material PartMaterial(string key) => SaveMaterial("M_OV_" + key, null, PartColors[key]);
 
     // Flat-colour Standard materials shared by siege and staff; "_Team" parts stay plain white for TeamColors.Apply.
     private static void PaintBlenderParts(GameObject root, string[] slots)

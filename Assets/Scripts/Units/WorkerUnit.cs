@@ -87,7 +87,39 @@ public class WorkerUnit : Unit
             unitAnimator.SetBool("IsGathering", isHarvestingOrBuilding);
             unitAnimator.SetInteger("WorkKind", WorkKind);
             unitAnimator.SetBool("IsCarrying", carriedAmount > 0);
+            WorkContacts(isHarvestingOrBuilding);
         }
+    }
+
+    // Chips, sparks and the hit sound come when the tool meets the tree, rock or wall in the animation ("Contact" markers
+    // of the work clips), on host and client alike, from where the tool is.
+    private float lastWorkTime = -1f;
+    private int lastWorkState;
+    private static readonly Dictionary<AnimationClip, float[]> ContactTimes = new Dictionary<AnimationClip, float[]>();
+
+    private void WorkContacts(bool working)
+    {
+        var st = unitAnimator.GetCurrentAnimatorStateInfo(0);
+        var info = unitAnimator.GetCurrentAnimatorClipInfo(0);
+        if (!working || info.Length == 0 || unitAnimator.IsInTransition(0)) { lastWorkTime = -1f; return; }
+        var clip = info[0].clip;
+        if (!ContactTimes.TryGetValue(clip, out var contacts))
+        {
+            var list = new List<float>();
+            foreach (var e in clip.events) if (e.functionName == "Contact") list.Add(e.time / clip.length);
+            ContactTimes[clip] = contacts = list.ToArray();
+        }
+        float t = st.normalizedTime;
+        if (st.fullPathHash != lastWorkState || lastWorkTime < 0f || t < lastWorkTime) { lastWorkState = st.fullPathHash; lastWorkTime = t; return; }
+        foreach (float c in contacts)
+            if (Mathf.Floor(lastWorkTime - c) < Mathf.Floor(t - c))
+            {
+                int kind = WorkKind;
+                string fx = kind == 3 ? "Hammer_Spark" : kind == 0 ? "Gather_Wood" : kind == 1 ? "Gather_Gold" : "Gather_Food";
+                Transform hand = unitAnimator.isHuman ? unitAnimator.GetBoneTransform(HumanBodyBones.RightHand) : null;
+                VfxPool.Play(fx, hand != null ? hand.position : transform.position + transform.forward * 0.6f + Vector3.up);
+            }
+        lastWorkTime = t;
     }
 
     // AC_UNIT_Humanoid Work states: 0 Chop, 1 Mine, 2 Gather, 3 Build. The obelisk is gathered by hand.

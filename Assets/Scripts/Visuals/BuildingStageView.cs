@@ -10,7 +10,6 @@ public class BuildingStageView : MonoBehaviour
 {
     private Building building;
     private int shown = -1;
-    private float lastProgress, nextSpark;
     private int lastHealth = -1;
 
     public void Refresh()
@@ -39,18 +38,7 @@ public class BuildingStageView : MonoBehaviour
         float size = Building.FootprintBounds(building.buildingType, Vector3.zero).size.x;
         Vector3 pos = building.transform.position;
 
-        // Rising progress means a worker is building (the client sees it from synced ConstructionWork).
-        if (building.IsUnderConstruction)
-        {
-            float progress = building.ConstructionProgress;
-            if (progress > lastProgress && Time.time >= nextSpark)
-            {
-                nextSpark = Time.time + 0.7f;
-                Vector2 off = Random.insideUnitCircle * size * 0.35f;
-                VfxPool.Play("Hammer_Spark", pos + new Vector3(off.x, 1f, off.y));
-            }
-            lastProgress = progress;
-        }
+        // Hammer sparks and their sound come from the builders' tool contacts (WorkerUnit), in step with the swing.
 
         var stage = StageOf(building);
         bool hit = lastHealth >= 0 && building.currentHealth < lastHealth;

@@ -8,8 +8,6 @@ public class ResourceNodeStageView : MonoBehaviour
 {
     private ResourceNode node;
     private string shown;
-    private int lastAmount = -1;
-    private float nextBits;
 
     public string CurrentStage
     {
@@ -26,13 +24,7 @@ public class ResourceNodeStageView : MonoBehaviour
     private void LateUpdate()
     {
         string stage = CurrentStage;
-        // Amount drops only when a worker gathers (host) or the snapshot says one did (client).
-        if (node.amountRemaining < lastAmount && Time.time >= nextBits)
-        {
-            nextBits = Time.time + 0.4f;
-            VfxPool.Play("Gather_" + node.resourceType, node.transform.position + Vector3.up * 0.8f);
-        }
-        lastAmount = node.amountRemaining;
+        // Chips and the chop sound come from the worker's tool contacts (WorkerUnit), in step with the swing.
         if (stage == shown) return;
         shown = stage;
         WorldDecorator.Instance?.DecorateResourceNode(node);

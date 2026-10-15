@@ -6,12 +6,11 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// OV-02 weapon-aware animation baking. A Mixamo clip animates a hand that holds a different prop (sword, two-hand spear),
-/// so on a Polytope unit the weapon drifts or floats. Here the weapon, not the hand, is the thing that is animated:
-/// a stance gives the weapon's pose in a chest-relative frame (grip point + orientation, key-framed), the hand pose follows
-/// from the weapon's measured grip (hand-local palm point + rotation), two-bone IK moves the arm there, and the result is
-/// written back as a Humanoid muscle clip with fingers closed around the shaft. Legs, spine and head stay exactly as in the
-/// Mixamo clip. Every baked frame is read back through the avatar's muscle limits and the weapon-to-palm error is reported.
+/// Weapon-aware animation baking for the Polytope units (OV-02, OV-19). A source clip (Mixamo Humanoid, or KayKit Generic
+/// retargeted through muscle space) is sampled onto the Polytope rig; optional extras are layered on top: a second leg
+/// clip blended in phase (walk + run = march), arms taken from another clip, IK weapon stances, a second hand closing on
+/// the main weapon, rider legs, the bow string. The result is written as a Humanoid muscle clip with fingers closed
+/// around the shaft. Weapons sit in the KayKit "hand slot" frame, so KayKit clips swing them the way they were authored.
 /// </summary>
 public static class UnitStance
 {
@@ -19,32 +18,35 @@ public static class UnitStance
     public const string OutDir = "Assets/Art/Animation/Baked/";
     public const float Fps = 30f;
 
-    // Hand bone local axes (measured, UnitPoseProbe): fingers run along -X, the palm faces -Y, Z crosses the palm from thumb
-    // side (right hand -Z) to little-finger side. A closed fist around a shaft therefore holds it along Z, under the knuckles.
-    public static Vector3 Palm = new Vector3(-0.06f, -0.045f, 0.02f);   // right hand; the left hand mirrors Z
+    // Hand bone local axes (measured): fingers run along -X, the palm faces -Y, Z crosses the palm from the thumb side
+    // (right hand -Z) to the little finger. Palm = centre of the hollow a curled fist leaves between the palm and the
+    // middle phalanges (knuckles at x -0.10, curled joints at y -0.045): a shaft through it touches skin, not fingers.
+    public static Vector3 Palm = new Vector3(-0.072f, -0.024f, 0.03f);   // right hand; the left hand mirrors Z
 
-    /// <summary>Where a weapon sits in the hand: rotation of the weapon in the hand, the shaft point (weapon-local Y) held, finger curls.</summary>
+    /// <summary>
+    /// A held object: its rotation into the hand slot, the weapon-local point the fist closes on, scale and finger curl.
+    /// Slot frame (KayKit handslot, mapped onto this rig): +Y runs through the fist out of the thumb side (where a blade
+    /// points), +Z is the back of the hand.
+    /// </summary>
     public sealed class Grip
     {
-        public Quaternion rot = Quaternion.Euler(90f, 0f, 0f);   // weapon -Y (business end) → hand -Z
-        public Quaternion canon = Quaternion.identity;           // weapon local → canonical (-Y = business end, +Z = face)
+        public Quaternion weapon = Quaternion.identity;
         public Vector3 palm = Palm;
-        public Vector3 hold;                                     // weapon-local point the fist closes on (shaft centre)
+        public Vector3 hold;
         public float scale = 1f;
-        public float[] curl = Fist;                              // index, middle, ring, little, thumb (Stretched muscle, -1 = curled)
+        public float[] curl = Fist;
     }
 
-    public static readonly float[] Fist = { -0.95f, -0.95f, -0.95f, -0.95f, -0.6f };
-    public static readonly float[] Relaxed = { -0.45f, -0.5f, -0.55f, -0.6f, -0.2f };
+    public static readonly float[] Fist = { -0.86f, -0.88f, -0.9f, -0.92f, -0.55f };   // index, middle, ring, little, thumb (Stretched)
+    public static readonly float[] Relaxed = { -0.35f, -0.42f, -0.5f, -0.58f, -0.15f };
 
     public readonly struct Spec
     {
-        public readonly Vector3 pos, tip, face;
-        public readonly float w;   // 0 = leave the clip's own arm, 1 = weapon pose
-        public readonly bool rotOnly;   // keep the clip's hand position, only turn the hand so the weapon points as specified
-        public Spec(Vector3 pos, Vector3 tip, Vector3 face, float w = 1f, bool rotOnly = false) { this.pos = pos; this.tip = tip; this.face = face; this.w = w; this.rotOnly = rotOnly; }
+        public readonly Vector3 pos, tip, face;   // chest frame: palm point, slot +Y (business end), slot +Z (back of the hand)
+        public readonly float w;                  // 0 = leave the clip's own arm, 1 = this pose
+        public Spec(Vector3 pos, Vector3 tip, Vector3 face, float w = 1f) { this.pos = pos; this.tip = tip; this.face = face; this.w = w; }
         public static Spec Lerp(Spec a, Spec b, float t) => new Spec(Vector3.Lerp(a.pos, b.pos, t),
-            Vector3.Slerp(a.tip, b.tip, t), Vector3.Slerp(a.face, b.face, t), Mathf.Lerp(a.w, b.w, t), a.rotOnly);
+            Vector3.Slerp(a.tip, b.tip, t), Vector3.Slerp(a.face, b.face, t), Mathf.Lerp(a.w, b.w, t));
     }
 
     public sealed class Rig : IDisposable
@@ -71,100 +73,112 @@ public static class UnitStance
         return ((rs + ls) * 0.5f, Quaternion.LookRotation(Vector3.Cross(right, up), up));
     }
 
-    static Quaternion Mirror(Quaternion q) => new Quaternion(-q.x, -q.y, q.z, q.w);   // reflection across the XY plane
+    // ---- hand slot ---------------------------------------------------------------------------------------------------------
+    static Quaternion? slotR, slotL;
 
-    public static Vector3 MirrorX(Vector3 v) => new Vector3(-v.x, v.y, v.z);
+    /// <summary>The KayKit handslot as a rotation in this rig's hand bone: both rigs take the same human pose and the slot's
+    /// world rotation is read in the Polytope hand's frame. Muscle space is anatomical, so the mapping holds for any pose.</summary>
+    public static Quaternion Slot(bool left)
+    {
+        if (slotR == null)
+        {
+            using var kay = new KayKit();
+            using var rig = new Rig();
+            var pose = new HumanPose();
+            rig.handler.GetHumanPose(ref pose);
+            for (int i = 0; i < pose.muscles.Length; i++) pose.muscles[i] = 0f;
+            pose.bodyRotation = Quaternion.identity;
+            rig.handler.SetHumanPose(ref pose);
+            kay.SetPose(ref pose);
+            slotR = Quaternion.Inverse(rig.Bone(HumanBodyBones.RightHand).rotation) * kay.Slot(false).rotation;
+            slotL = Quaternion.Inverse(rig.Bone(HumanBodyBones.LeftHand).rotation) * kay.Slot(true).rotation;
+        }
+        return left ? slotL.Value : slotR.Value;
+    }
+
+    static Vector3 PalmOf(Grip g, bool left) => left ? new Vector3(g.palm.x, g.palm.y, -g.palm.z) : g.palm;
 
     /// <summary>Weapon pose in the hand bone's local space (position, rotation); unit scale is the weapon's own scale.</summary>
     public static (Vector3 pos, Quaternion rot) Place(Grip g, bool left)
     {
-        var (palm, rot) = Side(g, left);
-        return (palm - rot * (g.hold * g.scale), rot);
+        Quaternion rot = Slot(left) * g.weapon;
+        return (PalmOf(g, left) - rot * (g.hold * g.scale), rot);
     }
 
-    /// <summary>Hand-local palm point and weapon rotation for the given side.</summary>
-    static (Vector3 palm, Quaternion rot) Side(Grip g, bool left) =>
-        left ? (new Vector3(g.palm.x, g.palm.y, -g.palm.z), Mirror(g.rot)) : (g.palm, g.rot);
-
-    // ---- arm solve -------------------------------------------------------------------------------------------------------
-    /// <summary>Weapon-grip point and hand rotation that realise the spec on the current pose.</summary>
-    public static (Vector3 grip, Quaternion hand) Target(Rig r, Grip g, bool left, Spec s)
+    // ---- arm solve -----------------------------------------------------------------------------------------------------------
+    /// <summary>Palm point and hand rotation that realise the spec on the current pose.</summary>
+    public static (Vector3 grip, Quaternion hand) Target(Rig r, bool left, Spec s)
     {
         var (o, fq) = Frame(r);
-        var (palm, gripRot) = Side(g, left);
-        Vector3 tip = fq * s.tip, face = fq * s.face;
+        Vector3 tip = (fq * s.tip).normalized, face = fq * s.face;
         face = (face - Vector3.Dot(face, tip) * tip).normalized;
-        // Canonical axes: -Y = business end, +Z = face.
-        Quaternion weaponWorld = Quaternion.LookRotation(face, -tip) * g.canon;
-        return (o + fq * s.pos, weaponWorld * Quaternion.Inverse(gripRot));
+        return (o + fq * s.pos, Quaternion.LookRotation(face, tip) * Quaternion.Inverse(Slot(left)));
     }
 
-    public static void Solve(Rig r, Grip g, bool left, Spec s, Vector3 elbowPole)
+    static readonly Vector3 PoleR = new Vector3(0.55f, -0.8f, -0.3f), PoleL = new Vector3(-0.55f, -0.8f, -0.3f);
+
+    public static void Solve(Rig r, Grip g, bool left, Spec s)
     {
         if (s.w <= 0.0001f) return;
+        var (gripWorld, handRot) = Target(r, left, s);
+        SolveArm(r, left, gripWorld - handRot * PalmOf(g, left), handRot, s.w);
+    }
+
+    /// <summary>Two-bone IK: shoulder → elbow → wrist onto <paramref name="handPos"/>, elbow toward the chest-frame pole.</summary>
+    public static void SolveArm(Rig r, bool left, Vector3 handPos, Quaternion handRot, float w)
+    {
         var (_, fq) = Frame(r);
         Transform upper = r.Bone(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
         Transform lower = r.Bone(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
         Transform hand = r.Bone(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
-        var (gripWorld, handRot) = Target(r, g, left, s);
-        if (s.rotOnly) { hand.rotation = Quaternion.Slerp(hand.rotation, handRot, s.w); return; }
-        Vector3 handPos = gripWorld - handRot * Side(g, left).palm;
-
         Vector3 S = upper.position, E = lower.position, W = hand.position;
         float l1 = (E - S).magnitude, l2 = (W - E).magnitude;
         Vector3 toT = handPos - S;
         float d = Mathf.Clamp(toT.magnitude, 0.05f, (l1 + l2) * 0.999f);
         Vector3 dir = toT.normalized;
-        Vector3 pole = fq * elbowPole;
+        // the elbow stays on the side it already bends to; the pole only decides when the arm is nearly straight
+        Vector3 pole = Vector3.Lerp(fq * (left ? PoleL : PoleR), (E - (S + Vector3.Dot(E - S, dir) * dir)).normalized, 0.5f);
         pole = (pole - Vector3.Dot(pole, dir) * dir).normalized;
         float a = (l1 * l1 - l2 * l2 + d * d) / (2f * d);
         float h = Mathf.Sqrt(Mathf.Max(0f, l1 * l1 - a * a));
         Vector3 E2 = S + dir * a + pole * h;
-
         Quaternion ru = upper.rotation, rl = lower.rotation;
-        upper.rotation = Quaternion.Slerp(ru, Quaternion.FromToRotation(E - S, E2 - S) * ru, s.w);
-        // the lower arm hangs off the moved upper arm: measure it again after the upper arm turned
+        upper.rotation = Quaternion.Slerp(ru, Quaternion.FromToRotation(E - S, E2 - S) * ru, w);
         Vector3 Eb = lower.position, Wb = hand.position;
-        lower.rotation = Quaternion.Slerp(rl, Quaternion.FromToRotation(Wb - Eb, handPos - Eb) * lower.rotation, s.w);
-        hand.rotation = Quaternion.Slerp(hand.rotation, handRot, s.w);
+        lower.rotation = Quaternion.Slerp(rl, Quaternion.FromToRotation(Wb - Eb, handPos - Eb) * lower.rotation, w);
+        hand.rotation = Quaternion.Slerp(hand.rotation, handRot, w);
     }
 
-    /// <summary>Feet placed relative to the hips (rig axes: x right, y up, z forward): a rider's feet in the stirrups.</summary>
-    public sealed class Legs { public Vector3 foot = new Vector3(0.30f, -0.80f, 0.06f); public Vector3 kneePole = new Vector3(0.35f, 0.1f, 1f); }
-
-    public static void SolveLegs(Rig r, Legs l)
+    /// <summary>The off hand closes on the main hand's weapon at weapon-local Y = <paramref name="shaftY"/>, thumb toward the
+    /// business end like the main hand, its wrist roll kept as close to the clip's as the shaft allows.</summary>
+    static void SecondHand(Rig r, Grip main, bool mainLeft, float shaftY, float w)
     {
-        Vector3 hips = r.Bone(HumanBodyBones.Hips).position;
-        foreach (bool left in new[] { false, true })
-        {
-            Transform up = r.Bone(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg), lo = r.Bone(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg), ft = r.Bone(left ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
-            Vector3 off = left ? new Vector3(-l.foot.x, l.foot.y, l.foot.z) : l.foot;
-            Vector3 pole = left ? new Vector3(-l.kneePole.x, l.kneePole.y, l.kneePole.z) : l.kneePole;
-            Quaternion footRot = ft.rotation;
-            Vector3 S = up.position, K = lo.position, A = ft.position;
-            Vector3 target = hips + off;
-            float l1 = (K - S).magnitude, l2 = (A - K).magnitude, d = Mathf.Clamp((target - S).magnitude, 0.05f, (l1 + l2) * 0.999f);
-            Vector3 dir = (target - S).normalized; pole = (pole - Vector3.Dot(pole, dir) * dir).normalized;
-            float a = (l1 * l1 - l2 * l2 + d * d) / (2f * d), h = Mathf.Sqrt(Mathf.Max(0f, l1 * l1 - a * a));
-            Vector3 K2 = S + dir * a + pole * h;
-            up.rotation = Quaternion.FromToRotation(K - S, K2 - S) * up.rotation;
-            lo.rotation = Quaternion.FromToRotation(ft.position - lo.position, target - lo.position) * lo.rotation;
-            ft.rotation = footRot;
-        }
+        if (w <= 0.0001f) return;
+        Transform mh = r.Bone(mainLeft ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+        Transform oh = r.Bone(mainLeft ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+        var (wp, wr) = Place(main, mainLeft);
+        Quaternion weaponRot = mh.rotation * wr;
+        Vector3 hold = mh.TransformPoint(wp) + weaponRot * (new Vector3(0f, shaftY, 0f) * main.scale);
+        Vector3 shaft = mh.rotation * Slot(mainLeft) * Vector3.up;
+        Vector3 back = oh.rotation * Slot(!mainLeft) * Vector3.forward;
+        back = back - Vector3.Dot(back, shaft) * shaft;
+        if (back.sqrMagnitude < 1e-4f) back = Vector3.Cross(shaft, Vector3.right);
+        Quaternion handRot = Quaternion.LookRotation(back.normalized, shaft) * Quaternion.Inverse(Slot(!mainLeft));
+        SolveArm(r, !mainLeft, hold - handRot * PalmOf(main, !mainLeft), handRot, w);
     }
 
     /// <summary>A bow whose rigged string is pulled to the drawing hand: the string bone follows the hand once it is behind the nock.</summary>
     public sealed class BowString
     {
-        public string prefab; public Grip grip; public Vector3 pinch = new Vector3(-0.10f, -0.03f, 0f);   // right-hand-local point the string rests on
+        public string prefab; public Grip grip; public Vector3 pinch = new Vector3(-0.10f, -0.03f, 0.02f);   // right-hand-local point the string rests on
         public Func<float, float> pull = u => 1f;   // 0 = string at rest, 1 = on the hand (per clip phase)
-        internal Transform bone, parent, bow; internal Vector3 restLocal; internal string path; internal float maxW, maxBehind, lat;
+        internal Transform bone, parent, bow; internal Vector3 restLocal; internal string path; internal float maxW;
         internal AnimationCurve[] curves = { new AnimationCurve(), new AnimationCurve(), new AnimationCurve() };
 
         internal void Attach(Rig r)
         {
             var go = (GameObject)UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(prefab), r.Bone(HumanBodyBones.LeftHand), false);
-            go.name = System.IO.Path.GetFileNameWithoutExtension(prefab);
+            go.name = Path.GetFileNameWithoutExtension(prefab);
             var (pos, rot) = Place(grip, true);
             go.transform.localRotation = rot; go.transform.localScale = Vector3.one * grip.scale; go.transform.localPosition = pos;
             bow = go.transform;
@@ -177,87 +191,315 @@ public static class UnitStance
         {
             Transform hand = r.Bone(HumanBodyBones.RightHand);
             Vector3 rest = parent.TransformPoint(restLocal), target = hand.TransformPoint(pinch);
+            // the string can only be pulled toward the archer (the bow belly side) and only so far off its plane
             Vector3 toward = -bow.right, d = target - rest;
             float behind = Vector3.Dot(d, toward), lateral = (d - toward * behind).magnitude;
-            float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.06f, 0.18f, behind)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.7f, lateral))) * pull(u);
+            float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.04f, 0.14f, behind)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 0.55f, lateral))) * pull(u);
             Vector3 local = parent.InverseTransformPoint(Vector3.Lerp(rest, target, w));
-            if (w > maxW) maxW = w; if (Mathf.Abs(behind) > Mathf.Abs(maxBehind)) { maxBehind = behind; lat = lateral; }
+            maxW = Mathf.Max(maxW, w);
             for (int i = 0; i < 3; i++) curves[i].AddKey(new Keyframe(t, local[i]));
         }
     }
 
-    // ---- bake ------------------------------------------------------------------------------------------------------------
-    public sealed class Hand { public Grip grip; public Func<float, Spec> stance; public Func<Rig, float, Spec> live;   // live: spec from the current pose (e.g. aim along the hands)
-         public float[] curl; public Func<float, float> grab; }
+    // ---- gait ----------------------------------------------------------------------------------------------------------------
+    /// <summary>
+    /// Ground speed (rig metres/s) at which the clip's feet do not slide, and the normalized time the left foot lands.
+    /// A planted foot moves backwards relative to the hips at exactly the ground speed, in place or with root motion.
+    /// </summary>
+    public static (float speed, float leftDown) Gait(AnimationClip clip)
+    {
+        KayKit kay = null;
+        using var rig = new Rig();
+        const int n = 120;
+        var l = new Vector3[n + 1]; var r = new Vector3[n + 1];
+        for (int i = 0; i <= n; i++)
+        {
+            SamplePose(rig, clip, clip.length * i / n, ref kay);
+            Feet(rig, out l[i], out r[i]);
+        }
+        kay?.Dispose();
+        return GaitOf(l, r, clip.length);
+    }
 
-    /// <summary>Samples <paramref name="source"/> at 30 fps, replaces the arms by the weapon stances, closes the fingers and writes the muscle clip.</summary>
-    public static AnimationClip Bake(string name, AnimationClip source, Hand right, Hand left, bool loop, float[] impactTimes = null, Legs legs = null, BowString bowString = null)
+    static void Feet(Rig rig, out Vector3 l, out Vector3 r)
+    {
+        Vector3 h = rig.Bone(HumanBodyBones.Hips).position;
+        h.y = 0f;
+        l = rig.Bone(HumanBodyBones.LeftFoot).position - h;
+        r = rig.Bone(HumanBodyBones.RightFoot).position - h;
+    }
+
+    // Samples cover one cycle evenly (first = last for a loop).
+    static (float speed, float leftDown) GaitOf(Vector3[] l, Vector3[] r, float length)
+    {
+        int n = l.Length - 1;
+        float minL = l.Min(p => p.y), minR = r.Min(p => p.y), tol = 0.04f, step = length / n;
+        var speeds = new List<float>();
+        float leftDown = 0f; bool found = false;
+        for (int i = 1; i <= n; i++)
+        {
+            if (l[i].y < minL + tol && l[i - 1].y < minL + tol) speeds.Add(Flat(l[i] - l[i - 1]).magnitude / step);
+            if (r[i].y < minR + tol && r[i - 1].y < minR + tol) speeds.Add(Flat(r[i] - r[i - 1]).magnitude / step);
+            if (!found && l[i].y < minL + tol && l[i - 1].y >= minL + tol) { leftDown = i / (float)n; found = true; }
+        }
+        speeds.Sort();
+        return (speeds.Count > 0 ? speeds[speeds.Count / 2] : 0f, leftDown % 1f);
+    }
+
+    static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+    // ---- KayKit source -------------------------------------------------------------------------------------------------------
+    /// <summary>
+    /// KayKit Character Animations (CC0) ship as Generic clips on "Rig_Medium". A Humanoid avatar is built for that rig in
+    /// memory from its T-Pose, so a KayKit clip reaches the Polytope rig as a human muscle pose, as the Mixamo clips do
+    /// through their importers. Rig_Medium has no neck, shoulders or fingers: those stay at rest (fingers are set by the bake).
+    /// </summary>
+    public sealed class KayKit : IDisposable
+    {
+        const string Dir = "Assets/Art/Source/KayKit_CharacterAnimations/Animations/";
+        static readonly string[] Files = { "General", "MovementBasic", "CombatMelee", "CombatRanged", "Tools", "Simulation" };
+        static readonly Dictionary<string, string> Map = new Dictionary<string, string>
+        {
+            ["hips"] = "Hips", ["spine"] = "Spine", ["chest"] = "Chest", ["head"] = "Head",
+            ["upperarm.l"] = "LeftUpperArm", ["lowerarm.l"] = "LeftLowerArm", ["wrist.l"] = "LeftHand",
+            ["upperarm.r"] = "RightUpperArm", ["lowerarm.r"] = "RightLowerArm", ["wrist.r"] = "RightHand",
+            ["upperleg.l"] = "LeftUpperLeg", ["lowerleg.l"] = "LeftLowerLeg", ["foot.l"] = "LeftFoot", ["toes.l"] = "LeftToes",
+            ["upperleg.r"] = "RightUpperLeg", ["lowerleg.r"] = "RightLowerLeg", ["foot.r"] = "RightFoot", ["toes.r"] = "RightToes",
+        };
+        readonly GameObject go; readonly Avatar avatar; readonly HumanPoseHandler handler;
+
+        public KayKit()
+        {
+            go = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Dir + "Rig_Medium_General.fbx"));
+            go.hideFlags = HideFlags.HideAndDontSave;
+            Clip("T-Pose").SampleAnimation(go, 0f);
+            var human = Map.Select(kv => new HumanBone { boneName = kv.Key, humanName = kv.Value, limit = new HumanLimit { useDefaultValues = true } }).ToArray();
+            var skeleton = go.GetComponentsInChildren<Transform>(true)
+                .Select(t => new SkeletonBone { name = t.name, position = t.localPosition, rotation = t.localRotation, scale = t.localScale }).ToArray();
+            avatar = AvatarBuilder.BuildHumanAvatar(go, new HumanDescription
+            {
+                human = human, skeleton = skeleton, upperArmTwist = 0.5f, lowerArmTwist = 0.5f, upperLegTwist = 0.5f, lowerLegTwist = 0.5f,
+                armStretch = 0.05f, legStretch = 0.05f, feetSpacing = 0f, hasTranslationDoF = false,
+            });
+            if (!avatar.isValid || !avatar.isHuman) throw new InvalidOperationException("KayKit avatar invalid");
+            handler = new HumanPoseHandler(avatar, go.transform);
+        }
+
+        public static bool Owns(AnimationClip c) => !c.humanMotion && AssetDatabase.GetAssetPath(c).StartsWith(Dir);
+
+        public static AnimationClip Clip(string name) => Files
+            .SelectMany(f => AssetDatabase.LoadAllAssetsAtPath(Dir + "Rig_Medium_" + f + ".fbx").OfType<AnimationClip>())
+            .FirstOrDefault(c => c.name == name) ?? throw new ArgumentException("KayKit clip " + name);
+
+        public void Pose(AnimationClip clip, float t, ref HumanPose pose) { clip.SampleAnimation(go, t); handler.GetHumanPose(ref pose); }
+        public void SetPose(ref HumanPose pose) => handler.SetHumanPose(ref pose);
+        public Transform Slot(bool left) => go.GetComponentsInChildren<Transform>(true).First(t => t.name == (left ? "handslot.l" : "handslot.r"));
+
+        public void Dispose() { handler.Dispose(); UnityEngine.Object.DestroyImmediate(avatar); UnityEngine.Object.DestroyImmediate(go); }
+    }
+
+    /// <summary>Puts the rig in the source clip's pose at time t: Humanoid clips sample directly, KayKit clips go through muscle space.</summary>
+    public static void SamplePose(Rig rig, AnimationClip clip, float t, ref KayKit kay)
+    {
+        if (!KayKit.Owns(clip)) { clip.SampleAnimation(rig.go, t); return; }
+        kay ??= new KayKit();
+        var pose = new HumanPose();
+        kay.Pose(clip, t, ref pose);
+        rig.handler.SetHumanPose(ref pose);
+    }
+
+    // ---- bake ----------------------------------------------------------------------------------------------------------------
+    public sealed class Hand
+    {
+        public Grip grip;
+        public Func<float, Spec> stance;          // IK weapon pose over normalized time (null = the clip's own arm)
+        public Func<Rig, float, Spec> live;       // spec from the current pose (e.g. aim the bow along the hands)
+        public float[] curl;                      // finger curl override (null = the grip's)
+        public Func<float, float> grab;           // 0..1 how closed the fingers are (null = 1)
+    }
+
+    /// <summary>One baked clip: source plus the layers applied on top of it.</summary>
+    public sealed class Take
+    {
+        public string name; public AnimationClip source; public bool loop;
+        public Hand right, left;
+        public float[] impacts;                   // normalized Impact markers
+        public float[] contacts;                  // normalized "Contact" markers: a work tool meets the tree/rock/wall
+        public BowString bow;
+        public AnimationClip blend; public float blendWeight;   // second leg clip mixed in phase (walk + run = march)
+        public AnimationClip arms;                // arms (shoulders to wrists) from this clip, phase-matched to the steps
+        public bool spine;                        // with arms: the spine, neck and head come from that clip too
+        public Action<float[]> muscles;           // fixed muscle values written over the composed pose (the rider's seat)
+        public float length;                      // > 0: output duration before retiming (a static source paced by its arms clip)
+        public float speed;                       // > 0: a loop retimed so its feet do not slide at this rig speed
+        public float timeScale = 1f;              // duration multiplier (non-loop pacing)
+        public float twoHandY = float.NaN;        // off hand closes on the main weapon at this weapon-local Y
+        public Func<float, float> twoHandW;       // its weight over normalized time (null = 1)
+        public bool mainLeft;                     // the two-handed weapon is in the left hand
+        public float tuck = KayKitTuck;           // KayKit arms only: how far a low arm is drawn in to the body
+        public Action<Rig, float> post;           // last touch on the pose before fingers (normalized time)
+    }
+
+    static readonly string[] ArmMuscles = { "Shoulder", "Arm ", "Forearm", "Hand Down-Up", "Hand In-Out" };
+    static readonly string[] SpineMuscles = { "Spine ", "Chest ", "UpperChest ", "Neck ", "Head " };
+
+    /// <summary>
+    /// KayKit arms are authored around a wide chibi torso: retargeted, a hanging arm stands ~0.45 "Arm Down-Up" further
+    /// out than the Mixamo mocap on this rig (idle −0.25 vs −0.72). A low arm is drawn in by that much; the correction
+    /// fades out as the arm rises, so overhead swings keep their reach.
+    /// </summary>
+    public const float KayKitTuck = 0.45f;
+
+    static void Tuck(float[] muscles, int[] downUp, float tuck)
+    {
+        foreach (int i in downUp)
+        {
+            float m = muscles[i], t = Mathf.Clamp01((m - 0.1f) / 0.7f);
+            muscles[i] = m - tuck * (1f - t * t * (3f - 2f * t));
+        }
+    }
+
+    /// <summary>Samples the take over one cycle at 30 fps and writes the muscle clip to <see cref="OutDir"/>.</summary>
+    public static AnimationClip Bake(Take k)
     {
         Directory.CreateDirectory(OutDir);
         var muscleNames = HumanTrait.MuscleName;
-        int n = Mathf.Max(2, Mathf.RoundToInt(source.length * Fps) + 1);
-        var curves = new AnimationCurve[muscleNames.Length];
-        for (int i = 0; i < curves.Length; i++) curves[i] = new AnimationCurve();
-        var root = new AnimationCurve[7];
-        for (int i = 0; i < 7; i++) root[i] = new AnimationCurve();
-        var poleR = new Vector3(0.55f, -0.8f, -0.3f); var poleL = new Vector3(-0.55f, -0.8f, -0.3f);
         var fingerIdx = FingerMuscles(muscleNames);
+        var armIdx = Enumerable.Range(0, muscleNames.Length).Where(i => ArmMuscles.Any(m => muscleNames[i].Contains(m)) && (muscleNames[i].StartsWith("Left") || muscleNames[i].StartsWith("Right"))).ToArray();
+        var spineIdx = Enumerable.Range(0, muscleNames.Length).Where(i => SpineMuscles.Any(m => muscleNames[i].StartsWith(m))).ToArray();
+        var downUp = new[] { Array.IndexOf(muscleNames, "Left Arm Down-Up"), Array.IndexOf(muscleNames, "Right Arm Down-Up") };
+        bool kayArms = k.arms != null ? KayKit.Owns(k.arms) : KayKit.Owns(k.source);
+        bool cyclic = k.loop && (k.blend != null || k.arms != null || k.speed > 0f);
+        float dA = 0f, dB = 0f, dC = 0f;
+        if (cyclic)
+        {
+            dA = Gait(k.source).leftDown;
+            if (k.blend != null) dB = Gait(k.blend).leftDown;
+            if (k.arms != null) dC = Gait(k.arms).leftDown;
+        }
+        float T = (k.length > 0f ? k.length : k.blend != null ? Mathf.Lerp(k.source.length, k.blend.length, k.blendWeight) : k.source.length) * k.timeScale;
+        int n = Mathf.Max(2, Mathf.RoundToInt(T * Fps) + 1);
+        var frames = new float[n][]; var bodies = new (Vector3 p, Quaternion q)[n];
+        var feetL = new Vector3[n]; var feetR = new Vector3[n];
+        var bowKeys = new List<(float u, Vector3 local)>();
         float maxErr = 0f; string worst = "-";
         Quaternion prevQ = Quaternion.identity;
-
+        KayKit kay = null;
         using (var rig = new Rig())
         {
-            bowString?.Attach(rig);
+            k.bow?.Attach(rig);
             for (int f = 0; f < n; f++)
             {
-                float t = Mathf.Min(f / Fps, source.length), u = t / Mathf.Max(0.0001f, source.length);
-                source.SampleAnimation(rig.go, t);
-                if (legs != null) SolveLegs(rig, legs);
-                if (right?.live != null) Solve(rig, right.grip, false, right.live(rig, u), poleR); else if (right?.stance != null) Solve(rig, right.grip, false, right.stance(u), poleR);
-                if (left?.live != null) Solve(rig, left.grip, true, left.live(rig, u), poleL); else if (left?.stance != null) Solve(rig, left.grip, true, left.stance(u), poleL);
+                float u = f / (float)(n - 1);
+                float Phase(float d, float len) => cyclic ? ((u + d) % 1f) * len : Mathf.Min(u * T / k.timeScale, len);
                 var pose = new HumanPose();
+                SamplePose(rig, k.source, Phase(dA, k.source.length), ref kay);
                 rig.handler.GetHumanPose(ref pose);
-                ApplyFingers(pose.muscles, fingerIdx, right, false, u);
-                ApplyFingers(pose.muscles, fingerIdx, left, true, u);
-                // read the pose back through the avatar's muscle limits: how far did the weapon end up from the palm?
-                rig.handler.SetHumanPose(ref pose);
-                foreach (var (hd, isLeft) in new[] { (right, false), (left, true) })
+                if (k.blend != null)
                 {
-                    if (hd?.stance == null) continue;
-                    Spec sp = hd.stance(u);
-                    if (sp.w < 0.99f || sp.rotOnly) continue;
-                    var (gw, hr) = Target(rig, hd.grip, isLeft, sp);
-                    Transform hb = rig.Bone(isLeft ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
-                    float e = (hb.position + hb.rotation * Side(hd.grip, isLeft).palm - gw).magnitude;
-                    if (e > maxErr) { maxErr = e; worst = $"{(isLeft ? "L" : "R")} t={t:F2}"; }
+                    var pb = new HumanPose();
+                    SamplePose(rig, k.blend, Phase(dB, k.blend.length), ref kay);
+                    rig.handler.GetHumanPose(ref pb);
+                    for (int i = 0; i < pose.muscles.Length; i++) pose.muscles[i] = Mathf.Lerp(pose.muscles[i], pb.muscles[i], k.blendWeight);
+                    pose.bodyPosition = Vector3.Lerp(pose.bodyPosition, pb.bodyPosition, k.blendWeight);
+                    pose.bodyRotation = Quaternion.Slerp(pose.bodyRotation, pb.bodyRotation, k.blendWeight);
                 }
-                bowString?.Key(rig, t, u);
-                for (int i = 0; i < muscleNames.Length; i++) curves[i].AddKey(new Keyframe(t, pose.muscles[i]));
-                Vector3 p = pose.bodyPosition; Quaternion q = pose.bodyRotation;
+                if (k.arms != null)
+                {
+                    var pc = new HumanPose();
+                    SamplePose(rig, k.arms, Phase(dC, k.arms.length), ref kay);
+                    rig.handler.GetHumanPose(ref pc);
+                    foreach (int i in armIdx) pose.muscles[i] = pc.muscles[i];
+                    if (k.spine) foreach (int i in spineIdx) pose.muscles[i] = pc.muscles[i];
+                }
+                if (kayArms) Tuck(pose.muscles, downUp, k.tuck);
+                k.muscles?.Invoke(pose.muscles);
+                rig.handler.SetHumanPose(ref pose);
+
+                foreach (var (hd, left) in new[] { (k.right, false), (k.left, true) })
+                {
+                    if (hd == null) continue;
+                    if (hd.live != null) Solve(rig, hd.grip, left, hd.live(rig, u));
+                    else if (hd.stance != null) Solve(rig, hd.grip, left, hd.stance(u));
+                }
+                if (!float.IsNaN(k.twoHandY))
+                    SecondHand(rig, (k.mainLeft ? k.left : k.right).grip, k.mainLeft, k.twoHandY, k.twoHandW?.Invoke(u) ?? 1f);
+                k.post?.Invoke(rig, u);
+
+                rig.handler.GetHumanPose(ref pose);
+                ApplyFingers(pose.muscles, fingerIdx, k.right, false, u);
+                ApplyFingers(pose.muscles, fingerIdx, k.left, true, u);
+                if (!float.IsNaN(k.twoHandY)) ApplyFingers(pose.muscles, fingerIdx, new Hand { grip = (k.mainLeft ? k.left : k.right).grip, grab = k.twoHandW }, !k.mainLeft, u);
+                // read back through the avatar's muscle limits: how far did each weapon end up from its palm?
+                rig.handler.SetHumanPose(ref pose);
+                foreach (var (hd, left) in new[] { (k.right, false), (k.left, true) })
+                {
+                    if (hd?.stance == null || hd.live != null) continue;
+                    Spec sp = hd.stance(u);
+                    if (sp.w < 0.99f) continue;
+                    var (gw, _) = Target(rig, left, sp);
+                    Transform hb = rig.Bone(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+                    float e = (hb.TransformPoint(PalmOf(hd.grip, left)) - gw).magnitude;
+                    if (e > maxErr) { maxErr = e; worst = $"{(left ? "L" : "R")} u={u:F2}"; }
+                }
+                if (k.bow != null) { k.bow.Key(rig, u, u); }
+                Feet(rig, out feetL[f], out feetR[f]);
+                frames[f] = (float[])pose.muscles.Clone();
+                Quaternion q = pose.bodyRotation;
                 if (f > 0 && Quaternion.Dot(q, prevQ) < 0f) q = new Quaternion(-q.x, -q.y, -q.z, -q.w);
                 prevQ = q;
-                float[] v = { p.x, p.y, p.z, q.x, q.y, q.z, q.w };
-                for (int i = 0; i < 7; i++) root[i].AddKey(new Keyframe(t, v[i]));
+                bodies[f] = (pose.bodyPosition, q);
             }
         }
-        if (bowString != null) Debug.Log($"[UnitStance] {name}: string pull max {bowString.maxW:F2} (behind {bowString.maxBehind:F2} m, lateral {bowString.lat:F2} m)");
-        if (maxErr > 0.03f) Debug.LogWarning($"[UnitStance] {name}: weapon leaves the palm by {maxErr * 100f:F1} cm at {worst} (arm too short or beyond muscle limits)");
-        else Debug.Log($"[UnitStance] {name}: max grip error {maxErr * 100f:F1} cm");
-        var clip = new AnimationClip { name = name, frameRate = Fps };
-        for (int i = 0; i < muscleNames.Length; i++) clip.SetCurve("", typeof(Animator), muscleNames[i], curves[i]);
+        kay?.Dispose();
+
+        float length = T;
+        if (k.speed > 0f && k.loop)
+        {
+            float v = GaitOf(feetL, feetR, T).speed;
+            if (v > 0.01f) length = T * v / k.speed;
+            Debug.Log($"[UnitStance] {k.name}: natural {v:F2} m/s over {T:F2} s → {length:F2} s for {k.speed:F2} m/s");
+        }
+        if (maxErr > 0.03f) Debug.LogWarning($"[UnitStance] {k.name}: weapon leaves the palm by {maxErr * 100f:F1} cm at {worst}");
+
+        var clip = new AnimationClip { name = k.name, frameRate = Fps };
+        for (int i = 0; i < muscleNames.Length; i++)
+        {
+            var c = new AnimationCurve();
+            for (int f = 0; f < n; f++) c.AddKey(new Keyframe(length * f / (n - 1), frames[f][i]));
+            clip.SetCurve("", typeof(Animator), muscleNames[i], c);
+        }
         string[] rn = { "RootT.x", "RootT.y", "RootT.z", "RootQ.x", "RootQ.y", "RootQ.z", "RootQ.w" };
-        for (int i = 0; i < 7; i++) clip.SetCurve("", typeof(Animator), rn[i], root[i]);
-        if (bowString != null)
-            for (int i = 0; i < 3; i++) clip.SetCurve(bowString.path, typeof(Transform), "localPosition." + "xyz"[i], bowString.curves[i]);
+        for (int j = 0; j < 7; j++)
+        {
+            var c = new AnimationCurve();
+            for (int f = 0; f < n; f++)
+            {
+                var (p, q) = bodies[f];
+                float[] v = { p.x, p.y, p.z, q.x, q.y, q.z, q.w };
+                c.AddKey(new Keyframe(length * f / (n - 1), v[j]));
+            }
+            clip.SetCurve("", typeof(Animator), rn[j], c);
+        }
+        if (k.bow != null)
+            for (int i = 0; i < 3; i++)
+            {
+                var c = new AnimationCurve(k.bow.curves[i].keys.Select(x => new Keyframe(x.time * length, x.value)).ToArray());
+                clip.SetCurve(k.bow.path, typeof(Transform), "localPosition." + "xyz"[i], c);
+            }
         var settings = AnimationUtility.GetAnimationClipSettings(clip);
-        settings.loopTime = loop;
+        settings.loopTime = k.loop;
         AnimationUtility.SetAnimationClipSettings(clip, settings);
-        if (impactTimes != null)
-            AnimationUtility.SetAnimationEvents(clip, impactTimes.Select(x => new AnimationEvent { functionName = UnitAnimatorBuilder.ImpactEvent, time = x * source.length }).ToArray());
-        string path = OutDir + name + ".anim";
-        AssetDatabase.DeleteAsset(path);
-        AssetDatabase.CreateAsset(clip, path);
-        return clip;
+        var events = (k.impacts ?? new float[0]).Select(x => new AnimationEvent { functionName = UnitAnimatorBuilder.ImpactEvent, time = x * length })
+            .Concat((k.contacts ?? new float[0]).Select(x => new AnimationEvent { functionName = UnitAnimatorBuilder.ContactEvent, time = x * length })).ToArray();
+        AnimationUtility.SetAnimationEvents(clip, events);
+        string path = OutDir + k.name + ".anim";
+        var existing = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+        if (existing == null) { AssetDatabase.CreateAsset(clip, path); return clip; }
+        EditorUtility.CopySerialized(clip, existing);   // same asset, same GUID: controllers keep their references
+        UnityEngine.Object.DestroyImmediate(clip);
+        EditorUtility.SetDirty(existing);
+        return existing;
     }
 
     static Dictionary<string, int[]> FingerMuscles(string[] names)
@@ -278,13 +520,12 @@ public static class UnitStance
         return map;
     }
 
-    // Proximal bends most, the tip joints follow; the thumb closes over the fingers.
+    // Proximal bends most, the tip joints follow; the thumb closes over the fingers. A hand without a grip relaxes.
     static void ApplyFingers(float[] muscles, Dictionary<string, int[]> idx, Hand hand, bool left, float u)
     {
-        if (hand == null) return;
-        float grab = hand.grab != null ? hand.grab(u) : 1f;
+        float grab = hand?.grab != null ? hand.grab(u) : 1f;
         var ix = idx[left ? "Left" : "Right"];
-        float[] c = hand.curl ?? hand.grip?.curl ?? Fist;
+        float[] c = hand?.curl ?? hand?.grip?.curl ?? Relaxed;
         for (int f = 0; f < 5; f++)
             for (int j = 0; j < 3; j++)
             {
