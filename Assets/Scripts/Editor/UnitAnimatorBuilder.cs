@@ -32,7 +32,8 @@ public static class UnitAnimatorBuilder
 
     private static readonly Dictionary<string, Dictionary<string, string>> Overrides = new()
     {
-        ["Worker"] = new() { ["AttackIdle"] = "MX_Common_Idle" },
+        // The empty-handed Mixamo walk leaves the axe arm raised and the other arm stiff on this rig; the tool walk reads correctly.
+        ["Worker"] = new() { ["AttackIdle"] = "MX_Common_Idle", ["Walk"] = "MX_Worker_WalkTool", ["Run"] = "MX_Worker_WalkTool" },
         ["Spearman"] = new()
         {
             ["Idle"] = "ST_Spearman_Idle", ["Walk"] = "ST_Spearman_Walk", ["Run"] = "ST_Spearman_Run", ["AttackIdle"] = "ST_Spearman_AttackIdle",
