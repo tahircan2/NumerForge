@@ -122,7 +122,8 @@ public static class UnitMotion
             March(u, R(Step(PikeUp, 0.012f, 0.06f)), L(), Mx("MX_Shield_Walk")),
             Run_(u, R(Step(K(0.26f, -0.34f, 0.24f, 0.1f, 0.8f, 0.6f, 1f, 0f, 0.1f), 0.02f, 0.06f)), L(), Mx("MX_Shield_Run")),
             One("ST_Spearman_AttackIdle", KK("Melee_Blocking"), true, R(), L()),
-            One("ST_Spearman_Strike", KK("Melee_1H_Attack_Stab"), false, R(), L(), StrikeImpact("Melee_1H_Attack_Stab")),
+            // the spear lands at full reach, where the thrust stops
+            One("ST_Spearman_Strike", KK("Melee_1H_Attack_Stab"), false, R(), L(), Contacts("Melee_1H_Attack_Stab").Take(1).ToArray()),
             One("ST_Spearman_Brace", KK("Melee_Blocking"), true, R(), L()),
             One("ST_Spearman_Hit", KK("Melee_Block_Hit"), false, R(), L()),
             One("ST_Spearman_Die", KK("Death_A"), false, R(), L()),
@@ -171,7 +172,8 @@ public static class UnitMotion
             March(u, R(Step(StaffUp, 0.015f, 0.12f)), null, KK("Walking_A"), true),
             Run_(u, R(Step(K(0.27f, -0.3f, 0.22f, 0.1f, 0.9f, 0.45f, 1f, 0f, 0.15f), 0.02f, 0.1f)), null, KK("Running_A"), true),
             One("ST_NumericAdept_AttackIdle", KK("Idle_B"), true, R(Hold(StaffUp)), null),
-            One("ST_NumericAdept_Strike", KK("Ranged_Magic_Shoot"), false, R(), null, StrikeImpact("Ranged_Magic_Shoot")),
+            // the bolt leaves as the thrust ends, the arm out (its fastest frame is mid-push)
+            One("ST_NumericAdept_Strike", KK("Ranged_Magic_Shoot"), false, R(), null, Contacts("Ranged_Magic_Shoot").Take(1).ToArray()),
             One("ST_NumericAdept_Channel", KK("Ranged_Magic_Raise"), false, R(), null),
             One("ST_NumericAdept_Hit", KK("Hit_A"), false, R(), null),
             One("ST_NumericAdept_Die", KK("Death_A"), false, R(), null),
@@ -226,35 +228,40 @@ public static class UnitMotion
         return "cavalry baked";
     }
 
-    /// <summary>Tool contacts of a work loop: the right hand's speed peaks (each a swing meeting its target), at least 0.3 s
-    /// apart and above half the fastest one.</summary>
+    /// <summary>Tool contacts of a work loop: where the right hand stops after a fast swing down or out (the tool meets the
+    /// tree, rock or wall; the hand reaches the bush), at least 0.3 s apart. Backswings, up or back toward the body, and the
+    /// swing's fastest frame (still in the air) make no contact.</summary>
     public static float[] Contacts(string kayKitClip)
     {
         var clip = KK(kayKitClip);
         KayKit kay = null;
         using var rig = new Rig();
         const int n = 120;
-        var v = new float[n + 1];
-        Vector3 prev = default;
-        for (int i = 0; i <= n; i++)
+        var p = new Vector3[n];
+        for (int i = 0; i < n; i++)
         {
             SamplePose(rig, clip, clip.length * i / n, ref kay);
-            Vector3 r = rig.Bone(HumanBodyBones.RightHand).position;
-            v[i] = i == 0 ? 0f : (r - prev).magnitude;
-            prev = r;
+            p[i] = rig.go.transform.InverseTransformPoint(rig.Bone(HumanBodyBones.RightHand).position);
         }
         kay?.Dispose();
-        v[0] = v[n];   // the loop wraps
+        int W(int i) => ((i % n) + n) % n;   // the loop wraps
+        var v = new float[n];                // hand travel into frame i
+        for (int i = 0; i < n; i++) v[i] = (p[i] - p[W(i - 1)]).magnitude;
         float max = v.Max(), gap = 0.3f / clip.length;
-        var peaks = new List<float>();
-        for (int i = 1; i < n; i++)
-            if (v[i] >= max * 0.5f && v[i] >= v[i - 1] && v[i] >= v[i + 1])
-            {
-                float u = i / (float)n;
-                if (peaks.Count > 0 && u - peaks[peaks.Count - 1] < gap) { if (v[i] > v[Mathf.RoundToInt(peaks[peaks.Count - 1] * n)]) peaks[peaks.Count - 1] = u; }
-                else peaks.Add(u);
-            }
-        return peaks.ToArray();
+        var res = new List<float>();
+        for (int i = 0; i < n; i++)
+        {
+            if (v[i] < max * 0.5f || v[i] < v[W(i - 1)] || v[i] < v[W(i + 1)]) continue;
+            int a = i, b = i;
+            while (v[W(a - 1)] > v[i] * 0.25f && i - a < n / 2) a--;
+            while (v[W(b + 1)] > v[i] * 0.25f && b - i < n / 2) b++;
+            Vector3 d = p[W(b)] - p[W(a - 1)];
+            if (d.z - d.y <= 0f) continue;
+            float u = W(b) / (float)n;
+            if (!res.Any(x => Mathf.Abs(Mathf.Repeat(x - u + 0.5f, 1f) - 0.5f) < gap)) res.Add(u);
+        }
+        res.Sort();
+        return res.ToArray();
     }
 
     /// <summary>Impact = the frame the faster hand moves fastest (10–90% of the clip): the blow lands, the string is loosed.</summary>

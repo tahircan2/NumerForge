@@ -251,14 +251,13 @@ public static class UnitStance
     /// <summary>
     /// Foot locking for a locomotion loop retimed to <paramref name="speed"/>: while a foot is down it slides straight back
     /// at exactly that speed on its own line, so it stays put on the ground as the unit moves. Blends of walk and run (or a
-    /// mocap's own drift) otherwise let a planted foot wander sideways. Legs are re-solved, the rest of the pose is kept;
-    /// lock weight eases in and out over a few frames at touch-down and lift-off.
+    /// mocap's own drift) otherwise let a planted foot wander sideways. Legs are re-solved, the rest of the pose is kept.
     /// </summary>
     static void LockFeet(float speed, float length, float[][] frames, (Vector3 p, Quaternion q)[] bodies, Vector3[] footL, Vector3[] footR)
     {
         int n = frames.Length, m = n - 1;   // frame n-1 repeats frame 0
         float dt = length / m;
-        var targets = new[] { Plant(footL, m, dt, speed), Plant(footR, m, dt, speed) };
+        var targets = new[] { Plant(footL, m, dt, speed, 0.04f), Plant(footR, m, dt, speed, 0.04f) };
         using var rig = new Rig();
         var pose = new HumanPose();
         for (int f = 0; f < m; f++)
@@ -266,10 +265,7 @@ public static class UnitStance
             pose.muscles = frames[f]; pose.bodyPosition = bodies[f].p; pose.bodyRotation = bodies[f].q;
             rig.handler.SetHumanPose(ref pose);
             for (int side = 0; side < 2; side++)
-            {
-                var (pos, w) = targets[side][f];
-                if (w > 0.001f) SolveLeg(rig, side == 0, rig.go.transform.TransformPoint(pos), w);
-            }
+                SolveLeg(rig, side == 0, rig.go.transform.TransformPoint(targets[side][f]), 1f);
             rig.handler.GetHumanPose(ref pose);
             frames[f] = (float[])pose.muscles.Clone();
             Quaternion q = pose.bodyRotation;
@@ -280,18 +276,21 @@ public static class UnitStance
         bodies[m] = bodies[0];
     }
 
-    /// <summary>Per frame of one foot: where it should be (rig space) and how strongly. A stance is a run of frames within
-    /// 4 cm of the foot's lowest point; over it the foot keeps its mid-stance spot, moving back along -Z at the ground speed.</summary>
-    static (Vector3 pos, float w)[] Plant(Vector3[] foot, int m, float dt, float speed)
+    /// <summary>Per frame of one foot of a loop: where it should be (rig space). A stance is a run of frames within
+    /// <paramref name="tol"/> of the foot's lowest point; over it the foot moves straight back along -Z at the ground speed
+    /// on the line that best fits the source stance. Each swing carries the foot from one stance's offset to the next one's,
+    /// eased over the whole swing, so the foot never snaps when a source's stride differs from the locked one.</summary>
+    internal static Vector3[] Plant(Vector3[] foot, int m, float dt, float speed, float tol)
     {
-        const int Ease = 3;
-        var res = new (Vector3, float)[m];
+        var res = (Vector3[])foot.Clone();
         float min = float.MaxValue;
         for (int f = 0; f < m; f++) min = Mathf.Min(min, foot[f].y);
-        bool Down(int f) => foot[((f % m) + m) % m].y < min + 0.04f;
+        int W(int f) => ((f % m) + m) % m;
+        bool Down(int f) => foot[W(f)].y < min + tol;
         int start = 0;
         while (start < m && Down(start)) start++;   // begin the scan on a lifted frame so a stance is never split by the wrap
         if (start == m) return res;
+        var stances = new List<(int a, int b)>();
         for (int i = 1; i <= m; i++)
         {
             int a = start + i;
@@ -299,15 +298,20 @@ public static class UnitStance
             int b = a;
             while (Down(b + 1) && b - a < m) b++;
             float mid = (a + b) * 0.5f;
-            Vector3 anchor = foot[((Mathf.RoundToInt(mid) % m) + m) % m];
-            for (int g = a - Ease; g <= b + Ease; g++)
+            Vector3 c = Vector3.zero;
+            for (int g = a; g <= b; g++) c += foot[W(g)] + Vector3.forward * (speed * (g - mid) * dt);
+            c /= b - a + 1;
+            for (int g = a; g <= b; g++) res[W(g)] = new Vector3(c.x, foot[W(g)].y, c.z - speed * (g - mid) * dt);
+            stances.Add((a, b));
+        }
+        for (int s = 0; s < stances.Count; s++)
+        {
+            int b0 = stances[s].b, a1 = stances[(s + 1) % stances.Count].a + (s + 1 == stances.Count ? m : 0);
+            Vector3 d0 = res[W(b0)] - foot[W(b0)], d1 = res[W(a1)] - foot[W(a1)];
+            for (int g = b0 + 1; g < a1; g++)
             {
-                float w = g < a ? 1f - (a - g) / (Ease + 1f) : g > b ? 1f - (g - b) / (Ease + 1f) : 1f;
-                w = w * w * (3f - 2f * w);
-                int idx = ((g % m) + m) % m;
-                Vector3 own = foot[idx];
-                var target = new Vector3(anchor.x, own.y, anchor.z - speed * (g - mid) * dt);
-                if (w > res[idx].Item2) res[idx] = (target, w);
+                float u = (g - b0) / (float)(a1 - b0);
+                res[W(g)] = foot[W(g)] + Vector3.Lerp(d0, d1, u * u * (3f - 2f * u));
             }
         }
         return res;
@@ -317,25 +321,48 @@ public static class UnitStance
     /// the foot's orientation kept.</summary>
     static void SolveLeg(Rig r, bool left, Vector3 anklePos, float w)
     {
-        Transform upper = r.Bone(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
-        Transform lower = r.Bone(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
         Transform foot = r.Bone(left ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
         Quaternion footRot = foot.rotation;
-        Vector3 H = upper.position, K = lower.position, A = foot.position;
+        TwoBone(r.Bone(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg),
+            r.Bone(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg), foot, anklePos, w, r.go.transform.forward);
+        foot.rotation = footRot;
+    }
+
+    /// <summary>Two-bone IK: <paramref name="upper"/> → <paramref name="lower"/> → <paramref name="end"/> onto the target
+    /// (blended by <paramref name="w"/>), the middle joint kept in the plane it bends in.</summary>
+    internal static void TwoBone(Transform upper, Transform lower, Transform end, Vector3 target, float w, Vector3 fwd)
+    {
+        Vector3 H = upper.position, K = lower.position, A = end.position;
         float l1 = (K - H).magnitude, l2 = (A - K).magnitude;
-        Vector3 toT = Vector3.Lerp(A, anklePos, w) - H;
+        Vector3 toT = Vector3.Lerp(A, target, w) - H;
         float d = Mathf.Clamp(toT.magnitude, Mathf.Abs(l1 - l2) + 0.01f, (l1 + l2) * 0.999f);
         Vector3 dir = toT.normalized;
         Vector3 bend = K - (H + Vector3.Dot(K - H, dir) * dir);
-        Vector3 fwd = r.go.transform.forward;
         Vector3 pole = bend.sqrMagnitude > 1e-6f ? bend.normalized : (fwd - Vector3.Dot(fwd, dir) * dir).normalized;
         float a = (l1 * l1 - l2 * l2 + d * d) / (2f * d);
         float h = Mathf.Sqrt(Mathf.Max(0f, l1 * l1 - a * a));
         Vector3 K2 = H + dir * a + pole * h;
         upper.rotation = Quaternion.FromToRotation(K - H, K2 - H) * upper.rotation;
-        Vector3 Kb = lower.position, Ab = foot.position;
+        Vector3 Kb = lower.position, Ab = end.position;
         lower.rotation = Quaternion.FromToRotation(Ab - Kb, H + dir * d - Kb) * lower.rotation;
-        foot.rotation = footRot;
+    }
+
+    /// <summary>A curve through evenly spaced samples with monotone cubic tangents, wrapping on a loop. Keys made with
+    /// <c>new Keyframe(t, v)</c> have flat tangents, which stop the motion at every key: a stutter at the bake rate.</summary>
+    internal static AnimationCurve Sampled(float length, int n, Func<int, float> v, bool loop)
+    {
+        float dt = length / (n - 1);
+        var keys = new Keyframe[n];
+        for (int f = 0; f < n; f++)
+        {
+            bool hasL = f > 0 || loop, hasR = f < n - 1 || loop;
+            float l = hasL ? (v(f) - v(f > 0 ? f - 1 : n - 2)) / dt : 0f;   // on a loop sample n-1 repeats sample 0
+            float r = hasR ? (v(f < n - 1 ? f + 1 : 1) - v(f)) / dt : 0f;
+            float s = !hasL ? r : !hasR ? l
+                : l * r <= 0f ? 0f : Mathf.Sign(l) * Mathf.Min(Mathf.Abs(l + r) * 0.5f, 3f * Mathf.Min(Mathf.Abs(l), Mathf.Abs(r)));
+            keys[f] = new Keyframe(f * dt, v(f), s, s);
+        }
+        return new AnimationCurve(keys);
     }
 
     // ---- KayKit source -------------------------------------------------------------------------------------------------------
@@ -558,28 +585,15 @@ public static class UnitStance
 
         var clip = new AnimationClip { name = k.name, frameRate = Fps };
         for (int i = 0; i < muscleNames.Length; i++)
-        {
-            var c = new AnimationCurve();
-            for (int f = 0; f < n; f++) c.AddKey(new Keyframe(length * f / (n - 1), frames[f][i]));
-            clip.SetCurve("", typeof(Animator), muscleNames[i], c);
-        }
+            clip.SetCurve("", typeof(Animator), muscleNames[i], Sampled(length, n, f => frames[f][i], k.loop));
         string[] rn = { "RootT.x", "RootT.y", "RootT.z", "RootQ.x", "RootQ.y", "RootQ.z", "RootQ.w" };
         for (int j = 0; j < 7; j++)
-        {
-            var c = new AnimationCurve();
-            for (int f = 0; f < n; f++)
-            {
-                var (p, q) = bodies[f];
-                float[] v = { p.x, p.y, p.z, q.x, q.y, q.z, q.w };
-                c.AddKey(new Keyframe(length * f / (n - 1), v[j]));
-            }
-            clip.SetCurve("", typeof(Animator), rn[j], c);
-        }
+            clip.SetCurve("", typeof(Animator), rn[j], Sampled(length, n, f => j < 3 ? bodies[f].p[j] : bodies[f].q[j - 3], k.loop));
         if (k.bow != null)
             for (int i = 0; i < 3; i++)
             {
-                var c = new AnimationCurve(k.bow.curves[i].keys.Select(x => new Keyframe(x.time * length, x.value)).ToArray());
-                clip.SetCurve(k.bow.path, typeof(Transform), "localPosition." + "xyz"[i], c);
+                var keys = k.bow.curves[i].keys;
+                clip.SetCurve(k.bow.path, typeof(Transform), "localPosition." + "xyz"[i], Sampled(length, keys.Length, f => keys[f].value, k.loop));
             }
         var settings = AnimationUtility.GetAnimationClipSettings(clip);
         settings.loopTime = k.loop;

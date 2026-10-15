@@ -539,7 +539,7 @@ public class AudioService : MonoBehaviour
         bool wet = w != null && !w.IsTransitioning && (w.currentWeather == WeatherType.Rain || w.currentWeather == WeatherType.Storm);
         int walkers = 0, played = 0;
         float stepRadius = Mathf.Lerp(StepRadius * 0.45f, StepRadius, ZoomIn()); // zoomed out, only the middle of the view is heard
-        float relax = Time.deltaTime * 0.5f;
+        float relax = Time.deltaTime * 0.1f;   // faster, the low edge creeps up during a swing and the step sounds early
         foreach (var u in FogOfWarManager.RegisteredUnits)
         {
             if (u == null) continue;

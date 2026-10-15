@@ -108,6 +108,7 @@ public class NetworkCommandChecks : MonoBehaviour
             FixtureUnit(UnitType.Worker, Team, worker.transform.position + Vector3.forward * 2, "ParityHelper");
             FixtureUnit(UnitType.Spearman, Team, worker.transform.position + Vector3.right * 2, "ParitySoldier");
             FixtureUnit(UnitType.NumericAdept, Team, worker.transform.position - Vector3.right * 2, "ParityAdept");
+            FixtureUnit(UnitType.Archer, Team, worker.transform.position - Vector3.forward * 2, "ParityArcher");   // client arrow release
             FixtureUnit(UnitType.Spearman, "Player1", worker.transform.position + Vector3.forward * 5, "ParityEnemy", true);
             yield return Check("client surrender on host", null, () => GameVictoryManager.Instance.IsGameEnded && GameVictoryManager.Instance.EndedBySurrender && GameVictoryManager.Instance.Winner == "Player1", 300f);
             yield return Check("host lobby return", null, () => RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame && GameVictoryManager.Instance != null && !GameVictoryManager.Instance.IsGameEnded, allowEndedMatch: true);

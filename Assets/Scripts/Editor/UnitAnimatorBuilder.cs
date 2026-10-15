@@ -321,7 +321,8 @@ public static class UnitAnimatorBuilder
         importer.SaveAndReimport();
         var clips = AssetDatabase.LoadAllAssetsAtPath(HorseFile).OfType<AnimationClip>()
             .Where(c => !c.name.StartsWith("__")).ToDictionary(c => c.name.Substring(c.name.IndexOf('|') + 1));
-        float walk = HorseGait(clips["Walk"]), run = HorseGait(clips["Run"]);
+        clips["Walk"] = SaveClip(LockHooves(clips["Walk"], "Horse_Walk", out float walk), true);
+        clips["Run"] = SaveClip(LockHooves(clips["Run"], "Horse_Run", out float run), true);
         Debug.Log($"[UnitAnimatorBuilder] horse no-slide speeds (horse-local): walk {walk:F2}, run {run:F2}");
 
         string path = OutDir + "AC_UNIT_Horse.controller";
@@ -340,40 +341,80 @@ public static class UnitAnimatorBuilder
         EditorUtility.SetDirty(ac);
     }
 
-    /// <summary>No-slide speed of a horse clip: a planted hoof moves back relative to the body at the ground speed.</summary>
-    private static float HorseGait(AnimationClip clip)
+    /// <summary>
+    /// The pack's planted hooves slide back in bursts and rest in between, each at its own pace, so at any playback rate
+    /// some hoof skates. Rebakes the loop with every planted hoof moving straight back at one steady speed (the hooves'
+    /// mean planted speed, horse-local, returned) and its leg re-solved onto it. Hooves are root-level bones; each leg is a
+    /// two-bone chain (UpLeg → LowLeg) whose end sits on its hoof.
+    /// </summary>
+    private static AnimationClip LockHooves(AnimationClip src, string name, out float speed)
     {
         var horse = (GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(HorseFile));
-        var hooves = horse.GetComponentsInChildren<Transform>().Where(t => t.name.EndsWith("Foot.L") || t.name.EndsWith("Foot.R")).ToArray();
-        Transform body = horse.GetComponentsInChildren<Transform>().First(t => t.name == "Body");
-        const int n = 120;
-        var pos = new Vector3[hooves.Length, n + 1];
-        for (int i = 0; i <= n; i++)
+        var bones = horse.GetComponentsInChildren<Transform>().ToDictionary(t => t.name);
+        string[] hooves = { "BackFoot.L", "BackFoot.R", "FrontFoot.L", "FrontFoot.R" };
+        int m = Mathf.RoundToInt(src.length * 60f), n = m + 1;   // leg and hoof curves interpolate apart between keys: key densely
+        float dt = src.length / m;
+        var hoof = hooves.Select(_ => new Vector3[m]).ToArray();
+        for (int f = 0; f < m; f++)
         {
-            clip.SampleAnimation(horse, clip.length * i / n);
-            Vector3 b = body.position; b.y = 0f;
-            for (int h = 0; h < hooves.Length; h++) pos[h, i] = hooves[h].position - b;
+            src.SampleAnimation(horse, f * dt);
+            for (int h = 0; h < 4; h++) hoof[h][f] = bones[hooves[h]].position;
+        }
+        var tol = new float[4];
+        float back = 0f; int planted = 0;
+        for (int h = 0; h < 4; h++)
+        {
+            float min = hoof[h].Min(p => p.y), max = hoof[h].Max(p => p.y);
+            tol[h] = 0.12f * (max - min);   // planted while within the lowest eighth of its lift
+            for (int f = 0; f < m; f++)
+            {
+                Vector3 a = hoof[h][(f + m - 1) % m], b = hoof[h][f];
+                if (a.y < min + tol[h] && b.y < min + tol[h]) { back += a.z - b.z; planted++; }
+            }
+        }
+        float v = speed = back / (planted * dt);
+        var plan = Enumerable.Range(0, 4).Select(h => UnitStance.Plant(hoof[h], m, dt, v, tol[h])).ToArray();
+
+        var pos = new Vector3[4][]; var up = new Quaternion[4][]; var low = new Quaternion[4][];
+        for (int h = 0; h < 4; h++) { pos[h] = new Vector3[n]; up[h] = new Quaternion[n]; low[h] = new Quaternion[n]; }
+        for (int f = 0; f < n; f++)
+        {
+            src.SampleAnimation(horse, (f % m) * dt);
+            for (int h = 0; h < 4; h++)
+            {
+                Transform foot = bones[hooves[h]], upper = bones[hooves[h].Replace("Foot", "UpLeg")], lower = bones[hooves[h].Replace("Foot", "LowLeg")];
+                // The leg ends on its hoof (as at rest; the pack's own legs fall up to a hoof's length short in the run).
+                // Out of the leg's reach the hoof stays on the leg and slides a little.
+                Transform end = bones[lower.name + "_end"];
+                UnitStance.TwoBone(upper, lower, end, plan[h][f % m], 1f, horse.transform.forward);
+                foot.position = end.position;
+                pos[h][f] = foot.localPosition;
+                up[h][f] = f > 0 && Quaternion.Dot(upper.localRotation, up[h][f - 1]) < 0f ? Negate(upper.localRotation) : upper.localRotation;
+                low[h][f] = f > 0 && Quaternion.Dot(lower.localRotation, low[h][f - 1]) < 0f ? Negate(lower.localRotation) : lower.localRotation;
+            }
+        }
+
+        var clip = Object.Instantiate(src);
+        clip.name = name;
+        void Set(string bone, string prop, System.Func<int, float> v) => AnimationUtility.SetEditorCurve(clip,
+            EditorCurveBinding.FloatCurve(AnimationUtility.CalculateTransformPath(bones[bone], horse.transform), typeof(Transform), prop),
+            UnitStance.Sampled(src.length, n, v, true));
+        for (int h = 0; h < 4; h++)
+        {
+            int k = h;
+            for (int c = 0; c < 3; c++) { int i = c; Set(hooves[k], "m_LocalPosition." + "xyz"[i], f => pos[k][f][i]); }
+            for (int c = 0; c < 4; c++)
+            {
+                int i = c;
+                Set(hooves[k].Replace("Foot", "UpLeg"), "m_LocalRotation." + "xyzw"[i], f => up[k][f][i]);
+                Set(hooves[k].Replace("Foot", "LowLeg"), "m_LocalRotation." + "xyzw"[i], f => low[k][f][i]);
+            }
         }
         Object.DestroyImmediate(horse);
-        // The pack's hooves slide back in bursts while planted and rest the remainder of the stance: the ground speed is the
-        // planted travel over the time the planted hoof is actually moving (a per-frame median would read the rests as 0).
-        float travel = 0f, moving = 0f, dt = clip.length / n;
-        for (int h = 0; h < hooves.Length; h++)
-        {
-            float min = float.MaxValue, max = float.MinValue;
-            for (int i = 0; i <= n; i++) { min = Mathf.Min(min, pos[h, i].y); max = Mathf.Max(max, pos[h, i].y); }
-            float tol = 0.12f * (max - min);   // the hoof is planted while within the lowest eighth of its lift
-            for (int i = 1; i <= n; i++)
-                if (pos[h, i].y < min + tol && pos[h, i - 1].y < min + tol)
-                {
-                    Vector3 d = pos[h, i] - pos[h, i - 1]; d.y = 0f;
-                    if (d.magnitude < 1e-4f) continue;
-                    travel += d.magnitude;
-                    moving += dt;
-                }
-        }
-        return moving > 0f ? travel / moving : 1f;
+        return clip;
     }
+
+    private static Quaternion Negate(Quaternion q) => new Quaternion(-q.x, -q.y, -q.z, -q.w);
 
     // Catapult clips on the prefab's own parts (Model → Body → ArmPivot, wheels); times in seconds, offsets in metres.
     // The arm rests tilted down to the rear; a positive X turn lifts it over the top and it stops near vertical.
