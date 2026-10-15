@@ -137,6 +137,7 @@ public class WorkerUnit : Unit
         : targetResource.resourceType == ResourceType.Gold ? 1 : 2;
 
     private ResourceType shownCarry;
+    public static Vector3 CarryOnPack = new Vector3(-0.05f, -0.02f, -0.36f);   // pack-local: strapped on its back face
 
     private void UpdateCarryVisual()
     {
@@ -146,12 +147,34 @@ public class WorkerUnit : Unit
             GameObject prefab = Resources.Load<GameObject>($"Props/PF_PROP_Carry_{carriedResourceType}");
             if (prefab == null) return; // Essence is never carried
             shownCarry = carriedResourceType;
-            carryVisualObj = Instantiate(prefab, transform);
+            // The load rides strapped on the pack, so it moves with the back (not at the hips of the unit root).
+            Transform pack = FindChildRecursive(transform, "OV_pack");
+            carryVisualObj = Instantiate(prefab, pack != null ? pack : transform, false);
             carryVisualObj.name = "Worker_CarryBasket";
-            carryVisualObj.transform.localPosition = new Vector3(0, 0.75f, -0.3f);
-            carryVisualObj.transform.localRotation = Quaternion.Euler(0, 15f, 0);
+            if (pack != null)
+            {
+                carryVisualObj.transform.localScale = prefab.transform.localScale / pack.lossyScale.x;
+                carryVisualObj.transform.localPosition = CarryOnPack;
+                carryVisualObj.transform.localRotation = Quaternion.identity;
+            }
+            else
+            {
+                carryVisualObj.transform.localPosition = new Vector3(0, 1.4f, -0.35f);
+                carryVisualObj.transform.localRotation = Quaternion.Euler(0, 15f, 0);
+            }
         }
         carryVisualObj.SetActive(carriedAmount > 0);
+    }
+
+    private static Transform FindChildRecursive(Transform t, string name)
+    {
+        foreach (Transform c in t)
+        {
+            if (c.name == name) return c;
+            var f = FindChildRecursive(c, name);
+            if (f != null) return f;
+        }
+        return null;
     }
 
     private ArithmeticObelisk targetObelisk;

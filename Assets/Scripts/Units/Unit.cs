@@ -442,7 +442,7 @@ public class Unit : MonoBehaviour
             if (attacking && !CombatSystem.IsAuthority && Time.time >= nextAttackTime)
             {
                 nextAttackTime = Time.time + attackCooldown;
-                unitAnimator.SetTrigger("Strike");
+                PlayStrike();
                 float untilImpact = StrikeTiming.y / StrikeSpeed;
                 if (IsRanged) clientShotAt = Time.time + untilImpact;   // loosed with the animation, not when the draw starts
                 else AudioService.PlaySwing(transform.position + Vector3.up, untilImpact);
@@ -528,6 +528,16 @@ public class Unit : MonoBehaviour
     private float impactAt = -1f;
     private int lastStrikeFrame;
 
+    // The swing starts on the frame its damage timer starts. A trigger waits for a state that accepts it (a unit nudged by
+    // its neighbours is briefly walking), then swings late with no blow, the next swing lands with no swing: lost sync.
+    private static readonly int StrikeState = Animator.StringToHash("Strike");
+    private void PlayStrike()
+    {
+        if (unitAnimator == null) return;
+        for (int layer = unitAnimator.layerCount - 1; layer >= 0; layer--)
+            if (unitAnimator.HasState(layer, StrikeState)) { unitAnimator.CrossFadeInFixedTime(StrikeState, 0.06f, layer, 0f); return; }
+    }
+
     /// <summary>
     /// Host: a swing starts on the cooldown tick and its damage lands at the clip's Impact point, only if the unit is
     /// still in range then (this is called every in-range frame; a skipped frame means the swing was interrupted).
@@ -540,7 +550,7 @@ public class Unit : MonoBehaviour
         {
             nextAttackTime = Time.time + attackCooldown;
             impactAt = Time.time + StrikeTiming.y / StrikeSpeed;
-            if (unitAnimator != null) unitAnimator.SetTrigger("Strike");
+            PlayStrike();
             if (!IsRanged) AudioService.PlaySwing(transform.position + Vector3.up, impactAt - Time.time);
         }
         if (impactAt < 0f || Time.time < impactAt) return false;
@@ -552,6 +562,7 @@ public class Unit : MonoBehaviour
     private const float UnitSeparation = 1.15f; // 1.0m capsule diameter + 0.15m comfort radius
     // Separation holds units >= UnitSeparation apart, so a shorter melee reach could never land a hit.
     private const float MinUnitReach = UnitSeparation + 0.25f;
+    private const float RiderStrikeAngle = 40f;   // target this far to the right of the horse's heading
     // The walkable tile nearest a footprint sits 0.5 m off a face and ~0.7 m off a corner (the grid blocks
     // only the footprint), so a melee unit strikes from right against the wall.
     private const float MinBuildingReach = 1.2f;
@@ -1309,6 +1320,9 @@ public class Unit : MonoBehaviour
             currentPath = null;
             Vector3 dir = attackTarget.transform.position - transform.position;
             dir.y = 0;
+            // A rider sits mid-horse: facing the target square puts the horse's head between blade and enemy. The horse turns
+            // its sword side to the target instead, so the blow lands beside the shoulder where the swing actually passes.
+            if (mountAnimator != null && !IsRanged) dir = Quaternion.Euler(0f, -RiderStrikeAngle, 0f) * dir;
             if (dir != Vector3.zero)
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
 

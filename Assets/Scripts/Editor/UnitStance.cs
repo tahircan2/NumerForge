@@ -455,6 +455,7 @@ public static class UnitStance
         public bool mainLeft;                     // the two-handed weapon is in the left hand
         public float tuck = KayKitTuck;           // KayKit arms only: how far a low arm is drawn in to the body
         public Action<Rig, float> post;           // last touch on the pose before fingers (normalized time)
+        public Gait gait;                         // procedural legs, pelvis, spine and free arms (UnitGait); length = its cycle
     }
 
     static readonly string[] ArmMuscles = { "Shoulder", "Arm ", "Forearm", "Hand Down-Up", "Hand In-Out" };
@@ -494,6 +495,7 @@ public static class UnitStance
             if (k.blend != null) dB = Gait(k.blend).leftDown;
             if (k.arms != null) dC = Gait(k.arms).leftDown;
         }
+        if (k.gait != null) k.length = k.gait.cycle;
         float T = (k.length > 0f ? k.length : k.blend != null ? Mathf.Lerp(k.source.length, k.blend.length, k.blendWeight) : k.source.length) * k.timeScale;
         int n = Mathf.Max(2, Mathf.RoundToInt(T * Fps) + 1);
         var frames = new float[n][]; var bodies = new (Vector3 p, Quaternion q)[n];
@@ -533,6 +535,7 @@ public static class UnitStance
                 if (kayArms) Tuck(pose.muscles, downUp, k.tuck);
                 k.muscles?.Invoke(pose.muscles);
                 rig.handler.SetHumanPose(ref pose);
+                k.gait?.Apply(rig, u);
 
                 foreach (var (hd, left) in new[] { (k.right, false), (k.left, true) })
                 {
@@ -597,7 +600,7 @@ public static class UnitStance
             }
         var settings = AnimationUtility.GetAnimationClipSettings(clip);
         settings.loopTime = k.loop;
-        if (k.speed > 0f && k.loop)
+        if (k.loop && (k.speed > 0f || k.gait != null))
         {
             // Locomotion plays exactly as baked against a fixed root: hip sway and turn stay in the pose, and the feet, locked
             // in rig space, then stay put on the ground while the unit moves at the clip's speed.

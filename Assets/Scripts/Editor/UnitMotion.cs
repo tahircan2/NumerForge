@@ -16,7 +16,8 @@ public static class UnitMotion
 {
     // ---- grips: weapon-local business end turned onto the slot's +Y, the point the fist closes on -------------------------
     static readonly Quaternion DownToUp = Quaternion.Euler(180f, 0f, 0f);   // Polytope weapons point their business end at -Y
-    public static readonly Grip Axe = new Grip { weapon = DownToUp, hold = new Vector3(0f, 0.035f, 0f), scale = 1.35f };
+    // The edge faces the back of the hand (slot +Z), as a hammer's face does: it leads every chop and hangs down when carried.
+    public static readonly Grip Axe = new Grip { weapon = DownToUp * Quaternion.Euler(0f, 180f, 0f), hold = new Vector3(0f, 0.035f, 0f), scale = 1.35f };
     public static readonly Grip Pike = new Grip { weapon = DownToUp, hold = new Vector3(0f, 0.36f, 0f), scale = 0.8f, curl = new[] { -0.78f, -0.8f, -0.82f, -0.84f, -0.5f } };
     public static readonly Grip Sword = new Grip { weapon = DownToUp, hold = new Vector3(0f, 0.1f, 0f) };
     // Shield handle runs along Y behind the board; the board faces the back of the hand.
@@ -28,13 +29,9 @@ public static class UnitMotion
     // Crystal end is weapon +Y; the fist closes a third of the way up from the foot.
     public static readonly Grip Staff = new Grip { scale = 0.85f, hold = new Vector3(0f, -0.2f, 0f) };
 
-    // The shield walk/run are the only Mixamo locomotion takes whose pelvis faces the stride: Common/Bow/WalkTool turn the
-    // hips 25–75° off the line the feet travel, which the body-oriented root turns into feet sliding sideways (OV-19).
-    const string Walk = "MX_Shield_Walk", Run = "MX_Shield_Run";
     /// <summary>Rig speed of the March clips (m/s at the 1.8 m rig). Units march at 3 m/s; their models are 1.22–1.32× the rig,
     /// so 2.35 lands every unit within ±5% and the runtime rate covers the rest.</summary>
     public const float MarchSpeed = 2.35f;
-    const float MarchBlend = 0.32f;   // run share in the march: a brisk, weighted stride rather than a stroll or a sprint
 
     static Dictionary<string, AnimationClip> clips = new Dictionary<string, AnimationClip>();
     static AnimationClip Mx(string name) => clips[name];
@@ -63,12 +60,26 @@ public static class UnitMotion
         return new Spec(s.pos + new Vector3(0f, bob * a, swing * b * 0.5f), (s.tip + new Vector3(0f, 0f, swing * b)).normalized, s.face, s.w);
     };
 
-    // spine: the torso comes with the arms (a free-armed unit must not carry the shield walk's turned shoulders)
-    static Take March(string unit, Hand right, Hand left, AnimationClip arms, bool spine = false) =>
-        new Take { name = $"ST_{unit}_March", source = Mx(Walk), blend = Mx(Run), blendWeight = MarchBlend, speed = MarchSpeed, arms = arms, spine = spine, loop = true, right = right, left = left };
+    /// <summary>A carried weapon swings with the gait's arm (cos phase: the left arm is back as the left heel strikes).</summary>
+    public static Func<float, Spec> Swing(Spec s, float reach, bool left) => u =>
+    {
+        float c = Mathf.Cos(2f * Mathf.PI * u) * (left ? -1f : 1f);
+        return new Spec(s.pos + new Vector3(0f, 0.008f * Mathf.Cos(4f * Mathf.PI * u), reach * c), s.tip, s.face, s.w);
+    };
 
-    static Take Run_(string unit, Hand right, Hand left, AnimationClip arms, bool spine = false) =>
-        new Take { name = $"ST_{unit}_Run", source = Mx(Run), arms = arms, spine = spine, speed = 3.77f, loop = true, right = right, left = left };
+    // Locomotion is procedural (UnitGait): legs, pelvis, spine and free arms; held weapons ride on top through their stances.
+    static Take March(string unit, Hand right, Hand left, AnimationClip idle, Gait g) =>
+        new Take { name = $"ST_{unit}_March", source = idle, gait = g, loop = true, right = right, left = left };
+
+    static Take Run_(string unit, Hand right, Hand left, AnimationClip idle, Gait g) =>
+        new Take { name = $"ST_{unit}_Run", source = idle, gait = g, loop = true, right = right, left = left };
+
+    static Gait With(Gait g, Gait.Arm l, Gait.Arm r, float armSwing = -1f, float wristDown = 0f)
+    {
+        g.left = l; g.right = r; g.wristDown = wristDown;
+        if (armSwing >= 0f) g.armSwing = armSwing;
+        return g;
+    }
 
     static Take One(string name, AnimationClip src, bool loop, Hand right, Hand left, float[] impacts = null, float timeScale = 1f) =>
         new Take { name = name, source = src, loop = loop, right = right, left = left, impacts = impacts, timeScale = timeScale };
@@ -92,12 +103,14 @@ public static class UnitMotion
         BakeAll(new[]
         {
             One("ST_Worker_Idle", KK("Idle_A"), true, R(), null),
-            March(u, R(), null, KK("Walking_A"), true),
-            Run_(u, R(), null, KK("Running_A"), true),
-            new Take { name = "ST_Worker_Chop", source = KK("Chopping"), loop = true, right = R(), contacts = Contacts("Chopping") },
-            new Take { name = "ST_Worker_Mine", source = KK("Pickaxing"), loop = true, right = R(), twoHandY = 0.12f, contacts = Contacts("Pickaxing") },
-            new Take { name = "ST_Worker_Gather", source = KK("Interact"), loop = true, right = R(), contacts = Contacts("Interact") },
-            new Take { name = "ST_Worker_Build", source = KK("Hammering"), loop = true, right = R(), contacts = Contacts("Hammering") },
+            March(u, R(), null, KK("Idle_A"), With(Gait.Walk, Gait.Arm.Swing, Gait.Arm.Swing, 16f, 40f)),
+            Run_(u, R(), null, KK("Idle_A"), With(Gait.Run, Gait.Arm.Swing, Gait.Arm.Swing, -1f, 30f)),
+            // Work loops run brisker than KayKit's: about one tool contact per gather tick (game_constants gatherIntervalSeconds).
+            new Take { name = "ST_Worker_Chop", source = KK("Chopping"), loop = true, right = R(), contacts = Contacts("Chopping"), timeScale = 0.7f },
+            new Take { name = "ST_Worker_Mine", source = KK("Pickaxing"), loop = true, right = R(), twoHandY = 0.12f, contacts = Contacts("Pickaxing"), timeScale = 0.52f },
+            // farms, berries and the obelisk: the worker stoops to the ground and lifts the crop
+            new Take { name = "ST_Worker_Gather", source = KK("PickUp"), loop = true, right = R(), contacts = Contacts("PickUp"), timeScale = 0.8f },
+            new Take { name = "ST_Worker_Build", source = KK("Hammering"), loop = true, right = R(), contacts = Contacts("Hammering"), timeScale = 0.68f },
             One("ST_Worker_AttackIdle", KK("Melee_Unarmed_Idle"), true, R(), null),
             One("ST_Worker_Strike", KK("Melee_1H_Attack_Chop"), false, R(), null, StrikeImpact("Melee_1H_Attack_Chop")),
             One("ST_Worker_Hit", KK("Hit_A"), false, R(), null),
@@ -119,8 +132,8 @@ public static class UnitMotion
         BakeAll(new[]
         {
             One("ST_Spearman_Idle", KK("Idle_A"), true, R(Hold(PikeUp)), L()),
-            March(u, R(Step(PikeUp, 0.012f, 0.06f)), L(), Mx("MX_Shield_Walk")),
-            Run_(u, R(Step(K(0.26f, -0.34f, 0.24f, 0.1f, 0.8f, 0.6f, 1f, 0f, 0.1f), 0.02f, 0.06f)), L(), Mx("MX_Shield_Run")),
+            March(u, R(Step(PikeUp, 0.012f, 0.06f)), L(), KK("Idle_A"), With(Gait.Walk, Gait.Arm.Carry, Gait.Arm.Keep)),
+            Run_(u, R(Step(K(0.26f, -0.34f, 0.24f, 0.1f, 0.8f, 0.6f, 1f, 0f, 0.1f), 0.02f, 0.06f)), L(), KK("Idle_A"), With(Gait.Run, Gait.Arm.Carry, Gait.Arm.Keep)),
             One("ST_Spearman_AttackIdle", KK("Melee_Blocking"), true, R(), L()),
             // the spear lands at full reach, where the thrust stops
             One("ST_Spearman_Strike", KK("Melee_1H_Attack_Stab"), false, R(), L(), Contacts("Melee_1H_Attack_Stab").Take(1).ToArray()),
@@ -132,6 +145,7 @@ public static class UnitMotion
     }
 
     // ---- Archer: bow in the left hand, quiver on the back ---------------------------------------------------------------------
+    static readonly Spec BowDown = K(-0.24f, -0.55f, 0.1f, 0.3f, 0f, 1f, 0f, 1f, 0f);
     const string BowPrefab = "Assets/Polytope Studio/Lowpoly_Weapons/Prefabs/PT_Bow_01_a.prefab";
 
     public static string BakeArcher()
@@ -144,9 +158,11 @@ public static class UnitMotion
         string u = "Archer";
         BakeAll(new[]
         {
-            One("ST_Archer_Idle", KK("Ranged_Bow_Idle"), true, R(), L()),
-            March(u, R(), L(), Mx("MX_Shield_Walk")),
-            Run_(u, R(), L(), Mx("MX_Shield_Run")),
+            // at rest the bow hangs at the hip like on the march; the string is only touched while shooting
+            One("ST_Archer_Idle", KK("Idle_A"), true, R(), Held(Bow, Hold(BowDown))),
+            // walking, the bow hangs upright at the left hip, limbs vertical (KayKit limbs run along the back of the hand)
+            March(u, R(), Held(Bow, Swing(BowDown, 0.05f, true)), KK("Idle_A"), With(Gait.Walk, Gait.Arm.Keep, Gait.Arm.Swing, 14f)),
+            Run_(u, R(), Held(Bow, Swing(BowDown, 0.09f, true)), KK("Idle_A"), With(Gait.Run, Gait.Arm.Keep, Gait.Arm.Swing, 24f)),
             new Take { name = "ST_Archer_AttackIdle", source = KK("Ranged_Bow_Aiming_Idle"), loop = true, right = R(), left = L(), bow = S(x => 1f) },
             new Take { name = "ST_Archer_Strike", source = KK("Ranged_Bow_Release"), right = R(), left = L(), impacts = new[] { release },
                 bow = S(x => x < release ? 1f : 1f - Mathf.InverseLerp(release, release + 0.04f, x)) },
@@ -169,8 +185,8 @@ public static class UnitMotion
         BakeAll(new[]
         {
             One("ST_NumericAdept_Idle", KK("Idle_A"), true, R(Hold(StaffUp)), null),
-            March(u, R(Step(StaffUp, 0.015f, 0.12f)), null, KK("Walking_A"), true),
-            Run_(u, R(Step(K(0.27f, -0.3f, 0.22f, 0.1f, 0.9f, 0.45f, 1f, 0f, 0.15f), 0.02f, 0.1f)), null, KK("Running_A"), true),
+            March(u, R(Step(StaffUp, 0.015f, 0.12f)), null, KK("Idle_A"), With(Gait.Walk, Gait.Arm.Swing, Gait.Arm.Keep)),
+            Run_(u, R(Step(K(0.27f, -0.3f, 0.22f, 0.1f, 0.9f, 0.45f, 1f, 0f, 0.15f), 0.02f, 0.1f)), null, KK("Idle_A"), With(Gait.Run, Gait.Arm.Swing, Gait.Arm.Keep)),
             One("ST_NumericAdept_AttackIdle", KK("Idle_B"), true, R(Hold(StaffUp)), null),
             // the bolt leaves as the thrust ends, the arm out (its fastest frame is mid-push)
             One("ST_NumericAdept_Strike", KK("Ranged_Magic_Shoot"), false, R(), null, Contacts("Ranged_Magic_Shoot").Take(1).ToArray()),
