@@ -569,7 +569,7 @@ public class AudioService : MonoBehaviour
                 g.high[i] = Mathf.Max(g.high[i] - relax * (g.high[i] - g.low[i]), h);
                 float range = g.high[i] - g.low[i];
                 if (range < 0.04f) continue;
-                if (g.lifted[i] && h < g.low[i] + range * 0.22f)
+                if (g.lifted[i] && h < g.low[i] + range * 0.1f)
                 {
                     g.lifted[i] = false;
                     if (played >= StepsPerFrame) continue;

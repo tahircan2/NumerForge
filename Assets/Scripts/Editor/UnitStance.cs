@@ -248,6 +248,96 @@ public static class UnitStance
 
     static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
+    /// <summary>
+    /// Foot locking for a locomotion loop retimed to <paramref name="speed"/>: while a foot is down it slides straight back
+    /// at exactly that speed on its own line, so it stays put on the ground as the unit moves. Blends of walk and run (or a
+    /// mocap's own drift) otherwise let a planted foot wander sideways. Legs are re-solved, the rest of the pose is kept;
+    /// lock weight eases in and out over a few frames at touch-down and lift-off.
+    /// </summary>
+    static void LockFeet(float speed, float length, float[][] frames, (Vector3 p, Quaternion q)[] bodies, Vector3[] footL, Vector3[] footR)
+    {
+        int n = frames.Length, m = n - 1;   // frame n-1 repeats frame 0
+        float dt = length / m;
+        var targets = new[] { Plant(footL, m, dt, speed), Plant(footR, m, dt, speed) };
+        using var rig = new Rig();
+        var pose = new HumanPose();
+        for (int f = 0; f < m; f++)
+        {
+            pose.muscles = frames[f]; pose.bodyPosition = bodies[f].p; pose.bodyRotation = bodies[f].q;
+            rig.handler.SetHumanPose(ref pose);
+            for (int side = 0; side < 2; side++)
+            {
+                var (pos, w) = targets[side][f];
+                if (w > 0.001f) SolveLeg(rig, side == 0, rig.go.transform.TransformPoint(pos), w);
+            }
+            rig.handler.GetHumanPose(ref pose);
+            frames[f] = (float[])pose.muscles.Clone();
+            Quaternion q = pose.bodyRotation;
+            if (Quaternion.Dot(q, bodies[f].q) < 0f) q = new Quaternion(-q.x, -q.y, -q.z, -q.w);
+            bodies[f] = (pose.bodyPosition, q);
+        }
+        frames[m] = (float[])frames[0].Clone();
+        bodies[m] = bodies[0];
+    }
+
+    /// <summary>Per frame of one foot: where it should be (rig space) and how strongly. A stance is a run of frames within
+    /// 4 cm of the foot's lowest point; over it the foot keeps its mid-stance spot, moving back along -Z at the ground speed.</summary>
+    static (Vector3 pos, float w)[] Plant(Vector3[] foot, int m, float dt, float speed)
+    {
+        const int Ease = 3;
+        var res = new (Vector3, float)[m];
+        float min = float.MaxValue;
+        for (int f = 0; f < m; f++) min = Mathf.Min(min, foot[f].y);
+        bool Down(int f) => foot[((f % m) + m) % m].y < min + 0.04f;
+        int start = 0;
+        while (start < m && Down(start)) start++;   // begin the scan on a lifted frame so a stance is never split by the wrap
+        if (start == m) return res;
+        for (int i = 1; i <= m; i++)
+        {
+            int a = start + i;
+            if (!Down(a) || Down(a - 1)) continue;
+            int b = a;
+            while (Down(b + 1) && b - a < m) b++;
+            float mid = (a + b) * 0.5f;
+            Vector3 anchor = foot[((Mathf.RoundToInt(mid) % m) + m) % m];
+            for (int g = a - Ease; g <= b + Ease; g++)
+            {
+                float w = g < a ? 1f - (a - g) / (Ease + 1f) : g > b ? 1f - (g - b) / (Ease + 1f) : 1f;
+                w = w * w * (3f - 2f * w);
+                int idx = ((g % m) + m) % m;
+                Vector3 own = foot[idx];
+                var target = new Vector3(anchor.x, own.y, anchor.z - speed * (g - mid) * dt);
+                if (w > res[idx].Item2) res[idx] = (target, w);
+            }
+        }
+        return res;
+    }
+
+    /// <summary>Two-bone leg IK: hip → knee → ankle onto <paramref name="anklePos"/>, the knee kept in the plane it bends in,
+    /// the foot's orientation kept.</summary>
+    static void SolveLeg(Rig r, bool left, Vector3 anklePos, float w)
+    {
+        Transform upper = r.Bone(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
+        Transform lower = r.Bone(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
+        Transform foot = r.Bone(left ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
+        Quaternion footRot = foot.rotation;
+        Vector3 H = upper.position, K = lower.position, A = foot.position;
+        float l1 = (K - H).magnitude, l2 = (A - K).magnitude;
+        Vector3 toT = Vector3.Lerp(A, anklePos, w) - H;
+        float d = Mathf.Clamp(toT.magnitude, Mathf.Abs(l1 - l2) + 0.01f, (l1 + l2) * 0.999f);
+        Vector3 dir = toT.normalized;
+        Vector3 bend = K - (H + Vector3.Dot(K - H, dir) * dir);
+        Vector3 fwd = r.go.transform.forward;
+        Vector3 pole = bend.sqrMagnitude > 1e-6f ? bend.normalized : (fwd - Vector3.Dot(fwd, dir) * dir).normalized;
+        float a = (l1 * l1 - l2 * l2 + d * d) / (2f * d);
+        float h = Mathf.Sqrt(Mathf.Max(0f, l1 * l1 - a * a));
+        Vector3 K2 = H + dir * a + pole * h;
+        upper.rotation = Quaternion.FromToRotation(K - H, K2 - H) * upper.rotation;
+        Vector3 Kb = lower.position, Ab = foot.position;
+        lower.rotation = Quaternion.FromToRotation(Ab - Kb, H + dir * d - Kb) * lower.rotation;
+        foot.rotation = footRot;
+    }
+
     // ---- KayKit source -------------------------------------------------------------------------------------------------------
     /// <summary>
     /// KayKit Character Animations (CC0) ship as Generic clips on "Rig_Medium". A Humanoid avatar is built for that rig in
@@ -381,6 +471,7 @@ public static class UnitStance
         int n = Mathf.Max(2, Mathf.RoundToInt(T * Fps) + 1);
         var frames = new float[n][]; var bodies = new (Vector3 p, Quaternion q)[n];
         var feetL = new Vector3[n]; var feetR = new Vector3[n];
+        var footL = new Vector3[n]; var footR = new Vector3[n];   // rig space: the ground the clip plays on
         var bowKeys = new List<(float u, Vector3 local)>();
         float maxErr = 0f; string worst = "-";
         Quaternion prevQ = Quaternion.identity;
@@ -444,6 +535,8 @@ public static class UnitStance
                 }
                 if (k.bow != null) { k.bow.Key(rig, u, u); }
                 Feet(rig, out feetL[f], out feetR[f]);
+                footL[f] = rig.go.transform.InverseTransformPoint(rig.Bone(HumanBodyBones.LeftFoot).position);
+                footR[f] = rig.go.transform.InverseTransformPoint(rig.Bone(HumanBodyBones.RightFoot).position);
                 frames[f] = (float[])pose.muscles.Clone();
                 Quaternion q = pose.bodyRotation;
                 if (f > 0 && Quaternion.Dot(q, prevQ) < 0f) q = new Quaternion(-q.x, -q.y, -q.z, -q.w);
@@ -459,6 +552,7 @@ public static class UnitStance
             float v = GaitOf(feetL, feetR, T).speed;
             if (v > 0.01f) length = T * v / k.speed;
             Debug.Log($"[UnitStance] {k.name}: natural {v:F2} m/s over {T:F2} s → {length:F2} s for {k.speed:F2} m/s");
+            LockFeet(k.speed, length, frames, bodies, footL, footR);
         }
         if (maxErr > 0.03f) Debug.LogWarning($"[UnitStance] {k.name}: weapon leaves the palm by {maxErr * 100f:F1} cm at {worst}");
 
@@ -489,6 +583,13 @@ public static class UnitStance
             }
         var settings = AnimationUtility.GetAnimationClipSettings(clip);
         settings.loopTime = k.loop;
+        if (k.speed > 0f && k.loop)
+        {
+            // Locomotion plays exactly as baked against a fixed root: hip sway and turn stay in the pose, and the feet, locked
+            // in rig space, then stay put on the ground while the unit moves at the clip's speed.
+            settings.keepOriginalOrientation = settings.keepOriginalPositionXZ = settings.keepOriginalPositionY = true;
+            settings.loopBlendOrientation = settings.loopBlendPositionXZ = settings.loopBlendPositionY = true;
+        }
         AnimationUtility.SetAnimationClipSettings(clip, settings);
         var events = (k.impacts ?? new float[0]).Select(x => new AnimationEvent { functionName = UnitAnimatorBuilder.ImpactEvent, time = x * length })
             .Concat((k.contacts ?? new float[0]).Select(x => new AnimationEvent { functionName = UnitAnimatorBuilder.ContactEvent, time = x * length })).ToArray();

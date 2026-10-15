@@ -7,7 +7,7 @@ using static UnitStance;
 
 /// <summary>
 /// Per-unit clip recipes (OV-19). Actions come from KayKit Character Animations (authored for props in the hand slot),
-/// legs from the Mixamo walk/run mocap blended into one "March" at the game's marching speed. IK only where a clip cannot
+/// legs from the Mixamo shield walk/run mocap blended into one "March" at the game's marching speed. IK only where a clip cannot
 /// know the prop: long weapons carried upright, the off hand on a two-handed tool, the bow string, the rider's legs.
 /// Stance positions are metres in the chest frame of the 1.8 m Polytope rig (x right, y up the spine, z forward, origin
 /// between the shoulders); tip = slot +Y (the business end), face = slot +Z (the back of the hand).
@@ -28,7 +28,9 @@ public static class UnitMotion
     // Crystal end is weapon +Y; the fist closes a third of the way up from the foot.
     public static readonly Grip Staff = new Grip { scale = 0.85f, hold = new Vector3(0f, -0.2f, 0f) };
 
-    const string Walk = "MX_Common_Walk", Run = "MX_Common_Run";
+    // The shield walk/run are the only Mixamo locomotion takes whose pelvis faces the stride: Common/Bow/WalkTool turn the
+    // hips 25–75° off the line the feet travel, which the body-oriented root turns into feet sliding sideways (OV-19).
+    const string Walk = "MX_Shield_Walk", Run = "MX_Shield_Run";
     /// <summary>Rig speed of the March clips (m/s at the 1.8 m rig). Units march at 3 m/s; their models are 1.22–1.32× the rig,
     /// so 2.35 lands every unit within ±5% and the runtime rate covers the rest.</summary>
     public const float MarchSpeed = 2.35f;
@@ -61,11 +63,12 @@ public static class UnitMotion
         return new Spec(s.pos + new Vector3(0f, bob * a, swing * b * 0.5f), (s.tip + new Vector3(0f, 0f, swing * b)).normalized, s.face, s.w);
     };
 
-    static Take March(string unit, Hand right, Hand left, AnimationClip arms) =>
-        new Take { name = $"ST_{unit}_March", source = Mx(Walk), blend = Mx(Run), blendWeight = MarchBlend, speed = MarchSpeed, arms = arms, loop = true, right = right, left = left };
+    // spine: the torso comes with the arms (a free-armed unit must not carry the shield walk's turned shoulders)
+    static Take March(string unit, Hand right, Hand left, AnimationClip arms, bool spine = false) =>
+        new Take { name = $"ST_{unit}_March", source = Mx(Walk), blend = Mx(Run), blendWeight = MarchBlend, speed = MarchSpeed, arms = arms, spine = spine, loop = true, right = right, left = left };
 
-    static Take Run_(string unit, Hand right, Hand left, AnimationClip arms) =>
-        new Take { name = $"ST_{unit}_Run", source = Mx(Run), arms = arms, speed = 3.77f, loop = true, right = right, left = left };
+    static Take Run_(string unit, Hand right, Hand left, AnimationClip arms, bool spine = false) =>
+        new Take { name = $"ST_{unit}_Run", source = Mx(Run), arms = arms, spine = spine, speed = 3.77f, loop = true, right = right, left = left };
 
     static Take One(string name, AnimationClip src, bool loop, Hand right, Hand left, float[] impacts = null, float timeScale = 1f) =>
         new Take { name = name, source = src, loop = loop, right = right, left = left, impacts = impacts, timeScale = timeScale };
@@ -89,8 +92,8 @@ public static class UnitMotion
         BakeAll(new[]
         {
             One("ST_Worker_Idle", KK("Idle_A"), true, R(), null),
-            March(u, R(), null, Mx("MX_Worker_WalkTool")),
-            Run_(u, R(), null, Mx("MX_Worker_WalkTool")),
+            March(u, R(), null, KK("Walking_A"), true),
+            Run_(u, R(), null, KK("Running_A"), true),
             new Take { name = "ST_Worker_Chop", source = KK("Chopping"), loop = true, right = R(), contacts = Contacts("Chopping") },
             new Take { name = "ST_Worker_Mine", source = KK("Pickaxing"), loop = true, right = R(), twoHandY = 0.12f, contacts = Contacts("Pickaxing") },
             new Take { name = "ST_Worker_Gather", source = KK("Interact"), loop = true, right = R(), contacts = Contacts("Interact") },
@@ -165,8 +168,8 @@ public static class UnitMotion
         BakeAll(new[]
         {
             One("ST_NumericAdept_Idle", KK("Idle_A"), true, R(Hold(StaffUp)), null),
-            March(u, R(Step(StaffUp, 0.015f, 0.12f)), null, null),
-            Run_(u, R(Step(K(0.27f, -0.3f, 0.22f, 0.1f, 0.9f, 0.45f, 1f, 0f, 0.15f), 0.02f, 0.1f)), null, null),
+            March(u, R(Step(StaffUp, 0.015f, 0.12f)), null, KK("Walking_A"), true),
+            Run_(u, R(Step(K(0.27f, -0.3f, 0.22f, 0.1f, 0.9f, 0.45f, 1f, 0f, 0.15f), 0.02f, 0.1f)), null, KK("Running_A"), true),
             One("ST_NumericAdept_AttackIdle", KK("Idle_B"), true, R(Hold(StaffUp)), null),
             One("ST_NumericAdept_Strike", KK("Ranged_Magic_Shoot"), false, R(), null, StrikeImpact("Ranged_Magic_Shoot")),
             One("ST_NumericAdept_Channel", KK("Ranged_Magic_Raise"), false, R(), null),
