@@ -534,13 +534,15 @@ public class WorldDecorator : MonoBehaviour
                 float gy, d = 0f;
                 if (inside)
                 {
-                    if (isExcluded(pos2D, 1f)) continue;
+                    if (isExcluded(pos2D, 16f)) continue; // leave a readable camera corridor around bases and resources
                     gy = getGroundY(rx, rz);
                 }
                 else
                 {
                     gy = MapVisualBuilder.RingHeight(rx, rz, ctx.Width, ctx.Height, ctx.CellSize, ctx.Topology, ctx.TerrainSeed, out d);
                     if (d > ringW) continue;
+                    // The camera sits just outside the playable edge; tall visual-only trees here cover units in the foreground.
+                    if (d < 18f) continue;
                 }
 
                 float dn = d / ringW;

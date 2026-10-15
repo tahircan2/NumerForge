@@ -245,7 +245,7 @@ public static class UnitArtBuilder
     // The pack's faces are split per triangle (flat facets); next to the smooth-shaded Polytope rider that reads as a
     // paper model. Normals of coincident vertices are averaged across faces that meet at less than the crease angle
     // (180 = one normal per point: per-corner creases disagree between neighbouring corners and leave facets).
-    private static Vector3[] SmoothNormals(Mesh mesh, float creaseDeg)
+    internal static Vector3[] SmoothNormals(Mesh mesh, float creaseDeg)
     {
         var v = mesh.vertices; var t = mesh.triangles;
         var faceN = new Vector3[t.Length / 3];
