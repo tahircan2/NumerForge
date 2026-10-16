@@ -334,7 +334,7 @@ License: Standard Unity Asset Store EULA (https://unity.com/legal/as-terms, Appe
 Free tier used?: yes
 Commercial use allowed?: yes, incorporated into a licensed game under the EULA
 Attribution required?: no additional attribution term identified; publisher credit retained
-Where used in project: AudioService unit footsteps on grass
+Where used in project: AudioService unit footsteps on grass (runtime copies in Assets/Art/Resources/Audio/SFX; source pack removed in OPT-04)
 ```
 
 ### Menu and in-game music (OpenGameArt, CC-BY 3.0)
