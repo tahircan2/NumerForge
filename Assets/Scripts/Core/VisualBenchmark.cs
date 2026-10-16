@@ -154,6 +154,15 @@ public class VisualBenchmark : MonoBehaviour
         counters.Add(new Metric(ProfilerCategory.Render, "CPU Main Thread Frame Time", "ms", 0.000001));
         counters.Add(new Metric(ProfilerCategory.Render, "CPU Render Thread Frame Time", "ms", 0.000001));
         counters.Add(new Metric(ProfilerCategory.Render, "GPU Frame Time", "ms", 0.000001));
+        var playerLoop = new ProfilerCategory("PlayerLoop");
+        counters.Add(new Metric(playerLoop, "FixedUpdate.ScriptRunBehaviourFixedUpdate", "ms", 0.000001));
+        counters.Add(new Metric(playerLoop, "FixedUpdate.PhysicsFixedUpdate", "ms", 0.000001));
+        counters.Add(new Metric(playerLoop, "Update.ScriptRunBehaviourUpdate", "ms", 0.000001));
+        counters.Add(new Metric(playerLoop, "PreLateUpdate.ScriptRunBehaviourLateUpdate", "ms", 0.000001));
+        counters.Add(new Metric(playerLoop, "PostLateUpdate.UpdateAllRenderers", "ms", 0.000001));
+        counters.Add(new Metric(playerLoop, "PostLateUpdate.PlayerUpdateCanvases", "ms", 0.000001));
+        counters.Add(new Metric(ProfilerCategory.Render, "RenderLoop", "ms", 0.000001));
+        counters.Add(new Metric(ProfilerCategory.Render, "Standard Draw Calls Count", "count", 1));
         counters.Add(new Metric(ProfilerCategory.Memory, "GC Allocated In Frame", "bytes", 1));
         counters.Add(new Metric(ProfilerCategory.Memory, "Total Used Memory", "MiB", 1d / (1024 * 1024)));
         counters.Add(new Metric(ProfilerCategory.Memory, "Gfx Used Memory", "MiB", 1d / (1024 * 1024)));
