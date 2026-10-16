@@ -62,12 +62,35 @@ public class RTSCameraController : MonoBehaviour
         {
             cam.farClipPlane = 1000f;
             cam.nearClipPlane = 0.3f;
+            Camera.onPreCull += FitShadowDistance; // not Update: must hold while the controller is disabled (benchmark)
         }
 
         if (GridManager.Instance != null && GridManager.Instance.Context != null)
         {
             UpdateBoundsFromContext(GridManager.Instance.Context);
         }
+    }
+
+    private void OnDestroy() => Camera.onPreCull -= FitShadowDistance;
+
+    private int shadowTier = -1;
+    private float tierShadowDistance;
+
+    // OPT-01: the tier's shadow distance is a ceiling; the far ground under the top screen corners is all that can receive
+    // a visible shadow, so cascades past it only waste resolution and caster draws.
+    private void FitShadowDistance(Camera c)
+    {
+        if (c != cam) return;
+        int tier = QualitySettings.GetQualityLevel();
+        if (tier != shadowTier) { shadowTier = tier; tierShadowDistance = QualitySettings.shadowDistance; }
+        float reach = 0f;
+        for (int x = 0; x <= 1; x++)
+        {
+            if (!groundPlane.Raycast(cam.ViewportPointToRay(new Vector3(x, 1f, 0f)), out float d)) { reach = tierShadowDistance; break; }
+            reach = Mathf.Max(reach, d * 1.1f);
+        }
+        float target = Mathf.Min(tierShadowDistance, reach);
+        if (Mathf.Abs(QualitySettings.shadowDistance - target) > 0.5f) QualitySettings.shadowDistance = target;
     }
 
     public void UpdateBoundsFromContext(MapRuntimeContext context)

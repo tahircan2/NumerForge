@@ -34,7 +34,13 @@ public static class WorldGraphicsBuilder
             bloom.softKnee.Override(0.6f);
         }
         if (profile.TryGetSettings(out Vignette vignette)) vignette.intensity.Override(0.2f);
-        if (profile.TryGetSettings(out AmbientOcclusion ao)) ao.intensity.Override(0.9f);
+        if (profile.TryGetSettings(out AmbientOcclusion ao))
+        {
+            // OPT-01: SAO makes Forward render a DepthNormals pass (whole opaque scene again); MSVO only reads the depth
+            // texture the shadows already need.
+            ao.mode.Override(AmbientOcclusionMode.MultiScaleVolumetricObscurance);
+            ao.intensity.Override(0.9f);
+        }
 
         foreach (var setting in profile.settings) EditorUtility.SetDirty(setting); // the effects are sub-assets
         EditorUtility.SetDirty(profile);
