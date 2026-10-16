@@ -13,13 +13,14 @@ public class UnitSilhouette : MonoBehaviour
     private Camera cam;
     private CommandBuffer cb;
     private Material mat, selectedMat;
+    private Shader maskShader;
     private readonly HashSet<Unit> selected = new HashSet<Unit>();
     private readonly Dictionary<Unit, Renderer[]> cache = new Dictionary<Unit, Renderer[]>();
     // Every renderer of the unit that is not a main one (cape, shield, weapon, helmet plume): they only mark the unit as
     // visible so they never read as cover.
     private readonly Dictionary<Unit, Renderer[]> trimCache = new Dictionary<Unit, Renderer[]>();
     private readonly List<Material> slots = new List<Material>();
-    private readonly List<(Renderer, int, bool)> drawn = new List<(Renderer, int, bool)>();
+    private readonly List<(Renderer, int, int, bool)> drawn = new List<(Renderer, int, int, bool)>();
     private readonly Plane[] planes = new Plane[6];
     private float nextCacheReset;
 
@@ -69,11 +70,15 @@ public class UnitSilhouette : MonoBehaviour
 
     private static float Volume(Renderer r) { var s = r.bounds.size; return s.x * s.y * s.z; }
 
-    private bool Mark(Renderer r)
+    private bool Mark(Renderer r, out int first, out int count)
     {
+        first = count = 0;
         if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || !GeometryUtility.TestPlanesAABB(planes, r.bounds)) return false;
         r.GetSharedMaterials(slots);
-        for (int s = 0; s < slots.Count; s++) cb.DrawRenderer(r, mat, s, 0);
+        count = slots.Count;
+        if (count > 0 && maskShader != null && slots[count - 1] != null && slots[count - 1].shader == maskShader)
+            first = count - 1;
+        for (int s = first; s < count; s++) cb.DrawRenderer(r, mat, s, 0);
         return true;
     }
 
@@ -86,6 +91,7 @@ public class UnitSilhouette : MonoBehaviour
             Detach();
             var shader = Shader.Find("Custom/UnitSilhouette");
             if (shader == null) { enabled = false; return; }
+            maskShader = Shader.Find("Hidden/UnitSilhouetteInert");
             mat ??= new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             selectedMat ??= new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             mat.SetFloat("_Bias", CoverBias);
@@ -118,18 +124,18 @@ public class UnitSilhouette : MonoBehaviour
             }
             // Pass 0 for every unit, own or not, trim parts included: a body is only "covered" by scenery, never by
             // another unit or by its own shield, cape or weapon.
-            foreach (var r in trimCache[u]) Mark(r);
+            foreach (var r in trimCache[u]) Mark(r, out _, out _);
             foreach (var r in rends)
             {
-                if (!Mark(r) || !own) continue;
-                drawn.Add((r, slots.Count, selected.Contains(u)));
+                if (!Mark(r, out int first, out int count) || !own) continue;
+                drawn.Add((r, first, count, selected.Contains(u)));
             }
         }
         // Draw selected units first: their stencil wins where covered bodies overlap.
         for (int emphasis = 1; emphasis >= 0; emphasis--)
-            foreach (var (r, n, isSelected) in drawn)
+            foreach (var (r, first, count, isSelected) in drawn)
                 if (isSelected == (emphasis == 1))
-                    for (int s = 0; s < n; s++) cb.DrawRenderer(r, isSelected ? selectedMat : mat, s, 1);
+                    for (int s = first; s < count; s++) cb.DrawRenderer(r, isSelected ? selectedMat : mat, s, 1);
         drawn.Clear();
     }
 }

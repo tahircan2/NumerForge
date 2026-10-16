@@ -8,6 +8,94 @@ using UnityEngine;
 /// <summary>Offline batching of the Polytope body parts (one material, one rig); "_Team" parts and equipment stay separate.</summary>
 public static class UnitMeshBatching
 {
+    private const string MaskShaderPath = "Assets/Art/Resources/Shaders/UnitSilhouetteInert.shader";
+    private const string MaskMaterialPath = "Assets/Art/Resources/Units/M_UnitSilhouetteInert.mat";
+
+    [MenuItem("Tools/CSE377/Art/Build Silhouette Masks")]
+    public static void BuildSilhouetteMasks()
+    {
+        var shader = AssetDatabase.LoadAssetAtPath<Shader>(MaskShaderPath);
+        if (shader == null || !shader.isSupported) throw new InvalidOperationException("Silhouette mask shader is unavailable.");
+        var maskMaterial = AssetDatabase.LoadAssetAtPath<Material>(MaskMaterialPath);
+        if (maskMaterial == null)
+        {
+            maskMaterial = new Material(shader);
+            AssetDatabase.CreateAsset(maskMaterial, MaskMaterialPath);
+        }
+        else if (maskMaterial.shader != shader) { maskMaterial.shader = shader; EditorUtility.SetDirty(maskMaterial); }
+
+        foreach (string type in new[] { "Cavalry", "Siege" })
+        {
+            string prefabPath = "Assets/Art/Resources/Units/PF_UNIT_" + type + ".prefab";
+            var root = PrefabUtility.LoadPrefabContents(prefabPath);
+            try
+            {
+                foreach (var renderer in root.GetComponentsInChildren<Renderer>())
+                {
+                    var skin = renderer as SkinnedMeshRenderer;
+                    var filter = renderer.GetComponent<MeshFilter>();
+                    if (skin == null && filter == null) continue;
+                    var materials = renderer.sharedMaterials;
+                    if (materials.Length < 2 || materials[materials.Length - 1] == maskMaterial) continue;
+                    var original = skin != null ? skin.sharedMesh : filter.sharedMesh;
+                    if (original == null || original.subMeshCount != materials.Length)
+                        throw new InvalidOperationException(type + "/" + renderer.name + " mesh/material slots differ.");
+                    var indices = new List<int>();
+                    for (int s = 0; s < original.subMeshCount; s++)
+                    {
+                        if (original.GetTopology(s) != MeshTopology.Triangles)
+                            throw new InvalidOperationException(type + "/" + renderer.name + " has a non-triangle submesh.");
+                        indices.AddRange(original.GetIndices(s));
+                    }
+                    var mesh = UnityEngine.Object.Instantiate(original);
+                    mesh.name = "PF_UNIT_" + type + "_" + renderer.name + "_Mask";
+                    mesh.subMeshCount = original.subMeshCount + 1;
+                    mesh.SetIndices(indices, MeshTopology.Triangles, original.subMeshCount);
+                    mesh.bounds = original.bounds;
+                    string meshPath = "Assets/Art/Resources/Units/" + mesh.name + ".asset";
+                    var existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+                    if (existing == null) AssetDatabase.CreateAsset(mesh, meshPath);
+                    else { EditorUtility.CopySerialized(mesh, existing); UnityEngine.Object.DestroyImmediate(mesh); mesh = existing; }
+                    if (skin != null) skin.sharedMesh = mesh; else filter.sharedMesh = mesh;
+                    renderer.sharedMaterials = materials.Concat(new[] { maskMaterial }).ToArray();
+                }
+                PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+        AssetDatabase.SaveAssets();
+        VerifySilhouetteMasks();
+    }
+
+    [MenuItem("Tools/CSE377/Art/Verify Silhouette Masks")]
+    public static void VerifySilhouetteMasks()
+    {
+        var maskMaterial = AssetDatabase.LoadAssetAtPath<Material>(MaskMaterialPath);
+        if (maskMaterial == null) throw new InvalidOperationException("Silhouette mask material is missing.");
+        foreach (string type in new[] { "Cavalry", "Siege" })
+        {
+            var root = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Resources/Units/PF_UNIT_" + type + ".prefab");
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>())
+            {
+                var skin = renderer as SkinnedMeshRenderer;
+                var filter = renderer.GetComponent<MeshFilter>();
+                if (skin == null && filter == null) continue;
+                var materials = renderer.sharedMaterials;
+                if (materials.Length < 2) continue;
+                if (materials[materials.Length - 1] != maskMaterial)
+                    throw new InvalidOperationException(type + "/" + renderer.name + " has no mask material.");
+                var mesh = skin != null ? skin.sharedMesh : filter.sharedMesh;
+                if (mesh.subMeshCount != materials.Length || mesh.vertexCount == 0)
+                    throw new InvalidOperationException(type + "/" + renderer.name + " mask layout differs.");
+                var expected = new List<int>();
+                for (int s = 0; s < mesh.subMeshCount - 1; s++) expected.AddRange(mesh.GetIndices(s));
+                if (!expected.SequenceEqual(mesh.GetIndices(mesh.subMeshCount - 1)))
+                    throw new InvalidOperationException(type + "/" + renderer.name + " mask triangles differ.");
+            }
+        }
+        Debug.Log("[UnitMeshBatching] PASS Cavalry/Siege silhouette mask geometry.");
+    }
+
     [MenuItem("Tools/CSE377/Art/Verify Batched Unit Poses")]
     public static void VerifyPrefabs()
     {
