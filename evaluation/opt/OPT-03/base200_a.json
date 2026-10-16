@@ -1,0 +1,194 @@
+{
+    "utc": "2026-10-16T09:47:48.6963042Z",
+    "unity": "6000.6.0f1",
+    "version": "1.0",
+    "ssot": "SSOT_SHA256_v1:bda825715d66fa94324abd0f25a3858a5777991fb4572e521b14b24f50e73e88",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+    "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+    "api": "Direct3D12",
+    "os": "Windows 11  (10.0.26200)",
+    "quality": "High",
+    "postAa": "TemporalAntialiasing",
+    "workload": "Small fixed-camera native mixed army, movement every 5s; no bot/combat; disabled=",
+    "screenshot": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\evaluation\\opt\\OPT-03\\base200_a.png",
+    "width": 1920,
+    "height": 1080,
+    "ramMb": 16121,
+    "graphicsCapacityMb": 3962,
+    "requestedUnits": 200,
+    "startUnits": 200,
+    "endUnits": 200,
+    "frameCap": 200,
+    "vsync": 0,
+    "msaa": 0,
+    "seed": 1001,
+    "seconds": 60.00019073486328,
+    "uiScale": 1.0,
+    "isEditor": false,
+    "focused": true,
+    "frameTimingEnabled": false,
+    "screenshotCaptured": true,
+    "unfocusedSamples": 0,
+    "cameraPosition": {
+        "x": 24.5,
+        "y": 20.020315170288086,
+        "z": -67.5
+    },
+    "cameraRotation": {
+        "x": 50.0000114440918,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "metrics": [
+        {
+            "name": "unscaled frame interval",
+            "unit": "ms",
+            "samples": 3301,
+            "mean": 18.17740940947906,
+            "p50": 17.68629625439644,
+            "p95": 21.260403096675873,
+            "p99": 31.327106058597565,
+            "max": 39.34350237250328
+        },
+        {
+            "name": "CPU Main Thread Frame Time",
+            "unit": "ms",
+            "samples": 3296,
+            "mean": 17.173793426880998,
+            "p50": 16.901799999999998,
+            "p95": 20.3603,
+            "p99": 21.956699999999998,
+            "max": 27.119
+        },
+        {
+            "name": "CPU Render Thread Frame Time",
+            "unit": "ms",
+            "samples": 3296,
+            "mean": 4.31350078428398,
+            "p50": 4.021,
+            "p95": 4.9432,
+            "p99": 18.7808,
+            "max": 25.956799999999998
+        },
+        {
+            "name": "GPU Frame Time",
+            "unit": "ms",
+            "samples": 2460,
+            "mean": 13.033198100813008,
+            "p50": 13.00992,
+            "p95": 13.508607999999999,
+            "p99": 13.99808,
+            "max": 16.192512
+        },
+        {
+            "name": "FixedUpdate.ScriptRunBehaviourFixedUpdate",
+            "unit": "ms",
+            "samples": 2942,
+            "mean": 0.00684534330387491,
+            "p50": 0.005699999999999999,
+            "p95": 0.0121,
+            "p99": 0.0182,
+            "max": 0.12789999999999999
+        },
+        {
+            "name": "FixedUpdate.PhysicsFixedUpdate",
+            "unit": "ms",
+            "samples": 2942,
+            "mean": 0.22949000679809625,
+            "p50": 0.2173,
+            "p95": 0.4179,
+            "p99": 0.5812999999999999,
+            "max": 0.9002
+        },
+        {
+            "name": "Update.ScriptRunBehaviourUpdate",
+            "unit": "ms",
+            "samples": 3300,
+            "mean": 3.9290513030303083,
+            "p50": 3.6898999999999997,
+            "p95": 5.5992999999999995,
+            "p99": 6.4765,
+            "max": 8.3294
+        },
+        {
+            "name": "PreLateUpdate.ScriptRunBehaviourLateUpdate",
+            "unit": "ms",
+            "samples": 3301,
+            "mean": 2.151216661617691,
+            "p50": 2.0111,
+            "p95": 2.8815,
+            "p99": 4.0126,
+            "max": 5.6251999999999995
+        },
+        {
+            "name": "PostLateUpdate.UpdateAllRenderers",
+            "unit": "ms",
+            "samples": 3301,
+            "mean": 0.19519233565586164,
+            "p50": 0.1827,
+            "p95": 0.2781,
+            "p99": 0.4513,
+            "max": 0.8382999999999999
+        },
+        {
+            "name": "PostLateUpdate.PlayerUpdateCanvases",
+            "unit": "ms",
+            "samples": 3301,
+            "mean": 0.21121405634656207,
+            "p50": 0.1953,
+            "p95": 0.36379999999999996,
+            "p99": 0.4322,
+            "max": 0.6583
+        },
+        {
+            "name": "RenderLoop",
+            "unit": "ms",
+            "samples": 3245,
+            "mean": 4.102428474576264,
+            "p50": 4.0947,
+            "p95": 5.6963,
+            "p99": 7.21,
+            "max": 8.9252
+        },
+        {
+            "name": "Standard Draw Calls Count",
+            "unit": "count",
+            "samples": 3301,
+            "mean": 10031.947591638896,
+            "p50": 9932.0,
+            "p95": 10538.0,
+            "p99": 19470.0,
+            "max": 21147.0
+        },
+        {
+            "name": "GC Allocated In Frame",
+            "unit": "bytes",
+            "samples": 0,
+            "mean": -1.0,
+            "p50": -1.0,
+            "p95": -1.0,
+            "p99": -1.0,
+            "max": -1.0
+        },
+        {
+            "name": "Total Used Memory",
+            "unit": "MiB",
+            "samples": 3301,
+            "mean": 542.6681462186498,
+            "p50": 542.3645925521851,
+            "p95": 547.4052991867065,
+            "p99": 550.022294998169,
+            "max": 552.4082679748535
+        },
+        {
+            "name": "Gfx Used Memory",
+            "unit": "MiB",
+            "samples": 0,
+            "mean": -1.0,
+            "p50": -1.0,
+            "p95": -1.0,
+            "p99": -1.0,
+            "max": -1.0
+        }
+    ]
+}

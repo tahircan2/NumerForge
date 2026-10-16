@@ -320,6 +320,7 @@ public class FogOfWarManager : MonoBehaviour
         public int gridX;
         public int gridY;
         public bool isRevealed;
+        public Renderer[] renderers;
     }
     private static readonly System.Collections.Generic.List<EnvironmentDecorationItem> registeredDecorations = new();
 
@@ -363,7 +364,7 @@ public class FogOfWarManager : MonoBehaviour
             position = worldPos,
             gridX = gx,
             gridY = gy,
-            isRevealed = true
+            renderers = go.GetComponentsInChildren<Renderer>(true)
         });
     }
 
@@ -441,6 +442,15 @@ public class FogOfWarManager : MonoBehaviour
             {
                 d.gameObject.SetActive(true);
             }
+            // OPT-03: under opaque unexplored fog decor is invisible but still drawn; it stays off until its tile (or a
+            // neighbour, for the blurred fog edge) is first explored, then is never hidden again.
+            if (d.isRevealed) continue;
+            bool explored = false;
+            for (int x = d.gridX - 1; x <= d.gridX + 1 && !explored; x++)
+                for (int y = d.gridY - 1; y <= d.gridY + 1 && !explored; y++)
+                    explored = GetTileState(localPlayerTeam, x, y) != FogState.Unexplored;
+            foreach (var r in d.renderers) if (r != null) r.enabled = explored;
+            d.isRevealed = explored;
         }
     }
 
