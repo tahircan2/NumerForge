@@ -137,6 +137,10 @@ public class VisualBenchmark : MonoBehaviour
             case "skybox": Camera.main.clearFlags = CameraClearFlags.SolidColor; break;
             case "fog": FindAnyObjectByType<FogComposite>().enabled = false; break;
             case "grass": GrassRenderer.Instance.enabled = false; break;
+            case "pointlights":
+                foreach (var torch in FindObjectsByType<TorchLight>()) torch.enabled = false;
+                foreach (var light in FindObjectsByType<Light>()) if (light.type == LightType.Point) light.enabled = false;
+                break;
             case "trees":
                 foreach (var root in FindObjectsByType<Transform>())
                     if (root.name == "Nature" && root.parent != null) root.gameObject.SetActive(false);

@@ -9,6 +9,7 @@ using UnityEngine;
 public class TorchLight : MonoBehaviour
 {
     private const int MinQuality = 2; // Medium
+    private const int VertexBelowQuality = 4; // Very High
     [SerializeField] private float baseIntensity = 2.2f;
     [SerializeField] private Renderer flame;
     private static readonly Color Ember = new Color(1f, 0.52f, 0.2f), Gold = new Color(1f, 0.74f, 0.36f);
@@ -29,6 +30,9 @@ public class TorchLight : MonoBehaviour
         lamp.enabled = QualitySettings.GetQualityLevel() >= MinQuality && (flame == null || flame.enabled);
         if (lamp.enabled != Lit.Contains(this)) { if (lamp.enabled) Lit.Add(this); else Lit.Remove(this); }
         if (!lamp.enabled) return;
+        // OPT-03: as a pixel light every lit renderer (an army rallied at the Town Center) draws an extra ForwardAdd pass;
+        // per-vertex fire light costs nothing. Very High+ keeps the pixel light.
+        lamp.renderMode = QualitySettings.GetQualityLevel() >= VertexBelowQuality ? LightRenderMode.Auto : LightRenderMode.ForceVertex;
         float slow = Mathf.PerlinNoise(Time.time * 2.1f, seed), quick = Mathf.PerlinNoise(Time.time * 9f, seed + 40f);
         lamp.intensity = baseIntensity * (0.62f + 0.3f * quick + 0.2f * slow + 0.08f * Mathf.Sin(Time.time * 27f + seed));
         lamp.color = Color.Lerp(Ember, Gold, quick);
