@@ -73,6 +73,8 @@ public class WorldDecorator : MonoBehaviour
         DecorateWholeMapScatter(context, context.Width * context.CellSize, context.Height * context.CellSize, tcs, bks, res, bridgeMids, obelisks);
         DecorateEncampments(tcs, bks);
 
+        DropSmallShadows(GameObject.Find("MapDecorations"));
+        DropSmallShadows(GameObject.Find("EncampmentPropsRoot"));
         // Decor never moves after this point (fog only toggles renderers, footprints only destroy), so it can be batched.
         StaticBatchingUtility.Combine(GameObject.Find("MapDecorations"));
         StaticBatchingUtility.Combine(GameObject.Find("EncampmentPropsRoot"));
@@ -579,7 +581,7 @@ public class WorldDecorator : MonoBehaviour
                 nObj.name = rock ? $"RingRock_{rocks++}" : $"Nature_{trees++}";
                 foreach (var col in nObj.GetComponentsInChildren<Collider>()) SafeDestroy(col);
                 foreach (var mr in nObj.GetComponentsInChildren<Renderer>()) if (mr.sharedMaterial != null) mr.sharedMaterial.enableInstancing = true; // thousands of trees share a few materials
-                if (!rock || scale < 4f)
+                if (!rock || !inside || scale < 4f) // outside the map nothing receives a shadow anyone reads
                     foreach (var r in nObj.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 (rock ? rockGrid : treeGrid).Add(pos2D);
                 if (inside) FogOfWarManager.RegisterEnvironmentDecoration(nObj, new Vector3(rx, gy, rz));
@@ -730,6 +732,7 @@ public class WorldDecorator : MonoBehaviour
             GameObject cluster = Instantiate(decor, visual.transform);
             cluster.transform.SetPositionAndRotation(building.transform.position, building.transform.rotation);
             cluster.transform.localScale = Vector3.one / visual.transform.lossyScale.x;
+            DropSmallShadows(cluster);
         }
 
         // Finished models carry baked team colours; a site's neutral scaffolding gets a team flag. Under VisualRoot so
@@ -989,6 +992,20 @@ public class WorldDecorator : MonoBehaviour
     }
 
     /// <summary>Static batching made meshes owned by nobody; free them with the root or every regenerated map leaks them.</summary>
+    // OPT-02: from the RTS camera a sub-metre prop's shadow is a few pixels, yet every caster is drawn once per cascade.
+    private const float MinShadowSize = 1f;
+
+    private static void DropSmallShadows(GameObject root)
+    {
+        if (root == null) return;
+        foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+        {
+            var size = Vector3.Scale(r.localBounds.size, r.transform.lossyScale); // valid for disabled renderers too
+            if (Mathf.Max(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z)) < MinShadowSize)
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+    }
+
     private static void DestroyDecorRoot(GameObject root)
     {
         if (root == null) return;
