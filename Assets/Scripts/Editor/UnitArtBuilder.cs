@@ -51,6 +51,7 @@ public static class UnitArtBuilder
             new Held(Load(StaffFbx), UnitMotion.Staff, false)));
         Save(BuildSiege());
 
+        UnitMeshBatching.BuildSilhouetteMasks();
         AssetDatabase.SaveAssets();
         UnitAnimatorBuilder.AssignToPrefabs();
         UnitMeshBatching.VerifyPrefabs();
