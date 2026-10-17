@@ -1,6 +1,6 @@
 # OPT-01 kanıtı — AO modu MSVO + zoom'a bağlı gölge mesafesi
 
-2026-10-16 · Windows release, Unity 6000.6.0f1, D3D12, RTX 3050 Ti Laptop, 1920×1080 pencere, High/SMAA, Small seed 1001,
+2026-10-16 · Windows release, Unity 6000.6.0f1, D3D12, RTX 3050 Ti Laptop, 1920×1080 pencere, High/TAA (`postAa` JSON), Small seed 1001,
 `-visualbench` 10 s ısınma + 60 s. Build'ler aynı oturumda: `OPT-Base` (master `a348bc7a`), `OPT-01-R2` (yalnız gölge
 mesafesi, AO SAO), `OPT-01` (MSVO + gölge mesafesi). Her koşu GPU ≤ 65 °C'ye inince başladı; odak kaybı 0.
 
