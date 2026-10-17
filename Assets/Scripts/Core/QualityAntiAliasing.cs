@@ -1,4 +1,6 @@
+using System.Collections;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.PostProcessing;
 
 /// <summary>
@@ -14,6 +16,7 @@ public class QualityAntiAliasing : MonoBehaviour
     {
         var layer = GetComponent<PostProcessLayer>();
         int level = QualitySettings.GetQualityLevel();
+        var previous = layer.antialiasingMode;
         layer.antialiasingMode = QualitySettings.antiAliasing > 0 ? PostProcessLayer.Antialiasing.None
             : GameSettings.PostAa() ?? level switch
         {
@@ -22,5 +25,18 @@ public class QualityAntiAliasing : MonoBehaviour
             5 => PostProcessLayer.Antialiasing.TemporalAntialiasing,
             _ => PostProcessLayer.Antialiasing.None,
         };
+        if (isActiveAndEnabled && previous == PostProcessLayer.Antialiasing.TemporalAntialiasing &&
+            layer.antialiasingMode != previous)
+            StartCoroutine(ClearStaleMotionVectors(layer));
+    }
+
+    private IEnumerator ClearStaleMotionVectors(PostProcessLayer layer)
+    {
+        yield return new WaitForEndOfFrame(); // PPv2 updates cameraDepthFlags while rendering.
+        if (layer.antialiasingMode == PostProcessLayer.Antialiasing.TemporalAntialiasing ||
+            (layer.enabled && (layer.cameraDepthFlags & DepthTextureMode.MotionVectors) != 0)) yield break;
+        var cam = GetComponent<Camera>();
+        // shortcut: PPv2 is the only MotionVectors requester here; track owners if another camera effect is added.
+        if (cam != null) cam.depthTextureMode &= ~DepthTextureMode.MotionVectors;
     }
 }
