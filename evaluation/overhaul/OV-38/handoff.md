@@ -1,0 +1,7 @@
+# OV-38 — sınır ormanı boşluğu
+
+2026-10-17. OV-23 (`89cdb2ce0`) `WorldDecorator` dış halkasında `d < 18f` olan bütün ağaçları atmıştı. `d`, oynanabilir sınırdan dışarı uzaklık olduğundan bu koşul sahibin gördüğü çıplak şeridi oluşturdu; dışarıdaki ağaçlar durdu. Koşul ve açıklaması kaldırıldı. Halka ağaç bütçesi, prefablar, sis, kaynak ağaçları, grid/pathfinding, gölgeler ve `RingTreeRenderer` değiştirilmedi.
+
+Small/seed 1001 kuzey sınırı, 1920×1080 Ultra/TAA görünümü: [önce](baseline_edge_reveal_ultra_42.png) ve [sonra](candidate_edge_reveal_ultra_42.png). Kareler yalnız görsel tanı için haritayı açan geçici benchmark koduyla alındı; bu kod teslim edilen değişiklikten çıkarıldı. Boş bantta artık orman var. Farklı hava anları nedeniyle piksel eşliği beklenmez. Unity konsolu 0 derleme hatası; son Windows build başarılı (mevcut `RuntimePipelineConfig` uyarısı).
+
+Sahip ağaç düzeltmesi için maliyet kontrolü istemedi. Görsel kareleri üreten koşunun süre sayıları performans kabulü olarak kullanılmadı; son yönlendirmeden sonra performans koşusu yapılmadı. Harita dışı halkanın herhangi bir parçasının bütün kamera konumu/zoomlarında *asla* görünmediği kanıtlanmadı; bu nedenle başka obje kalıcı olarak silinmedi. `RingTreeRenderer` var olan frustum/LOD elemesini sürdürür. Medium/Large, tüm kenarlar, üç zoom, gerçek maç ve birim örtüsü `PENDING_VERIFICATION.md` içinde açık. Master audit Faz 6.1 dünya dekoru bu tek Small karesiyle tam kapanmaz.
