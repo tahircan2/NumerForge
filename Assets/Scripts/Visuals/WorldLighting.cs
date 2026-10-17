@@ -105,6 +105,15 @@ public class WorldLighting : MonoBehaviour
     {
         if (sun != null) sun.cookie = null;
         if (baseFog != default) RenderSettings.fogColor = baseFog;
+    }
+
+    private void OnEnable()
+    {
+        if (sun != null && cookie != null) sun.cookie = cookie;
+    }
+
+    private void OnDestroy()
+    {
         if (cookie != null) Destroy(cookie);
     }
 }
