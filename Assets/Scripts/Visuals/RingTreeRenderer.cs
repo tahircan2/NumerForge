@@ -25,6 +25,10 @@ public class RingTreeRenderer : MonoBehaviour
     private readonly Dictionary<Vector2Int, Chunk> chunks = new Dictionary<Vector2Int, Chunk>();
     private readonly List<Part> parts = new List<Part>();
     private readonly Plane[] frustum = new Plane[6];
+    private Camera lastCamera;
+    private Matrix4x4 lastView, lastProjection;
+    private float lastLodBias, lastFieldOfView;
+    private bool dirty = true;
 
     public int Count { get; private set; }
 
@@ -39,6 +43,7 @@ public class RingTreeRenderer : MonoBehaviour
         chunk.trees.Add(tree);
         chunk.bounds.Encapsulate(treeBounds);
         Count++;
+        dirty = true;
     }
 
     private Kind Register(GameObject prefab)
@@ -84,23 +89,36 @@ public class RingTreeRenderer : MonoBehaviour
     {
         var cam = Camera.main;
         if (cam == null || Count == 0 || !SystemInfo.supportsInstancing) return;   // a -nographics host draws nothing
-        GeometryUtility.CalculateFrustumPlanes(cam, frustum);
-        Vector3 cp = cam.transform.position;
-        float metric = QualitySettings.lodBias / (2f * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
-        foreach (var c in chunks.Values)
+        var view = cam.worldToCameraMatrix;
+        var projection = cam.projectionMatrix;
+        float lodBias = QualitySettings.lodBias;
+        if (dirty || cam != lastCamera || view != lastView || projection != lastProjection || lodBias != lastLodBias || cam.fieldOfView != lastFieldOfView)
         {
-            if (!GeometryUtility.TestPlanesAABB(frustum, c.bounds)) continue;
-            foreach (var t in c.trees)
+            dirty = false;
+            lastCamera = cam;
+            lastView = view;
+            lastProjection = projection;
+            lastLodBias = lodBias;
+            lastFieldOfView = cam.fieldOfView;
+            foreach (var p in parts) p.count = 0;
+            GeometryUtility.CalculateFrustumPlanes(cam, frustum);
+            Vector3 cp = cam.transform.position;
+            float metric = lodBias / (2f * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
+            foreach (var c in chunks.Values)
             {
-                float rel = t.size * metric / Mathf.Max(Vector3.Distance(cp, t.reference), 0.01f);
-                var tr = t.kind.transition;
-                int l = 0;
-                while (l < tr.Length && rel < tr[l]) l++;
-                if (l == tr.Length || !InFrustum(t.reference, t.size)) continue;
-                foreach (var p in t.kind.lods[l])
+                if (!GeometryUtility.TestPlanesAABB(frustum, c.bounds)) continue;
+                foreach (var t in c.trees)
                 {
-                    if (p.count == p.batch.Length) System.Array.Resize(ref p.batch, p.count * 2);
-                    p.batch[p.count++] = t.world * p.local;
+                    float rel = t.size * metric / Mathf.Max(Vector3.Distance(cp, t.reference), 0.01f);
+                    var tr = t.kind.transition;
+                    int l = 0;
+                    while (l < tr.Length && rel < tr[l]) l++;
+                    if (l == tr.Length || !InFrustum(t.reference, t.size)) continue;
+                    foreach (var p in t.kind.lods[l])
+                    {
+                        if (p.count == p.batch.Length) System.Array.Resize(ref p.batch, p.count * 2);
+                        p.batch[p.count++] = t.world * p.local;
+                    }
                 }
             }
         }
@@ -109,7 +127,6 @@ public class RingTreeRenderer : MonoBehaviour
             for (int start = 0; start < p.count; start += MaxPerDraw)
                 for (int s = 0; s < p.rp.Length; s++)
                     Graphics.RenderMeshInstanced(p.rp[s], p.mesh, Mathf.Min(s, p.mesh.subMeshCount - 1), p.batch, Mathf.Min(MaxPerDraw, p.count - start), start);
-            p.count = 0;
         }
     }
 
