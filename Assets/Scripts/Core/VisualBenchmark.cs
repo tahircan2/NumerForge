@@ -18,7 +18,7 @@ public class VisualBenchmark : MonoBehaviour
     [Serializable] private class Report
     {
         public string utc, unity, version, ssot, cpu, gpu, api, os, quality, postAa, workload, screenshot;
-        public int width, height, ramMb, graphicsCapacityMb, requestedUnits, startUnits, endUnits, frameCap, vsync, msaa;
+        public int width, height, ramMb, graphicsCapacityMb, requestedUnits, startUnits, endUnits, frameCap, vsync, msaa, shadowCascades;
         public uint seed;
         public float seconds, uiScale;
         public bool isEditor, focused, frameTimingEnabled, screenshotCaptured;
@@ -93,6 +93,8 @@ public class VisualBenchmark : MonoBehaviour
         int count = Number("-bench-units", 42, 2, 200), seconds = Number("-bench-seconds", 60, 10, 600);
         uint seed = (uint)Number("-bench-seed", 1001, 1, int.MaxValue);
         QualitySettings.SetQualityLevel(Number("-bench-quality", 5, 0, QualitySettings.names.Length - 1), true);
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-bench-cascades") >= 0)
+            QualitySettings.shadowCascades = Number("-bench-cascades", QualitySettings.shadowCascades, 0, 4);
         QualitySettings.vSyncCount = 0; // The tier resets VSync; preserve the launch frame cap for a reproducible capture.
         foreach (var aa in FindObjectsByType<QualityAntiAliasing>()) aa.Apply();
         var post = Camera.main.GetComponent<UnityEngine.Rendering.PostProcessing.PostProcessLayer>();
@@ -154,6 +156,9 @@ public class VisualBenchmark : MonoBehaviour
         }
         var camera = RTSCameraController.Instance;
         camera.FocusOnPosition(centre); camera.enabled = false; // Fixed view, independent of desktop mouse focus.
+        bool pan = Array.IndexOf(Environment.GetCommandLineArgs(), "-bench-pan") >= 0;
+        var benchCamera = Camera.main;
+        Vector3 cameraStart = benchCamera.transform.position;
         yield return new WaitForSecondsRealtime(10); // Warm-up: shader/asset loads and native entity registration.
         counters.Add(new Metric(ProfilerCategory.Render, "CPU Main Thread Frame Time", "ms", 0.000001));
         counters.Add(new Metric(ProfilerCategory.Render, "CPU Render Thread Frame Time", "ms", 0.000001));
@@ -176,6 +181,7 @@ public class VisualBenchmark : MonoBehaviour
         Debug.Log("[VisualBench] sampling " + count + " units; disabled=" + disabled);
         while (Time.realtimeSinceStartup - started < seconds)
         {
+            if (pan) benchCamera.transform.position = cameraStart + Vector3.right * (20f * Mathf.Sin((Time.realtimeSinceStartup - started) * 0.8f));
             if (Time.realtimeSinceStartup >= nextMove)
             {
                 nextMove = Time.realtimeSinceStartup + 5; pass++;
@@ -197,10 +203,10 @@ public class VisualBenchmark : MonoBehaviour
         var report = new Report { utc = DateTime.UtcNow.ToString("o"), unity = Application.unityVersion, version = Application.version,
             ssot = GameData.ContentFingerprint, cpu = SystemInfo.processorType, gpu = SystemInfo.graphicsDeviceName,
             api = SystemInfo.graphicsDeviceType.ToString(), os = SystemInfo.operatingSystem,
-            quality = QualitySettings.names[QualitySettings.GetQualityLevel()], postAa = post.antialiasingMode.ToString(), workload = "Small fixed-camera native mixed army, movement every 5s; no bot/combat; disabled=" + disabled, screenshot = shot,
+            quality = QualitySettings.names[QualitySettings.GetQualityLevel()], postAa = post.antialiasingMode.ToString(), workload = "Small " + (pan ? "panning" : "fixed") + " camera native mixed army, movement every 5s; no bot/combat; disabled=" + disabled, screenshot = shot,
             width = Screen.width, height = Screen.height, ramMb = SystemInfo.systemMemorySize, graphicsCapacityMb = SystemInfo.graphicsMemorySize,
             requestedUnits = count, startUnits = startUnits, endUnits = FogOfWarManager.RegisteredUnits.Count, seed = seed,
-            frameCap = Application.targetFrameRate, vsync = QualitySettings.vSyncCount, msaa = QualitySettings.antiAliasing,
+            frameCap = Application.targetFrameRate, vsync = QualitySettings.vSyncCount, msaa = QualitySettings.antiAliasing, shadowCascades = QualitySettings.shadowCascades,
             seconds = duration, uiScale = GameSettings.UiScale, cameraPosition = Camera.main.transform.position,
             isEditor = Application.isEditor, focused = Application.isFocused, frameTimingEnabled = FrameTimingManager.IsFeatureEnabled(),
             screenshotCaptured = captured,
