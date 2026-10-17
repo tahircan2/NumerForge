@@ -16,9 +16,9 @@ public static class GameSettings
     public static readonly int[] FrameCaps = { 0, 60, 120, 144, 165, 240 };
     public static readonly string[] Channels = { "Master", "Music", "SFX", "Ambience", "UI" };
 
-    // Captured before the first Apply so unset prefs fall back to what the project shipped with.
-    private static readonly int bootQuality = QualitySettings.GetQualityLevel();
-    private static readonly bool bootVsync = QualitySettings.vSyncCount > 0;
+    // Unity API calls cannot run when CommandBindingsPanel first touches this class from a field initializer.
+    private static int? bootQuality;
+    private static bool? bootVsync;
     private static readonly Dictionary<string, float> mixerBaseline = new Dictionary<string, float>();
     private static AudioMixer mixer;
     private static int lastQuality = -1, lastAa = -1;
@@ -31,9 +31,9 @@ public static class GameSettings
     private static void Store(string k, int v) { PlayerPrefs.SetInt("set." + k, v); Apply(); }
     private static void Store(string k, float v) { PlayerPrefs.SetFloat("set." + k, v); Apply(); }
 
-    public static int Quality { get => Mathf.Clamp(Int("quality", bootQuality), 0, QualitySettings.names.Length - 1); set => Store("quality", value); }
+    public static int Quality { get => Mathf.Clamp(Int("quality", bootQuality ??= QualitySettings.GetQualityLevel()), 0, QualitySettings.names.Length - 1); set => Store("quality", value); }
     public static int Aa { get => Mathf.Clamp(Int("aa", 0), 0, AaNames.Length - 1); set => Store("aa", value); }
-    public static bool VSync { get => Int("vsync", bootVsync ? 1 : 0) == 1; set => Store("vsync", value ? 1 : 0); }
+    public static bool VSync { get => Int("vsync", (bootVsync ??= QualitySettings.vSyncCount > 0) ? 1 : 0) == 1; set => Store("vsync", value ? 1 : 0); }
     public static int FrameCap { get => Int("fps", 0); set => Store("fps", value); }
     public static int WindowMode { get => Mathf.Clamp(Int("mode", 0), 0, ModeNames.Length - 1); set => Store("mode", value); }
     public static float UiScale { get => Mathf.Clamp(Flt("ui", 1f), 0.8f, 1.25f); set => Store("ui", value); }
@@ -129,6 +129,8 @@ public static class GameSettings
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
+        bootQuality ??= QualitySettings.GetQualityLevel();
+        bootVsync ??= QualitySettings.vSyncCount > 0;
         Apply();
         Application.focusChanged += _ => ApplyFrameRate();
     }
