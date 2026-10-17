@@ -1,6 +1,6 @@
 # OPT-02 kanıtı — küçük ve harita dışı gölge verenler
 
-2026-10-16 · Windows release, High/SMAA, Small seed 1001, `-visualbench` 60 s, GPU ≤ 65 °C kapılı, ABBA sırası.
+2026-10-16 · Windows release, High/TAA (`postAa` JSON), Small seed 1001, `-visualbench` 60 s, GPU ≤ 65 °C kapılı, ABBA sırası.
 Taban `OPT-01` (master `587caa22`), aday `OPT-02`. İlk `warmup` koşusu karara katılmadı.
 
 ## Değişiklik

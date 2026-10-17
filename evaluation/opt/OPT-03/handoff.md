@@ -1,6 +1,6 @@
 # OPT-03 kanıtı — meşale vertex ışığı + keşfedilmemiş sis altı dekor
 
-2026-10-16 · Windows release, High/SMAA, Small seed 1001, `-visualbench` 60 s, GPU ≤ 65 °C kapılı, ABBA.
+2026-10-16 · Windows release, High/TAA (`postAa` JSON), Small seed 1001, `-visualbench` 60 s, GPU ≤ 65 °C kapılı, ABBA.
 Taban `OPT-02` (master `903b9568`), aday `OPT-03`. `warmup` karara katılmadı.
 
 ## Değişiklik
