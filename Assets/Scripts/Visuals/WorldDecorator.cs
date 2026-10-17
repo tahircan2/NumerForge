@@ -10,7 +10,12 @@ using UnityEngine;
 /// </summary>
 public class WorldDecorator : MonoBehaviour
 {
-    public static WorldDecorator Instance { get; private set; }
+    private static WorldDecorator instance;
+    public static WorldDecorator Instance
+    {
+        get => instance != null ? instance : instance = FindAnyObjectByType<WorldDecorator>();
+        private set => instance = value;
+    }
 
     // ──────────────────────────────────────────────
     // SCALE OVERRIDES
