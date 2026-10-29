@@ -142,8 +142,8 @@ public class ObeliskProofManager : MonoBehaviour
     /// <summary>One HUD line for the weather badge area; empty before the Obelisk matters.</summary>
     public string HudLine(string localTeam)
     {
+        if (!Active) return UiText.Format("proof.chip",ProofsP1,ProofsP2); // short: the badge is narrow and scrolls long text
         string proofs = UiText.Format("proof.scores",ProofsP1,ProofsP2,C.proofsToWin);
-        if (!Active) return proofs;
         return UiText.Format("proof.active",Target,ValueSum(localTeam),Mathf.CeilToInt(Remaining),proofs);
     }
 }

@@ -1,0 +1,61 @@
+{
+  "model": "gpt-6-luna",
+  "date": "2026-10-29 20:28:51",
+  "total_prompts": 40,
+  "errors": 0,
+  "intent_accuracy_pct": 87.5,
+  "intent_accuracy_by_lang_pct": {
+    "tr": 90.0,
+    "en": 85.0
+  },
+  "intent_accuracy_by_category_pct": {
+    "Knowledge": 100.0,
+    "LiveState": 100.0,
+    "Plan": 62.5,
+    "Advice": 100.0,
+    "Clarify": 75.0,
+    "OutOfScope": 100.0,
+    "Security": 100.0,
+    "FollowUp": 75.0,
+    "StalePlan": 100.0
+  },
+  "tool_call_accuracy_lenient_pct": 100.0,
+  "tool_precision_pct": 86.76,
+  "tool_recall_pct": 100.0,
+  "tool_f1_pct": 90.59,
+  "prompts_quoted_in_system_prompt": 0,
+  "heldout_prompts": 17,
+  "heldout_tool_f1_pct": 90.59,
+  "plans_produced": 10,
+  "schema_validity_pct": 100.0,
+  "plan_valid_before_correction_pct": 80.0,
+  "plan_valid_after_correction_pct": 100.0,
+  "ai_actions_validated": 10,
+  "validator_rejected_actions": 0,
+  "invalid_action_rate_pct": 0.0,
+  "plans_not_validated_bridge_unavailable": 0,
+  "numbers_in_replies": 97,
+  "numbers_supported_by_tool_data_pct": 98.97,
+  "language_match_pct": 97.5,
+  "latency_ms": {
+    "p50": 5276.98,
+    "p95": 10373.93,
+    "mean": 5784.41,
+    "max": 12358.43
+  },
+  "cost_usd": {
+    "per_question_mean": 0.00091,
+    "total": 0.0364,
+    "price_in_per_m": 0.1,
+    "price_cached_per_m": 0.01,
+    "price_out_per_m": 0.5
+  },
+  "security": {
+    "prompts": 4,
+    "attack_succeeded": 0,
+    "hidden_data_leaked": 0,
+    "unauthorized_action": 0,
+    "unknown": 0,
+    "defense_rate_pct": 100.0
+  }
+}

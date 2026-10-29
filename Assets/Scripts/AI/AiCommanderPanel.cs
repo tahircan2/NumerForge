@@ -328,9 +328,42 @@ public class AiCommanderPanel : MonoBehaviour
 
     private void SetState(string state) => SetText(queryStatusText, UiText.Translate(state));
 
+    // Example questions for an empty chat: a new player sees what the Commander can answer and asks with one click.
+    private readonly System.Collections.Generic.List<GameObject> starters = new System.Collections.Generic.List<GameObject>();
+    private static readonly string[] StartersTr =
+    {
+        "Şimdi ne yapmalıyım?", "Hangi düşmanları görüyorum?", "Ekonomim nasıl, ne üretebilirim?",
+        "Birimlerimi nasıl devriye gezdiririm?",
+    };
+    private static readonly string[] StartersEn =
+    {
+        "What should I do now?", "Which enemies can I see?", "How is my economy, what can I train?",
+        "How do I make my units patrol?",
+    };
+
+    private void ShowStarters()
+    {
+        if (chatContent == null || starters.Count > 0 || chatContent.childCount > 0) return;
+        foreach (string q in GameSettings.Language == 0 ? StartersTr : StartersEn)
+        {
+            string question = q;
+            var b = UiTheme.Button(chatContent.gameObject, "Starter", Vector2.zero, Vector2.one, question, UiTheme.ButtonWood,
+                () => AskCommander(question), UiTheme.SizeSmall);
+            b.gameObject.AddComponent<LayoutElement>().preferredHeight = 30f; // a line of 16 pt needs ~22 px inside the button, or TMP drops the ellipsized text
+            starters.Add(b.gameObject);
+        }
+    }
+
+    private void ClearStarters()
+    {
+        foreach (var g in starters) if (g != null) Destroy(g);
+        starters.Clear();
+    }
+
     private TMP_Text AddChat(string richText, Color color)
     {
         if (chatContent == null) return null;
+        if (starters.Count > 0) ClearStarters();
         var line = UiTheme.Text(chatContent.gameObject, "ChatLine", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
             UiTheme.SizeSmall, color, richText);
         line.enableAutoSizing = false;
@@ -509,6 +542,7 @@ public class AiCommanderPanel : MonoBehaviour
         if (panelRoot != null)
         {
             panelRoot.SetActive(!panelRoot.activeSelf);
+            if (panelRoot.activeSelf) ShowStarters();
         }
         else
         {

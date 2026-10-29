@@ -13,7 +13,8 @@ public class EscMenuUI : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
 
-    private GameObject panel, settings, confirm;
+    private GameObject panel, settings, confirm, help;
+    private TMPro.TMP_Text helpText;
     private TMPro.TMP_Text confirmText;
     private UnityEngine.Events.UnityAction confirmed;
     private Button surrenderBtn;
@@ -53,6 +54,7 @@ public class EscMenuUI : MonoBehaviour
         }
         if (leaving || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
         if (confirm.activeSelf) { confirm.SetActive(false); return; }
+        if (help.activeSelf) { help.SetActive(false); return; }
         if (settings.activeSelf) { settings.SetActive(false); return; }
         bool placing = BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing;
         if (!IsOpen && (placing || AoEHUDManager.OperationTargeting || SelectionManager.AttackMoveArmed)) return;
@@ -63,7 +65,7 @@ public class EscMenuUI : MonoBehaviour
     {
         IsOpen = open;
         panel.SetActive(open);
-        if (!open) { settings.SetActive(false); confirm.SetActive(false); }
+        if (!open) { settings.SetActive(false); confirm.SetActive(false); help.SetActive(false); }
         surrenderBtn.interactable = MatchLive;
         if (IsSolo) Time.timeScale = open ? 0f : 1f;
     }
@@ -132,12 +134,14 @@ public class EscMenuUI : MonoBehaviour
 
         AddButton(col.gameObject, "Devam Et", UiTheme.Approve, () => SetOpen(false));
         AddButton(col.gameObject, "Ayarlar", UiTheme.ButtonWood, () => settings.SetActive(true));
+        AddButton(col.gameObject, "Kontroller", UiTheme.ButtonWood, () => { helpText.text = UiText.Format("help.controls"); help.SetActive(true); });
         surrenderBtn = AddButton(col.gameObject, "Teslim Ol", UiTheme.ButtonWood, () => Ask("Teslim olmak istiyor musun?", Surrender));
         AddButton(col.gameObject, "Lobiye Dön", UiTheme.Arcane, () => Ask("Lobiye dönülsün mü?", () => Leave(false)));
         AddButton(col.gameObject, "Oyundan Çık", UiTheme.Reject, () => Ask("Oyundan çıkılsın mı?", () => Leave(true)));
 
         settings = SettingsPanel.Build(panel);
         BuildConfirm();
+        BuildHelp();
         panel.SetActive(false);
     }
 
@@ -146,6 +150,25 @@ public class EscMenuUI : MonoBehaviour
         confirmText.text = message;
         confirmed = onYes;
         confirm.SetActive(true);
+    }
+
+    // Every control in one card, so a new player never has to guess a key.
+    private void BuildHelp()
+    {
+        var dim = UiTheme.Rect(panel, "Help", Vector2.zero, Vector2.one);
+        help = dim.gameObject;
+        help.AddComponent<PanelTween>();
+        help.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.82f);
+        var box = UiTheme.Panel(help, "Box", new Vector2(0.27f, 0.12f), new Vector2(0.73f, 0.88f)).gameObject;
+        UiTheme.Text(box, "Title", new Vector2(0f, 0.88f), Vector2.one, new Vector2(20f, 0f), new Vector2(-20f, -12f), 28f,
+            UiTheme.GoldText, "Kontroller", TextAlignmentOptions.Center, true);
+        helpText = UiTheme.Text(box, "Body", new Vector2(0f, 0.14f), new Vector2(1f, 0.88f), new Vector2(34f, 0f), new Vector2(-34f, 0f),
+            UiTheme.SizeBody, UiTheme.Ivory, "", TextAlignmentOptions.TopLeft);
+        helpText.textWrappingMode = TextWrappingModes.Normal;
+        helpText.lineSpacing = 12f;
+        UiTheme.Button(box, "CloseBtn", new Vector2(0.34f, 0.03f), new Vector2(0.66f, 0.12f), "Kapat", UiTheme.ButtonWood,
+            () => help.SetActive(false), UiTheme.SizeHud);
+        help.SetActive(false);
     }
 
     private void BuildConfirm()

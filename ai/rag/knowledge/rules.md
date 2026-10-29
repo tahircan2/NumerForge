@@ -312,3 +312,50 @@ a visible enemy comes within 18 m of the Town Center (ENEMY_NEAR_BASE), populati
 (POPULATION_CAP_NEAR), the Obelisk announces a target number (OBELISK_TARGET), and, with an Observatory, the weather is about
 to change (WEATHER_SHIFT). Alerts use only what the player can see; `get_recent_events` returns them.
 
+---
+
+## FARMS, TOWERS AND WALLS
+<!-- aliases: çiftlik, tarla, kule, sur, çit, duvar, gözetleme kulesi, savunma, farm, tower, watchtower, wall, palisade, renewable food, defense -->
+
+- **Farm** (60 wood, Age I, needs Town Center): renewable food that never runs out. Up to 2 own Workers gather from one
+  Farm at 75% of the normal gather rate; deliver to the Town Center or a Gathering Camp. Wild bushes and animals run out,
+  so build Farms once wild food near the base is gone. Only the owner can work a Farm; enemies can attack it.
+- **Tower** (100 wood + 50 gold, Age II, needs Town Center): fires 1 arrow every 2 s (10 damage minus armor, range 10) at
+  the nearest enemy and sees 10 tiles. It shelters nobody. Put it a few tiles in front of the Town Center, on the side the
+  enemy comes from; it does not replace an army.
+- **Wall** (8 wood per segment, Age I): one tile of palisade that blocks movement for everyone. Place segments side by
+  side; enemies must break the line, so back it with Towers and Archers. There is no gate: leave a gap to get out.
+- Strategy: Farms keep an economy alive through a long game; a Tower plus Walls buys time against Cavalry rushes; the
+  rule bots build Farms and Towers on their own, the AI Commander may propose BUILD Farm / Tower / Wall like any building.
+
+---
+
+## UNIT TIERS (VETERAN AND ELITE)
+<!-- aliases: kademe, kıdemli, elit, veteran, elite, tier, güçlendirme, yükseltme, upgrade -->
+
+Each of Spearman, Archer and Cavalry has two upgrades researched at the **Academy** (the matching production building must
+exist): **Veteran** (Age II: 150 food + 100 gold, 45 s: attack +1, health +15%) and **Elite** (Age III, needs Veteran:
+250 food + 200 gold, 60 s: attack +1, armor +1, health +15%). They affect every existing and future unit of that type.
+Research the tier of the unit you field most; do not research a tier for a unit you do not build.
+
+---
+
+## CONTROLS AND INTERFACE
+<!-- aliases: kontroller, tuş, kısayol, nasıl oynanır, nasıl, seçmek, seçim, hareket, komut, formasyon, devriye, yol noktası, controls, hotkey, shortcut, how to play, select, move, patrol, waypoint, queue, formation, camera, interface, hud, minimap -->
+
+- **Select**: left-click a unit or building; drag a box for many; double-click a unit to select all of its type on screen.
+  **Control groups**: Ctrl+1..9 stores the selection, 1..9 recalls it, a second quick press centers the camera on it.
+- **Move / attack**: right-click the ground to move, right-click an enemy to attack, a resource to gather, a Farm to
+  work it. **Attack-move**: tap A, then left-click; units fight everything met on the way.
+- **Waypoints and patrol**: Shift + right-click chains movement points (units visit them in order); tap A, then
+  Shift + left-click to patrol between points. Right-click, Stop or Hold cancels a chain or patrol.
+- **Stop / Attack / Hold**: Z / X / C (rebindable in settings). **Formations** (group selection): L Line, B Box,
+  K Battle (cavalry and spears in front, ranged behind, siege at the rear), F Flank (spear centre, cavalry wings).
+- **Camera**: WASD or edge pan, mouse wheel zoom, Q/E rotate, Home resets rotation; clicking the minimap jumps there.
+- **Idle workers**: F3 cycles through workers that have nothing to do. **TAB**: scoreboard. **F5**: AI Commander panel
+  (ask a question, approve or reject the proposed plan). **ESC**: pause menu and settings.
+- **Building**: select a Worker, pick a building in the command grid, left-click a valid (green) tile; Walls can be laid
+  one after another until you right-click or press ESC. Buildings are placed by workers, so a Worker must be alive.
+- **Operations**: select a NumericAdept, pick an operation in the command grid, set N where needed and click the target (see MATHEMATICAL OPERATIONS).
+- **Fog of war**: black is unexplored, dim is explored but not visible; enemies only show inside your vision.
+
