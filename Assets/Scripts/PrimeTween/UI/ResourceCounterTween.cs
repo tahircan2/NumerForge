@@ -40,6 +40,21 @@ public class ResourceCounterTween : MonoBehaviour
             (c, s) => c.transform.localScale = new Vector3(s, s, 1f));
     }
 
+    // A refused purchase: the counter that is short flashes red and shakes, so the reason is seen without reading the status line.
+    public void Shortfall()
+    {
+        if (label == null) label = GetComponent<TMP_Text>();
+        Color original = label.color;
+        if (GameSettings.ReducedMotion || !isActiveAndEnabled) return;
+        Tween.Custom(this, new TweenSettings<float>(1f, 0f, 0.7f, Ease.OutQuad),
+            (c, k) =>
+            {
+                c.label.color = Color.Lerp(original, new Color(1f, 0.28f, 0.22f), k);
+                float s = 1f + 0.18f * k;
+                c.transform.localScale = new Vector3(s, s, 1f);
+            });
+    }
+
     void OnDisable()
     {
         Tween.StopAll(onTarget: this);

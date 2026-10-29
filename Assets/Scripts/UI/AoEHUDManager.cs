@@ -559,6 +559,19 @@ public class AoEHUDManager : MonoBehaviour
 
     int lastPop = -1;
 
+    // Names the resource in a refusal ("needs 40 wood") and flashes that counter; a cost refusal without a name flashes all three.
+    private void FlashShortfall(string reason)
+    {
+        string r = reason.ToLowerInvariant();
+        bool cost = r.Contains("needs") || r.Contains("afford") || r.Contains("resource");
+        bool food = r.Contains("food"), wood = r.Contains("wood"), gold = r.Contains("gold");
+        if (!cost && !food && !wood && !gold) return;
+        if (!food && !wood && !gold) food = wood = gold = true;
+        if (food) foodText?.GetComponent<ResourceCounterTween>()?.Shortfall();
+        if (wood) woodText?.GetComponent<ResourceCounterTween>()?.Shortfall();
+        if (gold) goldText?.GetComponent<ResourceCounterTween>()?.Shortfall();
+    }
+
     static void Count(TMP_Text t, int v)
     {
         if (t == null) return;
@@ -1416,7 +1429,7 @@ public class AoEHUDManager : MonoBehaviour
         btn.onClick.AddListener(() =>
         {
             string reason = blocked?.Invoke();
-            if (reason != null) { ShowStatusMessage(reason); return; }
+            if (reason != null) { FlashShortfall(reason); ShowStatusMessage(reason); return; }
             if (pendingOp != null && (icon == "⏹️" || icon == "⚔️" || icon == "🛡️")) EndTargeting("Operation cancelled.");
             onClick?.Invoke();
         });

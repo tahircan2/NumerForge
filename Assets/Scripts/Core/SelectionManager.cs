@@ -82,6 +82,7 @@ public class SelectionManager : MonoBehaviour
         if (!IsTypingInField)
         {
             HandleControlGroups();
+            HandleSelectArmy();
             if (HandleAttackMove()) return;
         }
         HandleSelectionInput();
@@ -275,6 +276,17 @@ public class SelectionManager : MonoBehaviour
             if (sp.z > 0 && screen.Contains(sp)) selectedUnits.Add(u);
         }
         SelectionVersion++;
+    }
+
+    /// <summary>Ctrl+A selects every living soldier of the player (workers stay out of the group).</summary>
+    private void HandleSelectArmy()
+    {
+        var kb = Keyboard.current;
+        if (kb == null || !kb.ctrlKey.isPressed || !kb.aKey.wasPressedThisFrame) return;
+        var army = new List<Unit>();
+        foreach (var u in FindObjectsByType<Unit>())
+            if (u != null && !u.IsDead && u.teamId == playerTeam && !(u is WorkerUnit)) army.Add(u);
+        if (army.Count > 0) SelectUnits(army);
     }
 
     private readonly List<Unit>[] controlGroups = new List<Unit>[10];
