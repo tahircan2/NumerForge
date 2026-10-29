@@ -165,8 +165,9 @@ public class SoloBotController : MonoBehaviour
         AssignIdleWorkers(tc, eco);
 
         if (eco.maxPopulation - eco.currentPopulation <= 3 && Count(BuildingType.House) < difficulty.maxHouses && !AnySiteUnderConstruction(BuildingType.House)) TryBuild(BuildingType.House, tc);
-        // Wild food gone: farm it instead (renewable). One farm per ~3 workers, capped by the level.
-        if (difficulty.maxFarms > 0 && NearestNode(Team, tc.transform.position, ResourceType.Food) == null && Count(BuildingType.Farm) < Mathf.Min(difficulty.maxFarms, Mathf.Max(2, (CountWorkers() + 2) / 3))
+        // Wild food gone: farm it instead (renewable). One farm per ~3 workers, capped by the level. Not before minute 4 with a
+        // seven-worker economy: an unexplored base also reads as "no food nodes", and an early farm cost Hard 4 of 5 matches against Normal.
+        if (difficulty.maxFarms > 0 && RTSNetworkManager.MatchElapsed > 240f && CountWorkers() >= 7 && NearestNode(Team, tc.transform.position, ResourceType.Food) == null && Count(BuildingType.Farm) < Mathf.Min(difficulty.maxFarms, Mathf.Max(2, (CountWorkers() + 2) / 3))
             && !AnySiteUnderConstruction(BuildingType.Farm)) TryBuild(BuildingType.Farm, tc);
         // Age II onward, once the first soldiers stand, a watchtower a few tiles out from the Town Center (never walls: the bot does not wall in).
         if (difficulty.maxTowers > 0 && eco.currentAge >= 2 && Army().Count >= 6 && Count(BuildingType.Tower) < difficulty.maxTowers

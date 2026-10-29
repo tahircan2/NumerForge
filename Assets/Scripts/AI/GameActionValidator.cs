@@ -301,8 +301,6 @@ public class GameActionValidator : MonoBehaviour
         if (!TryParseExact(btype, out BuildingType bt))
             return ValidationResult.Fail(RejectionReason.UnknownAction, $"Unknown building_type: '{btype}'");
 
-        if (bt == BuildingType.Farm || bt == BuildingType.Tower || bt == BuildingType.Wall) // player-only structures; AI/bot behaviour is tuned without them
-            return ValidationResult.Fail(RejectionReason.UnknownAction, $"'{btype}' is not available to the AI");
         var bDef = GameData.GetBuilding(bt);
         if (bDef.isStartingBuilding)
             return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"'{btype}' is a starting building and cannot be constructed");

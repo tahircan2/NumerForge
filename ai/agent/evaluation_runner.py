@@ -29,12 +29,15 @@ sys.path.insert(0, str(AGENT_DIR))
 
 from agent_runner import LIST_PRICES, MODEL_NAME, RULE_SUMMARY, SYSTEM_PROMPT, run_agent_traced
 
-PROMPTS_FILE = RTS_ROOT / "evaluation" / "prompts.jsonl"
-RESULTS_CSV = RTS_ROOT / "evaluation" / "results.csv"
+# EVAL_PROMPTS / EVAL_OUT_DIR run another prompt file (evaluation/prompts_extra.jsonl: help, farm/tower/wall, tiers) without
+# overwriting the benchmark v2 results.
+PROMPTS_FILE = Path(os.getenv("EVAL_PROMPTS", RTS_ROOT / "evaluation" / "prompts.jsonl"))
+OUT_DIR = Path(os.getenv("EVAL_OUT_DIR", RTS_ROOT / "evaluation"))
+RESULTS_CSV = OUT_DIR / "results.csv"
 # AR-Q2: every benchmark answer is kept for answer-text review (evaluation/logs is git-ignored).
 os.environ.setdefault("AI_QA_LOG", str(RTS_ROOT / "evaluation" / "logs" / "qa.jsonl"))
-REPORT_JSON = RTS_ROOT / "evaluation" / "evaluation_report.json"
-SUMMARY_MD = RTS_ROOT / "evaluation" / "evaluation_summary.md"
+REPORT_JSON = OUT_DIR / "evaluation_report.json"
+SUMMARY_MD = OUT_DIR / "evaluation_summary.md"
 
 BRIDGE_URL = os.getenv("UNITY_BRIDGE_URL", "http://127.0.0.1:8765").rstrip("/")
 SESSION = "player1"
