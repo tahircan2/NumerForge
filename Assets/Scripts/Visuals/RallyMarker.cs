@@ -6,6 +6,8 @@ public sealed class RallyMarker : MonoBehaviour
     private LineRenderer line;
     private Transform flag;
     private Building shown;
+    private Renderer clothRenderer;
+    private MaterialPropertyBlock block;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -24,22 +26,12 @@ public sealed class RallyMarker : MonoBehaviour
         line.startColor = new Color(0.4f, 0.9f, 1f, 0.35f); line.endColor = new Color(0.4f, 0.9f, 1f, 1f);
         line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-        flag = new GameObject("Flag").transform;
-        flag.SetParent(transform, false);
-        var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        pole.transform.SetParent(flag, false);
-        pole.transform.localScale = new Vector3(0.1f, 1.2f, 0.1f);
-        pole.transform.localPosition = new Vector3(0f, 1.2f, 0f);
-        var banner = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        banner.transform.SetParent(flag, false);
-        banner.transform.localScale = new Vector3(1.0f, 0.62f, 0.05f);
-        banner.transform.localPosition = new Vector3(0.52f, 2.1f, 0f);
-        var poleMat = new Material(Shader.Find("Standard")) { color = new Color(0.35f, 0.24f, 0.14f) };
-        var bannerMat = new Material(Shader.Find("Standard")) { color = new Color(0.25f, 0.65f, 0.95f) };
-        pole.GetComponent<Renderer>().sharedMaterial = poleMat;
-        banner.GetComponent<Renderer>().sharedMaterial = bannerMat;
+        var prefab = Resources.Load<GameObject>("Props/PF_PROP_Rally_Banner");
+        flag = prefab != null ? Instantiate(prefab, transform).transform : new GameObject("Flag").transform;
+        flag.name = "Flag";
+        flag.localScale = Vector3.one * 1.2f; // readable at the RTS camera distance
         foreach (var c in flag.GetComponentsInChildren<Collider>()) Destroy(c); // never block clicks
-        foreach (var r in flag.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        foreach (var r in flag.GetComponentsInChildren<Renderer>()) if (r.name == "Banner_Team") { clothRenderer = r; }
         flag.gameObject.SetActive(false);
     }
 
@@ -54,7 +46,13 @@ public sealed class RallyMarker : MonoBehaviour
         to.y = MapVisualBuilder.GetTerrainHeightAtWorld(to);
         flag.position = to;
         var cam = Camera.main; // the banner faces the camera, so it reads from any angle
-        if (cam != null) flag.rotation = Quaternion.Euler(0f, cam.transform.eulerAngles.y, 0f);
+        if (cam != null) flag.rotation = Quaternion.Euler(0f, cam.transform.eulerAngles.y, 0f); // cloth plane faces the view
+        if (clothRenderer != null)
+        {
+            block ??= new MaterialPropertyBlock();
+            block.SetColor("_Color", TeamColors.Of(b.teamId));
+            clothRenderer.SetPropertyBlock(block);
+        }
         flag.gameObject.SetActive(true);
         Vector3 from = b.transform.position;
         const int steps = 14;
