@@ -212,7 +212,7 @@ public class LobbyNetworkUI : MonoBehaviour
         lobbyPanel = CardAt(backdrop, "Lobby_CenterPanel", new Vector2(0, -20), new Vector2(1120, 740), UiTheme.Wood, false);
         lobbyPanel.AddComponent<UiEntrance>().from = new Vector2(0f, -30f);
 
-        titleText = CreateText(lobbyPanel, "Title", new Vector2(0, 310), new Vector2(1000, 44), 24, FontStyle.Bold, UiTheme.GoldText, "İKİ MASA — LOBİ", TextAnchor.MiddleCenter);
+        titleText = CreateText(lobbyPanel, "Title", new Vector2(0, 310), new Vector2(1000, 44), 24, FontStyle.Bold, UiTheme.GoldText, "NUMERFORGE — LOBİ", TextAnchor.MiddleCenter);
         UiTheme.Spaced(titleText, 5f);
         subtitleText = CreateText(lobbyPanel, "Subtitle", new Vector2(0, 274), new Vector2(1000, 26), 14, FontStyle.Normal, UiTheme.Muted, "Photon Fusion · oda kodu ile bağlantı", TextAnchor.MiddleCenter);
         var rule = UiTheme.Divider(lobbyPanel, "Rule", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
@@ -449,9 +449,9 @@ public class LobbyNetworkUI : MonoBehaviour
         halo.transform.SetSiblingIndex(emblem.GetSiblingIndex());
         halo.gameObject.AddComponent<UiBreath>().period = 6f;
 
-        var title = UiTheme.Text(menuRoot, "Title", Vector2.up, Vector2.up, Vector2.zero, Vector2.zero, 104f, UiTheme.GoldText,
-            "İKİ MASA", TextAlignmentOptions.MidlineLeft, true);
-        UiTheme.At(title.rectTransform, Vector2.up, Vector2.up, new Vector2(144f, -270f), new Vector2(760f, 150f));
+        var title = UiTheme.Text(menuRoot, "Title", Vector2.up, Vector2.up, Vector2.zero, Vector2.zero, 88f, UiTheme.GoldText,
+            "NUMERFORGE", TextAlignmentOptions.MidlineLeft, true);
+        UiTheme.At(title.rectTransform, Vector2.up, Vector2.up, new Vector2(144f, -270f), new Vector2(940f, 150f));
         UiTheme.Spaced(title, 8f);
         var tagline = UiTheme.Text(menuRoot, "Tagline", Vector2.up, Vector2.up, Vector2.zero, Vector2.zero, UiTheme.SizeBody, UiTheme.Muted,
             "GERÇEK ZAMANLI STRATEJİ", TextAlignmentOptions.MidlineLeft);
@@ -546,7 +546,7 @@ public class LobbyNetworkUI : MonoBehaviour
         // Header Title reflects process identity
         if (titleText != null)
         {
-            titleText.text = soloSetup ? "PLAY VS AI" : isHost ? "İKİ MASA — HOST · MAVİ" : "İKİ MASA — İSTEMCİ · KIRMIZI";
+            titleText.text = soloSetup ? "PLAY VS AI" : isHost ? "NUMERFORGE — HOST · MAVİ" : "NUMERFORGE — İSTEMCİ · KIRMIZI";
         }
         if(subtitleText!=null) subtitleText.text=soloSetup ? "Local bot • no API needed. LLM: optional paid API; rule-based fallback." : "Photon Fusion · oda kodu ile bağlantı";
         if(roomCodeControls!=null) roomCodeControls.SetActive(!soloSetup);
@@ -681,7 +681,12 @@ public class LobbyNetworkUI : MonoBehaviour
             botDifficultyBtn.gameObject.SetActive(isHost && !isClientConn);
             Place(botDifficultyBtn,new Vector2(0.5f,0.5f),soloSetup?new Vector2(240,48):new Vector2(150,48),soloSetup?new Vector2(140,-262):new Vector2(100,-262));
             var d = GameData.GetBotDifficulty(RTSNetworkManager.Instance.botDifficulty);
-            botDifficultyBtnText.text = UiText.Format("bot.difficulty",UiText.Translate(d!=null?d.label:RTSNetworkManager.Instance.botDifficulty));
+            if (AutoDifficulty)
+            {
+                var pick = GameData.GetBotDifficulty(AdaptiveDifficulty.Pick(PlayerProfile.Current.botResults));
+                botDifficultyBtnText.text = UiText.Format("bot.auto", UiText.Translate(pick != null ? pick.label : "Normal"));
+            }
+            else botDifficultyBtnText.text = UiText.Format("bot.difficulty",UiText.Translate(d!=null?d.label:RTSNetworkManager.Instance.botDifficulty));
         }
 
         if (cheatsBtn != null)
@@ -972,8 +977,11 @@ public class LobbyNetworkUI : MonoBehaviour
         BeginSolo();
     }
 
+    public static bool AutoDifficulty;
+
     private void BeginSolo()
     {
+        if (AutoDifficulty && RTSNetworkManager.Instance != null) RTSNetworkManager.Instance.botDifficulty = AdaptiveDifficulty.Pick(PlayerProfile.Current.botResults);
         if (soloLoading || RTSNetworkManager.Instance == null || !RTSNetworkManager.Instance.IsHostAuthority) return;
         StartCoroutine(StartSoloBehindCover());
     }
@@ -995,7 +1003,9 @@ public class LobbyNetworkUI : MonoBehaviour
         if (net == null || !net.IsHostAuthority) return;
         var list = GameData.BotProfiles.difficulties;
         int i = System.Array.FindIndex(list, d => d.name == net.botDifficulty);
-        net.botDifficulty = list[(i + 1) % list.Length].name;
+        if (AutoDifficulty) { AutoDifficulty = false; net.botDifficulty = list[0].name; }
+        else if (i == list.Length - 1) { AutoDifficulty = true; net.botDifficulty = AdaptiveDifficulty.Pick(PlayerProfile.Current.botResults); } // the cycle ends with "Auto" before it wraps to the easiest level
+        else net.botDifficulty = list[i + 1].name;
         RefreshUI();
     }
 

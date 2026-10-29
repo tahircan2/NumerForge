@@ -394,8 +394,8 @@
     },
     {
       "key": "ui.k.masa.lobby.upper",
-      "en": "İKİ MASA — LOBBY",
-      "tr": "İKİ MASA — LOBİ"
+      "en": "NUMERFORGE — LOBBY",
+      "tr": "NUMERFORGE — LOBİ"
     },
     {
       "key": "ui.photon.fusion.connect.with.a.room.code",
@@ -804,8 +804,8 @@
     },
     {
       "key": "score.title",
-      "en": "İKİ MASA — MATCH TABLE",
-      "tr": "İKİ MASA — MAÇ TABLOSU"
+      "en": "NUMERFORGE — MATCH TABLE",
+      "tr": "NUMERFORGE — MAÇ TABLOSU"
     },
     {
       "key": "score.footer",
@@ -1321,6 +1321,12 @@
       "key": "ach.DAILY_STREAK.desc",
       "en": "Win the Daily Challenge 3 days in a row.",
       "tr": "Günün Sınavı'nı üst üste 3 gün kazan.",
+      "keyed": true
+    },
+    {
+      "key": "bot.auto",
+      "en": "Difficulty: Auto ({0})",
+      "tr": "Zorluk: Otomatik ({0})",
       "keyed": true
     },
     {
@@ -3010,12 +3016,12 @@
     {
       "key": "coverage.static.10",
       "en": "NUMERFORGE — HOST · BLUE",
-      "tr": "İKİ MASA — HOST · MAVİ"
+      "tr": "NUMERFORGE — HOST · MAVİ"
     },
     {
       "key": "coverage.static.11",
       "en": "NUMERFORGE — CLIENT · RED",
-      "tr": "İKİ MASA — İSTEMCİ · KIRMIZI"
+      "tr": "NUMERFORGE — İSTEMCİ · KIRMIZI"
     },
     {
       "key": "coverage.static.12",

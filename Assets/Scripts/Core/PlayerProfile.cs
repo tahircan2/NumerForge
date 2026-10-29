@@ -19,6 +19,7 @@ public static class PlayerProfile
         public int hypothesisWins;                 // bit per hypotheses.json index
         public int matches, wins;
         public List<DailyRecord> daily = new List<DailyRecord>();
+        public List<string> botResults = new List<string>(); // "Normal:W" etc., newest last (AdaptiveDifficulty)
     }
 
     public static string PathOnDisk => System.IO.Path.Combine(Application.persistentDataPath, "profile.json");
