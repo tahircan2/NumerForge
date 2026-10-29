@@ -922,6 +922,12 @@
       "keyed": true
     },
     {
+      "key": "proof.chip",
+      "en": "Proofs {0}–{1}",
+      "tr": "Kanıt {0}–{1}",
+      "keyed": true
+    },
+    {
       "key": "proof.active",
       "en": "Proof target {0} · your ring total {1} · {2}s · {3}",
       "tr": "Kanıt hedefi {0} · çemberdeki toplamın {1} · {2}sn · {3}",
@@ -2081,6 +2087,17 @@
       "key": "ai.static.22",
       "en": "Provider error",
       "tr": "Sağlayıcı hatası"
+    },
+    {
+      "key": "help.controls",
+      "en": "Select: left-click or drag · double-click picks the same type · Ctrl+1..9 stores a group, 1..9 recalls it\n\nMove: right-click · Shift + right-click for waypoints · tap A then left-click to attack-move · A + Shift + left-click patrols\n\nStop / Attack / Hold: Z / X / C · Formations: L Line, B Box, K Battle, F Flank\n\nCamera: WASD · wheel zooms · Q/E rotate · Home resets · F4 map centre\n\nF3 idle worker · F5 AI Commander · TAB scoreboard · ESC pause",
+      "tr": "Seçim: sol tık veya sürükle · aynı türü seçmek için çift tık · Ctrl+1..9 grup kaydet, 1..9 çağır\n\nHareket: sağ tık · Shift + sağ tık yol noktaları · A'ya dokun + sol tık: saldırarak ilerle · A + Shift + sol tık: devriye\n\nDurdur / Saldır / Koru: Z / X / C · Düzenler: L Hat, B Kutu, K Savaş, F Kanat\n\nKamera: WASD · tekerlek yakınlaştır · Q/E döndür · Home sıfırla · F4 haritanın ortasına\n\nF3 boştaki işçi · F5 AI Komutan · TAB maç tablosu · ESC duraklat",
+      "keyed": true
+    },
+    {
+      "key": "help.title",
+      "en": "Controls",
+      "tr": "Kontroller"
     },
     {
       "key": "ai.chat.you",
