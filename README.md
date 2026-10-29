@@ -31,9 +31,9 @@ Ask in plain Turkish or English. The agent reads live game state through MCP too
 
 ## Screenshots
 
-| Town center & production | Starting base |
+| Army and command HUD | Unit models |
 |:---:|:---:|
-| <img src="docs/screenshots/town-center.png" width="440"> | <img src="docs/screenshots/base.png" width="440"> |
+| <img src="docs/screenshots/army.png" width="440"> | <img src="docs/screenshots/units.png" width="440"> |
 
 ## How the AI commander works
 
