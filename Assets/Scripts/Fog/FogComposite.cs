@@ -11,7 +11,7 @@ public class FogComposite : MonoBehaviour
 {
     public static bool Active { get; private set; }
 
-    public static float BaseHaze = 0.009f; // haze extinction (1/m) below the haze top: aerial depth
+    public static float BaseHaze = 0.0022f; // haze extinction (1/m) below the haze top: far aerial depth only; 0.009 veiled the whole screen in milky grey
     private const float ReducedHaze = 0.4f;
     private const float ExploredDesaturation = 0.7f;
     public static readonly Color32 ShroudOnScreen = new Color32(33, 32, 38, 255); // mean displayed colour of the cloud shroud; UI (minimap) uses it directly

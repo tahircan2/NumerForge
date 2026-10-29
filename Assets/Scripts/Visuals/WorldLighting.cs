@@ -68,7 +68,7 @@ public class WorldLighting : MonoBehaviour
     private void ShapeCookie(float cover)
     {
         shownCover = cover;
-        float lo = Mathf.Lerp(0.56f, 0.30f, cover), hi = lo + 0.24f, dark = Mathf.Lerp(0.30f, 0.62f, cover);
+        float lo = Mathf.Lerp(0.56f, 0.30f, cover), hi = lo + 0.24f, dark = Mathf.Lerp(0.18f, 0.5f, cover); // softer drifting shade: deep patches read as dark smudges on the map
         for (int i = 0; i < noise.Length; i++)
         {
             byte v = (byte)(255f * (1f - dark * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(lo, hi, noise[i]))));

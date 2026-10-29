@@ -109,7 +109,7 @@ public static class UnitMotion
             new Take { name = "ST_Worker_Chop", source = KK("Chopping"), loop = true, right = R(), contacts = Contacts("Chopping"), timeScale = 0.7f },
             new Take { name = "ST_Worker_Mine", source = KK("Pickaxing"), loop = true, right = R(), twoHandY = 0.12f, contacts = Contacts("Pickaxing"), timeScale = 0.52f },
             // farms, berries and the obelisk: the worker stoops to the ground and lifts the crop
-            new Take { name = "ST_Worker_Gather", source = KK("PickUp"), loop = true, right = R(), contacts = Contacts("PickUp"), timeScale = 0.8f },
+            new Take { name = "ST_Worker_Gather", source = KK("PickUp"), loop = true, right = new Hand(), contacts = Contacts("PickUp"), timeScale = 0.8f },
             new Take { name = "ST_Worker_Build", source = KK("Hammering"), loop = true, right = R(), contacts = Contacts("Hammering"), timeScale = 0.68f },
             One("ST_Worker_AttackIdle", KK("Melee_Unarmed_Idle"), true, R(), null),
             One("ST_Worker_Strike", KK("Melee_1H_Attack_Chop"), false, R(), null, StrikeImpact("Melee_1H_Attack_Chop")),
