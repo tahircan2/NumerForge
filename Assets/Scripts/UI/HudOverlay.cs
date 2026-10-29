@@ -67,7 +67,15 @@ public class HudOverlay : MonoBehaviour
         tipText.enableAutoSizing = false;
         tipText.overflowMode = TextOverflowModes.Overflow;
         tip.gameObject.SetActive(false);
+
+        // Active match hypotheses, small and quiet under the resource ribbon.
+        hypothesisLabel = UiTheme.Text(canvas, "HypothesisBadge", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -96f), new Vector2(620f, -68f),
+            15f, UiTheme.GoldText, "", TextAlignmentOptions.Left);
+        hypothesisLabel.raycastTarget = false;
     }
+
+    private TextMeshProUGUI hypothesisLabel;
+    private string shownBadge = "";
 
     private void OnDestroy() { if (Instance == this) Instance = null; }
 
@@ -88,6 +96,11 @@ public class HudOverlay : MonoBehaviour
     private void Update()
     {
         PollAttackAlerts();
+        if (hypothesisLabel != null)
+        {
+            string badge = MatchModifiers.Active ? UiText.Format("hud.hypotheses", MatchModifiers.Badge()) : "";
+            if (badge != shownBadge) { shownBadge = badge; hypothesisLabel.text = badge; }
+        }
         if (lastAlertPos.HasValue && Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame && !SelectionManager.IsTypingInField && RTSCameraController.Instance != null)
             RTSCameraController.Instance.FocusOnPosition(lastAlertPos.Value, true);
         while (toasts.Count > 0 && Time.unscaledTime >= toasts[0].until) { toasts[0].go.GetComponent<NotificationTween>().Dismiss(); toasts.RemoveAt(0); }

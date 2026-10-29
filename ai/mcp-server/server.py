@@ -176,6 +176,7 @@ class SituationBrief(BaseModel):
     explore_zones: dict[str, Any] = {}
     match_over: Optional[dict[str, Any]] = None
     obelisk_proof: dict[str, Any] = {}
+    match_modifiers: list[dict[str, Any]] = []
     alerts: Union[list[dict[str, Any]], dict[str, Any]]
     source: str
 

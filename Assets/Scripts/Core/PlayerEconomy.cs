@@ -23,9 +23,9 @@ public class TeamEconomyData
         var c = GameData.Constants;
         return new TeamEconomyData
         {
-            food = c.startingResources.food,
-            wood = c.startingResources.wood,
-            gold = c.startingResources.gold,
+            food = MatchModifiers.Start(c.startingResources.food, MatchModifiers.StartFood),
+            wood = MatchModifiers.Start(c.startingResources.wood, MatchModifiers.StartWood),
+            gold = MatchModifiers.Start(c.startingResources.gold, MatchModifiers.StartGold),
             numberEssence = c.startingEssence,
             currentPopulation = GameData.GetUnit(UnitType.Worker).populationCost, // the starting worker
             maxPopulation = GameData.FindTechnology("AgeI").populationCap,

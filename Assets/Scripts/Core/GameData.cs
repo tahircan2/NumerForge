@@ -16,7 +16,7 @@ public static class GameData
 {
     public const string KnowledgeFolder = "ai/rag/knowledge";
     public const string ResourcesFolder = "GameData";
-    public static readonly string[] FileNames = { "units", "buildings", "technologies", "operations", "game_constants" };
+    public static readonly string[] FileNames = { "units", "buildings", "technologies", "operations", "game_constants", "hypotheses" };
     public const string BotFolder = "ai/bot";
     public const string BotProfilesFile = "bot_profiles";
 
@@ -257,6 +257,15 @@ public static class GameData
         public BotPosture[] postures;
     }
 
+    /// <summary>A match modifier (hypotheses.json): multipliers on a few global stats, applied to both players by <see cref="MatchModifiers"/>.</summary>
+    [Serializable]
+    public class HypothesisDef
+    {
+        public string id, name, nameTr, description, descriptionTr;
+        public float production = 1f, gather = 1f, vision = 1f, unitSpeed = 1f, unitHp = 1f, nodeAmount = 1f;
+        public int startFood, startWood, startGold;
+    }
+
     [Serializable]
     private class ArrayWrapper<T>
     {
@@ -266,16 +275,21 @@ public static class GameData
     /// <summary>Dev/editor-only demo multiplier for training, construction and research timers (K2). Always 1 in release builds.</summary>
     public static float DevProductionSpeed = 1f;
 
+    /// <summary>Training, construction and research speed: the dev multiplier times the match hypotheses.</summary>
+    public static float ProductionSpeed => DevProductionSpeed * MatchModifiers.Production;
+
     private static bool loaded;
     private static Dictionary<UnitType, UnitDef> units;
     private static Dictionary<BuildingType, BuildingDef> buildings;
     private static TechDef[] technologies;
+    private static HypothesisDef[] hypotheses;
     private static OperationDef[] operations;
     private static GameConstants constants;
     private static BotProfileSet botProfiles;
 
     public static GameConstants Constants { get { EnsureLoaded(); return constants; } }
     public static IReadOnlyList<TechDef> Technologies { get { EnsureLoaded(); return technologies; } }
+    public static IReadOnlyList<HypothesisDef> Hypotheses { get { EnsureLoaded(); return hypotheses; } }
     public static IReadOnlyList<OperationDef> Operations { get { EnsureLoaded(); return operations; } }
 
     /// <summary>Solo bot difficulties and postures (ai/bot/bot_profiles.json); unit/building numbers stay in the knowledge files.</summary>
@@ -400,6 +414,7 @@ public static class GameData
 
         technologies = ParseArray<TechDef>("technologies");
         operations = ParseArray<OperationDef>("operations");
+        hypotheses = ParseArray<HypothesisDef>("hypotheses");
         constants = JsonUtility.FromJson<GameConstants>(ReadRawJson("game_constants"));
         botProfiles = LoadBotProfiles();
 

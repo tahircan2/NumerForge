@@ -203,6 +203,11 @@ the host executes it.
   age unknown): it may be damaged, repaired or destroyed since. Say "last seen N s ago" for it and never state its
   health or existence as current. `visible_enemies` are current; an enemy army not in them is unknown, not absent.
 
+## Match modifiers (Hypotheses)
+`match_modifiers` lists the Hypotheses active in this match (for BOTH players): each changes a few global numbers
+(training and building speed, wild resource stock, vision, unit speed or health, gather rate, starting stock). Take them
+into account in advice and costs/timings, and name the hypothesis when it explains a number. An empty list = a normal match.
+
 ## Exploring (fog of war)
 Resources and the enemy base are hidden until a unit sees them; nothing reveals them for free. When `resource_sites`
 is empty, lacks the resource needed, or the player wants more resources or asks where the enemy is, explore with a

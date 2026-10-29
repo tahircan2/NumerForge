@@ -88,6 +88,7 @@ public static class OperationService
         PruneReadyAt();
         readyAt[(caster, def.name)] = Time.time + def.cooldown * WeatherFactor(caster, e => e.operationCooldownMultiplier);
         caster.PlayCast();
+        MatchStats.OperationCast(caster.teamId, def.name);
 
         float duration = EffectiveDuration(caster, def);
         ApplyTo(def, n, target, duration);

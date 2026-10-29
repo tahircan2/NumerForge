@@ -19,7 +19,9 @@ public class VictoryScreenUI : MonoBehaviour
     private Image bgImage;
     private Image glowImage;
     private RawImage gatherGraph, armyGraph;
-    private TextMeshProUGUI gatherCaption, armyCaption;
+    private TextMeshProUGUI gatherCaption, armyCaption, coachText;
+    private TextMeshProUGUI pageButtonLabel;
+    private bool coachPage;
 
     private void Awake()
     {
@@ -116,6 +118,22 @@ public class VictoryScreenUI : MonoBehaviour
         DrawGraph(armyGraph, MatchStats.Current.armySamples);
         if (gatherCaption != null) gatherCaption.text = UiText.Format("victory.graph.gather");
         if (armyCaption != null) armyCaption.text = UiText.Format("victory.graph.army");
+
+        MatchReport.Build(winner, localPlayer, byProof);
+        if (coachText != null) coachText.text = MatchReport.Text();
+        SetPage(MatchReport.NewAchievements.Count > 0 || !string.IsNullOrEmpty(MatchReport.DailyLine));
+    }
+
+    // Two pages in the same slot: the two graphs, or the coach notes with new achievements and the daily result.
+    private void SetPage(bool coach)
+    {
+        coachPage = coach;
+        if (gatherGraph != null) gatherGraph.gameObject.SetActive(!coach);
+        if (armyGraph != null) armyGraph.gameObject.SetActive(!coach);
+        if (gatherCaption != null) gatherCaption.gameObject.SetActive(!coach);
+        if (armyCaption != null) armyCaption.gameObject.SetActive(!coach);
+        if (coachText != null) coachText.gameObject.SetActive(coach);
+        if (pageButtonLabel != null) pageButtonLabel.text = coach ? UiText.Format("victory.page.graphs") : UiText.Format("victory.page.coach");
     }
 
     // Two polylines (P1, P2 team colours) on one CPU-drawn texture; `samples` is interleaved P1,P2. Under two samples stays empty.
@@ -176,16 +194,24 @@ public class VictoryScreenUI : MonoBehaviour
             Vector2.zero, 24f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
         subtitleText.fontStyle = FontStyles.Italic;
         UiTheme.Divider(panel, "Divider", new Vector2(0.1f, 0.745f), new Vector2(0.9f, 0.76f));
-        statsText = UiTheme.Text(panel, "StatsText", new Vector2(0.05f, 0.5f), new Vector2(0.95f, 0.74f), Vector2.zero, Vector2.zero,
+        statsText = UiTheme.Text(panel, "StatsText", new Vector2(0.05f, 0.57f), new Vector2(0.95f, 0.74f), Vector2.zero, Vector2.zero,
             22f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
         statsText.enableAutoSizing = true; // bot matches add up to two summary lines
         statsText.fontSizeMin = 14f;
         statsText.fontSizeMax = 22f;
 
-        gatherCaption = UiTheme.Text(panel, "GatherCaption", new Vector2(0.04f, 0.44f), new Vector2(0.49f, 0.5f), Vector2.zero, Vector2.zero, 16f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
-        armyCaption = UiTheme.Text(panel, "ArmyCaption", new Vector2(0.51f, 0.44f), new Vector2(0.96f, 0.5f), Vector2.zero, Vector2.zero, 16f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
-        gatherGraph = UiTheme.Rect(panel, "GatherGraph", new Vector2(0.04f, 0.2f), new Vector2(0.49f, 0.44f)).gameObject.AddComponent<RawImage>();
-        armyGraph = UiTheme.Rect(panel, "ArmyGraph", new Vector2(0.51f, 0.2f), new Vector2(0.96f, 0.44f)).gameObject.AddComponent<RawImage>();
+        gatherCaption = UiTheme.Text(panel, "GatherCaption", new Vector2(0.04f, 0.51f), new Vector2(0.49f, 0.57f), Vector2.zero, Vector2.zero, 16f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
+        armyCaption = UiTheme.Text(panel, "ArmyCaption", new Vector2(0.51f, 0.51f), new Vector2(0.96f, 0.57f), Vector2.zero, Vector2.zero, 16f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
+        gatherGraph = UiTheme.Rect(panel, "GatherGraph", new Vector2(0.04f, 0.25f), new Vector2(0.49f, 0.51f)).gameObject.AddComponent<RawImage>();
+        armyGraph = UiTheme.Rect(panel, "ArmyGraph", new Vector2(0.51f, 0.25f), new Vector2(0.96f, 0.51f)).gameObject.AddComponent<RawImage>();
+
+        coachText = UiTheme.Text(panel, "CoachText", new Vector2(0.05f, 0.25f), new Vector2(0.95f, 0.57f), Vector2.zero, Vector2.zero,
+            18f, UiTheme.Ivory, "", TextAlignmentOptions.TopLeft);
+        coachText.enableAutoSizing = true; coachText.fontSizeMin = 12f; coachText.fontSizeMax = 18f;
+        coachText.textWrappingMode = TextWrappingModes.Normal;
+        coachText.gameObject.SetActive(false);
+        var page = UiTheme.Button(panel, "PageBtn", new Vector2(0.33f, 0.185f), new Vector2(0.67f, 0.24f), "Koç Notları", UiTheme.ButtonWood, () => SetPage(!coachPage), 16f);
+        pageButtonLabel = page.GetComponentInChildren<TextMeshProUGUI>();
 
         UiTheme.Button(panel, "RestartBtn", new Vector2(0.1f, 0.04f), new Vector2(0.48f, 0.17f), "Rövanş", UiTheme.Approve, () =>
         {

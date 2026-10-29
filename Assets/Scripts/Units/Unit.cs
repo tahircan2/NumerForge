@@ -235,13 +235,13 @@ public class Unit : MonoBehaviour
     private void ApplyBaseStats()
     {
         var d = GameData.GetUnit(unitType);
-        maxHealth = d.hp;
-        currentHealth = d.hp;
+        maxHealth = Mathf.Max(1, Mathf.RoundToInt(d.hp * MatchModifiers.UnitHp));
+        currentHealth = maxHealth;
         attackDamage = d.baseDamage;
         armor = d.armor;
         attackRange = d.attackRange;
         attackCooldown = d.attackCooldown;
-        moveSpeed = d.speed;
+        moveSpeed = d.speed * MatchModifiers.UnitSpeed;
         visionRange = d.visionRadius;
         populationCost = d.populationCost;
         unitValue = d.baseValue;
@@ -1378,7 +1378,7 @@ public class Unit : MonoBehaviour
         if (currentHealth <= 0)
         {
             currentHealth = 0;
-            MatchStats.UnitDied(teamId, lastAttackerTeam);
+            MatchStats.UnitDied(teamId, lastAttackerTeam, unitType == UnitType.Worker);
             Die();
             return;
         }

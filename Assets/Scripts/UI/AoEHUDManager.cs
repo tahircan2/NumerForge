@@ -79,7 +79,7 @@ public class AoEHUDManager : MonoBehaviour
                     return;
                 }
                 bool ok = b.CanTrain(type, out string reason) && b.TrainUnit(type);
-                ShowStatusMessage(ok ? UiText.Format("feedback.train",GetUnitTitle(type),d.trainTime/GameData.DevProductionSpeed) : UiText.Format("feedback.train.block",GetUnitTitle(type),UiText.Reason(reason)));
+                ShowStatusMessage(ok ? UiText.Format("feedback.train",GetUnitTitle(type),d.trainTime/GameData.ProductionSpeed) : UiText.Format("feedback.train.block",GetUnitTitle(type),UiText.Reason(reason)));
             }, () => b.CanTrain(type, out string why) ? null : why, "Unit_" + type, info: UiText.Describe(type.ToString(), d.description));
         }
 

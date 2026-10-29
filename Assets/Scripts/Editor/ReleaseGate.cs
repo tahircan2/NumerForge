@@ -32,6 +32,7 @@ public static class ReleaseGate
         ("NetworkReplica", NetworkReplicaChecks.Run),
         ("SoloEntry", SoloEntryChecks.Run),
         ("Language", LanguageChecks.Run),
+        ("Modules", () => ModuleChecks.Run()),
         ("AiPackage", AiPackageChecks.Run),
         ("Pathfinding", () => Require(PathfindingSelfCheckRunner.RunAllTests())),
         ("MapCore", () => Require(MapCoreTestRunner.RunAllTests())),

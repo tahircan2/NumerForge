@@ -1051,8 +1051,8 @@ public class MapVisualBuilder : MonoBehaviour
 
             var rn = nodeObj.AddComponent<ResourceNode>();
             rn.resourceType = r.resourceType;
-            rn.amountRemaining = r.initialAmount;
-            rn.maxAmount = r.initialAmount;
+            rn.amountRemaining = Mathf.Max(1, Mathf.RoundToInt(r.initialAmount * MatchModifiers.NodeAmount));
+            rn.maxAmount = rn.amountRemaining;
 
             // G8-4: Register in FogRegistry immediately on spawn
             FogOfWarManager.RegisterResource(rn);

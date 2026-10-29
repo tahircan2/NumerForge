@@ -59,6 +59,10 @@ public class LobbyNetworkUI : MonoBehaviour
     private Button readyBtn;
     private TextMeshProUGUI readyBtnText;
     private Button botStartBtn;
+    private Button hypoBtn, dailyBtn, proofsBtn;
+    private GameObject hypoModal, proofsModal;
+    private readonly System.Collections.Generic.List<Button> hypoCards = new System.Collections.Generic.List<Button>();
+    private TextMeshProUGUI hypoHint, proofsList;
     private Button botDifficultyBtn;
     private TextMeshProUGUI botDifficultyBtnText;
     private Button soloStartBtn;
@@ -253,10 +257,10 @@ public class LobbyNetworkUI : MonoBehaviour
         mapSizeInfoText.enableAutoSizing = false;
         mapSizeInfoText.overflowMode = TextOverflowModes.Overflow;
 
-        CreateText(mapPresetGroup, "SeedLabel", new Vector2(-165, -98), new Vector2(110, 36), 13, FontStyle.Bold, UiTheme.Muted, "SEED", TextAnchor.MiddleRight);
-        seedInputField = CreateInputField(mapPresetGroup, "SeedInput", new Vector2(-40, -98), new Vector2(120, 40), SelectedSeed.ToString());
+        CreateText(mapPresetGroup, "SeedLabel", new Vector2(-225, -98), new Vector2(70, 36), 13, FontStyle.Bold, UiTheme.Muted, "SEED", TextAnchor.MiddleRight);
+        seedInputField = CreateInputField(mapPresetGroup, "SeedInput", new Vector2(-140, -98), new Vector2(100, 40), SelectedSeed.ToString());
         seedInputField.onValueChanged.AddListener(OnSeedChanged);
-        CreateText(mapPresetGroup, "SeedHint", new Vector2(130, -98), new Vector2(190, 36), 12, FontStyle.Italic, UiTheme.Muted, "0 = rastgele harita", TextAnchor.MiddleLeft);
+        hypoBtn = CreateButton(mapPresetGroup, "HypothesesBtn", new Vector2(70, -98), new Vector2(210, 40), UiTheme.Arcane, OpenHypotheses);
 
         // 5. Players column
         GameObject slotsCard = CardAt(lobbyPanel, "SlotsCard", new Vector2(275, 12), new Vector2(520, 270), UiTheme.WoodDark, true);
@@ -304,6 +308,11 @@ public class LobbyNetworkUI : MonoBehaviour
 
         aiStatusText = CreateText(lobbyPanel, "AiStatus", new Vector2(-300, -312), new Vector2(460, 30), 14, FontStyle.Normal, UiTheme.Muted, "", TextAnchor.MiddleLeft);
         lobbyFooter=CreateText(lobbyPanel, "FooterHint", new Vector2(0, -352), new Vector2(900, 22), 12, FontStyle.Normal, UiTheme.Muted * 0.8f, "İki oyuncu da hazır verdiğinde oyun başlar.", TextAnchor.MiddleCenter);
+
+        dailyBtn = CreateButton(lobbyPanel, "DailyBtn", new Vector2(430, 310), new Vector2(220, 40), UiTheme.ButtonBronze, StartDaily);
+        proofsBtn = CreateButton(lobbyPanel, "ProofsBtn", new Vector2(-430, 310), new Vector2(220, 40), UiTheme.ButtonWood, OpenProofs);
+        BuildHypothesisModal(backdrop);
+        BuildProofsModal(backdrop);
 
         BuildBranding(backdrop); // last: credits and loading cover the lobby card
         SyncScreens();
@@ -693,6 +702,15 @@ public class LobbyNetworkUI : MonoBehaviour
             fogToggleBtn.image.color = revealAll ? new Color(0.18f, 0.55f, 0.4f) : new Color(0.22f, 0.25f, 0.32f);
         }
 
+        if (hypoBtn != null) hypoBtn.GetComponentInChildren<TextMeshProUGUI>().text = UiText.Format("hypo.button", MatchModifiers.Count(MatchModifiers.Mask), MatchModifiers.MaxActive);
+        if (dailyBtn != null)
+        {
+            dailyBtn.gameObject.SetActive(isHost && !isClientConn);
+            bool done = PlayerProfile.DailyDone(DailyChallenge.Today);
+            dailyBtn.GetComponentInChildren<TextMeshProUGUI>().text = done ? UiText.Format("daily.button.done", PlayerProfile.DailyStreak(DailyChallenge.Today)) : UiText.Format("daily.button");
+        }
+        if (proofsBtn != null) proofsBtn.GetComponentInChildren<TextMeshProUGUI>().text = UiText.Format("ach.button", PlayerProfile.Current.unlocked.Count, Achievements.Ids.Length);
+
         RefreshConnectionTexts(isHost, isClientConn);
     }
 
@@ -939,6 +957,23 @@ public class LobbyNetworkUI : MonoBehaviour
 
     private void OnBotStartClicked()
     {
+        DailyChallenge.Armed = false;
+        BeginSolo();
+    }
+
+    private void StartDaily()
+    {
+        var net = RTSNetworkManager.Instance;
+        if (net == null || !net.IsHostAuthority || net.isClientConnected || soloLoading) return;
+        net.botDifficulty = "Normal";
+        DailyChallenge.Prepare();
+        if (seedInputField != null) seedInputField.SetTextWithoutNotify(SelectedSeed.ToString());
+        RefreshUI();
+        BeginSolo();
+    }
+
+    private void BeginSolo()
+    {
         if (soloLoading || RTSNetworkManager.Instance == null || !RTSNetworkManager.Instance.IsHostAuthority) return;
         StartCoroutine(StartSoloBehindCover());
     }
@@ -1015,6 +1050,89 @@ public class LobbyNetworkUI : MonoBehaviour
         img.color = color;
         img.raycastTarget = false;
         UiTheme.At(img.rectTransform, c, c, pos, new Vector2(6f, 44f));
+    }
+
+    // ---- Hypotheses and proofs (modals) ----------------------------------------------------------------------------
+
+    private void BuildHypothesisModal(GameObject parent)
+    {
+        hypoModal = UiTheme.ModalBackdrop(parent, "HypothesisModal", 0.8f);
+        var hypoCard = CardAt(hypoModal, "Card", Vector2.zero, new Vector2(860, 560), UiTheme.Wood, false);
+        CreateText(hypoCard, "HypoTitle", new Vector2(0, 232), new Vector2(760, 40), 26, FontStyle.Bold, UiTheme.GoldText, "", TextAnchor.MiddleCenter);
+        hypoHint = CreateText(hypoCard, "Hint", new Vector2(0, 192), new Vector2(780, 30), 14, FontStyle.Italic, UiTheme.Muted, "", TextAnchor.MiddleCenter);
+        for (int i = 0; i < GameData.Hypotheses.Count; i++)
+        {
+            int index = i;
+            var card = CreateButton(hypoCard, "Hypo" + i, new Vector2(i % 2 == 0 ? -205 : 205, 100 - (i / 2) * 118), new Vector2(390, 106), UiTheme.ButtonWood, () => ToggleHypothesis(index));
+            var label = card.GetComponentInChildren<TextMeshProUGUI>();
+            label.richText = true; label.textWrappingMode = TextWrappingModes.Normal; label.enableAutoSizing = true; label.fontSizeMin = 11f; label.fontSizeMax = 16f;
+            hypoCards.Add(card);
+        }
+        var close = CreateButton(hypoCard, "HypoClose", new Vector2(0, -232), new Vector2(240, 46), UiTheme.Approve, () => hypoModal.SetActive(false));
+        close.GetComponentInChildren<TextMeshProUGUI>().text = UiText.Translate("Kapat");
+        hypoModal.SetActive(false);
+    }
+
+    private void BuildProofsModal(GameObject parent)
+    {
+        proofsModal = UiTheme.ModalBackdrop(parent, "ProofsModal", 0.8f);
+        var proofsCard = CardAt(proofsModal, "Card", Vector2.zero, new Vector2(900, 640), UiTheme.Wood, false);
+        CreateText(proofsCard, "ProofsTitle", new Vector2(0, 280), new Vector2(760, 40), 26, FontStyle.Bold, UiTheme.GoldText, "", TextAnchor.MiddleCenter);
+        proofsList = CreateText(proofsCard, "List", new Vector2(0, 10), new Vector2(820, 500), 15, FontStyle.Normal, UiTheme.Ivory, "", TextAnchor.UpperLeft);
+        proofsList.alignment = TextAlignmentOptions.TopLeft; proofsList.richText = true; proofsList.textWrappingMode = TextWrappingModes.Normal; proofsList.lineSpacing = 8f;
+        var close = CreateButton(proofsCard, "ProofsClose", new Vector2(0, -280), new Vector2(240, 46), UiTheme.Approve, () => proofsModal.SetActive(false));
+        close.GetComponentInChildren<TextMeshProUGUI>().text = UiText.Translate("Kapat");
+        proofsModal.SetActive(false);
+    }
+
+    private void OpenHypotheses()
+    {
+        RefreshHypothesisModal();
+        hypoModal.SetActive(true);
+    }
+
+    private void OpenProofs()
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.Append(UiText.Format("ach.hint")).Append("\n\n");
+        foreach (string id in Achievements.Ids)
+        {
+            bool done = PlayerProfile.Current.unlocked.Contains(id);
+            sb.Append(done ? "<color=#9BE6A8><b>" : "<color=#8E8E8E><b>").Append(Achievements.Name(id)).Append("</b> - ").Append(Achievements.Description(id)).Append("</color>\n");
+        }
+        proofsList.text = sb.ToString();
+        proofsModal.transform.Find("Card/ProofsTitle").GetComponent<TextMeshProUGUI>().text = UiText.Format("ach.title");
+        proofsModal.SetActive(true);
+    }
+
+    private void ToggleHypothesis(int index)
+    {
+        var net = RTSNetworkManager.Instance;
+        if (net == null || !net.IsHostAuthority) return;
+        int bit = 1 << index;
+        int next = (MatchModifiers.Mask & bit) != 0 ? MatchModifiers.Mask & ~bit : MatchModifiers.Mask | bit;
+        if (MatchModifiers.Count(next) > MatchModifiers.MaxActive) return;
+        DailyChallenge.Armed = false; // a hand-picked setup is not the daily challenge
+        MatchModifiers.Set(next);
+        RefreshHypothesisModal();
+        RefreshUI();
+    }
+
+    private void RefreshHypothesisModal()
+    {
+        var net = RTSNetworkManager.Instance;
+        bool host = net != null && net.IsHostAuthority;
+        hypoModal.transform.Find("Card/HypoTitle").GetComponent<TextMeshProUGUI>().text = UiText.Format("hypo.title");
+        hypoHint.text = host ? UiText.Format("hypo.hint") : UiText.Format("hypo.host");
+        for (int i = 0; i < hypoCards.Count; i++)
+        {
+            var d = GameData.Hypotheses[i];
+            bool on = (MatchModifiers.Mask & (1 << i)) != 0;
+            string body = "<b>" + MatchModifiers.Name(d) + "</b>\n<size=78%>" + MatchModifiers.Description(d) + "</size>";
+            hypoCards[i].GetComponentInChildren<TextMeshProUGUI>().text = body;
+            hypoCards[i].image.color = on ? UiTheme.ButtonBronze : UiTheme.ButtonWood;
+            hypoCards[i].interactable = host;
+        }
     }
 
     private static GameObject CardAt(GameObject parent, string name, Vector2 pos, Vector2 size, Color fill, bool card)

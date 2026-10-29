@@ -1,0 +1,66 @@
+using System;
+using System.Collections.Generic;
+using UnityEditor;
+
+/// <summary>Pure-logic checks of the hypotheses, daily challenge, coach and achievements (no scene needed).</summary>
+public static class ModuleChecks
+{
+    [MenuItem("Tools/CSE377/Checks/Modules")]
+    public static string Run()
+    {
+        var failures = new List<string>();
+        void Check(bool ok, string what) { if (!ok) failures.Add(what); }
+        int savedMask = MatchModifiers.Mask;
+        var savedProfile = PlayerProfile.Current;
+        try
+        {
+            Check(GameData.Hypotheses.Count == 6, "six hypotheses in hypotheses.json");
+            MatchModifiers.Set(0b11);
+            Check(MatchModifiers.Production == 1.5f && Math.Abs(MatchModifiers.NodeAmount - 0.6f) < 1e-5f && MatchModifiers.StartWood == 100, "Blitz + Scarcity multipliers");
+            MatchModifiers.Set(0b1111);
+            Check(MatchModifiers.Count(MatchModifiers.Mask) == MatchModifiers.MaxActive, "at most two hypotheses stay active");
+            MatchModifiers.Set(0);
+            Check(MatchModifiers.Production == 1f && MatchModifiers.UnitHp == 1f && !MatchModifiers.Active, "mask 0 restores every multiplier");
+            Check(MatchModifiers.Start(100, -150) == 0, "start stock never negative");
+            for (int d = 0; d < 400; d++)
+            {
+                int m = MatchModifiers.DailyMask(new DateTime(2026, 10, 29).AddDays(d));
+                Check(MatchModifiers.Count(m) == 2, "daily challenge picks two distinct hypotheses (day " + d + ")");
+            }
+            Check(MatchModifiers.DailyMask(new DateTime(2026, 10, 29)) == MatchModifiers.DailyMask(new DateTime(2026, 10, 29, 23, 59, 0)), "daily mask is stable within a day");
+
+            // coach
+            var s = new MatchStats();
+            for (int k = 0; k < 40; k++)
+            {
+                s.workerSamples.Add(6); s.workerSamples.Add(12); s.idleWorkerSamples.Add(3); s.idleWorkerSamples.Add(0);
+                s.bankSamples.Add(900); s.bankSamples.Add(100); s.armySamples.Add(2); s.armySamples.Add(10);
+            }
+            s.popBlockedSeconds[0] = 70; s.gathered[0] = 100; s.gathered[1] = 500;
+            var coach = MatchCoach.Analyze(s, 0, false);
+            Check(coach.Count == 4 && coach[0].severity == MatchCoach.Severity.Major, "coach reports at most four findings, worst first");
+            Check(MatchCoach.Analyze(new MatchStats(), 0, true)[0].key == "coach.clean", "an empty match gets the clean note");
+            foreach (var i in coach) Check(!string.IsNullOrEmpty(i.Text) && !i.Text.StartsWith("coach."), "coach text localised: " + i.key);
+
+            // achievements (pure, against an empty profile)
+            PlayerProfile.UseForTest(new PlayerProfile.Data());
+            var earned = Achievements.Evaluate(new Achievements.Match { stats = s, me = 1, won = true, botDifficulty = "Hard", utcNow = DateTime.UtcNow }, new List<string>());
+            Check(earned.Contains("FIRST_PROOF") && earned.Contains("HARD_WIN") && !earned.Contains("LLM_WIN"), "win and difficulty achievements");
+            Check(Achievements.Evaluate(new Achievements.Match { stats = s, me = 1, won = true, utcNow = DateTime.UtcNow }, new List<string> { "FIRST_PROOF" }).IndexOf("FIRST_PROOF") < 0, "unlocked ones are not granted again");
+            foreach (string id in Achievements.Ids)
+                Check(!Achievements.Name(id).StartsWith("ach.") && !Achievements.Description(id).StartsWith("ach."), "achievement text: " + id);
+
+            // daily streak
+            var profile = new PlayerProfile.Data();
+            PlayerProfile.UseForTest(profile);
+            var today = new DateTime(2026, 10, 29);
+            PlayerProfile.RecordDaily(today.AddDays(-2), true, 300); PlayerProfile.RecordDaily(today.AddDays(-1), true, 280); PlayerProfile.RecordDaily(today, false, 0);
+            Check(PlayerProfile.DailyStreak(today) == 2, "streak counts back from yesterday while today is open");
+            PlayerProfile.RecordDaily(today, true, 400);
+            Check(PlayerProfile.DailyStreak(today) == 3, "winning today extends the streak");
+        }
+        finally { MatchModifiers.Set(savedMask); PlayerProfile.UseForTest(savedProfile); }
+        if (failures.Count > 0) throw new Exception("Module checks failed: " + string.Join("; ", failures));
+        return "Module checks passed";
+    }
+}

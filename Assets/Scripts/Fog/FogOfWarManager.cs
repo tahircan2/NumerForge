@@ -479,7 +479,7 @@ public class FogOfWarManager : MonoBehaviour
             if (centerNode == null) continue;
 
             float weather = WeatherManager.Instance != null ? WeatherManager.Instance.GetVisionMultiplier(u.transform.position) : 1f;
-            int uRadius = Mathf.RoundToInt(u.visionRange * weather); // units.json visionRadius (tiles)
+            int uRadius = Mathf.RoundToInt(u.visionRange * weather * MatchModifiers.Vision); // units.json visionRadius (tiles)
             RevealLineOfSight(centerNode.gridX, centerNode.gridY, uRadius, fogGrid);
         }
 
@@ -493,7 +493,7 @@ public class FogOfWarManager : MonoBehaviour
             Node centerNode = GridManager.Instance.NodeFromWorldPoint(b.transform.position);
             if (centerNode == null) continue;
 
-            int bRadius = GameData.GetBuilding(b.buildingType).visionRadius; // buildings.json (tiles)
+            int bRadius = Mathf.Max(1, Mathf.RoundToInt(GameData.GetBuilding(b.buildingType).visionRadius * MatchModifiers.Vision)); // buildings.json (tiles)
             RevealVisionRadius(centerNode.gridX, centerNode.gridY, bRadius, fogGrid);
         }
 

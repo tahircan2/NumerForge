@@ -584,6 +584,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             match_winner = GameVictoryManager.Instance != null ? GameVictoryManager.Instance.Winner ?? "" : "",
             match_surrender = GameVictoryManager.Instance != null && GameVictoryManager.Instance.EndedBySurrender,
             match_proof = GameVictoryManager.Instance != null && GameVictoryManager.Instance.EndedByProof,
+            hypotheses = ActiveHypothesisIds(),
             match_stats = GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded ? MatchStats.ToJson() : "",
             proof_active = ObeliskProofManager.Instance != null && ObeliskProofManager.Instance.Active,
             proof_target = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.Target : 0,
@@ -912,6 +913,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public bool match_surrender;
         public bool match_proof;
         public string match_stats;
+        public string[] hypotheses; // ids of the active match modifiers, both players
         public bool proof_active;
         public int proof_target;
         public float proof_remaining;
@@ -1073,6 +1075,13 @@ public class UnityLiveStateBridge : MonoBehaviour
         public string next_weather;
         public string after_next_weather;
         public bool forecast_available;
+    }
+
+    private static string[] ActiveHypothesisIds()
+    {
+        var ids = new List<string>();
+        foreach (var d in MatchModifiers.ActiveDefs()) ids.Add(d.id);
+        return ids.ToArray();
     }
 
     [Serializable]
