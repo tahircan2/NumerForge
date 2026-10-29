@@ -832,7 +832,7 @@ public class AoEHUDManager : MonoBehaviour
 
     private static string QueueText(Building b)
     {
-        if (b.QueueCount == 0) return "Queue: empty";
+        if (b.QueueCount == 0) return UiText.Translate("Queue: empty");
         float left = b.TrainSecondsLeft;
         string head = b.TrainingUnit.HasValue ? UiText.Translate(Nice(b.TrainingUnit.Value)) : UiText.Translate("Unit");
         string time = left >= 0f ? UiText.Format("queue.time",Mathf.CeilToInt(left)) : "";
@@ -942,8 +942,8 @@ public class AoEHUDManager : MonoBehaviour
 
     private void ShowEmptySelection(bool selectionChanged = false)
     {
-        if (selectionTitleText != null) selectionTitleText.text = "No Unit Selected";
-        if (selectionSubtitleText != null) selectionSubtitleText.text = "Click or drag to command units";
+        if (selectionTitleText != null) selectionTitleText.text = UiText.Translate("No Unit Selected");
+        if (selectionSubtitleText != null) selectionSubtitleText.text = UiText.Translate("Click or drag to command units");
         UpdateHealthBar(0, 0);
         if (combatStatsText != null) combatStatsText.text = "—";
         if (arithmeticValueText != null) arithmeticValueText.text = "—";

@@ -88,7 +88,44 @@ public class WorkerUnit : Unit
             unitAnimator.SetInteger("WorkKind", WorkKind);
             unitAnimator.SetBool("IsCarrying", carriedAmount > 0);
             WorkContacts(isHarvestingOrBuilding);
+            ApplyTool(WorkKind, isHarvestingOrBuilding);
         }
+    }
+
+    // The baked work clips drive the axe prop; its mesh stands in for the pick (ore) or mallet (building), and crops are gathered bare-handed.
+    private MeshFilter toolFilter;
+    private MeshRenderer toolRenderer;
+    private Mesh axeMesh;
+    private Material[] axeMaterials;
+    private int shownTool = -1;
+    private static Mesh pickMesh, hammerMesh;
+    private static Material[] toolMaterials;
+
+    private void ApplyTool(int kind, bool working)
+    {
+        int want = kind == 1 ? 1 : kind == 3 ? 3 : kind == 2 && working ? 2 : 0;
+        if (want == shownTool) return;
+        if (toolFilter == null)
+        {
+            Transform axe = FindChildRecursive(transform, "PT_ShortWaraxe_01_a");
+            if (axe == null) { shownTool = want; return; }
+            toolFilter = axe.GetComponent<MeshFilter>();
+            toolRenderer = axe.GetComponent<MeshRenderer>();
+            if (toolFilter == null || toolRenderer == null) { shownTool = want; return; }
+            axeMesh = toolFilter.sharedMesh;
+            axeMaterials = toolRenderer.sharedMaterials;
+        }
+        if (pickMesh == null)
+        {
+            pickMesh = Resources.Load<Mesh>("Props/Tool_Pickaxe");
+            hammerMesh = Resources.Load<Mesh>("Props/Tool_Hammer");
+            toolMaterials = new[] { Resources.Load<Material>("Props/M_Tool_Wood"), Resources.Load<Material>("Props/M_Tool_Steel") };
+        }
+        shownTool = want;
+        toolRenderer.enabled = want != 2;
+        bool custom = want == 1 || want == 3;
+        toolFilter.sharedMesh = !custom ? axeMesh : want == 1 ? pickMesh : hammerMesh;
+        toolRenderer.sharedMaterials = custom ? toolMaterials : axeMaterials;
     }
 
     // Chips, sparks and the hit sound come when the tool meets the tree, rock or wall in the animation ("Contact" markers
