@@ -21,8 +21,29 @@ public static class DefenseArtBuilder
         Directory.CreateDirectory(OutDir);
         Make("Wall", "Assets/Art/Source/OV05/OV_wall.fbx", "Palisade", WallSlots);
         Make("Tower", "Assets/Art/Source/OV05/OV_tower.fbx", "Tower", TowerSlots);
+        BuildBanner();
         AssetDatabase.SaveAssets();
         return "defense prefabs built";
+    }
+
+    /// <summary>The rally banner (ov41 OV_banner.fbx): Resources/Props/PF_PROP_Rally_Banner, cloth in a white-tinted material the marker colours per team.</summary>
+    public static void BuildBanner()
+    {
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Source/OV41/OV_banner.fbx") ?? throw new FileNotFoundException("OV_banner.fbx");
+        Directory.CreateDirectory("Assets/Art/Resources/Props/");
+        var root = (GameObject)PrefabUtility.InstantiatePrefab(model);
+        PrefabUtility.UnpackPrefabInstance(root, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        root.name = "PF_PROP_Rally_Banner";
+        foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
+        {
+            r.sharedMaterial = r.name == "Banner_Team" ? Flat("M_OV_banner_cloth", Color.white) : Flat("M_OV_def_wood_dark", new Color(0.34f, 0.22f, 0.13f));
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        var cloth = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "M_OV_banner_cloth.mat");
+        cloth.SetInt("_Cull", 0); // seen from both sides
+        EditorUtility.SetDirty(cloth);
+        PrefabUtility.SaveAsPrefabAsset(root, "Assets/Art/Resources/Props/PF_PROP_Rally_Banner.prefab");
+        Object.DestroyImmediate(root);
     }
 
     private static void Make(string type, string fbx, string bodyName, (string name, Color color)[] slots)
