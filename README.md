@@ -1,57 +1,73 @@
-# NumerForge — Agentic Multiplayer RTS
+<div align="center">
 
-Unity 6 CSE-377 project: a two-player RTS (Photon Fusion 2 Host Mode) with an AI commander
-(Pydantic AI agent → MCP tools → human-approved ActionPlan → host validation → execution).
-Current implementation work follows the remediation plan, not historical completion reports.
+<img src="docs/assets/numerforge_logo.png" width="140" alt="NumerForge logo">
 
-## Start here
+# NumerForge
 
-- [Current status](docs/ops/CURRENT_STATUS.md) (names the active task)
-- [Remediation plan](docs/KAPSAMLI_EKSIK_GIDERME_PLANI_v1.md)
-- [Project rules](AGENTS.md)
-- [Document map](docs/ops/DOCUMENT_MAP.md)
+**A 2-player real-time strategy game with an AI commander you can talk to.**
+Ask in plain Turkish or English. The agent reads live game state through MCP tools and proposes a plan; you approve it, the host validates it, then it executes.
 
-## Project layout
+![Unity 6](https://img.shields.io/badge/Unity_6-000000?style=flat-square&logo=unity&logoColor=white)
+![Photon Fusion](https://img.shields.io/badge/Photon_Fusion_2-00B0FF?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
+![MCP](https://img.shields.io/badge/MCP-000000?style=flat-square)
+![RAG](https://img.shields.io/badge/RAG-6E56CF?style=flat-square)
+![Pydantic AI](https://img.shields.io/badge/Pydantic_AI-E92063?style=flat-square)
 
-`Assets/` contains the Unity game, `ai/` contains MCP/RAG/agent code, and
-`ai/rag/knowledge/` is the canonical static game-data source. `evaluation/`
-holds the 14 benchmark prompts and the raw results. Historical reports live in
-`docs/archive/` and are not current specifications.
+<img src="docs/screenshots/map.png" alt="NumerForge gameplay" width="900">
 
-## AI topology
+</div>
 
-The AI runs only on the host PC (owner decision D-AI-2). Every AI panel asks through `AiRequestRouter`: on the
-host it calls the local agent gateway (`127.0.0.1:8766`) directly; on the client it sends the question to the host
-over Photon Fusion (reliable data `AiQuery`) and gets `AiProgress` / `AiReply` back. The client runs no Python, holds
-no API key and opens no port.
+## Features
 
-On the host, the router takes the asking team from the Fusion connection (`FusionSession.TeamOf`), never from the
-message; allows one pending question per team, at least 2 s apart and at most 20 a minute; and issues a random
-ticket for that team (60 s, revoked with the reply). The ticket travels gateway → agent → MCP `_meta` → the
-`X-NumerForge-Ticket` header of every bridge read and of the `/validate_plan` dry-run. Unity's loopback bridge
-(`127.0.0.1:8765`) serves the ticket's team, fog-filtered by `VisibilityService`; a request without a ticket gets
-the host's own team, and an unknown or expired ticket gets 403. A team named in the query string never selects a team.
+| | |
+|---|---|
+| 🧠 **AI commander** | Pydantic AI agent → MCP tools → **human-approved ActionPlan** → host validation → execution |
+| 🌐 **Multiplayer** | Photon Fusion 2 Host Mode; the AI runs only on the host, clients ask over the network and hold no API key |
+| 🌫️ **Fog of war** | The agent sees only what the asking player sees; a per-team ticket enforces it |
+| 📚 **RAG** | Game rules and unit data are retrieved from a local knowledge base, not guessed |
+| 🛡️ **Validated by design** | Every plan is dry-run against the game's own rules before the player is shown it |
+| 🤖 **Offline fallback** | Rule-based solo bot when no API key or no network |
 
-The host never shows the client's question or reply: the reply goes only to the asking connection, and the router
-and gateway log metadata (team, length, timing), not text. Host Mode trust limit: the host process holds all game
-state anyway (plan §3.2). With the gateway or Unity down, the panel shows an error and offers no plan; there is no
-stand-in rule engine.
+## Screenshots
 
-The host game owns the AI service (A5, `AiServiceHost`): it starts the gateway when it is host or offline, polls
-`/health`, restarts it after a crash (backoff, at most 5 in a row), and stops it on quit or when it becomes a client;
-the gateway also exits by itself once the game process is gone. The OpenAI key and model come from
-**Ayarlar → Yapay Zekâ** (key kept in the user profile, never in the repo, PlayerPrefs, logs or Photon); its
-"Kaydet ve test et" button restarts the service and makes one tiny model call (`POST /selftest`).
+| Town center & production | Starting base |
+|:---:|:---:|
+| <img src="docs/screenshots/town-center.png" width="440"> | <img src="docs/screenshots/base.png" width="440"> |
 
-## Setup and run
+## How the AI commander works
 
-[docs/setup.md](docs/setup.md) covers the Python environment, RAG index, start
-order (Unity host, which starts the AI gateway → client), the Windows build
-(`Builds/NumerForge.exe`), the two-instance Fusion launch (`-host` / `-client`),
-tests and the evaluation run. Versions are in [VERSION_PINS.md](VERSION_PINS.md).
+```mermaid
+graph LR
+    P["Player question (TR / EN)"] --> R["AiRequestRouter (Unity)"]
+    R --> G["Agent gateway"]
+    G --> A["Pydantic AI agent"]
+    A <--> M["MCP tools: state, knowledge, cost"]
+    M <--> U["Unity bridge (fog-filtered)"]
+    A --> V["/validate_plan dry-run"]
+    V --> H["Player approves"] --> X["Host executes"]
+```
 
-## Windows release build
+## Evaluation (40 prompts, TR + EN)
 
-Build the AI package first: `uv run --project ai --group package python ai/build_package.py`. Then use Unity Build Settings, the existing Build menu or the Unity MCP Windows build command. Every non-development Windows build validates the package manifest and its knowledge/schema against current sources before building and copies the verified package into `<player-folder>/AiService`. Missing, modified or stale packages fail the build. Development builds can omit the package explicitly.
+| Metric | Result |
+|---|---|
+| Intent accuracy | **95.0%** |
+| Tool-call F1 (strict) | **86.3%** (recall 94.1%) |
+| Plans schema-valid | **100%** |
+| Plans valid after validator loop | **100%** (80% on first try) |
+| Hidden-data leaks / unauthorized actions | **0 / 0** |
+| Latency P50 / P95 | 4.9 s / 13.8 s |
+| Cost per question | ≈ $0.01 |
 
-Keep the complete player folder, including AiService, when delivering it. The packaged gateway runs without Python installed; without an API key its health response correctly reports `no_api_key`, and the rule-based solo bot remains available. An API-enabled clean-PC gameplay/lifecycle test is still required. Both multiplayer peers must use the current plan-decision protocol: client approval sends an ID and decision, and the host executes its own stored proposal.
+Details: [`evaluation/evaluation_summary.md`](evaluation/evaluation_summary.md)
+
+## Run it
+
+Full guide: [`docs/setup.md`](docs/setup.md). In short: open the project in **Unity 6**, set up the Python env with `uv`, press Play on the host (it starts the AI gateway), or launch two builds with `-host` / `-client`.
+
+## Docs
+
+[Architecture & AI topology](docs/ARCHITECTURE.md) · [Setup](docs/setup.md) · [Version pins](VERSION_PINS.md) · [Security tests](evaluation/SECURITY_TESTS.md)
+
+<sub>Course project for CSE-377 (Akdeniz University).</sub>
