@@ -286,6 +286,7 @@ public class Unit : MonoBehaviour
         obj.SetActive(true);
 
         if (WorldDecorator.Instance != null) WorldDecorator.Instance.DecorateUnit(unit);
+        if (type == UnitType.Cavalry || type == UnitType.Siege) obj.AddComponent<FootDust>();
         return unit;
     }
 

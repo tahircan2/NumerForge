@@ -352,7 +352,7 @@ Research the tier of the unit you field most; do not research a tier for a unit 
 - **Stop / Attack / Hold**: Z / X / C (rebindable in settings). **Formations** (group selection): L Line, B Box,
   K Battle (cavalry and spears in front, ranged behind, siege at the rear), F Flank (spear centre, cavalry wings).
 - **Camera**: WASD or edge pan, mouse wheel zoom, Q/E rotate, Home resets rotation; clicking the minimap jumps there.
-- **Idle workers**: F3 cycles through workers that have nothing to do. **TAB**: scoreboard. **F5**: AI Commander panel
+- **Idle workers**: F3 cycles through workers that have nothing to do. **Ctrl+A** selects the whole army (soldiers only). **F2** jumps the camera to the last attack on you. **TAB**: scoreboard. **F5**: AI Commander panel
   (ask a question, approve or reject the proposed plan). **ESC**: pause menu and settings.
 - **Building**: select a Worker, pick a building in the command grid, left-click a valid (green) tile; Walls can be laid
   one after another until you right-click or press ESC. Buildings are placed by workers, so a Worker must be alive.

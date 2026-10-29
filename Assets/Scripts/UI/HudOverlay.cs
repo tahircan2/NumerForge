@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>Toast queue under the top ribbon and a right-side explanation card, both on the HUD canvas (R2-04).</summary>
@@ -81,9 +82,14 @@ public class HudOverlay : MonoBehaviour
         toasts.Add((plate.gameObject, Time.unscaledTime + ToastSeconds));
     }
 
+    // F2 jumps the camera to the most recent attack, even after its arrow has faded.
+    private Vector3? lastAlertPos;
+
     private void Update()
     {
         PollAttackAlerts();
+        if (lastAlertPos.HasValue && Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame && !SelectionManager.IsTypingInField && RTSCameraController.Instance != null)
+            RTSCameraController.Instance.FocusOnPosition(lastAlertPos.Value, true);
         while (toasts.Count > 0 && Time.unscaledTime >= toasts[0].until) { toasts[0].go.GetComponent<NotificationTween>().Dismiss(); toasts.RemoveAt(0); }
 
         DrawAlertArrows();
@@ -114,6 +120,7 @@ public class HudOverlay : MonoBehaviour
         if (lastHealth.TryGetValue(o, out int prev) && hp < prev)
         {
             float until = Time.unscaledTime + AlertSeconds;
+            lastAlertPos = pos;
             int i = alerts.FindIndex(a => (a.pos - pos).sqrMagnitude < AlertMergeRadius * AlertMergeRadius);
             if (i >= 0) alerts[i] = (pos, until);
             else
