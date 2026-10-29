@@ -133,7 +133,7 @@ public class VictoryScreenUI : MonoBehaviour
         if (gatherCaption != null) gatherCaption.gameObject.SetActive(!coach);
         if (armyCaption != null) armyCaption.gameObject.SetActive(!coach);
         if (coachText != null) coachText.gameObject.SetActive(coach);
-        if (pageButtonLabel != null) pageButtonLabel.text = UiText.Format(coach ? "victory.page.graphs" : "victory.page.coach");
+        if (pageButtonLabel != null) pageButtonLabel.text = coach ? UiText.Format("victory.page.graphs") : UiText.Format("victory.page.coach");
     }
 
     // Two polylines (P1, P2 team colours) on one CPU-drawn texture; `samples` is interleaved P1,P2. Under two samples stays empty.

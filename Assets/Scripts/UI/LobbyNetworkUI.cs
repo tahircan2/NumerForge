@@ -1123,12 +1123,13 @@ public class LobbyNetworkUI : MonoBehaviour
         var net = RTSNetworkManager.Instance;
         bool host = net != null && net.IsHostAuthority;
         hypoModal.transform.Find("Card/HypoTitle").GetComponent<TextMeshProUGUI>().text = UiText.Format("hypo.title");
-        hypoHint.text = UiText.Format(host ? "hypo.hint" : "hypo.host");
+        hypoHint.text = host ? UiText.Format("hypo.hint") : UiText.Format("hypo.host");
         for (int i = 0; i < hypoCards.Count; i++)
         {
             var d = GameData.Hypotheses[i];
             bool on = (MatchModifiers.Mask & (1 << i)) != 0;
-            hypoCards[i].GetComponentInChildren<TextMeshProUGUI>().text = "<b>" + MatchModifiers.Name(d) + "</b>\n<size=78%>" + MatchModifiers.Description(d) + "</size>";
+            string body = "<b>" + MatchModifiers.Name(d) + "</b>\n<size=78%>" + MatchModifiers.Description(d) + "</size>";
+            hypoCards[i].GetComponentInChildren<TextMeshProUGUI>().text = body;
             hypoCards[i].image.color = on ? UiTheme.ButtonBronze : UiTheme.ButtonWood;
             hypoCards[i].interactable = host;
         }
