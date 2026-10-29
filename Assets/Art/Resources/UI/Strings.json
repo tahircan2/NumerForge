@@ -928,6 +928,18 @@
       "keyed": true
     },
     {
+      "key": "hover.hp",
+      "en": "{0} · {1}/{2} HP",
+      "tr": "{0} · {1}/{2} CAN",
+      "keyed": true
+    },
+    {
+      "key": "hover.left",
+      "en": "{0} · {1} left",
+      "tr": "{0} · {1} kaldı",
+      "keyed": true
+    },
+    {
       "key": "proof.active",
       "en": "Proof target {0} · your ring total {1} · {2}s · {3}",
       "tr": "Kanıt hedefi {0} · çemberdeki toplamın {1} · {2}sn · {3}",

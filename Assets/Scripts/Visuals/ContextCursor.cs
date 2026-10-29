@@ -17,6 +17,7 @@ public sealed class ContextCursor : MonoBehaviour
     private readonly Vector2[] hotspots = new Vector2[6];
     private Kind shown = Kind.None;
     private float nextPick;
+    private bool tipShown;
     private LineRenderer ring;
     private Transform ringTarget;
     private const int Size = 32;
@@ -61,15 +62,15 @@ public sealed class ContextCursor : MonoBehaviour
     {
         var sel = SelectionManager.Instance;
         var cam = Camera.main;
-        if (sel == null || cam == null || (Mouse.current == null && !PointerOverride.HasValue)) { Apply(Kind.None); HideRing(); return; }
+        if (sel == null || cam == null || (Mouse.current == null && !PointerOverride.HasValue)) { Apply(Kind.None); HideRing(); HideOwnTip(); return; }
         if (Time.unscaledTime < nextPick) { FollowRing(); return; }
         nextPick = Time.unscaledTime + 0.1f;
 
-        if (EscMenuUI.IsOpen || (!PointerOverride.HasValue && EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())) { Apply(Kind.None); HideRing(); return; }
+        if (EscMenuUI.IsOpen || (!PointerOverride.HasValue && EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())) { Apply(Kind.None); HideRing(); DropTip(); return; }
 
         bool placing = BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing;
-        if (placing) { Apply(Kind.None); HideRing(); return; }
-        if (SelectionManager.AttackMoveArmed || AoEHUDManager.OperationTargeting) { Apply(Kind.Target); HideRing(); return; }
+        if (placing) { Apply(Kind.None); HideRing(); HideOwnTip(); return; }
+        if (SelectionManager.AttackMoveArmed || AoEHUDManager.OperationTargeting) { Apply(Kind.Target); HideRing(); HideOwnTip(); return; }
 
         string team = sel.playerTeam;
         var units = sel.SelectedUnits;
@@ -81,6 +82,7 @@ public sealed class ContextCursor : MonoBehaviour
         Kind kind = Kind.None;
         Transform hovered = null;
         Color ringColor = Color.white;
+        string tip = null;
         var ray = cam.ScreenPointToRay(PointerOverride ?? Mouse.current.position.ReadValue());
         if (Physics.Raycast(ray, out RaycastHit hit, 400f, ~0, QueryTriggerInteraction.Ignore))
         {
@@ -94,6 +96,7 @@ public sealed class ContextCursor : MonoBehaviour
                 else
                 {
                     hovered = unit.transform;
+                    tip = UiText.Format("hover.hp", UiText.Translate(Nice(unit.unitType)), unit.currentHealth, unit.maxHealth);
                     ringColor = enemy ? new Color(1f, 0.25f, 0.2f, 0.9f) : new Color(0.35f, 0.9f, 1f, 0.85f);
                     if (enemy && hasUnits && hasSoldier) kind = Kind.Attack;
                 }
@@ -104,6 +107,7 @@ public sealed class ContextCursor : MonoBehaviour
                 if (!enemy || Seen(team, building.transform.position))
                 {
                     hovered = building.transform;
+                    tip = UiText.Format("hover.hp", UiText.Translate(Nice(building.buildingType)), building.currentHealth, building.maxHealth);
                     ringColor = enemy ? new Color(1f, 0.25f, 0.2f, 0.9f) : new Color(0.35f, 0.9f, 1f, 0.85f);
                     if (enemy && hasSoldier) kind = Kind.Attack;
                     else if (!enemy && building.IsUnderConstruction && hasWorker) kind = Kind.Build;
@@ -112,6 +116,7 @@ public sealed class ContextCursor : MonoBehaviour
             else if (node != null && !node.IsDepleted && node.UsableBy(team))
             {
                 hovered = node.transform;
+                tip = UiText.Format("hover.left", UiText.Translate(node.resourceType.ToString()), node.renewable ? "∞" : node.amountRemaining.ToString());
                 ringColor = new Color(1f, 0.85f, 0.35f, 0.85f);
                 if (hasWorker) kind = Kind.Gather;
             }
@@ -119,7 +124,16 @@ public sealed class ContextCursor : MonoBehaviour
         }
         Apply(kind);
         ShowRing(hovered, ringColor);
+        if (tip != null) { HudOverlay.ShowTip(tip); tipShown = true; }
+        else HideOwnTip();
     }
+
+    private static string Nice(object e) => System.Text.RegularExpressions.Regex.Replace(e.ToString(), "(?<=[a-z])(?=[A-Z])", " ");
+
+    // Over the HUD the buttons own the tooltip: forget ours without hiding theirs.
+    private void DropTip() => tipShown = false;
+
+    private void HideOwnTip() { if (tipShown) { HudOverlay.HideTip(); tipShown = false; } }
 
     private static bool Seen(string team, Vector3 pos) =>
         FogOfWarManager.Instance == null || FogOfWarManager.Instance.GetTileStateAtWorldPos(team, pos) == FogState.Visible;
