@@ -940,6 +940,390 @@
       "keyed": true
     },
     {
+      "key": "coach.title",
+      "en": "Coach notes",
+      "tr": "Koç notları",
+      "keyed": true
+    },
+    {
+      "key": "coach.sev.major",
+      "en": "Major",
+      "tr": "Önemli",
+      "keyed": true
+    },
+    {
+      "key": "coach.sev.minor",
+      "en": "Minor",
+      "tr": "Küçük",
+      "keyed": true
+    },
+    {
+      "key": "coach.sev.info",
+      "en": "Good",
+      "tr": "İyi",
+      "keyed": true
+    },
+    {
+      "key": "coach.idle",
+      "en": "Workers stood idle {0}% of the time. Give them jobs, press F3 to find idle ones, or send them to a resource right after training.",
+      "tr": "İşçiler zamanın %{0}'inde boştaydı. İş ver, boştakileri F3 ile bul veya üretir üretmez bir kaynağa gönder.",
+      "keyed": true
+    },
+    {
+      "key": "coach.popblock",
+      "en": "You sat at the population cap for {0} s. Build Houses before you reach the cap.",
+      "tr": "{0} sn nüfus sınırında bekledin. Sınıra varmadan Ev kur.",
+      "keyed": true
+    },
+    {
+      "key": "coach.age.never",
+      "en": "{0} minutes passed without Age II. Save for the Academy and age up to unlock the Stable and Siege.",
+      "tr": "{0} dakika geçti ve Çağ II'ye geçilmedi. Akademi için biriktir; Ahır ve Kuşatma açılır.",
+      "keyed": true
+    },
+    {
+      "key": "coach.age.slow",
+      "en": "Age II came at {0}. Around 5:30 keeps you ahead.",
+      "tr": "Çağ II {0}'de geldi. Yaklaşık 5:30 seni önde tutar.",
+      "keyed": true
+    },
+    {
+      "key": "coach.age.fast",
+      "en": "Age II at {0}: a fast opening.",
+      "tr": "Çağ II {0}'de: hızlı bir açılış.",
+      "keyed": true
+    },
+    {
+      "key": "coach.workers5",
+      "en": "Only {0} workers at 5:00. A steady Worker queue is the engine of the economy.",
+      "tr": "5:00'te yalnızca {0} işçi vardı. Sürekli işçi üretimi ekonominin motorudur.",
+      "keyed": true
+    },
+    {
+      "key": "coach.bank",
+      "en": "You banked up to {0} unspent resources. Spend them on production, Houses or an age-up.",
+      "tr": "{0} kadar harcanmamış kaynak biriktirdin. Üretime, Eve veya çağ atlamaya harca.",
+      "keyed": true
+    },
+    {
+      "key": "coach.army5",
+      "en": "At 5:00 the enemy army was {1} against your {0}. Start soldiers earlier, or hold with Towers and Walls.",
+      "tr": "5:00'te düşman ordusu {1}, seninki {0} idi. Askeri erken başlat veya Kule ve Surla savun.",
+      "keyed": true
+    },
+    {
+      "key": "coach.economy",
+      "en": "You gathered {0} against the enemy's {1}. Add workers and Farms before soldiers.",
+      "tr": "{0} topladın, düşman {1}. Askerden önce işçi ve Tarla ekle.",
+      "keyed": true
+    },
+    {
+      "key": "coach.workerslost",
+      "en": "You lost {0} workers. Keep them out of fights or shelter them in the Town Center (Ctrl + right-click).",
+      "tr": "{0} işçi kaybettin. Onları savaştan uzak tut veya Merkez'e sığdır (Ctrl + sağ tık).",
+      "keyed": true
+    },
+    {
+      "key": "coach.trades",
+      "en": "Efficient fighting: {0} kills for {1} losses.",
+      "tr": "Verimli savaş: {1} kayba karşı {0} öldürme.",
+      "keyed": true
+    },
+    {
+      "key": "coach.clean",
+      "en": "No big weakness stood out. Try a harder bot or a Hypothesis for a new challenge.",
+      "tr": "Belirgin bir zayıflık görünmedi. Daha zor bot veya bir Hipotez dene.",
+      "keyed": true
+    },
+    {
+      "key": "victory.page.coach",
+      "en": "Coach notes",
+      "tr": "Koç notları",
+      "keyed": true
+    },
+    {
+      "key": "victory.page.graphs",
+      "en": "Graphs",
+      "tr": "Grafikler",
+      "keyed": true
+    },
+    {
+      "key": "ach.new",
+      "en": "New proofs:",
+      "tr": "Yeni kanıtlar:",
+      "keyed": true
+    },
+    {
+      "key": "ach.title",
+      "en": "Proofs",
+      "tr": "Kanıtlar",
+      "keyed": true
+    },
+    {
+      "key": "ach.button",
+      "en": "Proofs {0}/{1}",
+      "tr": "Kanıtlar {0}/{1}",
+      "keyed": true
+    },
+    {
+      "key": "ach.hint",
+      "en": "Sixteen proofs: each rewards a different way of playing.",
+      "tr": "On altı kanıt: her biri farklı bir oynayış tarzını ödüllendirir.",
+      "keyed": true
+    },
+    {
+      "key": "daily.button",
+      "en": "Daily Challenge",
+      "tr": "Günün Sınavı",
+      "keyed": true
+    },
+    {
+      "key": "daily.button.done",
+      "en": "Daily done · streak {0}",
+      "tr": "Günün sınavı tamam · seri {0}",
+      "keyed": true
+    },
+    {
+      "key": "daily.won",
+      "en": "Daily challenge complete! Streak: {0}",
+      "tr": "Günün sınavı tamam! Seri: {0}",
+      "keyed": true
+    },
+    {
+      "key": "daily.lost",
+      "en": "Daily challenge not solved yet. You can try again today.",
+      "tr": "Günün sınavı henüz çözülmedi. Bugün tekrar deneyebilirsin.",
+      "keyed": true
+    },
+    {
+      "key": "daily.info",
+      "en": "Daily Challenge: same map and two Hypotheses for everyone today, against the Normal bot.",
+      "tr": "Günün Sınavı: bugün herkes için aynı harita ve iki Hipotez, Normal bota karşı.",
+      "keyed": true
+    },
+    {
+      "key": "hypo.button",
+      "en": "Hypotheses {0}/{1}",
+      "tr": "Hipotezler {0}/{1}",
+      "keyed": true
+    },
+    {
+      "key": "hypo.title",
+      "en": "Hypotheses",
+      "tr": "Hipotezler",
+      "keyed": true
+    },
+    {
+      "key": "hypo.hint",
+      "en": "Choose up to two. Each applies to both players.",
+      "tr": "En çok iki tane seç. İkisi de her iki oyuncuya uygulanır.",
+      "keyed": true
+    },
+    {
+      "key": "hypo.host",
+      "en": "Only the host can choose Hypotheses.",
+      "tr": "Hipotezleri yalnız host seçebilir.",
+      "keyed": true
+    },
+    {
+      "key": "hud.hypotheses",
+      "en": "Hypotheses: {0}",
+      "tr": "Hipotezler: {0}",
+      "keyed": true
+    },
+    {
+      "key": "ach.FIRST_PROOF.name",
+      "en": "First Proof",
+      "tr": "İlk İspat",
+      "keyed": true
+    },
+    {
+      "key": "ach.FIRST_PROOF.desc",
+      "en": "Win a match.",
+      "tr": "Bir maç kazan.",
+      "keyed": true
+    },
+    {
+      "key": "ach.HARD_WIN.name",
+      "en": "Against the Odds",
+      "tr": "Zora Karşı",
+      "keyed": true
+    },
+    {
+      "key": "ach.HARD_WIN.desc",
+      "en": "Beat the Hard bot.",
+      "tr": "Zor botu yen.",
+      "keyed": true
+    },
+    {
+      "key": "ach.LLM_WIN.name",
+      "en": "Outthink the Commander",
+      "tr": "Komutanı Alt Et",
+      "keyed": true
+    },
+    {
+      "key": "ach.LLM_WIN.desc",
+      "en": "Beat the LLM bot.",
+      "tr": "LLM botunu yen.",
+      "keyed": true
+    },
+    {
+      "key": "ach.SWIFT_AGE.name",
+      "en": "Swift Scholar",
+      "tr": "Çevik Bilgin",
+      "keyed": true
+    },
+    {
+      "key": "ach.SWIFT_AGE.desc",
+      "en": "Reach Age II before 5:30.",
+      "tr": "5:30'dan önce Çağ II'ye geç.",
+      "keyed": true
+    },
+    {
+      "key": "ach.AGE_THREE.name",
+      "en": "Master of Derivatives",
+      "tr": "Türev Ustası",
+      "keyed": true
+    },
+    {
+      "key": "ach.AGE_THREE.desc",
+      "en": "Reach Age III.",
+      "tr": "Çağ III'e ulaş.",
+      "keyed": true
+    },
+    {
+      "key": "ach.FARMER.name",
+      "en": "Harvest Theorem",
+      "tr": "Hasat Teoremi",
+      "keyed": true
+    },
+    {
+      "key": "ach.FARMER.desc",
+      "en": "Gather 500 food from Farms in one match.",
+      "tr": "Tek maçta Tarlalardan 500 yiyecek topla.",
+      "keyed": true
+    },
+    {
+      "key": "ach.OPERATOR.name",
+      "en": "Full Operator",
+      "tr": "Tam Operatör",
+      "keyed": true
+    },
+    {
+      "key": "ach.OPERATOR.desc",
+      "en": "Cast all seven operations in one match.",
+      "tr": "Tek maçta yedi operasyonun hepsini kullan.",
+      "keyed": true
+    },
+    {
+      "key": "ach.NO_WORKER_LOST.name",
+      "en": "Safe Hands",
+      "tr": "Güvenli Eller",
+      "keyed": true
+    },
+    {
+      "key": "ach.NO_WORKER_LOST.desc",
+      "en": "Win a 5+ minute match without losing a worker.",
+      "tr": "5 dakikadan uzun maçı tek işçi kaybetmeden kazan.",
+      "keyed": true
+    },
+    {
+      "key": "ach.FORTRESS.name",
+      "en": "Unbreached",
+      "tr": "Aşılmaz",
+      "keyed": true
+    },
+    {
+      "key": "ach.FORTRESS.desc",
+      "en": "Win a 5+ minute match without losing a building.",
+      "tr": "5 dakikadan uzun maçı tek bina kaybetmeden kazan.",
+      "keyed": true
+    },
+    {
+      "key": "ach.BIG_ECONOMY.name",
+      "en": "Double the Yield",
+      "tr": "Çift Verim",
+      "keyed": true
+    },
+    {
+      "key": "ach.BIG_ECONOMY.desc",
+      "en": "Win after gathering at least twice the enemy's total.",
+      "tr": "Düşmanın iki katı kaynak toplayarak kazan.",
+      "keyed": true
+    },
+    {
+      "key": "ach.COMEBACK.name",
+      "en": "Q.E.D. from Behind",
+      "tr": "Gerilerden Gelen Kanıt",
+      "keyed": true
+    },
+    {
+      "key": "ach.COMEBACK.desc",
+      "en": "Win after your army was half the enemy's or less.",
+      "tr": "Ordun düşmanın yarısı veya daha azken geriden gelip kazan.",
+      "keyed": true
+    },
+    {
+      "key": "ach.PROOF_VICTORY.name",
+      "en": "By Proof",
+      "tr": "İspatla",
+      "keyed": true
+    },
+    {
+      "key": "ach.PROOF_VICTORY.desc",
+      "en": "Win by completing the Obelisk Proof.",
+      "tr": "Obelisk İspatını tamamlayarak kazan.",
+      "keyed": true
+    },
+    {
+      "key": "ach.TIDY_ECONOMY.name",
+      "en": "Clean Ledger",
+      "tr": "Temiz Defter",
+      "keyed": true
+    },
+    {
+      "key": "ach.TIDY_ECONOMY.desc",
+      "en": "Win a 5+ minute match with no coach warnings.",
+      "tr": "5 dakikadan uzun maçı koç uyarısı almadan kazan.",
+      "keyed": true
+    },
+    {
+      "key": "ach.HYPOTHESIS_MASTER.name",
+      "en": "Hypothesis Master",
+      "tr": "Hipotez Ustası",
+      "keyed": true
+    },
+    {
+      "key": "ach.HYPOTHESIS_MASTER.desc",
+      "en": "Win a match with each Hypothesis.",
+      "tr": "Her Hipotez ile bir maç kazan.",
+      "keyed": true
+    },
+    {
+      "key": "ach.DAILY_FIRST.name",
+      "en": "Daily Proof",
+      "tr": "Günlük Kanıt",
+      "keyed": true
+    },
+    {
+      "key": "ach.DAILY_FIRST.desc",
+      "en": "Win a Daily Challenge.",
+      "tr": "Bir Günün Sınavı'nı kazan.",
+      "keyed": true
+    },
+    {
+      "key": "ach.DAILY_STREAK.name",
+      "en": "Three in a Row",
+      "tr": "Üst Üste Üç",
+      "keyed": true
+    },
+    {
+      "key": "ach.DAILY_STREAK.desc",
+      "en": "Win the Daily Challenge 3 days in a row.",
+      "tr": "Günün Sınavı'nı üst üste 3 gün kazan.",
+      "keyed": true
+    },
+    {
       "key": "proof.active",
       "en": "Proof target {0} · your ring total {1} · {2}s · {3}",
       "tr": "Kanıt hedefi {0} · çemberdeki toplamın {1} · {2}sn · {3}",

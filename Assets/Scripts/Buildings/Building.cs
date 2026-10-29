@@ -55,7 +55,7 @@ public class Building : MonoBehaviour
     public int QueueCount => HostQueueCount >= 0 ? HostQueueCount : (buildQueue != null ? buildQueue.Count : 0);
     /// <summary>Host: every unit in the production queue, head first (empty on a network client).</summary>
     public UnitType[] QueuedUnits => buildQueue.ToArray();
-    public float ConstructionProgress => Mathf.Clamp01(ConstructionWork / Mathf.Max(0.01f, GameData.GetBuilding(buildingType).buildTime / GameData.DevProductionSpeed));
+    public float ConstructionProgress => Mathf.Clamp01(ConstructionWork / Mathf.Max(0.01f, GameData.GetBuilding(buildingType).buildTime / GameData.ProductionSpeed));
     public event Action<Building> OnBuildingDestroyed;
 
     // Stats are applied in Awake so a building is never "destroyed" (HP 0) between AddComponent and Start.
@@ -247,7 +247,7 @@ public class Building : MonoBehaviour
         return true;
     }
 
-    private static float GetUnitTrainTime(UnitType type) => GameData.GetUnit(type).trainTime / GameData.DevProductionSpeed;
+    private static float GetUnitTrainTime(UnitType type) => GameData.GetUnit(type).trainTime / GameData.ProductionSpeed;
 
     /// <summary>Cancels the most recently queued (last) unit, refunding its resource and
     /// population cost. With a single queued unit that is the one currently training.</summary>
@@ -366,6 +366,7 @@ public class Building : MonoBehaviour
     protected virtual void DestroyBuilding()
     {
         Debug.Log($"[Building] 💥 {buildingType} ({teamId}) has been DESTROYED!");
+        MatchStats.BuildingLost(teamId);
 
         // Refund every unit still waiting in the queue — their cost was paid at TrainUnit time
         // and the building can no longer produce them.

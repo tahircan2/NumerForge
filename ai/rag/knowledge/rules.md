@@ -359,3 +359,17 @@ Research the tier of the unit you field most; do not research a tier for a unit 
 - **Operations**: select a NumericAdept, pick an operation in the command grid, set N where needed and click the target (see MATHEMATICAL OPERATIONS).
 - **Fog of war**: black is unexplored, dim is explored but not visible; enemies only show inside your vision.
 
+---
+
+## HYPOTHESES, DAILY CHALLENGE, PROOFS AND COACH
+<!-- aliases: hipotez, hipotezler, günün sınavı, günlük meydan okuma, kanıtlar, başarım, koç, maç değiştirici, hypothesis, hypotheses, daily challenge, achievements, proofs, coach, modifier, mutator -->
+
+- **Hypotheses** are optional match modifiers the host picks in the lobby (at most two, same for both players): Blitz Theorem,
+  Scarcity Proposition, Deep Fog, Bastion Lemma, Light Step, Abundance Lemma. Their exact numbers are in the hypothesis
+  records; the live brief lists the active ones in `match_modifiers`.
+- **Daily Challenge** (lobby, top right): the same map seed and two Hypotheses for everyone on a UTC date, against the Normal bot.
+  Winning it extends a streak; results are stored on this computer only.
+- **Proofs** (lobby, top left): sixteen achievements, each rewarding a different way of winning; they are stored locally.
+- **Coach notes** (end screen, button under the stats): up to four findings from your own match: idle workers, time stuck at the
+  population cap, Age II timing, workers at 5:00, unspent resources, army size and economy compared with the enemy.
+

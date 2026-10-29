@@ -1,0 +1,56 @@
+[
+  {
+    "id": "hypothesis_blitz_v1", "type": "hypothesis", "version": 1,
+    "name": "Blitz Theorem", "nameTr": "Blitz Teoremi",
+    "aliases": ["Blitz", "Hızlı Zaman", "Blitz Teoremi", "fast time"],
+    "production": 1.5, "gather": 1.0, "vision": 1.0, "unitSpeed": 1.0, "unitHp": 1.0, "nodeAmount": 1.0,
+    "startFood": 100, "startWood": 100, "startGold": 0,
+    "description": "Match modifier for both players: training, building and research take 1/1.5 of the time and each side starts with +100 food and +100 wood. Short, tempo-driven matches: early pressure matters.",
+    "descriptionTr": "Her iki oyuncu için: eğitim, inşa ve araştırma 1,5 kat hızlı; başlangıçta +100 yiyecek ve +100 odun. Kısa ve tempolu maç: erken baskı önemli."
+  },
+  {
+    "id": "hypothesis_scarcity_v1", "type": "hypothesis", "version": 1,
+    "name": "Scarcity Proposition", "nameTr": "Kıtlık Önermesi",
+    "aliases": ["Scarcity", "Kıtlık", "Kıtlık Önermesi"],
+    "production": 1.0, "gather": 1.0, "vision": 1.0, "unitSpeed": 1.0, "unitHp": 1.0, "nodeAmount": 0.6,
+    "startFood": 0, "startWood": 0, "startGold": 0,
+    "description": "Match modifier for both players: every wild resource node holds 40% less. Farms (renewable food) and expansion become important early.",
+    "descriptionTr": "Her iki oyuncu için: bütün yabani kaynak düğümleri %40 az içerir. Tarla (bitmeyen yiyecek) ve genişleme erken önem kazanır."
+  },
+  {
+    "id": "hypothesis_deep_fog_v1", "type": "hypothesis", "version": 1,
+    "name": "Deep Fog", "nameTr": "Yoğun Sis",
+    "aliases": ["Deep Fog", "Yoğun Sis", "dense fog"],
+    "production": 1.0, "gather": 1.0, "vision": 0.75, "unitSpeed": 1.0, "unitHp": 1.0, "nodeAmount": 1.0,
+    "startFood": 0, "startWood": 0, "startGold": 0,
+    "description": "Match modifier for both players: every vision radius is 25% smaller. Scouts and towers are worth more; surprise attacks are easier.",
+    "descriptionTr": "Her iki oyuncu için: bütün görüş yarıçapları %25 küçük. Gözcü ve kule değer kazanır; sürpriz saldırı kolaylaşır."
+  },
+  {
+    "id": "hypothesis_bastion_v1", "type": "hypothesis", "version": 1,
+    "name": "Bastion Lemma", "nameTr": "Kale Lemması",
+    "aliases": ["Bastion", "Kale Lemması", "Kale"],
+    "production": 0.8, "gather": 1.0, "vision": 1.0, "unitSpeed": 1.0, "unitHp": 1.25, "nodeAmount": 1.0,
+    "startFood": 0, "startWood": 0, "startGold": 0,
+    "description": "Match modifier for both players: units have 25% more health but training, building and research take 25% longer. Fewer, more durable armies and long fights.",
+    "descriptionTr": "Her iki oyuncu için: birimler %25 daha fazla cana sahip ama eğitim, inşa ve araştırma %25 daha uzun sürer. Daha az, daha dayanıklı ordu ve uzun savaşlar."
+  },
+  {
+    "id": "hypothesis_light_step_v1", "type": "hypothesis", "version": 1,
+    "name": "Light Step", "nameTr": "Hafif Adım",
+    "aliases": ["Light Step", "Hafif Adım"],
+    "production": 1.0, "gather": 1.0, "vision": 1.0, "unitSpeed": 1.25, "unitHp": 0.9, "nodeAmount": 1.0,
+    "startFood": 0, "startWood": 0, "startGold": 0,
+    "description": "Match modifier for both players: units move 25% faster but have 10% less health. Raids and defence reaction times decide the match.",
+    "descriptionTr": "Her iki oyuncu için: birimler %25 daha hızlı ama %10 daha az canlı. Akınlar ve savunmaya yetişme süresi maçı belirler."
+  },
+  {
+    "id": "hypothesis_abundance_v1", "type": "hypothesis", "version": 1,
+    "name": "Abundance Lemma", "nameTr": "Bereket Lemması",
+    "aliases": ["Abundance", "Bereket", "Bereket Lemması"],
+    "production": 1.0, "gather": 1.35, "vision": 1.0, "unitSpeed": 1.0, "unitHp": 1.0, "nodeAmount": 1.0,
+    "startFood": -50, "startWood": -50, "startGold": -50,
+    "description": "Match modifier for both players: gathering is 35% faster but each side starts with 50 less of food, wood and gold. An economic boom decides the late game.",
+    "descriptionTr": "Her iki oyuncu için: toplama %35 hızlı ama başlangıçta yiyecek, odun ve altından 50'şer eksik. Ekonomi patlaması geç oyunu belirler."
+  }
+]

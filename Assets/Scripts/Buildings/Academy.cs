@@ -52,5 +52,5 @@ public class Academy : Building
         base.DestroyBuilding();
     }
 
-    private static float ResearchTime(GameData.TechDef tech) => tech.researchTime / GameData.DevProductionSpeed;
+    private static float ResearchTime(GameData.TechDef tech) => tech.researchTime / GameData.ProductionSpeed;
 }

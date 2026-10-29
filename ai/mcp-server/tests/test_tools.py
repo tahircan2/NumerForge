@@ -258,6 +258,13 @@ def test_get_situation_brief_carries_known_enemy_buildings_resources_and_proof()
     assert (proof["target"], proof["my_ring_total"], proof["my_proofs"], proof["enemy_proofs"]) == (9, 4, 1, 0)
 
 
+def test_match_modifiers_name_the_active_hypotheses():
+    from tools.live_state_tools import _match_modifiers
+    brief = _match_modifiers({"hypotheses": ["hypothesis_blitz_v1", "unknown_id"]})
+    assert [m["name"] for m in brief] == ["Blitz Theorem"] and "1.5" in brief[0]["effect"]
+    assert _match_modifiers({}) == []
+
+
 def test_get_situation_brief_without_bridge_is_an_error():
     assert "error" in with_bridge(None, lambda: get_situation_brief(session_id=TEST_SESSION))
 

@@ -283,6 +283,7 @@ _TECH_COSTS = {}
 for _t in _load_knowledge("technologies"):
     for _name in [_t["key"], _t["id"], _t["name"]] + _t.get("aliases", []):
         _TECH_COSTS[_normalize(_name)] = _t["cost"]
+_HYPOTHESES = {h["id"]: h for h in _load_knowledge("hypotheses")}
 _OPERATION_ESSENCE_COSTS = {o["name"]: o["essenceCost"] for o in _load_knowledge("operations")}
 _OPERATION_AGES = {o["name"]: o["age"] for o in _load_knowledge("operations")}
 _PROOF = _load_knowledge("game_constants")["obeliskProof"]
@@ -509,6 +510,16 @@ def _enemy_building(b: dict, now) -> dict:
     return entry
 
 
+def _match_modifiers(snap: dict) -> list[dict]:
+    """Active Hypotheses (match modifiers, both players): the host sends their ids, the numbers come from hypotheses.json."""
+    out = []
+    for hid in snap.get("hypotheses") or []:
+        h = _HYPOTHESES.get(hid)
+        if h:
+            out.append({"id": hid, "name": h["name"], "effect": h["description"]})
+    return out
+
+
 def get_situation_brief(session_id: str) -> dict:
     """
     One fog-filtered overview: own economy, army counts, own buildings and queues (unit types in production),
@@ -615,6 +626,7 @@ def get_situation_brief(session_id: str) -> dict:
             "base_tile": base_tile,
             "explore_zones": explore_zones(player),
             "obelisk_proof": proof if snapshot else {"error": BRIDGE_UNAVAILABLE},
+            "match_modifiers": _match_modifiers(snap) if snapshot else [],
             "alerts": alerts if isinstance(alerts, dict) else alerts[-MAX_BRIEF_ALERTS:],  # newest last
             "source": "live_unity_bridge",
         }

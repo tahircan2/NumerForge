@@ -74,6 +74,9 @@ public class BotArena : MonoBehaviour
         bool llm = GameData.GetBotDifficulty(player1Difficulty)?.llmStrategist == true || GameData.GetBotDifficulty(player2Difficulty)?.llmStrategist == true;
         p1.enabled = p2.enabled = false;
         LobbyNetworkUI.SelectedSeed = seed;
+#if UNITY_EDITOR
+        MatchModifiers.Set(UnityEditor.SessionState.GetInt("arena.hypotheses", 0)); // a domain reload on entering Play clears statics
+#endif
         net.ConfigureSolo();
         net.StartSoloMatch(withBot: true);
         if (net.lobbyState != NetworkLobbyState.InGame)

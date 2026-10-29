@@ -597,12 +597,12 @@ public class FusionCommands : SimulationBehaviour
         NetworkRunner runner = LiveRunner();
         if (runner == null || !runner.IsServer) return;
         Rpc_LobbyState(runner, net.isHostReady, net.isClientReady, net.countdownTimer,
-            net.lobbyState == NetworkLobbyState.InGame, (int)LobbyNetworkUI.SelectedPresetId, LobbyNetworkUI.SelectedSeed, DebugCheatManager.CheatsAvailable);
+            net.lobbyState == NetworkLobbyState.InGame, (int)LobbyNetworkUI.SelectedPresetId, LobbyNetworkUI.SelectedSeed, DebugCheatManager.CheatsAvailable, MatchModifiers.Mask);
     }
 
     [Rpc(TickAligned = false)]
     private static void Rpc_LobbyState(NetworkRunner runner, NetworkBool hostReady, NetworkBool clientReady, float countdown,
-        NetworkBool matchStarted, int preset, uint seed, NetworkBool cheats)
+        NetworkBool matchStarted, int preset, uint seed, NetworkBool cheats, int hypotheses)
     {
         if (!FusionSession.IsCurrentRunner(runner) || runner.IsServer || RTSNetworkManager.Instance == null) return;
         if (ClientNetworkSync.Instance != null)
@@ -613,6 +613,7 @@ public class FusionCommands : SimulationBehaviour
         LobbyNetworkUI.SelectedPresetId = (MapPresetId)preset;
         LobbyNetworkUI.SelectedSeed = seed;
         DebugCheatManager.CheatsAvailable = cheats;
+        MatchModifiers.Set(hypotheses);
         RTSNetworkManager.Instance.UpdateLobbyStatusFromHost(hostReady, clientReady, true, countdown, matchStarted);
     }
 

@@ -388,7 +388,7 @@ public class WorkerUnit : Unit
         if (dir != Vector3.zero)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
 
-        float duration = GameData.GetBuilding(site.buildingType).buildTime / GameData.DevProductionSpeed;
+        float duration = GameData.GetBuilding(site.buildingType).buildTime / GameData.ProductionSpeed;
         int hpBefore = Mathf.RoundToInt(site.maxHealth * Mathf.Clamp01(site.ConstructionWork / duration));
         site.ConstructionWork += Time.deltaTime;
         float progress = Mathf.Clamp01(site.ConstructionWork / duration);
@@ -618,9 +618,11 @@ public class WorkerUnit : Unit
                 float weather = WeatherManager.Instance != null
                     ? WeatherManager.Instance.GetGatherMultiplier(transform.position, targetResource.resourceType) : 1f;
                 // A missing JSON multiplier reads as 0; never divide by it (the timer would never fire again).
-                nextGatherTime = Time.time + c.gatherIntervalSeconds / Mathf.Max(weather, 0.01f);
+                nextGatherTime = Time.time + c.gatherIntervalSeconds / (Mathf.Max(weather, 0.01f) * MatchModifiers.Gather);
                 carriedResourceType = targetResource.resourceType; // Explicitly sync carried resource type
-                carriedAmount += targetResource.Gather(Mathf.Min(c.gatherAmountPerTick, CarryCapacity - carriedAmount));
+                int got = targetResource.Gather(Mathf.Min(c.gatherAmountPerTick, CarryCapacity - carriedAmount));
+                carriedAmount += got;
+                if (targetResource.renewable && got > 0) MatchStats.FarmGathered(teamId, got);
 
                 if (carriedAmount >= CarryCapacity)
                 {

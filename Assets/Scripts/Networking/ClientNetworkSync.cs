@@ -300,7 +300,7 @@ public class ClientNetworkSync : MonoBehaviour
                             found.currentHealth = bDto.hp;
                             found.maxHealth = bDto.max_hp;
                             found.IsUnderConstruction = bDto.is_under_construction;
-                            found.ConstructionWork = bDto.construction_progress * GameData.GetBuilding(found.buildingType).buildTime / GameData.DevProductionSpeed;
+                            found.ConstructionWork = bDto.construction_progress * GameData.GetBuilding(found.buildingType).buildTime / GameData.ProductionSpeed;
                             found.HostQueueCount = bDto.queue_count;
                             found.HasRallyPoint = bDto.has_rally;
                             found.RallyPoint = bDto.rally;
