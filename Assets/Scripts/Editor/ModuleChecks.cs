@@ -50,6 +50,15 @@ public static class ModuleChecks
             foreach (string id in Achievements.Ids)
                 Check(!Achievements.Name(id).StartsWith("ach.") && !Achievements.Description(id).StartsWith("ach."), "achievement text: " + id);
 
+            // adaptive difficulty
+            Check(AdaptiveDifficulty.Pick(new List<string>()) == "Normal", "no history starts at Normal");
+            Check(AdaptiveDifficulty.Pick(new List<string> { "Normal:W", "Normal:W" }) == "Hard", "two wins move up");
+            Check(AdaptiveDifficulty.Pick(new List<string> { "Hard:L", "Hard:L" }) == "Normal", "two losses move down");
+            Check(AdaptiveDifficulty.Pick(new List<string> { "Normal:W", "Normal:L" }) == "Normal", "mixed results stay");
+            Check(AdaptiveDifficulty.Pick(new List<string> { "Hard:W", "Hard:W" }) == "Hard", "Hard is the cap");
+            Check(AdaptiveDifficulty.Pick(new List<string> { "Easy:L", "Easy:L" }) == "Easy", "Easy is the floor");
+            Check(AdaptiveDifficulty.Pick(new List<string> { "Normal:W", "Normal:W", "Hard:L" }) == "Hard", "a fresh level needs its own streak");
+
             // daily streak
             var profile = new PlayerProfile.Data();
             PlayerProfile.UseForTest(profile);

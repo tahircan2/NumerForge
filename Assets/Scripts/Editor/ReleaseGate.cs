@@ -33,11 +33,23 @@ public static class ReleaseGate
         ("SoloEntry", SoloEntryChecks.Run),
         ("Language", LanguageChecks.Run),
         ("Modules", () => ModuleChecks.Run()),
+        ("MapFairness", MapFairnessGate),
         ("AiPackage", AiPackageChecks.Run),
         ("Pathfinding", () => Require(PathfindingSelfCheckRunner.RunAllTests())),
         ("MapCore", () => Require(MapCoreTestRunner.RunAllTests())),
         ("MapAiSecurity", () => InEmptyScene(() => Require(MapAiSecurityTestRunner.RunAllTests()))),
     };
+
+    // Both starts must hold identical packages (food/wood/gold access parity) and near-identical centre/bridge access on every sampled seed.
+    static void MapFairnessGate()
+    {
+        var m = FullFairnessMatrixRunner.EvaluatePreset(MapPresetId.Small_1v1, 24);
+        if (m.passedCount != m.seedCount) throw new Exception($"Fairness validator rejected {m.seedCount - m.passedCount} of {m.seedCount} seeds.");
+        if (m.starterPackageParity.min < 0.999f || m.foodAccessParity.min < 0.999f || m.woodAccessParity.min < 0.999f || m.goldAccessParity.min < 0.999f)
+            throw new Exception("Starting resource parity below 0.999: " + m.starterPackageParity);
+        if (m.centerAccessParity.min < 0.93f || m.bridgeAccessParity.min < 0.93f || m.opponentDistanceParity.min < 0.99f)
+            throw new Exception($"Centre/bridge/distance parity too low: {m.centerAccessParity} / {m.bridgeAccessParity} / {m.opponentDistanceParity}");
+    }
 
     static void Require(bool passed) { if (!passed) throw new Exception("Runner reported failures; see console."); }
 

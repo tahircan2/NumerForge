@@ -75,7 +75,7 @@ public class MatchScoreboardUI : MonoBehaviour
         tablePanel = UiTheme.Panel(canvasObj, "MatchScoreboard_Table", new Vector2(0.20f, 0.22f), new Vector2(0.80f, 0.88f)).gameObject;
 
         titleText = UiTheme.Text(tablePanel, "TitleText", new Vector2(0f, 0.88f), new Vector2(0.68f, 0.98f), new Vector2(28f, 0f), Vector2.zero,
-            24f, UiTheme.GoldText, "İKİ MASA — MAÇ TABLOSU", TextAlignmentOptions.MidlineLeft, true);
+            24f, UiTheme.GoldText, "NUMERFORGE — MAÇ TABLOSU", TextAlignmentOptions.MidlineLeft, true);
         matchTimeText = UiTheme.Text(tablePanel, "TimeText", new Vector2(0.68f, 0.88f), new Vector2(0.92f, 0.98f), Vector2.zero, Vector2.zero,
             18f, UiTheme.Ivory, "Süre: 00:00", TextAlignmentOptions.MidlineRight);
         UiTheme.Button(tablePanel, "CloseBtn", new Vector2(0.93f, 0.90f), new Vector2(0.98f, 0.97f), "X", UiTheme.Reject, ToggleScoreboard, 16f);

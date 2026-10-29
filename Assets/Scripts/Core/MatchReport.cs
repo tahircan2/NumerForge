@@ -46,6 +46,7 @@ public static class MatchReport
         }
         var profile = PlayerProfile.Current;
         profile.matches++;
+        if (net != null && net.soloBot) AdaptiveDifficulty.Record(net.botDifficulty, won);
         if (won) { profile.wins++; profile.hypothesisWins |= stats.hypothesisMask; }
         NewAchievements = Achievements.Evaluate(new Achievements.Match
         {
