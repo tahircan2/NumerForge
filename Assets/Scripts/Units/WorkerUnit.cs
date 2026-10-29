@@ -98,12 +98,15 @@ public class WorkerUnit : Unit
     private Mesh axeMesh;
     private Material[] axeMaterials;
     private int shownTool = -1;
+    private float lastWorking = -10f;
     private static Mesh pickMesh, hammerMesh;
     private static Material[] toolMaterials;
 
     private void ApplyTool(int kind, bool working)
     {
-        int want = kind == 1 ? 1 : kind == 3 ? 3 : kind == 2 && working ? 2 : 0;
+        if (working) lastWorking = Time.time;
+        // The work flag drops for a frame between gather ticks; a short hold keeps the hands from flickering between bare and armed.
+        int want = kind == 1 ? 1 : kind == 3 ? 3 : kind == 2 && Time.time - lastWorking < 0.6f ? 2 : 0;
         if (want == shownTool) return;
         if (toolFilter == null)
         {
@@ -122,9 +125,9 @@ public class WorkerUnit : Unit
             toolMaterials = new[] { Resources.Load<Material>("Props/M_Tool_Wood"), Resources.Load<Material>("Props/M_Tool_Steel") };
         }
         shownTool = want;
-        toolRenderer.enabled = want != 2;
         bool custom = want == 1 || want == 3;
-        toolFilter.sharedMesh = !custom ? axeMesh : want == 1 ? pickMesh : hammerMesh;
+        // No mesh = nothing drawn; the fog of war owns Renderer.enabled and would switch the prop back on.
+        toolFilter.sharedMesh = want == 2 ? null : !custom ? axeMesh : want == 1 ? pickMesh : hammerMesh;
         toolRenderer.sharedMaterials = custom ? toolMaterials : axeMaterials;
     }
 
