@@ -1396,6 +1396,8 @@ public class AoEHUDManager : MonoBehaviour
             ShowStatusMessage("⏹️ Entire selected group halted.");
         });
         ArrangeCommonCommands();
+        int formationSlot = 3; // formations sit right under Stop/Attack/Hold instead of below the operation rows
+        foreach (var (_, formationButton) in formationButtons) formationButton.transform.SetSiblingIndex(formationSlot++);
     }
 
     private readonly List<(Button btn, System.Func<string> blocked)> gatedButtons = new List<(Button, System.Func<string>)>();

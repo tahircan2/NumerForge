@@ -52,7 +52,7 @@
           "building_type": {
             "type": "string",
             "maxLength": 64,
-            "enum": ["TownCenter", "Barracks", "ArcheryRange", "Stable", "SiegeWorkshop", "Observatory", "Academy", "House", "GatheringCamp", "Farm", "Tower", "Wall"],
+            "enum": ["TownCenter", "Barracks", "ArcheryRange", "Stable", "SiegeWorkshop", "Observatory", "Academy", "House", "GatheringCamp"],
             "description": "Building type for BUILD."
           },
           "count": {

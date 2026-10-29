@@ -611,9 +611,8 @@ public class SelectionManager : MonoBehaviour
 
     public static bool RightDragShapesFront => instance != null && instance.CanShapeFront();
 
-    private bool CanShapeFront() => selectedUnits.Count >= 2 && !attackMoveArmed && !EscMenuUI.IsOpen
-        && !(BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing) && !AoEHUDManager.OperationTargeting
-        && !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject());
+    // Owner decision 2026-10-29: right-drag no longer draws a front line; it only pans the camera.
+    private bool CanShapeFront() => false;
 
     /// <summary>A right-drag ground line is the front: anchor at its middle, one file per 1.6 m, facing away from the group.</summary>
     public static int FrontFromDrag(Vector3 from, Vector3 to, Vector3 groupCentre, int members, out Vector3 anchor, out Vector3 facing)
@@ -1070,7 +1069,7 @@ public class SelectionManager : MonoBehaviour
         if (live.Count <= 1 || formation == FormationType.None)
             foreach (var u in live) slots.Add((u, Vector2.zero));
         else if (formation == FormationType.Line)
-            AddBlock(slots, live, Files(Mathf.Min(live.Count, MaxFilesOnMap())), 0f, 0, fwd, right);
+            AddBlock(slots, live, Files(Mathf.Min(live.Count, MaxFilesOnMap(), Mathf.Max(6, Mathf.CeilToInt(Mathf.Sqrt(live.Count) * 2.5f)))), 0f, 0, fwd, right); // wide but shallow: a 40-unit file would be 64 m long
         else if (formation == FormationType.Box)
             AddBlock(slots, live, Files(Mathf.CeilToInt(Mathf.Sqrt(live.Count))), 0f, 0, fwd, right);
         else

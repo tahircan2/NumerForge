@@ -18,14 +18,19 @@ public static class IconArtBuilder
     public static void Build()
     {
         Directory.CreateDirectory(Out);
-        foreach (var t in System.Enum.GetNames(typeof(UnitType)))
-            Save("Unit_" + t, Render($"Assets/Art/Resources/Units/PF_UNIT_{t}.prefab", bust: t != "Cavalry" && t != "Siege", pitch: 8f,
-                yaw: t is "Cavalry" or "Siege" ? 135f : 165f));
+        foreach (var t in System.Enum.GetNames(typeof(UnitType))) BuildUnitIcon(t);
         foreach (var t in System.Enum.GetNames(typeof(BuildingType)))
             Save("Bld_" + t, Render($"Assets/Art/Resources/Buildings/PF_BLD_{t}_Blue.prefab", bust: false, pitch: 28f, yaw: 150f));
         BuildGlyphs();
         AssetDatabase.Refresh();
         Debug.Log("[IconArtBuilder] V11 icons built");
+    }
+
+    public static void BuildUnitIcon(string t)
+    {
+        Save("Unit_" + t, Render($"Assets/Art/Resources/Units/PF_UNIT_{t}.prefab", bust: t != "Cavalry" && t != "Siege", pitch: 8f,
+            yaw: t is "Cavalry" or "Siege" ? 135f : 165f));
+        AssetDatabase.Refresh();
     }
 
     public static void BuildBuildingIcon(string type)
@@ -38,16 +43,34 @@ public static class IconArtBuilder
     {
         var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(prefab));
         go.transform.position = new Vector3(0f, -1000f, 0f);
+        // Humanoid clips only pose through a running Animator (SampleAnimation leaves a T-pose): settle the real idle state.
         foreach (var a in go.GetComponentsInChildren<Animator>())
         {
-            var clips = a.runtimeAnimatorController.animationClips;
-            var idle = clips.FirstOrDefault(c => c.name.ToLowerInvariant().Contains("idle")) ?? clips.FirstOrDefault();
-            if (idle != null) idle.SampleAnimation(a.gameObject, 0f);
+            a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            a.applyRootMotion = false;
+            a.Rebind();
+            for (int i = 0; i < 6; i++) a.Update(0.25f);
         }
+        foreach (var m in go.GetComponentsInChildren<MonoBehaviour>()) m.enabled = false;
 
         var rs = go.GetComponentsInChildren<Renderer>().Where(r => r is MeshRenderer or SkinnedMeshRenderer && r.enabled).ToArray();
-        var b = rs[0].bounds;
-        foreach (var r in rs) b.Encapsulate(r.bounds);
+        // A skinned renderer's stored bounds are the rig's rest extents (arms out); the posed mesh is what must fit the frame.
+        Bounds PosedBounds(Renderer r)
+        {
+            if (r is not SkinnedMeshRenderer sk) return r.bounds;
+            var baked = new Mesh();
+            sk.BakeMesh(baked, true);
+            var m = sk.transform.localToWorldMatrix;
+            var pb = new Bounds(m.MultiplyPoint3x4(baked.vertices[0]), Vector3.zero);
+            foreach (var v in baked.vertices) pb.Encapsulate(m.MultiplyPoint3x4(v));
+            Object.DestroyImmediate(baked);
+            return pb;
+        }
+        // Framing follows the bodies; a pike or staff towering over the head must not shrink the portrait.
+        var framing = rs.Where(r => r is SkinnedMeshRenderer).ToArray();
+        if (framing.Length == 0) framing = rs;
+        var b = PosedBounds(framing[0]);
+        foreach (var r in framing) b.Encapsulate(PosedBounds(r));
         if (bust) // head and shoulders: the top 45 % of a standing figure
         {
             float top = b.max.y, h = b.size.y * 0.45f;
