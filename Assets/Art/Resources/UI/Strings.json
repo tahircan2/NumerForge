@@ -928,18 +928,6 @@
       "keyed": true
     },
     {
-      "key": "hover.hp",
-      "en": "{0} · {1}/{2} HP",
-      "tr": "{0} · {1}/{2} CAN",
-      "keyed": true
-    },
-    {
-      "key": "hover.left",
-      "en": "{0} · {1} left",
-      "tr": "{0} · {1} kaldı",
-      "keyed": true
-    },
-    {
       "key": "coach.title",
       "en": "Coach notes",
       "tr": "Koç notları",

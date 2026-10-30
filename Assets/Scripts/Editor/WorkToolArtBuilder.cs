@@ -86,7 +86,7 @@ public static class WorkToolArtBuilder
         b.Frustum(1, hub + Vector3.left * 0.045f, hub + Vector3.right * 0.045f, new Vector2(0.026f, 0.03f), new Vector2(0.026f, 0.03f), 4, up);
         foreach (float s in new[] { 1f, -1f })
         {
-            Vector3 p0 = hub + Vector3.right * (0.045f * s), p1 = hub + new Vector3(0.115f * s, -0.016f, 0f), p2 = hub + new Vector3(0.195f * s, -0.062f, 0f);
+            Vector3 p0 = hub + Vector3.right * (0.045f * s), p1 = hub + new Vector3(0.115f * s, 0.016f, 0f), p2 = hub + new Vector3(0.195f * s, 0.062f, 0f);
             b.Frustum(1, p0, p1, new Vector2(0.026f, 0.03f), new Vector2(0.019f, 0.021f), 4, up);
             b.Frustum(1, p1, p2, new Vector2(0.019f, 0.021f), new Vector2(0.003f, 0.003f), 4, up);
         }

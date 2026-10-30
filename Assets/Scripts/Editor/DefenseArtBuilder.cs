@@ -8,11 +8,11 @@ public static class DefenseArtBuilder
     private const string MatDir = "Assets/Art/Materials/";
     private const string OutDir = "Assets/Art/Resources/Buildings/";
 
-    private static readonly (string name, Color color)[] WallSlots = { ("wood", new Color(0.55f, 0.38f, 0.21f)), ("wood_dark", new Color(0.34f, 0.22f, 0.13f)) };
+    private static readonly (string name, Color color)[] WallSlots = { ("wood", new Color(0.80f, 0.58f, 0.34f)), ("wood_dark", new Color(0.52f, 0.36f, 0.22f)) };
     private static readonly (string name, Color color)[] TowerSlots =
     {
-        ("stone", new Color(0.52f, 0.50f, 0.46f)), ("stone_dark", new Color(0.36f, 0.35f, 0.33f)), ("wood", new Color(0.55f, 0.38f, 0.21f)),
-        ("wood_dark", new Color(0.34f, 0.22f, 0.13f)), ("roof", new Color(0.42f, 0.18f, 0.12f)),
+        ("stone", new Color(0.62f, 0.60f, 0.56f)), ("stone_dark", new Color(0.46f, 0.45f, 0.43f)), ("wood", new Color(0.80f, 0.58f, 0.34f)),
+        ("wood_dark", new Color(0.52f, 0.36f, 0.22f)), ("roof", new Color(0.52f, 0.24f, 0.16f)),
     };
 
     [MenuItem("Tools/CSE377/Art/Build Defenses")]
@@ -36,7 +36,7 @@ public static class DefenseArtBuilder
         root.name = "PF_PROP_Rally_Banner";
         foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
         {
-            r.sharedMaterial = r.name == "Banner_Team" ? Flat("M_OV_banner_cloth", Color.white) : Flat("M_OV_def_wood_dark", new Color(0.34f, 0.22f, 0.13f));
+            r.sharedMaterial = r.name == "Banner_Team" ? Flat("M_OV_banner_cloth", Color.white) : BuildingMaterials.Textured("M_OV_def_wood_dark", new Color(0.52f, 0.36f, 0.22f), BuildingMaterials.Region.Wood);
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
         var cloth = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "M_OV_banner_cloth.mat");
@@ -59,7 +59,7 @@ public static class DefenseArtBuilder
                 var mats = new Material[r.sharedMaterials.Length];
                 for (int i = 0; i < mats.Length; i++)
                     mats[i] = r.name == "Banner_Team" ? Flat("M_OV_def_team_" + team, TeamColors.Of(team == "Red" ? "Player2" : "Player1"))
-                        : Flat("M_OV_def_" + slots[i].name, slots[i].color);
+                        : BuildingMaterials.Textured("M_OV_def_" + slots[i].name, slots[i].color, RegionOf(slots[i].name));
                 r.sharedMaterials = mats;
                 r.receiveShadows = true;
             }
@@ -70,6 +70,9 @@ public static class DefenseArtBuilder
             Object.DestroyImmediate(root);
         }
     }
+
+    private static BuildingMaterials.Region RegionOf(string slot) =>
+        slot.StartsWith("stone") ? BuildingMaterials.Region.Stone : slot.StartsWith("wood") ? BuildingMaterials.Region.Wood : slot == "roof" ? BuildingMaterials.Region.Roof : BuildingMaterials.Region.None;
 
     private static Material Flat(string name, Color color)
     {

@@ -1446,8 +1446,10 @@ public class AoEHUDManager : MonoBehaviour
         hover.callback.AddListener(_ =>
         {
             string why = blocked?.Invoke();
+            bool isOp = iconSprite != null && iconSprite.StartsWith("Op_");
+            if (why == null && !isOp && string.IsNullOrEmpty(info)) return; // a self-explanatory button gets no card
             string tip = btn.transform.Find("Label").GetComponent<TMP_Text>().text;
-            if (iconSprite != null && iconSprite.StartsWith("Op_"))
+            if (isOp)
             {
                 var def = GameData.GetOperation(iconSprite.Substring(3));
                 tip += "\n" + UiText.Format("op.tooltip",UiText.Translate(def.target),def.range,def.age);

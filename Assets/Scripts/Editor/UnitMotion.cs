@@ -94,6 +94,46 @@ public static class UnitMotion
         return "all baked";
     }
 
+    // ---- Worker work swings: both hands on the tool, elbows wide, the edge leading the swing ---------------------------------
+    // A key is the palm point, the shaft direction (tip) and the swing plane: the edge (face) points along the head's travel,
+    // cross(plane normal, tip), so the blade or pick tip always bites forward. Roll tilts the whole plane about the facing
+    // direction (a woodcutter's diagonal chop); the sagittal plane is an overhead mining swing.
+    static Spec Sw(Vector3 pos, Vector3 tip, float rollDeg = 0f)
+    {
+        Quaternion q = Quaternion.AngleAxis(-rollDeg, Vector3.forward);
+        Vector3 t = (q * tip).normalized;
+        Vector3 travel = Vector3.Cross(q * Vector3.right, t).normalized;
+        return new Spec(q * pos, t, travel, 1f);
+    }
+
+    /// <summary>Repeats a one-swing track <paramref name="swings"/> times per clip.</summary>
+    static Func<float, Spec> Repeat(Func<float, Spec> one, int swings) => u => one(Mathf.Repeat(u * swings, 1f));
+
+    // Mining: strike at 0.133 of each swing, held low, raised overhead by 0.6, then dropping onto the next strike.
+    static Func<float, Spec> MineSwing = Track(
+        (0.00f, Sw(new Vector3(0.10f, 0.02f, 0.30f), new Vector3(0f, 0.15f, 0.99f))),
+        (0.13f, Sw(new Vector3(0.08f, -0.22f, 0.24f), new Vector3(0f, -0.48f, 0.88f))),
+        (0.30f, Sw(new Vector3(0.08f, -0.20f, 0.24f), new Vector3(0f, -0.50f, 0.87f))),
+        (0.62f, Sw(new Vector3(0.10f, 0.24f, 0.14f), new Vector3(0f, 0.60f, -0.80f))),
+        (1.00f, Sw(new Vector3(0.10f, 0.02f, 0.30f), new Vector3(0f, 0.15f, 0.99f))));
+
+    // Felling: a diagonal chop, contact at 0.275.
+    static Func<float, Spec> ChopSwing = Track(
+        (0.00f, Sw(new Vector3(0.10f, 0.12f, 0.26f), new Vector3(0f, 0.55f, 0.83f), 32f)),
+        (0.28f, Sw(new Vector3(0.04f, -0.14f, 0.32f), new Vector3(0f, -0.35f, 0.94f), 32f)),
+        (0.42f, Sw(new Vector3(0.04f, -0.12f, 0.30f), new Vector3(0f, -0.28f, 0.96f), 32f)),
+        (0.80f, Sw(new Vector3(0.14f, 0.26f, 0.08f), new Vector3(0f, 0.70f, -0.70f), 32f)),
+        (1.00f, Sw(new Vector3(0.10f, 0.12f, 0.26f), new Vector3(0f, 0.55f, 0.83f), 32f)));
+
+    // Building: one hand drives the mallet, the other steadies the board.
+    static Func<float, Spec> HammerSwing = Track(
+        (0.00f, Sw(new Vector3(0.16f, 0.02f, 0.30f), new Vector3(0f, 0.10f, 0.99f))),
+        (0.18f, Sw(new Vector3(0.12f, -0.18f, 0.42f), new Vector3(0f, -0.55f, 0.83f))),
+        (0.34f, Sw(new Vector3(0.12f, -0.16f, 0.42f), new Vector3(0f, -0.50f, 0.86f))),
+        (0.64f, Sw(new Vector3(0.18f, 0.20f, 0.16f), new Vector3(0f, 0.65f, -0.75f))),
+        (1.00f, Sw(new Vector3(0.16f, 0.02f, 0.30f), new Vector3(0f, 0.10f, 0.99f))));
+    static readonly Spec BoardHand = K(-0.12f, -0.24f, 0.46f, 0.9f, 0f, 0.3f, 0f, 1f, 0f);
+
     // ---- Worker: axe in the right hand, pack on the back --------------------------------------------------------------------
     public static string BakeWorker()
     {
@@ -106,11 +146,11 @@ public static class UnitMotion
             March(u, R(), null, KK("Idle_A"), With(Gait.Walk, Gait.Arm.Swing, Gait.Arm.Swing, 16f, 40f)),
             Run_(u, R(), null, KK("Idle_A"), With(Gait.Run, Gait.Arm.Swing, Gait.Arm.Swing, -1f, 30f)),
             // Work loops run brisker than KayKit's: about one tool contact per gather tick (game_constants gatherIntervalSeconds).
-            new Take { name = "ST_Worker_Chop", source = KK("Chopping"), loop = true, right = R(), contacts = Contacts("Chopping"), timeScale = 0.7f },
-            new Take { name = "ST_Worker_Mine", source = KK("Pickaxing"), loop = true, right = R(), twoHandY = 0.12f, contacts = Contacts("Pickaxing"), timeScale = 0.52f },
+            new Take { name = "ST_Worker_Chop", source = KK("Chopping"), loop = true, right = Held(Axe, ChopSwing), twoHandY = -0.14f, elbowOut = 0.6f, contacts = Contacts("Chopping"), timeScale = 0.7f },
+            new Take { name = "ST_Worker_Mine", source = KK("Pickaxing"), loop = true, right = Held(Axe, Repeat(MineSwing, 2)), twoHandY = -0.14f, elbowOut = 0.6f, contacts = Contacts("Pickaxing"), timeScale = 0.52f },
             // farms, berries and the obelisk: the worker stoops to the ground and lifts the crop
             new Take { name = "ST_Worker_Gather", source = KK("PickUp"), loop = true, right = new Hand(), contacts = Contacts("PickUp"), timeScale = 0.8f },
-            new Take { name = "ST_Worker_Build", source = KK("Hammering"), loop = true, right = R(), contacts = Contacts("Hammering"), timeScale = 0.68f },
+            new Take { name = "ST_Worker_Build", source = KK("Hammering"), loop = true, right = Held(Axe, Repeat(HammerSwing, 2)), left = new Hand { grip = new Grip(), stance = Hold(BoardHand), curl = Relaxed }, elbowOut = 0.6f, contacts = Contacts("Hammering"), timeScale = 0.68f },
             One("ST_Worker_AttackIdle", KK("Melee_Unarmed_Idle"), true, R(), null),
             One("ST_Worker_Strike", KK("Melee_1H_Attack_Chop"), false, R(), null, StrikeImpact("Melee_1H_Attack_Chop")),
             One("ST_Worker_Hit", KK("Hit_A"), false, R(), null),

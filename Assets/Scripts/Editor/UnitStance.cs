@@ -115,6 +115,7 @@ public static class UnitStance
         return (o + fq * s.pos, Quaternion.LookRotation(face, tip) * Quaternion.Inverse(Slot(left)));
     }
 
+    internal static float ElbowOut;   // set per take while it bakes
     static readonly Vector3 PoleR = new Vector3(0.55f, -0.8f, -0.3f), PoleL = new Vector3(-0.55f, -0.8f, -0.3f);
 
     public static void Solve(Rig r, Grip g, bool left, Spec s)
@@ -136,8 +137,10 @@ public static class UnitStance
         Vector3 toT = handPos - S;
         float d = Mathf.Clamp(toT.magnitude, 0.05f, (l1 + l2) * 0.999f);
         Vector3 dir = toT.normalized;
-        // the elbow stays on the side it already bends to; the pole only decides when the arm is nearly straight
-        Vector3 pole = Vector3.Lerp(fq * (left ? PoleL : PoleR), (E - (S + Vector3.Dot(E - S, dir) * dir)).normalized, 0.5f);
+        // the elbow stays on the side it already bends to; the pole only decides when the arm is nearly straight.
+        // elbowOut > 0 (work takes) swings the pole outward so both elbows stand clear of the ribs, as a real swing does.
+        Vector3 chestPole = fq * (left ? PoleL : PoleR) + fq * Vector3.right * ((left ? -1f : 1f) * ElbowOut);
+        Vector3 pole = Vector3.Lerp(chestPole.normalized, (E - (S + Vector3.Dot(E - S, dir) * dir)).normalized, 0.5f * (1f - Mathf.Clamp01(ElbowOut)));
         pole = (pole - Vector3.Dot(pole, dir) * dir).normalized;
         float a = (l1 * l1 - l2 * l2 + d * d) / (2f * d);
         float h = Mathf.Sqrt(Mathf.Max(0f, l1 * l1 - a * a));
@@ -453,6 +456,7 @@ public static class UnitStance
         public float twoHandY = float.NaN;        // off hand closes on the main weapon at this weapon-local Y
         public Func<float, float> twoHandW;       // its weight over normalized time (null = 1)
         public bool mainLeft;                     // the two-handed weapon is in the left hand
+        public float elbowOut;                    // > 0: IK elbows flare outward by this much (0 = the clip's own bend)
         public float tuck = KayKitTuck;           // KayKit arms only: how far a low arm is drawn in to the body
         public Action<Rig, float> post;           // last touch on the pose before fingers (normalized time)
         public Gait gait;                         // procedural legs, pelvis, spine and free arms (UnitGait); length = its cycle
@@ -505,6 +509,7 @@ public static class UnitStance
         float maxErr = 0f; string worst = "-";
         Quaternion prevQ = Quaternion.identity;
         KayKit kay = null;
+        ElbowOut = k.elbowOut;
         using (var rig = new Rig())
         {
             k.bow?.Attach(rig);
@@ -575,6 +580,7 @@ public static class UnitStance
             }
         }
         kay?.Dispose();
+        ElbowOut = 0f;
 
         float length = T;
         if (k.speed > 0f && k.loop)
