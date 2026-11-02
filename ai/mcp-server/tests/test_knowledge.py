@@ -55,6 +55,24 @@ def test_every_record_and_section_whole():
             assert "<!--" not in rec["text"] and len(rec["text"]) > 20
 
 
+def test_rule_summary_farm_modes_follow_source_data(monkeypatch):
+    from copy import deepcopy
+    rows = deepcopy(knowledge_base.records())
+    farm = next(r['data'] for r in rows if r['id'] == 'building_farm_v1')
+    tower = next(r['data'] for r in rows if r['data'] and r['data'].get('name') == 'Tower')
+    monkeypatch.setattr(knowledge_base, 'records', lambda: rows)
+    for rules in ({'renewableFood': True, 'maxGatherers': 7, 'gatherYield': 13},
+                  {'foodCapacity': 431, 'reseedWood': 47, 'reseedSeconds': 19, 'maxGatherers': 3, 'gatherYield': 17}):
+        for key in ('renewableFood', 'foodCapacity', 'reseedWood', 'reseedSeconds', 'maxGatherers', 'gatherYield'):
+            farm.pop(key, None)
+        farm.update(rules)
+        tower['minAge'] = 9
+        summary = knowledge_base.rule_summary()
+        line = next(l for l in summary.splitlines() if l.startswith('Farm field rules (buildings.json): '))
+        assert json.loads(line.split(': ', 1)[1]) == rules
+        assert f"| {tower['hp']} | 9 |" in next(l for l in summary.splitlines() if l.startswith('- Tower |'))
+
+
 def test_rule_summary_is_small_and_from_the_data():
     summary = knowledge_base.rule_summary()
     assert len(summary) < 12000  # ~3k tokens
