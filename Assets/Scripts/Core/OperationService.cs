@@ -84,6 +84,7 @@ public static class OperationService
             return false;
         }
 
+        caster.Stop();
         PlayerEconomy.Instance.DeductEssence(EffectiveCost(caster, def), caster.teamId);
         PruneReadyAt();
         readyAt[(caster, def.name)] = Time.time + def.cooldown * WeatherFactor(caster, e => e.operationCooldownMultiplier);
@@ -159,24 +160,30 @@ public static class OperationService
         if (!reason.StartsWith("out of range")) return false;
         reason = CasterBlock(caster, def);
         if (reason != null) return false;
-        caster.StartCoroutine(ApproachAndCast(caster, op, target, n, def.range));
+        caster.Stop();
+        caster.StartCoroutine(ApproachAndCast(caster, op, target, n, caster.OrderRevision));
         return true;
     }
 
-    private static IEnumerator ApproachAndCast(Unit caster, string op, Unit target, int n, float range)
+    private static IEnumerator ApproachAndCast(Unit caster, string op, Unit target, int n, int revision)
     {
         float deadline = Time.time + ApproachTimeout;
-        while (Time.time < deadline && caster != null && !caster.IsDead && target != null && !target.IsDead)
+        while (Time.time < deadline && caster != null && !caster.IsDead && caster.OrderRevision == revision)
         {
-            if (Vector3.Distance(caster.transform.position, target.transform.position) <= range)
+            // Check visibility before reading a moving enemy's position for a new path.
+            string reason = Check(caster, op, target, n, out var def);
+            if (reason == null)
             {
-                caster.MoveTo(caster.transform.position);
                 TryCast(caster, op, target, n, out _);
                 yield break;
             }
+            if (!reason.StartsWith("out of range") || CasterBlock(caster, def) != null) break;
             caster.MoveTo(target.transform.position);
+            revision = caster.OrderRevision;
             yield return new WaitForSeconds(0.25f);
         }
+        // A superseded approach must never stop the replacement order.
+        if (caster != null && !caster.IsDead && caster.OrderRevision == revision) caster.Stop();
     }
 
     // Removes only the gain so Value changes made during the effect persist (rules.md).
@@ -200,6 +207,8 @@ public static class OperationService
     private static string Check(Unit caster, string op, Unit target, int n, out GameData.OperationDef def)
     {
         def = string.IsNullOrEmpty(op) ? null : GameData.GetOperation(op);
+        if (!CombatSystem.IsAuthority) return "host only";
+        if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded) return "match ended";
         if (def == null) return $"unknown operation '{op}'";
         string block = TargetBlock(caster, def, target, n);
         return block ?? CasterBlock(caster, def);

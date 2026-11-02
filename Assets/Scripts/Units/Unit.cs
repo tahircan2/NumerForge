@@ -57,10 +57,12 @@ public class Unit : MonoBehaviour
     /// <summary>buildingId of the Town Center this unit shelters in; hidden, untargetable and idle while set.</summary>
     public string garrisonedIn;
     public bool IsGarrisoned => !string.IsNullOrEmpty(garrisonedIn);
+    public int OrderRevision { get; private set; }
 
     /// <summary>Host and replicas: enter (hide) or leave (show) a garrison. <paramref name="at"/> teleports the unit.</summary>
     public void SetGarrisoned(string buildingId, Vector3? at = null)
     {
+        if (garrisonedIn != buildingId) OrderRevision++;
         garrisonedIn = buildingId;
         bool hidden = IsGarrisoned;
         if (at.HasValue) transform.position = at.Value;
@@ -118,6 +120,8 @@ public class Unit : MonoBehaviour
 
     public virtual void Stop()
     {
+        OrderRevision++;
+        attackMoveTarget = null;
         state = UnitState.Idle;
         currentPath = null;
         formationMoveSpeed = null;
@@ -758,7 +762,7 @@ public class Unit : MonoBehaviour
     {
         // A client replica never simulates (host position/state arrive by snapshot), so it never searches a path.
         if (IsDead || IsGarrisoned || !CombatSystem.IsAuthority) return;
-        if (changeState) { attackMoveTarget = null; leashOrigin = null; march = null; }
+        if (changeState) { OrderRevision++; attackMoveTarget = null; leashOrigin = null; march = null; }
         PlanPath(targetPos, changeState, resetStuck: true);
     }
 
@@ -1163,6 +1167,8 @@ public class Unit : MonoBehaviour
     {
         if (target == null || target.IsDead || target.teamId == teamId || !CanSee(target)) return;
 
+        OrderRevision++;
+
         attackTargetBuilding = null;
         attackMoveTarget = null;
         leashOrigin = null;
@@ -1201,6 +1207,7 @@ public class Unit : MonoBehaviour
         if (!VisibilityService.IsBuildingVisible(teamId, target)
             && (FogOfWarManager.Instance == null || !FogOfWarManager.Instance.LastSeenBuildings(teamId).ContainsKey(target.buildingId))) return;
 
+        OrderRevision++;
         attackTarget = null;
         attackMoveTarget = null;
         leashOrigin = null;
