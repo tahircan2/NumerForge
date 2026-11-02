@@ -77,6 +77,54 @@ public class AiRequestRouter : MonoBehaviour
     }
 
     private readonly string outcomeMatchId = Guid.NewGuid().ToString("N");
+    public enum ConstructionState { Started, Completed, Cancelled, Destroyed }
+
+    public sealed class ConstructionReceipt
+    {
+        public readonly string id = Guid.NewGuid().ToString("N");
+        public readonly string matchId, team, planId, siteId;
+        public readonly int actionIndex;
+        public readonly BuildingType buildingType;
+        public ConstructionState State { get; private set; }
+        public string BuildingId { get; private set; }
+
+        internal ConstructionReceipt(string match, string owner, string plan, int action, Building site)
+        {
+            matchId = match; team = owner; planId = plan; actionIndex = action; siteId = site.buildingId; buildingType = site.buildingType;
+        }
+
+        internal void Finish(ConstructionState state, string buildingId = null)
+        {
+            if (!CombatSystem.IsAuthority || State != ConstructionState.Started || state == ConstructionState.Started) return;
+            State = state;
+            BuildingId = buildingId;
+        }
+    }
+
+    private readonly Dictionary<string, List<ConstructionReceipt>> constructionReceipts = new();
+
+    internal static ConstructionReceipt RecordConstruction(string team, string planId, int actionIndex, Building site)
+    {
+        if (!CombatSystem.IsAuthority || !IsPlanId(planId) || actionIndex < 0 || (team != "Player1" && team != "Player2")
+            || site == null || site.teamId != team || !site.IsUnderConstruction) return null;
+        var router = Get();
+        if (router.matchEnded || (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)) return null;
+        if (!router.constructionReceipts.TryGetValue(team, out var rows)) router.constructionReceipts[team] = rows = new();
+        if (rows.Count == TrainingReceiptLimit)
+        {
+            int terminal = rows.FindIndex(r => r.State != ConstructionState.Started);
+            // shortcut: same bounded history as TRAIN; missing receipts need unknown-result UI in 06D.
+            rows.RemoveAt(terminal >= 0 ? terminal : 0);
+        }
+        var receipt = new ConstructionReceipt(router.outcomeMatchId, team, planId, actionIndex, site);
+        rows.Add(receipt);
+        return receipt;
+    }
+
+    public static ConstructionReceipt[] HostConstructionReceipts(string team) =>
+        CombatSystem.IsAuthority && instance != null && !instance.matchEnded && team != null
+            && instance.constructionReceipts.TryGetValue(team, out var rows) ? rows.ToArray() : Array.Empty<ConstructionReceipt>();
+
     private readonly Dictionary<string, List<TrainingReceipt>> trainingReceipts = new();
     public const int TrainingReceiptLimit = 128;
 
@@ -126,6 +174,7 @@ public class AiRequestRouter : MonoBehaviour
         if (matchEnded || (!ended && !disconnected)) return;
         matchEnded = true;
         trainingReceipts.Clear();
+        constructionReceipts.Clear();
         plans.Clear();
         completedRequests.Clear();
         foreach (var pair in new List<KeyValuePair<string, string>>(currentRequests)) CancelHost(pair.Key, pair.Value);
@@ -205,6 +254,7 @@ public class AiRequestRouter : MonoBehaviour
     {
         if (instance == null) return;
         instance.trainingReceipts.Remove(team);
+        instance.constructionReceipts.Remove(team);
         instance.plans.Remove(team);
         instance.completedRequests.Remove(team);
         if (instance.currentRequests.TryGetValue(team, out string request)) instance.CancelHost(team, request);
@@ -214,6 +264,7 @@ public class AiRequestRouter : MonoBehaviour
     private void OnDestroy()
     {
         trainingReceipts.Clear();
+        constructionReceipts.Clear();
         foreach (var request in activeRequests.Values) request.Abort();
         activeRequests.Clear();
         completedRequests.Clear();

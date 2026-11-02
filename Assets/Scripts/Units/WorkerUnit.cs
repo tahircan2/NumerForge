@@ -239,7 +239,7 @@ public class WorkerUnit : Unit
     /// Orders the worker to construct a new building at the given world position.
     /// The economy cost is deducted immediately; the building appears when work completes.
     /// </summary>
-    public bool CommandBuildBuilding(BuildingType buildingType, Vector3 worldPosition)
+    public bool CommandBuildBuilding(BuildingType buildingType, Vector3 worldPosition, string planId = null, int actionIndex = -1)
     {
         bool chainWall = buildingType == BuildingType.Wall && isConstructing && constructionTarget != null && constructionTarget.buildingType == BuildingType.Wall;
         if (!chainWall) CancelConstruction(); // a second build order replaces the first — refund and destroy its ghost
@@ -265,6 +265,7 @@ public class WorkerUnit : Unit
         PlayerEconomy.Instance.DeductResources(def.cost, 0, teamId);
 
         var site = Building.Create(buildingType, teamId, worldPosition, underConstruction: true);
+        site.constructionReceipt = AiRequestRouter.RecordConstruction(teamId, planId, actionIndex, site);
         site.currentHealth = 1; // grows with progress in UpdateConstruction
         // Stamp now, not in next frame's Start: a second BUILD in the same frame (AI plan) must see these tiles taken.
         GridManager.Instance?.StampBuildingObstacle(site);
@@ -316,6 +317,7 @@ public class WorkerUnit : Unit
     /// <summary>Last worker left: the site dies and its cost comes back exactly once.</summary>
     private void AbandonSite(Building site)
     {
+        site.constructionReceipt?.Finish(AiRequestRouter.ConstructionState.Cancelled);
         site.IsUnderConstruction = false;
         Destroy(site.gameObject);
         ResourceCost cost = GameData.GetBuilding(site.buildingType).cost;
@@ -413,6 +415,8 @@ public class WorkerUnit : Unit
 
         // Damage taken while under construction stays on the finished building.
         Building built = SpawnCompletedBuilding(site.buildingType, site.transform.position);
+        built.constructionReceipt = site.constructionReceipt;
+        built.constructionReceipt?.Finish(AiRequestRouter.ConstructionState.Completed, built.buildingId);
         int siteDamage = site.maxHealth - site.currentHealth;
         if (siteDamage > 0) built.currentHealth = Mathf.Max(1, built.maxHealth - siteDamage);
         isConstructing = false;
