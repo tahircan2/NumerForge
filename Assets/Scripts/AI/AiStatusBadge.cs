@@ -35,6 +35,11 @@ public class AiStatusBadge : MonoBehaviour
     // Polled only while the panel is closed; an open panel shows the request state itself.
     private void Update()
     {
+        if (AiCommanderPanel.Instance != null && AiCommanderPanel.Instance.HasUnread)
+        {
+            Show(GameSettings.Language == 0 ? "AI: yeni mesaj" : "AI: new message", UiTheme.GoldText);
+            return;
+        }
         if (shownLanguage != GameSettings.Language)
         {
             shownLanguage = GameSettings.Language;

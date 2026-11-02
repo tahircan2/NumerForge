@@ -56,6 +56,12 @@ public class EscMenuUI : MonoBehaviour
         if (confirm.activeSelf) { confirm.SetActive(false); return; }
         if (help.activeSelf) { help.SetActive(false); return; }
         if (settings.activeSelf) { settings.SetActive(false); return; }
+        if (!IsOpen && AiCommanderPanel.Instance != null && AiCommanderPanel.Instance.IsOpen)
+        {
+            AiCommanderPanel.Instance.HidePanel();
+            UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+            return;
+        }
         bool placing = BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing;
         if (!IsOpen && (placing || AoEHUDManager.OperationTargeting || SelectionManager.AttackMoveArmed)) return;
         SetOpen(!IsOpen);

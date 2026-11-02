@@ -28,6 +28,7 @@ public class AiRequestRouter : MonoBehaviour
         public string req_id;
         public string query;
         public string conversation_id;
+        public bool cancel;
     }
 
     // `error` empty → `body` is the gateway's JSON reply. A non-final message is the host's "accepted", or the reply
@@ -39,6 +40,7 @@ public class AiRequestRouter : MonoBehaviour
         public string body;
         public string error;
         public string partial;
+        public bool reset_conversation;
     }
 
     [Serializable]
@@ -52,6 +54,38 @@ public class AiRequestRouter : MonoBehaviour
     public const int MaxDecisionBytes = 256;
     private readonly Dictionary<string, ActionPlanData> plans = new Dictionary<string, ActionPlanData>();
     private readonly Dictionary<string, string> currentRequests = new Dictionary<string, string>();
+    private readonly Dictionary<string, UnityWebRequest> activeRequests = new Dictionary<string, UnityWebRequest>();
+    private readonly Dictionary<string, Action<Reply>> deliveries = new();
+    private readonly HashSet<string> cancelledRequests = new HashSet<string>();
+    private readonly Dictionary<string, (string id, string ticket, ActionPlanData previous, ActionPlanData suggested)> completedRequests = new();
+    [Serializable] private class CancelAck { public bool ok; }
+
+    private static bool CancellationConfirmed(UnityWebRequest request)
+    {
+        if (request.result != UnityWebRequest.Result.Success) return false;
+        try { return JsonUtility.FromJson<CancelAck>(request.downloadHandler.text)?.ok == true; }
+        catch (ArgumentException) { return false; }
+    }
+    private bool matchEnded;
+
+    private void Update()
+    {
+        var net = RTSNetworkManager.Instance;
+        bool ended = GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded;
+        bool disconnected = net != null && net.lobbyState != NetworkLobbyState.InGame;
+        if (matchEnded || (!ended && !disconnected)) return;
+        matchEnded = true;
+        plans.Clear();
+        completedRequests.Clear();
+        foreach (var pair in new List<KeyValuePair<string, string>>(currentRequests)) CancelHost(pair.Key, pair.Value);
+        foreach (var pair in new List<KeyValuePair<string, Action<Reply>>>(deliveries))
+            if (currentRequests.TryGetValue(pair.Key, out string id)) pair.Value(Error(id, "Maç bitti veya bağlantı kesildi."));
+        deliveries.Clear();
+        currentRequests.Clear();
+        foreach (var pair in new List<KeyValuePair<string, (Action<Reply> done, Action accepted, Action<string> partial)>>(waiting))
+            pair.Value.done(Error(pair.Key, "Maç bitti."));
+        waiting.Clear();
+    }
 
     public static bool TryReadDecision(byte[] data, out PlanDecision decision)
     {
@@ -120,11 +154,20 @@ public class AiRequestRouter : MonoBehaviour
     {
         if (instance == null) return;
         instance.plans.Remove(team);
+        instance.completedRequests.Remove(team);
+        if (instance.currentRequests.TryGetValue(team, out string request)) instance.CancelHost(team, request);
         instance.currentRequests.Remove(team); // A reply arriving after disconnect cannot revive the old plan.
     }
 
     private void OnDestroy()
     {
+        foreach (var request in activeRequests.Values) request.Abort();
+        activeRequests.Clear();
+        completedRequests.Clear();
+        cancelledRequests.Clear();
+        deliveries.Clear();
+        pending.Clear();
+        waiting.Clear();
         plans.Clear();
         currentRequests.Clear();
         if (instance == this) instance = null;
@@ -165,22 +208,41 @@ public class AiRequestRouter : MonoBehaviour
 
     /// <summary>Ask the AI as this peer's own team. `accepted` fires when the host starts working on it, `partial`
     /// with the reply text so far.</summary>
-    public static void Ask(string query, string conversationId, Action<Reply> done, Action accepted, Action<string> partial = null)
+    public static string Ask(string query, string conversationId, Action<Reply> done, Action accepted, Action<string> partial = null)
     {
         var router = Get();
         var q = new Query { req_id = Guid.NewGuid().ToString("N"), query = query, conversation_id = conversationId };
         if (!ViaHost)
         {
             router.Handle(LocalTeam, q, done, accepted, partial);
-            return;
+            return q.req_id;
         }
         if (FusionSession.Instance == null || !FusionSession.Instance.SendAiQuery(JsonUtility.ToJson(q)))
         {
             done(Error(q.req_id, "Host bağlantısı yok; soru gönderilemedi."));
-            return;
+            return q.req_id;
         }
         router.waiting[q.req_id] = (done, accepted, partial);
         router.StartCoroutine(router.ExpireClientWait(q.req_id));
+        return q.req_id;
+    }
+
+    public static void Cancel(string requestId)
+    {
+        if (instance == null || string.IsNullOrEmpty(requestId)) return;
+        if (ViaHost)
+        {
+            if (instance.waiting.ContainsKey(requestId)) instance.cancelledRequests.Add(requestId);
+            FusionSession.Instance?.SendAiQuery(JsonUtility.ToJson(new Query { req_id = requestId, cancel = true }));
+        }
+        else instance.CancelHost(LocalTeam, requestId);
+    }
+
+    private void CancelHost(string team, string requestId)
+    {
+        if (!currentRequests.TryGetValue(team, out string current) || current != requestId) return;
+        cancelledRequests.Add(requestId);
+        if (activeRequests.TryGetValue(team, out var request)) request.Abort();
     }
 
     // Host: a client's question. `team` is FusionSession.TeamOf(sender); the reply goes to `sender` only.
@@ -190,6 +252,15 @@ public class AiRequestRouter : MonoBehaviour
         try { q = JsonUtility.FromJson<Query>(json); }
         catch (ArgumentException) { return; }
         if (q == null || string.IsNullOrEmpty(q.req_id) || q.req_id.Length > 64) return;
+        if (q.cancel)
+        {
+            var router = Get();
+            if (router.pending.Contains(team) && !router.currentRequests.ContainsKey(team)) return;
+            if (router.currentRequests.TryGetValue(team, out string current) && current == q.req_id)
+                router.CancelHost(team, q.req_id);
+            else router.StartCoroutine(router.CancelCompleted(team, q.req_id, sender));
+            return;
+        }
         if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame)
         {
             ToPeer(sender, true, Error(q.req_id, "AI yalnızca maç sırasında soru alır."));
@@ -217,6 +288,7 @@ public class AiRequestRouter : MonoBehaviour
         try { r = JsonUtility.FromJson<Reply>(json); }
         catch (ArgumentException) { return; }
         if (r == null || instance == null || !instance.waiting.TryGetValue(r.req_id ?? "", out var w)) return;
+        if (instance.cancelledRequests.Contains(r.req_id) && r.error != "AI isteği iptal edildi.") return;
         if (!final)
         {
             if (string.IsNullOrEmpty(r.partial)) w.accepted?.Invoke();
@@ -224,6 +296,7 @@ public class AiRequestRouter : MonoBehaviour
             return;
         }
         instance.waiting.Remove(r.req_id);
+        instance.cancelledRequests.Remove(r.req_id);
         w.done(r);
     }
 
@@ -232,6 +305,7 @@ public class AiRequestRouter : MonoBehaviour
         yield return new WaitForSecondsRealtime(ClientWaitSeconds);
         if (!waiting.TryGetValue(reqId, out var w)) yield break;
         waiting.Remove(reqId);
+        Cancel(reqId);
         w.done(Error(reqId, $"The host did not answer within {ClientWaitSeconds:0} s."));
     }
 
@@ -245,13 +319,16 @@ public class AiRequestRouter : MonoBehaviour
             return;
         }
         pending.Add(team);
+        completedRequests.Remove(team);
         currentRequests[team] = q.req_id;
+        deliveries[team] = deliver;
         StartCoroutine(Forward(team, q, deliver, accepted, partial));
     }
 
     // Plan §7: one pending question per team, at least 2 s apart, at most 20 a minute, at most 500 characters.
     private string Refusal(string team, string query)
     {
+        if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded) return "Maç bitti.";
         if (string.IsNullOrWhiteSpace(query)) return "Boş soru.";
         if (query.Length > MaxQueryChars) return $"Soru en çok {MaxQueryChars} karakter olabilir.";
         if (pending.Contains(team)) return "Önceki sorunun cevabı bekleniyor.";
@@ -267,6 +344,7 @@ public class AiRequestRouter : MonoBehaviour
     // The host log carries metadata only: the question and the reply may be the other player's (plan §7).
     private IEnumerator Forward(string team, Query q, Action<Reply> deliver, Action accepted, Action<string> partial)
     {
+        plans.TryGetValue(team, out var previousPlan);
         string ticket = UnityLiveStateBridge.IssueTicket(team, TicketSeconds);
         accepted?.Invoke();
         var reply = new Reply { req_id = q.req_id };
@@ -277,6 +355,7 @@ public class AiRequestRouter : MonoBehaviour
         });
         using (var req = new UnityWebRequest(GatewayUrl, "POST"))
         {
+            activeRequests[team] = req;
             req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
             var lines = new LineDownloadHandler(partial);
             req.downloadHandler = lines;
@@ -290,12 +369,72 @@ public class AiRequestRouter : MonoBehaviour
             else reply.error = ErrorText(req, elapsed);
             Debug.Log($"[AiRequestRouter] {team} question: {(reply.body != null ? "OK" : $"FAIL {req.result} {req.responseCode}")} in {elapsed * 1000f:0} ms");
         }
+        activeRequests.Remove(team);
+        bool cancelled = cancelledRequests.Remove(q.req_id);
+        if (cancelled || reply.body == null)
+        {
+            using var cancel = new UnityWebRequest(new Uri(new Uri(GatewayUrl), "/cancel"), "POST");
+            cancel.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(
+                new GatewayRequest { session_id = team, ticket = ticket })));
+            cancel.downloadHandler = new DownloadHandlerBuffer();
+            cancel.SetRequestHeader("Content-Type", "application/json");
+            cancel.timeout = 5;
+            yield return cancel.SendWebRequest();
+            // If the service cannot acknowledge cancellation, do not overlap its remaining request budget.
+            bool confirmed = CancellationConfirmed(cancel);
+            reply.reset_conversation = !confirmed;
+            if (!confirmed && Time.realtimeSinceStartup - sentAt < GatewayTimeoutSeconds)
+                yield return new WaitForSecondsRealtime(GatewayTimeoutSeconds - (Time.realtimeSinceStartup - sentAt));
+        }
+        cancelled |= cancelledRequests.Remove(q.req_id);
+        if (cancelled) { reply.body = null; reply.error = "AI isteği iptal edildi."; }
         UnityLiveStateBridge.RevokeTicket(ticket);
         pending.Remove(team);
+        deliveries.Remove(team);
         if (!currentRequests.TryGetValue(team, out string current) || current != q.req_id) yield break;
         currentRequests.Remove(team);
         RememberGatewayPlan(team, reply.body);
+        if (!cancelled)
+        {
+            plans.TryGetValue(team, out var suggested);
+            completedRequests[team] = (q.req_id, ticket, previousPlan, suggested);
+        }
         deliver(reply);
+    }
+
+    private bool RestoreCompletedProposal(string team, string id, out string ticket)
+    {
+        ticket = null;
+        if (!completedRequests.TryGetValue(team, out var completed) || completed.id != id) return false;
+        completedRequests.Remove(team);
+        ticket = completed.ticket;
+        if (plans.TryGetValue(team, out var current) && current == completed.suggested)
+        {
+            if (completed.previous == null) plans.Remove(team);
+            else plans[team] = completed.previous;
+        }
+        return true;
+    }
+
+    private IEnumerator CancelCompleted(string team, string id, PlayerRef sender)
+    {
+        bool confirmed = true;
+        if (RestoreCompletedProposal(team, id, out string ticket))
+        {
+            pending.Add(team);
+            using var cancel = new UnityWebRequest(new Uri(new Uri(GatewayUrl), "/cancel"), "POST");
+            cancel.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(
+                new GatewayRequest { session_id = team, ticket = ticket })));
+            cancel.downloadHandler = new DownloadHandlerBuffer();
+            cancel.SetRequestHeader("Content-Type", "application/json");
+            cancel.timeout = 5;
+            yield return cancel.SendWebRequest();
+            confirmed = CancellationConfirmed(cancel);
+            pending.Remove(team);
+        }
+        var reply = Error(id, "AI isteği iptal edildi.");
+        reply.reset_conversation = !confirmed;
+        ToPeer(sender, true, reply);
     }
 
     private static string ErrorText(UnityWebRequest req, float elapsed)

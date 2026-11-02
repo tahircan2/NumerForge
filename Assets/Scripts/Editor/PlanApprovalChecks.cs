@@ -82,6 +82,26 @@ public static class PlanApprovalChecks
             Check(!AiRequestRouter.DecidePlan("Player1", a, true, out _, out _) && plans["Player1"].plan_id == a,
                 "Approval while a question is pending must not consume the plan.");
             pending.Clear();
+            var current = (Dictionary<string, string>)typeof(AiRequestRouter).GetField("currentRequests", flags).GetValue(router);
+            var cancelled = (HashSet<string>)typeof(AiRequestRouter).GetField("cancelledRequests", flags).GetValue(router);
+            current["Player1"] = a;
+            typeof(AiRequestRouter).GetMethod("CancelHost", flags).Invoke(router, new object[] { "Player2", a });
+            Check(!cancelled.Contains(a), "Other player cannot cancel this request.");
+            typeof(AiRequestRouter).GetMethod("CancelHost", flags).Invoke(router, new object[] { "Player1", a });
+            Check(cancelled.Contains(a) && plans["Player1"].plan_id == a, "Cancellation preserves the prior proposal.");
+            current.Clear();
+            cancelled.Clear();
+            var completed = (Dictionary<string, (string id, string ticket, ActionPlanData previous, ActionPlanData suggested)>)
+                typeof(AiRequestRouter).GetField("completedRequests", flags).GetValue(router);
+            var previousPlan = plans["Player1"];
+            var latePlan = JsonUtility.FromJson<AgentGatewayResponse>(Body(b)).action_plan;
+            plans["Player1"] = latePlan;
+            completed["Player1"] = (b, "ticket", previousPlan, latePlan);
+            object[] restoreArgs = { "Player1", b, null };
+            Check((bool)typeof(AiRequestRouter).GetMethod("RestoreCompletedProposal", flags).Invoke(router, restoreArgs)
+                && plans["Player1"] == previousPlan && (string)restoreArgs[2] == "ticket", "Cancel while reply is in transit restores the old proposal.");
+            Check(!(bool)typeof(AiRequestRouter).GetMethod("RestoreCompletedProposal", flags).Invoke(router, restoreArgs),
+                "Late cancellation cannot restore a proposal twice.");
             Check(Take("Player1", a, out _), "Old proposal remains consumable after the question.");
             remember.Invoke(router, new object[] { "Player1", Body(a) });
             Check(AiRequestRouter.DecidePlan("Player1", a, false, out _, out _) && plans.Count == 0, "Explicit reject consumes without executing.");
@@ -145,6 +165,17 @@ public static class PlanApprovalChecks
             Check(approve.interactable, "Existing plan becomes approvable again after the question.");
             Reply(replacement);
             Check(panel.PendingPlan != null && panel.PendingPlan.plan_id != old.plan_id, "Valid replacement changes approval card.");
+            var root = new GameObject("HiddenPanel");
+            root.transform.SetParent(go.transform);
+            typeof(AiCommanderPanel).GetField("panelRoot", flags).SetValue(panel, root);
+            var proposal = panel.PendingPlan;
+            panel.HidePanel();
+            Check(!root.activeSelf && panel.PendingPlan == proposal, "Hiding does not reject the plan.");
+            Reply(first);
+            Check(!root.activeSelf, "A late reply must not reopen a hidden panel.");
+            typeof(AiCommanderPanel).GetMethod("SetQueryBusy", flags).Invoke(panel, new object[] { true });
+            panel.CancelQuery();
+            Check(panel.PendingPlan != null && input.text == "Keep this newer draft", "Cancel does not erase plan or draft.");
         }
         finally { UnityEngine.Object.DestroyImmediate(go); }
     }
