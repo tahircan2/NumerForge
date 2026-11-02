@@ -557,12 +557,12 @@ public class NetworkedActionRequest : MonoBehaviour
     }
 
     // Explicit selection must either succeed there or fail; never silently train in another building.
-    public bool ExecuteHostTrainValidation(string requestingPlayerId, BuildingType buildingType, string buildingId = null, UnitType? unitType = null, Vector3? target = null)
+    public bool ExecuteHostTrainValidation(string requestingPlayerId, BuildingType buildingType, string buildingId = null, UnitType? unitType = null, Vector3? target = null, string planId = null, int actionIndex = -1)
     {
         Building best = string.IsNullOrEmpty(buildingId) ? FindBestProductionBuilding(requestingPlayerId, buildingType, unitType) : FindBuildingByName(buildingId);
         if (best == null || best.teamId != requestingPlayerId || best.buildingType != buildingType || best.IsUnderConstruction) return false;
         UnitType? unit = unitType ?? best.ProducedUnit;
-        return unit.HasValue && best.TrainUnit(unit.Value, target);
+        return unit.HasValue && best.TrainUnit(unit.Value, target, planId, actionIndex);
     }
 
     public bool ExecuteHostDropOffValidation(string requestingPlayerId, string workerUnitId)

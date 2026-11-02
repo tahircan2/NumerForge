@@ -35,7 +35,7 @@ public class Building : MonoBehaviour
     public bool HasRallyPoint;
     public Vector3 RallyPoint;
     // Explicit AI destinations belong to the queued unit; null follows the live manual rally.
-    protected Queue<(UnitType type, Vector3? target)> buildQueue = new Queue<(UnitType, Vector3?)>();
+    protected Queue<(UnitType type, Vector3? target, AiRequestRouter.TrainingReceipt receipt)> buildQueue = new();
     protected float buildTimer;
     protected bool isTraining;
 
@@ -122,7 +122,7 @@ public class Building : MonoBehaviour
         if (buildTimer <= 0)
         {
             var order = buildQueue.Dequeue();
-            SpawnUnit(order.type, order.target);
+            SpawnUnit(order.type, order.target, order.receipt);
 
             if (buildQueue.Count > 0)
             {
@@ -221,11 +221,11 @@ public class Building : MonoBehaviour
     /// Queues one unit (cost and population are paid now). A network client forwards the request
     /// to the host, which runs the same checks authoritatively.
     /// </summary>
-    public bool TrainUnit(UnitType type, Vector3? target = null)
+    public bool TrainUnit(UnitType type, Vector3? target = null, string planId = null, int actionIndex = -1)
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority && NetworkedActionRequest.Instance != null)
         {
-            return !target.HasValue && NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(teamId, buildingType, buildingId, type);
+            return !target.HasValue && planId == null && NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(teamId, buildingType, buildingId, type);
         }
 
         if (!CanTrain(type, out string reason))
@@ -236,7 +236,7 @@ public class Building : MonoBehaviour
 
         var ud = GameData.GetUnit(type);
         PlayerEconomy.Instance.DeductResources(ud.cost, ud.populationCost, teamId);
-        buildQueue.Enqueue((type, target));
+        buildQueue.Enqueue((type, target, AiRequestRouter.RecordTraining(teamId, planId, actionIndex, buildingId, type)));
         if (!isTraining)
         {
             isTraining = true;
@@ -253,10 +253,11 @@ public class Building : MonoBehaviour
     {
         if (buildQueue.Count == 0) return false;
 
-        var items = new List<(UnitType type, Vector3? target)>(buildQueue);
+        var items = new List<(UnitType type, Vector3? target, AiRequestRouter.TrainingReceipt receipt)>(buildQueue);
         UnitType cancelled = items[items.Count - 1].type;
+        items[items.Count - 1].receipt?.Finish(AiRequestRouter.TrainingState.Cancelled);
         items.RemoveAt(items.Count - 1);
-        buildQueue = new Queue<(UnitType, Vector3?)>(items);
+        buildQueue = new(items);
 
         var ud = GameData.GetUnit(cancelled);
         PlayerEconomy.Instance.Refund(ud.cost, ud.populationCost, teamId);
@@ -266,12 +267,14 @@ public class Building : MonoBehaviour
         return true;
     }
 
-    private void SpawnUnit(UnitType type, Vector3? orderTarget)
+    private void SpawnUnit(UnitType type, Vector3? orderTarget, AiRequestRouter.TrainingReceipt receipt)
     {
         // Spawn just outside the footprint (1 tile = 1 m) and spiral out to the nearest free cell so units never stack.
         float offset = GameData.GetBuilding(buildingType).footprintTiles * 0.5f + 1f;
         Vector3 baseSpawn = spawnPoint != null ? spawnPoint.position : transform.position + Vector3.back * offset;
         Unit unit = Unit.Create(type, teamId, FindSpiralSpawnPosition(baseSpawn));
+        if (string.IsNullOrEmpty(unit.unitId)) unit.unitId = Guid.NewGuid().ToString();
+        receipt?.Finish(AiRequestRouter.TrainingState.Completed, unit.unitId);
         VfxPool.Play("Unit_Spawn", unit.transform.position);
         // A worker rallied onto a resource or own site starts working there (AoE rule); see OrderAt.
         if (orderTarget.HasValue || HasRallyPoint)
@@ -371,6 +374,7 @@ public class Building : MonoBehaviour
         // and the building can no longer produce them.
         foreach (var order in buildQueue)
         {
+            order.receipt?.Finish(AiRequestRouter.TrainingState.ProducerLost);
             var ud = GameData.GetUnit(order.type);
             PlayerEconomy.Instance.Refund(ud.cost, ud.populationCost, teamId);
         }
@@ -428,6 +432,7 @@ public class Building : MonoBehaviour
 
     protected virtual void OnDestroy()
     {
+        foreach (var order in buildQueue) order.receipt?.Finish(AiRequestRouter.TrainingState.ProducerLost);
         FogOfWarManager.UnregisterBuilding(this);
         // Note: ClearBuildingObstacle is called in DestroyBuilding for buildings killed in combat.
         // OnDestroy covers editor-time or force-destroyed scenarios.
