@@ -68,6 +68,7 @@ public static class AtomicPlanChecks
             CheckBuilderReservations(eco, tc);
             CheckOperationApproach(caster, target, eco);
             CheckTrainingTargets(tc, eco);
+            CheckTrainingReceipts(tc);
 
             // Force the old queue+IsTraining tie: one full/stalled TC and one training TC with one free slot.
             var free = Building.Create(BuildingType.TownCenter, "Player1", Vector3.right * 20, "atomic-free");
@@ -102,8 +103,8 @@ public static class AtomicPlanChecks
     private static void CheckTrainingTargets(Building producer, TeamEconomyData economy)
     {
         var queueField = typeof(Building).GetField("buildQueue", BindingFlags.Instance | BindingFlags.NonPublic);
-        (UnitType type, Vector3? target)[] Entries() =>
-            ((Queue<(UnitType type, Vector3? target)>)queueField.GetValue(producer)).ToArray();
+        (UnitType type, Vector3? target, AiRequestRouter.TrainingReceipt receipt)[] Entries() =>
+            ((Queue<(UnitType type, Vector3? target, AiRequestRouter.TrainingReceipt receipt)>)queueField.GetValue(producer)).ToArray();
         var a = new Vector2Int(4, 4);
         var b = new Vector2Int(8, 8);
         Vector3 World(Vector2Int tile) => CoordinateUtility.GridToWorld(tile, 40, 40);
@@ -122,6 +123,10 @@ public static class AtomicPlanChecks
         var entries = Entries();
         Check(entries.Length == 3 && entries[0].target == null && entries[1].target == World(a) && entries[2].target == World(b),
             "Manual entry remains dynamic; both approved targets survive in FIFO order.");
+        Check(entries[0].receipt == null && entries[1].receipt.planId == plan.plan_id && entries[1].receipt.actionIndex == 0
+            && entries[2].receipt.planId == plan.plan_id && entries[2].receipt.actionIndex == 1
+            && entries[1].receipt.id != entries[2].receipt.id, "Each host-plan queue entry carries its own action identity; manual entries do not.");
+        var cancelledReceipt = entries[2].receipt;
         Check(producer.HasRallyPoint && producer.RallyPoint == Vector3.forward * 5,
             "AI training never changes the producer's manual rally.");
         Check(producer.TrainingUnit == UnitType.Worker && Array.TrueForAll(producer.QueuedUnits, t => t == UnitType.Worker),
@@ -129,6 +134,8 @@ public static class AtomicPlanChecks
         int beforeCancel = economy.food;
         Check(producer.CancelLastQueuedUnit() && Entries().Length == 2 && Entries()[1].target == World(a)
             && economy.food == beforeCancel + GameData.GetUnit(UnitType.Worker).cost.food, "Last cancellation removes the matching target and refunds once.");
+        Check(cancelledReceipt.State == AiRequestRouter.TrainingState.Cancelled
+            && Entries()[1].receipt.State == AiRequestRouter.TrainingState.Queued, "Cancellation affects only its own receipt.");
         Check(producer.TrainUnit(UnitType.Worker), "Manual training after AI remains available.");
         producer.RallyPoint = Vector3.left * 7;
         entries = Entries();
@@ -141,6 +148,64 @@ public static class AtomicPlanChecks
         producer.HasRallyPoint = hasRally;
         producer.RallyPoint = oldRally;
         Debug.Log("[TrainingTargetChecks] PASS: same-producer A/B targets, manual rally isolation, queue DTO, cancellation/refund.");
+    }
+
+    private static void CheckTrainingReceipts(Building producer)
+    {
+        var flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var instance = typeof(AiRequestRouter).GetField("instance", flags);
+        var previous = instance.GetValue(null);
+        var router = new GameObject("ReceiptRouter").AddComponent<AiRequestRouter>();
+        instance.SetValue(null, router);
+        string plan = Guid.NewGuid().ToString("N");
+        var process = typeof(Building).GetMethod("ProcessTrainingQueue", BindingFlags.Instance | BindingFlags.NonPublic);
+        var timer = typeof(Building).GetField("buildTimer", BindingFlags.Instance | BindingFlags.NonPublic);
+        void Produce() { timer.SetValue(producer, 0f); process.Invoke(producer, null); }
+        try
+        {
+            Check(producer.TrainUnit(UnitType.Worker) && producer.TrainUnit(UnitType.Worker, null, plan, 0), "Manual and AI production queue fixture.");
+            var receipt = AiRequestRouter.HostTrainingReceipts("Player1")[0];
+            Check(receipt.planId == plan && receipt.producerId == producer.buildingId && receipt.team == "Player1"
+                && AiRequestRouter.HostTrainingReceipts("Player2").Length == 0, "Receipt identity and team isolation.");
+            Produce();
+            Check(receipt.State == AiRequestRouter.TrainingState.Queued, "Manual spawn cannot complete an AI receipt.");
+            Produce();
+            Check(receipt.State == AiRequestRouter.TrainingState.Completed && !string.IsNullOrEmpty(receipt.UnitId), "Actual queue spawn completes its receipt with a stable unit ID.");
+            Unit born = null;
+            foreach (var unit in UnityEngine.Object.FindObjectsByType<Unit>()) if (unit.unitId == receipt.UnitId) born = unit;
+            Check(born != null, "Completed receipt names the spawned object.");
+            UnityEngine.Object.DestroyImmediate(born.gameObject);
+            typeof(AiRequestRouter.TrainingReceipt).GetMethod("Finish", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(receipt, new object[] { AiRequestRouter.TrainingState.Cancelled, null });
+            Check(receipt.State == AiRequestRouter.TrainingState.Completed, "Death or duplicate terminal event cannot undo completed production.");
+            var lostProducer = Building.Create(BuildingType.TownCenter, "Player2", Vector3.right * 15, "receipt-lost");
+            lostProducer.currentHealth = lostProducer.maxHealth = GameData.GetBuilding(lostProducer.buildingType).hp;
+            Check(lostProducer.TrainUnit(UnitType.Worker, null, plan, 1), "Other team production fixture.");
+            var lost = AiRequestRouter.HostTrainingReceipts("Player2")[0];
+            // Edit Mode fixtures have not run Awake, so invoke the lifecycle callback explicitly.
+            typeof(Building).GetMethod("OnDestroy", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(lostProducer, null);
+            UnityEngine.Object.DestroyImmediate(lostProducer.gameObject);
+            Check(lost.State == AiRequestRouter.TrainingState.ProducerLost && receipt.State == AiRequestRouter.TrainingState.Completed,
+                "Producer removal terminates only its queued entries.");
+            var record = typeof(AiRequestRouter).GetMethod("RecordTraining", flags);
+            for (int i = 0; i <= AiRequestRouter.TrainingReceiptLimit; i++)
+                record.Invoke(null, new object[] { "Player2", plan, 2, "fixture", UnitType.Worker });
+            Check(AiRequestRouter.HostTrainingReceipts("Player2").Length == AiRequestRouter.TrainingReceiptLimit
+                && AiRequestRouter.HostTrainingReceipts("Player1").Length == 1, "History is bounded independently for each team.");
+            string match = receipt.matchId;
+            UnityEngine.Object.DestroyImmediate(router.gameObject);
+            Check(AiRequestRouter.HostTrainingReceipts("Player1").Length == 0, "Scene/router teardown clears old outcomes.");
+            router = new GameObject("NewReceiptRouter").AddComponent<AiRequestRouter>();
+            instance.SetValue(null, router);
+            var next = (AiRequestRouter.TrainingReceipt)record.Invoke(null, new object[] { "Player1", plan, 0, "fixture", UnitType.Worker });
+            Check(next.matchId != match, "New match lifetime has a distinct outcome identity.");
+            Debug.Log("[TrainingReceiptChecks] PASS: manual isolation, action IDs, actual spawn/death, terminal idempotence, producer loss, team bounds, match reset.");
+        }
+        finally
+        {
+            if (router != null) UnityEngine.Object.DestroyImmediate(router.gameObject);
+            instance.SetValue(null, previous);
+        }
     }
 
     private static void CheckOperationApproach(Unit caster, Unit target, TeamEconomyData economy)

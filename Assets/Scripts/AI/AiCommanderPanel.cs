@@ -1103,8 +1103,9 @@ public class AiCommanderPanel : MonoBehaviour
         var reservedMovers = GameActionValidator.MoveReservations(plan.actions.ConvertAll(GameActionValidator.ActionDataToDictionary));
         int failed = 0;
 
-        foreach (var action in plan.actions)
+        for (int actionIndex = 0; actionIndex < plan.actions.Count; actionIndex++)
         {
+            var action = plan.actions[actionIndex];
             bool ok = false;
             NetworkedActionRequest.HostRejectReason = null;
             switch (action.actionType)
@@ -1121,7 +1122,7 @@ public class AiCommanderPanel : MonoBehaviour
                     {
                         Building producer = net.FindBestProductionBuilding(team, bType, unitType);
                         bool queued = producer != null && net.ExecuteHostTrainValidation(team, bType, producer.buildingId, unitType,
-                            rally ? TileToWorld(rallyTile) : (Vector3?)null);
+                            rally ? TileToWorld(rallyTile) : (Vector3?)null, plan.plan_id, actionIndex);
                         ok &= queued;
                     }
                     Debug.Log($"[AiCommander Execute] TRAIN_UNIT: {trainCount}x {action.unitType} queued at {bType}.");

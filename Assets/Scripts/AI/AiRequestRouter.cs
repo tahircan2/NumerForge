@@ -52,6 +52,56 @@ public class AiRequestRouter : MonoBehaviour
 
     // Transport budget for an ID + decision, not a second ActionPlan schema.
     public const int MaxDecisionBytes = 256;
+    public enum TrainingState { Queued, Completed, Cancelled, ProducerLost }
+
+    public sealed class TrainingReceipt
+    {
+        public readonly string id = Guid.NewGuid().ToString("N");
+        public readonly string matchId, team, planId, producerId;
+        public readonly int actionIndex;
+        public readonly UnitType unitType;
+        public TrainingState State { get; private set; }
+        public string UnitId { get; private set; }
+
+        internal TrainingReceipt(string match, string owner, string plan, int action, string producer, UnitType type)
+        {
+            matchId = match; team = owner; planId = plan; actionIndex = action; producerId = producer; unitType = type;
+        }
+
+        internal void Finish(TrainingState state, string unitId = null)
+        {
+            if (!CombatSystem.IsAuthority || State != TrainingState.Queued || state == TrainingState.Queued) return;
+            State = state;
+            UnitId = unitId;
+        }
+    }
+
+    private readonly string outcomeMatchId = Guid.NewGuid().ToString("N");
+    private readonly Dictionary<string, List<TrainingReceipt>> trainingReceipts = new();
+    public const int TrainingReceiptLimit = 128;
+
+    internal static TrainingReceipt RecordTraining(string team, string planId, int actionIndex, string producerId, UnitType type)
+    {
+        if (!CombatSystem.IsAuthority || !IsPlanId(planId) || actionIndex < 0 || (team != "Player1" && team != "Player2")) return null;
+        var router = Get();
+        if (router.matchEnded || (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)) return null;
+        if (!router.trainingReceipts.TryGetValue(team, out var rows)) router.trainingReceipts[team] = rows = new();
+        if (rows.Count == TrainingReceiptLimit)
+        {
+            int terminal = rows.FindIndex(r => r.State != TrainingState.Queued);
+            // shortcut: bounded match history; evicted pending receipts require unknown-result UI in 06D.
+            rows.RemoveAt(terminal >= 0 ? terminal : 0);
+        }
+        var receipt = new TrainingReceipt(router.outcomeMatchId, team, planId, actionIndex, producerId, type);
+        rows.Add(receipt);
+        return receipt;
+    }
+
+    // Host inspection only; 06D will expose own-team data through the visibility-filtered snapshot.
+    public static TrainingReceipt[] HostTrainingReceipts(string team) =>
+        CombatSystem.IsAuthority && instance != null && !instance.matchEnded && team != null
+            && instance.trainingReceipts.TryGetValue(team, out var rows) ? rows.ToArray() : Array.Empty<TrainingReceipt>();
+
     private readonly Dictionary<string, ActionPlanData> plans = new Dictionary<string, ActionPlanData>();
     private readonly Dictionary<string, string> currentRequests = new Dictionary<string, string>();
     private readonly Dictionary<string, UnityWebRequest> activeRequests = new Dictionary<string, UnityWebRequest>();
@@ -75,6 +125,7 @@ public class AiRequestRouter : MonoBehaviour
         bool disconnected = net != null && net.lobbyState != NetworkLobbyState.InGame;
         if (matchEnded || (!ended && !disconnected)) return;
         matchEnded = true;
+        trainingReceipts.Clear();
         plans.Clear();
         completedRequests.Clear();
         foreach (var pair in new List<KeyValuePair<string, string>>(currentRequests)) CancelHost(pair.Key, pair.Value);
@@ -153,6 +204,7 @@ public class AiRequestRouter : MonoBehaviour
     public static void ForgetTeam(string team)
     {
         if (instance == null) return;
+        instance.trainingReceipts.Remove(team);
         instance.plans.Remove(team);
         instance.completedRequests.Remove(team);
         if (instance.currentRequests.TryGetValue(team, out string request)) instance.CancelHost(team, request);
@@ -161,6 +213,7 @@ public class AiRequestRouter : MonoBehaviour
 
     private void OnDestroy()
     {
+        trainingReceipts.Clear();
         foreach (var request in activeRequests.Values) request.Abort();
         activeRequests.Clear();
         completedRequests.Clear();
