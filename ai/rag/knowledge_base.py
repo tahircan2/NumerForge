@@ -162,6 +162,10 @@ def rule_summary() -> str:
     for b in by_type.get("building", []):
         lines.append(f"- {b['name']} | {_cost(b['cost'])} | {b['hp']} | {b['minAge']} | "
                      f"{', '.join(b.get('prerequisites') or []) or '-'} | {', '.join(b.get('produces') or []) or '-'}")
+        if b['name'] == 'Farm':
+            field_rules = {k: v for k, v in b.items() if k in
+                           {'renewableFood', 'foodCapacity', 'reseedWood', 'reseedSeconds', 'maxGatherers', 'gatherYield'}}
+            lines.append("Farm field rules (buildings.json): " + json.dumps(field_rules, ensure_ascii=False))
     lines += ["", "Ages and technologies: key | cost | age | needs | unlocks / effect"]
     for t in by_type.get("age", []) + by_type.get("technology", []):
         unlocks = t.get("unlocksUnits", []) + t.get("unlocksBuildings", []) + t.get("unlocksOperations", [])

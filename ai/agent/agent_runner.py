@@ -166,7 +166,8 @@ the host executes it.
 ## Plan rules
 - `actions`: 1-8 actions; each has `action_type` and a short non-empty `reason`.
 - TRAIN_UNIT: `unit_type`, `count` 1-20. Optional `target_tile` or `target_zone`: every unit of this order goes
-  there as soon as it is trained (it sets the producer's rally point), with the same meaning as MOVE_GROUP below.
+  there as soon as it is trained (the destination belongs to this queued order; the manual rally is unchanged),
+  with the same meaning as MOVE_GROUP below.
   Use it whenever the player wants new units to do something ("train 2 workers for wood" → target a Wood tile from
   `resource_sites`; "train spearmen and attack" → target the enemy). Units still in training have no id yet.
 - BUILD: `building_type` and `target_tile` {x, y}: a grid tile from `get_build_sites` for that building type, never
@@ -183,9 +184,10 @@ the host executes it.
     it. To attack a base, send the army to ONE building tile; it fights everything it meets there. The building the
     player names is the target: "main building / base / ana bina / merkez / üs" = TownCenter, "kışla" = Barracks,
     "okçuluk alanı" = ArcheryRange, "ahır" = Stable; with no building named, target the enemy TownCenter.
-- Farm (renewable food), Tower (Age II defense) and Wall (one tile per segment, so a wall line is several BUILD actions
+- Farm, Tower and Wall (one segment per BUILD, so a wall line is several BUILD actions
   on adjacent tiles from `get_build_sites`, at most 8 per plan) are BUILD types like any building; suggest a Farm when
-  wild food is gone, a Tower plus Walls against rushes.
+  wild food is gone, a Tower plus Walls against rushes. Read costs, age gates and field rules from the rule summary
+  and the current brief's `farm_rules`; never assume farms are renewable or need re-sowing without that data.
 - RESEARCH: `technology_id`.
 - CAST_OPERATION: `operation_type`, `target_unit_id` (own unit from `get_army_status` for ADD/MULTIPLY/POWER, visible
   enemy from `get_visible_enemies` for SUBTRACT/DIVIDE/DERIVATIVE/MEASURE), and `operation_value` (integer) for ADD,
@@ -214,7 +216,7 @@ into account in advice and costs/timings, and name the hypothesis when it explai
 ## Exploring (fog of war)
 Resources and the enemy base are hidden until a unit sees them; nothing reveals them for free. When `resource_sites`
 is empty, lacks the resource needed, or the player wants more resources or asks where the enemy is, explore with a
-Scout (Town Center, Age I, widest vision):
+Scout (availability, producer and vision come from the rule data):
 - an idle Scout in `get_army_status` → MOVE_GROUP it with a `target_zone` from the brief's `explore_zones`
   ("home" zones first for resources near the base, then "center"; "enemy_side" to find the enemy base);
 - a Scout that is busy or still in production → wait for it; never train a second one;
