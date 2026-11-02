@@ -63,12 +63,12 @@ public class AiCommanderPanel : MonoBehaviour
     // ── Runtime state ─────────────────────────────────────────────────────
     private ActionPlanData _pendingPlan;  // Section 64.1: single pending plan
     private ActionPlanData _shownPlan;    // last plan on screen, approvable or not (Why / Fix read it)
-    private AgentGatewayResponse _lastReply;
     private readonly List<(TMP_Text label, ActionData action, string prefix, string suffix)> costRows = new();
     private readonly HashSet<(Unit, string)> previewCasts = new();
     private float nextCostRefresh;
     private string _currentPlayerId = "Player1";
     private string _lastQuery;
+    private bool queryBusy;
     private ActionPlanData _sentPlan;     // client: approved plan awaiting the host's per-action result
     // A new panel per match scene, so the gateway's conversation memory starts fresh each match.
     private readonly string _conversationId = Guid.NewGuid().ToString("N");
@@ -205,7 +205,6 @@ public class AiCommanderPanel : MonoBehaviour
             return;
 
         string query = queryInputField.text.Trim();
-        queryInputField.text = "";
         AskCommander(query);
     }
 
@@ -216,6 +215,8 @@ public class AiCommanderPanel : MonoBehaviour
 
     public void AskCommander(string query)
     {
+        if (queryBusy || string.IsNullOrWhiteSpace(query)) return;
+        SetQueryBusy(true);
         if (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam))
             _currentPlayerId = SelectionManager.Instance.playerTeam;
         else if (string.IsNullOrEmpty(_currentPlayerId))
@@ -224,43 +225,60 @@ public class AiCommanderPanel : MonoBehaviour
         Runner.StartCoroutine(SendQueryCoroutine(query));
     }
 
+    private void SetQueryBusy(bool busy)
+    {
+        queryBusy = busy;
+        if (askButton != null) askButton.interactable = !busy;
+        if (retryButton != null) retryButton.interactable = !busy;
+        if (approveButton != null) approveButton.interactable = !busy && _pendingPlan != null;
+    }
+
     private System.Collections.IEnumerator SendQueryCoroutine(string query)
     {
-        _lastQuery = query;
-        string questionId = Guid.NewGuid().ToString("N");
-        if (retryButton != null) retryButton.gameObject.SetActive(false);
-        AddChat(UiText.Format("ai.chat.you",Plain(query)), UiTheme.GoldText);
-        SetText(summaryText, UiText.Translate("Düşünüyor…"));
-
-        if (panelRoot != null)
-            panelRoot.SetActive(true);
-
-        // The router asks the host's AI service: directly on the host, over Fusion on a client (A4).
-        AiRequestRouter.Reply reply = null;
-        bool accepted = false;
-        float sentAt = Time.realtimeSinceStartup;
-        TMP_Text live = null; // AI04: the reply text while it is written; the final reply replaces it
-        AiRequestRouter.Ask(query, _conversationId, r => reply = r, () => accepted = true, text =>
+        try
         {
-            accepted = true;
-            if (live == null) live = AddChat("", UiTheme.Ivory);
-            if (live != null) live.text = $"<b>AI:</b> {Plain(text)}";
-            if (chatScroll != null && isActiveAndEnabled) StartCoroutine(ScrollChatToEnd());
-        });
-        while (reply == null)
-        {
-            SetState(accepted ? UiText.Format("ai.thinking.time",Time.realtimeSinceStartup-sentAt) : UiText.Translate("Hosta gönderildi…"));
-            yield return null;
+            _lastQuery = query;
+            string questionId = Guid.NewGuid().ToString("N");
+            if (retryButton != null) retryButton.gameObject.SetActive(false);
+            AddChat(UiText.Format("ai.chat.you",Plain(query)), UiTheme.GoldText);
+            if (_pendingPlan == null) SetText(summaryText, UiText.Translate("Düşünüyor…"));
+
+            if (panelRoot != null)
+                panelRoot.SetActive(true);
+
+            // The router asks the host's AI service: directly on the host, over Fusion on a client (A4).
+            AiRequestRouter.Reply reply = null;
+            bool accepted = false;
+            float sentAt = Time.realtimeSinceStartup;
+            TMP_Text live = null; // Progress text, replaced by the validated final reply.
+            AiRequestRouter.Ask(query, _conversationId, r => reply = r, () =>
+            {
+                accepted = true;
+                // Do not erase a newer draft typed while this request was in flight.
+                if (queryInputField != null && queryInputField.text.Trim() == query) queryInputField.text = "";
+            }, text =>
+            {
+                accepted = true;
+                if (live == null) live = AddChat("", UiTheme.Ivory);
+                if (live != null) live.text = $"<b>AI:</b> {Plain(text)}";
+                if (chatScroll != null && isActiveAndEnabled) StartCoroutine(ScrollChatToEnd());
+            });
+            while (reply == null)
+            {
+                SetState(accepted ? UiText.Format("ai.thinking.time",Time.realtimeSinceStartup-sentAt) : UiText.Translate("Hosta gönderildi…"));
+                yield return null;
+            }
+            if (live != null) Destroy(live.gameObject);
+
+            string error = !string.IsNullOrEmpty(reply.error) ? reply.error
+                : ProcessGatewayResponse(reply.body, questionId) ? null : "The AI reply could not be read.";
+            if (error != null)
+            {
+                ShowError(error);
+                if (_badge != null) _badge.Refresh();
+            }
         }
-        if (live != null) Destroy(live.gameObject);
-
-        string error = !string.IsNullOrEmpty(reply.error) ? reply.error
-            : ProcessGatewayResponse(reply.body, questionId) ? null : "The AI reply could not be read.";
-        if (error != null)
-        {
-            ShowError(error);
-            if (_badge != null) _badge.Refresh();
-        }
+        finally { SetQueryBusy(false); }
     }
 
     // False when the body is not JSON or carries neither a plan nor an answer.
@@ -273,9 +291,8 @@ public class AiCommanderPanel : MonoBehaviour
 
         string reply = StripCodeBlocks(resp.response);
         ActionPlanData plan = resp.action_plan ?? resp.actionPlan;
-        bool hasPlan = plan != null && plan.actions != null && plan.actions.Count > 0;
+        bool hasPlan = resp.kind == "plan" && plan != null && plan.actions != null && plan.actions.Count > 0;
         if (!hasPlan && string.IsNullOrEmpty(reply)) return false;
-        _lastReply = resp;
 
         AddChat($"<b>AI:</b> {Plain(reply)}", resp.kind == "refuse" ? new Color(1f, 0.6f, 0.55f) : UiTheme.Ivory);
         AddFeedbackRow(new AiFeedbackLog
@@ -292,7 +309,10 @@ public class AiCommanderPanel : MonoBehaviour
             plan.Normalize();
             if (!string.IsNullOrEmpty(reply))
                 plan.summary = reply;
-            ShowPlan(plan, _currentPlayerId, resp);
+            if (resp.validation_status != "valid" && _pendingPlan != null)
+                ShowMessage(reply, "", retry: true);
+            else
+                ShowPlan(plan, _currentPlayerId, resp);
         }
         else
         {
@@ -433,9 +453,16 @@ public class AiCommanderPanel : MonoBehaviour
         SetState("Hata");
     }
 
-    // Answers without a plan and failures leave nothing to approve, so an older pending plan is dropped with its cards.
+    // A failed or explanatory reply does not revoke the host's existing proposal.
     private void ShowMessage(string text, string threat, bool retry)
     {
+        if (_pendingPlan != null)
+        {
+            PopulateUI(_pendingPlan, shownVerdict);
+            if (retryButton != null) retryButton.gameObject.SetActive(retry);
+            if (panelRoot != null) panelRoot.SetActive(true);
+            return;
+        }
         _pendingPlan = null;
         _shownPlan = null;
         SetText(summaryText, text);
@@ -517,7 +544,7 @@ public class AiCommanderPanel : MonoBehaviour
         _pendingPlan = rejected ? null : plan;   // Overwrites previous (Section 64.1); a rejected plan is never approvable
         _currentPlayerId = playerId;
         PopulateUI(plan, verdict);
-        if (approveButton != null) approveButton.interactable = !rejected;
+        if (approveButton != null) approveButton.interactable = !queryBusy && !rejected;
         if (retryButton != null) retryButton.gameObject.SetActive(false);
         if (panelRoot != null)
             panelRoot.SetActive(true);
@@ -697,6 +724,7 @@ public class AiCommanderPanel : MonoBehaviour
 
     public void OnApproveClicked()
     {
+        if (queryBusy) return;
         Debug.Log("[AiCommander] APPROVE button clicked by player!");
         if (_pendingPlan == null)
         {
@@ -928,8 +956,8 @@ public class AiCommanderPanel : MonoBehaviour
         var reasons = new System.Text.StringBuilder(UiText.Translate("<b>Neden:</b>"));
         foreach (var a in _shownPlan.actions)
             if (!string.IsNullOrEmpty(a.reason)) reasons.Append($"\n• {a.actionType}: {Plain(a.reason)}");
-        if (_lastReply != null && _lastReply.validation_status == "invalid")
-            reasons.Append($"\n<color=#FF9A8E>Unity: {Plain(_lastReply.validation_reasons)}</color>");
+        if (shownVerdict != null && shownVerdict.validation_status == "invalid")
+            reasons.Append($"\n<color=#FF9A8E>Unity: {Plain(shownVerdict.validation_reasons)}</color>");
         AddChat(reasons.ToString(), UiTheme.Muted);
     }
 

@@ -67,13 +67,12 @@ public class AiRequestRouter : MonoBehaviour
     // Only Forward's schema-gated local gateway response enters this store. Never a client's JSON.
     private void RememberGatewayPlan(string team, string body)
     {
-        plans.Remove(team);
         if (string.IsNullOrEmpty(body)) return;
         AgentGatewayResponse response;
         try { response = JsonUtility.FromJson<AgentGatewayResponse>(body); }
         catch (ArgumentException) { return; }
         var plan = response?.action_plan;
-        if (response?.validation_status != "valid" || plan?.actions == null || plan.actions.Count == 0
+        if (response?.kind != "plan" || response.validation_status != "valid" || plan?.actions == null || plan.actions.Count == 0
             || !IsPlanId(plan.plan_id)) return;
         foreach (var action in plan.actions) if (action == null) return;
         plan.Normalize();
@@ -93,7 +92,7 @@ public class AiRequestRouter : MonoBehaviour
     public static void RememberDebugPlan(string team, ActionPlanData plan)
     {
         if (!DebugCheatManager.CheatsAvailable || !CombatSystem.IsAuthority || plan == null) return;
-        Get().RememberGatewayPlan(team, JsonUtility.ToJson(new AgentGatewayResponse { action_plan = plan, validation_status = "valid" }));
+        Get().RememberGatewayPlan(team, JsonUtility.ToJson(new AgentGatewayResponse { kind = "plan", action_plan = plan, validation_status = "valid" }));
     }
 
     public static bool DecidePlan(string team, string id, bool approve, out string reason, out string report)
@@ -105,6 +104,11 @@ public class AiRequestRouter : MonoBehaviour
         if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)
         {
             ForgetTeam(team);
+            return false;
+        }
+        if (approve && instance != null && instance.pending.Contains(team))
+        {
+            reason = "Önceki sorunun cevabı bekleniyor.";
             return false;
         }
         if (instance == null || !instance.TakePlan(team, id, out var plan)) return false;
@@ -233,7 +237,6 @@ public class AiRequestRouter : MonoBehaviour
 
     private void Handle(string team, Query q, Action<Reply> deliver, Action accepted, Action<string> partial)
     {
-        plans.Remove(team); // A new question replaces the old proposal, even when the question is refused.
         string refusal = Refusal(team, q.query);
         if (refusal != null)
         {

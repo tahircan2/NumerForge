@@ -24,6 +24,7 @@ public static class PlanApprovalChecks
         string a = Guid.NewGuid().ToString("N"), b = Guid.NewGuid().ToString("N");
         string Body(string id, string status = "valid") => JsonUtility.ToJson(new AgentGatewayResponse
         {
+            kind = "plan",
             validation_status = status,
             action_plan = new ActionPlanData { plan_id = id, actions = new List<ActionData>
             { new ActionData { action_type = "MOVE_GROUP", unit_ids = new List<string> { "own-unit" }, target_zone = "CentralCenter", reason = "Move" } } }
@@ -59,11 +60,29 @@ public static class PlanApprovalChecks
             Check(!Take("Player1", a, out _) && Take("Player1", b, out _) && Take("Player2", a, out _), "Replacement and team isolation.");
             remember.Invoke(router, new object[] { "Player1", Body(a) });
             remember.Invoke(router, new object[] { "Player1", Body(b, "invalid") });
-            Check(!Take("Player1", a, out _) && !Take("Player1", b, out _), "Invalid reply clears older proposal.");
+            Check(plans["Player1"].plan_id == a && !Take("Player1", b, out _), "Invalid candidate preserves older proposal.");
             remember.Invoke(router, new object[] { "Player1", Body(a, "unchecked") });
-            Check(plans.Count == 0, "Unchecked reply is not approvable.");
+            Check(plans["Player1"].plan_id == a, "Unchecked reply cannot replace older proposal.");
             remember.Invoke(router, new object[] { "Player1", "{broken" });
-            Check(plans.Count == 0, "Malformed gateway reply fails closed.");
+            Check(plans["Player1"].plan_id == a, "Malformed reply preserves the canonical plan.");
+            remember.Invoke(router, new object[] { "Player1", "{\"response\":\"Explanation\",\"kind\":\"answer\"}" });
+            Check(plans["Player1"].plan_id == a, "Explanation preserves the canonical plan.");
+            remember.Invoke(router, new object[] { "Player1", Body(b).Replace("\"kind\":\"plan\"", "\"kind\":\"answer\"") });
+            Check(plans["Player1"].plan_id == a, "An answer carrying stray actions cannot replace the proposal.");
+            var pending = (HashSet<string>)typeof(AiRequestRouter).GetField("pending", flags).GetValue(router);
+            pending.Add("Player1");
+            AiRequestRouter.Reply refusal = null;
+            typeof(AiRequestRouter).GetMethod("Handle", flags).Invoke(router, new object[]
+            {
+                "Player1", new AiRequestRouter.Query { req_id = "busy", query = "Another question" },
+                new Action<AiRequestRouter.Reply>(r => refusal = r), null, null
+            });
+            Check(refusal != null && !string.IsNullOrEmpty(refusal.error) && plans["Player1"].plan_id == a,
+                "Refused concurrent question preserves the old plan.");
+            Check(!AiRequestRouter.DecidePlan("Player1", a, true, out _, out _) && plans["Player1"].plan_id == a,
+                "Approval while a question is pending must not consume the plan.");
+            pending.Clear();
+            Check(Take("Player1", a, out _), "Old proposal remains consumable after the question.");
             remember.Invoke(router, new object[] { "Player1", Body(a) });
             Check(AiRequestRouter.DecidePlan("Player1", a, false, out _, out _) && plans.Count == 0, "Explicit reject consumes without executing.");
             Check(!AiRequestRouter.DecidePlan("Player1", a, true, out _, out _), "Rejected plan cannot be approved later.");
@@ -74,6 +93,7 @@ public static class PlanApprovalChecks
             // Edit Mode does not invoke runtime-only MonoBehaviour lifecycle callbacks automatically.
             typeof(AiRequestRouter).GetMethod("OnDestroy", flags).Invoke(router, null);
             Check(plans.Count == 0, "Cleanup clears pending plans.");
+            CheckPanelReplies(Body(a), Body(b, "invalid"), Body(b));
             Debug.Log("[PlanApprovalChecks] PASS: bounded decisions, canonical storage, isolation, replacement, consume/replay, rejection, disconnect, cleanup, invalid/unchecked replies.");
         }
         finally
@@ -81,6 +101,52 @@ public static class PlanApprovalChecks
             UnityEngine.Object.DestroyImmediate(go);
             instance.SetValue(null, previous);
         }
+    }
+
+    private static void CheckPanelReplies(string first, string invalid, string replacement)
+    {
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var go = new GameObject("PlanPanelChecks");
+        var panel = go.AddComponent<AiCommanderPanel>();
+        var inputObject = new GameObject("Draft", typeof(RectTransform), typeof(TMPro.TMP_InputField));
+        inputObject.transform.SetParent(go.transform);
+        var input = inputObject.GetComponent<TMPro.TMP_InputField>();
+        typeof(AiCommanderPanel).GetField("queryInputField", flags).SetValue(panel, input);
+        var buttonObject = new GameObject("Approve", typeof(RectTransform), typeof(UnityEngine.UI.Button));
+        buttonObject.transform.SetParent(go.transform);
+        var approve = buttonObject.GetComponent<UnityEngine.UI.Button>();
+        typeof(AiCommanderPanel).GetField("approveButton", flags).SetValue(panel, approve);
+        var process = typeof(AiCommanderPanel).GetMethod("ProcessGatewayResponse", flags);
+        void Reply(string body) => Check((bool)process.Invoke(panel, new object[] { body, "fixture" }), "Panel reply is readable.");
+        try
+        {
+            Reply(first);
+            var old = panel.PendingPlan;
+            Reply("{\"response\":\"Explanation\",\"kind\":\"answer\"}");
+            Check(panel.PendingPlan == old, "Panel explanation preserves approval card.");
+            var answer = JsonUtility.FromJson<AgentGatewayResponse>(replacement);
+            answer.kind = "answer";
+            answer.response = "Explanation";
+            Reply(JsonUtility.ToJson(answer));
+            Check(panel.PendingPlan == old, "Answer payload cannot replace approval card.");
+            Reply(invalid);
+            Check(panel.PendingPlan == old, "Panel invalid candidate preserves approval card.");
+            typeof(AiCommanderPanel).GetMethod("ShowMessage", flags).Invoke(panel, new object[] { "Network failure", "", true });
+            Check(panel.PendingPlan == old, "Panel error preserves approval card.");
+            typeof(AiCommanderPanel).GetMethod("SetQueryBusy", flags).Invoke(panel, new object[] { true });
+            input.text = "Keep this newer draft";
+            panel.OnAskClicked();
+            panel.AskCommander("Ignored concurrent question");
+            panel.OnApproveClicked();
+            Check(panel.PendingPlan == old && typeof(AiCommanderPanel).GetField("_lastQuery", flags).GetValue(panel) == null,
+                "Busy panel cannot start another request or consume approval.");
+            Check(input.text == "Keep this newer draft" && !approve.interactable, "Busy Enter preserves draft and disables approval.");
+            typeof(AiCommanderPanel).GetMethod("SetQueryBusy", flags).Invoke(panel, new object[] { false });
+            Check(approve.interactable, "Existing plan becomes approvable again after the question.");
+            Reply(replacement);
+            Check(panel.PendingPlan != null && panel.PendingPlan.plan_id != old.plan_id, "Valid replacement changes approval card.");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(go); }
     }
 
     private static void Check(bool ok, string message)
