@@ -276,6 +276,27 @@ public static class AtomicPlanChecks
             UnityEngine.Object.DestroyImmediate(lostProducer.gameObject);
             Check(lost.State == AiRequestRouter.TrainingState.ProducerLost && receipt.State == AiRequestRouter.TrainingState.Completed,
                 "Producer removal terminates only its queued entries.");
+            var safe = VisibilityService.FilterFor("Player1");
+            Check(safe.outcomeMatchId == receipt.matchId && safe.actionOutcomes.Count == 1
+                && safe.actionOutcomes[0].id == receipt.id && safe.actionOutcomes[0].state == "Completed"
+                && VisibilityService.FilterActionOutcomes("Player2")[0].id == lost.id
+                && VisibilityService.FilterActionOutcomes("not-a-team").Count == 0,
+                "Filtered snapshot includes only its team's copied outcome records.");
+            var action = new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 };
+            Check(AiCommanderPanel.OutcomeLine(action, safe.actionOutcomes) != null, "Terminal receipt yields a completion line.");
+            safe.actionOutcomes[0].state = "Queued";
+            Check(AiCommanderPanel.OutcomeLine(action, safe.actionOutcomes) == null
+                && receipt.State == AiRequestRouter.TrainingState.Completed, "Pending copied data is not completion and cannot mutate host state.");
+            action.count = 2;
+            Check(AiCommanderPanel.OutcomeLine(action, new List<AiActionOutcome> { new() { actionType = "TRAIN_UNIT", state = "Completed" } }) == null,
+                "Missing receipt never means all units completed.");
+            Check(AiCommanderPanel.OutcomeLine(action, new List<AiActionOutcome>
+                { new() { actionType = "TRAIN_UNIT", state = "Completed" }, new() { actionType = "TRAIN_UNIT", state = "Cancelled" } }) != null,
+                "Partial completion plus cancellation has an explicit terminal summary.");
+            Check(AiCommanderPanel.OutcomeLine(new ActionData { actionType = "BUILD", buildingType = "House" },
+                new List<AiActionOutcome> { new() { actionType = "BUILD", state = "Destroyed" } }) != null,
+                "Destroyed construction produces a loss line, not a completion count.");
+            CheckOutcomeWatcher(plan);
             var record = typeof(AiRequestRouter).GetMethod("RecordTraining", flags);
             for (int i = 0; i <= AiRequestRouter.TrainingReceiptLimit; i++)
                 record.Invoke(null, new object[] { "Player2", plan, 2, "fixture", UnitType.Worker });
@@ -295,6 +316,43 @@ public static class AtomicPlanChecks
             if (router != null) UnityEngine.Object.DestroyImmediate(router.gameObject);
             instance.SetValue(null, previous);
         }
+    }
+
+    private static void CheckOutcomeWatcher(string plan)
+    {
+        var go = new GameObject("OutcomePanelFixture");
+        go.SetActive(false);
+        var panel = go.AddComponent<AiCommanderPanel>();
+        var chat = new GameObject("Chat", typeof(RectTransform)).GetComponent<RectTransform>();
+        chat.SetParent(go.transform);
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(AiCommanderPanel).GetField("chatContent", flags).SetValue(panel, chat);
+        var conversation = typeof(AiCommanderPanel).GetField("_conversationId", flags);
+        string initial = (string)conversation.GetValue(panel);
+        var watch = typeof(AiCommanderPanel).GetMethod("WatchUntil", flags);
+        System.Collections.IEnumerator Run(string id) => (System.Collections.IEnumerator)watch.Invoke(panel, new object[]
+            { id, 0, new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 }, "Player1", initial, go.scene });
+        try
+        {
+            var run = Run(plan);
+            Check(run.MoveNext() && !run.MoveNext() && chat.childCount == 1 && panel.HasUnread && !panel.IsOpen,
+                "Already completed receipt produces exactly one hidden-panel notification without reopening.");
+            Check(!run.MoveNext() && chat.childCount == 1, "Finished watcher cannot report twice.");
+            run = Run(Guid.NewGuid().ToString("N"));
+            Check(run.MoveNext(), "Missing receipt remains pending.");
+            var until = Array.Find(run.GetType().GetFields(flags), f => f.Name.StartsWith("<until>"));
+            Check(until != null, "Fixture locates actual watcher deadline.");
+            until.SetValue(run, Time.unscaledTime - 1f);
+            Check(!run.MoveNext() && chat.childCount == 2, "Deadline emits an explicit unknown result.");
+            string text = chat.GetChild(1).GetComponent<TMPro.TMP_Text>().text;
+            Check(text.Contains("doğrulanamadı") || text.Contains("could not be confirmed"), "Timeout is uncertainty, not a false success or failure.");
+            run = Run(plan);
+            Check(run.MoveNext(), "Old conversation watcher starts.");
+            conversation.SetValue(panel, Guid.NewGuid().ToString("N"));
+            Check(!run.MoveNext() && chat.childCount == 2, "Old conversation cannot write into the new conversation.");
+            Debug.Log("[OutcomeWatcherChecks] PASS: receipt-only completion, hidden notification, single terminal line, unknown timeout, conversation isolation.");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(go); }
     }
 
     private static void CheckOperationApproach(Unit caster, Unit target, TeamEconomyData economy)

@@ -78,6 +78,7 @@ public class AiCommanderPanel : MonoBehaviour
     private int uiLanguage = -1;
     public bool HasUnread => unread;
     private readonly Dictionary<string, ActionPlanData> sentPlans = new();
+    private readonly HashSet<(string plan, int action)> watchedOutcomes = new();
     // A new panel per match scene, so the gateway's conversation memory starts fresh each match.
     private string _conversationId = Guid.NewGuid().ToString("N");
 
@@ -856,8 +857,10 @@ public class AiCommanderPanel : MonoBehaviour
         string[] entries = ParseReport(message, plan.actions?.Count ?? 0);
         if (entries == null)
         {
-            AddChat(ok ? UiText.Translate("<b>Sonuç:</b> plan uygulandı.") : UiText.Format("ai.result.rejected",Plain(message)),
+            AddChat(ok ? (GameSettings.Language == 0 ? "Host yanıtı alındı; eylem ayrıntıları doğrulanamadı." : "Host reply received; action details could not be confirmed.") : UiText.Format("ai.result.rejected",Plain(message)),
                 ok ? UiTheme.Ivory : new Color(1f, 0.55f, 0.5f));
+            if (ok && plan.actions != null)
+                for (int i = 0; i < plan.actions.Count; i++) WatchOutcome(plan.plan_id, i, plan.actions[i]);
             return;
         }
         var sb = new System.Text.StringBuilder(UiText.Translate("<b>Sonuç:</b>"));
@@ -869,7 +872,7 @@ public class AiCommanderPanel : MonoBehaviour
             if (status == 'Q' || status == 'S')
             {
                 sb.Append($"\n<color=#7CD67C>[OK]</color> {what}: {UiText.Translate(status == 'Q' ? "kuyruğa alındı" : "başladı")}");
-                WatchOutcome(a);
+                WatchOutcome(plan.plan_id, i, a);
             }
             else if (status == 'X')
                 sb.Append(UiText.Format("ai.result.row.rejected",what,Plain(entries[i].Length>2?entries[i].Substring(2):"?")));
@@ -903,58 +906,90 @@ public class AiCommanderPanel : MonoBehaviour
         return entries;
     }
 
-    // Outcome lines once the trained units appear or the building completes ("2 Spearman eğitildi").
-    private void WatchOutcome(ActionData a)
+    private void WatchOutcome(string planId, int actionIndex, ActionData action)
     {
-        string team = _currentPlayerId;
-        if (a.actionType == "TRAIN_UNIT" && Enum.TryParse(a.unitType, out UnitType ut))
-        {
-            var known = new HashSet<Unit>(TeamUnits(team, ut));
-            int need = Mathf.Max(1, a.count);
-            Runner.StartCoroutine(WatchUntil(() =>
-            {
-                int fresh = 0;
-                foreach (var u in TeamUnits(team, ut)) if (!known.Contains(u)) fresh++;
-                return fresh >= need;
-            }, UiText.Format("ai.outcome.train",need,UiText.Translate(ut.ToString()))));
-        }
-        else if (a.actionType == "BUILD" && Enum.TryParse(a.buildingType, out BuildingType bt))
-        {
-            var known = new HashSet<Building>(TeamBuildings(team, bt));
-            Runner.StartCoroutine(WatchUntil(() =>
-            {
-                foreach (var b in TeamBuildings(team, bt)) if (!known.Contains(b)) return true;
-                return false;
-            }, UiText.Format("ai.outcome.build",UiText.Translate(bt.ToString()))));
-        }
+        if (action == null || (action.actionType != "TRAIN_UNIT" && action.actionType != "BUILD")
+            || !watchedOutcomes.Add((planId, actionIndex))) return;
+        Runner.StartCoroutine(WatchUntil(planId, actionIndex, action, _currentPlayerId, _conversationId, gameObject.scene));
     }
 
-    private static IEnumerable<Unit> TeamUnits(string team, UnitType type)
+    // Null means pending or insufficient evidence, never failure inferred from missing objects.
+    public static string OutcomeLine(ActionData action, ICollection<AiActionOutcome> rows)
     {
-        foreach (var u in FogOfWarManager.RegisteredUnits)
-            if (u != null && !u.IsDead && u.teamId == team && u.unitType == type) yield return u;
-    }
-
-    private static IEnumerable<Building> TeamBuildings(string team, BuildingType type)
-    {
-        foreach (var b in FogOfWarManager.RegisteredBuildings)
-            if (b != null && !b.IsUnderConstruction && b.teamId == team && b.buildingType == type) yield return b;
+        if (action == null || (action.actionType != "TRAIN_UNIT" && action.actionType != "BUILD")) return null;
+        int need = action.actionType == "TRAIN_UNIT" ? Mathf.Max(1, action.count) : 1;
+        if (rows.Count != need) return null;
+        int completed = 0, cancelled = 0, lost = 0;
+        foreach (var r in rows)
+        {
+            if (r == null || r.actionType != action.actionType) return null;
+            if (r.state == "Completed") completed++;
+            else if (r.state == "Cancelled") cancelled++;
+            else if (r.state == (action.actionType == "BUILD" ? "Destroyed" : "ProducerLost")) lost++;
+            else return null;
+        }
+        bool tr = GameSettings.Language == 0;
+        if (action.actionType == "BUILD")
+            return UiText.Translate(action.buildingType) + (completed == 1 ? (tr ? " inşaatı tamamlandı." : " construction completed.")
+                : cancelled == 1 ? (tr ? " inşaatı iptal edildi." : " construction cancelled.") : (tr ? " şantiyesi yıkıldı." : " construction site destroyed."));
+        if (completed == need) return UiText.Format("ai.outcome.train", need, UiText.Translate(action.unitType));
+        return tr ? $"{completed}/{need} {UiText.Translate(action.unitType)} eğitildi; {cancelled} iptal, {lost} üretici kaybı."
+            : $"{completed}/{need} {UiText.Translate(action.unitType)} trained; {cancelled} cancelled, {lost} producer lost.";
     }
 
     private const float OutcomeTimeoutSeconds = 600f;
 
-    private System.Collections.IEnumerator WatchUntil(Func<bool> done, string line)
+    private System.Collections.IEnumerator WatchUntil(string planId, int actionIndex, ActionData action, string team, string conversation, UnityEngine.SceneManagement.Scene scene)
     {
         var wait = new WaitForSecondsRealtime(1f);
+        float started = Time.unscaledTime;
         float until = Time.unscaledTime + OutcomeTimeoutSeconds;
+        var known = new Dictionary<string, AiActionOutcome>();
+        string match = null;
         while (Time.unscaledTime < until)
         {
             yield return wait;
-            if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded) yield break;
-            if (!done()) continue;
+            if (this == null || _conversationId != conversation || gameObject.scene != scene) yield break;
+            var net = RTSNetworkManager.Instance;
+            if ((GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)
+                || (net != null && net.lobbyState != NetworkLobbyState.InGame)) break;
+            string epoch;
+            List<AiActionOutcome> rows;
+            if (CombatSystem.IsAuthority)
+            {
+                epoch = AiRequestRouter.HostOutcomeMatchId;
+                rows = VisibilityService.FilterActionOutcomes(team);
+            }
+            else
+            {
+                var sync = ClientNetworkSync.Instance;
+                if (sync == null || !sync.isConnectedToHost || Time.unscaledTime - sync.OutcomeReceivedAt > 15f)
+                {
+                    if (Time.unscaledTime - started > 15f) break;
+                    continue;
+                }
+                epoch = sync.OutcomeMatchId;
+                rows = sync.ActionOutcomes;
+            }
+            if (match != null && epoch != match) break;
+            foreach (var r in rows)
+                if (r != null && !string.IsNullOrEmpty(r.id) && r.planId == planId && r.actionIndex == actionIndex && r.actionType == action.actionType)
+                {
+                    match = epoch;
+                    // Terminal evidence stays terminal even if an older sample reappears or history is trimmed.
+                    if (!known.TryGetValue(r.id, out var old) || old.state == "Queued" || old.state == "Started") known[r.id] = r;
+                }
+            string line = OutcomeLine(action, known.Values);
+            if (line == null) continue;
             AddChat(UiText.Format("ai.chat.result",Plain(line)), UiTheme.GoldText);
+            NotifyReply();
             yield break;
         }
+        if (this == null || _conversationId != conversation || gameObject.scene != scene) yield break;
+        string what = Plain(string.IsNullOrEmpty(action.description) ? action.actionType : action.description);
+        AddChat(GameSettings.Language == 0 ? $"{what}: tamamlanma doğrulanamadı. Otomatik tekrar yapılmayacak."
+            : $"{what}: completion could not be confirmed. It will not run again automatically.", UiTheme.Muted);
+        NotifyReply();
     }
 
     // Host/offline only. `team` comes from the session or the sending connection, never from the plan.

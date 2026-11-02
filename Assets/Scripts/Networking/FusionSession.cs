@@ -91,6 +91,7 @@ public class FusionSession : MonoBehaviour
     {
         NetworkRunner old = Runner;
         Runner = null;
+        ClientNetworkSync.Instance?.ResetOutcomes();
         awaitingAck.Clear();
         snapshotSequence = lastReceivedSnapshot = 0;
         WantFreshSnapshot = false;
