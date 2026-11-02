@@ -100,6 +100,95 @@ public static class AtomicPlanChecks
         }
     }
 
+    public static void RunConstructionReceipts()
+    {
+        if (!Application.isPlaying || FogOfWarManager.RegisteredUnits.Count != 0 || FogOfWarManager.RegisteredBuildings.Count != 0)
+            throw new InvalidOperationException("Run in Play Mode before generating a match world.");
+        var previous = SceneManager.GetActiveScene();
+        var scene = SceneManager.CreateScene("ConstructionReceiptFixture");
+        SceneManager.SetActiveScene(scene);
+        var gridInstance = typeof(GridManager).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic);
+        var routerInstance = typeof(AiRequestRouter).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic);
+        var oldGrid = gridInstance.GetValue(null);
+        var oldRouter = routerInstance.GetValue(null);
+        var economy = PlayerEconomy.Instance;
+        var oldEconomy = economy.player1Economy;
+        try
+        {
+            new GameObject("FixtureCamera").AddComponent<Camera>().enabled = false;
+            new GameObject("FixtureLight").AddComponent<Light>().type = LightType.Directional;
+            gridInstance.SetValue(null, CreateBuilderGrid());
+            routerInstance.SetValue(null, new GameObject("ConstructionRouter").AddComponent<AiRequestRouter>());
+            economy.player1Economy = TeamEconomyData.CreateStarting();
+            var eco = economy.player1Economy;
+            eco.food = eco.wood = eco.gold = 10000; eco.currentAge = 3; eco.maxPopulation = 60;
+            var net = new GameObject("ConstructionExecutor").AddComponent<NetworkedActionRequest>();
+            var tc = Building.Create(BuildingType.TownCenter, "Player1", Vector3.zero);
+            FogOfWarManager.RegisterBuilding(tc);
+            WorkerUnit Worker(string id)
+            {
+                var w = (WorkerUnit)Unit.Create(UnitType.Worker, "Player1", Vector3.zero);
+                w.unitId = id;
+                FogOfWarManager.RegisterUnit(w);
+                return w;
+            }
+            var builder = Worker("receipt-builder");
+            var plan = new ActionPlanData { plan_id = Guid.NewGuid().ToString("N"), actions = new List<ActionData>
+                { new ActionData { actionType = "BUILD", buildingType = "House", targetTile = new Vector2Int(6, 6) } } };
+            Check(AiCommanderPanel.ExecutePlanOnHost(plan, "Player1", out var reason), "Full BUILD plan starts: " + reason);
+            var receipt = AiRequestRouter.HostConstructionReceipts("Player1")[0];
+            var target = typeof(WorkerUnit).GetField("constructionTarget", BindingFlags.Instance | BindingFlags.NonPublic);
+            var site = (Building)target.GetValue(builder);
+            Check(site != null && site.constructionReceipt == receipt && receipt.planId == plan.plan_id
+                && receipt.actionIndex == 0 && receipt.siteId == site.buildingId && AiRequestRouter.HostConstructionReceipts("Player2").Length == 0,
+                "Host plan binds its own site and team.");
+            Building.Create(BuildingType.House, "Player1", Vector3.right * 12);
+            Check(receipt.State == AiRequestRouter.ConstructionState.Started, "Unrelated completed House cannot finish this site.");
+            var helper = Worker("receipt-helper");
+            Check(helper.CommandHelpBuild(site), "Helper joins existing site.");
+            builder.CancelConstruction();
+            Check(receipt.State == AiRequestRouter.ConstructionState.Started && site.ConstructionWorkers == 1, "One worker leaving does not cancel the helper's construction.");
+            site.currentHealth = site.maxHealth - 7;
+            typeof(WorkerUnit).GetMethod("CompleteBuilding", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(helper, null);
+            Building completed = null;
+            foreach (var b in UnityEngine.Object.FindObjectsByType<Building>()) if (b.buildingId == receipt.BuildingId) completed = b;
+            Check(receipt.State == AiRequestRouter.ConstructionState.Completed && completed != null && completed != site
+                && completed.constructionReceipt == receipt && completed.currentHealth == completed.maxHealth - 7,
+                "Actual site conversion preserves receipt and damage and identifies the finished building.");
+            completed.TakeDamage(completed.maxHealth);
+            Check(receipt.State == AiRequestRouter.ConstructionState.Completed, "Later building destruction cannot undo completed construction.");
+            Vector3 Position(int x) => CoordinateUtility.GridToWorld(new Vector2Int(x, 6), 40, 40);
+            int wood = eco.wood;
+            Check(builder.CommandBuildBuilding(BuildingType.House, Position(12), Guid.NewGuid().ToString("N"), 1), "Cancellation fixture starts.");
+            var cancelled = ((Building)target.GetValue(builder)).constructionReceipt;
+            builder.CancelConstruction();
+            builder.CancelConstruction();
+            Check(cancelled.State == AiRequestRouter.ConstructionState.Cancelled && eco.wood == wood, "Last worker leaving cancels and refunds exactly once.");
+            Check(builder.CommandBuildBuilding(BuildingType.House, Position(18), Guid.NewGuid().ToString("N"), 2), "Destruction fixture starts.");
+            var destroyedSite = (Building)target.GetValue(builder);
+            var destroyed = destroyedSite.constructionReceipt;
+            destroyedSite.TakeDamage(destroyedSite.maxHealth);
+            int afterLoss = eco.wood;
+            builder.CancelConstruction();
+            Check(destroyed.State == AiRequestRouter.ConstructionState.Destroyed && eco.wood == afterLoss,
+                "Site destruction is not a cancellation/refund and cannot change terminal state.");
+            Debug.Log("[ConstructionReceiptChecks] PASS: host plan/site identity, unrelated building, helper, actual completion/damage, cancellation/refund, site and completed-building destruction.");
+        }
+        finally
+        {
+            foreach (var root in scene.GetRootGameObjects())
+                foreach (var t in root.GetComponentsInChildren<Transform>(true)) PrimeTween.Tween.StopAll(onTarget: t);
+            foreach (var b in UnityEngine.Object.FindObjectsByType<Building>())
+                if (b.gameObject.scene == scene) UnityEngine.Object.DestroyImmediate(b.gameObject);
+            foreach (var root in scene.GetRootGameObjects()) if (root != null) UnityEngine.Object.DestroyImmediate(root);
+            gridInstance.SetValue(null, oldGrid);
+            routerInstance.SetValue(null, oldRouter);
+            economy.player1Economy = oldEconomy;
+            SceneManager.SetActiveScene(previous);
+            SceneManager.UnloadSceneAsync(scene);
+        }
+    }
+
     private static void CheckTrainingTargets(Building producer, TeamEconomyData economy)
     {
         var queueField = typeof(Building).GetField("buildQueue", BindingFlags.Instance | BindingFlags.NonPublic);

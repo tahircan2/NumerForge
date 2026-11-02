@@ -1158,7 +1158,7 @@ public class AiCommanderPanel : MonoBehaviour
 
                     WorkerUnit assignedWorker = PickBuilder(FindObjectsByType<WorkerUnit>(), team, buildPos, planBuilders, reservedMovers);
 
-                    ok = assignedWorker != null && net.ExecuteHostBuildValidation(team, assignedWorker.unitId, buildType, buildPos);
+                    ok = assignedWorker != null && net.ExecuteHostBuildValidation(team, assignedWorker.unitId, buildType, buildPos, plan.plan_id, actionIndex);
                     if (ok) planBuilders.Add(assignedWorker);
                     if (ok && feedback != null) feedback.PlayObeliskPing(buildPos);
                     break;

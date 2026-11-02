@@ -13,6 +13,7 @@ public class Building : MonoBehaviour
     /// building never sets this. Single shared flag so every reader of FindObjectsByType&lt;Building&gt;()
     /// (production selection, prerequisite checks, live snapshots) can exclude a site that isn't real yet.</summary>
     public bool IsUnderConstruction;
+    [NonSerialized] public AiRequestRouter.ConstructionReceipt constructionReceipt;
 
     /// <summary>Construction-site progress lives on the site, not a worker, so helpers stack and the
     /// site outlives any single builder. Cancel/refund happens only when the last worker leaves.</summary>
@@ -367,6 +368,7 @@ public class Building : MonoBehaviour
 
     protected virtual void DestroyBuilding()
     {
+        constructionReceipt?.Finish(AiRequestRouter.ConstructionState.Destroyed);
         Debug.Log($"[Building] 💥 {buildingType} ({teamId}) has been DESTROYED!");
         MatchStats.BuildingLost(teamId);
 
@@ -432,6 +434,7 @@ public class Building : MonoBehaviour
 
     protected virtual void OnDestroy()
     {
+        constructionReceipt?.Finish(AiRequestRouter.ConstructionState.Destroyed);
         foreach (var order in buildQueue) order.receipt?.Finish(AiRequestRouter.TrainingState.ProducerLost);
         FogOfWarManager.UnregisterBuilding(this);
         // Note: ClearBuildingObstacle is called in DestroyBuilding for buildings killed in combat.

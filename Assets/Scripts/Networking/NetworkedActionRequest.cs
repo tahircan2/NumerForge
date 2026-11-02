@@ -604,12 +604,12 @@ public class NetworkedActionRequest : MonoBehaviour
         return false;
     }
 
-    public bool ExecuteHostBuildValidation(string requestingPlayerId, string workerUnitId, BuildingType buildingType, Vector3 buildPos)
+    public bool ExecuteHostBuildValidation(string requestingPlayerId, string workerUnitId, BuildingType buildingType, Vector3 buildPos, string planId = null, int actionIndex = -1)
     {
         WorkerUnit worker = FindUnitById(workerUnitId) as WorkerUnit;
         if (worker != null && !worker.IsDead && worker.teamId == requestingPlayerId)
         {
-            bool ok = worker.CommandBuildBuilding(buildingType, buildPos);
+            bool ok = worker.CommandBuildBuilding(buildingType, buildPos, planId, actionIndex);
             Debug.Log($"[ActionRequest PASS] Host ordered worker '{worker.unitId}' ({requestingPlayerId}) to build {buildingType} at {buildPos}. Result: {ok}");
             return ok;
         }
