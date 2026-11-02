@@ -34,10 +34,8 @@ public class Building : MonoBehaviour
     public Transform spawnPoint;
     public bool HasRallyPoint;
     public Vector3 RallyPoint;
-    // Set by an approved AI TRAIN_UNIT with a target: soldiers fight their way to the rally instead of walking.
-    [NonSerialized] public bool RallyOrders;
-
-    protected Queue<UnitType> buildQueue = new Queue<UnitType>();
+    // Explicit AI destinations belong to the queued unit; null follows the live manual rally.
+    protected Queue<(UnitType type, Vector3? target)> buildQueue = new Queue<(UnitType, Vector3?)>();
     protected float buildTimer;
     protected bool isTraining;
 
@@ -51,10 +49,10 @@ public class Building : MonoBehaviour
     [NonSerialized] public UnitType? HostTrainingUnit;
     public float TrainSecondsLeft => HostQueueCount >= 0 ? (HostQueueCount > 0 && HostTrainEndsAt > 0f ? Mathf.Max(0f, HostTrainEndsAt - Time.time) : -1f)
         : isTraining && buildQueue.Count > 0 ? Mathf.Max(0f, buildTimer) : -1f;
-    public UnitType? TrainingUnit => HostQueueCount >= 0 ? HostTrainingUnit : buildQueue.Count > 0 ? buildQueue.Peek() : (UnitType?)null;
+    public UnitType? TrainingUnit => HostQueueCount >= 0 ? HostTrainingUnit : buildQueue.Count > 0 ? buildQueue.Peek().type : (UnitType?)null;
     public int QueueCount => HostQueueCount >= 0 ? HostQueueCount : (buildQueue != null ? buildQueue.Count : 0);
     /// <summary>Host: every unit in the production queue, head first (empty on a network client).</summary>
-    public UnitType[] QueuedUnits => buildQueue.ToArray();
+    public UnitType[] QueuedUnits => Array.ConvertAll(buildQueue.ToArray(), order => order.type);
     public float ConstructionProgress => Mathf.Clamp01(ConstructionWork / Mathf.Max(0.01f, GameData.GetBuilding(buildingType).buildTime / GameData.ProductionSpeed));
     public event Action<Building> OnBuildingDestroyed;
 
@@ -123,12 +121,12 @@ public class Building : MonoBehaviour
         buildTimer -= Time.deltaTime;
         if (buildTimer <= 0)
         {
-            UnitType unitToSpawn = buildQueue.Dequeue();
-            SpawnUnit(unitToSpawn);
+            var order = buildQueue.Dequeue();
+            SpawnUnit(order.type, order.target);
 
             if (buildQueue.Count > 0)
             {
-                buildTimer = GetUnitTrainTime(buildQueue.Peek());
+                buildTimer = GetUnitTrainTime(buildQueue.Peek().type);
             }
             else
             {
@@ -223,11 +221,11 @@ public class Building : MonoBehaviour
     /// Queues one unit (cost and population are paid now). A network client forwards the request
     /// to the host, which runs the same checks authoritatively.
     /// </summary>
-    public bool TrainUnit(UnitType type)
+    public bool TrainUnit(UnitType type, Vector3? target = null)
     {
         if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority && NetworkedActionRequest.Instance != null)
         {
-            return NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(teamId, buildingType, buildingId, type);
+            return !target.HasValue && NetworkedActionRequest.Instance.RequestTrainUnitAuthoritative(teamId, buildingType, buildingId, type);
         }
 
         if (!CanTrain(type, out string reason))
@@ -238,7 +236,7 @@ public class Building : MonoBehaviour
 
         var ud = GameData.GetUnit(type);
         PlayerEconomy.Instance.DeductResources(ud.cost, ud.populationCost, teamId);
-        buildQueue.Enqueue(type);
+        buildQueue.Enqueue((type, target));
         if (!isTraining)
         {
             isTraining = true;
@@ -255,10 +253,10 @@ public class Building : MonoBehaviour
     {
         if (buildQueue.Count == 0) return false;
 
-        var items = new List<UnitType>(buildQueue);
-        UnitType cancelled = items[items.Count - 1];
+        var items = new List<(UnitType type, Vector3? target)>(buildQueue);
+        UnitType cancelled = items[items.Count - 1].type;
         items.RemoveAt(items.Count - 1);
-        buildQueue = new Queue<UnitType>(items);
+        buildQueue = new Queue<(UnitType, Vector3?)>(items);
 
         var ud = GameData.GetUnit(cancelled);
         PlayerEconomy.Instance.Refund(ud.cost, ud.populationCost, teamId);
@@ -268,7 +266,7 @@ public class Building : MonoBehaviour
         return true;
     }
 
-    private void SpawnUnit(UnitType type)
+    private void SpawnUnit(UnitType type, Vector3? orderTarget)
     {
         // Spawn just outside the footprint (1 tile = 1 m) and spiral out to the nearest free cell so units never stack.
         float offset = GameData.GetBuilding(buildingType).footprintTiles * 0.5f + 1f;
@@ -276,10 +274,11 @@ public class Building : MonoBehaviour
         Unit unit = Unit.Create(type, teamId, FindSpiralSpawnPosition(baseSpawn));
         VfxPool.Play("Unit_Spawn", unit.transform.position);
         // A worker rallied onto a resource or own site starts working there (AoE rule); see OrderAt.
-        if (HasRallyPoint)
+        if (orderTarget.HasValue || HasRallyPoint)
         {
-            if (RallyOrders || unit is WorkerUnit) NetworkedActionRequest.OrderAt(unit, RallyPoint, RallyPoint);
-            else unit.MoveTo(RallyPoint);
+            Vector3 destination = orderTarget ?? RallyPoint;
+            if (orderTarget.HasValue || unit is WorkerUnit) NetworkedActionRequest.OrderAt(unit, destination, destination);
+            else unit.MoveTo(destination);
         }
         Debug.Log($"[Building] {teamId} {buildingType} trained {type} at {unit.transform.position:F1}");
     }
@@ -370,9 +369,9 @@ public class Building : MonoBehaviour
 
         // Refund every unit still waiting in the queue — their cost was paid at TrainUnit time
         // and the building can no longer produce them.
-        foreach (var type in buildQueue)
+        foreach (var order in buildQueue)
         {
-            var ud = GameData.GetUnit(type);
+            var ud = GameData.GetUnit(order.type);
             PlayerEconomy.Instance.Refund(ud.cost, ud.populationCost, teamId);
         }
         buildQueue.Clear();

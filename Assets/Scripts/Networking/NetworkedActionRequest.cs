@@ -557,12 +557,12 @@ public class NetworkedActionRequest : MonoBehaviour
     }
 
     // Explicit selection must either succeed there or fail; never silently train in another building.
-    public bool ExecuteHostTrainValidation(string requestingPlayerId, BuildingType buildingType, string buildingId = null, UnitType? unitType = null)
+    public bool ExecuteHostTrainValidation(string requestingPlayerId, BuildingType buildingType, string buildingId = null, UnitType? unitType = null, Vector3? target = null)
     {
         Building best = string.IsNullOrEmpty(buildingId) ? FindBestProductionBuilding(requestingPlayerId, buildingType, unitType) : FindBuildingByName(buildingId);
         if (best == null || best.teamId != requestingPlayerId || best.buildingType != buildingType || best.IsUnderConstruction) return false;
         UnitType? unit = unitType ?? best.ProducedUnit;
-        return unit.HasValue && best.TrainUnit(unit.Value);
+        return unit.HasValue && best.TrainUnit(unit.Value, target);
     }
 
     public bool ExecuteHostDropOffValidation(string requestingPlayerId, string workerUnitId)
@@ -659,7 +659,6 @@ public class NetworkedActionRequest : MonoBehaviour
         if (b == null || b.teamId != requestingPlayerId || b.IsUnderConstruction || b.ProducedUnit == null) { HostRejectReason = "cannot set rally point"; return false; }
         b.RallyPoint = point;
         b.HasRallyPoint = true;
-        b.RallyOrders = false;
         return true;
     }
 
