@@ -278,6 +278,8 @@ def _normalize(s: str) -> str:
 
 _UNIT_COSTS = {u["name"]: dict(u["cost"], pop=u["populationCost"]) for u in _load_knowledge("units")}
 _BUILDING_COSTS = {b["name"]: b["cost"] for b in _load_knowledge("buildings") if not b.get("isStartingBuilding")}
+_FARM_RULES = {k: v for b in _load_knowledge("buildings") if b["name"] == "Farm" for k, v in b.items()
+               if k in {"renewableFood", "foodCapacity", "reseedWood", "reseedSeconds", "maxGatherers", "gatherYield"}}
 # Technologies are matched by key, id, display name or alias (case/separator-insensitive), like GameData.FindTechnology.
 _TECH_COSTS = {}
 for _t in _load_knowledge("technologies"):
@@ -520,6 +522,45 @@ def _match_modifiers(snap: dict) -> list[dict]:
     return out
 
 
+MAX_BRIEF_FARMS = 12
+
+
+def _own_farms(snapshot: dict, player: str, base_tile: Optional[dict], economy: dict) -> list[dict]:
+    farms = []
+    for b in snapshot.get("buildings") or []:
+        if b.get("building_type") != "Farm" or b.get("team_id") != player or b.get("is_destroyed"):
+            continue
+        x, y = b.get("grid_x"), b.get("grid_y")
+        tile = {"x": x, "y": y} if type(x) is int and type(y) is int and x >= 0 and y >= 0 else None
+        food, sowing = b.get("field_food"), b.get("field_sowing_seconds")
+        food = food if type(food) is int and food >= 0 else None
+        sowing = sowing if type(sowing) in (int, float) and sowing >= 0 else None
+        slots = b.get("field_slots_free")
+        slots = slots if type(slots) is int and slots >= 0 else None
+        if b.get("is_under_construction"):
+            state, food, sowing, slots = "under_construction", None, None, None
+        elif _FARM_RULES.get("renewableFood"):
+            state, food, sowing = "renewable", None, 0.0
+        elif sowing is not None and sowing > 0:
+            state = "sowing"
+        elif food is None:
+            state = "unknown"
+        elif food > 0:
+            state = "ready"
+        else:
+            state = "empty" if sowing == 0 else "empty_or_sowing"
+        reseed = _FARM_RULES.get("reseedWood")
+        affordable = type(reseed) is int and reseed >= 0 and economy.get("wood", 0) >= reseed
+        gatherable = tile is not None and slots is not None and slots > 0 and (
+            state in {"ready", "renewable", "sowing"} or state == "empty" and affordable)
+        farms.append({"building_id": b.get("building_id") or "", "tile": tile, "food_remaining": food,
+                      "state": state, "sowing_seconds": sowing, "slots_free": slots, "gatherable": gatherable})
+    def distance(farm):
+        t = farm["tile"]
+        return abs(t["x"] - base_tile["x"]) + abs(t["y"] - base_tile["y"]) if t and base_tile else 0
+    return sorted(farms, key=lambda f: (not f["gatherable"], distance(f)))[:MAX_BRIEF_FARMS]
+
+
 def get_situation_brief(session_id: str) -> dict:
     """
     One fog-filtered overview: own economy, army counts, own buildings and queues (unit types in production),
@@ -591,6 +632,7 @@ def get_situation_brief(session_id: str) -> dict:
         own_tc = next((b for b in snap.get("buildings") or [] if b.get("team_id") == player
                        and b.get("building_type") == "TownCenter" and not b.get("is_destroyed")), None)
         base_tile = {"x": own_tc.get("grid_x", -1), "y": own_tc.get("grid_y", -1)} if own_tc else None
+        own_farms = _own_farms(snap, player, base_tile, economy)
         # Nearest known nodes per type: a MOVE_GROUP of workers (or a TRAIN_UNIT target) on one of these tiles gathers it.
         resource_sites = {}
         for n in known_nodes:
@@ -617,6 +659,8 @@ def get_situation_brief(session_id: str) -> dict:
             "army": army,
             "in_production": in_production if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "buildings": buildings if snapshot else {"error": BRIDGE_UNAVAILABLE},
+            "own_farms": own_farms if snapshot else {"error": BRIDGE_UNAVAILABLE},
+            "farm_rules": _FARM_RULES,
             "visible_enemies": enemies,
             "weather": {k: v for k, v in get_weather_forecast(session_id).items() if k != "source"},
             "technology": {k: v for k, v in get_technology_status(session_id).items() if k not in ("source", "population_cap")},

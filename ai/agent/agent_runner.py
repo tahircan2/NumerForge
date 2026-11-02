@@ -199,6 +199,9 @@ the host executes it.
   move in or out, or which ADD / MULTIPLY to cast.
 - `resources_known`: explored, not yet depleted resource nodes by type. `remaining_last_seen` is stock as last seen
   (it may have been gathered since); only `remaining_visible` is current.
+- `own_farms`: your fields with tiles, food_remaining and sowing_seconds. Use only gatherable fields as food targets.
+  `empty` needs wood and a worker to sow; `sowing` is already being planted; unknown is not zero.
+  `renewable` is the legacy unlimited-food rule; current farm_rules come from buildings.json. Farms are not wild stock.
 - `enemy_buildings`: `visibility` "visible" is current; "last_seen" is how it looked `seen_s_ago` seconds ago (null =
   age unknown): it may be damaged, repaired or destroyed since. Say "last seen N s ago" for it and never state its
   health or existence as current. `visible_enemies` are current; an enemy army not in them is unknown, not absent.
@@ -385,7 +388,15 @@ def gather_request(question: str) -> Optional[list[str]]:
 
 def _sites(brief: Any) -> dict:
     sites = brief.get("resource_sites") if isinstance(brief, dict) else None
-    return sites if isinstance(sites, dict) else {}
+    sites = {k: list(v) for k, v in sites.items() if isinstance(v, list)} if isinstance(sites, dict) else {}
+    farms = brief.get("own_farms") if isinstance(brief, dict) else None
+    for farm in farms if isinstance(farms, list) else []:
+        tile = farm.get("tile")
+        if farm.get("gatherable") is True and isinstance(tile, dict):
+            food = sites.setdefault("Food", [])
+            if tile not in food:
+                food.append(tile)
+    return sites
 
 
 def _resource_instructions(ctx: RunContext[Deps]) -> str:
@@ -397,6 +408,10 @@ def _resource_instructions(ctx: RunContext[Deps]) -> str:
     lines = []
     for r in wanted:
         tiles = sites.get(r) or []
+        if r == "Food" and not tiles and isinstance(ctx.deps.brief.get("own_farms"), list) and ctx.deps.brief["own_farms"]:
+            lines.append("- Food: own farms exist but none is gatherable now. Read own_farms and farm_rules: "
+                         "explain missing wood, construction or unavailable state; do not call this missing food due to fog.")
+            continue
         lines.append(f"- {r}: gather at one of these tiles: {tiles}" if tiles else
                      f"- {r}: NO known {r} node (fog). Do not send workers; explore with a Scout (see Exploring).")
     return "## Resources for this question (from the brief)\n" + "\n".join(lines)

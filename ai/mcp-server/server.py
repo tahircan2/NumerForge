@@ -161,11 +161,23 @@ class BuildSites(BaseModel):
     source: str
 
 
+class FarmField(BaseModel):
+    building_id: str
+    tile: Optional[Tile]
+    food_remaining: Optional[int]
+    state: Literal["under_construction", "renewable", "sowing", "unknown", "ready", "empty", "empty_or_sowing"]
+    sowing_seconds: Optional[float]
+    slots_free: Optional[int]
+    gatherable: bool
+
+
 class SituationBrief(BaseModel):
     match_time_s: Optional[float]
     economy: dict[str, Any]
     army: dict[str, Any]
     buildings: dict[str, Any]
+    own_farms: Union[list[FarmField], dict[str, Any]] = []
+    farm_rules: dict[str, Any] = {}
     visible_enemies: dict[str, Any]
     weather: dict[str, Any]
     technology: dict[str, Any]
@@ -268,7 +280,8 @@ def tool_get_build_sites(ctx: Context,
 @mcp.tool(name="get_situation_brief")
 def tool_get_situation_brief(ctx: Context) -> SituationBrief:
     """One-call overview of your own side (fog-filtered): resources, population, age, army counts, own buildings and
-    queues, army activity counts per unit type (idle workers etc.), visible-enemy counts by type and zone, known enemy buildings with tiles (visible or last seen; a MOVE_GROUP
+    queues, own_farms (up to 12 nearest usable fields first: tiles, food, sowing state; gatherable means assignable now),
+    farm_rules from buildings.json, army activity counts per unit type (idle workers etc.), visible-enemy counts by type and zone, known enemy buildings with tiles (visible or last seen; a MOVE_GROUP
     to that tile attacks the building), explored resource stock by type, nearest known resource tiles per type
     (resource_sites: workers sent there gather), own Town Center tile (base_tile), zones to send a Scout to (explore_zones), match_over once decided, Obelisk Proof state (target, your ring total,
     time left, score), weather, technology, last alerts, match time. A part that could not be read carries {"error"}.
