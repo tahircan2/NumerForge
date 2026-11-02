@@ -26,6 +26,28 @@ public class ClientNetworkSync : MonoBehaviour
     public bool isConnectedToHost = false;
     public float currentPingMs = 0f;
     public float lastPacketReceivedTime = 0f;
+    public string OutcomeMatchId { get; private set; }
+    public List<AiActionOutcome> ActionOutcomes { get; private set; } = new();
+    private int outcomeVersion = -1;
+    public float OutcomeReceivedAt { get; private set; } = float.NegativeInfinity;
+
+    public void ResetOutcomes()
+    {
+        OutcomeMatchId = null;
+        ActionOutcomes.Clear();
+        outcomeVersion = -1;
+        OutcomeReceivedAt = float.NegativeInfinity;
+    }
+
+    private void ApplyOutcomes(UnityLiveStateBridge.LiveStateResponse snap, string team)
+    {
+        if (snap.player_id != team || string.IsNullOrEmpty(snap.outcome_match_id) || snap.snapshot_version <= outcomeVersion
+            || snap.action_outcomes == null || snap.action_outcomes.Count > 2 * AiRequestRouter.TrainingReceiptLimit) return;
+        OutcomeMatchId = snap.outcome_match_id;
+        ActionOutcomes = snap.action_outcomes;
+        outcomeVersion = snap.snapshot_version;
+        OutcomeReceivedAt = Time.unscaledTime;
+    }
 
     // Latest host sample per unit. Between snapshots a replica keeps moving at the speed measured from the last two
     // samples (capped extrapolation) and eases onto the new sample, so 10 Hz packets look continuous.
@@ -115,6 +137,7 @@ public class ClientNetworkSync : MonoBehaviour
         {
             var snap = JsonUtility.FromJson<UnityLiveStateBridge.LiveStateResponse>(json);
             if (snap == null) return;
+            ApplyOutcomes(snap, RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.localPlayerId : "Player2");
 
             // Fog first: units and buildings below are drawn against the host's grid, never a local guess.
             if (snap.vision != null && FogOfWarManager.Instance != null

@@ -48,10 +48,28 @@ public static class NetworkReplicaChecks
             };
             var snapshot = new UnityLiveStateBridge.LiveStateResponse
             {
+                player_id = "Player2", snapshot_version = 10, outcome_match_id = "outcome-fixture",
+                action_outcomes = new List<AiActionOutcome> { new() { id = "receipt", planId = "plan", actionIndex = 0, actionType = "TRAIN_UNIT", state = "Completed" } },
                 simulation_time = 100, all_units = new List<UnityLiveStateBridge.LiveUnitDto> { worker },
                 buildings = new List<UnityLiveStateBridge.LiveBuildingDto> { academy, site }
             };
             sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0);
+            Check(sync.OutcomeMatchId == "outcome-fixture" && sync.ActionOutcomes.Count == 1 && sync.ActionOutcomes[0].state == "Completed",
+                "Own outcome DTO survives real snapshot serialization and application.");
+            snapshot.snapshot_version = 9;
+            snapshot.action_outcomes[0].state = "Queued";
+            sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0);
+            Check(sync.ActionOutcomes[0].state == "Completed", "Out-of-order outcome snapshot cannot regress terminal state.");
+            snapshot.snapshot_version = 11;
+            snapshot.player_id = "Player1";
+            sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0);
+            Check(sync.ActionOutcomes[0].state == "Completed", "Another team's outcome packet is ignored.");
+            snapshot.player_id = "Player2";
+            snapshot.snapshot_version = 10;
+            sync.ResetOutcomes();
+            Check(sync.ActionOutcomes.Count == 0 && sync.OutcomeMatchId == null, "Session reset clears outcome cache.");
+            sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0);
+            Check(sync.ActionOutcomes[0].state == "Queued", "A fresh session can accept a lower starting version.");
             var unit = FindUnit(worker.unit_id) as WorkerUnit;
             Check(unit != null && unit.transform.position == Vector3.zero, "Origin unit must spawn.");
             Check(unit.currentHealth == 17 && unit.maxHealth == 40 && unit.unitValue == 7 && unit.isValueRevealed,

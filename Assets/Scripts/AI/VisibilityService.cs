@@ -41,6 +41,8 @@ public static class VisibilityService
         snapshot.matchId        = matchId;
         snapshot.playerContext  = playerSession;   // session-derived, never user input
         snapshot.snapshotVersion = GetSnapshotVersion();
+        snapshot.outcomeMatchId = AiRequestRouter.HostOutcomeMatchId;
+        snapshot.actionOutcomes = FilterActionOutcomes(playerSession);
 
         // ── Own economy (only this player's resources) ─────────────────
         // SECURITY: we read only the authoritative host economy.
@@ -201,6 +203,17 @@ public static class VisibilityService
         if (GridManager.Instance == null) return Vector2Int.zero;
         Node node = GridManager.Instance.NodeFromWorldPoint(worldPos);
         return node != null ? new Vector2Int(node.gridX, node.gridY) : Vector2Int.zero;
+    }
+
+    public static List<AiActionOutcome> FilterActionOutcomes(string playerSession)
+    {
+        var rows = new List<AiActionOutcome>();
+        if (playerSession != "Player1" && playerSession != "Player2") return rows;
+        foreach (var r in AiRequestRouter.HostTrainingReceipts(playerSession))
+            rows.Add(new AiActionOutcome { id = r.id, planId = r.planId, actionIndex = r.actionIndex, actionType = "TRAIN_UNIT", state = r.State.ToString() });
+        foreach (var r in AiRequestRouter.HostConstructionReceipts(playerSession))
+            rows.Add(new AiActionOutcome { id = r.id, planId = r.planId, actionIndex = r.actionIndex, actionType = "BUILD", state = r.State.ToString() });
+        return rows;
     }
 
     private static int snapshotCounter = 0;

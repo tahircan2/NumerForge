@@ -549,6 +549,8 @@ public class UnityLiveStateBridge : MonoBehaviour
             match_id = snap.matchId,
             player_id = playerId,
             snapshot_version = snap.snapshotVersion,
+            outcome_match_id = snap.outcomeMatchId,
+            action_outcomes = snap.actionOutcomes,
             resources = new LiveResourcesDto
             {
                 food = snap.food,
@@ -906,6 +908,8 @@ public class UnityLiveStateBridge : MonoBehaviour
         public string match_id;
         public string player_id;
         public int snapshot_version;
+        public string outcome_match_id;
+        public List<AiActionOutcome> action_outcomes;
         public LiveResourcesDto resources;
         public LiveArmyCountsDto army_counts;
         public List<LiveUnitDto> own_army;

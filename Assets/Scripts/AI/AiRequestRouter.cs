@@ -77,6 +77,7 @@ public class AiRequestRouter : MonoBehaviour
     }
 
     private readonly string outcomeMatchId = Guid.NewGuid().ToString("N");
+    public static string HostOutcomeMatchId => CombatSystem.IsAuthority && instance != null ? instance.outcomeMatchId : null;
     public enum ConstructionState { Started, Completed, Cancelled, Destroyed }
 
     public sealed class ConstructionReceipt
