@@ -26,6 +26,7 @@ public static class FarmChecks
         for (int i = 0; i < 3; i++) workers[i] = new GameObject("W" + i).AddComponent<WorkerUnit>();
         Check(node.TryOccupy(workers[0]) && node.TryOccupy(workers[1]), "two workers fit");
         Check(!node.TryOccupy(workers[2]) && node.IsFull, "third worker is turned away");
+        Check(node.GathererCount == def.maxGatherers, "reported gatherer count matches the occupied slots");
         Check(node.TryOccupy(workers[0]), "an occupant keeps its slot");
 
         var wild = new GameObject("Wild").AddComponent<ResourceNode>();
@@ -67,8 +68,14 @@ public static class FarmChecks
         worker.teamId = "Player1";
         worker.currentHealth = 30;
         field.amountRemaining = 0; // An empty renewable/re-sowable field remains a valid assignment.
+        field.sowEnd = Time.time + 5f;
+        Check(field.SowingSecondsLeft > 4f && field.SowingSecondsLeft <= 5f, "remaining sowing time is read from host clock");
+        field.sowEnd = 0f;
+        Check(field.SowingSecondsLeft == 0f, "finished or absent sowing never reports negative time");
         var commandObject = new GameObject("FarmCommandCheck");
         var commands = commandObject.AddComponent<NetworkedActionRequest>();
+        var bridgeObject = new GameObject("FarmSnapshotCheck");
+        var bridge = bridgeObject.AddComponent<UnityLiveStateBridge>();
         var known = typeof(NetworkedActionRequest).GetMethod("KnownResourceAt", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
         var wild = new GameObject("FarmCommandWild").AddComponent<ResourceNode>();
         wild.amountRemaining = 10;
@@ -78,6 +85,14 @@ public static class FarmChecks
         ResourceNode At(string team) => (ResourceNode)known.Invoke(null, new object[] { team, farm.transform.position });
         try
         {
+            field.sowEnd = Time.time + 3f;
+            var snapshot = (List<UnityLiveStateBridge.LiveBuildingDto>)typeof(UnityLiveStateBridge)
+                .GetMethod("BuildLiveBuildingDtos", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(bridge, new object[] { "Player1" });
+            var ownField = snapshot.Find(x => x.building_name == farm.name && x.team_id == "Player1");
+            Check(ownField != null && ownField.field_food == 0 && ownField.field_sowing_seconds > 2f && ownField.field_slots_free == 0,
+                "own-field snapshot carries actual food, sowing and occupied slots");
+            field.sowEnd = 0f;
             Check(commands.ExecuteHostGatherValidation("Player1", worker.unitId, field.name) && worker.TargetResource == field,
                 "host gather resolves an own finished field by name, including an empty field");
             Check(At("Player1") == field && At("Player2") != field, "AI position lookup resolves only the owner's farm");
@@ -109,6 +124,7 @@ public static class FarmChecks
             FogOfWarManager.UnregisterUnit(worker);
             Object.DestroyImmediate(wild.gameObject);
             Object.DestroyImmediate(commandObject);
+            Object.DestroyImmediate(bridgeObject);
         }
     }
 }

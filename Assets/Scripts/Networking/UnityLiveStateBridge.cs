@@ -762,6 +762,12 @@ public class UnityLiveStateBridge : MonoBehaviour
             SetTile(b.transform.position, out dto.grid_x, out dto.grid_y);
             if (b.teamId == team)
             {
+                if (b is Farm ownFarm && ownFarm.Field != null && !b.IsUnderConstruction && !b.IsDestroyed)
+                {
+                    dto.field_food = ownFarm.Field.amountRemaining;
+                    dto.field_sowing_seconds = ownFarm.Field.SowingSecondsLeft;
+                    dto.field_slots_free = Mathf.Max(0, ownFarm.Field.maxGatherers - ownFarm.Field.GathererCount);
+                }
                 dto.has_rally = b.HasRallyPoint;
                 dto.rally = b.RallyPoint;
                 dto.queue_count = b.QueueCount;
@@ -957,6 +963,9 @@ public class UnityLiveStateBridge : MonoBehaviour
         public float pos_x;
         public float pos_y;
         public float pos_z;
+        public int field_food = -1;           // own finished farm food; -1 means unavailable
+        public float field_sowing_seconds = -1f; // own finished farm; -1 means unavailable
+        public int field_slots_free = -1;      // own finished farm; -1 means unavailable
         public bool visible;                  // false: enemy building as last seen at `seen_at` (simulation_time clock)
         public double seen_at;
     }

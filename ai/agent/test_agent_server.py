@@ -18,6 +18,23 @@ import http.server
 TEST_PORT = 8798
 
 
+def test_farm_targets_are_accepted_only_when_currently_gatherable():
+    from types import SimpleNamespace
+    from agent_runner import _resource_instructions, _sites, _known_tiles, gather_problem
+    tile = {"x": 4, "y": 5}
+    brief = {"resource_sites": {}, "own_farms": [{"tile": tile, "state": "ready", "gatherable": True}]}
+    plan = {"actions": [{"action_type": "MOVE_GROUP", "unit_ids": ["worker"], "target_tile": tile}]}
+    assert gather_problem("gather food", plan, brief, {"worker"}) is None
+    assert (4, 5) in _known_tiles(SimpleNamespace(deps=SimpleNamespace(brief=brief), messages=[]))
+    assert brief["resource_sites"] == {}  # Adding derived targets must not mutate the stored brief.
+    brief["own_farms"][0]["gatherable"] = False
+    brief["own_farms"][0]["state"] = "empty"
+    assert gather_problem("gather food", plan, brief, {"worker"}) is not None
+    instructions = _resource_instructions(SimpleNamespace(prompt="gather food", deps=SimpleNamespace(brief=brief)))
+    assert "own farms exist" in instructions and "NO known" not in instructions
+    assert _sites({"resource_sites": {"error": "unavailable"}, "own_farms": {"error": "unavailable"}}) == {}
+
+
 def test_cancel_question_is_player_and_ticket_scoped_and_restores_memory():
     from concurrent.futures import Future
     from agent_runner import AgentService

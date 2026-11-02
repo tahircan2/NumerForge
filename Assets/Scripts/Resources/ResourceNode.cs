@@ -19,10 +19,13 @@ public class ResourceNode : MonoBehaviour
     private const float OccupancyHold = 0.75f;   // a worker that has not touched the node for this long has left it
 
     public bool IsDepleted => !renewable && amountRemaining <= 0;
+    [System.NonSerialized] public float sowEnd;   // host: Time.time the sowing under way finishes (0 = none)
+    public float SowingSecondsLeft => Mathf.Max(0f, sowEnd - Time.time);
 
     public bool UsableBy(string teamId) => string.IsNullOrEmpty(ownerTeam) || ownerTeam == teamId;
 
     public bool IsFull { get { Prune(); return maxGatherers > 0 && occupants.Count >= maxGatherers; } }
+    public int GathererCount { get { Prune(); return occupants.Count; } }
 
     /// <summary>Claims a working slot (or keeps one); false when every slot is held by another worker.</summary>
     public bool TryOccupy(WorkerUnit worker)

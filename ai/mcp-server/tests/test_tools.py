@@ -269,6 +269,57 @@ def test_get_situation_brief_without_bridge_is_an_error():
     assert "error" in with_bridge(None, lambda: get_situation_brief(session_id=TEST_SESSION))
 
 
+def test_brief_carries_own_farm_states_without_mixing_wild_stock(monkeypatch):
+    import tools.live_state_tools as live
+    monkeypatch.setattr(live, "_FARM_RULES", {"foodCapacity": 300, "reseedWood": 30, "reseedSeconds": 8})
+    def bridge(endpoint):
+        result = _brief_bridge(endpoint)
+        if endpoint.startswith("resources"):
+            result = dict(result, wood=30)
+        if endpoint.startswith("snapshot"):
+            result = dict(result)
+            result["buildings"] = list(result["buildings"]) + [
+                {"building_type": "Farm", "team_id": "Player1", "building_id": "ready", "grid_x": 8, "grid_y": 9, "field_food": 120, "field_sowing_seconds": 0, "field_slots_free": 1},
+                {"building_type": "Farm", "team_id": "Player1", "building_id": "empty", "grid_x": 9, "grid_y": 9, "field_food": 0, "field_sowing_seconds": 0, "field_slots_free": 1},
+                {"building_type": "Farm", "team_id": "Player1", "building_id": "sowing", "grid_x": 10, "grid_y": 9, "field_food": 0, "field_sowing_seconds": 4, "field_slots_free": 1},
+                {"building_type": "Farm", "team_id": "Player1", "building_id": "site", "is_under_construction": True, "grid_x": 11, "grid_y": 9, "field_food": 300},
+                {"building_type": "Farm", "team_id": "Player2", "building_id": "enemy", "grid_x": 80, "grid_y": 9, "field_food": 42},
+                {"building_type": "Farm", "team_id": "Player1", "building_id": "dead", "is_destroyed": True, "field_food": 12},
+            ]
+        return result
+    brief = with_bridge_fn(bridge, lambda: get_situation_brief(session_id=TEST_SESSION))
+    fields = {f["building_id"]: f for f in brief["own_farms"]}
+    assert set(fields) == {"ready", "empty", "sowing", "site"}
+    assert fields["ready"]["food_remaining"] == 120 and fields["ready"]["gatherable"]
+    assert fields["empty"]["state"] == "empty" and fields["empty"]["gatherable"]
+    assert fields["sowing"]["state"] == "sowing" and fields["sowing"]["sowing_seconds"] == 4
+    assert not fields["site"]["gatherable"] and fields["site"]["food_remaining"] is None
+    assert brief["farm_rules"]["reseedWood"] == 30
+    assert "Food" not in brief["resources_known"]
+    from server import SituationBrief
+    typed = SituationBrief(**brief).model_dump()
+    assert typed["own_farms"] == brief["own_farms"]
+
+
+def test_farm_missing_data_legacy_rules_wood_and_output_bound(monkeypatch):
+    import tools.live_state_tools as live
+    monkeypatch.setattr(live, "_FARM_RULES", {"foodCapacity": 300, "reseedWood": 30})
+    def field(**data):
+        return dict(building_type="Farm", team_id="Player1", grid_x=2, grid_y=3, **data)
+    farms = live._own_farms({"buildings": [field(), field(field_food=0), field(field_food="unknown"),
+                                                   field(field_food=0, field_sowing_seconds=0)]}, "Player1", None, {"wood": 0})
+    assert [f["state"] for f in farms] == ["unknown", "empty_or_sowing", "unknown", "empty"]
+    assert all(not f["gatherable"] for f in farms)
+    assert farms[0]["food_remaining"] is None
+    full = live._own_farms({"buildings": [field(field_food=50, field_sowing_seconds=0, field_slots_free=0)]}, "Player1", None, {})[0]
+    assert full["state"] == "ready" and full["slots_free"] == 0 and not full["gatherable"]
+    assert live._own_farms({"buildings": [field()]}, "Player2", None, {}) == []
+    assert len(live._own_farms({"buildings": [field() for _ in range(30)]}, "Player1", None, {})) == live.MAX_BRIEF_FARMS
+    monkeypatch.setattr(live, "_FARM_RULES", {"renewableFood": True})
+    legacy = live._own_farms({"buildings": [field(field_food=500, field_slots_free=2)]}, "Player1", None, {})[0]
+    assert legacy["state"] == "renewable" and legacy["gatherable"] and legacy["food_remaining"] is None
+
+
 def with_bridge_fn(fake, fn):
     import tools.live_state_tools as lst
     original, lst._fetch_from_bridge = lst._fetch_from_bridge, fake
