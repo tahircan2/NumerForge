@@ -18,6 +18,104 @@ import http.server
 TEST_PORT = 8798
 
 
+def test_cancel_question_is_player_and_ticket_scoped_and_restores_memory():
+    from concurrent.futures import Future
+    from agent_runner import AgentService
+    service = AgentService.__new__(AgentService)
+    service._request_lock = threading.Lock()
+    service._cancelled_tickets = {}
+    service._tasks = {}
+    old_memory = ("conversation", ["previous answer"])
+    service._memory = {"Player1": ("conversation", ["cancelled answer"]), "Player2": ("other", [])}
+    future, cancelled = Future(), threading.Event()
+    service._requests = {"Player1": ("ticket-a", future, cancelled, old_memory)}
+    service.cancel_request("Player2", "ticket-a")
+    service.cancel_request("Player1", "wrong-ticket")
+    assert not future.cancelled() and not cancelled.is_set()
+    assert service._memory["Player1"][1] == ["cancelled answer"]
+    future.set_result("answer in transit")
+    assert service.cancel_request("Player1", "ticket-a")
+    assert future.done() and cancelled.is_set()
+    assert service._memory["Player1"] is old_memory
+    assert service._memory["Player2"] == ("other", [])
+
+
+def test_cancel_before_query_registration_never_starts_model():
+    import pytest
+    from agent_runner import AgentService
+    service = AgentService.__new__(AgentService)
+    service._request_lock = threading.Lock()
+    service._cancelled_tickets = {}
+    service._tasks = {}
+    service._requests, service._memory = {}, {}
+    service.cancel_request("Player1", "ticket-a")
+    # No event loop/model exists: the request must be rejected before either is touched.
+    with pytest.raises(RuntimeError, match="cancelled before"):
+        service.ask("do something", "Player1", "conversation", "ticket-a")
+
+
+def test_cancel_endpoint_validates_player_ticket_and_body_size(monkeypatch):
+    import io
+    import agent_server
+    calls = []
+    monkeypatch.setattr(agent_server, "AGENT_IMPORT_ERROR", None)
+    monkeypatch.setattr(agent_server, "cancel_question", lambda player, ticket: calls.append((player, ticket)) or True)
+    def request(body, length=None):
+        handler = AgentGatewayHandler.__new__(AgentGatewayHandler)
+        handler.path = "/cancel"
+        raw = json.dumps(body).encode()
+        handler.headers = {"Content-Length": str(len(raw) if length is None else length)}
+        handler.rfile = io.BytesIO(raw)
+        replies = []
+        handler._send_json = lambda code, data: replies.append((code, data))
+        handler.do_POST()
+        return replies[0]
+    assert request({"session_id": "Player3", "ticket": "a" * 32})[0] == 400
+    assert request({"session_id": "Player1", "ticket": "bad"})[0] == 400
+    assert request({}, length=513)[0] == 400
+    assert not calls
+    assert request({"session_id": "Player2", "ticket": "a" * 32}) == (200, {"ok": True})
+    assert calls == [("Player2", "a" * 32)]
+
+
+def test_cancel_waits_for_actual_coroutine_cleanup():
+    import asyncio
+    from concurrent.futures import CancelledError
+    from agent_runner import AgentService
+    service = AgentService.__new__(AgentService)
+    service._request_lock = threading.Lock()
+    service._requests, service._tasks, service._memory, service._cancelled_tickets = {}, {}, {}, {}
+    service._loop = asyncio.new_event_loop()
+    started, cleaned = threading.Event(), threading.Event()
+    async def blocked(*args):
+        started.set()
+        try:
+            await asyncio.sleep(30)
+        finally:
+            cleaned.set()
+    service._ask = blocked
+    loop_thread = threading.Thread(target=service._loop.run_forever, daemon=True)
+    loop_thread.start()
+    errors = []
+    def ask():
+        try:
+            service.ask("question", "Player1", "conversation", "ticket-a")
+        except CancelledError:
+            errors.append("cancelled")
+    query_thread = threading.Thread(target=ask)
+    query_thread.start()
+    try:
+        assert started.wait(2)
+        assert service.cancel_request("Player1", "ticket-a")
+        assert cleaned.is_set()
+        query_thread.join(2)
+        assert not query_thread.is_alive() and errors == ["cancelled"]
+    finally:
+        service._loop.call_soon_threadsafe(service._loop.stop)
+        loop_thread.join(2)
+        service._loop.close()
+
+
 def _plan_reply():
     return {"response": "r", "action_plan": {"summary": "s", "confidence": 0.5, "snapshot_version": 1, "actions": [
         {"action_type": "TRAIN_UNIT", "unit_type": "Worker", "count": 1, "reason": "economy"}]}}

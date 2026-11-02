@@ -48,7 +48,7 @@ MAX_AGENT_STEPS = 8  # Section 51
 # Later requests see only the reply tool: gpt-4o-mini otherwise keeps calling tools until the step limit (AI03).
 TOOL_STEPS = 5
 MEMORY_TURNS = 6
-REQUEST_TIMEOUT_S = 90
+REQUEST_TIMEOUT_S = 60
 # Single model source for agent, gateway and benchmark: OPENAI_MODEL in ai/mcp-server/.env.
 MODEL_NAME = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")  # presentation model (owner 2026-10-08)
 # Low effort keeps a tool round trip near the 3 s target (plan A1); raise it in .env if answers get shallow.
@@ -796,12 +796,16 @@ class AgentService:
                             model_settings=_model_settings(REASONING_EFFORT))
         self._agent.output_validator(_check_reply)
         self._memory: dict[str, tuple[str, list]] = {}
+        self._requests = {}  # Per player: ticket, future, cancellation flag, prior conversation memory.
+        self._cancelled_tickets = {}
+        self._tasks = {}
+        self._request_lock = threading.Lock()
         self._opened = False
         self._loop = asyncio.new_event_loop()
         threading.Thread(target=self._loop.run_forever, name="agent-loop", daemon=True).start()
 
     async def _ask(self, query: str, session_id: str, conversation_id: Optional[str], ticket: Optional[str],
-                   on_partial: Optional[Callable[[str], None]] = None) -> dict:
+                   on_partial: Optional[Callable[[str], None]] = None, cancelled=None) -> dict:
         if not self._opened:
             await self._toolset.__aenter__()  # held open for the service run
             self._opened = True
@@ -822,7 +826,10 @@ class AgentService:
                                        event_stream_handler=_progress_streamer(on_partial) if on_partial else None)
         latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
         if conversation_id:
-            self._memory[session_id] = (conversation_id, _last_turns(result.all_messages(), MEMORY_TURNS))
+            with self._request_lock:
+                if cancelled is not None and cancelled.is_set():
+                    raise asyncio.CancelledError()
+                self._memory[session_id] = (conversation_id, _last_turns(result.all_messages(), MEMORY_TURNS))
 
         calls = [p for m in result.new_messages() if isinstance(m, ModelResponse)
                  for p in m.parts if isinstance(p, ToolCallPart) and p.tool_name in {t["tool"] for t in deps.tool_trace}]
@@ -859,18 +866,69 @@ class AgentService:
         log_qa(traced, session_id)
         return traced
 
+    async def _run_question(self, query, session_id, conversation_id, ticket, on_partial, cancelled):
+        task = asyncio.current_task()
+        with self._request_lock:
+            self._tasks[session_id] = task
+        try:
+            if cancelled.is_set():
+                raise asyncio.CancelledError()
+            return await self._ask(query, session_id, conversation_id, ticket, on_partial, cancelled)
+        finally:
+            with self._request_lock:
+                if self._tasks.get(session_id) is task:
+                    self._tasks.pop(session_id, None)
+
     def ask(self, query: str, session_id: str, conversation_id: Optional[str] = None, ticket: Optional[str] = None,
             on_partial: Optional[Callable[[str], None]] = None) -> dict:
-        future = asyncio.run_coroutine_threadsafe(self._ask(query, session_id, conversation_id, ticket, on_partial),
-                                                  self._loop)
+        with self._request_lock:
+            if ticket is not None and self._cancelled_tickets.get(session_id) == ticket:
+                raise RuntimeError("Question cancelled before it started")
+            previous = self._requests.get(session_id)
+            if previous and not previous[1].done():
+                raise RuntimeError("A question is already running for this player")
+            cancelled = threading.Event()
+            future = asyncio.run_coroutine_threadsafe(
+                self._run_question(query, session_id, conversation_id, ticket, on_partial, cancelled), self._loop)
+            self._requests[session_id] = (ticket, future, cancelled, self._memory.get(session_id))
         try:
             return future.result(timeout=REQUEST_TIMEOUT_S)
         except TimeoutError:
-            future.cancel()
+            self.cancel_request(session_id, ticket)
             raise
+
+    def cancel_request(self, session_id: str, ticket: Optional[str]) -> bool:
+        with self._request_lock:
+            self._cancelled_tickets[session_id] = ticket
+            request = self._requests.get(session_id)
+            if request is None or request[0] != ticket:
+                return True
+            request[2].set()
+            task = self._tasks.get(session_id)
+            if task is not None:
+                self._loop.call_soon_threadsafe(task.cancel)
+            # A completed response may still be in transit to Unity; cancellation also rolls back its memory.
+            if request[3] is None:
+                self._memory.pop(session_id, None)
+            else:
+                self._memory[session_id] = request[3]
+        # Wait for the actual coroutine to exit, not just a concurrent Future's cancellation flag.
+        try:
+            request[1].result(timeout=5)
+        except TimeoutError:
+            return False
+        except Exception:
+            pass
+        return True
 
 
 _service: Optional[AgentService] = None
+
+
+def cancel_question(session_id: str, ticket: str) -> bool:
+    return get_service().cancel_request(session_id, ticket)
+
+
 _service_lock = threading.Lock()
 
 

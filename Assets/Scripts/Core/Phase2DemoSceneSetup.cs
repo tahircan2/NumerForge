@@ -446,6 +446,8 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         TMP_InputField inputField = UiTheme.Input(ai, "AI_QueryInput", new Vector2(0.06f, 0.83f), new Vector2(0.72f, 0.895f),
             "Ask the AI Commander...");
         Button askBtn = UiTheme.Button(ai, "Ask_Button", new Vector2(0.74f, 0.83f), new Vector2(0.94f, 0.895f), "Ask", UiTheme.Arcane);
+        Button cancelBtn = UiTheme.Button(ai, "Cancel_Query", new Vector2(0.74f, 0.83f), new Vector2(0.94f, 0.895f),
+            GameSettings.Language == 0 ? "İptal" : "Cancel", UiTheme.Reject);
 
         // Keep query controls readable when the drawer is short at the largest UI scale.
         foreach (var text in new[] { titleText, stateText })
@@ -454,7 +456,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             rt.anchorMin = new Vector2(rt.anchorMin.x, 1); rt.anchorMax = new Vector2(rt.anchorMax.x, 1);
             rt.offsetMin = new Vector2(0, -38); rt.offsetMax = new Vector2(0, -8);
         }
-        foreach (var rt in new[] { (RectTransform)inputField.transform, (RectTransform)askBtn.transform })
+        foreach (var rt in new[] { (RectTransform)inputField.transform, (RectTransform)askBtn.transform, (RectTransform)cancelBtn.transform })
         {
             rt.anchorMin = new Vector2(rt.anchorMin.x, 1); rt.anchorMax = new Vector2(rt.anchorMax.x, 1);
             rt.offsetMin = new Vector2(0, -88); rt.offsetMax = new Vector2(0, -48);
@@ -466,6 +468,8 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         var chatRt = (RectTransform)chatCard.transform;
         chatRt.anchorMax = new Vector2(.94f, 1);
         chatRt.offsetMax = new Vector2(0, -96);
+        Button latestBtn = UiTheme.Button(chatCard, "Latest_Message", new Vector2(.62f, .82f), new Vector2(.98f, .98f),
+            GameSettings.Language == 0 ? "Yeni mesaj" : "New message", UiTheme.Arcane, null, 12f);
         RectTransform viewport = UiTheme.Rect(chatCard, "Viewport", Vector2.zero, Vector2.one, new Vector2(8, 6), new Vector2(-8, -6));
         viewport.gameObject.AddComponent<RectMask2D>();
         RectTransform chatContent = UiTheme.Rect(viewport.gameObject, "Content", new Vector2(0f, 1f), new Vector2(1f, 1f));
@@ -529,8 +533,9 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         AiStatusBadge badge = badgeText.gameObject.AddComponent<AiStatusBadge>();
 
         AiCommanderPanel panel = ai.AddComponent<AiCommanderPanel>();
+        latestBtn.transform.SetAsLastSibling();
         panel.Initialize(ai, null, confText, feasibilityText, actionsRT, approveBtn, rejectBtn, evidenceText, inputField, askBtn,
-            stateText, retryBtn, chatContent, chatScroll, whyBtn, fixBtn, badge);
+            stateText, retryBtn, chatContent, chatScroll, whyBtn, fixBtn, badge, cancelBtn, latestBtn);
         badge.Initialize(badgeText, AiRequestRouter.GatewayUrl);
 
         // Collapsed by default; the header button (top bar) and F5 toggle it, a new plan reopens it.

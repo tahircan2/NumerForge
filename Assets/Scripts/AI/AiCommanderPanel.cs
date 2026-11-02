@@ -69,9 +69,17 @@ public class AiCommanderPanel : MonoBehaviour
     private string _currentPlayerId = "Player1";
     private string _lastQuery;
     private bool queryBusy;
-    private ActionPlanData _sentPlan;     // client: approved plan awaiting the host's per-action result
+    private string activeRequestId;
+    private bool cancellationRequested;
+    private Button cancelButton;
+    private bool unread;
+    private bool responseArrived;
+    private Button latestButton;
+    private int uiLanguage = -1;
+    public bool HasUnread => unread;
+    private readonly Dictionary<string, ActionPlanData> sentPlans = new();
     // A new panel per match scene, so the gateway's conversation memory starts fresh each match.
-    private readonly string _conversationId = Guid.NewGuid().ToString("N");
+    private string _conversationId = Guid.NewGuid().ToString("N");
 
     public ActionPlanData PendingPlan => _pendingPlan;
     public string CurrentPlayerId => _currentPlayerId;
@@ -133,9 +141,23 @@ public class AiCommanderPanel : MonoBehaviour
         ScrollRect scroll = null,
         Button why = null,
         Button fix = null,
-        AiStatusBadge badge = null)
+        AiStatusBadge badge = null,
+        Button cancel = null,
+        Button latest = null)
     {
         _badge = badge;
+        cancelButton = cancel;
+        latestButton = latest;
+        if (latestButton != null)
+        {
+            latestButton.onClick.AddListener(() => { StartCoroutine(ScrollChatToEnd()); latestButton.gameObject.SetActive(false); });
+            latestButton.gameObject.SetActive(false);
+        }
+        if (cancelButton != null)
+        {
+            cancelButton.onClick.AddListener(CancelQuery);
+            cancelButton.gameObject.SetActive(false);
+        }
         panelRoot = root;
         if (panelRoot != null && panelRoot.GetComponent<PanelTween>() == null) panelRoot.AddComponent<PanelTween>();
         summaryText = summary;
@@ -215,7 +237,8 @@ public class AiCommanderPanel : MonoBehaviour
 
     public void AskCommander(string query)
     {
-        if (queryBusy || string.IsNullOrWhiteSpace(query)) return;
+        if (queryBusy || string.IsNullOrWhiteSpace(query)
+            || (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)) return;
         SetQueryBusy(true);
         if (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam))
             _currentPlayerId = SelectionManager.Instance.playerTeam;
@@ -228,15 +251,31 @@ public class AiCommanderPanel : MonoBehaviour
     private void SetQueryBusy(bool busy)
     {
         queryBusy = busy;
-        if (askButton != null) askButton.interactable = !busy;
+        bool live = GameVictoryManager.Instance == null || !GameVictoryManager.Instance.IsGameEnded;
+        if (cancelButton != null)
+        {
+            cancelButton.gameObject.SetActive(busy);
+            cancelButton.interactable = busy && !cancellationRequested;
+        }
+        if (askButton != null) askButton.interactable = !busy && live;
         if (retryButton != null) retryButton.interactable = !busy;
-        if (approveButton != null) approveButton.interactable = !busy && _pendingPlan != null;
+        if (approveButton != null) approveButton.interactable = !busy && live && _pendingPlan != null;
+    }
+
+    public void CancelQuery()
+    {
+        if (!queryBusy || cancellationRequested || responseArrived) return;
+        cancellationRequested = true;
+        AiRequestRouter.Cancel(activeRequestId);
+        if (cancelButton != null) cancelButton.interactable = false;
     }
 
     private System.Collections.IEnumerator SendQueryCoroutine(string query)
     {
         try
         {
+            cancellationRequested = false;
+            responseArrived = false;
             _lastQuery = query;
             string questionId = Guid.NewGuid().ToString("N");
             if (retryButton != null) retryButton.gameObject.SetActive(false);
@@ -251,24 +290,41 @@ public class AiCommanderPanel : MonoBehaviour
             bool accepted = false;
             float sentAt = Time.realtimeSinceStartup;
             TMP_Text live = null; // Progress text, replaced by the validated final reply.
-            AiRequestRouter.Ask(query, _conversationId, r => reply = r, () =>
+            activeRequestId = AiRequestRouter.Ask(query, _conversationId, r => { responseArrived = true; reply = r; }, () =>
             {
                 accepted = true;
                 // Do not erase a newer draft typed while this request was in flight.
                 if (queryInputField != null && queryInputField.text.Trim() == query) queryInputField.text = "";
             }, text =>
             {
+                if (cancellationRequested) return;
                 accepted = true;
                 if (live == null) live = AddChat("", UiTheme.Ivory);
                 if (live != null) live.text = $"<b>AI:</b> {Plain(text)}";
-                if (chatScroll != null && isActiveAndEnabled) StartCoroutine(ScrollChatToEnd());
+                if (chatScroll != null && chatScroll.verticalNormalizedPosition <= 0.02f && isActiveAndEnabled)
+                    StartCoroutine(ScrollChatToEnd());
             });
             while (reply == null)
             {
-                SetState(accepted ? UiText.Format("ai.thinking.time",Time.realtimeSinceStartup-sentAt) : UiText.Translate("Hosta gönderildi…"));
+                SetState(cancellationRequested ? (GameSettings.Language == 0 ? "İptal tamamlanıyor…" : "Cancelling…")
+                    : accepted ? UiText.Format("ai.thinking.time",Time.realtimeSinceStartup-sentAt) : UiText.Translate("Hosta gönderildi…"));
                 yield return null;
             }
             if (live != null) Destroy(live.gameObject);
+            if (reply.reset_conversation)
+            {
+                _conversationId = Guid.NewGuid().ToString("N");
+                AddChat(GameSettings.Language == 0 ? "AI bağlantısı kesildi; önceki isteğini yeniden belirtmen gerekebilir."
+                    : "AI connection was interrupted; you may need to restate your previous request.", UiTheme.Muted);
+            }
+
+            if (cancellationRequested)
+            {
+                AddChat(GameSettings.Language == 0 ? "AI isteği iptal edildi." : "AI request cancelled.", UiTheme.Muted);
+                SetState(GameSettings.Language == 0 ? "İptal edildi" : "Cancelled");
+                NotifyReply();
+                yield break;
+            }
 
             string error = !string.IsNullOrEmpty(reply.error) ? reply.error
                 : ProcessGatewayResponse(reply.body, questionId) ? null : "The AI reply could not be read.";
@@ -277,8 +333,9 @@ public class AiCommanderPanel : MonoBehaviour
                 ShowError(error);
                 if (_badge != null) _badge.Refresh();
             }
+            NotifyReply();
         }
-        finally { SetQueryBusy(false); }
+        finally { activeRequestId = null; cancellationRequested = false; SetQueryBusy(false); }
     }
 
     // False when the body is not JSON or carries neither a plan nor an answer.
@@ -383,6 +440,7 @@ public class AiCommanderPanel : MonoBehaviour
     private TMP_Text AddChat(string richText, Color color)
     {
         if (chatContent == null) return null;
+        bool follow = chatScroll == null || chatScroll.verticalNormalizedPosition <= 0.02f;
         if (starters.Count > 0) ClearStarters();
         var line = UiTheme.Text(chatContent.gameObject, "ChatLine", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
             UiTheme.SizeSmall, color, richText);
@@ -396,14 +454,15 @@ public class AiCommanderPanel : MonoBehaviour
             oldest.SetParent(null);
             Destroy(oldest.gameObject);
         }
-        if (chatScroll != null && isActiveAndEnabled) StartCoroutine(ScrollChatToEnd());
+        if (chatScroll != null && follow && isActiveAndEnabled) StartCoroutine(ScrollChatToEnd());
+        else if (latestButton != null) latestButton.gameObject.SetActive(true);
         return line;
     }
 
     // Replies that arrived while the panel was hidden could not scroll it.
     private void OnEnable()
     {
-        if (chatScroll != null) StartCoroutine(ScrollChatToEnd());
+        unread = false;
     }
 
     private System.Collections.IEnumerator ScrollChatToEnd()
@@ -460,7 +519,6 @@ public class AiCommanderPanel : MonoBehaviour
         {
             PopulateUI(_pendingPlan, shownVerdict);
             if (retryButton != null) retryButton.gameObject.SetActive(retry);
-            if (panelRoot != null) panelRoot.SetActive(true);
             return;
         }
         _pendingPlan = null;
@@ -472,7 +530,6 @@ public class AiCommanderPanel : MonoBehaviour
         ClearActions();
         if (approveButton != null) approveButton.interactable = false;
         if (retryButton != null) retryButton.gameObject.SetActive(retry);
-        if (panelRoot != null) panelRoot.SetActive(true);
     }
 
     private void ClearActions()
@@ -488,6 +545,21 @@ public class AiCommanderPanel : MonoBehaviour
 
     private void Update()
     {
+        if (uiLanguage != GameSettings.Language)
+        {
+            uiLanguage = GameSettings.Language;
+            var cancelLabel = cancelButton != null ? cancelButton.GetComponentInChildren<TMP_Text>(true) : null;
+            var latestLabel = latestButton != null ? latestButton.GetComponentInChildren<TMP_Text>(true) : null;
+            if (cancelLabel != null) cancelLabel.text = uiLanguage == 0 ? "İptal" : "Cancel";
+            if (latestLabel != null) latestLabel.text = uiLanguage == 0 ? "Yeni mesaj" : "New message";
+        }
+        if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)
+        {
+            _pendingPlan = null;
+            sentPlans.Clear();
+            if (approveButton != null) approveButton.interactable = false;
+            if (askButton != null) askButton.interactable = false;
+        }
         if (IsOpen && _shownPlan != null && shownLanguage != GameSettings.Language)
         {
             var scroll=actionsContainer!=null?actionsContainer.GetComponentInParent<ScrollRect>():null;
@@ -532,6 +604,7 @@ public class AiCommanderPanel : MonoBehaviour
     {
         ShowPlan(plan, playerId, null);
         AiRequestRouter.RememberDebugPlan(playerId, plan);
+        if (panelRoot != null) panelRoot.SetActive(true);
     }
 
     // `verdict`: the gateway reply carrying the host validator's per-action results (null for local plans).
@@ -546,22 +619,19 @@ public class AiCommanderPanel : MonoBehaviour
         PopulateUI(plan, verdict);
         if (approveButton != null) approveButton.interactable = !queryBusy && !rejected;
         if (retryButton != null) retryButton.gameObject.SetActive(false);
-        if (panelRoot != null)
-            panelRoot.SetActive(true);
     }
 
     public void HidePanel()
     {
-        if (_pendingPlan != null)
-        {
-            if (RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-                FusionSession.Instance?.SendPlanDecision(_pendingPlan.plan_id, false);
-            else AiRequestRouter.DecidePlan(_currentPlayerId, _pendingPlan.plan_id, false, out _, out _);
-        }
         if (panelRoot != null)
             panelRoot.SetActive(false);
-        _pendingPlan = null;
-        _shownPlan = null;
+    }
+
+    private void NotifyReply()
+    {
+        if (IsOpen) return;
+        unread = true;
+        HudOverlay.Toast(GameSettings.Language == 0 ? "AI: yeni mesaj" : "AI: new message");
     }
 
     public void TogglePanel()
@@ -569,7 +639,7 @@ public class AiCommanderPanel : MonoBehaviour
         if (panelRoot != null)
         {
             panelRoot.SetActive(!panelRoot.activeSelf);
-            if (panelRoot.activeSelf) ShowStarters();
+            if (panelRoot.activeSelf) { unread = false; ShowStarters(); }
         }
         else
         {
@@ -746,7 +816,8 @@ public class AiCommanderPanel : MonoBehaviour
             LogDecision(sent ? "APPROVE_SENT_TO_HOST" : "REJECT_NO_HOST", planToExecute, executed: false);
             if (sent)
             {
-                _sentPlan = planToExecute;
+                sentPlans[planToExecute.plan_id] = planToExecute;
+                Runner.StartCoroutine(WaitForPlanResult(planToExecute.plan_id));
                 AddChat(UiText.Translate("<b>Sonuç:</b> plan hosta gönderildi…"), UiTheme.Muted);
                 OnPlanApproved?.Invoke(planToExecute);
             }
@@ -764,10 +835,19 @@ public class AiCommanderPanel : MonoBehaviour
     // Client: the host's answer to the plan this player sent (FusionCommands.Rpc_ResultTo).
     public void OnHostPlanResult(string planId, bool ok, string message)
     {
-        if (_sentPlan == null || _sentPlan.plan_id != planId) return;
-        ActionPlanData plan = _sentPlan;
-        _sentPlan = null;
+        if (!sentPlans.TryGetValue(planId, out var plan)) return;
+        sentPlans.Remove(planId);
         ShowPlanResult(plan, ok, message);
+        NotifyReply();
+    }
+
+    private System.Collections.IEnumerator WaitForPlanResult(string planId)
+    {
+        yield return new WaitForSecondsRealtime(15f);
+        if (!sentPlans.ContainsKey(planId)) yield break;
+        AddChat(GameSettings.Language == 0 ? "Plan sonucu doğrulanamadı. Otomatik yeniden yürütülmeyecek."
+            : "Plan result could not be confirmed. It will not run again automatically.", UiTheme.Muted);
+        NotifyReply();
     }
 
     // `message`: a per-action report (FormatReport) or, for a plan refused as a whole, its reason.
@@ -870,6 +950,7 @@ public class AiCommanderPanel : MonoBehaviour
         while (Time.unscaledTime < until)
         {
             yield return wait;
+            if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded) yield break;
             if (!done()) continue;
             AddChat(UiText.Format("ai.chat.result",Plain(line)), UiTheme.GoldText);
             yield break;
@@ -947,6 +1028,7 @@ public class AiCommanderPanel : MonoBehaviour
 
         HudOverlay.Toast("Plan rejected");
         OnPlanRejected?.Invoke(planToReject);
+        ShowMessage(UiText.Translate("Plan reddedildi."), "", retry: false);
         HidePanel();
     }
 

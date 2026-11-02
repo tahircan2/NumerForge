@@ -76,7 +76,7 @@ AGENT_IMPORT_ERROR = None
 MODEL_NAME = None
 try:
     from agent_runner import (MODEL_NAME, _error_code, budget_exhausted, rejection_reasons, run_agent_traced, selftest,
-                              spend, strategy_directive, log_strategy)
+                              spend, strategy_directive, log_strategy, cancel_question)
 except Exception as e:
     AGENT_IMPORT_ERROR = str(e)
     logger.error(f"Could not import agent_runner ({e}); /query answers 503 until it loads.")
@@ -208,6 +208,21 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
             logger.info(f"Strategy {result.get('posture') if result['ok'] else result['error_code']} "
                         f"({result.get('latency_ms', '-')} ms)")
             self._send_json(200 if result["ok"] else 502, result)
+            return
+        if self.path == "/cancel":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                if not 0 < length <= 512:
+                    raise ValueError("Invalid cancellation")
+                data = json.loads(self.rfile.read(length))
+                player = resolve_player(data.get("session_id"))
+                ticket = data.get("ticket")
+                if not isinstance(ticket, str) or not TICKET.fullmatch(ticket):
+                    raise ValueError("Invalid cancellation")
+            except (ValueError, TypeError, AttributeError):
+                self._send_json(400, {"ok": False})
+                return
+            self._send_json(200, {"ok": cancel_question(player, ticket) if AGENT_IMPORT_ERROR is None else False})
             return
         if self.path == "/query":
             content_length = int(self.headers.get("Content-Length", 0))
