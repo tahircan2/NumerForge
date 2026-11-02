@@ -408,6 +408,12 @@ public class NetworkedActionRequest : MonoBehaviour
     // Explored by `team` only: an AI order never reveals or uses a node the team has not seen.
     private static ResourceNode KnownResourceAt(string team, Vector3 pos)
     {
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b is not Farm farm || b.teamId != team || b.IsDestroyed || b.IsUnderConstruction || farm.Field == null) continue;
+            var bounds = Building.FootprintBounds(b.buildingType, b.transform.position);
+            if (bounds.Contains(new Vector3(pos.x, bounds.center.y, pos.z))) return farm.Field;
+        }
         ResourceNode best = null;
         float bestSq = 3f * 3f;
         foreach (var n in FogOfWarManager.RegisteredResources)
@@ -505,11 +511,11 @@ public class NetworkedActionRequest : MonoBehaviour
     public bool ExecuteHostGatherValidation(string requestingPlayerId, string unitNetworkId, string resourceNodeName)
     {
         Unit u = FindUnitById(unitNetworkId);
-        ResourceNode node = FindResourceNodeByName(resourceNodeName);
+        ResourceNode node = FindResourceNodeByName(requestingPlayerId, resourceNodeName);
 
         if (u is WorkerUnit worker && node != null)
         {
-            if (worker.teamId != requestingPlayerId) return false;
+            if (worker.teamId != requestingPlayerId || worker.IsDead || worker.IsGarrisoned || node.IsDepleted || !node.UsableBy(requestingPlayerId)) return false;
             worker.CommandGather(node);
             Debug.Log($"[ActionRequest PASS] Host ordered worker '{unitNetworkId}' to gather '{resourceNodeName}'.");
             return true;
@@ -708,8 +714,11 @@ public class NetworkedActionRequest : MonoBehaviour
         return null;
     }
 
-    private ResourceNode FindResourceNodeByName(string name)
+    private ResourceNode FindResourceNodeByName(string team, string name)
     {
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b is Farm farm && b.teamId == team && !b.IsDestroyed && !b.IsUnderConstruction
+                && farm.Field != null && farm.Field.name == name) return farm.Field;
         foreach (var n in FogOfWarManager.RegisteredResources)
         {
             if (n != null && n.name == name) return n;

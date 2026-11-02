@@ -45,10 +45,70 @@ public static class FarmChecks
         }
         finally { Object.DestroyImmediate(a.gameObject); Object.DestroyImmediate(b.gameObject); }
 
+        CheckCommandTargets(node, workers[0], failures);
+
         foreach (var w in workers) Object.DestroyImmediate(w.gameObject);
         Object.DestroyImmediate(go);
         // the wild node deactivated itself on depletion; DestroyImmediate works on inactive objects too
         Object.DestroyImmediate(wild.gameObject);
         return failures.Count == 0 ? "FarmChecks PASS" : "FarmChecks FAIL: " + string.Join("; ", failures);
+    }
+
+    private static void CheckCommandTargets(ResourceNode field, WorkerUnit worker, List<string> failures)
+    {
+        void Check(bool ok, string what) { if (!ok) failures.Add(what); }
+        var farm = field.gameObject.AddComponent<Farm>();
+        farm.buildingType = BuildingType.Farm;
+        farm.teamId = "Player1";
+        farm.currentHealth = 100;
+        typeof(Farm).GetField("<Field>k__BackingField", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .SetValue(farm, field);
+        worker.unitId = "FarmCheckWorker";
+        worker.teamId = "Player1";
+        worker.currentHealth = 30;
+        field.amountRemaining = 0; // An empty renewable/re-sowable field remains a valid assignment.
+        var commandObject = new GameObject("FarmCommandCheck");
+        var commands = commandObject.AddComponent<NetworkedActionRequest>();
+        var known = typeof(NetworkedActionRequest).GetMethod("KnownResourceAt", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+        var wild = new GameObject("FarmCommandWild").AddComponent<ResourceNode>();
+        wild.amountRemaining = 10;
+        FogOfWarManager.RegisterBuilding(farm);
+        FogOfWarManager.RegisterUnit(worker);
+        FogOfWarManager.RegisterResource(wild);
+        ResourceNode At(string team) => (ResourceNode)known.Invoke(null, new object[] { team, farm.transform.position });
+        try
+        {
+            Check(commands.ExecuteHostGatherValidation("Player1", worker.unitId, field.name) && worker.TargetResource == field,
+                "host gather resolves an own finished field by name, including an empty field");
+            Check(At("Player1") == field && At("Player2") != field, "AI position lookup resolves only the owner's farm");
+            NetworkedActionRequest.OrderAt(worker, farm.transform.position, farm.transform.position);
+            Check(worker.TargetResource == field, "AI order assigns a worker to its field");
+            farm.IsUnderConstruction = true;
+            Check(!commands.ExecuteHostGatherValidation("Player1", worker.unitId, field.name) && At("Player1") != field,
+                "an unfinished field is not harvestable");
+            farm.IsUnderConstruction = false;
+            farm.currentHealth = 0;
+            Check(!commands.ExecuteHostGatherValidation("Player1", worker.unitId, field.name) && At("Player1") != field,
+                "a destroyed field is not harvestable");
+            farm.currentHealth = 100;
+            farm.teamId = "Player2";
+            Check(!commands.ExecuteHostGatherValidation("Player1", worker.unitId, field.name) && worker.TargetResource == field,
+                "enemy-farm rejection preserves the existing worker order");
+            farm.teamId = "Player1";
+            worker.garrisonedIn = "FixtureTC";
+            Check(!commands.ExecuteHostGatherValidation("Player1", worker.unitId, field.name), "garrisoned worker cannot gather");
+            worker.garrisonedIn = null;
+            Check(commands.ExecuteHostGatherValidation("Player1", worker.unitId, wild.name) && worker.TargetResource == wild,
+                "wild resource name lookup still works");
+            Check(!commands.ExecuteHostGatherValidation("Player2", worker.unitId, wild.name) && worker.TargetResource == wild,
+                "another player cannot replace the worker's gather order");
+        }
+        finally
+        {
+            FogOfWarManager.UnregisterBuilding(farm);
+            FogOfWarManager.UnregisterUnit(worker);
+            Object.DestroyImmediate(wild.gameObject);
+            Object.DestroyImmediate(commandObject);
+        }
     }
 }
