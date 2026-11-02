@@ -1056,14 +1056,15 @@ public class AiCommanderPanel : MonoBehaviour
         a.targetTile != ActionData.NoTile ? $"({a.targetTile.x}, {a.targetTile.y})" : a.targetZone ?? "";
 
     /// <summary>Nearest idle worker, else any free one; never one already building, whose site a new order would cancel (AR-Q6a loop).</summary>
-    public static WorkerUnit PickBuilder(IEnumerable<WorkerUnit> workers, string team, Vector3 buildPos, ICollection<WorkerUnit> taken)
+    public static WorkerUnit PickBuilder(IEnumerable<WorkerUnit> workers, string team, Vector3 buildPos, ICollection<WorkerUnit> taken,
+        ISet<string> excluded = null)
     {
         WorkerUnit best = null;
         float shortestDist = float.MaxValue;
         foreach (var w in workers)
         {
             // A second build order would cancel this plan's earlier site; the validator reserved one worker per BUILD.
-            if (w == null || w.teamId != team || w.IsDead || w.isConstructing || taken.Contains(w)) continue;
+            if (!GameActionValidator.IsAvailableBuilder(w, team, excluded) || taken.Contains(w)) continue;
             float d = Vector3.Distance(w.transform.position, buildPos);
             if (w.state == UnitState.Idle && d < shortestDist) { best = w; shortestDist = d; }
             else if (best == null) best = w;
@@ -1099,6 +1100,7 @@ public class AiCommanderPanel : MonoBehaviour
         bool local = SelectionManager.Instance == null || SelectionManager.Instance.playerTeam == team;
         WorldClickFeedback feedback = local ? WorldClickFeedback.Instance : null;
         var planBuilders = new HashSet<WorkerUnit>();
+        var reservedMovers = GameActionValidator.MoveReservations(plan.actions.ConvertAll(GameActionValidator.ActionDataToDictionary));
         int failed = 0;
 
         foreach (var action in plan.actions)
@@ -1158,7 +1160,7 @@ public class AiCommanderPanel : MonoBehaviour
                     Enum.TryParse(action.buildingType, out BuildingType buildType);
                     Vector3 buildPos = TileToWorld(action.targetTile);
 
-                    WorkerUnit assignedWorker = PickBuilder(FindObjectsByType<WorkerUnit>(), team, buildPos, planBuilders);
+                    WorkerUnit assignedWorker = PickBuilder(FindObjectsByType<WorkerUnit>(), team, buildPos, planBuilders, reservedMovers);
 
                     ok = assignedWorker != null && net.ExecuteHostBuildValidation(team, assignedWorker.unitId, buildType, buildPos);
                     if (ok) planBuilders.Add(assignedWorker);

@@ -181,6 +181,7 @@ public class GameActionValidator : MonoBehaviour
 
         // Clone state so validation simulates resource deductions atomically across the plan
         AuthoritativePlayerState workingState = (state ?? GetCurrentAuthoritativeState(playerId)).Clone();
+        workingState.buildExcludedUnits.UnionWith(MoveReservations(actions));
 
         foreach (var action in actions)
         {
@@ -230,6 +231,21 @@ public class GameActionValidator : MonoBehaviour
         if (!string.IsNullOrEmpty(a.targetUnitId)) d["target_unit_id"] = a.targetUnitId;
         return d;
     }
+
+    // A later move also replaces construction, so builders exclude movers from the entire plan.
+    public static HashSet<string> MoveReservations(List<Dictionary<string, object>> actions)
+    {
+        var reserved = new HashSet<string>();
+        foreach (var action in actions)
+            if (action != null && action.TryGetValue("action_type", out var type) && type?.ToString() == "MOVE_GROUP"
+                && action.TryGetValue("unit_ids", out var ids) && ids != null)
+                reserved.UnionWith(ExtractStringList(ids));
+        return reserved;
+    }
+
+    public static bool IsAvailableBuilder(WorkerUnit worker, string team, ISet<string> excluded = null) =>
+        worker != null && worker.teamId == team && !worker.IsDead && !worker.IsGarrisoned && !worker.isConstructing
+        && !(excluded?.Contains(worker.unitId) ?? false);
 
     // ── TRAIN_UNIT ────────────────────────────────────────────────────────
     private static ValidationResult ValidateTrainUnit(
@@ -335,7 +351,7 @@ public class GameActionValidator : MonoBehaviour
         // 6. One distinct living worker per BUILD, never one already building: a new order cancels its current site.
         int workers = 0;
         foreach (var w in Object.FindObjectsByType<WorkerUnit>())
-            if (w != null && !w.IsDead && !w.isConstructing && w.teamId == playerId) workers++;
+            if (IsAvailableBuilder(w, playerId, state.buildExcludedUnits)) workers++;
         if (state.plannedBuilders >= workers)
             return ValidationResult.Fail(RejectionReason.TargetNotFound, $"No free living Worker to build '{btype}'");
 
@@ -720,6 +736,7 @@ public class AuthoritativePlayerState
     [NonSerialized] public Dictionary<BuildingType, int> plannedTrainSlots = new Dictionary<BuildingType, int>();
     [NonSerialized] public List<RectInt> plannedSites = new List<RectInt>();
     [NonSerialized] public int plannedBuilders;
+    [NonSerialized] public HashSet<string> buildExcludedUnits = new HashSet<string>();
     [NonSerialized] public HashSet<string> plannedMovers = new HashSet<string>();
     [NonSerialized] public HashSet<(Unit, string)> plannedCasts = new HashSet<(Unit, string)>();
 
