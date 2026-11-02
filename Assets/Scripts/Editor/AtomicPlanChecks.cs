@@ -67,6 +67,7 @@ public static class AtomicPlanChecks
 
             CheckBuilderReservations(eco, tc);
             CheckOperationApproach(caster, target, eco);
+            CheckTrainingTargets(tc, eco);
 
             // Force the old queue+IsTraining tie: one full/stalled TC and one training TC with one free slot.
             var free = Building.Create(BuildingType.TownCenter, "Player1", Vector3.right * 20, "atomic-free");
@@ -96,6 +97,50 @@ public static class AtomicPlanChecks
             try { EditorSceneManager.CloseScene(scene, true); }
             finally { gridInstance.SetValue(null, previousGrid); }
         }
+    }
+
+    private static void CheckTrainingTargets(Building producer, TeamEconomyData economy)
+    {
+        var queueField = typeof(Building).GetField("buildQueue", BindingFlags.Instance | BindingFlags.NonPublic);
+        (UnitType type, Vector3? target)[] Entries() =>
+            ((Queue<(UnitType type, Vector3? target)>)queueField.GetValue(producer)).ToArray();
+        var a = new Vector2Int(4, 4);
+        var b = new Vector2Int(8, 8);
+        Vector3 World(Vector2Int tile) => CoordinateUtility.GridToWorld(tile, 40, 40);
+        int food = economy.food, wood = economy.wood, gold = economy.gold, pop = economy.currentPopulation;
+        bool hasRally = producer.HasRallyPoint;
+        Vector3 oldRally = producer.RallyPoint;
+        producer.HasRallyPoint = true;
+        producer.RallyPoint = Vector3.forward * 5;
+        Check(producer.TrainUnit(UnitType.Worker), "Existing manual training is queued first.");
+        var plan = new ActionPlanData { plan_id = Guid.NewGuid().ToString("N"), actions = new List<ActionData>
+        {
+            new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, targetTile = a },
+            new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, targetTile = b }
+        } };
+        Check(AiCommanderPanel.ExecutePlanOnHost(plan, "Player1", out var reason), "Different same-producer targets execute: " + reason);
+        var entries = Entries();
+        Check(entries.Length == 3 && entries[0].target == null && entries[1].target == World(a) && entries[2].target == World(b),
+            "Manual entry remains dynamic; both approved targets survive in FIFO order.");
+        Check(producer.HasRallyPoint && producer.RallyPoint == Vector3.forward * 5,
+            "AI training never changes the producer's manual rally.");
+        Check(producer.TrainingUnit == UnitType.Worker && Array.TrueForAll(producer.QueuedUnits, t => t == UnitType.Worker),
+            "Existing queue telemetry still reports unit types.");
+        int beforeCancel = economy.food;
+        Check(producer.CancelLastQueuedUnit() && Entries().Length == 2 && Entries()[1].target == World(a)
+            && economy.food == beforeCancel + GameData.GetUnit(UnitType.Worker).cost.food, "Last cancellation removes the matching target and refunds once.");
+        Check(producer.TrainUnit(UnitType.Worker), "Manual training after AI remains available.");
+        producer.RallyPoint = Vector3.left * 7;
+        entries = Entries();
+        Check(entries[0].target == null && entries[1].target == World(a) && entries[2].target == null,
+            "Later manual rally changes preserve explicit targets and dynamic manual entries.");
+        while (producer.QueueCount > 0) Check(producer.CancelLastQueuedUnit(), "Cancel fixture queue.");
+        Check(!producer.IsTraining && producer.TrainingUnit == null && producer.QueuedUnits.Length == 0
+            && economy.food == food && economy.wood == wood && economy.gold == gold && economy.currentPopulation == pop,
+            "Complete cancellation restores all costs, population and empty queue state.");
+        producer.HasRallyPoint = hasRally;
+        producer.RallyPoint = oldRally;
+        Debug.Log("[TrainingTargetChecks] PASS: same-producer A/B targets, manual rally isolation, queue DTO, cancellation/refund.");
     }
 
     private static void CheckOperationApproach(Unit caster, Unit target, TeamEconomyData economy)

@@ -1113,20 +1113,15 @@ public class AiCommanderPanel : MonoBehaviour
                     Enum.TryParse(action.unitType, out UnitType unitType);
                     Enum.TryParse(GameData.GetUnit(unitType).trainedAt, out BuildingType bType);
                     int trainCount = Mathf.Max(1, action.count);
-                    // Optional target: the producer's rally sends each new unit there with OrderAt (gather / fight).
+                    // Preserve this action's destination without changing other queued units or the manual rally.
                     Vector2Int rallyTile = action.targetTile;
                     bool rally = rallyTile != ActionData.NoTile || GameActionValidator.TryResolveZoneTile(action.targetZone, out rallyTile);
                     ok = true;
                     for (int i = 0; i < trainCount; i++)
                     {
                         Building producer = net.FindBestProductionBuilding(team, bType, unitType);
-                        bool queued = producer != null && net.ExecuteHostTrainValidation(team, bType, producer.buildingId, unitType);
-                        if (queued && rally)
-                        {
-                            producer.RallyPoint = TileToWorld(rallyTile);
-                            producer.HasRallyPoint = true;
-                            producer.RallyOrders = true;
-                        }
+                        bool queued = producer != null && net.ExecuteHostTrainValidation(team, bType, producer.buildingId, unitType,
+                            rally ? TileToWorld(rallyTile) : (Vector3?)null);
                         ok &= queued;
                     }
                     Debug.Log($"[AiCommander Execute] TRAIN_UNIT: {trainCount}x {action.unitType} queued at {bType}.");
