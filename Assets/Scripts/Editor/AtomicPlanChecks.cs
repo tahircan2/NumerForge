@@ -66,6 +66,7 @@ public static class AtomicPlanChecks
             Check(!GameActionValidator.ValidatePlan(new List<ActionData> { null }, null, "Player1").AllValid, "Null action fails closed.");
 
             CheckBuilderReservations(eco, tc);
+            CheckOperationApproach(caster, target, eco);
 
             // Force the old queue+IsTraining tie: one full/stalled TC and one training TC with one free slot.
             var free = Building.Create(BuildingType.TownCenter, "Player1", Vector3.right * 20, "atomic-free");
@@ -94,6 +95,122 @@ public static class AtomicPlanChecks
             SceneManager.SetActiveScene(previous);
             try { EditorSceneManager.CloseScene(scene, true); }
             finally { gridInstance.SetValue(null, previousGrid); }
+        }
+    }
+
+    private static void CheckOperationApproach(Unit caster, Unit target, TeamEconomyData economy)
+    {
+        var fogInstance = typeof(FogOfWarManager).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic);
+        var previousFog = fogInstance.GetValue(null);
+        var fog = new GameObject("OperationFog").AddComponent<FogOfWarManager>();
+        fogInstance.SetValue(null, fog);
+        var visible = new FogState[40, 40];
+        for (int x = 0; x < 40; x++) for (int y = 0; y < 40; y++) visible[x, y] = FogState.Visible;
+        typeof(FogOfWarManager).GetField("player1Fog", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(fog, visible);
+        typeof(FogOfWarManager).GetField("player2Fog", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(fog, visible);
+        var approach = typeof(OperationService).GetMethod("ApproachAndCast", BindingFlags.Static | BindingFlags.NonPublic);
+        var def = GameData.GetOperation("SUBTRACT");
+        System.Collections.IEnumerator Begin()
+        {
+            caster.Stop();
+            target.transform.position = caster.transform.position + Vector3.right * (def.range + 2);
+            var run = (System.Collections.IEnumerator)approach.Invoke(null, new object[] { caster, def.name, target, def.paramMin, caster.OrderRevision });
+            Check(run.MoveNext(), "Visible out-of-range target starts approach.");
+            return run;
+        }
+        target.teamId = "Player2";
+        try
+        {
+            int essence = economy.numberEssence, value = target.unitValue;
+            var run = Begin();
+            Check(economy.numberEssence == essence, "Approach does not charge before cast.");
+            caster.Stop();
+            int revision = caster.OrderRevision;
+            Check(!run.MoveNext() && caster.OrderRevision == revision, "Stop cancels without stale cleanup.");
+            run = Begin();
+            caster.MoveTo(Vector3.forward * 3);
+            revision = caster.OrderRevision;
+            Check(!run.MoveNext() && caster.OrderRevision == revision, "New move survives old approach.");
+            run = Begin();
+            caster.Attack(target);
+            Check(!run.MoveNext() && caster.attackTarget == target, "New attack survives old approach.");
+            run = Begin();
+            revision = caster.OrderRevision;
+            Check(!OperationService.TryCastOrApproach(caster, "not-an-operation", target, 0, out _)
+                && caster.OrderRevision == revision && run.MoveNext(), "Invalid operation preserves existing approach.");
+            var node = GridManager.Instance.NodeFromWorldPoint(target.transform.position);
+            visible[node.gridX, node.gridY] = FogState.Unexplored;
+            target.transform.position += Vector3.right;
+            var hidden = GridManager.Instance.NodeFromWorldPoint(target.transform.position);
+            visible[hidden.gridX, hidden.gridY] = FogState.Unexplored;
+            Check(!run.MoveNext() && caster.state == UnitState.Idle, "Fog loss stops approach before following hidden target.");
+            visible[node.gridX, node.gridY] = visible[hidden.gridX, hidden.gridY] = FogState.Visible;
+            run = Begin();
+            target.garrisonedIn = "test-garrison";
+            Check(!run.MoveNext() && caster.state == UnitState.Idle, "Garrisoned target cancels approach.");
+            target.garrisonedIn = null;
+            run = Begin();
+            economy.numberEssence = 0;
+            Check(!run.MoveNext() && caster.state == UnitState.Idle, "Lost affordability stops approach.");
+            economy.numberEssence = essence;
+            run = Begin();
+            economy.currentAge = 0;
+            Check(!run.MoveNext() && caster.state == UnitState.Idle, "Lost age requirement stops approach.");
+            economy.currentAge = 3;
+            run = Begin();
+            OperationService.ApplyCooldownSnapshot(caster, def.name + "=10");
+            Check(!run.MoveNext() && caster.state == UnitState.Idle, "New cooldown stops approach.");
+            OperationService.ApplyCooldownSnapshot(caster, "");
+            run = Begin();
+            target.currentHealth = 0;
+            Check(!run.MoveNext() && caster.state == UnitState.Idle, "Dead target stops approach.");
+            target.currentHealth = target.maxHealth;
+            run = Begin();
+            var deadline = Array.Find(run.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic), f => f.Name.StartsWith("<deadline>"));
+            Check(deadline != null, "Iterator fixture finds real approach deadline.");
+            deadline.SetValue(run, Time.time - 1f);
+            Check(!run.MoveNext() && caster.state == UnitState.Idle, "Timeout stops owned movement.");
+            var victoryInstance = typeof(GameVictoryManager).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic);
+            var previousVictory = victoryInstance.GetValue(null);
+            var victory = new GameObject("OperationVictory").AddComponent<GameVictoryManager>();
+            victoryInstance.SetValue(null, victory);
+            try
+            {
+                run = Begin();
+                typeof(GameVictoryManager).GetField("gameEnded", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(victory, true);
+                Check(!run.MoveNext() && caster.state == UnitState.Idle
+                    && !OperationService.TryCastOrApproach(caster, def.name, target, def.paramMin, out _), "Match end stops and rejects operations.");
+            }
+            finally
+            {
+                victoryInstance.SetValue(null, previousVictory);
+                UnityEngine.Object.DestroyImmediate(victory.gameObject);
+            }
+            run = Begin();
+            caster.SetGarrisoned("test-garrison");
+            Check(!run.MoveNext(), "Garrison order supersedes approach.");
+            caster.SetGarrisoned(null);
+            Check(economy.numberEssence == essence && target.unitValue == value, "Cancelled approaches never cast or charge.");
+            run = Begin();
+            target.transform.position = caster.transform.position + Vector3.right;
+            Check(!run.MoveNext() && target.unitValue == OperationService.ValueAfter(def, value, def.paramMin)
+                && economy.numberEssence == essence - OperationService.EffectiveCost(caster, def), "Arrival casts and charges once.");
+            OperationService.ApplyCooldownSnapshot(caster, "");
+            run = Begin();
+            target.transform.position = caster.transform.position + Vector3.right;
+            Check(OperationService.TryCast(caster, def.name, target, def.paramMin, out _), "Replacement valid operation casts.");
+            revision = caster.OrderRevision;
+            essence = economy.numberEssence;
+            Check(!run.MoveNext() && caster.OrderRevision == revision && economy.numberEssence == essence,
+                "Old approach cannot cast or stop after replacement operation.");
+            Debug.Log("[OperationApproachChecks] PASS: replacement orders, invalid operation, fog, garrison, affordability, age, cooldown, death, timeout, match end, arrival.");
+        }
+        finally
+        {
+            target.teamId = "Player1";
+            target.garrisonedIn = null;
+            fogInstance.SetValue(null, previousFog);
+            UnityEngine.Object.DestroyImmediate(fog.gameObject);
         }
     }
 
