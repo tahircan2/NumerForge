@@ -17,10 +17,13 @@ public static class AtomicPlanChecks
         var existingEconomy = UnityEngine.Object.FindAnyObjectByType<PlayerEconomy>();
         var previousP1 = existingEconomy != null ? existingEconomy.player1Economy : null;
         var previousP2 = existingEconomy != null ? existingEconomy.player2Economy : null;
+        var gridInstance = typeof(GridManager).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic);
+        var previousGrid = gridInstance.GetValue(null);
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
         SceneManager.SetActiveScene(scene);
         try
         {
+            gridInstance.SetValue(null, CreateBuilderGrid());
             var economy = PlayerEconomy.Instance;
             economy.player1Economy = TeamEconomyData.CreateStarting();
             economy.player2Economy = TeamEconomyData.CreateStarting();
@@ -62,6 +65,8 @@ public static class AtomicPlanChecks
             Check(!GameActionValidator.ValidatePlan(new List<ActionData> { move }, null, "Player1").AllValid, "GameObject alias must not pass exact-ID execution contract.");
             Check(!GameActionValidator.ValidatePlan(new List<ActionData> { null }, null, "Player1").AllValid, "Null action fails closed.");
 
+            CheckBuilderReservations(eco, tc);
+
             // Force the old queue+IsTraining tie: one full/stalled TC and one training TC with one free slot.
             var free = Building.Create(BuildingType.TownCenter, "Player1", Vector3.right * 20, "atomic-free");
             free.currentHealth = free.maxHealth = GameData.GetBuilding(free.buildingType).hp;
@@ -81,10 +86,80 @@ public static class AtomicPlanChecks
             foreach (var unit in new List<Unit>(FogOfWarManager.RegisteredUnits))
                 if (unit != null && unit.gameObject.scene == scene) FogOfWarManager.UnregisterUnit(unit);
             foreach (var building in new List<Building>(FogOfWarManager.RegisteredBuildings))
-                if (building != null && building.gameObject.scene == scene) FogOfWarManager.UnregisterBuilding(building);
+                if (building != null && building.gameObject.scene == scene)
+                {
+                    FogOfWarManager.UnregisterBuilding(building);
+                    UnityEngine.Object.DestroyImmediate(building.gameObject);
+                }
             SceneManager.SetActiveScene(previous);
-            EditorSceneManager.CloseScene(scene, true);
+            try { EditorSceneManager.CloseScene(scene, true); }
+            finally { gridInstance.SetValue(null, previousGrid); }
         }
+    }
+
+    private static GridManager CreateBuilderGrid()
+    {
+        var grid = new GameObject("BuilderGrid").AddComponent<GridManager>();
+        grid.gridSizeX = grid.gridSizeY = 40;
+        grid.nodeRadius = .5f;
+        var nodes = new Node[40, 40];
+        for (int x = 0; x < 40; x++)
+            for (int y = 0; y < 40; y++)
+                nodes[x, y] = new Node(true, CoordinateUtility.GridToWorld(new Vector2Int(x, y), 40, 40), x, y);
+        typeof(GridManager).GetField("grid", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(grid, nodes);
+        typeof(GridManager).GetField("nodeDiameter", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(grid, 1f);
+        return grid;
+    }
+
+    private static void CheckBuilderReservations(TeamEconomyData economy, Building tc)
+    {
+        WorkerUnit Worker(string id, Vector3 position)
+        {
+            var w = new GameObject(id).AddComponent<WorkerUnit>();
+            w.unitId = id; w.teamId = "Player1"; w.unitType = UnitType.Worker; w.currentHealth = 30;
+            w.transform.position = position;
+            FogOfWarManager.RegisterUnit(w);
+            return w;
+        }
+        var mover = Worker("reserved-mover", Vector3.zero);
+        var build = new ActionData { actionType = "BUILD", buildingType = "House", targetTile = new Vector2Int(8, 8) };
+        var move = new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string> { mover.unitId }, targetTile = new Vector2Int(28, 28) };
+        ActionPlanData Plan(params ActionData[] actions) => new ActionPlanData { plan_id = Guid.NewGuid().ToString("N"), actions = new List<ActionData>(actions) };
+        bool Valid(params ActionData[] actions) => GameActionValidator.ValidatePlan(new List<ActionData>(actions), null, "Player1").AllValid;
+        int food = economy.food, wood = economy.wood, gold = economy.gold, buildings = FogOfWarManager.RegisteredBuildings.Count;
+        Check(Valid(build), "The standalone BUILD is legal before testing a move conflict.");
+        Check(!Valid(build, move) && !Valid(move, build), "The only worker cannot build and move in either action order.");
+        Check(!AiCommanderPanel.ExecutePlanOnHost(Plan(build, move), "Player1", out _)
+            && !AiCommanderPanel.ExecutePlanOnHost(Plan(move, build), "Player1", out _), "Both conflicting orders must be refused before execution.");
+        Check(economy.food == food && economy.wood == wood && economy.gold == gold && !mover.isConstructing
+            && FogOfWarManager.RegisteredBuildings.Count == buildings, "Rejected conflict has no world or resource mutation.");
+        var builder = Worker("dedicated-builder", Vector3.right * 10);
+        Check(Valid(build, move) && Valid(move, build), "A separate builder allows either action order.");
+        var reserved = GameActionValidator.MoveReservations(new List<Dictionary<string, object>>
+            { GameActionValidator.ActionDataToDictionary(build), GameActionValidator.ActionDataToDictionary(move) });
+        Check(AiCommanderPanel.PickBuilder(new[] { mover, builder }, "Player1", Vector3.zero, new HashSet<WorkerUnit>(), reserved) == builder,
+            "Executor chooses the unreserved builder even if mover is closer.");
+        builder.garrisonedIn = tc.buildingId;
+        Check(!Valid(build, move) && AiCommanderPanel.PickBuilder(new[] { mover, builder }, "Player1", Vector3.zero,
+            new HashSet<WorkerUnit>(), reserved) == null, "Garrisoned builder is excluded by validation and execution.");
+        builder.garrisonedIn = null;
+        builder.isConstructing = true;
+        Check(!Valid(build, move), "Already constructing worker is not available.");
+        builder.isConstructing = false;
+        builder.currentHealth = 0;
+        Check(!Valid(build, move), "Dead worker is not available.");
+        builder.currentHealth = 30;
+        builder.teamId = "Player2";
+        Check(!Valid(build, move), "Enemy worker is not available.");
+        builder.teamId = "Player1";
+        var secondBuild = new ActionData { actionType = "BUILD", buildingType = "House", targetTile = new Vector2Int(14, 8) };
+        Check(!Valid(build, secondBuild, move), "Two BUILD orders need two workers besides the mover.");
+        var other = Worker("second-builder", Vector3.right * 15);
+        Check(Valid(build, secondBuild, move), "Two independent builders can cover two sites.");
+        Check(AiCommanderPanel.ExecutePlanOnHost(Plan(build, move), "Player1", out string reason), "BUILD then MOVE must execute: " + reason);
+        Check(builder.isConstructing && !mover.isConstructing && !other.isConstructing, "Movement must not cancel the first builder.");
+        Check(AiCommanderPanel.ExecutePlanOnHost(Plan(move, secondBuild), "Player1", out reason), "MOVE then BUILD must execute: " + reason);
+        Check(builder.isConstructing && other.isConstructing && !mover.isConstructing, "Second plan preserves first site and uses the other builder.");
     }
 
     private static void Check(bool ok, string message) { if (!ok) throw new InvalidOperationException(message); }
