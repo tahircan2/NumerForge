@@ -95,9 +95,27 @@ public class NetworkCommandChecks : MonoBehaviour
             string.Join(", ", rows.Select(row => row.actionIndex + ":" + row.state))));
     }
 
+    private static ActionPlanData OutcomePlanFor(Vector3 origin)
+    {
+        var position = BuildSpot(BuildingType.House, origin);
+        var tile = GridManager.Instance.NodeFromWorldPoint(position);
+        return new ActionPlanData
+        {
+            plan_id = OutcomePlan,
+            actions = new System.Collections.Generic.List<ActionData>
+            {
+                new() { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, reason = "Network check" },
+                new() { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, reason = "Network check" },
+                new() { actionType = "BUILD", buildingType = "House", targetTile = new Vector2Int(tile.gridX, tile.gridY), reason = "Network check" },
+                new() { actionType = "TRAIN_UNIT", unitType = "Spearman", count = 2, reason = "Network loss check" }
+            }
+        };
+    }
+
     private IEnumerator CheckAiOutcomes()
     {
         bool host = RTSNetworkManager.Instance.IsHostAuthority;
+        AiCommanderPanel panel = !host && !Application.isBatchMode ? AiCommanderPanel.Instance : null;
         const string lossProducer = "Player2_Barracks_0";
         if (host)
         {
@@ -111,19 +129,7 @@ public class NetworkCommandChecks : MonoBehaviour
                 Application.Quit(1);
                 yield break;
             }
-            var position = BuildSpot(BuildingType.House, producer.transform.position);
-            var tile = GridManager.Instance.NodeFromWorldPoint(position);
-            var plan = new ActionPlanData
-            {
-                plan_id = OutcomePlan,
-                actions = new System.Collections.Generic.List<ActionData>
-                {
-                    new() { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, reason = "Network check" },
-                    new() { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, reason = "Network check" },
-                    new() { actionType = "BUILD", buildingType = "House", targetTile = new Vector2Int(tile.gridX, tile.gridY), reason = "Network check" },
-                    new() { actionType = "TRAIN_UNIT", unitType = "Spearman", count = 2, reason = "Network loss check" }
-                }
-            };
+            var plan = OutcomePlanFor(producer.transform.position);
             bool cheats = DebugCheatManager.CheatsAvailable;
             try
             {
@@ -135,8 +141,18 @@ public class NetworkCommandChecks : MonoBehaviour
         else
         {
             yield return new WaitForSecondsRealtime(2f);
-            bool sent = false;
-            yield return Check("remote plan decision sent", () => sent = FusionSession.Instance.SendPlanDecision(OutcomePlan, true), () => sent, 1f);
+            if (panel != null)
+            {
+                panel.ShowPlan(OutcomePlanFor(BuildingById("Player2_TownCenter_0").transform.position), Team);
+                panel.OnApproveClicked();
+                panel.HidePanel();
+            }
+            else if (Application.isBatchMode)
+            {
+                bool sent = false;
+                yield return Check("remote plan decision sent", () => sent = FusionSession.Instance.SendPlanDecision(OutcomePlan, true), () => sent, 1f);
+            }
+            else yield return Check("graphical client has AI panel", null, () => panel != null, 1f);
         }
 
         if (!host)
@@ -145,6 +161,11 @@ public class NetworkCommandChecks : MonoBehaviour
             int CountLossState(string state) => ClientNetworkSync.Instance.ActionOutcomes.Count(
                 row => row.planId == OutcomePlan && row.actionIndex == 3 && row.state == state);
             yield return Check("loss fixture queued", null, () => CountLossState("Queued") == 2, 12f);
+            if (panel != null)
+            {
+                panel.TogglePanel();
+                panel.HidePanel();
+            }
             yield return Check("training cancellation replicated", () => commands.RequestCancelTrainAuthoritative(Team, lossProducer),
                 () => CountLossState("Cancelled") == 1 && CountLossState("Queued") == 1, 8f);
             yield return Check("producer loss replicated", () => commands.RequestDemolishAuthoritative(Team, lossProducer),
@@ -171,6 +192,7 @@ public class NetworkCommandChecks : MonoBehaviour
         }
 
         yield return Check("distinct completion, cancellation and producer loss outcomes", null, Completed, 120f);
+        if (panel != null) yield return CheckOutcomePanel(panel);
         if (!host)
         {
             bool sent = false;
@@ -182,6 +204,31 @@ public class NetworkCommandChecks : MonoBehaviour
         Debug.Log("[NetAiOutcome] COMPLETE " + (host ? "host" : "client"));
         if (!host) yield return new WaitForSecondsRealtime(8f);
         Application.Quit(0);
+    }
+
+    private IEnumerator CheckOutcomePanel(AiCommanderPanel panel)
+    {
+        string shotDirectory = Environment.GetCommandLineArgs().SkipWhile(a => a != "-netshots").Skip(1).FirstOrDefault();
+        string expected = GameSettings.Language == 0 ? "inşaatı tamamlandı." : "construction completed.";
+        bool HasLine(bool visible) => Resources.FindObjectsOfTypeAll<TMPro.TMP_Text>().Any(line =>
+            line.name == "ChatLine" && line.gameObject.scene == panel.gameObject.scene &&
+            (!visible || line.gameObject.activeInHierarchy) && line.text.Contains(expected));
+        yield return Check("hidden panel receives completion without opening", null,
+            () => !panel.IsOpen && panel.HasUnread && HasLine(false), 4f);
+        if (!string.IsNullOrEmpty(shotDirectory))
+        {
+            System.IO.Directory.CreateDirectory(shotDirectory);
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(shotDirectory, "outcome-hidden.png"));
+        }
+        panel.TogglePanel();
+        yield return Check("opened panel shows completion and clears unread", null,
+            () => panel.IsOpen && !panel.HasUnread && HasLine(true), 2f);
+        if (!string.IsNullOrEmpty(shotDirectory))
+        {
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(shotDirectory, "outcome-open.png"));
+        }
     }
 
     private IEnumerator CheckSiteLoss(bool host)
