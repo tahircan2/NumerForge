@@ -556,16 +556,7 @@ public class AiCommanderPanel : MonoBehaviour
         if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)
         {
             _pendingPlan = null;
-            if (sentPlans.Count > 0)
-            {
-                foreach (var sent in sentPlans.Values)
-                {
-                    if (sent.Reported) continue;
-                    ReportUnconfirmedPlan();
-                    break;
-                }
-                sentPlans.Clear();
-            }
+            FinishPendingApprovals();
             if (approveButton != null) approveButton.interactable = false;
             if (askButton != null) askButton.interactable = false;
         }
@@ -854,6 +845,7 @@ public class AiCommanderPanel : MonoBehaviour
     // Client: the host's answer to the plan this player sent (FusionCommands.Rpc_ResultTo).
     public void OnHostPlanResult(string planId, bool ok, string message)
     {
+        if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded) return;
         if (!sentPlans.TryGetValue(planId, out var sent)) return;
         sentPlans.Remove(planId);
         ShowPlanResult(sent.Plan, ok, message);
@@ -862,10 +854,33 @@ public class AiCommanderPanel : MonoBehaviour
 
     private System.Collections.IEnumerator WaitForPlanResult(string planId)
     {
-        yield return new WaitForSecondsRealtime(15f);
-        if (!sentPlans.TryGetValue(planId, out var sent) || sent.Reported) yield break;
-        sentPlans[planId] = (sent.Plan, true);
-        ReportUnconfirmedPlan();
+        float deadline = Time.realtimeSinceStartup + 15f;
+        while (this != null && sentPlans.TryGetValue(planId, out var sent))
+        {
+            if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)
+            {
+                _pendingPlan = null;
+                FinishPendingApprovals();
+                yield break;
+            }
+            if (!sent.Reported && Time.realtimeSinceStartup >= deadline)
+            {
+                sentPlans[planId] = (sent.Plan, true);
+                ReportUnconfirmedPlan();
+            }
+            yield return null;
+        }
+    }
+
+    private void FinishPendingApprovals()
+    {
+        foreach (var sent in sentPlans.Values)
+        {
+            if (sent.Reported) continue;
+            ReportUnconfirmedPlan();
+            break;
+        }
+        sentPlans.Clear();
     }
 
     private void ReportUnconfirmedPlan()

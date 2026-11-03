@@ -392,6 +392,15 @@ public class FusionSession : MonoBehaviour
                 Debug.LogWarning("[FusionSession] Invalid AI plan decision rejected.");
                 return;
             }
+#if DEVELOPMENT_BUILD
+            if (NetworkCommandChecks.ApprovalDisconnectCheck && decision.approve &&
+                decision.plan_id == NetworkCommandChecks.DisconnectPlan)
+            {
+                Debug.Log("[NetParity] PASS host received approval before disconnect");
+                Application.Quit(0);
+                return;
+            }
+#endif
             bool ok = AiRequestRouter.DecidePlan(TeamOf(runner, sender), decision.plan_id, decision.approve, out string reason, out string report);
             FusionCommands.Rpc_Result(runner, sender, "plan " + decision.plan_id, ok, string.IsNullOrEmpty(report) ? reason : report);
             return;

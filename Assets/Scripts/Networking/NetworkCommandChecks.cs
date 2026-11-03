@@ -10,11 +10,14 @@ public class NetworkCommandChecks : MonoBehaviour
 {
     private const string OutcomePlan = "07b00000000000000000000000000001";
     private static bool OutcomeCheck => Debug.isDebugBuild && Array.IndexOf(Environment.GetCommandLineArgs(), "-netaioutcome") >= 0;
+    internal const string DisconnectPlan = "07a00000000000000000000000000002";
+    internal static readonly bool ApprovalDisconnectCheck = Debug.isDebugBuild &&
+        Array.IndexOf(Environment.GetCommandLineArgs(), "-netaiapprovaldisconnect") >= 0;
     private static bool started;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
-        if (started || (!OutcomeCheck && Array.IndexOf(Environment.GetCommandLineArgs(), "-netparity") < 0)) return;
+        if (started || (!ApprovalDisconnectCheck && !OutcomeCheck && Array.IndexOf(Environment.GetCommandLineArgs(), "-netparity") < 0)) return;
         started = true;
         var go = new GameObject("NetworkCommandChecks");
         DontDestroyOnLoad(go);
@@ -284,10 +287,42 @@ public class NetworkCommandChecks : MonoBehaviour
         if (host) yield return new WaitForSecondsRealtime(3f);
     }
 
+    private IEnumerator CheckApprovalDisconnect()
+    {
+        if (RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            yield return new WaitForSecondsRealtime(30f);
+            Debug.LogError("[NetParity] FAIL host did not receive approval");
+            Application.Quit(1);
+            yield break;
+        }
+        var panel = AiCommanderPanel.Instance;
+        yield return Check("disconnect test has AI panel", null, () => panel != null);
+        var plan = OutcomePlanFor(BuildingById("Player2_TownCenter_0").transform.position);
+        plan.plan_id = DisconnectPlan;
+        panel.ShowPlan(plan, Team);
+        panel.OnApproveClicked();
+        panel.HidePanel();
+        yield return Check("host disconnect ended the match", null, () => WonByOpponentLeft(Team), 90f);
+        string expected = GameSettings.Language == 0 ? "Plan sonucu doğrulanamadı." : "Plan result could not be confirmed.";
+        int Notices() => panel.GetComponentsInChildren<TMPro.TMP_Text>(true)
+            .Count(line => line.name == "ChatLine" && line.text.Contains(expected));
+        yield return Check("disconnect shows one unconfirmed approval", null,
+            () => !panel.IsOpen && panel.HasUnread && Notices() == 1, 3f);
+        yield return new WaitForSecondsRealtime(16f);
+        yield return Check("approval timeout does not duplicate the notice", null, () => Notices() == 1, 0f);
+        Application.Quit(0);
+    }
+
     private IEnumerator Start()
     {
         yield return Check("match start", null, () => RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame, 120f);
         yield return new WaitForSecondsRealtime(3f);
+        if (ApprovalDisconnectCheck)
+        {
+            yield return CheckApprovalDisconnect();
+            yield break;
+        }
         if (OutcomeCheck)
         {
             yield return CheckAiOutcomes();
