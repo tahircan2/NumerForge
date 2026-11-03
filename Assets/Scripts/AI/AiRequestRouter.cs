@@ -174,6 +174,7 @@ public class AiRequestRouter : MonoBehaviour
         bool disconnected = net != null && net.lobbyState != NetworkLobbyState.InGame;
         if (matchEnded || (!ended && !disconnected)) return;
         matchEnded = true;
+        decisionHistory.Clear();
         trainingReceipts.Clear();
         constructionReceipts.Clear();
         plans.Clear();
@@ -200,7 +201,15 @@ public class AiRequestRouter : MonoBehaviour
     private static bool IsPlanId(string id) => id != null && id.Length == 32 && Guid.TryParseExact(id, "N", out _);
 
     // Only Forward's schema-gated local gateway response enters this store. Never a client's JSON.
-    private void RememberGatewayPlan(string team, string body)
+    private readonly Dictionary<string, List<AiPlanDecision>> decisionHistory = new();
+
+    internal static List<AiPlanDecision> HostPlanDecisions(string team)
+    {
+        if (!CombatSystem.IsAuthority || instance == null || instance.matchEnded || (team != "Player1" && team != "Player2")) return new();
+        return instance.decisionHistory.TryGetValue(team, out var rows) ? new List<AiPlanDecision>(rows) : new();
+    }
+
+    private void RememberGatewayPlan(string team, string body, string conversation = null)
     {
         if (string.IsNullOrEmpty(body)) return;
         AgentGatewayResponse response;
@@ -211,6 +220,7 @@ public class AiRequestRouter : MonoBehaviour
             || !IsPlanId(plan.plan_id)) return;
         foreach (var action in plan.actions) if (action == null) return;
         plan.Normalize();
+        plan.hostConversation = IsPlanId(conversation) ? conversation : null;
         plans[team] = plan;
     }
 
@@ -247,13 +257,28 @@ public class AiRequestRouter : MonoBehaviour
             return false;
         }
         if (instance == null || !instance.TakePlan(team, id, out var plan)) return false;
-        if (!approve) { reason = "Plan reddedildi."; return true; }
-        return AiCommanderPanel.ExecutePlanOnHost(plan, team, out reason, out report);
+        bool executed = approve && AiCommanderPanel.ExecutePlanOnHost(plan, team, out reason, out report);
+        if (!approve) reason = "Plan reddedildi.";
+        if (plan.hostConversation != null)
+        {
+            if (!instance.decisionHistory.TryGetValue(team, out var rows)) instance.decisionHistory[team] = rows = new();
+            if (rows.Count == 24) rows.RemoveAt(0);
+            rows.Add(new AiPlanDecision
+            {
+                planId = id, conversation = plan.hostConversation,
+                status = !approve ? "declined" : executed ? "accepted" : "execution_failed",
+                report = report,
+                reason = approve && !executed ? reason.Substring(0, Math.Min(reason.Length, 200)) : null,
+                actions = plan.actions.ConvertAll(a => a.actionType == "TRAIN_UNIT" ? a.unitType : a.actionType == "BUILD" ? a.buildingType : a.actionType)
+            });
+        }
+        return !approve || executed;
     }
 
     public static void ForgetTeam(string team)
     {
         if (instance == null) return;
+        instance.decisionHistory.Remove(team);
         instance.trainingReceipts.Remove(team);
         instance.constructionReceipts.Remove(team);
         instance.plans.Remove(team);
@@ -264,6 +289,7 @@ public class AiRequestRouter : MonoBehaviour
 
     private void OnDestroy()
     {
+        decisionHistory.Clear();
         trainingReceipts.Clear();
         constructionReceipts.Clear();
         foreach (var request in activeRequests.Values) request.Abort();
@@ -498,7 +524,7 @@ public class AiRequestRouter : MonoBehaviour
         deliveries.Remove(team);
         if (!currentRequests.TryGetValue(team, out string current) || current != q.req_id) yield break;
         currentRequests.Remove(team);
-        RememberGatewayPlan(team, reply.body);
+        RememberGatewayPlan(team, reply.body, q.conversation_id);
         if (!cancelled)
         {
             plans.TryGetValue(team, out var suggested);

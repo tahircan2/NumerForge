@@ -561,7 +561,7 @@ def _own_farms(snapshot: dict, player: str, base_tile: Optional[dict], economy: 
     return sorted(farms, key=lambda f: (not f["gatherable"], distance(f)))[:MAX_BRIEF_FARMS]
 
 
-def get_situation_brief(session_id: str) -> dict:
+def get_situation_brief(session_id: str, conversation_id: str | None = None) -> dict:
     """
     One fog-filtered overview: own economy, army counts, own buildings and queues (unit types in production),
     visible-enemy counts by type and zone, known enemy buildings (visible, or last seen with its age), explored resource stock, Obelisk Proof state, weather,
@@ -649,6 +649,13 @@ def get_situation_brief(session_id: str) -> dict:
                          remaining_s=round(float(snap.get("proof_remaining", 0)), 1))
         alerts = part(get_recent_events(session_id))
 
+        decisions = [
+            {k: v for k, v in row.items() if k != "conversation"}
+            for row in (snap.get("plan_decisions") or [])[-24:]
+            if conversation_id and row.get("conversation") == conversation_id
+        ]
+        plan_ids = {row["planId"] for row in decisions}
+        outcomes = [row for row in (snap.get("action_outcomes") or [])[-256:] if row.get("planId") in plan_ids]
         winner = snap.get("match_winner") or ""
         result = {
             "match_over": {"winner_is_me": winner == player, "by_surrender": bool(snap.get("match_surrender")),
@@ -661,6 +668,8 @@ def get_situation_brief(session_id: str) -> dict:
             "buildings": buildings if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "own_farms": own_farms if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "farm_rules": _FARM_RULES,
+            "plan_decisions": decisions,
+            "action_outcomes": outcomes,
             "visible_enemies": enemies,
             "weather": {k: v for k, v in get_weather_forecast(session_id).items() if k != "source"},
             "technology": {k: v for k, v in get_technology_status(session_id).items() if k not in ("source", "population_cap")},

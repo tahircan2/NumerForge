@@ -1306,6 +1306,7 @@ public class CommanderDecisionLog
 [Serializable]
 public class ActionPlanData
 {
+    [NonSerialized] public string hostConversation;
     public string summary;
     public float confidence;
     public int snapshotVersion;

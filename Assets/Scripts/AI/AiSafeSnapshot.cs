@@ -23,6 +23,7 @@ public class AiSafeSnapshot
     public string matchId;
     public string playerContext;   // player_id derived from session (never from user input)
     public int snapshotVersion;    // Informational metadata only — Section 61.2
+    public List<AiPlanDecision> planDecisions = new();
     public string outcomeMatchId;
     public List<AiActionOutcome> actionOutcomes = new();
 
@@ -60,6 +61,13 @@ public class AiSafeSnapshot
     // hiddenEnemyPositions   — NEVER
     // unexploredMap          — NEVER
     // otherPlayerPrivateState — NEVER
+}
+
+[Serializable]
+public class AiPlanDecision
+{
+    public string planId, conversation, status, report, reason;
+    public List<string> actions;
 }
 
 [Serializable]

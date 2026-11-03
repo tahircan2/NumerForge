@@ -171,6 +171,22 @@ class FarmField(BaseModel):
     gatherable: bool
 
 
+class PlanDecisionFact(BaseModel):
+    planId: str
+    status: Literal["declined", "accepted", "execution_failed"]
+    actions: list[str]
+    report: str = ""
+    reason: Optional[str] = None
+
+
+class ActionOutcomeFact(BaseModel):
+    id: str
+    planId: str
+    actionIndex: int
+    actionType: Literal["TRAIN_UNIT", "BUILD"]
+    state: Literal["Queued", "Started", "Completed", "Cancelled", "ProducerLost", "Destroyed"]
+
+
 class SituationBrief(BaseModel):
     match_time_s: Optional[float]
     economy: dict[str, Any]
@@ -178,6 +194,8 @@ class SituationBrief(BaseModel):
     buildings: dict[str, Any]
     own_farms: Union[list[FarmField], dict[str, Any]] = []
     farm_rules: dict[str, Any] = {}
+    plan_decisions: list[PlanDecisionFact] = []
+    action_outcomes: list[ActionOutcomeFact] = []
     visible_enemies: dict[str, Any]
     weather: dict[str, Any]
     technology: dict[str, Any]
@@ -286,7 +304,8 @@ def tool_get_situation_brief(ctx: Context) -> SituationBrief:
     (resource_sites: workers sent there gather), own Town Center tile (base_tile), zones to send a Scout to (explore_zones), match_over once decided, Obelisk Proof state (target, your ring total,
     time left, score), weather, technology, last alerts, match time. A part that could not be read carries {"error"}.
     Use the single tools for unit ids, tiles and cost estimates."""
-    return SituationBrief(**_checked(get_situation_brief(session_id=_session(ctx))))
+    meta = ctx.request_context.meta or {}
+    return SituationBrief(**_checked(get_situation_brief(session_id=_session(ctx), conversation_id=meta.get("conversation_id"))))
 
 
 @mcp.tool(name="search_game_knowledge")
