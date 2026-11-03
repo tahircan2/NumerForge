@@ -919,7 +919,7 @@ public class AiCommanderPanel : MonoBehaviour
     {
         if (action == null || (action.actionType != "TRAIN_UNIT" && action.actionType != "BUILD")
             || !watchedOutcomes.Add((planId, actionIndex))) return;
-        Runner.StartCoroutine(WatchUntil(planId, actionIndex, action, _currentPlayerId, _conversationId, gameObject.scene));
+        Runner.StartCoroutine(WatchUntil(planId, actionIndex, action, _currentPlayerId, gameObject.scene));
     }
 
     // Null means pending or insufficient evidence, never failure inferred from missing objects.
@@ -948,7 +948,7 @@ public class AiCommanderPanel : MonoBehaviour
 
     private const float OutcomeTimeoutSeconds = 600f;
 
-    private System.Collections.IEnumerator WatchUntil(string planId, int actionIndex, ActionData action, string team, string conversation, UnityEngine.SceneManagement.Scene scene)
+    private System.Collections.IEnumerator WatchUntil(string planId, int actionIndex, ActionData action, string team, UnityEngine.SceneManagement.Scene scene)
     {
         var wait = new WaitForSecondsRealtime(1f);
         float started = Time.unscaledTime;
@@ -958,7 +958,7 @@ public class AiCommanderPanel : MonoBehaviour
         while (Time.unscaledTime < until)
         {
             yield return wait;
-            if (this == null || _conversationId != conversation || gameObject.scene != scene) yield break;
+            if (this == null || gameObject.scene != scene) yield break;
             var net = RTSNetworkManager.Instance;
             if ((GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)
                 || (net != null && net.lobbyState != NetworkLobbyState.InGame)) break;
@@ -994,7 +994,7 @@ public class AiCommanderPanel : MonoBehaviour
             NotifyReply();
             yield break;
         }
-        if (this == null || _conversationId != conversation || gameObject.scene != scene) yield break;
+        if (this == null || gameObject.scene != scene) yield break;
         string what = Plain(string.IsNullOrEmpty(action.description) ? action.actionType : action.description);
         AddChat(GameSettings.Language == 0 ? $"{what}: tamamlanma doğrulanamadı. Otomatik tekrar yapılmayacak."
             : $"{what}: completion could not be confirmed. It will not run again automatically.", UiTheme.Muted);
