@@ -77,7 +77,7 @@ public class AiCommanderPanel : MonoBehaviour
     private Button latestButton;
     private int uiLanguage = -1;
     public bool HasUnread => unread;
-    private readonly Dictionary<string, ActionPlanData> sentPlans = new();
+    private readonly Dictionary<string, (ActionPlanData Plan, bool Reported)> sentPlans = new();
     private readonly HashSet<(string plan, int action)> watchedOutcomes = new();
     // A new panel per match scene, so the gateway's conversation memory starts fresh each match.
     private string _conversationId = Guid.NewGuid().ToString("N");
@@ -556,7 +556,16 @@ public class AiCommanderPanel : MonoBehaviour
         if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)
         {
             _pendingPlan = null;
-            sentPlans.Clear();
+            if (sentPlans.Count > 0)
+            {
+                foreach (var sent in sentPlans.Values)
+                {
+                    if (sent.Reported) continue;
+                    ReportUnconfirmedPlan();
+                    break;
+                }
+                sentPlans.Clear();
+            }
             if (approveButton != null) approveButton.interactable = false;
             if (askButton != null) askButton.interactable = false;
         }
@@ -826,7 +835,7 @@ public class AiCommanderPanel : MonoBehaviour
             LogDecision(sent ? "APPROVE_SENT_TO_HOST" : "REJECT_NO_HOST", planToExecute, executed: false);
             if (sent)
             {
-                sentPlans[planToExecute.plan_id] = planToExecute;
+                sentPlans[planToExecute.plan_id] = (planToExecute, false);
                 Runner.StartCoroutine(WaitForPlanResult(planToExecute.plan_id));
                 AddChat(UiText.Translate("<b>Sonuç:</b> plan hosta gönderildi…"), UiTheme.Muted);
                 OnPlanApproved?.Invoke(planToExecute);
@@ -845,16 +854,22 @@ public class AiCommanderPanel : MonoBehaviour
     // Client: the host's answer to the plan this player sent (FusionCommands.Rpc_ResultTo).
     public void OnHostPlanResult(string planId, bool ok, string message)
     {
-        if (!sentPlans.TryGetValue(planId, out var plan)) return;
+        if (!sentPlans.TryGetValue(planId, out var sent)) return;
         sentPlans.Remove(planId);
-        ShowPlanResult(plan, ok, message);
+        ShowPlanResult(sent.Plan, ok, message);
         NotifyReply();
     }
 
     private System.Collections.IEnumerator WaitForPlanResult(string planId)
     {
         yield return new WaitForSecondsRealtime(15f);
-        if (!sentPlans.ContainsKey(planId)) yield break;
+        if (!sentPlans.TryGetValue(planId, out var sent) || sent.Reported) yield break;
+        sentPlans[planId] = (sent.Plan, true);
+        ReportUnconfirmedPlan();
+    }
+
+    private void ReportUnconfirmedPlan()
+    {
         AddChat(GameSettings.Language == 0 ? "Plan sonucu doğrulanamadı. Otomatik yeniden yürütülmeyecek."
             : "Plan result could not be confirmed. It will not run again automatically.", UiTheme.Muted);
         NotifyReply();
