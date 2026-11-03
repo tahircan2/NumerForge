@@ -178,9 +178,54 @@ public class NetworkCommandChecks : MonoBehaviour
         }
         yield return new WaitForSecondsRealtime(host ? 6f : 2f);
         yield return Check("replayed approval leaves outcome count unchanged", null, Completed, 1f, allowEndedMatch: true);
+        yield return CheckSiteLoss(host);
         Debug.Log("[NetAiOutcome] COMPLETE " + (host ? "host" : "client"));
         if (!host) yield return new WaitForSecondsRealtime(8f);
         Application.Quit(0);
+    }
+
+    private IEnumerator CheckSiteLoss(bool host)
+    {
+        const string planId = "07e00000000000000000000000000001";
+        if (host)
+        {
+            var worker = (WorkerUnit)UnitById("Player2_Worker");
+            var commands = NetworkedActionRequest.Instance;
+            bool started = false;
+            yield return Check("cancellation site starts", () =>
+            {
+                started = commands.ExecuteHostBuildValidation(Team, worker.unitId, BuildingType.House,
+                    BuildSpot(BuildingType.House, worker.transform.position), planId, 0);
+            }, () => started, 1f);
+            yield return new WaitForSecondsRealtime(1f);
+            worker.Stop();
+            yield return null;
+            started = false;
+            yield return Check("destruction site starts", () =>
+            {
+                started = commands.ExecuteHostBuildValidation(Team, worker.unitId, BuildingType.House,
+                    BuildSpot(BuildingType.House, worker.transform.position), planId, 1);
+            }, () => started, 1f);
+            var receipt = AiRequestRouter.HostConstructionReceipts(Team)
+                .Single(row => row.planId == planId && row.actionIndex == 1);
+            yield return Check("destruction site registered", null, () => BuildingById(receipt.siteId) != null, 4f);
+            yield return new WaitForSecondsRealtime(1f);
+            var site = BuildingById(receipt.siteId);
+            site.TakeDamage(site.currentHealth);
+        }
+
+        bool SawTerminalStates()
+        {
+            var rows = host ? VisibilityService.FilterActionOutcomes(Team) : ClientNetworkSync.Instance?.ActionOutcomes;
+            var sites = rows?.Where(row => row.planId == planId && row.actionType == "BUILD")
+                .OrderBy(row => row.actionIndex).ToArray();
+            return sites?.Length == 2 && sites[0].id != sites[1].id &&
+                sites[0].actionIndex == 0 && sites[0].state == "Cancelled" &&
+                sites[1].actionIndex == 1 && sites[1].state == "Destroyed";
+        }
+
+        yield return Check("separate site cancellation and destruction", null, SawTerminalStates, 20f);
+        if (host) yield return new WaitForSecondsRealtime(3f);
     }
 
     private IEnumerator Start()
