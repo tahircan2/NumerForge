@@ -214,7 +214,8 @@ public class NetworkCommandChecks : MonoBehaviour
             line.name == "ChatLine" && line.gameObject.scene == panel.gameObject.scene &&
             (!visible || line.gameObject.activeInHierarchy) && line.text.Contains(expected));
         yield return Check("hidden panel receives completion without opening", null,
-            () => !panel.IsOpen && panel.HasUnread && HasLine(false), 4f);
+            () => !panel.IsOpen && panel.HasUnread, 4f);
+        yield return Check("hidden panel contains completion text", null, () => HasLine(false), 4f);
         if (!string.IsNullOrEmpty(shotDirectory))
         {
             System.IO.Directory.CreateDirectory(shotDirectory);
@@ -224,6 +225,10 @@ public class NetworkCommandChecks : MonoBehaviour
         panel.TogglePanel();
         yield return Check("opened panel shows completion and clears unread", null,
             () => panel.IsOpen && !panel.HasUnread && HasLine(true), 2f);
+        var chatScroll = panel.GetComponentsInChildren<UnityEngine.UI.ScrollRect>()
+            .FirstOrDefault(scroll => scroll.content != null && scroll.content.Find("ChatLine") != null);
+        yield return Check("opened panel follows newest result", null,
+            () => chatScroll != null && chatScroll.verticalNormalizedPosition <= 0.02f, 2f);
         if (!string.IsNullOrEmpty(shotDirectory))
         {
             yield return new WaitForEndOfFrame();

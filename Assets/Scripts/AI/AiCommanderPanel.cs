@@ -460,7 +460,6 @@ public class AiCommanderPanel : MonoBehaviour
         return line;
     }
 
-    // Replies that arrived while the panel was hidden could not scroll it.
     private void OnEnable()
     {
         unread = false;
@@ -639,8 +638,18 @@ public class AiCommanderPanel : MonoBehaviour
     {
         if (panelRoot != null)
         {
+            bool showLatest = unread;
             panelRoot.SetActive(!panelRoot.activeSelf);
-            if (panelRoot.activeSelf) { unread = false; ShowStarters(); }
+            if (panelRoot.activeSelf)
+            {
+                unread = false;
+                ShowStarters();
+                if (showLatest && chatScroll != null)
+                {
+                    StartCoroutine(ScrollChatToEnd());
+                    if (latestButton != null) latestButton.gameObject.SetActive(false);
+                }
+            }
         }
         else
         {
