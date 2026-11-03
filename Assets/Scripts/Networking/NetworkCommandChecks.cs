@@ -94,7 +94,7 @@ public class NetworkCommandChecks : MonoBehaviour
         {
             var producer = BuildingById("Player2_TownCenter_0");
             var economy = PlayerEconomy.Instance.GetEconomy(Team);
-            economy.food = 10000;
+            economy.food = economy.wood = 10000;
             economy.maxPopulation = 60;
             if (producer == null || !producer.TrainUnit(UnitType.Worker))
             {
@@ -102,13 +102,16 @@ public class NetworkCommandChecks : MonoBehaviour
                 Application.Quit(1);
                 yield break;
             }
+            var position = BuildSpot(BuildingType.House, producer.transform.position);
+            var tile = GridManager.Instance.NodeFromWorldPoint(position);
             var plan = new ActionPlanData
             {
                 plan_id = OutcomePlan,
                 actions = new System.Collections.Generic.List<ActionData>
                 {
                     new() { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, reason = "Network check" },
-                    new() { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, reason = "Network check" }
+                    new() { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, reason = "Network check" },
+                    new() { actionType = "BUILD", buildingType = "House", targetTile = new Vector2Int(tile.gridX, tile.gridY), reason = "Network check" }
                 }
             };
             bool cheats = DebugCheatManager.CheatsAvailable;
@@ -129,14 +132,21 @@ public class NetworkCommandChecks : MonoBehaviour
         bool Completed()
         {
             var rows = host ? VisibilityService.FilterActionOutcomes(Team) : ClientNetworkSync.Instance?.ActionOutcomes;
-            if (rows == null || rows.Count != 2) return false;
-            return rows.All(row => row.planId == OutcomePlan && row.actionType == "TRAIN_UNIT" && row.state == "Completed")
-                && rows.Select(row => row.actionIndex).OrderBy(index => index).SequenceEqual(new[] { 0, 1 })
-                && rows[0].id != rows[1].id
-                && (!host || VisibilityService.FilterActionOutcomes("Player1").Count == 0);
+            if (rows == null || rows.Count != 3 ||
+                rows.Any(row => row.planId != OutcomePlan || row.state != "Completed") ||
+                rows.Select(row => row.id).Distinct().Count() != 3) return false;
+            if (!rows.Where(row => row.actionType == "TRAIN_UNIT").Select(row => row.actionIndex)
+                    .OrderBy(index => index).SequenceEqual(new[] { 0, 1 }) ||
+                !rows.Any(row => row.actionType == "BUILD" && row.actionIndex == 2)) return false;
+            if (!host) return true;
+            var receipt = AiRequestRouter.HostConstructionReceipts(Team).Single();
+            var building = BuildingById(receipt.BuildingId);
+            return receipt.siteId != receipt.BuildingId && building != null && !building.IsUnderConstruction
+                && building.buildingType == BuildingType.House && building.teamId == Team
+                && VisibilityService.FilterActionOutcomes("Player1").Count == 0;
         }
 
-        yield return Check("two distinct AI training outcomes", null, Completed, 120f);
+        yield return Check("distinct AI training and construction outcomes", null, Completed, 120f);
         if (!host)
         {
             bool sent = false;
