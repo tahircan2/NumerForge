@@ -255,6 +255,7 @@ def _post(url, query, session_id, **extra):
 class _FakeBridge(http.server.BaseHTTPRequestHandler):
     seen = []
     tickets = []  # X-NumerForge-Ticket of each request, same order as seen
+    snapshot_facts = {}
     verdict = None  # plan -> /validate_plan reply; None = endpoint missing or Unity busy
     def do_POST(self):
         plan = json.loads(self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8"))
@@ -268,7 +269,10 @@ class _FakeBridge(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         _FakeBridge.seen.append(self.path.lstrip("/"))
         _FakeBridge.tickets.append(self.headers.get("X-NumerForge-Ticket"))
-        body = json.dumps({"wood": 1, "food": 2, "gold": 3, "number_essence": 0}).encode("utf-8")
+        payload = {"wood": 1, "food": 2, "gold": 3, "number_essence": 0}
+        if self.path.startswith("/snapshot"):
+            payload.update(self.snapshot_facts)
+        body = json.dumps(payload).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
@@ -276,13 +280,15 @@ class _FakeBridge(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
 
-def _scripted_service(reply_for):
+def _scripted_service(reply_for, observe_instructions=None):
     """AgentService on a scripted model: first call reads resources over MCP, then answers reply_for(prompts)."""
     import agent_runner
     from pydantic_ai.models.function import FunctionModel
     from pydantic_ai.messages import ModelResponse, ToolCallPart, ToolReturnPart, UserPromptPart
 
     def fn(messages, info):
+        if observe_instructions is not None:
+            observe_instructions(info.instructions or "")
         prompts = [p.content for m in messages for p in m.parts if isinstance(p, UserPromptPart)]
         if not any(isinstance(p, ToolReturnPart) and p.tool_name == "get_player_resources" for p in messages[-1].parts):
             return ModelResponse(parts=[ToolCallPart("get_player_resources", {})])
@@ -782,3 +788,35 @@ def test_spend_ledger_counts_paid_calls_and_caps():
     finally:
         agent_runner._spend.update(saved[0])
         agent_runner.BUDGET_USD = saved[1]
+
+def test_model_gets_fresh_outcomes_only_for_current_conversation(monkeypatch):
+    instructions = []
+    outcome = {"id": "entry-1", "planId": "plan-1", "actionIndex": 0,
+               "actionType": "TRAIN_UNIT", "state": "Queued"}
+    monkeypatch.setattr(_FakeBridge, "snapshot_facts", {
+        "plan_decisions": [{"planId": "plan-1", "conversation": "first", "status": "accepted",
+                            "actions": ["Worker"], "report": "Q"}],
+        "action_outcomes": [outcome],
+    })
+
+    def body(url, _service):
+        def ask(conversation):
+            instructions.clear()
+            reply = _post(url, "what happened to my order?", "Player1", conversation_id=conversation)
+            assert reply["kind"] == "answer", reply
+            assert instructions
+            return instructions[-1]
+
+        first = ask("first")
+        assert '"state": "Queued"' in first and '"status": "accepted"' in first
+        outcome["state"] = "Completed"
+        current = ask("first")
+        assert '"state": "Completed"' in current and '"state": "Queued"' not in current
+        fresh = ask("second")
+        assert '"plan_decisions": []' in fresh and '"action_outcomes": []' in fresh
+        assert "plan-1" not in fresh
+
+    _with_bridge_and_gateway(
+        lambda: _scripted_service(lambda _: {"kind": "answer", "message": "ok"}, instructions.append),
+        body,
+    )
