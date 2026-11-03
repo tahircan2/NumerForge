@@ -41,6 +41,7 @@ public class NetworkCommandChecks : MonoBehaviour
         if (!result())
         {
             Debug.LogError("[NetParity] FAIL " + name);
+            if (OutcomeCheck) LogOutcomeStates("failed snapshot");
             var helper = UnitById("ParityHelper");
             if (helper != null) Debug.LogError($"[NetParity] helper state={helper.state} hp={helper.currentHealth} hold={helper.holdGround} pos={helper.transform.position} garrison={helper.garrisonedIn}");
             Application.Quit(1);
@@ -87,14 +88,22 @@ public class NetworkCommandChecks : MonoBehaviour
     }
 
 
+    private static void LogOutcomeStates(string label)
+    {
+        var rows = CombatSystem.IsAuthority ? VisibilityService.FilterActionOutcomes(Team) : ClientNetworkSync.Instance?.ActionOutcomes;
+        Debug.Log("[NetAiOutcome] " + label + " " + (rows == null ? "missing" :
+            string.Join(", ", rows.Select(row => row.actionIndex + ":" + row.state))));
+    }
+
     private IEnumerator CheckAiOutcomes()
     {
         bool host = RTSNetworkManager.Instance.IsHostAuthority;
+        const string lossProducer = "Player2_Barracks_0";
         if (host)
         {
             var producer = BuildingById("Player2_TownCenter_0");
             var economy = PlayerEconomy.Instance.GetEconomy(Team);
-            economy.food = economy.wood = 10000;
+            economy.food = economy.wood = economy.gold = 10000;
             economy.maxPopulation = 60;
             if (producer == null || !producer.TrainUnit(UnitType.Worker))
             {
@@ -111,7 +120,8 @@ public class NetworkCommandChecks : MonoBehaviour
                 {
                     new() { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, reason = "Network check" },
                     new() { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, reason = "Network check" },
-                    new() { actionType = "BUILD", buildingType = "House", targetTile = new Vector2Int(tile.gridX, tile.gridY), reason = "Network check" }
+                    new() { actionType = "BUILD", buildingType = "House", targetTile = new Vector2Int(tile.gridX, tile.gridY), reason = "Network check" },
+                    new() { actionType = "TRAIN_UNIT", unitType = "Spearman", count = 2, reason = "Network loss check" }
                 }
             };
             bool cheats = DebugCheatManager.CheatsAvailable;
@@ -129,15 +139,29 @@ public class NetworkCommandChecks : MonoBehaviour
             yield return Check("remote plan decision sent", () => sent = FusionSession.Instance.SendPlanDecision(OutcomePlan, true), () => sent, 1f);
         }
 
+        if (!host)
+        {
+            var commands = NetworkedActionRequest.Instance;
+            int CountLossState(string state) => ClientNetworkSync.Instance.ActionOutcomes.Count(
+                row => row.planId == OutcomePlan && row.actionIndex == 3 && row.state == state);
+            yield return Check("loss fixture queued", null, () => CountLossState("Queued") == 2, 12f);
+            yield return Check("training cancellation replicated", () => commands.RequestCancelTrainAuthoritative(Team, lossProducer),
+                () => CountLossState("Cancelled") == 1 && CountLossState("Queued") == 1, 8f);
+            yield return Check("producer loss replicated", () => commands.RequestDemolishAuthoritative(Team, lossProducer),
+                () => CountLossState("ProducerLost") == 1 && CountLossState("Cancelled") == 1, 8f);
+        }
+
         bool Completed()
         {
             var rows = host ? VisibilityService.FilterActionOutcomes(Team) : ClientNetworkSync.Instance?.ActionOutcomes;
-            if (rows == null || rows.Count != 3 ||
-                rows.Any(row => row.planId != OutcomePlan || row.state != "Completed") ||
-                rows.Select(row => row.id).Distinct().Count() != 3) return false;
-            if (!rows.Where(row => row.actionType == "TRAIN_UNIT").Select(row => row.actionIndex)
-                    .OrderBy(index => index).SequenceEqual(new[] { 0, 1 }) ||
-                !rows.Any(row => row.actionType == "BUILD" && row.actionIndex == 2)) return false;
+            if (rows == null || rows.Count != 5 || rows.Any(row => row.planId != OutcomePlan)
+                || rows.Select(row => row.id).Distinct().Count() != 5) return false;
+            if (!rows.Where(row => row.actionType == "TRAIN_UNIT" && row.state == "Completed")
+                    .Select(row => row.actionIndex).OrderBy(index => index).SequenceEqual(new[] { 0, 1 }) ||
+                !rows.Any(row => row.actionType == "BUILD" && row.actionIndex == 2 && row.state == "Completed")) return false;
+            var losses = rows.Where(row => row.actionType == "TRAIN_UNIT" && row.actionIndex == 3);
+            if (!losses.Select(row => row.state).OrderBy(state => state)
+                    .SequenceEqual(new[] { "Cancelled", "ProducerLost" })) return false;
             if (!host) return true;
             var receipt = AiRequestRouter.HostConstructionReceipts(Team).Single();
             var building = BuildingById(receipt.BuildingId);
@@ -146,7 +170,7 @@ public class NetworkCommandChecks : MonoBehaviour
                 && VisibilityService.FilterActionOutcomes("Player1").Count == 0;
         }
 
-        yield return Check("distinct AI training and construction outcomes", null, Completed, 120f);
+        yield return Check("distinct completion, cancellation and producer loss outcomes", null, Completed, 120f);
         if (!host)
         {
             bool sent = false;
