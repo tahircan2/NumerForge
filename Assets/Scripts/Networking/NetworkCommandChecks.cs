@@ -8,11 +8,13 @@ using UnityEngine;
 // Only the host creates test fixtures. Every tested client action uses the ordinary command path.
 public class NetworkCommandChecks : MonoBehaviour
 {
+    private const string OutcomePlan = "07b00000000000000000000000000001";
+    private static bool OutcomeCheck => Debug.isDebugBuild && Array.IndexOf(Environment.GetCommandLineArgs(), "-netaioutcome") >= 0;
     private static bool started;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
-        if (started || Array.IndexOf(Environment.GetCommandLineArgs(), "-netparity") < 0) return;
+        if (started || (!OutcomeCheck && Array.IndexOf(Environment.GetCommandLineArgs(), "-netparity") < 0)) return;
         started = true;
         var go = new GameObject("NetworkCommandChecks");
         DontDestroyOnLoad(go);
@@ -85,10 +87,77 @@ public class NetworkCommandChecks : MonoBehaviour
     }
 
 
+    private IEnumerator CheckAiOutcomes()
+    {
+        bool host = RTSNetworkManager.Instance.IsHostAuthority;
+        if (host)
+        {
+            var producer = BuildingById("Player2_TownCenter_0");
+            var economy = PlayerEconomy.Instance.GetEconomy(Team);
+            economy.food = 10000;
+            economy.maxPopulation = 60;
+            if (producer == null || !producer.TrainUnit(UnitType.Worker))
+            {
+                Debug.LogError("[NetParity] FAIL manual training fixture");
+                Application.Quit(1);
+                yield break;
+            }
+            var plan = new ActionPlanData
+            {
+                plan_id = OutcomePlan,
+                actions = new System.Collections.Generic.List<ActionData>
+                {
+                    new() { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, reason = "Network check" },
+                    new() { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, reason = "Network check" }
+                }
+            };
+            bool cheats = DebugCheatManager.CheatsAvailable;
+            try
+            {
+                DebugCheatManager.CheatsAvailable = true;
+                AiRequestRouter.RememberDebugPlan(Team, plan);
+            }
+            finally { DebugCheatManager.CheatsAvailable = cheats; }
+        }
+        else
+        {
+            yield return new WaitForSecondsRealtime(2f);
+            bool sent = false;
+            yield return Check("remote plan decision sent", () => sent = FusionSession.Instance.SendPlanDecision(OutcomePlan, true), () => sent, 1f);
+        }
+
+        bool Completed()
+        {
+            var rows = host ? VisibilityService.FilterActionOutcomes(Team) : ClientNetworkSync.Instance?.ActionOutcomes;
+            if (rows == null || rows.Count != 2) return false;
+            return rows.All(row => row.planId == OutcomePlan && row.actionType == "TRAIN_UNIT" && row.state == "Completed")
+                && rows.Select(row => row.actionIndex).OrderBy(index => index).SequenceEqual(new[] { 0, 1 })
+                && rows[0].id != rows[1].id
+                && (!host || VisibilityService.FilterActionOutcomes("Player1").Count == 0);
+        }
+
+        yield return Check("two distinct AI training outcomes", null, Completed, 120f);
+        if (!host)
+        {
+            bool sent = false;
+            yield return Check("duplicate decision sent", () => sent = FusionSession.Instance.SendPlanDecision(OutcomePlan, true), () => sent, 1f);
+        }
+        yield return new WaitForSecondsRealtime(host ? 6f : 2f);
+        yield return Check("replayed approval leaves outcome count unchanged", null, Completed, 1f, allowEndedMatch: true);
+        Debug.Log("[NetAiOutcome] COMPLETE " + (host ? "host" : "client"));
+        if (!host) yield return new WaitForSecondsRealtime(8f);
+        Application.Quit(0);
+    }
+
     private IEnumerator Start()
     {
         yield return Check("match start", null, () => RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame, 120f);
         yield return new WaitForSecondsRealtime(3f);
+        if (OutcomeCheck)
+        {
+            yield return CheckAiOutcomes();
+            yield break;
+        }
         var commands = NetworkedActionRequest.Instance;
         var tc = BuildingById("Player2_TownCenter_0");
         var worker = (WorkerUnit)UnitById("Player2_Worker");
