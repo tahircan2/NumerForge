@@ -315,6 +315,15 @@ public class FusionSession : MonoBehaviour
         return true;
     }
 
+#if DEVELOPMENT_BUILD
+    private System.Collections.IEnumerator DelayApprovalReply(NetworkRunner runner, PlayerRef sender, string id, bool ok, string report)
+    {
+        yield return new WaitForSecondsRealtime(20f);
+        if (IsCurrentRunner(runner) && runner.IsRunning)
+            FusionCommands.Rpc_Result(runner, sender, "plan " + id, ok, report);
+    }
+#endif
+
     // Unique transfer keys prevent a new snapshot replacing an earlier transfer. One outstanding view per peer
     // bounds normal traffic; an expired acknowledgement allows recovery without permanently freezing replication.
     private readonly Dictionary<PlayerRef, (int sequence, float sentAt)> awaitingAck = new Dictionary<PlayerRef, (int, float)>();
@@ -402,6 +411,13 @@ public class FusionSession : MonoBehaviour
             }
 #endif
             bool ok = AiRequestRouter.DecidePlan(TeamOf(runner, sender), decision.plan_id, decision.approve, out string reason, out string report);
+#if DEVELOPMENT_BUILD
+            if (NetworkCommandChecks.LateApprovalCheck && decision.plan_id == NetworkCommandChecks.LateApprovalPlan)
+            {
+                StartCoroutine(DelayApprovalReply(runner, sender, decision.plan_id, ok, string.IsNullOrEmpty(report) ? reason : report));
+                return;
+            }
+#endif
             FusionCommands.Rpc_Result(runner, sender, "plan " + decision.plan_id, ok, string.IsNullOrEmpty(report) ? reason : report);
             return;
         }

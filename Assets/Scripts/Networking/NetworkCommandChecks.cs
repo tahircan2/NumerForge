@@ -11,13 +11,17 @@ public class NetworkCommandChecks : MonoBehaviour
     private const string OutcomePlan = "07b00000000000000000000000000001";
     private static bool OutcomeCheck => Debug.isDebugBuild && Array.IndexOf(Environment.GetCommandLineArgs(), "-netaioutcome") >= 0;
     internal const string DisconnectPlan = "07a00000000000000000000000000002";
+    internal const string LateApprovalPlan = "07a00000000000000000000000000003";
+    internal static readonly bool LateApprovalCheck = Debug.isDebugBuild &&
+        Array.IndexOf(Environment.GetCommandLineArgs(), "-netailateapproval") >= 0;
     internal static readonly bool ApprovalDisconnectCheck = Debug.isDebugBuild &&
         Array.IndexOf(Environment.GetCommandLineArgs(), "-netaiapprovaldisconnect") >= 0;
     private static bool started;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
-        if (started || (!ApprovalDisconnectCheck && !OutcomeCheck && Array.IndexOf(Environment.GetCommandLineArgs(), "-netparity") < 0)) return;
+        if (started || (!LateApprovalCheck && !ApprovalDisconnectCheck && !OutcomeCheck &&
+            Array.IndexOf(Environment.GetCommandLineArgs(), "-netparity") < 0)) return;
         started = true;
         var go = new GameObject("NetworkCommandChecks");
         DontDestroyOnLoad(go);
@@ -314,10 +318,64 @@ public class NetworkCommandChecks : MonoBehaviour
         Application.Quit(0);
     }
 
+    private IEnumerator CheckLateApproval()
+    {
+        var plan = new ActionPlanData
+        {
+            plan_id = LateApprovalPlan,
+            actions = new System.Collections.Generic.List<ActionData>
+            {
+                new() { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, reason = "Network check" }
+            }
+        };
+        if (RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            var economy = PlayerEconomy.Instance.GetEconomy(Team);
+            economy.food = 1000;
+            economy.maxPopulation = 60;
+            bool cheats = DebugCheatManager.CheatsAvailable;
+            try
+            {
+                DebugCheatManager.CheatsAvailable = true;
+                AiRequestRouter.RememberDebugPlan(Team, plan);
+            }
+            finally { DebugCheatManager.CheatsAvailable = cheats; }
+            yield return Check("late approval executed once", null, () =>
+            {
+                var rows = VisibilityService.FilterActionOutcomes(Team).Where(row => row.planId == LateApprovalPlan).ToArray();
+                return rows.Length == 1 && rows[0].state == "Completed";
+            }, 65f);
+            yield return Check("client finished late approval check", null, () => WonByOpponentLeft("Player1"), 90f, true);
+        }
+        else
+        {
+            yield return new WaitForSecondsRealtime(2f);
+            var panel = AiCommanderPanel.Instance;
+            yield return Check("late approval test has AI panel", null, () => panel != null);
+            panel.ShowPlan(plan, Team);
+            panel.OnApproveClicked();
+            panel.HidePanel();
+            int Lines(string text) => panel.GetComponentsInChildren<TMPro.TMP_Text>(true)
+                .Count(line => line.name == "ChatLine" && line.text.Contains(text));
+            string unknown = GameSettings.Language == 0 ? "Plan sonucu doğrulanamadı." : "Plan result could not be confirmed.";
+            yield return Check("real timeout before reply", null,
+                () => !panel.IsOpen && panel.HasUnread && Lines(unknown) == 1 && Lines("[OK]") == 0, 19f);
+            yield return Check("late host reply accepted once", null, () => Lines("[OK]") == 1 && Lines(unknown) == 1, 12f);
+            yield return Check("late reply still reports worker completion", null,
+                () => Lines(UiText.Format("ai.outcome.train", 1, UiText.Translate("Worker"))) == 1, 45f);
+        }
+        Application.Quit(0);
+    }
+
     private IEnumerator Start()
     {
         yield return Check("match start", null, () => RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame, 120f);
         yield return new WaitForSecondsRealtime(3f);
+        if (LateApprovalCheck)
+        {
+            yield return CheckLateApproval();
+            yield break;
+        }
         if (ApprovalDisconnectCheck)
         {
             yield return CheckApprovalDisconnect();
