@@ -410,3 +410,26 @@ if __name__ == "__main__":
         t()
     print("ALL TESTS PASSED! ✅")
 
+
+def test_situation_brief_scopes_decisions_and_outcomes_to_conversation():
+    def bridge(endpoint, timeout=0.5):
+        payload = _brief_bridge(endpoint, timeout)
+        if endpoint.startswith("snapshot"):
+            payload.update(
+                plan_decisions=[
+                    {"conversation": "current", "planId": "a", "status": "declined"},
+                    {"conversation": "previous", "planId": "b", "status": "accepted"},
+                ],
+                action_outcomes=[{"planId": "a", "state": "Cancelled"}, {"planId": "b", "state": "Completed"}],
+            )
+        return payload
+
+    def brief(conversation):
+        return with_bridge_fn(bridge, lambda: get_situation_brief(TEST_SESSION, conversation))
+
+    current = brief("current")
+    assert current["plan_decisions"] == [{"planId": "a", "status": "declined"}]
+    assert current["action_outcomes"] == [{"planId": "a", "state": "Cancelled"}]
+    for conversation in (None, "unknown"):
+        result = brief(conversation)
+        assert result["plan_decisions"] == result["action_outcomes"] == []

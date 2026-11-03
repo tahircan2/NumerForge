@@ -43,6 +43,7 @@ public static class VisibilityService
         snapshot.snapshotVersion = GetSnapshotVersion();
         snapshot.outcomeMatchId = AiRequestRouter.HostOutcomeMatchId;
         snapshot.actionOutcomes = FilterActionOutcomes(playerSession);
+        snapshot.planDecisions = AiRequestRouter.HostPlanDecisions(playerSession);
 
         // ── Own economy (only this player's resources) ─────────────────
         // SECURITY: we read only the authoritative host economy.

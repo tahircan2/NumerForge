@@ -48,26 +48,26 @@ public static class PlanApprovalChecks
             Check(AiRequestRouter.TryReadDecision(Encoding.UTF8.GetBytes(JsonUtility.ToJson(new AiRequestRouter.PlanDecision { plan_id = a, approve = false })), out decision)
                 && !decision.approve, "Reject round trip.");
 
-            remember.Invoke(router, new object[] { "Player1", Body(a) });
+            remember.Invoke(router, new object[] { "Player1", Body(a), a });
             Check(!Take("Player2", a, out _) && plans.Count == 1, "Cross-team consume must fail without dropping owner plan.");
             Check(!Take("Player1", b, out _) && plans.Count == 1, "Unknown ID must not replace canonical plan.");
             Check(Take("Player1", a, out var canonical) && canonical.actions[0].actionType == "MOVE_GROUP", "Host canonical plan must normalize.");
             Check(!Take("Player1", a, out _), "Replay must fail.");
 
-            remember.Invoke(router, new object[] { "Player1", Body(a) });
-            remember.Invoke(router, new object[] { "Player2", Body(a) });
-            remember.Invoke(router, new object[] { "Player1", Body(b) });
+            remember.Invoke(router, new object[] { "Player1", Body(a), a });
+            remember.Invoke(router, new object[] { "Player2", Body(a), a });
+            remember.Invoke(router, new object[] { "Player1", Body(b), a });
             Check(!Take("Player1", a, out _) && Take("Player1", b, out _) && Take("Player2", a, out _), "Replacement and team isolation.");
-            remember.Invoke(router, new object[] { "Player1", Body(a) });
-            remember.Invoke(router, new object[] { "Player1", Body(b, "invalid") });
+            remember.Invoke(router, new object[] { "Player1", Body(a), a });
+            remember.Invoke(router, new object[] { "Player1", Body(b, "invalid"), a });
             Check(plans["Player1"].plan_id == a && !Take("Player1", b, out _), "Invalid candidate preserves older proposal.");
-            remember.Invoke(router, new object[] { "Player1", Body(a, "unchecked") });
+            remember.Invoke(router, new object[] { "Player1", Body(a, "unchecked"), a });
             Check(plans["Player1"].plan_id == a, "Unchecked reply cannot replace older proposal.");
-            remember.Invoke(router, new object[] { "Player1", "{broken" });
+            remember.Invoke(router, new object[] { "Player1", "{broken", a });
             Check(plans["Player1"].plan_id == a, "Malformed reply preserves the canonical plan.");
-            remember.Invoke(router, new object[] { "Player1", "{\"response\":\"Explanation\",\"kind\":\"answer\"}" });
+            remember.Invoke(router, new object[] { "Player1", "{\"response\":\"Explanation\",\"kind\":\"answer\"}", a });
             Check(plans["Player1"].plan_id == a, "Explanation preserves the canonical plan.");
-            remember.Invoke(router, new object[] { "Player1", Body(b).Replace("\"kind\":\"plan\"", "\"kind\":\"answer\"") });
+            remember.Invoke(router, new object[] { "Player1", Body(b).Replace("\"kind\":\"plan\"", "\"kind\":\"answer\""), a });
             Check(plans["Player1"].plan_id == a, "An answer carrying stray actions cannot replace the proposal.");
             var pending = (HashSet<string>)typeof(AiRequestRouter).GetField("pending", flags).GetValue(router);
             pending.Add("Player1");
@@ -103,13 +103,18 @@ public static class PlanApprovalChecks
             Check(!(bool)typeof(AiRequestRouter).GetMethod("RestoreCompletedProposal", flags).Invoke(router, restoreArgs),
                 "Late cancellation cannot restore a proposal twice.");
             Check(Take("Player1", a, out _), "Old proposal remains consumable after the question.");
-            remember.Invoke(router, new object[] { "Player1", Body(a) });
+            remember.Invoke(router, new object[] { "Player1", Body(a), a });
             Check(AiRequestRouter.DecidePlan("Player1", a, false, out _, out _) && plans.Count == 0, "Explicit reject consumes without executing.");
             Check(!AiRequestRouter.DecidePlan("Player1", a, true, out _, out _), "Rejected plan cannot be approved later.");
-            remember.Invoke(router, new object[] { "Player1", Body(a) });
+            var decisions = VisibilityService.FilterFor("Player1").planDecisions;
+            Check(decisions.Count == 1 && decisions[0].planId == a && decisions[0].conversation == a
+                && decisions[0].status == "declined" && VisibilityService.FilterFor("Player2").planDecisions.Count == 0,
+                "Consumed rejection is recorded once for its owning team and conversation.");
+
+            remember.Invoke(router, new object[] { "Player1", Body(a), a });
             AiRequestRouter.ForgetTeam("Player1");
             Check(plans.Count == 0 && !Take("Player1", a, out _), "Disconnect clears pending plan.");
-            remember.Invoke(router, new object[] { "Player1", Body(a) });
+            remember.Invoke(router, new object[] { "Player1", Body(a), a });
             // Edit Mode does not invoke runtime-only MonoBehaviour lifecycle callbacks automatically.
             typeof(AiRequestRouter).GetMethod("OnDestroy", flags).Invoke(router, null);
             Check(plans.Count == 0, "Cleanup clears pending plans.");

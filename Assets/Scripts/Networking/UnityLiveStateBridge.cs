@@ -426,6 +426,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             network.own_army = null;
             network.visible_enemies = null;
             network.army_counts = null;
+            network.plan_decisions = null;
             network.vision = VisionFor("Player2");
             fusion.PushSnapshots(null, JsonUtility.ToJson(network));
             return;
@@ -451,6 +452,7 @@ public class UnityLiveStateBridge : MonoBehaviour
 
         if (fusion != null && fusion.CanSendSnapshot)
         {
+            respP1.plan_decisions = respP2.plan_decisions = null;
             respP1.vision = VisionFor("Player1");
             respP2.vision = VisionFor("Player2");
             fusion.PushSnapshots(JsonUtility.ToJson(respP1), JsonUtility.ToJson(respP2));
@@ -551,6 +553,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             snapshot_version = snap.snapshotVersion,
             outcome_match_id = snap.outcomeMatchId,
             action_outcomes = snap.actionOutcomes,
+            plan_decisions = snap.planDecisions,
             resources = new LiveResourcesDto
             {
                 food = snap.food,
@@ -910,6 +913,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int snapshot_version;
         public string outcome_match_id;
         public List<AiActionOutcome> action_outcomes;
+        public List<AiPlanDecision> plan_decisions;
         public LiveResourcesDto resources;
         public LiveArmyCountsDto army_counts;
         public List<LiveUnitDto> own_army;
