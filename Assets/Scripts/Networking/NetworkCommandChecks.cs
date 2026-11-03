@@ -163,8 +163,12 @@ public class NetworkCommandChecks : MonoBehaviour
             yield return Check("loss fixture queued", null, () => CountLossState("Queued") == 2, 12f);
             if (panel != null)
             {
+                yield return Check("host approval arrived before conversation reset", null, () => panel.HasUnread, 4f);
                 panel.TogglePanel();
                 panel.HidePanel();
+                // Simulate the gateway reset without contacting a model provider.
+                typeof(AiCommanderPanel).GetField("_conversationId", System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.NonPublic).SetValue(panel, Guid.NewGuid().ToString("N"));
             }
             yield return Check("training cancellation replicated", () => commands.RequestCancelTrainAuthoritative(Team, lossProducer),
                 () => CountLossState("Cancelled") == 1 && CountLossState("Queued") == 1, 8f);
