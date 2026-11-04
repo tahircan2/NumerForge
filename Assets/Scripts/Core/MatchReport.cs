@@ -5,16 +5,17 @@ using System.Text;
 /// <summary>Daily challenge state: armed from the lobby, consumed by the match report when that match ends.</summary>
 public static class DailyChallenge
 {
-    public static bool Armed;
+    public static DateTime? ArmedDate;
     public static DateTime Today => DateTime.UtcNow.Date;
 
     /// <summary>Sets seed and hypotheses for today's challenge (Small map, Normal bot is chosen by the lobby).</summary>
-    public static void Prepare()
+    public static void Prepare(DateTime? utcDate = null)
     {
+        var date = (utcDate ?? Today).Date;
         LobbyNetworkUI.SelectedPresetId = MapPresetId.Small_1v1;
-        LobbyNetworkUI.SelectedSeed = MatchModifiers.DailySeed(Today);
-        MatchModifiers.Set(MatchModifiers.DailyMask(Today));
-        Armed = true;
+        LobbyNetworkUI.SelectedSeed = MatchModifiers.DailySeed(date);
+        MatchModifiers.Set(MatchModifiers.DailyMask(date));
+        ArmedDate = date;
     }
 }
 
@@ -31,9 +32,10 @@ public static class MatchReport
         bool won = winner == localPlayer;
         var stats = MatchStats.Current;
         var net = RTSNetworkManager.Instance;
-        bool daily = DailyChallenge.Armed;
-        DailyChallenge.Armed = false;
-        DateTime now = DateTime.UtcNow;
+        DateTime? dailyDate = DailyChallenge.ArmedDate;
+        DailyChallenge.ArmedDate = null;
+        bool daily = dailyDate.HasValue;
+        DateTime now = dailyDate ?? DateTime.UtcNow;
         int seconds = (int)RTSNetworkManager.MatchElapsed;
 
         Coach = MatchCoach.Analyze(stats, me, won);
