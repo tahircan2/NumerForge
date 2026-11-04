@@ -21,6 +21,11 @@ def main():
         if args.mode == "followup":
             if query == "Why this plan?":
                 return {"kind": "answer", "response": "Fixture explanation"}
+            if query == "Hold question":
+                time.sleep(4)
+                return {"kind": "answer", "response": "Cancelled fixture reply"}
+            if query == "Second draft":
+                return {"kind": "answer", "response": "Draft fixture reply"}
             counts = {"Plan one Worker": 1, "Change to two Workers": 2}
             return {
                 "kind": "plan", "response": "Fixture proposal", "snapshot_version": 1,
@@ -32,6 +37,8 @@ def main():
         return {"kind": "answer", "response": "Gateway recovered"}
 
     agent_server.run_agent_traced = reply
+    if args.mode == "followup":
+        agent_server.cancel_question = lambda player, ticket: True
     agent_server.run_server()
 
 
