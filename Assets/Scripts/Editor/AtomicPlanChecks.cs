@@ -466,6 +466,9 @@ public static class AtomicPlanChecks
                 defender.TakeDamage(1);
                 Check(defender.QueueCount == 1 && target.currentHealth == unitHealth && defender.currentHealth == buildingHealth,
                     "Match end freezes due training and rejects late damage.");
+                var command = new ActionRequestPayload { action_type = "CANCEL_TRAIN", unit_id = defender.buildingId };
+                Check(!NetworkedActionRequest.Instance.ExecuteOnHost(command, "Player1") && defender.QueueCount == 1,
+                    "A late network command cannot cancel production after match end.");
             }
             finally
             {
