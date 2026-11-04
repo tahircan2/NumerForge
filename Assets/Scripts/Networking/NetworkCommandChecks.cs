@@ -330,10 +330,15 @@ public class NetworkCommandChecks : MonoBehaviour
                 new() { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1, reason = "Network check" }
             }
         };
+        if (MissingApprovalCheck)
+        {
+            var origin = BuildingById("Player2_TownCenter_0").transform.position;
+            plan.actions.Add(OutcomePlanFor(origin).actions.Single(action => action.actionType == "BUILD"));
+        }
         if (RTSNetworkManager.Instance.IsHostAuthority)
         {
             var economy = PlayerEconomy.Instance.GetEconomy(Team);
-            economy.food = 1000;
+            economy.food = economy.wood = 1000;
             economy.maxPopulation = 60;
             bool cheats = DebugCheatManager.CheatsAvailable;
             try
@@ -342,11 +347,13 @@ public class NetworkCommandChecks : MonoBehaviour
                 AiRequestRouter.RememberDebugPlan(Team, plan);
             }
             finally { DebugCheatManager.CheatsAvailable = cheats; }
-            yield return Check("late approval executed once", null, () =>
+            yield return Check("each approval action completed once", null, () =>
             {
                 var rows = VisibilityService.FilterActionOutcomes(Team).Where(row => row.planId == LateApprovalPlan).ToArray();
-                return rows.Length == 1 && rows[0].state == "Completed";
-            }, 65f);
+                return rows.Length == plan.actions.Count && plan.actions.Select((action, index) =>
+                    rows.Count(row => row.actionIndex == index && row.actionType == action.actionType && row.state == "Completed"))
+                    .All(count => count == 1);
+            }, 90f);
             yield return Check("client finished late approval check", null, () => WonByOpponentLeft("Player1"), 90f, true);
         }
         else
@@ -367,7 +374,11 @@ public class NetworkCommandChecks : MonoBehaviour
             yield return Check("panel reports worker completion", null,
                 () => Lines(UiText.Format("ai.outcome.train", 1, UiText.Translate("Worker"))) == 1, 45f);
             if (MissingApprovalCheck)
+            {
+                string house = GameSettings.Language == 0 ? "inşaatı tamamlandı." : "construction completed.";
+                yield return Check("missing reply still reports house completion", null, () => Lines(house) == 1, 65f);
                 yield return Check("missing reply leaves plan unconfirmed", null, () => Lines("[OK]") == 0 && Lines(unknown) == 1, 0f);
+            }
         }
         Application.Quit(0);
     }
