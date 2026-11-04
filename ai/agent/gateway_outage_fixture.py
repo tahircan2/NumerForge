@@ -15,7 +15,7 @@ def main():
     import agent_server
 
     def reply(query, session_id, conversation_id, ticket, on_partial):
-        print(f"FIXTURE_REQUEST {conversation_id}", flush=True)
+        print(f"FIXTURE_REQUEST {conversation_id} {session_id}", flush=True)
         if args.mode == "interrupt":
             time.sleep(120)
         if args.mode == "followup":

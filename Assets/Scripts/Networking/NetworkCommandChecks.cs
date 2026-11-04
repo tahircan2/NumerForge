@@ -421,10 +421,16 @@ public class NetworkCommandChecks : MonoBehaviour
     {
         if (GatewayOutageCheck || PanelFollowupCheck)
         {
-            yield return Check("offline gateway test initialized", null,
-                () => RTSNetworkManager.Instance != null && AiCommanderPanel.Instance != null);
-            RTSNetworkManager.Instance.StartSoloMatch();
-            yield return Check("offline match started", null, () => RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame);
+            yield return Check("gateway test initialized", null, () => RTSNetworkManager.Instance != null);
+            if (RTSNetworkManager.Instance.offline) RTSNetworkManager.Instance.StartSoloMatch();
+            yield return Check("gateway test match started", null, () => RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame, 120f);
+            if (!RTSNetworkManager.Instance.offline && RTSNetworkManager.Instance.IsHostAuthority)
+            {
+                yield return Check("remote panel check finished", null, () => WonByOpponentLeft("Player1"), 100f, true);
+                Application.Quit(0);
+                yield break;
+            }
+            yield return Check("gateway test has AI panel", null, () => AiCommanderPanel.Instance != null);
             var panel = AiCommanderPanel.Instance;
             bool HasLine(string text) => panel.GetComponentsInChildren<TMPro.TMP_Text>(true)
                 .Any(line => line.name == "ChatLine" && line.text.Contains(text));
