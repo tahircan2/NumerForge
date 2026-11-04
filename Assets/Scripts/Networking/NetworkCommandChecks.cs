@@ -363,6 +363,7 @@ public class NetworkCommandChecks : MonoBehaviour
                 string firstMatch = AiRequestRouter.HostOutcomeMatchId;
                 yield return Check("first match ended", null, () => GameVictoryManager.Instance != null &&
                     GameVictoryManager.Instance.EndedBySurrender, 30f, true);
+                yield return CheckFinalStats();
                 yield return Check("host entered second lobby", null, InFreshLobby, 30f, true);
                 yield return Check("second host match has no old outcomes", null, () =>
                     RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame &&
@@ -397,6 +398,7 @@ public class NetworkCommandChecks : MonoBehaviour
                 yield return Check("client surrendered after approval check",
                     () => NetworkedActionRequest.Instance.RequestSurrender(Team),
                     () => GameVictoryManager.Instance != null && GameVictoryManager.Instance.EndedBySurrender, 30f, true);
+                yield return CheckFinalStats();
                 yield return Check("client entered second lobby", () => RTSNetworkManager.Instance.ReturnToLobby(), InFreshLobby, 30f, true);
                 yield return Check("second client match has fresh panel and no old outcomes", null, () =>
                 {
@@ -411,6 +413,15 @@ public class NetworkCommandChecks : MonoBehaviour
             }
         }
         Application.Quit(0);
+    }
+
+    private IEnumerator CheckFinalStats()
+    {
+        string finalStats = MatchStats.ToJson();
+        yield return new WaitForSecondsRealtime(10f);
+        yield return Check("final match statistics remained stable", null, () => MatchStats.ToJson() == finalStats, 0f, true);
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        Debug.Log("[NetParity] Final stats SHA-256 " + BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(finalStats))));
     }
 
     private static bool InFreshLobby() => RTSNetworkManager.Instance != null &&
