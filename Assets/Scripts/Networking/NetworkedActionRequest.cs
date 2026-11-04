@@ -740,6 +740,11 @@ public class NetworkedActionRequest : MonoBehaviour
     public bool ExecuteOnHost(ActionRequestPayload req, string team)
     {
         HostRejectReason = null;
+        if (GameVictoryManager.Instance?.IsGameEnded == true)
+        {
+            HostRejectReason = "match ended";
+            return false;
+        }
         Vector3 target = new Vector3(req.target_x, req.target_y, req.target_z);
         switch (req.action_type)
         {
