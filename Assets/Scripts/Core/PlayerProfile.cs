@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using UnityEngine;
 
 /// <summary>
@@ -25,21 +26,55 @@ public static class PlayerProfile
     public static string PathOnDisk => System.IO.Path.Combine(Application.persistentDataPath, "profile.json");
     private static Data cached;
 
-    public static Data Current
-    {
-        get
-        {
-            if (cached != null) return cached;
-            try { if (File.Exists(PathOnDisk)) cached = JsonUtility.FromJson<Data>(File.ReadAllText(PathOnDisk)); }
-            catch (Exception e) when (e is IOException || e is ArgumentException || e is UnauthorizedAccessException) { Debug.LogWarning("[Profile] unreadable, starting fresh: " + e.Message); }
-            return cached ??= new Data();
-        }
-    }
+    public static Data Current => cached ??= Load(PathOnDisk);
 
     public static void Save()
     {
-        try { File.WriteAllText(PathOnDisk, JsonUtility.ToJson(Current)); }
+        try { SaveTo(PathOnDisk, Current); }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("[Profile] not saved: " + e.Message); }
+    }
+
+    private static Data Load(string path) => Read(path) ?? Read(path + ".bak") ?? new Data();
+
+    private static Data Read(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+            string json = File.ReadAllText(path).Trim();
+            if (!json.StartsWith("{", StringComparison.Ordinal) || !json.EndsWith("}", StringComparison.Ordinal)) return null;
+            var data = JsonUtility.FromJson<Data>(json);
+            if (data == null) return null;
+            data.unlocked ??= new List<string>();
+            data.daily ??= new List<DailyRecord>();
+            data.botResults ??= new List<string>();
+            return data;
+        }
+        catch (Exception e) when (e is IOException || e is ArgumentException || e is UnauthorizedAccessException)
+        {
+            Debug.LogWarning("[Profile] unreadable: " + e.Message);
+            return null;
+        }
+    }
+
+    private static void SaveTo(string path, Data data)
+    {
+        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            byte[] json = Encoding.UTF8.GetBytes(JsonUtility.ToJson(data));
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(json, 0, json.Length);
+                stream.Flush(true);
+            }
+            if (!File.Exists(path)) File.Move(temporary, path);
+            else File.Replace(temporary, path, Read(path) != null ? path + ".bak" : null);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
     }
 
     /// <summary>Test hook: replaces the in-memory profile without touching the disk.</summary>
