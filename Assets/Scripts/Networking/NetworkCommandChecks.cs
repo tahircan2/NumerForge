@@ -12,8 +12,10 @@ public class NetworkCommandChecks : MonoBehaviour
     private static bool OutcomeCheck => Debug.isDebugBuild && Array.IndexOf(Environment.GetCommandLineArgs(), "-netaioutcome") >= 0;
     internal const string DisconnectPlan = "07a00000000000000000000000000002";
     internal const string LateApprovalPlan = "07a00000000000000000000000000003";
-    internal static readonly bool LateApprovalCheck = Debug.isDebugBuild &&
-        Array.IndexOf(Environment.GetCommandLineArgs(), "-netailateapproval") >= 0;
+    internal static readonly bool MissingApprovalCheck = Debug.isDebugBuild &&
+        Array.IndexOf(Environment.GetCommandLineArgs(), "-netaimissingapproval") >= 0;
+    internal static readonly bool LateApprovalCheck = MissingApprovalCheck || (Debug.isDebugBuild &&
+        Array.IndexOf(Environment.GetCommandLineArgs(), "-netailateapproval") >= 0);
     internal static readonly bool ApprovalDisconnectCheck = Debug.isDebugBuild &&
         Array.IndexOf(Environment.GetCommandLineArgs(), "-netaiapprovaldisconnect") >= 0;
     private static bool started;
@@ -360,9 +362,12 @@ public class NetworkCommandChecks : MonoBehaviour
             string unknown = GameSettings.Language == 0 ? "Plan sonucu doğrulanamadı." : "Plan result could not be confirmed.";
             yield return Check("real timeout before reply", null,
                 () => !panel.IsOpen && panel.HasUnread && Lines(unknown) == 1 && Lines("[OK]") == 0, 19f);
-            yield return Check("late host reply accepted once", null, () => Lines("[OK]") == 1 && Lines(unknown) == 1, 12f);
-            yield return Check("late reply still reports worker completion", null,
+            if (!MissingApprovalCheck)
+                yield return Check("late host reply accepted once", null, () => Lines("[OK]") == 1 && Lines(unknown) == 1, 12f);
+            yield return Check("panel reports worker completion", null,
                 () => Lines(UiText.Format("ai.outcome.train", 1, UiText.Translate("Worker"))) == 1, 45f);
+            if (MissingApprovalCheck)
+                yield return Check("missing reply leaves plan unconfirmed", null, () => Lines("[OK]") == 0 && Lines(unknown) == 1, 0f);
         }
         Application.Quit(0);
     }

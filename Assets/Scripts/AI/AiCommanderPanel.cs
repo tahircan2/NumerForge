@@ -855,6 +855,8 @@ public class AiCommanderPanel : MonoBehaviour
     private System.Collections.IEnumerator WaitForPlanResult(string planId)
     {
         float deadline = Time.realtimeSinceStartup + 15f;
+        string match = ClientNetworkSync.Instance?.OutcomeMatchId;
+        var poll = new WaitForSecondsRealtime(0.25f);
         while (this != null && sentPlans.TryGetValue(planId, out var sent))
         {
             if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)
@@ -868,7 +870,27 @@ public class AiCommanderPanel : MonoBehaviour
                 sentPlans[planId] = (sent.Plan, true);
                 ReportUnconfirmedPlan();
             }
-            yield return null;
+            if (Time.realtimeSinceStartup >= deadline && sent.Plan.actions != null)
+            {
+                var sync = ClientNetworkSync.Instance;
+                if (sync != null && sync.isConnectedToHost && !string.IsNullOrEmpty(sync.OutcomeMatchId)
+                    && Time.unscaledTime - sync.OutcomeReceivedAt <= 15f)
+                {
+                    match ??= sync.OutcomeMatchId;
+                    if (sync.OutcomeMatchId == match)
+                    {
+                        foreach (var row in sync.ActionOutcomes)
+                        {
+                            if (row == null || row.planId != planId || string.IsNullOrEmpty(row.id)
+                                || row.actionIndex < 0 || row.actionIndex >= sent.Plan.actions.Count) continue;
+                            var action = sent.Plan.actions[row.actionIndex];
+                            if (action != null && action.actionType == row.actionType)
+                                WatchOutcome(planId, row.actionIndex, action);
+                        }
+                    }
+                }
+            }
+            yield return poll;
         }
     }
 

@@ -414,7 +414,8 @@ public class FusionSession : MonoBehaviour
 #if DEVELOPMENT_BUILD
             if (NetworkCommandChecks.LateApprovalCheck && decision.plan_id == NetworkCommandChecks.LateApprovalPlan)
             {
-                StartCoroutine(DelayApprovalReply(runner, sender, decision.plan_id, ok, string.IsNullOrEmpty(report) ? reason : report));
+                if (!NetworkCommandChecks.MissingApprovalCheck)
+                    StartCoroutine(DelayApprovalReply(runner, sender, decision.plan_id, ok, string.IsNullOrEmpty(report) ? reason : report));
                 return;
             }
 #endif
