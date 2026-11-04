@@ -328,10 +328,9 @@ public static class AtomicPlanChecks
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;
         typeof(AiCommanderPanel).GetField("chatContent", flags).SetValue(panel, chat);
         var conversation = typeof(AiCommanderPanel).GetField("_conversationId", flags);
-        string initial = (string)conversation.GetValue(panel);
         var watch = typeof(AiCommanderPanel).GetMethod("WatchUntil", flags);
         System.Collections.IEnumerator Run(string id) => (System.Collections.IEnumerator)watch.Invoke(panel, new object[]
-            { id, 0, new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 }, "Player1", initial, go.scene });
+            { id, 0, new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 }, "Player1", go.scene });
         try
         {
             var run = Run(plan);
@@ -349,8 +348,8 @@ public static class AtomicPlanChecks
             run = Run(plan);
             Check(run.MoveNext(), "Old conversation watcher starts.");
             conversation.SetValue(panel, Guid.NewGuid().ToString("N"));
-            Check(!run.MoveNext() && chat.childCount == 2, "Old conversation cannot write into the new conversation.");
-            Debug.Log("[OutcomeWatcherChecks] PASS: receipt-only completion, hidden notification, single terminal line, unknown timeout, conversation isolation.");
+            Check(!run.MoveNext() && chat.childCount == 3, "Same-match outcome tracking survives a conversation reset.");
+            Debug.Log("[OutcomeWatcherChecks] PASS: receipt-only completion, hidden notification, single terminal line, unknown timeout, conversation reset.");
         }
         finally { UnityEngine.Object.DestroyImmediate(go); }
     }
