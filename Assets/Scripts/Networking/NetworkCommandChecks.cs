@@ -442,6 +442,28 @@ public class NetworkCommandChecks : MonoBehaviour
                 yield return Check("explicit edit replaces the proposal", () => panel.AskCommander("Change to two Workers"),
                     () => panel.PendingPlan != null && panel.PendingPlan.plan_id != first.plan_id &&
                         panel.PendingPlan.actions?.Count == 1 && panel.PendingPlan.actions[0].count == 2);
+                var revised = panel.PendingPlan;
+                var input = panel.GetComponentInChildren<TMPro.TMP_InputField>(true);
+                yield return Check("panel has draft input", null, () => input != null, 0f);
+                yield return new WaitForSecondsRealtime(2.1f);
+                input.text = "Hold question";
+                panel.OnAskClicked();
+                yield return Check("accepted question clears its input", null, () => input.text.Length == 0, 2f);
+                yield return new WaitForSecondsRealtime(0.5f);
+                input.text = "Second draft";
+                panel.OnAskClicked();
+                panel.HidePanel();
+                panel.CancelQuery();
+                string cancelled = GameSettings.Language == 0 ? "AI isteği iptal edildi." : "AI request cancelled.";
+                yield return Check("hidden cancellation preserves plan and draft", null, () =>
+                    !panel.IsOpen && panel.HasUnread && HasLine(cancelled) && input.text == "Second draft" &&
+                    panel.PendingPlan == revised, 8f);
+                yield return new WaitForSecondsRealtime(4f);
+                yield return Check("cancelled response and draft did not arrive", null,
+                    () => !HasLine("Cancelled fixture reply") && !HasLine("Draft fixture reply"), 0f);
+                panel.TogglePanel();
+                yield return Check("draft sends only on explicit submit", panel.OnAskClicked,
+                    () => HasLine("Draft fixture reply") && input.text.Length == 0 && panel.PendingPlan == revised);
                 Application.Quit(0);
                 yield break;
             }
