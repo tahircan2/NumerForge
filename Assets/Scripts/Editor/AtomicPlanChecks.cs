@@ -450,6 +450,14 @@ public static class AtomicPlanChecks
                 typeof(GameVictoryManager).GetField("gameEnded", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(victory, true);
                 Check(!run.MoveNext() && caster.state == UnitState.Idle
                     && !OperationService.TryCastOrApproach(caster, def.name, target, def.paramMin, out _), "Match end stops and rejects operations.");
+                string finalStats = MatchStats.ToJson();
+                MatchStats.Gathered("Player1", 100);
+                MatchStats.FarmGathered("Player1", 100);
+                MatchStats.BuildingLost("Player1");
+                MatchStats.UnitDied("Player1", "Player2", true);
+                foreach (string operation in MatchStats.OperationNames) MatchStats.OperationCast("Player1", operation);
+                MatchStats.Tick(60f);
+                Check(MatchStats.ToJson() == finalStats, "Final host statistics remain frozen after match end.");
             }
             finally
             {

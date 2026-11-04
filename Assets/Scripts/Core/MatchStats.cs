@@ -26,36 +26,37 @@ public class MatchStats
     private static readonly int[] lastAge = { 1, 1 };
 
     private static int Idx(string team) => team == "Player2" ? 1 : team == "Player1" ? 0 : -1;
+    private static bool CanRecord => CombatSystem.IsAuthority && GameVictoryManager.Instance?.IsGameEnded != true;
 
     public static void Gathered(string team, int amount)
     {
         int i = Idx(team);
-        if (i >= 0 && CombatSystem.IsAuthority) Current.gathered[i] += amount;
+        if (i >= 0 && CanRecord) Current.gathered[i] += amount;
     }
 
     public static void FarmGathered(string team, int amount)
     {
         int i = Idx(team);
-        if (i >= 0 && CombatSystem.IsAuthority) Current.farmFood[i] += amount;
+        if (i >= 0 && CanRecord) Current.farmFood[i] += amount;
     }
 
     public static void OperationCast(string team, string op)
     {
         int i = Idx(team), bit = System.Array.IndexOf(OperationNames, op);
-        if (i >= 0 && bit >= 0 && CombatSystem.IsAuthority) Current.opsMask[i] |= 1 << bit;
+        if (i >= 0 && bit >= 0 && CanRecord) Current.opsMask[i] |= 1 << bit;
     }
 
     public static void BuildingLost(string team)
     {
         int i = Idx(team);
-        if (i >= 0 && CombatSystem.IsAuthority) Current.buildingsLost[i]++;
+        if (i >= 0 && CanRecord) Current.buildingsLost[i]++;
     }
 
     public static readonly string[] OperationNames = { "ADD", "SUBTRACT", "MULTIPLY", "DIVIDE", "DERIVATIVE", "POWER", "MEASURE" };
 
     public static void UnitDied(string team, string killerTeam, bool worker = false)
     {
-        if (!CombatSystem.IsAuthority) return;
+        if (!CanRecord) return;
         int i = Idx(team), k = Idx(killerTeam);
         if (i >= 0 && worker) Current.workersLost[i]++;
         if (i >= 0) Current.lost[i]++;
@@ -65,6 +66,7 @@ public class MatchStats
     /// <summary>Host, once a second while a match runs. Elapsed time going backwards means a new match began.</summary>
     public static void Tick(float elapsed)
     {
+        if (!CanRecord) return;
         if (elapsed < lastElapsed) { Current = new MatchStats(); lastAge[0] = lastAge[1] = 1; }
         float dt = Mathf.Clamp(elapsed - lastElapsed, 0f, 2f);
         lastElapsed = elapsed;
