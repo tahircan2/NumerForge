@@ -354,7 +354,18 @@ public class NetworkCommandChecks : MonoBehaviour
                     rows.Count(row => row.actionIndex == index && row.actionType == action.actionType && row.state == "Completed"))
                     .All(count => count == 1);
             }, 90f);
-            yield return Check("client finished late approval check", null, () => WonByOpponentLeft("Player1"), 90f, true);
+            if (MissingApprovalCheck)
+            {
+                string firstMatch = AiRequestRouter.HostOutcomeMatchId;
+                yield return Check("first match ended", null, () => GameVictoryManager.Instance != null &&
+                    GameVictoryManager.Instance.EndedBySurrender, 30f, true);
+                yield return Check("host entered second lobby", null, InFreshLobby, 30f, true);
+                yield return Check("second host match has no old outcomes", null, () =>
+                    RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame &&
+                    AiRequestRouter.HostOutcomeMatchId != firstMatch &&
+                    VisibilityService.FilterActionOutcomes(Team).Count == 0, 120f, true);
+            }
+            yield return Check("client finished approval check", null, () => WonByOpponentLeft("Player1"), 90f, true);
         }
         else
         {
@@ -378,10 +389,29 @@ public class NetworkCommandChecks : MonoBehaviour
                 string house = GameSettings.Language == 0 ? "inşaatı tamamlandı." : "construction completed.";
                 yield return Check("missing reply still reports house completion", null, () => Lines(house) == 1, 65f);
                 yield return Check("missing reply leaves plan unconfirmed", null, () => Lines("[OK]") == 0 && Lines(unknown) == 1, 0f);
+                string firstMatch = ClientNetworkSync.Instance.OutcomeMatchId;
+                yield return Check("client surrendered after approval check",
+                    () => NetworkedActionRequest.Instance.RequestSurrender(Team),
+                    () => GameVictoryManager.Instance != null && GameVictoryManager.Instance.EndedBySurrender, 30f, true);
+                yield return Check("client entered second lobby", () => RTSNetworkManager.Instance.ReturnToLobby(), InFreshLobby, 30f, true);
+                yield return Check("second client match has fresh panel and no old outcomes", null, () =>
+                {
+                    var sync = ClientNetworkSync.Instance;
+                    var freshPanel = AiCommanderPanel.Instance;
+                    return RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame &&
+                        sync != null && sync.isConnectedToHost && !string.IsNullOrEmpty(firstMatch) &&
+                        sync.OutcomeMatchId != firstMatch && sync.ActionOutcomes.Count == 0 &&
+                        freshPanel != null && freshPanel != panel && !freshPanel.HasUnread &&
+                        !freshPanel.GetComponentsInChildren<TMPro.TMP_Text>(true).Any(line => line.name == "ChatLine");
+                }, 120f, true);
             }
         }
         Application.Quit(0);
     }
+
+    private static bool InFreshLobby() => RTSNetworkManager.Instance != null &&
+        RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame &&
+        GameVictoryManager.Instance != null && !GameVictoryManager.Instance.IsGameEnded;
 
     private IEnumerator Start()
     {
