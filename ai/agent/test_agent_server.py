@@ -169,11 +169,15 @@ def test_agent_server():
 
         # 3. Agent exception → 503 with a stable code; the provider text is not passed on
         import agent_server
-        def boom(query, session_id, conversation_id=None, ticket=None): raise RuntimeError("model down")
+        calls = []
+        def boom(query, session_id, conversation_id=None, ticket=None, on_partial=None):
+            calls.append(session_id)
+            raise RuntimeError("model down")
         saved_run, agent_server.run_agent_traced = agent_server.run_agent_traced, boom
         os.environ["OPENAI_API_KEY"] = "test"
         try:
             assert _post_error(query_url, {"query": "status?", "session_id": "Player1"}) == (503, "provider_error")
+            assert calls == ["Player1"]
         finally:
             agent_server.run_agent_traced = saved_run
             os.environ.pop("OPENAI_API_KEY", None)
@@ -183,11 +187,12 @@ def test_agent_server():
         for body, headers, code in [
             ({"query": "hi"}, {}, 400),
             ({"query": "hi", "session_id": "client"}, {}, 400),
-            ({"query": "hi", "session_id": "Player1"}, {"Origin": "http://evil"}, 403),
+            # The browser guard rejects before reading a body. An unread body can reset the socket on Windows.
+            (None, {"Origin": "http://evil"}, 403),
             ({"query": "x" * 501, "session_id": "Player1"}, {}, 400),
         ]:
-            req = urllib.request.Request(query_url, data=json.dumps(body).encode("utf-8"),
-                                         headers={"Content-Type": "application/json", **headers})
+            req = urllib.request.Request(query_url, data=b"" if body is None else json.dumps(body).encode("utf-8"),
+                                         headers={"Content-Type": "application/json", **headers}, method="POST")
             try:
                 urllib.request.urlopen(req, timeout=5)
                 assert False, f"expected {code}"
