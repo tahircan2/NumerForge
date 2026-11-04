@@ -10,6 +10,8 @@ public class NetworkCommandChecks : MonoBehaviour
 {
     internal static readonly bool GatewayOutageCheck = Debug.isDebugBuild &&
         Array.IndexOf(Environment.GetCommandLineArgs(), "-aigatewayoutage") >= 0;
+    internal static readonly bool PanelFollowupCheck = Debug.isDebugBuild &&
+        Array.IndexOf(Environment.GetCommandLineArgs(), "-aipanelfollowup") >= 0;
     private const string OutcomePlan = "07b00000000000000000000000000001";
     private static bool OutcomeCheck => Debug.isDebugBuild && Array.IndexOf(Environment.GetCommandLineArgs(), "-netaioutcome") >= 0;
     internal const string DisconnectPlan = "07a00000000000000000000000000002";
@@ -24,7 +26,7 @@ public class NetworkCommandChecks : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
-        if (started || (!GatewayOutageCheck && !LateApprovalCheck && !ApprovalDisconnectCheck && !OutcomeCheck &&
+        if (started || (!GatewayOutageCheck && !PanelFollowupCheck && !LateApprovalCheck && !ApprovalDisconnectCheck && !OutcomeCheck &&
             Array.IndexOf(Environment.GetCommandLineArgs(), "-netparity") < 0)) return;
         started = true;
         var go = new GameObject("NetworkCommandChecks");
@@ -417,7 +419,7 @@ public class NetworkCommandChecks : MonoBehaviour
 
     private IEnumerator Start()
     {
-        if (GatewayOutageCheck)
+        if (GatewayOutageCheck || PanelFollowupCheck)
         {
             yield return Check("offline gateway test initialized", null,
                 () => RTSNetworkManager.Instance != null && AiCommanderPanel.Instance != null);
@@ -426,6 +428,23 @@ public class NetworkCommandChecks : MonoBehaviour
             var panel = AiCommanderPanel.Instance;
             bool HasLine(string text) => panel.GetComponentsInChildren<TMPro.TMP_Text>(true)
                 .Any(line => line.name == "ChatLine" && line.text.Contains(text));
+            if (PanelFollowupCheck)
+            {
+                yield return Check("first proposal appears", () => panel.AskCommander("Plan one Worker"),
+                    () => panel.PendingPlan?.actions?.Count == 1 && panel.PendingPlan.actions[0].count == 1);
+                var first = panel.PendingPlan;
+                yield return Check("why button preserves the proposal", panel.OnAskWhyClicked,
+                    () => panel.PendingPlan == first && HasLine("Fixture reason"), 2f);
+                yield return new WaitForSecondsRealtime(2.1f);
+                yield return Check("follow-up answer preserves the proposal", () => panel.AskCommander("Why this plan?"),
+                    () => panel.PendingPlan == first && HasLine("Fixture explanation"));
+                yield return new WaitForSecondsRealtime(2.1f);
+                yield return Check("explicit edit replaces the proposal", () => panel.AskCommander("Change to two Workers"),
+                    () => panel.PendingPlan != null && panel.PendingPlan.plan_id != first.plan_id &&
+                        panel.PendingPlan.actions?.Count == 1 && panel.PendingPlan.actions[0].count == 2);
+                Application.Quit(0);
+                yield break;
+            }
             string reset = GameSettings.Language == 0 ? "AI bağlantısı kesildi" : "AI connection was interrupted";
             yield return Check("gateway outage resets the conversation",
                 () => panel.AskCommander("Gateway outage check"), () => HasLine(reset), 75f);
