@@ -94,7 +94,9 @@ public class Building : MonoBehaviour
             if (u == null || u.IsDead || u.IsGarrisoned || u.teamId == teamId) continue;
             Vector3 off = u.transform.position - transform.position;
             off.y = 0f;
-            if (off.magnitude <= def.arrowRange) targets.Add((off.magnitude, u));
+            float distance = off.magnitude;
+            if (distance <= def.arrowRange && VisibilityService.IsEnemyVisible(teamId, u.transform.position))
+                targets.Add((distance, u));
         }
         if (targets.Count == 0) return;
         targets.Sort((a, b) => a.d.CompareTo(b.d));
