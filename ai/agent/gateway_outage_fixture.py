@@ -7,7 +7,7 @@ import time
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("interrupt", "recover"))
+    parser.add_argument("mode", choices=("interrupt", "recover", "followup"))
     args = parser.parse_args()
     os.environ["OPENAI_API_KEY"] = "local-fixture"
     os.environ["OPENAI_BASE_URL"] = "http://127.0.0.1:1/v1"
@@ -18,6 +18,17 @@ def main():
         print(f"FIXTURE_REQUEST {conversation_id}", flush=True)
         if args.mode == "interrupt":
             time.sleep(120)
+        if args.mode == "followup":
+            if query == "Why this plan?":
+                return {"kind": "answer", "response": "Fixture explanation"}
+            counts = {"Plan one Worker": 1, "Change to two Workers": 2}
+            return {
+                "kind": "plan", "response": "Fixture proposal", "snapshot_version": 1,
+                "action_plan": {"summary": "Fixture proposal", "confidence": 0.5, "actions": [
+                    {"action_type": "TRAIN_UNIT", "unit_type": "Worker", "count": counts[query], "reason": "Fixture reason"}
+                ]},
+                "validation": {"all_valid": True, "results": [{"valid": True}]},
+            }
         return {"kind": "answer", "response": "Gateway recovered"}
 
     agent_server.run_agent_traced = reply

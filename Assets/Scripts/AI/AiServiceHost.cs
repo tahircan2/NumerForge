@@ -46,8 +46,8 @@ public class AiServiceHost : MonoBehaviour
     private static void Boot()
     {
 #if DEVELOPMENT_BUILD
-        // The outage test owns its gateway process so it can interrupt and restart it deterministically.
-        if (NetworkCommandChecks.GatewayOutageCheck) return;
+        // These checks own their local gateway process.
+        if (NetworkCommandChecks.GatewayOutageCheck || NetworkCommandChecks.PanelFollowupCheck) return;
 #endif
         if (Instance != null) return;
         var go = new GameObject("AiServiceHost");
