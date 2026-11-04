@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
 using UnityEditor;
 
 /// <summary>Pure-logic checks of the hypotheses, daily challenge, coach and achievements (no scene needed).</summary>
@@ -78,6 +80,33 @@ public static class ModuleChecks
             Check(PlayerProfile.DailyStreak(today) == 2, "streak counts back from yesterday while today is open");
             PlayerProfile.RecordDaily(today, true, 400);
             Check(PlayerProfile.DailyStreak(today) == 3, "winning today extends the streak");
+
+            var root = Path.Combine(Path.GetTempPath(), "numerforge-profile-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            string path = Path.Combine(root, "profile.json");
+            var flags = BindingFlags.NonPublic | BindingFlags.Static;
+            var save = typeof(PlayerProfile).GetMethod("SaveTo", flags);
+            var load = typeof(PlayerProfile).GetMethod("Load", flags);
+            PlayerProfile.Data Load() => (PlayerProfile.Data)load.Invoke(null, new object[] { path });
+            void Save(int matches) => save.Invoke(null, new object[] { path, new PlayerProfile.Data { matches = matches } });
+            try
+            {
+                Save(3);
+                Save(4);
+                Check(Load().matches == 4, "newest valid profile wins");
+                File.WriteAllText(path, "{\"matches\":");
+                Check(Load().matches == 3, "truncated primary recovers the previous profile");
+                Save(5);
+                Check(Load().matches == 5, "saving after recovery repairs primary");
+                File.WriteAllText(path, "{\"matches\":");
+                Check(Load().matches == 3, "repair never replaces valid backup with corrupt primary");
+            }
+            finally
+            {
+                File.Delete(path);
+                File.Delete(path + ".bak");
+                Directory.Delete(root);
+            }
         }
         finally
         {
