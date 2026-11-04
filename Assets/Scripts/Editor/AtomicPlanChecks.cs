@@ -447,6 +447,8 @@ public static class AtomicPlanChecks
             try
             {
                 run = Begin();
+                Check(defender.TrainUnit(UnitType.Worker), "Queued training before match end.");
+                int unitHealth = target.currentHealth, buildingHealth = defender.currentHealth;
                 typeof(GameVictoryManager).GetField("gameEnded", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(victory, true);
                 Check(!run.MoveNext() && caster.state == UnitState.Idle
                     && !OperationService.TryCastOrApproach(caster, def.name, target, def.paramMin, out _), "Match end stops and rejects operations.");
@@ -458,11 +460,18 @@ public static class AtomicPlanChecks
                 foreach (string operation in MatchStats.OperationNames) MatchStats.OperationCast("Player1", operation);
                 MatchStats.Tick(60f);
                 Check(MatchStats.ToJson() == finalStats, "Final host statistics remain frozen after match end.");
+                typeof(Building).GetField("buildTimer", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(defender, 0f);
+                typeof(Building).GetMethod("ProcessTrainingQueue", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(defender, null);
+                target.TakeDamage(1);
+                defender.TakeDamage(1);
+                Check(defender.QueueCount == 1 && target.currentHealth == unitHealth && defender.currentHealth == buildingHealth,
+                    "Match end freezes due training and rejects late damage.");
             }
             finally
             {
                 victoryInstance.SetValue(null, previousVictory);
                 UnityEngine.Object.DestroyImmediate(victory.gameObject);
+                defender.CancelLastQueuedUnit();
             }
             run = Begin();
             caster.SetGarrisoned("test-garrison");

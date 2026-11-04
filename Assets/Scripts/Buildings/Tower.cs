@@ -14,7 +14,7 @@ public class Tower : Building
     protected override void Update()
     {
         base.Update();
-        if (IsDestroyed || IsUnderConstruction || !CombatSystem.IsAuthority) return;
+        if (IsDestroyed || IsUnderConstruction || !CombatSystem.IsAuthority || GameVictoryManager.Instance?.IsGameEnded == true) return;
         nextVolley -= Time.deltaTime;
         if (nextVolley > 0f) return;
         var def = GameData.GetBuilding(BuildingType.Tower);

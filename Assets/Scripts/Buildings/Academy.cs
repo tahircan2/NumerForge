@@ -34,7 +34,7 @@ public class Academy : Building
     protected override void Update()
     {
         base.Update();
-        if (IsDestroyed || researchQueue.Count == 0) return;
+        if (IsDestroyed || researchQueue.Count == 0 || GameVictoryManager.Instance?.IsGameEnded == true) return;
 
         researchTimer -= Time.deltaTime;
         if (researchTimer > 0) return;
