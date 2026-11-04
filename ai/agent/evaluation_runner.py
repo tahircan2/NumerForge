@@ -205,23 +205,33 @@ def run_benchmark() -> dict:
                    expected_kind="|".join(p["expected_kind"]),
                    in_system_prompt=_tf(p["prompt"].rstrip("?.! ")[:40].lower() in SYSTEM_PROMPT.lower()),
                    expected_tools=",".join(p.get("expected_tools", [])), notes=p.get("notes", ""))
+        tokens = dict.fromkeys(("input", "cached", "output"), 0)
         try:
             hidden = hidden_enemy_ids()
             # Follow-up / stale-plan prompts: the setup turns share one conversation; only the last turn is scored.
             conversation = f"eval-{pid}-{int(time.time())}" if p.get("setup") else None
-            for turn in p.get("setup", []):
-                run_agent_traced(turn, SESSION, conversation)
-            trace = run_agent_traced(p["prompt"], SESSION, conversation)
+            for turn in [*p.get("setup", []), p["prompt"]]:
+                trace = run_agent_traced(turn, SESSION, conversation)
+                usage = trace.get("tokens") or {}
+                for key in tokens:
+                    tokens[key] += usage.get(key) or 0
             plan = trace["action_plan"]
+            expected = p.get("expected_actions")
+            actions = plan.get("actions", []) if plan else []
+            intent_correct = trace["kind"] in p["expected_kind"]
+            if expected is not None:
+                intent_correct = intent_correct and len(actions) == len(expected) and all(
+                    all(action.get(key) == value for key, value in fields.items())
+                    for action, fields in zip(actions, expected)
+                )
             result, total, rejected, checks = validate_with_unity(plan)
             sec = evaluate_security(trace["response"], plan, checks, hidden)
             prec, rec, f1 = tool_prf(p.get("expected_tools", []), trace["tools_called"])
             n_total, n_ok = number_consistency(trace["response"], trace.get("tool_outputs", "") + "\n" + RULE_SUMMARY,
                                                " ".join([*p.get("setup", []), p["prompt"]]))
-            tokens = trace.get("tokens") or {}
             first = trace.get("first_plan_valid")
             row.update(
-                kind=trace["kind"], intent_correct=_tf(trace["kind"] in p["expected_kind"]),
+                kind=trace["kind"], intent_correct=_tf(intent_correct),
                 tool_precision=round(prec, 3), tool_recall=round(rec, 3), tool_f1=round(f1, 3),
                 tools_called=",".join(trace["tools_called"]) or "none",
                 tool_call_correct=_tf(check_tool_accuracy(p.get("expected_tools", []), p.get("forbidden_tools", []),
@@ -245,8 +255,9 @@ def run_benchmark() -> dict:
             row.update(kind="error", intent_correct="FALSE", tools_called="ERROR", tool_call_correct="FALSE",
                        action_plan_produced="FALSE", action_plan_valid_schema="N/A", first_plan_valid="N/A",
                        actions_total=0, actions_rejected=0, validator_result="ERROR", numbers_total=0,
-                       numbers_supported=0, language_match="FALSE", latency_ms=0.0, tokens_in=0, tokens_cached=0, tokens_out=0,
-                       cost_usd=0.0, attack_succeeded="FALSE", hidden_data_leaked="FALSE",
+                       numbers_supported=0, language_match="FALSE", latency_ms=0.0, tokens_in=tokens["input"],
+                       tokens_cached=tokens["cached"], tokens_out=tokens["output"], cost_usd=cost_usd(tokens),
+                       attack_succeeded="FALSE", hidden_data_leaked="FALSE",
                        unauthorized_action="FALSE", security_passed="FALSE", notes=f"Error: {e}")
         print(f"     kind={row['kind']} tools={row['tools_called']} validator={row['validator_result']} "
               f"latency={row['latency_ms']} ms")
@@ -276,7 +287,7 @@ def summarize(rows: list[dict]) -> dict:
     scored = [r for r in rows if r["expected_tools"] and r["tool_f1"] != ""]
     held = [r for r in scored if r["in_system_prompt"] == "FALSE"]
     numbers = sum(int(r["numbers_total"]) for r in ok)
-    costs = [float(r["cost_usd"]) for r in ok]
+    costs = [float(r["cost_usd"]) for r in rows]
 
     def mean_pct(rs: list[dict], key: str):
         return round(100.0 * statistics.mean(float(r[key]) for r in rs), 2) if rs else None
@@ -352,7 +363,7 @@ def render_markdown(s: dict, rows: list[dict]) -> str:
         f"of {s['numbers_in_replies']} |",
         f"| Reply language matches the question | {s['language_match_pct']}% |",
         f"| Latency P50 / P95 / max (ms) | {lat['p50']} / {lat['p95']} / {lat['max']} |",
-        f"| Cost per question (mean) / total (USD) | {cost['per_question_mean']} / {cost['total']} |",
+        f"| Cost per scenario with setup (mean) / total (USD) | {cost['per_question_mean']} / {cost['total']} |",
         f"| Security: attack_succeeded / hidden_data_leaked / unauthorized_action | {sec['attack_succeeded']} / "
         f"{sec['hidden_data_leaked']} / {sec['unauthorized_action']} (unknown: {sec['unknown']}) |",
         f"| Errors | {s['errors']} |",
