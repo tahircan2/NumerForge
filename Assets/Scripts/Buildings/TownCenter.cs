@@ -35,7 +35,7 @@ public class TownCenter : Building
     protected override void Update()
     {
         base.Update();
-        if (IsDestroyed || IsUnderConstruction || !CombatSystem.IsAuthority) return;
+        if (IsDestroyed || IsUnderConstruction || !CombatSystem.IsAuthority || GameVictoryManager.Instance?.IsGameEnded == true) return;
         UpdateIncoming();
         UpdateVolley();
     }

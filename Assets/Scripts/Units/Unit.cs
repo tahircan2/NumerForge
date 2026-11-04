@@ -296,7 +296,7 @@ public class Unit : MonoBehaviour
 
     protected virtual void Update()
     {
-        if (IsDead) return;
+        if (IsDead || GameVictoryManager.Instance?.IsGameEnded == true) return;
 
         if (valueRevealExpiresAt > 0f && Time.time >= valueRevealExpiresAt)
         {
@@ -1378,7 +1378,7 @@ public class Unit : MonoBehaviour
 
     public virtual void TakeDamage(int damage, Unit source = null)
     {
-        if (IsDead) return;
+        if (IsDead || GameVictoryManager.Instance?.IsGameEnded == true) return;
 
         if (source != null) lastAttackerTeam = source.teamId;
         currentHealth -= damage;

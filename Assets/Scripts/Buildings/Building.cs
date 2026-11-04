@@ -119,7 +119,7 @@ public class Building : MonoBehaviour
 
     protected virtual void ProcessTrainingQueue()
     {
-        if (buildQueue.Count == 0) return;
+        if (buildQueue.Count == 0 || GameVictoryManager.Instance?.IsGameEnded == true) return;
 
         buildTimer -= Time.deltaTime;
         if (buildTimer <= 0)
@@ -357,7 +357,7 @@ public class Building : MonoBehaviour
 
     public virtual void TakeDamage(int damage)
     {
-        if (IsDestroyed) return;
+        if (IsDestroyed || GameVictoryManager.Instance?.IsGameEnded == true) return;
 
         currentHealth -= damage;
 
