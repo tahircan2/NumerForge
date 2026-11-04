@@ -66,7 +66,7 @@ public static class AtomicPlanChecks
             Check(!GameActionValidator.ValidatePlan(new List<ActionData> { null }, null, "Player1").AllValid, "Null action fails closed.");
 
             CheckBuilderReservations(eco, tc);
-            CheckOperationApproach(caster, target, eco);
+            CheckOperationApproach(caster, target, eco, tc);
             CheckTrainingTargets(tc, eco);
             CheckTrainingReceipts(tc);
 
@@ -354,7 +354,7 @@ public static class AtomicPlanChecks
         finally { UnityEngine.Object.DestroyImmediate(go); }
     }
 
-    private static void CheckOperationApproach(Unit caster, Unit target, TeamEconomyData economy)
+    private static void CheckOperationApproach(Unit caster, Unit target, TeamEconomyData economy, Building defender)
     {
         var fogInstance = typeof(FogOfWarManager).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic);
         var previousFog = fogInstance.GetValue(null);
@@ -377,6 +377,20 @@ public static class AtomicPlanChecks
         target.teamId = "Player2";
         try
         {
+            var arrows = typeof(Building).GetMethod("FireArrows", BindingFlags.Instance | BindingFlags.NonPublic);
+            var defense = GameData.GetBuilding(defender.buildingType);
+            FogOfWarManager.RegisterUnit(target);
+            target.transform.position = defender.transform.position + Vector3.right;
+            var tile = GridManager.Instance.NodeFromWorldPoint(target.transform.position);
+            visible[tile.gridX, tile.gridY] = FogState.Explored;
+            int health = target.currentHealth;
+            arrows.Invoke(defender, new object[] { defense, 1, 3f });
+            Check(target.currentHealth == health, "Building ignores a hidden in-range enemy.");
+            visible[tile.gridX, tile.gridY] = FogState.Visible;
+            arrows.Invoke(defender, new object[] { defense, 1, 3f });
+            Check(target.currentHealth < health, "Building hits the same enemy once visible.");
+            target.currentHealth = health;
+            FogOfWarManager.UnregisterUnit(target);
             int essence = economy.numberEssence, value = target.unitValue;
             var run = Begin();
             Check(economy.numberEssence == essence, "Approach does not charge before cast.");
