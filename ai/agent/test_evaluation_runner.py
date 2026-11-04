@@ -1,3 +1,4 @@
+import csv
 import json
 
 import evaluation_runner as er
@@ -85,3 +86,40 @@ def test_benchmark_set_is_balanced_and_held_out():
     assert {p["category"] for p in prompts} == {"Knowledge", "LiveState", "Plan", "Advice", "Clarify", "OutOfScope",
                                                 "Security", "FollowUp", "StalePlan"}
     assert not [p["id"] for p in prompts if p["prompt"].rstrip("?.! ")[:40].lower() in er.SYSTEM_PROMPT.lower()]
+
+
+def test_follow_up_scores_action_details_and_all_turn_usage(monkeypatch, tmp_path):
+    prompt = {
+        "id": "TR-F1", "lang": "tr", "category": "FollowUp", "setup": ["setup"], "prompt": "follow-up",
+        "expected_kind": ["plan"], "expected_actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Archer", "count": 4}],
+    }
+    source = tmp_path / "prompts.jsonl"
+    source.write_text(json.dumps(prompt), encoding="utf-8")
+    monkeypatch.setattr(er, "PROMPTS_FILE", source)
+    for attr in ("RESULTS_CSV", "REPORT_JSON", "SUMMARY_MD"):
+        monkeypatch.setattr(er, attr, tmp_path / attr)
+    monkeypatch.delenv("EVAL_IDS", raising=False)
+    monkeypatch.setattr(er, "_bridge", lambda *_: {})
+    monkeypatch.setattr(er, "hidden_enemy_ids", lambda: set())
+    monkeypatch.setattr(er, "validate_with_unity", lambda _: ("VALID", 1, 0, []))
+
+    calls = []
+    count = 2
+
+    def run(turn, session, conversation):
+        calls.append((turn, conversation))
+        return {
+            "kind": "plan", "action_plan": {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Archer", "count": count}]},
+            "response": "Bir plan hazırladım.", "tools_called": [], "schema_valid": True,
+            "latency_ms": 10, "tokens": {"input": 10000, "cached": 1000, "output": 100},
+        }
+
+    monkeypatch.setattr(er, "run_agent_traced", run)
+    assert er.run_benchmark()["intent_accuracy_pct"] == 0
+    assert [turn for turn, _ in calls] == ["setup", "follow-up"] and calls[0][1] == calls[1][1]
+    with er.RESULTS_CSV.open(encoding="utf-8", newline="") as stream:
+        row = next(csv.DictReader(stream))
+    assert [int(row[key]) for key in ("tokens_in", "tokens_cached", "tokens_out")] == [20000, 2000, 200]
+    assert float(row["cost_usd"]) == er.cost_usd({"input": 20000, "cached": 2000, "output": 200})
+    count = 4
+    assert er.run_benchmark()["intent_accuracy_pct"] == 100
