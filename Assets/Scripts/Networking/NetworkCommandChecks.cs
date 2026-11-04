@@ -8,6 +8,8 @@ using UnityEngine;
 // Only the host creates test fixtures. Every tested client action uses the ordinary command path.
 public class NetworkCommandChecks : MonoBehaviour
 {
+    internal static readonly bool GatewayOutageCheck = Debug.isDebugBuild &&
+        Array.IndexOf(Environment.GetCommandLineArgs(), "-aigatewayoutage") >= 0;
     private const string OutcomePlan = "07b00000000000000000000000000001";
     private static bool OutcomeCheck => Debug.isDebugBuild && Array.IndexOf(Environment.GetCommandLineArgs(), "-netaioutcome") >= 0;
     internal const string DisconnectPlan = "07a00000000000000000000000000002";
@@ -22,7 +24,7 @@ public class NetworkCommandChecks : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
-        if (started || (!LateApprovalCheck && !ApprovalDisconnectCheck && !OutcomeCheck &&
+        if (started || (!GatewayOutageCheck && !LateApprovalCheck && !ApprovalDisconnectCheck && !OutcomeCheck &&
             Array.IndexOf(Environment.GetCommandLineArgs(), "-netparity") < 0)) return;
         started = true;
         var go = new GameObject("NetworkCommandChecks");
@@ -415,6 +417,22 @@ public class NetworkCommandChecks : MonoBehaviour
 
     private IEnumerator Start()
     {
+        if (GatewayOutageCheck)
+        {
+            yield return Check("offline gateway test initialized", null,
+                () => RTSNetworkManager.Instance != null && AiCommanderPanel.Instance != null);
+            RTSNetworkManager.Instance.StartSoloMatch();
+            yield return Check("offline match started", null, () => RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame);
+            var panel = AiCommanderPanel.Instance;
+            bool HasLine(string text) => panel.GetComponentsInChildren<TMPro.TMP_Text>(true)
+                .Any(line => line.name == "ChatLine" && line.text.Contains(text));
+            string reset = GameSettings.Language == 0 ? "AI bağlantısı kesildi" : "AI connection was interrupted";
+            yield return Check("gateway outage resets the conversation",
+                () => panel.AskCommander("Gateway outage check"), () => HasLine(reset), 75f);
+            yield return Check("retry after gateway restart", panel.OnRetryClicked, () => HasLine("Gateway recovered"), 20f);
+            Application.Quit(0);
+            yield break;
+        }
         yield return Check("match start", null, () => RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame, 120f);
         yield return new WaitForSecondsRealtime(3f);
         if (LateApprovalCheck)
