@@ -212,6 +212,7 @@ public class AiCommanderPanel : MonoBehaviour
         if (queryInputField != null)
         {
             queryInputField.characterLimit = AiRequestRouter.MaxQueryChars;
+            queryInputField.restoreOriginalTextOnEscape = false;
             queryInputField.onEndEdit.RemoveAllListeners();
             queryInputField.onEndEdit.AddListener(val => {
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))

@@ -52,7 +52,7 @@ public class EscMenuUI : MonoBehaviour
             if (IsOpen) SetOpen(false);
             return;
         }
-        if (leaving || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
+        if (leaving || !(Keyboard.current?.escapeKey.wasPressedThisFrame == true || Input.GetKeyDown(KeyCode.Escape))) return;
         if (confirm.activeSelf) { confirm.SetActive(false); return; }
         if (help.activeSelf) { help.SetActive(false); return; }
         if (settings.activeSelf) { settings.SetActive(false); return; }
