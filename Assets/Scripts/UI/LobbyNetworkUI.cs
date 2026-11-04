@@ -962,7 +962,7 @@ public class LobbyNetworkUI : MonoBehaviour
 
     private void OnBotStartClicked()
     {
-        DailyChallenge.Armed = false;
+        DailyChallenge.ArmedDate = null;
         BeginSolo();
     }
 
@@ -981,7 +981,8 @@ public class LobbyNetworkUI : MonoBehaviour
 
     private void BeginSolo()
     {
-        if (AutoDifficulty && RTSNetworkManager.Instance != null) RTSNetworkManager.Instance.botDifficulty = AdaptiveDifficulty.Pick(PlayerProfile.Current.botResults);
+        if (AutoDifficulty && !DailyChallenge.ArmedDate.HasValue && RTSNetworkManager.Instance != null)
+            RTSNetworkManager.Instance.botDifficulty = AdaptiveDifficulty.Pick(PlayerProfile.Current.botResults);
         if (soloLoading || RTSNetworkManager.Instance == null || !RTSNetworkManager.Instance.IsHostAuthority) return;
         StartCoroutine(StartSoloBehindCover());
     }
@@ -994,6 +995,7 @@ public class LobbyNetworkUI : MonoBehaviour
         yield return null;
         yield return null;
         if (RTSNetworkManager.Instance != null) RTSNetworkManager.Instance.StartSoloMatch(withBot: true);
+        if (RTSNetworkManager.Instance?.lobbyState != NetworkLobbyState.InGame) DailyChallenge.ArmedDate = null;
         soloLoading = false;
     }
 
@@ -1122,7 +1124,7 @@ public class LobbyNetworkUI : MonoBehaviour
         int bit = 1 << index;
         int next = (MatchModifiers.Mask & bit) != 0 ? MatchModifiers.Mask & ~bit : MatchModifiers.Mask | bit;
         if (MatchModifiers.Count(next) > MatchModifiers.MaxActive) return;
-        DailyChallenge.Armed = false; // a hand-picked setup is not the daily challenge
+        DailyChallenge.ArmedDate = null; // a hand-picked setup is not the daily challenge
         MatchModifiers.Set(next);
         RefreshHypothesisModal();
         RefreshUI();

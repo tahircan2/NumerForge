@@ -70,10 +70,17 @@ public static class MatchModifiers
     /// <summary>The daily challenge: the same two hypotheses and map seed for everyone on a UTC date.</summary>
     public static int DailyMask(DateTime utcDate)
     {
-        int n = Mathf.Max(2, GameData.Hypotheses.Count);
+        int n = Mathf.Min(30, GameData.Hypotheses.Count);
+        if (n < 2) return n;
         int day = (int)(utcDate.Date - new DateTime(2026, 1, 1)).TotalDays;
-        int a = Mod(day * 7 + 3, n), b = Mod(day * 5 + 1, n - 1);
-        if (b >= a) b++; // distinct from a, still uniform over the remaining n-1
+        int pair = Mod(day, n * (n - 1) / 2);
+        int a = 0;
+        while (pair >= n - a - 1)
+        {
+            pair -= n - a - 1;
+            a++;
+        }
+        int b = a + 1 + pair;
         return (1 << a) | (1 << b);
     }
 

@@ -11,6 +11,9 @@ public static class ModuleChecks
         var failures = new List<string>();
         void Check(bool ok, string what) { if (!ok) failures.Add(what); }
         int savedMask = MatchModifiers.Mask;
+        var savedDate = DailyChallenge.ArmedDate;
+        var savedPreset = LobbyNetworkUI.SelectedPresetId;
+        var savedSeed = LobbyNetworkUI.SelectedSeed;
         var savedProfile = PlayerProfile.Current;
         try
         {
@@ -28,6 +31,14 @@ public static class ModuleChecks
                 Check(MatchModifiers.Count(m) == 2, "daily challenge picks two distinct hypotheses (day " + d + ")");
             }
             Check(MatchModifiers.DailyMask(new DateTime(2026, 10, 29)) == MatchModifiers.DailyMask(new DateTime(2026, 10, 29, 23, 59, 0)), "daily mask is stable within a day");
+            var endOfMonth = new DateTime(2026, 10, 31, 23, 59, 0, DateTimeKind.Utc);
+            var pairs = new HashSet<int>();
+            for (int day = 0; day < 15; day++) pairs.Add(MatchModifiers.DailyMask(endOfMonth.AddDays(day)));
+            Check(pairs.Count == 15, "all hypothesis pairs occur once per cycle");
+            DailyChallenge.Prepare(endOfMonth);
+            Check(DailyChallenge.ArmedDate == endOfMonth.Date
+                && LobbyNetworkUI.SelectedSeed == MatchModifiers.DailySeed(endOfMonth)
+                && MatchModifiers.Mask == MatchModifiers.DailyMask(endOfMonth), "daily seed, mask and record share the launch date");
 
             // coach
             var s = new MatchStats();
@@ -68,7 +79,14 @@ public static class ModuleChecks
             PlayerProfile.RecordDaily(today, true, 400);
             Check(PlayerProfile.DailyStreak(today) == 3, "winning today extends the streak");
         }
-        finally { MatchModifiers.Set(savedMask); PlayerProfile.UseForTest(savedProfile); }
+        finally
+        {
+            DailyChallenge.ArmedDate = savedDate;
+            LobbyNetworkUI.SelectedPresetId = savedPreset;
+            LobbyNetworkUI.SelectedSeed = savedSeed;
+            MatchModifiers.Set(savedMask);
+            PlayerProfile.UseForTest(savedProfile);
+        }
         if (failures.Count > 0) throw new Exception("Module checks failed: " + string.Join("; ", failures));
         return "Module checks passed";
     }
