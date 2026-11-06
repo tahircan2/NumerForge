@@ -1,0 +1,8 @@
+Gameplay source ef113731. Documentation-only dirty task and pre-existing QualitySettings difference.
+Fresh Unity refresh/compile requested.
+BotTempoChecks passed
+FarmChecks passed
+ModuleChecks passed
+AtomicPlanChecks passed
+MainScene clean; Play off; unit/building registries empty.
+No runtime game, model call, package generation or release in this task.
