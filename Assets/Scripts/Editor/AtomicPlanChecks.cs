@@ -469,6 +469,19 @@ public static class AtomicPlanChecks
                 var command = new ActionRequestPayload { action_type = "CANCEL_TRAIN", unit_id = defender.buildingId };
                 Check(!NetworkedActionRequest.Instance.ExecuteOnHost(command, "Player1") && defender.QueueCount == 1,
                     "A late network command cannot cancel production after match end.");
+                var commands = NetworkedActionRequest.Instance;
+                int revisionAfterEnd = caster.OrderRevision;
+                Vector3 rally = defender.RallyPoint;
+                bool hadRally = defender.HasRallyPoint;
+                Check(!commands.RequestCancelTrainAuthoritative("Player1", defender.buildingId)
+                    && !commands.RequestTrainUnitAuthoritative("Player1", BuildingType.TownCenter, defender.buildingId, UnitType.Worker)
+                    && !commands.RequestSetRallyAuthoritative("Player1", defender.buildingId, rally + Vector3.right)
+                    && !commands.RequestMoveAuthoritative("Player1", caster.unitId, Vector3.zero)
+                    && !commands.RequestDemolishAuthoritative("Player1", defender.buildingId),
+                    "Local host commands are rejected after match end.");
+                Check(defender.QueueCount == 1 && !defender.IsDestroyed && defender.HasRallyPoint == hadRally
+                    && defender.RallyPoint == rally && caster.OrderRevision == revisionAfterEnd,
+                    "Rejected local commands preserve production, building, rally and unit orders.");
             }
             finally
             {
