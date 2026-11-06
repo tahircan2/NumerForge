@@ -1,0 +1,21 @@
+if(!Application.isPlaying || !UnityEditor.EditorUtility.audioMasterMute) throw new System.InvalidOperationException("Need silent Play");
+string path=System.IO.Path.GetFullPath("scratch/nf18/candidate-queues.tsv");
+System.IO.File.WriteAllText(path,"seconds\tteam\tage\tgoal\tfood\tgold\tacademy\tqueuedAgeII\n");
+float next=0;
+UnityEditor.EditorApplication.CallbackFunction probe=null;
+probe=()=> {
+ if(!Application.isPlaying){UnityEditor.EditorApplication.update-=probe;return;}
+ if(RTSNetworkManager.Instance==null || RTSNetworkManager.Instance.lobbyState!=NetworkLobbyState.InGame || RTSNetworkManager.MatchElapsed<next)return;
+ next=RTSNetworkManager.MatchElapsed+30f;
+ try{
+ foreach(var bot in UnityEngine.Object.FindObjectsByType<SoloBotController>(FindObjectsSortMode.None)){
+ var e=PlayerEconomy.Instance.GetEconomy(bot.Team);
+ var goal=(GameData.TechDef)typeof(SoloBotController).GetField("investGoal",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).GetValue(bot);
+ var academies=FogOfWarManager.RegisteredBuildings.OfType<Academy>().Where(a=>a!=null&&!a.IsDestroyed&&a.teamId==bot.Team).ToArray();
+ var row=new object[]{RTSNetworkManager.MatchElapsed.ToString("F1",System.Globalization.CultureInfo.InvariantCulture),bot.Team,e.currentAge,goal==null?"none":goal.key,e.food,e.gold,academies.Length,academies.Any(a=>a.IsResearchQueued("AgeII"))};
+ System.IO.File.AppendAllText(path,string.Join("\t",row)+"\n");
+ }
+ }catch(System.Exception ex){UnityEditor.EditorApplication.update-=probe;System.IO.File.AppendAllText(path,"ERROR\t"+ex.Message+"\n");}
+};
+UnityEditor.EditorApplication.update+=probe;
+return RTSNetworkManager.MatchElapsed;

@@ -1,0 +1,56 @@
+diff --git a/Assets/Scripts/AI/SoloBotController.cs b/Assets/Scripts/AI/SoloBotController.cs
+index ef5eda4e..6b5d527b 100644
+--- a/Assets/Scripts/AI/SoloBotController.cs
++++ b/Assets/Scripts/AI/SoloBotController.cs
+@@ -163,0 +164 @@ public class SoloBotController : MonoBehaviour
++        if (!difficulty.llmStrategist || llmFailing) ChooseRuleInvestment(eco);
+@@ -183,7 +184,2 @@ public class SoloBotController : MonoBehaviour
+-        // AR-Q13: the LLM Komutan researches only what it chose to save for; the rule path keeps posture research.
+-        if (difficulty.llmStrategist && !llmFailing) PursueInvestment(eco, tc);
+-        else
+-        {
+-            if (posture.advanceAge && eco.currentAge < 3) TryResearchNext(eco, ages: true);
+-            if (posture.research) TryResearchNext(eco, ages: false);
+-        }
++        if (investGoal != null) PursueInvestment(eco, tc);
++        if ((!difficulty.llmStrategist || llmFailing) && posture.research) TryResearchNext(eco, ages: false);
+@@ -506,0 +503,8 @@ public class SoloBotController : MonoBehaviour
++    private void ChooseRuleInvestment(TeamEconomyData eco)
++    {
++        investGoal = null;
++        if (!posture.advanceAge) return;
++        foreach (var tech in GameData.Technologies)
++            if (tech.IsAge && tech.age == eco.currentAge + 1) { investGoal = tech; break; }
++    }
++
+diff --git a/Assets/Scripts/Editor/BotTempoChecks.cs b/Assets/Scripts/Editor/BotTempoChecks.cs
+index 54ce488f..c70f77cb 100644
+--- a/Assets/Scripts/Editor/BotTempoChecks.cs
++++ b/Assets/Scripts/Editor/BotTempoChecks.cs
+@@ -130 +130,23 @@ public static class BotTempoChecks
+-                typeof(SoloBotController).GetMethod("TryResearchNext", flags).Invoke(bot, new object[] { eco, true });
++                var choose = typeof(SoloBotController).GetMethod("ChooseRuleInvestment", flags);
++                var reserve = typeof(SoloBotController).GetMethod("KeepsReserve", flags);
++                var military = new ActionData { actionType = "TRAIN_UNIT", unitType = "Spearman", count = 1 };
++                bool Keeps(ActionData action) => (bool)reserve.Invoke(bot, new object[] { action });
++                typeof(SoloBotController).GetMethod("SetPosture", flags).Invoke(bot, new object[] { GameData.GetBotPosture("Timing") });
++                choose.Invoke(bot, new object[] { eco });
++                Check(!Keeps(military) && Keeps(new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker" })
++                    && Keeps(new ActionData { actionType = "BUILD", buildingType = "House" })
++                    && Keeps(new ActionData { actionType = "BUILD", buildingType = "Academy" }),
++                    team + " reserves the age budget after a full wave, preserving worker/house/prerequisite exceptions.");
++                var lastSoldier = units[units.Count - 1];
++                lastSoldier.currentHealth = 0;
++                Check(Keeps(military), team + " can rebuild a full wave before reserving for research.");
++                lastSoldier.currentHealth = 100;
++                typeof(SoloBotController).GetField("underThreat", flags).SetValue(bot, true);
++                Check(Keeps(military), team + " can defend while saving for the age.");
++                typeof(SoloBotController).GetField("underThreat", flags).SetValue(bot, false);
++                typeof(SoloBotController).GetMethod("SetPosture", flags).Invoke(bot, new object[] { GameData.GetBotPosture("Rush") });
++                choose.Invoke(bot, new object[] { eco });
++                Check(Keeps(military), team + " drops the age reserve when its posture stops advancing.");
++                typeof(SoloBotController).GetMethod("SetPosture", flags).Invoke(bot, new object[] { GameData.GetBotPosture("Timing") });
++                choose.Invoke(bot, new object[] { eco });
++                typeof(SoloBotController).GetMethod("PursueInvestment", flags).Invoke(bot, new object[] { eco, tc });
+@@ -132,0 +155 @@ public static class BotTempoChecks
++                Check(Keeps(military), team + " stops reserving after research is already paid and queued.");

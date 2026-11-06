@@ -127,9 +127,32 @@ public static class BotTempoChecks
                     team + " trains its first support Adept with the exact normal cost.");
                 var age = GameData.FindTechnology("AgeII");
                 eco.food = age.cost.food; eco.wood = age.cost.wood; eco.gold = age.cost.gold;
-                typeof(SoloBotController).GetMethod("TryResearchNext", flags).Invoke(bot, new object[] { eco, true });
+                var choose = typeof(SoloBotController).GetMethod("ChooseRuleInvestment", flags);
+                var reserve = typeof(SoloBotController).GetMethod("KeepsReserve", flags);
+                var military = new ActionData { actionType = "TRAIN_UNIT", unitType = "Spearman", count = 1 };
+                bool Keeps(ActionData action) => (bool)reserve.Invoke(bot, new object[] { action });
+                typeof(SoloBotController).GetMethod("SetPosture", flags).Invoke(bot, new object[] { GameData.GetBotPosture("Timing") });
+                choose.Invoke(bot, new object[] { eco });
+                Check(!Keeps(military) && Keeps(new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker" })
+                    && Keeps(new ActionData { actionType = "BUILD", buildingType = "House" })
+                    && Keeps(new ActionData { actionType = "BUILD", buildingType = "Academy" }),
+                    team + " reserves the age budget after a full wave, preserving worker/house/prerequisite exceptions.");
+                var lastSoldier = units[units.Count - 1];
+                lastSoldier.currentHealth = 0;
+                Check(Keeps(military), team + " can rebuild a full wave before reserving for research.");
+                lastSoldier.currentHealth = 100;
+                typeof(SoloBotController).GetField("underThreat", flags).SetValue(bot, true);
+                Check(Keeps(military), team + " can defend while saving for the age.");
+                typeof(SoloBotController).GetField("underThreat", flags).SetValue(bot, false);
+                typeof(SoloBotController).GetMethod("SetPosture", flags).Invoke(bot, new object[] { GameData.GetBotPosture("Rush") });
+                choose.Invoke(bot, new object[] { eco });
+                Check(Keeps(military), team + " drops the age reserve when its posture stops advancing.");
+                typeof(SoloBotController).GetMethod("SetPosture", flags).Invoke(bot, new object[] { GameData.GetBotPosture("Timing") });
+                choose.Invoke(bot, new object[] { eco });
+                typeof(SoloBotController).GetMethod("PursueInvestment", flags).Invoke(bot, new object[] { eco, tc });
                 Check(academy.IsResearchQueued(age.key) && eco.food == 0 && eco.wood == 0 && eco.gold == 0,
                     team + " queues the next age through the bot host path with the exact normal cost.");
+                Check(Keeps(military), team + " stops reserving after research is already paid and queued.");
                 foreach (var building in new[] { observatory, academy })
                 {
                     FogOfWarManager.UnregisterBuilding(building);
