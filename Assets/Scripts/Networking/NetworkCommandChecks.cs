@@ -418,6 +418,24 @@ public class NetworkCommandChecks : MonoBehaviour
     private IEnumerator CheckFinalStats()
     {
         string finalStats = MatchStats.ToJson();
+        if (RTSNetworkManager.Instance.IsHostAuthority)
+        {
+            var producer = FogOfWarManager.RegisteredBuildings.FirstOrDefault(b => b is TownCenter && b.teamId == Team && !b.IsDestroyed);
+            yield return Check("post-match host has producer", null, () => producer != null, 0f, true);
+            var commands = NetworkedActionRequest.Instance;
+            int queued = producer.QueueCount, health = producer.currentHealth;
+            Vector3 rally = producer.RallyPoint;
+            bool hadRally = producer.HasRallyPoint;
+            yield return Check("post-match local host commands rejected", null, () =>
+                !commands.RequestCancelTrainAuthoritative(Team, producer.buildingId)
+                && !commands.RequestTrainUnitAuthoritative(Team, producer.buildingType, producer.buildingId, UnitType.Worker)
+                && !commands.RequestSetRallyAuthoritative(Team, producer.buildingId, rally + Vector3.right)
+                && !commands.RequestDemolishAuthoritative(Team, producer.buildingId)
+                && NetworkedActionRequest.HostRejectReason == "match ended", 0f, true);
+            yield return Check("post-match rejected commands kept producer intact", null, () =>
+                producer.QueueCount == queued && producer.currentHealth == health && !producer.IsDestroyed
+                && producer.RallyPoint == rally && producer.HasRallyPoint == hadRally, 0f, true);
+        }
         yield return new WaitForSecondsRealtime(10f);
         yield return Check("final match statistics remained stable", null, () => MatchStats.ToJson() == finalStats, 0f, true);
         using var sha = System.Security.Cryptography.SHA256.Create();
