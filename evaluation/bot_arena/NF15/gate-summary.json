@@ -1,0 +1,28 @@
+{
+  "Player1": {
+    "samples": 17,
+    "age": {
+      "REQUIRED_BUILDING_MISSING": 5,
+      "INSUFFICIENT_RESOURCES": 12
+    },
+    "adept": {
+      "REQUIRED_BUILDING_MISSING": 9,
+      "INSUFFICIENT_RESOURCES": 7,
+      "OK": 1
+    },
+    "maxAdepts": 1,
+    "maxObservatories": 1
+  },
+  "Player2": {
+    "samples": 17,
+    "age": {
+      "REQUIRED_BUILDING_MISSING": 5,
+      "INSUFFICIENT_RESOURCES": 12
+    },
+    "adept": {
+      "REQUIRED_BUILDING_MISSING": 17
+    },
+    "maxAdepts": 0,
+    "maxObservatories": 0
+  }
+}
