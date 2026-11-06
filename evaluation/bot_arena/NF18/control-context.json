@@ -1,0 +1,14 @@
+{
+  "commit": "3eb43871",
+  "source": "master",
+  "hypothesisMask": 0,
+  "seed": 13061,
+  "difficulties": [
+    "Normal",
+    "Normal"
+  ],
+  "scale": 8,
+  "maxMinutes": 25,
+  "devProductionSpeed": 1,
+  "unrelatedDirtyPath": "ProjectSettings/QualitySettings.asset"
+}

@@ -161,6 +161,7 @@ public class SoloBotController : MonoBehaviour
             if (difficulty.llmStrategist && threatCount == 0 && !llmPending && Time.time >= llmHoldUntil) StartCoroutine(AskLlmStrategist(eco));
         }
         if (posture == null) return;
+        if (!difficulty.llmStrategist || llmFailing) ChooseRuleInvestment(eco);
 
         AssignIdleWorkers(tc, eco);
 
@@ -180,13 +181,8 @@ public class SoloBotController : MonoBehaviour
             foreach (var type in posture.Builds)
                 if (Count(type) == 0 && TryBuild(type, tc)) break;
 
-        // AR-Q13: the LLM Komutan researches only what it chose to save for; the rule path keeps posture research.
-        if (difficulty.llmStrategist && !llmFailing) PursueInvestment(eco, tc);
-        else
-        {
-            if (posture.advanceAge && eco.currentAge < 3) TryResearchNext(eco, ages: true);
-            if (posture.research) TryResearchNext(eco, ages: false);
-        }
+        if (investGoal != null) PursueInvestment(eco, tc);
+        if ((!difficulty.llmStrategist || llmFailing) && posture.research) TryResearchNext(eco, ages: false);
 
         // AR-Q11: below the worker goal, food goes to workers; a 40-food archer used to win every tick and the
         // economy never grew past a few gatherers.
@@ -502,6 +498,14 @@ public class SoloBotController : MonoBehaviour
             list.Add(new UnitOption { unit = u.ToString(), counters = d.counters ?? new string[0], food = d.cost.food, wood = d.cost.wood, gold = d.cost.gold });
         }
         return list.ToArray();
+    }
+
+    private void ChooseRuleInvestment(TeamEconomyData eco)
+    {
+        investGoal = null;
+        if (!posture.advanceAge) return;
+        foreach (var tech in GameData.Technologies)
+            if (tech.IsAge && tech.age == eco.currentAge + 1) { investGoal = tech; break; }
     }
 
     private void PursueInvestment(TeamEconomyData eco, TownCenter tc)
