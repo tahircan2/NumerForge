@@ -337,6 +337,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostMoveValidation(string requestingPlayerId, string unitNetworkId, Vector3 targetPos, bool attackMove = false, float? formationSpeed = null)
     {
+        if (RejectEndedMatch()) return false;
         Unit u = FindUnitById(unitNetworkId);
         if (u != null)
         {
@@ -358,6 +359,7 @@ public class NetworkedActionRequest : MonoBehaviour
     public bool ExecuteHostGroupMoveValidation(string requestingPlayerId, System.Collections.Generic.IList<string> unitIds, Vector3 anchor,
         FormationType formation, bool attackMove, Vector3 facing = default, int frontFiles = 0)
     {
+        if (RejectEndedMatch()) return false;
         if (unitIds == null || !Enum.IsDefined(typeof(FormationType), formation)) return false;
         var units = new System.Collections.Generic.List<Unit>(unitIds.Count);
         var seen = new System.Collections.Generic.HashSet<string>();
@@ -464,6 +466,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostStopValidation(string requestingPlayerId, string unitNetworkId, bool? holdGround)
     {
+        if (RejectEndedMatch()) return false;
         Unit u = FindUnitById(unitNetworkId);
         if (u == null || u.teamId != requestingPlayerId) return false;
 
@@ -474,6 +477,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostAttackUnitValidation(string requestingPlayerId, string unitNetworkId, string targetUnitNetworkId)
     {
+        if (RejectEndedMatch()) return false;
         Unit attacker = FindUnitById(unitNetworkId);
         Unit target = FindUnitById(targetUnitNetworkId);
 
@@ -494,6 +498,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostAttackBuildingValidation(string requestingPlayerId, string unitNetworkId, string targetBuildingName)
     {
+        if (RejectEndedMatch()) return false;
         Unit attacker = FindUnitById(unitNetworkId);
         Building targetBuilding = FindBuildingByName(targetBuildingName);
 
@@ -510,6 +515,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostGatherValidation(string requestingPlayerId, string unitNetworkId, string resourceNodeName)
     {
+        if (RejectEndedMatch()) return false;
         Unit u = FindUnitById(unitNetworkId);
         ResourceNode node = FindResourceNodeByName(requestingPlayerId, resourceNodeName);
 
@@ -559,6 +565,7 @@ public class NetworkedActionRequest : MonoBehaviour
     // Explicit selection must either succeed there or fail; never silently train in another building.
     public bool ExecuteHostTrainValidation(string requestingPlayerId, BuildingType buildingType, string buildingId = null, UnitType? unitType = null, Vector3? target = null, string planId = null, int actionIndex = -1)
     {
+        if (RejectEndedMatch()) return false;
         Building best = string.IsNullOrEmpty(buildingId) ? FindBestProductionBuilding(requestingPlayerId, buildingType, unitType) : FindBuildingByName(buildingId);
         if (best == null || best.teamId != requestingPlayerId || best.buildingType != buildingType || best.IsUnderConstruction) return false;
         UnitType? unit = unitType ?? best.ProducedUnit;
@@ -567,6 +574,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostDropOffValidation(string requestingPlayerId, string workerUnitId)
     {
+        if (RejectEndedMatch()) return false;
         WorkerUnit worker = FindUnitById(workerUnitId) as WorkerUnit;
         if (worker != null && !worker.IsDead && worker.teamId == requestingPlayerId)
         {
@@ -580,6 +588,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostHarvestObeliskValidation(string requestingPlayerId, string workerUnitId, string obeliskName)
     {
+        if (RejectEndedMatch()) return false;
         WorkerUnit worker = FindUnitById(workerUnitId) as WorkerUnit;
         if (worker == null || worker.IsDead || worker.teamId != requestingPlayerId) return false;
 
@@ -606,6 +615,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostBuildValidation(string requestingPlayerId, string workerUnitId, BuildingType buildingType, Vector3 buildPos, string planId = null, int actionIndex = -1)
     {
+        if (RejectEndedMatch()) return false;
         WorkerUnit worker = FindUnitById(workerUnitId) as WorkerUnit;
         if (worker != null && !worker.IsDead && worker.teamId == requestingPlayerId)
         {
@@ -618,12 +628,14 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostResearchValidation(string requestingPlayerId, string techName)
     {
+        if (RejectEndedMatch()) return false;
         if (!PlayerEconomy.Instance.CanResearch(techName, requestingPlayerId, out string reason)) { HostRejectReason = reason; return false; }
         return PlayerEconomy.Instance.Research(techName, requestingPlayerId);
     }
 
     public bool ExecuteHostGarrisonValidation(string requestingPlayerId, string unitId, string buildingId)
     {
+        if (RejectEndedMatch()) return false;
         var tc = FindBuildingByName(buildingId) as TownCenter;
         Unit unit = FindUnitById(unitId);
         if (tc == null || unit == null || tc.teamId != requestingPlayerId || unit.teamId != requestingPlayerId) { HostRejectReason = "unit or Town Center not found"; return false; }
@@ -633,6 +645,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostUnloadValidation(string requestingPlayerId, string buildingId)
     {
+        if (RejectEndedMatch()) return false;
         var tc = FindBuildingByName(buildingId) as TownCenter;
         if (tc == null || tc.teamId != requestingPlayerId) { HostRejectReason = "Town Center not found"; return false; }
         tc.Unload();
@@ -641,6 +654,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostCancelTrainValidation(string requestingPlayerId, string buildingId)
     {
+        if (RejectEndedMatch()) return false;
         Building b = FindBuildingByName(buildingId);
         if (b == null || b.teamId != requestingPlayerId) { HostRejectReason = "building not found"; return false; }
         return b.CancelLastQueuedUnit();
@@ -648,6 +662,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostDemolishValidation(string requestingPlayerId, string buildingId)
     {
+        if (RejectEndedMatch()) return false;
         Building b = FindBuildingByName(buildingId);
         if (b == null || b.teamId != requestingPlayerId || !b.Demolish()) { HostRejectReason = "cannot demolish"; return false; }
         return true;
@@ -655,6 +670,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostSetRallyValidation(string requestingPlayerId, string buildingId, Vector3 point)
     {
+        if (RejectEndedMatch()) return false;
         Building b = FindBuildingByName(buildingId);
         if (b == null || b.teamId != requestingPlayerId || b.IsUnderConstruction || b.ProducedUnit == null) { HostRejectReason = "cannot set rally point"; return false; }
         b.RallyPoint = point;
@@ -664,6 +680,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostHelpBuildValidation(string requestingPlayerId, string workerUnitId, string buildingId)
     {
+        if (RejectEndedMatch()) return false;
         var worker = FindUnitById(workerUnitId) as WorkerUnit;
         Building site = FindBuildingByName(buildingId);
         if (worker == null || worker.IsDead || worker.teamId != requestingPlayerId || site == null) { HostRejectReason = "worker or site not found"; return false; }
@@ -672,6 +689,7 @@ public class NetworkedActionRequest : MonoBehaviour
 
     public bool ExecuteHostOperationValidation(string requestingPlayerId, string operation, string targetUnitId, int opParam, string casterId = null, bool allowApproach = false)
     {
+        if (RejectEndedMatch()) return false;
         Unit target = FindUnitById(targetUnitId);
         if (target == null) return false;
 
@@ -737,14 +755,17 @@ public class NetworkedActionRequest : MonoBehaviour
     /// <summary>Why the last host-side command was refused; sent back to the asking client.</summary>
     public static string HostRejectReason;
 
+    private static bool RejectEndedMatch()
+    {
+        if (GameVictoryManager.Instance?.IsGameEnded != true) return false;
+        HostRejectReason = "match ended";
+        return true;
+    }
+
     public bool ExecuteOnHost(ActionRequestPayload req, string team)
     {
         HostRejectReason = null;
-        if (GameVictoryManager.Instance?.IsGameEnded == true)
-        {
-            HostRejectReason = "match ended";
-            return false;
-        }
+        if (RejectEndedMatch()) return false;
         Vector3 target = new Vector3(req.target_x, req.target_y, req.target_z);
         switch (req.action_type)
         {
