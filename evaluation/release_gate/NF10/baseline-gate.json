@@ -1,0 +1,91 @@
+{
+    "commit": "05294dcd9b22fa28bbff4e9dbd59d53e6555ae15",
+    "unityVersion": "6000.6.0f1",
+    "gameDataFingerprint": "SSOT_SHA256_v1:07963163ff94815cbb8c1c91c62b1652b16720f314ae08517efeec956e3a5a91",
+    "aiPackageManifestSha256": "",
+    "utc": "2026-11-06T13:05:51.3553371Z",
+    "workingTreeDirty": true,
+    "compileClean": true,
+    "passed": false,
+    "aiPackageFiles": 0,
+    "checks": [
+        {
+            "name": "AiPackageManifest",
+            "passed": false,
+            "ms": 0,
+            "error": "AI release package invalid: AI data/schema is stale: _internal/knowledge/buildings.json Run uv run --project ai --group package python ai/build_package.py before a release build."
+        },
+        {
+            "name": "GameDataCompatibility",
+            "passed": true,
+            "ms": 57,
+            "error": ""
+        },
+        {
+            "name": "PlanApproval",
+            "passed": true,
+            "ms": 38,
+            "error": ""
+        },
+        {
+            "name": "AtomicPlan",
+            "passed": true,
+            "ms": 33,
+            "error": ""
+        },
+        {
+            "name": "NetworkReplica",
+            "passed": true,
+            "ms": 58,
+            "error": ""
+        },
+        {
+            "name": "SoloEntry",
+            "passed": true,
+            "ms": 20,
+            "error": ""
+        },
+        {
+            "name": "Language",
+            "passed": false,
+            "ms": 300,
+            "error": "Uncatalogued UI text in AiCommanderPanel.cs: İptal"
+        },
+        {
+            "name": "Modules",
+            "passed": true,
+            "ms": 29,
+            "error": ""
+        },
+        {
+            "name": "MapFairness",
+            "passed": true,
+            "ms": 421,
+            "error": ""
+        },
+        {
+            "name": "AiPackage",
+            "passed": false,
+            "ms": 627,
+            "error": "AI release package invalid: AI data/schema is stale: _internal/knowledge/buildings.json Run uv run --project ai --group package python ai/build_package.py before a release build."
+        },
+        {
+            "name": "Pathfinding",
+            "passed": true,
+            "ms": 24,
+            "error": ""
+        },
+        {
+            "name": "MapCore",
+            "passed": true,
+            "ms": 12,
+            "error": ""
+        },
+        {
+            "name": "MapAiSecurity",
+            "passed": true,
+            "ms": 172,
+            "error": ""
+        }
+    ]
+}

@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "key": "ai.cancel",
+      "en": "Cancel",
+      "tr": "İptal"
+    },
+    {
+      "key": "ai.new_message",
+      "en": "New message",
+      "tr": "Yeni mesaj"
+    },
+    {
       "key": "ui.settings",
       "en": "Settings",
       "tr": "Ayarlar"
@@ -2684,7 +2694,8 @@
     {
       "key": "feedback.extra.12",
       "en": "Plan rejected",
-      "tr": "Plan reddedildi"
+      "tr": "Plan reddedildi",
+      "aliases": [ "Plan reddedildi." ]
     },
     {
       "key": "feedback.extra.13",

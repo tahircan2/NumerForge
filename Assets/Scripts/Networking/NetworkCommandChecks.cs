@@ -463,17 +463,18 @@ public class NetworkCommandChecks : MonoBehaviour
                 var input = panel.GetComponentInChildren<TMPro.TMP_InputField>(true);
                 yield return Check("panel has draft input", null, () => input != null, 0f);
                 yield return new WaitForSecondsRealtime(2.1f);
-                input.text = "Hold question";
+                const string questionDraft = "Hold question", secondDraft = "Second draft";
+                input.text = questionDraft;
                 panel.OnAskClicked();
                 yield return Check("accepted question clears its input", null, () => input.text.Length == 0, 2f);
                 yield return new WaitForSecondsRealtime(0.5f);
-                input.text = "Second draft";
+                input.text = secondDraft;
                 panel.OnAskClicked();
                 panel.HidePanel();
                 panel.CancelQuery();
                 string cancelled = GameSettings.Language == 0 ? "AI isteği iptal edildi." : "AI request cancelled.";
                 yield return Check("hidden cancellation preserves plan and draft", null, () =>
-                    !panel.IsOpen && panel.HasUnread && HasLine(cancelled) && input.text == "Second draft" &&
+                    !panel.IsOpen && panel.HasUnread && HasLine(cancelled) && input.text == secondDraft &&
                     panel.PendingPlan == revised, 8f);
                 yield return new WaitForSecondsRealtime(4f);
                 yield return Check("cancelled response and draft did not arrive", null,

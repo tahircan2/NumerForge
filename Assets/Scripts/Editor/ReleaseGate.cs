@@ -19,6 +19,7 @@ public static class ReleaseGate
     public class Report
     {
         public string commit, unityVersion, gameDataFingerprint, aiPackageManifestSha256, utc;
+        public string scope = "Edit Mode only. Excludes live Photon, real model responses and visual acceptance.";
         public bool workingTreeDirty, compileClean, passed;
         public int aiPackageFiles;
         public List<CheckResult> checks = new List<CheckResult>();
@@ -33,6 +34,8 @@ public static class ReleaseGate
         ("SoloEntry", SoloEntryChecks.Run),
         ("Language", LanguageChecks.Run),
         ("Modules", () => ModuleChecks.Run()),
+        ("Farm", () => FarmChecks.Run()),
+        ("PlayerInformation", PlayerInformationChecks.Run),
         ("MapFairness", MapFairnessGate),
         ("AiPackage", AiPackageChecks.Run),
         ("Pathfinding", () => Require(PathfindingSelfCheckRunner.RunAllTests())),
