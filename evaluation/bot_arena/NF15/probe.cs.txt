@@ -1,0 +1,29 @@
+if (!Application.isPlaying || !UnityEditor.EditorUtility.audioMasterMute) throw new System.InvalidOperationException("Need silent Play.");
+string path=System.IO.Path.GetFullPath("scratch/nf15/gates.tsv");
+System.IO.File.WriteAllText(path,"seconds\tteam\tposture\tthreat\tage\tfood\twood\tgold\tessence\tpop\tcap\tacademy\tobservatory\tadepts\tage_verdict\tadept_verdict\n");
+float next=0;
+UnityEditor.EditorApplication.CallbackFunction probe=null;
+probe=()=> {
+ if (!Application.isPlaying) { UnityEditor.EditorApplication.update-=probe; return; }
+ float elapsed=RTSNetworkManager.MatchElapsed;
+ if (elapsed<next || RTSNetworkManager.Instance==null || RTSNetworkManager.Instance.lobbyState!=NetworkLobbyState.InGame) return;
+ next=elapsed+30f;
+ try {
+ foreach(var bot in UnityEngine.Object.FindObjectsByType<SoloBotController>(FindObjectsSortMode.None)) {
+ var e=PlayerEconomy.Instance.GetEconomy(bot.Team);
+ var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+ var posture=(GameData.BotPosture)typeof(SoloBotController).GetField("posture",flags).GetValue(bot);
+ bool threat=(bool)typeof(SoloBotController).GetField("underThreat",flags).GetValue(bot);
+ System.Func<ActionData,string> Verdict=action=> { var v=GameActionValidator.ValidatePlan(new System.Collections.Generic.List<ActionData>{action},null,bot.Team); return string.Join(",",v.Results.Select(r=>r.IsValid?"OK":r.RejectionCode)); };
+ var age=GameData.Technologies.FirstOrDefault(t=>t.IsAge&&t.age==e.currentAge+1);
+ string ageVerdict=age==null?"MAX_AGE":Verdict(new ActionData{actionType="RESEARCH",technologyId=age.key});
+ string adeptVerdict=Verdict(new ActionData{actionType="TRAIN_UNIT",unitType="NumericAdept",count=1});
+ var buildings=FogOfWarManager.RegisteredBuildings.Where(b=>b!=null&&!b.IsDestroyed&&!b.IsUnderConstruction&&b.teamId==bot.Team).ToArray();
+ int adepts=FogOfWarManager.RegisteredUnits.Count(u=>u!=null&&!u.IsDead&&!u.IsGarrisoned&&u.teamId==bot.Team&&u.unitType==UnitType.NumericAdept);
+ var row=new object[]{elapsed.ToString("F1",System.Globalization.CultureInfo.InvariantCulture),bot.Team,posture?.name??"none",threat,e.currentAge,e.food,e.wood,e.gold,e.numberEssence,e.currentPopulation,e.maxPopulation,buildings.Count(b=>b.buildingType==BuildingType.Academy),buildings.Count(b=>b.buildingType==BuildingType.Observatory),adepts,ageVerdict,adeptVerdict};
+ System.IO.File.AppendAllText(path,string.Join("\t",row)+"\n");
+ }
+ } catch(System.Exception ex) { UnityEditor.EditorApplication.update-=probe; System.IO.File.AppendAllText(path,"ERROR\t"+ex.GetType().Name+"\t"+ex.Message+"\n"); }
+};
+UnityEditor.EditorApplication.update+=probe;
+return new { path, startedAt=RTSNetworkManager.MatchElapsed };
