@@ -1,0 +1,25 @@
+Gameplay source 99479ba7, no gameplay edits. ModuleChecks/FarmChecks/AtomicPlanChecks passed. Development Windows build: 0 errors, 5 warnings. Hidden -noaudio host/client exits 0. Product name restored.
+--- host ---
+[NetParity] PASS match start
+[NetParity] PASS each approval action completed once
+[NetParity] PASS first match ended
+[NetParity] PASS post-match host has producer
+[NetParity] PASS post-match local host commands rejected
+[NetParity] PASS post-match rejected commands kept producer intact
+[NetParity] PASS final match statistics remained stable
+[NetParity] Final stats SHA-256 AF-8A-A1-BE-A9-40-5A-4D-CA-15-75-EF-FA-FC-5F-EB-19-4D-1F-62-5D-DE-38-3E-21-44-78-B7-ED-F2-3F-04
+[NetParity] PASS host entered second lobby
+[NetParity] PASS second host match has no old outcomes
+[NetParity] PASS client finished approval check
+--- client ---
+[NetParity] PASS match start
+[NetParity] PASS late approval test has AI panel
+[NetParity] PASS real timeout before reply
+[NetParity] PASS panel reports worker completion
+[NetParity] PASS missing reply still reports house completion
+[NetParity] PASS missing reply leaves plan unconfirmed
+[NetParity] PASS client surrendered after approval check
+[NetParity] PASS final match statistics remained stable
+[NetParity] Final stats SHA-256 AF-8A-A1-BE-A9-40-5A-4D-CA-15-75-EF-FA-FC-5F-EB-19-4D-1F-62-5D-DE-38-3E-21-44-78-B7-ED-F2-3F-04
+[NetParity] PASS client entered second lobby
+[NetParity] PASS second client match has fresh panel and no old outcomes
