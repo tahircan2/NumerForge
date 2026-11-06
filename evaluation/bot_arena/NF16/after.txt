@@ -1,0 +1,1 @@
+playing=True; elapsed=113,838; registryUnits=0; sceneUnits=6; buildings=0; ended=True; arenas=1; botHistories=Player2:0,Player1:0

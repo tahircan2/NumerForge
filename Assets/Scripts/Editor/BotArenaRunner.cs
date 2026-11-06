@@ -15,6 +15,7 @@ using UnityEngine;
 public static class BotArenaRunner
 {
     private const string QueueKey = "BotArena.Queue";
+    private const string RunningKey = "BotArena.Running";
     private const string Scene = "Assets/Scenes/MainScene.unity";
     private static readonly string[] Order = { "Easy", "Normal", "Hard" };
 
@@ -22,7 +23,8 @@ public static class BotArenaRunner
     /// <param name="seedBase">Held-out runs use a base no tuning run used (development runs: 1000).</param>
     public static string Run(string difficulties = "Easy,Normal,Hard", int matchesPerPair = 2, float timeScale = 4f, float maxMinutes = 25f, uint seedBase = 1000)
     {
-        if (EditorApplication.isPlaying) return "exit Play Mode first";
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return "exit Play Mode first";
+        if (EditorApplication.isCompiling || EditorApplication.isUpdating) return "wait for script compilation and asset refresh";
         var names = difficulties.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToArray();
         foreach (var n in names) if (GameData.GetBotDifficulty(n) == null) return $"unknown difficulty '{n}'";
 
@@ -50,6 +52,7 @@ public static class BotArenaRunner
     public static string Stop()
     {
         SessionState.EraseString(QueueKey);
+        SessionState.EraseBool(RunningKey);
         if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
         return "bot arena stopped";
     }
@@ -61,6 +64,16 @@ public static class BotArenaRunner
     {
         EditorApplication.playModeStateChanged += OnPlayModeChanged;
         EditorApplication.update += ResumeQueue;
+        // A script reload loses the arena coroutine and world registries; that run cannot be resumed.
+        if (SessionState.GetBool(RunningKey, false) && EditorApplication.isPlaying)
+            EditorApplication.delayCall += AbortReloadedRun;
+    }
+
+    private static void AbortReloadedRun()
+    {
+        if (!SessionState.GetBool(RunningKey, false)) return;
+        Debug.LogWarning("[BotArena] Run invalidated by script reload; no match result recorded. Restart from a clean scene.");
+        Stop();
     }
 
     private static void ResumeQueue()
@@ -82,6 +95,7 @@ public static class BotArenaRunner
         if (queue.Count == 0) return;
         if (change == PlayModeStateChange.EnteredPlayMode)
         {
+            SessionState.SetBool(RunningKey, true);
             var f = queue[0].Split('|');
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             var arena = new GameObject("BotArena").AddComponent<BotArena>();
@@ -95,6 +109,7 @@ public static class BotArenaRunner
         }
         else if (change == PlayModeStateChange.EnteredEditMode)
         {
+            SessionState.EraseBool(RunningKey);
             EditorApplication.update -= ResumeQueue;
             EditorApplication.update += ResumeQueue;
         }
@@ -103,6 +118,7 @@ public static class BotArenaRunner
     private static void OnFinished()
     {
         BotArena.Finished -= OnFinished;
+        SessionState.EraseBool(RunningKey);
         var queue = Queue();
         if (queue.Count > 0) queue.RemoveAt(0);
         if (queue.Count == 0) SessionState.EraseString(QueueKey);

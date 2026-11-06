@@ -1,0 +1,1 @@
+elapsed=41,09693; units=6; buildings=6; ended=False; botHistories=Player2:1,Player1:1

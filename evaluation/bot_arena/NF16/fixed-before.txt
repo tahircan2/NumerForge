@@ -1,0 +1,1 @@
+elapsed=28,01917; units=4; buildings=6; runningMarker=True; ended=False
