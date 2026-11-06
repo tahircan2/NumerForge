@@ -22,7 +22,7 @@ public static class MatchCoach
     public const float IdleMajor = 0.20f, IdleMinor = 0.10f;
     public const int BlockMajor = 60, BlockMinor = 25;
     public const float AgeIiSlowSeconds = 480f, AgeIiFastSeconds = 330f;
-    public const int FiveMinuteWorkers = 10, BankPeak = 800, WorkersLostMinor = 5;
+    public const int FiveMinuteWorkers = 10, BankThreshold = 800, WorkersLostMinor = 5;
 
     public static List<Insight> Analyze(MatchStats s, int me, bool won)
     {
@@ -57,9 +57,14 @@ public static class MatchCoach
             if (workers < FiveMinuteWorkers) Add(found, workers < FiveMinuteWorkers - 3 ? Severity.Major : Severity.Minor, "coach.workers5", workers);
         }
 
-        int peak = 0;
-        for (int k = 18; k < samples; k++) peak = Mathf.Max(peak, s.bankSamples[k * 2 + me]);
-        if (peak >= BankPeak) Add(found, Severity.Minor, "coach.bank", peak);
+        int lastMinuteSamples = Mathf.CeilToInt(60f / MatchStats.SampleSeconds) + 1;
+        if (samples >= 18 + lastMinuteSamples && s.bankSamples.Count >= samples * 2)
+        {
+            int minimum = int.MaxValue;
+            for (int k = samples - lastMinuteSamples; k < samples; k++)
+                minimum = Mathf.Min(minimum, s.bankSamples[k * 2 + me]);
+            if (minimum >= BankThreshold) Add(found, Severity.Info, "coach.bank", minimum);
+        }
 
         if (!won && samples >= 30)
         {

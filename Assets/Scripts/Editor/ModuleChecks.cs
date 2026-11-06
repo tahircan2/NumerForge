@@ -54,6 +54,18 @@ public static class ModuleChecks
             Check(coach.Count == 4 && coach[0].severity == MatchCoach.Severity.Major, "coach reports at most four findings, worst first");
             Check(MatchCoach.Analyze(new MatchStats(), 0, true)[0].key == "coach.clean", "an empty match gets the clean note");
             foreach (var i in coach) Check(!string.IsNullOrEmpty(i.Text) && !i.Text.StartsWith("coach."), "coach text localised: " + i.key);
+            var reserve = new MatchStats();
+            for (int k = 0; k < 26; k++)
+            {
+                reserve.workerSamples.AddRange(new[] { 10, 10 });
+                reserve.idleWorkerSamples.AddRange(new[] { 0, 0 });
+                reserve.bankSamples.AddRange(new[] { 1200, 0 });
+            }
+            Check(MatchCoach.Analyze(reserve, 0, true).Exists(i => i.key == "coach.bank" && i.severity == MatchCoach.Severity.Info),
+                "sustained final reserve is a neutral observation");
+            reserve.bankSamples[50] = 200;
+            Check(!MatchCoach.Analyze(reserve, 0, true).Exists(i => i.key == "coach.bank"),
+                "reserve spent before the final sample produces no warning");
 
             // achievements (pure, against an empty profile)
             PlayerProfile.UseForTest(new PlayerProfile.Data());

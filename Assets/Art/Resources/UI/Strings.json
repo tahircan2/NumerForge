@@ -989,8 +989,8 @@
     },
     {
       "key": "coach.bank",
-      "en": "You banked up to {0} unspent resources. Spend them on production, Houses or an age-up.",
-      "tr": "{0} kadar harcanmamış kaynak biriktirdin. Üretime, Eve veya çağ atlamaya harca.",
+      "en": "Your last minute of samples showed at least {0} resources in reserve. Consider whether the reserve served your plan.",
+      "tr": "Son dakika örneklerinde en az {0} kaynak yedekte kaldı. Bu birikimin planına hizmet edip etmediğini değerlendir.",
       "keyed": true
     },
     {
