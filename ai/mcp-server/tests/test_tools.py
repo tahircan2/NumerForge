@@ -180,7 +180,7 @@ def test_rag_tech_ids_resolve_in_estimator():
     assert rag == techs
     for t in techs.values():
         for name in [t["id"], t["key"], t["name"]] + t.get("aliases", []):
-            result = estimate_plan_cost(TEST_SESSION, [{"action_type": "RESEARCH", "technology_id": name}])
+            result = with_bridge(None, lambda: estimate_plan_cost(TEST_SESSION, [{"action_type": "RESEARCH", "technology_id": name}]))
             assert result["errors"] == [], name
             assert result["total_cost"] == t["cost"], name
 

@@ -1,0 +1,6 @@
+uv run --project ai python -u -m pytest ai/agent ai/mcp-server ai/test_build_package.py -vv -s
+======================= 79 passed in 235.46s (0:03:55) ========================
+After isolating technology aliases with existing with_bridge(None):
+uv run --project ai python -u -m pytest ai/mcp-server/tests/test_tools.py -k rag_tech_ids -q
+.                                                                        [100%]
+1 passed, 28 deselected in 0.08s
