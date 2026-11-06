@@ -1,0 +1,10 @@
+{
+  "runId": "20261106T133230608",
+  "sourceCommit": "334917ac",
+  "branch": "fix/real-mocap-work-combat",
+  "hypothesisMask": 0,
+  "sourceWorkingTreeDirty": true,
+  "unrelatedSourceChange": "ProjectSettings/QualitySettings.asset",
+  "testProfileIsolated": true,
+  "editorAudioMutedDuringPlay": true
+}
