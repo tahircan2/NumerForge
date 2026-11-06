@@ -106,6 +106,36 @@ public static class BotTempoChecks
             var bounds = MapEconomyGenerator.ObeliskSearchBounds(context);
             Check(bounds.Contains(new Vector2Int(context.Width / 2, context.Height / 2)) && !bounds.Contains(Vector2Int.zero),
                 "Fair search bounds derive from the public placement rule, not a generated hidden location.");
+            foreach (string team in new[] { "Player1", "Player2" })
+            {
+                bot.Team = tc.teamId = team;
+                foreach (var unit in units) unit.teamId = team;
+                eco = economy.GetEconomy(team);
+                eco.currentAge = 1;
+                typeof(SoloBotController).GetMethod("Begin", flags).Invoke(bot, new object[] { "Normal" });
+                var observatory = Building.Create(BuildingType.Observatory, team, Vector3.right * 10, "tempo-observatory-" + team);
+                var academy = (Academy)Building.Create(BuildingType.Academy, team, Vector3.left * 10, "tempo-academy-" + team);
+                foreach (var building in new[] { observatory, academy })
+                {
+                    building.currentHealth = building.maxHealth = GameData.GetBuilding(building.buildingType).hp;
+                    FogOfWarManager.RegisterBuilding(building);
+                }
+                var adept = GameData.GetUnit(UnitType.NumericAdept);
+                eco.food = adept.cost.food; eco.wood = adept.cost.wood; eco.gold = adept.cost.gold;
+                typeof(SoloBotController).GetMethod("TrainMilitary", flags).Invoke(bot, new object[] { tc, false });
+                Check(observatory.QueueCount == 1 && eco.food == 0 && eco.wood == 0 && eco.gold == 0,
+                    team + " trains its first support Adept with the exact normal cost.");
+                var age = GameData.FindTechnology("AgeII");
+                eco.food = age.cost.food; eco.wood = age.cost.wood; eco.gold = age.cost.gold;
+                typeof(SoloBotController).GetMethod("TryResearchNext", flags).Invoke(bot, new object[] { eco, true });
+                Check(academy.IsResearchQueued(age.key) && eco.food == 0 && eco.wood == 0 && eco.gold == 0,
+                    team + " queues the next age through the bot host path with the exact normal cost.");
+                foreach (var building in new[] { observatory, academy })
+                {
+                    FogOfWarManager.UnregisterBuilding(building);
+                    UnityEngine.Object.DestroyImmediate(building.gameObject);
+                }
+            }
             FogOfWarManager.UnregisterBuilding(tc);
         }
         finally
