@@ -2459,6 +2459,11 @@
       "tr": "ajan yüklenemedi"
     },
     {
+      "key": "ai.budget.exhausted",
+      "en": "This session's AI budget is exhausted",
+      "tr": "Bu oturumun AI bütçesi doldu"
+    },
+    {
       "key": "ai.static.17",
       "en": "Invalid API key",
       "tr": "API anahtarı geçersiz"

@@ -1,0 +1,12 @@
+{
+  "sourceBase": "4b917918",
+  "branch": "codex/ai-budget-status",
+  "before": {"hostReason": "budget_exhausted", "badgeReason": "budget_exhausted"},
+  "checks": "LanguageChecks.Run via Unity Editor reflection",
+  "passed": true,
+  "compileClean": true,
+  "consoleErrors": 0,
+  "covered": ["TR/EN budget health reason", "TR/EN budget selftest reason", "existing health reasons", "unknown/null health reason", "existing language regression"],
+  "modelCalls": 0,
+  "playerBuildRun": false
+}
