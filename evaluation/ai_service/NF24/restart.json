@@ -1,0 +1,54 @@
+{
+  "artifactSource": "fd32c850",
+  "artifact": "scratch/nf23/player/NumerForge.exe",
+  "playerPid": 6204,
+  "initialService": {
+    "ProcessId": 10848,
+    "ParentProcessId": 6204,
+    "ExecutablePath": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\scratch\\nf23\\player\\AiService\\numerforge-ai.exe"
+  },
+  "restartedService": {
+    "ProcessId": 8040,
+    "ParentProcessId": 6204,
+    "ExecutablePath": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\scratch\\nf23\\player\\AiService\\numerforge-ai.exe"
+  },
+  "healthBefore": {
+    "status": "ok",
+    "service": "NumerForge-Agent-Gateway",
+    "ready": false,
+    "reason": "budget_exhausted",
+    "model": "gpt-5.4-mini",
+    "spend": {
+      "calls": 0,
+      "input": 0,
+      "cached": 0,
+      "output": 0,
+      "usd": 0.0,
+      "budget_usd": 0.0,
+      "model": "gpt-5.4-mini"
+    },
+    "port": 8766
+  },
+  "healthAfter": {
+    "status": "ok",
+    "service": "NumerForge-Agent-Gateway",
+    "ready": false,
+    "reason": "budget_exhausted",
+    "model": "gpt-5.4-mini",
+    "spend": {
+      "calls": 0,
+      "input": 0,
+      "cached": 0,
+      "output": 0,
+      "usd": 0.0,
+      "budget_usd": 0.0,
+      "model": "gpt-5.4-mini"
+    },
+    "port": 8766
+  },
+  "automaticRestart": true,
+  "playerAlive": true,
+  "silent": true,
+  "headless": true,
+  "modelCalls": 0
+}
