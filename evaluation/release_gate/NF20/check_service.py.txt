@@ -1,0 +1,67 @@
+"""Free smoke checks for the copied service: no query/selftest/model request."""
+import asyncio
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import time
+import urllib.request
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+repo = Path(__file__).resolve().parents[2]
+out = repo / "scratch/nf20"
+package = out / "player/AiService"
+exe = package / "numerforge-ai.exe"
+env = dict(os.environ, OPENAI_API_KEY="", AI_BUDGET_USD="0", UNITY_BRIDGE_URL="http://127.0.0.1:9", UNITY_BRIDGE_TIMEOUT="0.05")
+with socket.socket() as sock:
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+env["AGENT_SERVER_PORT"] = str(port)
+with (out / "service.log").open("w", encoding="utf-8") as log:
+    process = subprocess.Popen([str(exe)], cwd=out, env=env, stdout=log, stderr=log, creationflags=subprocess.CREATE_NO_WINDOW)
+    try:
+        deadline = time.monotonic() + 30
+        while True:
+            assert process.poll() is None, "Packaged gateway exited"
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1) as response:
+                    health = json.load(response)
+                break
+            except (OSError, ValueError):
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("Packaged health check timed out")
+                time.sleep(0.2)
+        assert health["status"] == "ok" and health["reason"] == "no_api_key", health
+        assert health["spend"]["usd"] == 0, health
+        (out / "health.json").write_text(json.dumps(health, indent=2), encoding="utf-8")
+    finally:
+        if process.poll() is None:
+            subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], check=True, stdout=subprocess.DEVNULL)
+        process.wait(timeout=10)
+
+
+async def inspect_package():
+    params = StdioServerParameters(command=str(exe), args=["mcp"], cwd=str(out), env=env)
+    with (out / "mcp.log").open("w", encoding="utf-8") as log:
+        async with stdio_client(params, errlog=log) as (read, write), ClientSession(read, write) as session:
+            await session.initialize()
+            tools = (await session.list_tools()).tools
+            assert len(tools) == 10 and all(t.output_schema for t in tools)
+            offline = await session.call_tool("get_player_resources", {}, meta={"session_id": "Player2"})
+            assert offline.is_error and "temporarily unavailable" in str(offline.content), offline
+            unauthorized = await session.call_tool("get_player_resources", {}, meta={"session_id": "Player3"})
+            assert unauthorized.is_error and "unauthorized session" in str(unauthorized.content), unauthorized
+            farm = next(b for b in json.loads((repo / "ai/rag/knowledge/buildings.json").read_text(encoding="utf-8")) if b["name"] == "Farm")
+            rag = await session.call_tool("search_game_knowledge", {"query": "Farm", "top_k": 3})
+            assert not rag.is_error, rag
+            record = next(r for r in rag.structured_content["result"] if r["source_id"] == farm["id"])
+            assert json.JSONDecoder().raw_decode(record["text"])[0] == farm
+            return dict(toolCount=len(tools), typedSchemas=True, offlineUnknown=True, invalidSessionRejected=True, farmMatchesSource=True, modelCalls=0)
+
+
+result = asyncio.run(asyncio.wait_for(inspect_package(), timeout=40))
+(out / "service-check.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+print(json.dumps(result))

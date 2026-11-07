@@ -1,0 +1,17 @@
+{
+  "status": "ok",
+  "service": "NumerForge-Agent-Gateway",
+  "ready": false,
+  "reason": "no_api_key",
+  "model": "gpt-5.4-mini",
+  "spend": {
+    "calls": 0,
+    "input": 0,
+    "cached": 0,
+    "output": 0,
+    "usd": 0.0,
+    "budget_usd": null,
+    "model": "gpt-5.4-mini"
+  },
+  "port": 50161
+}

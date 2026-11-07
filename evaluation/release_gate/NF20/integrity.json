@@ -1,0 +1,23 @@
+{
+  "sourceCommit": "0e30ba8b",
+  "sourceBranch": "fix/real-mocap-work-combat",
+  "sourceWorkingTreeDirty": true,
+  "unrelatedSourceChange": "ProjectSettings/QualitySettings.asset",
+  "testProduct": "NumerForge AI Verification",
+  "development": false,
+  "buildOptions": "None",
+  "buildErrors": 0,
+  "buildWarnings": 5,
+  "aiPackageFiles": 222,
+  "aiManifestSha256": "88c16cf64e93cf8abbf1e08afbf8a74d5f5ed34ee15f5b8ef3569208980dafdd",
+  "copiedPackageMatches": true,
+  "knowledgeAndSchemaMatch": true,
+  "noEnvOrProfileFiles": true,
+  "secretPatternTextFilesChecked": 45,
+  "modelCalls": 0,
+  "artifacts": {
+    "NumerForge.exe": "676446027775227888f8f002aa5472bf4e5e962c913728c65c2fc287feb0d194",
+    "UnityPlayer.dll": "8698332fa0d299291b58e71a505db6f20a8f291a2b7349421f93a4f9838ed895",
+    "NumerForge_Data/Managed/Assembly-CSharp.dll": "b9be221a433b4082269147845570559d6fb922c4465ac51de2472bffd1cc0fe7"
+  }
+}
