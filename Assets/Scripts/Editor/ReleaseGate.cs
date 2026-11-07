@@ -37,6 +37,7 @@ public static class ReleaseGate
         ("Farm", () => FarmChecks.Run()),
         ("PlayerInformation", PlayerInformationChecks.Run),
         ("BotTempo", BotTempoChecks.Run),
+        ("ObjectiveBot", ObjectiveBotChecks.Run),
         ("MapFairness", MapFairnessGate),
         ("AiPackage", AiPackageChecks.Run),
         ("Pathfinding", () => Require(PathfindingSelfCheckRunner.RunAllTests())),
