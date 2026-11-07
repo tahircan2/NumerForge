@@ -1,0 +1,33 @@
+{
+  "rejected": {
+    "/selftest": {
+      "status": 503,
+      "error_code": "budget_exhausted"
+    },
+    "/strategy": {
+      "status": 503,
+      "error_code": "budget_exhausted"
+    },
+    "/query": {
+      "status": 503,
+      "error_code": "budget_exhausted"
+    }
+  },
+  "after": {
+    "status": "ok",
+    "service": "NumerForge-Agent-Gateway",
+    "ready": false,
+    "reason": "budget_exhausted",
+    "model": "gpt-5.4-mini",
+    "spend": {
+      "calls": 0,
+      "input": 0,
+      "cached": 0,
+      "output": 0,
+      "usd": 0.0,
+      "budget_usd": 0.0,
+      "model": "gpt-5.4-mini"
+    },
+    "port": 62941
+  }
+}
