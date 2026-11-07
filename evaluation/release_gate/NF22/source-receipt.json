@@ -1,0 +1,76 @@
+{
+  "version": 2,
+  "packageManifestSha256": "7e3fb5b3af0f87ffa35cae164f4a289a49b12f95445789fa53d1180e8e6299b1",
+  "sources": [
+    {
+      "path": "agent/agent_runner.py",
+      "size": 64131,
+      "sha256": "d2c03c4d0c6ab6de9c2533a2474722a60d527c90e572b29406e878d31e033d35"
+    },
+    {
+      "path": "agent/agent_server.py",
+      "size": 20641,
+      "sha256": "2f5dc39e533a54ac6773febed73d2f3ca96869239da125082e5b07534a53dc32"
+    },
+    {
+      "path": "agent/evaluation_runner.py",
+      "size": 21782,
+      "sha256": "00b44917198f2af275317867104b9261d61b51318da461045b4eb3fc587446db"
+    },
+    {
+      "path": "agent/gateway_outage_fixture.py",
+      "size": 1916,
+      "sha256": "43ed529ddb0cb6f745562402dfe679360809f17d0b9042731db08a6640dac663"
+    },
+    {
+      "path": "build_package.py",
+      "size": 2145,
+      "sha256": "fc3831d3fed3004e71831c495bd2e33c85fd2f77ce1f5fb4046b4b6331738d23"
+    },
+    {
+      "path": "mcp-server/server.py",
+      "size": 12357,
+      "sha256": "ba8d4b9e465689c0a00e25bde8a168c19a7a8785444042f3c88fc72227f3a70d"
+    },
+    {
+      "path": "mcp-server/tools/__init__.py",
+      "size": 41,
+      "sha256": "d0aaf87ea0a8f5040fd68a1175d98e02b3e5ca60a7d2da27edddbeaf071aa70f"
+    },
+    {
+      "path": "mcp-server/tools/live_state_tools.py",
+      "size": 35920,
+      "sha256": "240bc4832ed94b1a38c02b6da8582c0241c4337d634c34d03496f9920904dae4"
+    },
+    {
+      "path": "mcp-server/tools/rag_tool.py",
+      "size": 1885,
+      "sha256": "7c8cbe4ee45a65bce53c5955d1d6d6d8b7165b8d4fc95517982753174ca5f10f"
+    },
+    {
+      "path": "numerforge-ai.spec",
+      "size": 1091,
+      "sha256": "21368d7d7d110171e768312ee81efe369386accdf8daff5e88b4b599191e0d48"
+    },
+    {
+      "path": "numerforge_ai.py",
+      "size": 1154,
+      "sha256": "c85e7767abb92bf3cedef10123feb74f6511ec6fbd798b0bbca3d8ffad22b49c"
+    },
+    {
+      "path": "pyproject.toml",
+      "size": 545,
+      "sha256": "f6a085eeb1f0d3290cab64aeafcc10d1b667f6de0f94f106b3a093a603de6748"
+    },
+    {
+      "path": "rag/knowledge_base.py",
+      "size": 10875,
+      "sha256": "466fd7a8791040f37dc588b34cf9da7977faa83da3e6daf6cf5fa9f5108a36c6"
+    },
+    {
+      "path": "uv.lock",
+      "size": 331317,
+      "sha256": "e514ea3426dd87cc8497850fbfc29829454aec3277d720c63681b8e578db7e3d"
+    }
+  ]
+}
