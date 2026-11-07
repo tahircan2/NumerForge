@@ -1,0 +1,11 @@
+{
+  "sourceBase": "5ec7ee11",
+  "branch": "codex/bot-operation-readiness",
+  "before": {"passed": false, "failure": "Player1: a ready lower-Value target wins over one reachable only by a cooling caster."},
+  "after": {"ObjectiveBotChecks": true, "BotTempoChecks": true, "AtomicPlanChecks": true, "ReleaseGatePassedGroups": 16, "compileClean": true},
+  "cases": ["Both teams: cooling high-Value target versus ready lower-Value target", "Both teams: no ready caster in range", "Both teams: high target becomes available again", "Both teams: insufficient Essence", "Existing hidden Value, age and range cases"],
+  "modelCalls": 0,
+  "playModeRun": false,
+  "windowsBuildRun": false,
+  "scope": "Target preselection only; final host gameplay validation is unchanged. This does not explain the NF29 aggregate rejection counts or prove a match-balance gain."
+}

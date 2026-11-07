@@ -13,10 +13,18 @@ public static class ObjectiveBotChecks
     {
         if (Application.isPlaying || FogOfWarManager.RegisteredUnits.Count != 0) throw new InvalidOperationException("Run outside Play Mode without a generated world.");
         var previous = SceneManager.GetActiveScene();
+        var existing = PlayerEconomy.Existing;
+        var old1 = existing != null ? existing.player1Economy : null;
+        var old2 = existing != null ? existing.player2Economy : null;
+        var cooldownCasters = new System.Collections.Generic.List<Unit>();
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
         SceneManager.SetActiveScene(scene);
         try
         {
+            var economy = PlayerEconomy.Instance;
+            economy.player1Economy = TeamEconomyData.CreateStarting(); economy.player2Economy = TeamEconomyData.CreateStarting();
+            foreach (var eco in new[] { economy.player1Economy, economy.player2Economy })
+            { eco.currentAge = GameData.Technologies.Where(t => t.IsAge).Max(t => t.age); eco.numberEssence = int.MaxValue; }
             var root = new GameObject("ObjectiveCheck"); root.SetActive(false);
             Unit Make(string id, int value, string team = "Player1")
             {
@@ -61,6 +69,28 @@ public static class ObjectiveBotChecks
             var meas = GameData.GetOperation("MEASURE");
             var hidA = Placed("hidA", 1, "Player2", Vector3.right); var hidB = Placed("hidB", 9, "Player2", Vector3.left);
             Check(SoloBotController.CastTarget(meas, new[] { hidA, hidB }, e => !e.isValueRevealed, adepts, "Player1", meas.age) == hidA, "Hidden Values are not compared.");
+            foreach (string team in new[] { "Player1", "Player2" })
+            {
+                string rival = team == "Player1" ? "Player2" : "Player1";
+                var ready = Placed("ready-" + team, 1, team, Vector3.zero); ready.unitType = UnitType.NumericAdept;
+                var busy = Placed("busy-" + team, 1, team, Vector3.right * sub.range * 3); busy.unitType = UnitType.NumericAdept;
+                var low = Placed("low-" + team, 3, rival, ready.transform.position); low.isValueRevealed = true;
+                var high = Placed("high-" + team, 9, rival, busy.transform.position); high.isValueRevealed = true;
+                var candidates = new System.Collections.Generic.List<Unit> { ready, busy };
+                cooldownCasters.Add(busy);
+                OperationService.ApplyCooldownSnapshot(busy, sub.name + "=60");
+                Check(SoloBotController.CastTarget(sub, new[] { high, low }, e => e.isValueRevealed, candidates, team, sub.age) == low,
+                    team + ": a ready lower-Value target wins over one reachable only by a cooling caster.");
+                Check(SoloBotController.CastTarget(sub, new[] { high }, e => true, candidates, team, sub.age) == null,
+                    team + ": no ready caster reaches the target, so no doomed attempt.");
+                OperationService.ApplyCooldownSnapshot(busy, "");
+                Check(SoloBotController.CastTarget(sub, new[] { high, low }, e => true, candidates, team, sub.age) == high,
+                    team + ": the stronger target returns when its caster is ready.");
+                var eco = economy.GetEconomy(team); eco.numberEssence = 0;
+                Check(SoloBotController.CastTarget(sub, new[] { high, low }, e => true, candidates, team, sub.age) == null,
+                    team + ": insufficient Essence leaves no cast candidate.");
+                eco.numberEssence = int.MaxValue;
+            }
             foreach (var unit in all) FogOfWarManager.RegisterUnit(unit);
             var obelisk = root.AddComponent<ArithmeticObelisk>(); FogOfWarManager.RegisterObelisk(obelisk);
             var proof = root.AddComponent<ObeliskProofManager>();
@@ -82,7 +112,12 @@ public static class ObjectiveBotChecks
             FogOfWarManager.UnregisterObelisk(obelisk);
             Debug.Log("[ObjectiveBotChecks] PASS");
         }
-        finally { EditorSceneManager.CloseScene(scene, true); SceneManager.SetActiveScene(previous); }
+        finally
+        {
+            foreach (var caster in cooldownCasters) OperationService.ApplyCooldownSnapshot(caster, "");
+            if (existing != null) { existing.player1Economy = old1; existing.player2Economy = old2; }
+            EditorSceneManager.CloseScene(scene, true); SceneManager.SetActiveScene(previous);
+        }
     }
     private static void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
 

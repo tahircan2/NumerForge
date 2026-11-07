@@ -1157,7 +1157,8 @@ public class SoloBotController : MonoBehaviour
             bool knownValue = t.teamId == team || t.isValueRevealed;
             if (best != null && (!knownValue || t.unitValue <= best.unitValue)) continue;
             foreach (var a in adepts)
-                if (Vector3.Distance(a.transform.position, t.transform.position) <= def.range) { best = t; break; }
+                if (a != null && a.teamId == team && Vector3.Distance(a.transform.position, t.transform.position) <= def.range
+                    && OperationService.CasterBlock(a, def) == null) { best = t; break; }
         }
         return best;
     }
