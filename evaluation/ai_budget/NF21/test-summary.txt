@@ -1,0 +1,6 @@
+Before fix: environment import with AI_BUDGET_USD=0 produced None False; parser regression failed.
+Before: 1 failed, 1 passed, 32 deselected in 8.05s.
+After targeted parser/gateway/ledger checks: 3 passed, 31 deselected in 15.96s.
+After full Agent/MCP/package regression: 81 passed in 88.62s.
+Source branch codex/zero-budget-guard, committed f68e5c3b, PR 474.
+No real model/provider call. Raw local .log files are intentionally ignored; this concise receipt is versioned.

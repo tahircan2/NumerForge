@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using UnityEditor;
 using UnityEditor.Build;
@@ -15,7 +16,7 @@ public sealed class AiPackageBuildStep : IPreprocessBuildWithReport, IPostproces
     public const string ManifestName = "package-manifest.json";
     public static string Source => Path.GetFullPath("ai/dist/AiService");
     [Serializable] public class PackageFile { public string path; public long size; public string sha256; }
-    [Serializable] public class Manifest { public int version; public List<PackageFile> files; }
+    [Serializable] public class Manifest { public int version; public List<PackageFile> files, sources; }
 
     private static bool Required(BuildReport report) => report.summary.platform == BuildTarget.StandaloneWindows64
         && (report.summary.options & BuildOptions.Development) == 0;
@@ -56,7 +57,7 @@ public sealed class AiPackageBuildStep : IPreprocessBuildWithReport, IPostproces
             folder = Path.GetFullPath(folder);
             if (!File.Exists(Path.Combine(folder, "numerforge-ai.exe"))) throw new InvalidDataException("Missing numerforge-ai.exe.");
             var manifest = JsonUtility.FromJson<Manifest>(File.ReadAllText(Path.Combine(folder, ManifestName)));
-            if (manifest == null || manifest.version != 1 || manifest.files == null || manifest.files.Count == 0)
+            if (manifest == null || manifest.version != 2 || manifest.files == null || manifest.files.Count == 0)
                 throw new InvalidDataException("Invalid package manifest.");
             var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in manifest.files)
@@ -73,6 +74,7 @@ public sealed class AiPackageBuildStep : IPreprocessBuildWithReport, IPostproces
                 foreach (string file in Directory.GetFiles(GameData.KnowledgeFolder, "*", SearchOption.AllDirectories))
                     CheckData(folder, "_internal/knowledge/" + Path.GetRelativePath(GameData.KnowledgeFolder, file), file);
                 CheckData(folder, "_internal/schemas/action_plan.schema.json", "ai/agent/schemas/action_plan.schema.json");
+                ValidateSources(manifest.sources);
             }
             return manifest;
         }
@@ -86,6 +88,28 @@ public sealed class AiPackageBuildStep : IPreprocessBuildWithReport, IPostproces
     private static void CheckData(string folder, string relative, string source)
     {
         if (Hash(Inside(folder, relative)) != Hash(source)) throw new InvalidDataException("AI data/schema is stale: " + relative);
+    }
+
+    internal static void ValidateSources(List<PackageFile> sources)
+    {
+        string root = Path.GetFullPath("ai");
+        var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string name in new[] { "numerforge_ai.py", "numerforge-ai.spec", "build_package.py", "pyproject.toml", "uv.lock" })
+            expected.Add(Inside(root, name));
+        foreach (string directory in new[] { "agent", "mcp-server", "rag" })
+            foreach (string file in Directory.GetFiles(Path.Combine(root, directory), "*.py", SearchOption.AllDirectories))
+            {
+                var parts = Path.GetRelativePath(root, file).Replace('\\', '/').Split('/');
+                if (!Path.GetFileName(file).StartsWith("test_", StringComparison.Ordinal)
+                    && !parts.Contains("tests") && !parts.Contains("__pycache__")) expected.Add(Path.GetFullPath(file));
+            }
+        if (sources == null || sources.Count != expected.Count) throw new InvalidDataException("AI source receipt is missing or incomplete.");
+        foreach (var entry in sources)
+        {
+            string file = Inside(root, entry.path);
+            if (!expected.Remove(file) || !File.Exists(file) || new FileInfo(file).Length != entry.size || Hash(file) != entry.sha256)
+                throw new InvalidDataException("AI runtime source/package is stale or duplicated: " + entry.path);
+        }
     }
 
     private static string Inside(string folder, string relative)

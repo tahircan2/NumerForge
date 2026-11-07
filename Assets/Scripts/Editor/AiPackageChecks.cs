@@ -24,11 +24,28 @@ public static class AiPackageChecks
             Reject("Missing package must fail.");
             File.WriteAllText(exe, "fixture");
             Reject("Missing manifest must fail.");
-            File.WriteAllText(manifest, "{\"version\":1,\"files\":[{\"path\":\"../outside\",\"size\":7,\"sha256\":\"bad\"}]}");
+            File.WriteAllText(manifest, "{\"version\":2,\"files\":[{\"path\":\"../outside\",\"size\":7,\"sha256\":\"bad\"}]}");
             Reject("Traversal must fail.");
-            File.WriteAllText(manifest, "{\"version\":1,\"files\":[{\"path\":\"numerforge-ai.exe\",\"size\":7,\"sha256\":\"bad\"}]}");
+            File.WriteAllText(manifest, "{\"version\":2,\"files\":[{\"path\":\"numerforge-ai.exe\",\"size\":7,\"sha256\":\"bad\"}]}");
             Reject("Tampered hash must fail.");
-            AiPackageBuildStep.ValidatePackage(AiPackageBuildStep.Source, true);
+            var current = AiPackageBuildStep.ValidatePackage(AiPackageBuildStep.Source, true);
+            void RejectSources(System.Collections.Generic.List<AiPackageBuildStep.PackageFile> sources)
+            {
+                try { AiPackageBuildStep.ValidateSources(sources); }
+                catch (InvalidDataException) { return; }
+                throw new InvalidOperationException("Missing, stale, duplicate or escaped source receipt must fail.");
+            }
+            RejectSources(null);
+            var entries = new System.Collections.Generic.List<AiPackageBuildStep.PackageFile>(current.sources);
+            entries.RemoveAt(0);
+            RejectSources(entries);
+            entries = new System.Collections.Generic.List<AiPackageBuildStep.PackageFile>(current.sources);
+            entries[0] = new AiPackageBuildStep.PackageFile { path = entries[0].path, size = entries[0].size, sha256 = "bad" };
+            RejectSources(entries);
+            entries[0] = current.sources[1];
+            RejectSources(entries);
+            entries[0] = new AiPackageBuildStep.PackageFile { path = "../outside.py" };
+            RejectSources(entries);
             Debug.Log("[AiPackageChecks] PASS: missing package/manifest, path traversal, tampering and current Windows package.");
         }
         finally

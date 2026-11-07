@@ -15,15 +15,27 @@ OUT = AI / "dist" / "AiService"
 SECRET = re.compile(rb"sk-[A-Za-z0-9_-]{20,}")
 
 
+def source_files():
+    paths = [AI / name for name in ("numerforge_ai.py", "numerforge-ai.spec", "build_package.py", "pyproject.toml", "uv.lock")]
+    for folder in ("agent", "mcp-server", "rag"):
+        paths.extend(p for p in (AI / folder).rglob("*.py") if not p.name.startswith("test_")
+                     and not {"tests", "__pycache__"}.intersection(p.relative_to(AI).parts))
+    return sorted(paths)
+
+
+def _file_entry(path, root):
+    return {"path": path.relative_to(root).as_posix(), "size": path.stat().st_size,
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
 def write_manifest(folder=OUT):
     """Integrity/completeness metadata consumed by Unity's release build hook."""
     entries = []
     for p in sorted(folder.rglob("*")):
         if p.is_file() and p.name != "package-manifest.json":
-            entries.append({"path": p.relative_to(folder).as_posix(), "size": p.stat().st_size,
-                            "sha256": hashlib.sha256(p.read_bytes()).hexdigest()})
+            entries.append(_file_entry(p, folder))
     (folder / "package-manifest.json").write_text(
-        json.dumps({"version": 1, "files": entries}, indent=2), encoding="utf-8")
+        json.dumps({"version": 2, "files": entries, "sources": [_file_entry(p, AI) for p in source_files()]}, indent=2), encoding="utf-8")
 
 
 def main():
