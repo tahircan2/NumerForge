@@ -89,7 +89,7 @@ public class AiStatusBadge : MonoBehaviour
             polling = false;
             GatewayHealth health = req.result == UnityWebRequest.Result.Success ? Parse(req.downloadHandler.text) : null;
             if (health == null) { failureReason=null; Show("AI kapalı", Down); }
-            else if (!health.ready) { failureReason=ReasonLabel(health.reason); Show(UiText.Format("ai.badge.off",UiText.Translate(failureReason)), Down); }
+            else if (!health.ready) { failureReason=AiServiceHost.ReasonLabel(health.reason); Show(UiText.Format("ai.badge.off",UiText.Translate(failureReason)), Down); }
             else
             {
                 if (!string.IsNullOrEmpty(health.model)) model = health.model;
@@ -103,9 +103,6 @@ public class AiStatusBadge : MonoBehaviour
         try { return JsonUtility.FromJson<GatewayHealth>(json); }
         catch (Exception) { return null; }
     }
-
-    private static string ReasonLabel(string reason) =>
-        reason == "no_api_key" ? "API anahtarı yok" : reason == "agent_unavailable" ? "ajan yüklenemedi" : reason;
 
     private void ShowReady()
     {

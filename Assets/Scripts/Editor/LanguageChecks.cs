@@ -57,7 +57,13 @@ public static class LanguageChecks
             var errorLabel=typeof(AiServiceHost).GetMethod("ErrorLabel",BindingFlags.Static|BindingFlags.NonPublic);
             Check((string)errorLabel.Invoke(null,new object[]{"invalid_key","Ayarlar"})=="Invalid API key","Known provider code has authored translation");
             Check((string)errorLabel.Invoke(null,new object[]{"unknown","Ayarlar"})=="Ayarlar","Unknown provider prose remains raw even when it matches a UI alias");
+            Check(UiText.Translate(AiServiceHost.ReasonLabel("budget_exhausted"))=="This session's AI budget is exhausted","English budget health reason");
+            Check((string)errorLabel.Invoke(null,new object[]{"budget_exhausted","budget_exhausted"})=="This session's AI budget is exhausted","English budget selftest reason");
+            Check(AiServiceHost.ReasonLabel(null)=="" && AiServiceHost.ReasonLabel("unknown")=="unknown","Unknown health reason preserved");
+            Check(AiServiceHost.ReasonLabel("no_api_key")=="API anahtarı yok" && AiServiceHost.ReasonLabel("agent_unavailable")=="ajan yüklenemedi","Existing health reasons preserved");
             GameSettings.Language=0;
+            Check(UiText.Translate(AiServiceHost.ReasonLabel("budget_exhausted"))=="Bu oturumun AI bütçesi doldu","Turkish budget health reason");
+            Check((string)errorLabel.Invoke(null,new object[]{"budget_exhausted","budget_exhausted"})=="Bu oturumun AI bütçesi doldu","Turkish budget selftest reason");
             Check(UiText.Format("alert.OBELISK_TARGET",19,15)=="Obelisk hedefi: 19 • senin toplamın: 15","Local Proof alert preserves target/sum");
             foreach (string type in new[] { "UNDER_ATTACK", "BUILDING_DAMAGED", "ENEMY_NEAR_BASE", "POPULATION_CAP_NEAR", "OBELISK_TARGET", "WEATHER_SHIFT" })
             {

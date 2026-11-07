@@ -319,8 +319,13 @@ public class AiServiceHost : MonoBehaviour
         catch (Exception) { return null; }
     }
 
-    public static string ReasonLabel(string reason) =>
-        reason == "no_api_key" ? "API anahtarı yok" : reason == "agent_unavailable" ? "ajan yüklenemedi" : reason ?? "";
+    public static string ReasonLabel(string reason) => reason switch
+    {
+        "no_api_key" => "API anahtarı yok",
+        "agent_unavailable" => "ajan yüklenemedi",
+        "budget_exhausted" => "Bu oturumun AI bütçesi doldu",
+        _ => reason ?? "",
+    };
 
     private static string ErrorLabel(string code, string fallback) => code switch
     {
@@ -330,6 +335,7 @@ public class AiServiceHost : MonoBehaviour
         "rate_limited" => UiText.Translate("Sağlayıcı limiti/kotası doldu"),
         "provider_unreachable" => UiText.Translate("Sağlayıcıya ulaşılamadı (internet?)"),
         "agent_unavailable" => UiText.Translate("AI ajanı yüklenemedi"),
+        "budget_exhausted" => UiText.Translate(ReasonLabel(code)),
         _ => string.IsNullOrEmpty(fallback) ? UiText.Translate("Sağlayıcı hatası") : fallback,
     };
 
