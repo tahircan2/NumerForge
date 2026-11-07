@@ -2464,6 +2464,11 @@
       "tr": "Bu oturumun AI bütçesi doldu"
     },
     {
+      "key": "ai.port.unavailable",
+      "en": "AI port is in use or inaccessible",
+      "tr": "AI bağlantı noktası kullanımda veya erişilemiyor"
+    },
+    {
       "key": "ai.static.17",
       "en": "Invalid API key",
       "tr": "API anahtarı geçersiz"
