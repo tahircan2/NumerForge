@@ -1,0 +1,39 @@
+"""Restore only known generated arena changes after preserving and validating every byte."""
+import csv
+import hashlib
+import io
+import json
+from pathlib import Path
+
+repo = Path(__file__).resolve().parents[2]
+scratch = Path(__file__).resolve().parent
+out = repo / "evaluation/bot_arena/NF29"
+entries = []
+for name in ("metrics.jsonl", "results.csv", "summary.md"):
+    source = repo / "evaluation/bot_arena" / name
+    original = (scratch / ("original-" + name)).read_bytes()
+    current = source.read_bytes()
+    if name != "summary.md":
+        assert current.startswith(original), f"Historical prefix changed: {name}"
+        added = current[len(original):].decode("utf-8").splitlines()
+        assert len(added) == 4, f"Unexpected concurrent rows: {name}"
+        if name == "metrics.jsonl":
+            assert all(json.loads(line)["runId"] == "20261107T212016996" for line in added)
+        else:
+            saved = list(csv.DictReader((out / "results.csv").open(encoding="utf-8", newline="")))
+            complete = list(csv.DictReader(io.StringIO(current.decode("utf-8-sig"))))
+            assert complete[-4:] == saved
+    backup = scratch / ("complete-" + name)
+    backup.write_bytes(current)
+    assert backup.read_bytes() == current
+    entries.append((source, original, current))
+# All prefixes/rows and full backups are checked before replacing any generated file.
+for source, original, current in entries:
+    assert source.read_bytes() == current, "File changed after validation"
+    source.write_bytes(original)
+    assert source.read_bytes() == original
+receipt = {source.name: {"originalSha256": hashlib.sha256(original).hexdigest(),
+                         "completeBackupSha256": hashlib.sha256(current).hexdigest(), "restoredExactly": True}
+           for source, original, current in entries}
+(out / "historical-preservation.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
+print(json.dumps(receipt))

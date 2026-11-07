@@ -1,0 +1,148 @@
+{
+  "sourceCommit": "67b6dcc8",
+  "sourceBranch": "fix/real-mocap-work-combat",
+  "runId": "20261107T212016996",
+  "sourceWorkingTreeDirty": true,
+  "unrelatedDirtyPath": "ProjectSettings/QualitySettings.asset",
+  "hypothesisMask": 0,
+  "productionSpeed": 1,
+  "modelCalls": 0,
+  "silent": true,
+  "matches": [
+    {
+      "seed": 29081,
+      "minutes": 14.297838338216145,
+      "reason": "proof",
+      "winner": "Player2",
+      "teams": [
+        {
+          "team": "Player1",
+          "difficulty": "Easy",
+          "finalAge": 1,
+          "waves": 2,
+          "proofs": 0,
+          "operationAttempts": 0,
+          "operationSuccesses": 0,
+          "investments": 0,
+          "idleWorkerRatio": 0.037631020967168624,
+          "militaryCostUnavailableRatio": 0.6405196908207088
+        },
+        {
+          "team": "Player2",
+          "difficulty": "Hard",
+          "finalAge": 2,
+          "waves": 6,
+          "proofs": 3,
+          "operationAttempts": 0,
+          "operationSuccesses": 0,
+          "investments": 0,
+          "idleWorkerRatio": 0.011372146325443559,
+          "militaryCostUnavailableRatio": 0.6455106474381613
+        }
+      ]
+    },
+    {
+      "seed": 29081,
+      "minutes": 25.000927734375,
+      "reason": "timeout",
+      "winner": "Player1",
+      "teams": [
+        {
+          "team": "Player1",
+          "difficulty": "Hard",
+          "finalAge": 2,
+          "waves": 4,
+          "proofs": 2,
+          "operationAttempts": 257,
+          "operationSuccesses": 31,
+          "investments": 0,
+          "idleWorkerRatio": 0.007944624077999687,
+          "militaryCostUnavailableRatio": 0.7669834712056198
+        },
+        {
+          "team": "Player2",
+          "difficulty": "Easy",
+          "finalAge": 2,
+          "waves": 7,
+          "proofs": 0,
+          "operationAttempts": 0,
+          "operationSuccesses": 0,
+          "investments": 0,
+          "idleWorkerRatio": 0.02312793340559049,
+          "militaryCostUnavailableRatio": 0.48173572577806073
+        }
+      ]
+    },
+    {
+      "seed": 29082,
+      "minutes": 18.562327067057293,
+      "reason": "proof",
+      "winner": "Player2",
+      "teams": [
+        {
+          "team": "Player1",
+          "difficulty": "Easy",
+          "finalAge": 1,
+          "waves": 3,
+          "proofs": 0,
+          "operationAttempts": 0,
+          "operationSuccesses": 0,
+          "investments": 0,
+          "idleWorkerRatio": 0.06489440510008905,
+          "militaryCostUnavailableRatio": 0.7157079043984524
+        },
+        {
+          "team": "Player2",
+          "difficulty": "Hard",
+          "finalAge": 3,
+          "waves": 11,
+          "proofs": 3,
+          "operationAttempts": 52,
+          "operationSuccesses": 7,
+          "investments": 0,
+          "idleWorkerRatio": 0.00744702496861584,
+          "militaryCostUnavailableRatio": 0.6165544907314954
+        }
+      ]
+    },
+    {
+      "seed": 29082,
+      "minutes": 23.7587158203125,
+      "reason": "victory",
+      "winner": "Player1",
+      "teams": [
+        {
+          "team": "Player1",
+          "difficulty": "Hard",
+          "finalAge": 2,
+          "waves": 6,
+          "proofs": 2,
+          "operationAttempts": 156,
+          "operationSuccesses": 26,
+          "investments": 0,
+          "idleWorkerRatio": 0.0056850493064292545,
+          "militaryCostUnavailableRatio": 0.4296516964972188
+        },
+        {
+          "team": "Player2",
+          "difficulty": "Easy",
+          "finalAge": 1,
+          "waves": 3,
+          "proofs": 0,
+          "operationAttempts": 0,
+          "operationSuccesses": 0,
+          "investments": 0,
+          "idleWorkerRatio": 0.038845916766731374,
+          "militaryCostUnavailableRatio": 0.7226240738507677
+        }
+      ]
+    }
+  ],
+  "medianMinutes": 21.160521443684896,
+  "sourceHashes": {
+    "ai/bot/bot_profiles.json": "caf5d0fc9564e887c193024f0a748a03c1cdce7ab67f5baa0be51989a7c62608",
+    "Assets/Scripts/AI/SoloBotController.cs": "0df0f49530662282f914829bc9274bd97b22e2a25a884a954ffce92409b95b1b",
+    "Assets/Scripts/AI/BotArena.cs": "c99423eb2f093bf48328ebbc488f07b27f346894de8d218473276230f20fa691",
+    "Assets/Scripts/Editor/BotArenaRunner.cs": "c421c7bd88967ad18e13757975e009ae912c40355deba632307cd32f0c3e6dba"
+  }
+}
