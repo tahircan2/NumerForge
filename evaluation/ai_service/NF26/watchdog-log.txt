@@ -1,0 +1,3 @@
+2026-11-08 00:02:11,790 [INFO] \U0001f310 AI Agent Gateway Server running at http://127.0.0.1:50782/
+127.0.0.1 - - [08/Nov/2026 00:02:12] "GET /health HTTP/1.1" 200 -
+2026-11-08 00:02:13,785 [INFO] Game process gone; AI service exiting.

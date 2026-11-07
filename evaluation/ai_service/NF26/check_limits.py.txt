@@ -1,0 +1,95 @@
+"""Headless, silent player-owned five-crash limit; no model requests."""
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import subprocess
+import time
+import urllib.request
+
+repo = Path(__file__).resolve().parents[2]
+out = repo / "scratch/nf26"
+out.mkdir(parents=True, exist_ok=True)
+player = out / "player/NumerForge.exe"
+service = player.parent / "AiService/numerforge-ai.exe"
+log = out / "player.log"
+with socket.socket() as sock:
+    assert sock.connect_ex(("127.0.0.1", 8766)) != 0, "Existing service on 8766; leave it untouched"
+log.write_text("", encoding="utf-8")
+env = dict(os.environ, OPENAI_API_KEY="test", AI_BUDGET_USD="0")
+process = subprocess.Popen([str(player), "-batchmode", "-nographics", "-noaudio", "-logFile", str(log)],
+                           cwd=player.parent, env=env, creationflags=subprocess.CREATE_NO_WINDOW)
+owned = []
+
+
+def wait_for(check, seconds=40):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        assert process.poll() is None, "Player exited unexpectedly"
+        result = check()
+        if result:
+            return result
+        time.sleep(.25)
+    raise TimeoutError("Player/service condition timed out")
+
+
+def starts():
+    text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+    return [int(pid) for pid in re.findall(r"\[AiServiceHost\] Started AI service pid (\d+) on port 8766", text)]
+
+
+def prove_owned(pid):
+    script = f"Get-CimInstance Win32_Process -Filter 'ProcessId = {pid}' | Select-Object ProcessId,ParentProcessId,ExecutablePath | ConvertTo-Json -Compress"
+    result = subprocess.run(["powershell", "-NoProfile", "-Command", script], check=True, capture_output=True,
+                            text=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    info = json.loads(result.stdout)
+    assert info["ParentProcessId"] == process.pid and Path(info["ExecutablePath"]).resolve() == service.resolve(), info
+    owned.append(pid)
+    return info
+
+
+def health():
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8766/health", timeout=1) as response:
+            value = json.load(response)
+        assert not value["ready"] and value["reason"] == "budget_exhausted", value
+        assert value["spend"]["budget_usd"] == 0 and value["spend"]["calls"] == 0 and value["spend"]["usd"] == 0, value
+        return value
+    except OSError:
+        return None
+
+
+try:
+    children = []
+    snapshots = []
+    for index in range(5):
+        child = prove_owned(wait_for(lambda: starts() if len(starts()) > index else None)[index])
+        children.append(child)
+        snapshots.append(wait_for(health))
+        subprocess.run(["taskkill", "/PID", str(child["ProcessId"]), "/T", "/F"], check=True,
+                       stdout=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+        wait_for(lambda: f"crash {index + 1}/5" in log.read_text(encoding="utf-8", errors="replace"))
+    time.sleep(6)
+    assert len(starts()) == 5 and len(set(starts())) == 5, starts()
+    assert process.poll() is None
+    with socket.socket() as sock:
+        assert sock.connect_ex(("127.0.0.1", 8766)) != 0, "Service restarted beyond crash limit"
+    text = log.read_text(encoding="utf-8", errors="replace")
+    assert "crash 5/5" in text and "Exception:" not in text, text[-2000:]
+    result = dict(artifactSource="003d702c", artifact="scratch/nf26/player/NumerForge.exe", playerPid=process.pid,
+                  taskSourceDiff="AiServiceHost.Poll post-yield crash/backoff guard",
+                  services=children, healthSnapshots=snapshots, fiveCrashLimit=True, observationAfterLimitSeconds=6,
+                  playerAlive=True, silent=True, headless=True, modelCalls=0)
+    (out / "limits.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    print(json.dumps(result))
+finally:
+    # This is owned-process cleanup, not evidence of a normal application quit.
+    if process.poll() is None:
+        subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], check=True,
+                       stdout=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+    process.wait(timeout=10)
+    with socket.socket() as sock:
+        assert sock.connect_ex(("127.0.0.1", 8766)) != 0, "Owned service port remains open after cleanup"
+    (out / "cleanup.json").write_text(json.dumps({"playerExited": True, "servicePortClosed": True,
+                                                 "normalQuitVerified": False}), encoding="utf-8")

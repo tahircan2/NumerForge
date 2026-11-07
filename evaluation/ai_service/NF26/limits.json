@@ -1,0 +1,126 @@
+{
+  "artifactSource": "003d702c",
+  "artifact": "scratch/nf26/player/NumerForge.exe",
+  "playerPid": 13908,
+  "taskSourceDiff": "AiServiceHost.Poll post-yield crash/backoff guard",
+  "services": [
+    {
+      "ProcessId": 15600,
+      "ParentProcessId": 13908,
+      "ExecutablePath": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\scratch\\nf26\\player\\AiService\\numerforge-ai.exe"
+    },
+    {
+      "ProcessId": 11528,
+      "ParentProcessId": 13908,
+      "ExecutablePath": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\scratch\\nf26\\player\\AiService\\numerforge-ai.exe"
+    },
+    {
+      "ProcessId": 18352,
+      "ParentProcessId": 13908,
+      "ExecutablePath": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\scratch\\nf26\\player\\AiService\\numerforge-ai.exe"
+    },
+    {
+      "ProcessId": 6140,
+      "ParentProcessId": 13908,
+      "ExecutablePath": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\scratch\\nf26\\player\\AiService\\numerforge-ai.exe"
+    },
+    {
+      "ProcessId": 17616,
+      "ParentProcessId": 13908,
+      "ExecutablePath": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\scratch\\nf26\\player\\AiService\\numerforge-ai.exe"
+    }
+  ],
+  "healthSnapshots": [
+    {
+      "status": "ok",
+      "service": "NumerForge-Agent-Gateway",
+      "ready": false,
+      "reason": "budget_exhausted",
+      "model": "gpt-5.4-mini",
+      "spend": {
+        "calls": 0,
+        "input": 0,
+        "cached": 0,
+        "output": 0,
+        "usd": 0.0,
+        "budget_usd": 0.0,
+        "model": "gpt-5.4-mini"
+      },
+      "port": 8766
+    },
+    {
+      "status": "ok",
+      "service": "NumerForge-Agent-Gateway",
+      "ready": false,
+      "reason": "budget_exhausted",
+      "model": "gpt-5.4-mini",
+      "spend": {
+        "calls": 0,
+        "input": 0,
+        "cached": 0,
+        "output": 0,
+        "usd": 0.0,
+        "budget_usd": 0.0,
+        "model": "gpt-5.4-mini"
+      },
+      "port": 8766
+    },
+    {
+      "status": "ok",
+      "service": "NumerForge-Agent-Gateway",
+      "ready": false,
+      "reason": "budget_exhausted",
+      "model": "gpt-5.4-mini",
+      "spend": {
+        "calls": 0,
+        "input": 0,
+        "cached": 0,
+        "output": 0,
+        "usd": 0.0,
+        "budget_usd": 0.0,
+        "model": "gpt-5.4-mini"
+      },
+      "port": 8766
+    },
+    {
+      "status": "ok",
+      "service": "NumerForge-Agent-Gateway",
+      "ready": false,
+      "reason": "budget_exhausted",
+      "model": "gpt-5.4-mini",
+      "spend": {
+        "calls": 0,
+        "input": 0,
+        "cached": 0,
+        "output": 0,
+        "usd": 0.0,
+        "budget_usd": 0.0,
+        "model": "gpt-5.4-mini"
+      },
+      "port": 8766
+    },
+    {
+      "status": "ok",
+      "service": "NumerForge-Agent-Gateway",
+      "ready": false,
+      "reason": "budget_exhausted",
+      "model": "gpt-5.4-mini",
+      "spend": {
+        "calls": 0,
+        "input": 0,
+        "cached": 0,
+        "output": 0,
+        "usd": 0.0,
+        "budget_usd": 0.0,
+        "model": "gpt-5.4-mini"
+      },
+      "port": 8766
+    }
+  ],
+  "fiveCrashLimit": true,
+  "observationAfterLimitSeconds": 6,
+  "playerAlive": true,
+  "silent": true,
+  "headless": true,
+  "modelCalls": 0
+}
