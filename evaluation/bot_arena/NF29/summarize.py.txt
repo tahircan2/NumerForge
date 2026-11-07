@@ -1,0 +1,45 @@
+"""Run-filtered observations only: no tuning or global historical win rate."""
+import csv
+import hashlib
+import json
+from pathlib import Path
+import statistics
+
+repo = Path(__file__).resolve().parents[2]
+run = "20261107T212016996"
+records = [json.loads(line) for line in (repo / "evaluation/bot_arena/metrics.jsonl").read_text(encoding="utf-8-sig").splitlines()]
+rows = [r for r in records if r["runId"] == run]
+assert len(rows) == 4, f"Expected four completed matches, got {len(rows)}"
+assert sorted({r["seed"] for r in rows}) == [29081, 29082]
+for seed in (29081, 29082):
+    assert sorted((r["player1"]["difficulty"], r["player2"]["difficulty"]) for r in rows if r["seed"] == seed) == [("Easy", "Hard"), ("Hard", "Easy")]
+for row in rows:
+    assert row["preset"] == "Small_1v1" and row["timeScale"] == 8 and row["maxMinutes"] == 25
+    assert row["reason"] in {"victory", "proof", "timeout"} and row["elapsedSeconds"] > 0
+    assert row["dataFingerprint"] == "SSOT_SHA256_v1:17714f3a9a04eab5c936577bd7005c626cc5ff974a778a8e1d8deb26337100f4"
+    assert all(row[team]["llmDirectives"] == row[team]["llmFallbacks"] == 0 for team in ("player1", "player2"))
+out = repo / "evaluation/bot_arena/NF29"
+out.mkdir(parents=True, exist_ok=True)
+(out / "metrics.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+results = list(csv.DictReader((repo / "evaluation/bot_arena/results.csv").open(encoding="utf-8-sig", newline="")))
+assert results[-4:] == [r for r in results[-4:] if int(r["seed"]) in (29081, 29082)]
+with (out / "results.csv").open("w", encoding="utf-8", newline="") as file:
+    writer = csv.DictWriter(file, fieldnames=results[-1].keys())
+    writer.writeheader()
+    writer.writerows(results[-4:])
+summary = {"sourceCommit": "67b6dcc8", "sourceBranch": "fix/real-mocap-work-combat", "runId": run,
+           "sourceWorkingTreeDirty": True, "unrelatedDirtyPath": "ProjectSettings/QualitySettings.asset",
+           "hypothesisMask": 0, "productionSpeed": 1, "modelCalls": 0, "silent": True,
+           "matches": [], "medianMinutes": statistics.median(r["elapsedSeconds"] / 60 for r in rows)}
+for row in rows:
+    match = {"seed": row["seed"], "minutes": row["elapsedSeconds"] / 60, "reason": row["reason"], "winner": row["winner"], "teams": []}
+    for team in ("player1", "player2"):
+        data = row[team]
+        match["teams"].append({key: data[key] for key in ("team", "difficulty", "finalAge", "waves", "proofs", "operationAttempts", "operationSuccesses", "investments")})
+        match["teams"][-1].update(idleWorkerRatio=data["idleWorkerSeconds"] / max(1, data["workerSeconds"]),
+                                   militaryCostUnavailableRatio=data["noMilitaryAffordableSeconds"] / max(1, data["observedSeconds"]))
+    summary["matches"].append(match)
+summary["sourceHashes"] = {name: hashlib.sha256((repo / name).read_bytes()).hexdigest() for name in
+                           ("ai/bot/bot_profiles.json", "Assets/Scripts/AI/SoloBotController.cs", "Assets/Scripts/AI/BotArena.cs", "Assets/Scripts/Editor/BotArenaRunner.cs")}
+(out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+print(json.dumps(summary, ensure_ascii=False))

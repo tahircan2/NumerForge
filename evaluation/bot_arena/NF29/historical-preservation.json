@@ -1,0 +1,17 @@
+{
+  "metrics.jsonl": {
+    "originalSha256": "2b5a5e91bba0e6d76d87aad2dadc6256da326470d576443d1fc9bad26b4f3105",
+    "completeBackupSha256": "aa8bbd744ac7fd93a1ea3184a92e8ea7254da2a9db575ac11fbeef7f2cb2a48a",
+    "restoredExactly": true
+  },
+  "results.csv": {
+    "originalSha256": "b8f7faab8e388180fcec7891a6abccb0a0b7cf19e956fe6373dd30fc1059b508",
+    "completeBackupSha256": "9b4bad28c72b9221af59aa80e4ae6a751f182f03f5afab5c627cc3501e964241",
+    "restoredExactly": true
+  },
+  "summary.md": {
+    "originalSha256": "6f2d1655e22ada1db29143326ece2eab835c01c042ed47a3e80be488bf63fc7d",
+    "completeBackupSha256": "8be7f834546872ac8ee651036616ac8e130eab0a3416bb61c2e87c7058729532",
+    "restoredExactly": true
+  }
+}
