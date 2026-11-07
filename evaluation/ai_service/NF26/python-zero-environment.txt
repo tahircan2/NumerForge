@@ -1,0 +1,603 @@
+.....F..FFFFFFFF........F........F...................................... [ 97%]
+..                                                                       [100%]
+================================== FAILURES ===================================
+______________________________ test_agent_server ______________________________
+
+    def test_agent_server():
+        server = http.server.HTTPServer(("127.0.0.1", TEST_PORT), AgentGatewayHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+    
+        saved_key = os.environ.pop("OPENAI_API_KEY", None)
+        try:
+            # 1. Health check: alive, but not ready without a key
+            health_url = f"http://127.0.0.1:{TEST_PORT}/health"
+            with urllib.request.urlopen(urllib.request.Request(health_url), timeout=3) as resp:
+                assert resp.status == 200
+                data = json.loads(resp.read().decode("utf-8"))
+                assert data["status"] == "ok" and data["ready"] is False and data["reason"] == "no_api_key", data
+                assert data["model"], data
+                print("Health check passed! ✅")
+    
+            # 2. No key → 503 with a reason, never a stand-in answer
+            query_url = f"http://127.0.0.1:{TEST_PORT}/query"
+            assert _post_error(query_url, {"query": "What counters Cavalry?", "session_id": "player1"}) == (503, "no_api_key")
+    
+            # 3. Agent exception → 503 with a stable code; the provider text is not passed on
+            import agent_server
+            calls = []
+            def boom(query, session_id, conversation_id=None, ticket=None, on_partial=None):
+                calls.append(session_id)
+                raise RuntimeError("model down")
+            saved_run, agent_server.run_agent_traced = agent_server.run_agent_traced, boom
+            os.environ["OPENAI_API_KEY"] = "test"
+            try:
+>               assert _post_error(query_url, {"query": "status?", "session_id": "Player1"}) == (503, "provider_error")
+E               AssertionError: assert (503, 'budget_exhausted') == (503, 'provider_error')
+E                 
+E                 At index 1 diff: 'budget_exhausted' != 'provider_error'
+E                 Use -v to get more diff
+
+ai\agent\test_agent_server.py:179: AssertionError
+---------------------------- Captured stdout call -----------------------------
+Health check passed! ✅
+Server shutdown cleanly. ✅
+---------------------------- Captured stderr call -----------------------------
+127.0.0.1 - - [08/Nov/2026 00:00:16] "GET /health HTTP/1.1" 200 -
+127.0.0.1 - - [08/Nov/2026 00:00:16] "POST /query HTTP/1.1" 503 -
+127.0.0.1 - - [08/Nov/2026 00:00:16] "POST /query HTTP/1.1" 503 -
+____________________ test_two_players_one_gateway_isolated ____________________
+
+    def test_two_players_one_gateway_isolated():
+        """Each HUD's session reaches the bridge as its own player_id through one persistent MCP session."""
+        def body(url, svc):
+            first = _post(url, "status?", "Player1")
+            assert first["engine"] == "pydantic_ai" and first["kind"] == "answer" and first["action_plan"] is None, first
+            assert "confidence" not in first and first["tools_called"] == ["get_player_resources"], first
+            assert first["tool_trace"][0] == dict(first["tool_trace"][0], tool="get_situation_brief", auto=True), first
+            assert first["validation_status"] == "unchecked", first
+            p1_calls = len(_FakeBridge.seen)
+            mcp_session = svc._toolset.client.transport._session
+            assert _post(url, "status?", "Player2")["response"] == "ok"
+            assert svc._toolset.client.transport._session is mcp_session  # no MCP server restart per question
+            p1, p2 = _FakeBridge.seen[:p1_calls], _FakeBridge.seen[p1_calls:]
+            assert "resources?player_id=Player1" in p1 and "resources?player_id=Player2" in p2, _FakeBridge.seen
+            assert all("Player1" in e for e in p1 if e != "health") and all("Player2" in e for e in p2 if e != "health")
+>       _with_bridge_and_gateway(lambda: _scripted_service(lambda prompts: {"kind": "answer", "message": "ok"}), body)
+
+ai\agent\test_agent_server.py:348: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+ai\agent\test_agent_server.py:321: in _with_bridge_and_gateway
+    body(f"http://127.0.0.1:{TEST_PORT}/query", agent_runner._service)
+ai\agent\test_agent_server.py:336: in body
+    first = _post(url, "status?", "Player1")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ai\agent\test_agent_server.py:256: in _post
+    with urllib.request.urlopen(req, timeout=15) as resp:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:216: in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:525: in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:634: in http_response
+    response = self.parent.error(
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:563: in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:496: in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <urllib.request.HTTPDefaultErrorHandler object at 0x000001751A45C150>
+req = <urllib.request.Request object at 0x000001751B7FCAD0>
+fp = <http.client.HTTPResponse object at 0x000001751A3E3850>, code = 503
+msg = 'Service Unavailable'
+hdrs = <http.client.HTTPMessage object at 0x000001751B7FD3D0>
+
+    def http_error_default(self, req, fp, code, msg, hdrs):
+>       raise HTTPError(req.full_url, code, msg, hdrs, fp)
+E       urllib.error.HTTPError: HTTP Error 503: Service Unavailable
+
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:643: HTTPError
+---------------------------- Captured stderr call -----------------------------
+127.0.0.1 - - [08/Nov/2026 00:00:17] "POST /query HTTP/1.1" 503 -
+_________________________ test_typed_plan_and_memory __________________________
+
+    def test_typed_plan_and_memory():
+        """A plan arrives typed (no text parsing) and stamped; memory follows conversation_id per team."""
+        plan = {"summary": "s", "confidence": 0.4,
+                "actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Worker", "count": 1, "reason": "economy"}]}
+        def reply_for(prompts):
+            if prompts[-1] == "train a worker":
+                return {"kind": "plan", "message": "Bir işçi eğit.", "plan": plan,
+                        "evidence": [{"tool": "get_player_resources", "fact": "Food 2"}]}
+            return {"kind": "answer", "message": f"turns={len(prompts)}"}
+    
+        def body(url, svc):
+            def post(query, conversation_id, session="Player1"):
+                payload = {"query": query, "session_id": session, "conversation_id": conversation_id}
+                req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
+                                             headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    return json.loads(resp.read().decode("utf-8"))
+    
+            r = post("train a worker", "m1")
+            assert r["kind"] == "plan" and r["response"] == "Bir işçi eğit." and r["evidence"][0]["fact"] == "Food 2", r
+            assert r["action_plan"]["actions"] == plan["actions"] and r["action_plan"]["plan_id"], r
+            assert post("make it 4", "m1")["response"] == "turns=2"          # sees the previous turn
+            assert post("hello", "m2")["response"] == "turns=1"              # new match: fresh
+            assert post("hello", "m2", "Player2")["response"] == "turns=1"   # other team: own memory
+            assert post("hello", None)["response"] == "turns=1"              # no id: no memory
+>       _with_bridge_and_gateway(lambda: _scripted_service(reply_for), body)
+
+ai\agent\test_agent_server.py:377: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+ai\agent\test_agent_server.py:321: in _with_bridge_and_gateway
+    body(f"http://127.0.0.1:{TEST_PORT}/query", agent_runner._service)
+ai\agent\test_agent_server.py:370: in body
+    r = post("train a worker", "m1")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ai\agent\test_agent_server.py:367: in post
+    with urllib.request.urlopen(req, timeout=15) as resp:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:216: in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:525: in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:634: in http_response
+    response = self.parent.error(
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:563: in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:496: in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <urllib.request.HTTPDefaultErrorHandler object at 0x000001751A45C150>
+req = <urllib.request.Request object at 0x0000017519019DD0>
+fp = <http.client.HTTPResponse object at 0x000001751A373160>, code = 503
+msg = 'Service Unavailable'
+hdrs = <http.client.HTTPMessage object at 0x000001751A431790>
+
+    def http_error_default(self, req, fp, code, msg, hdrs):
+>       raise HTTPError(req.full_url, code, msg, hdrs, fp)
+E       urllib.error.HTTPError: HTTP Error 503: Service Unavailable
+
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:643: HTTPError
+---------------------------- Captured stderr call -----------------------------
+127.0.0.1 - - [08/Nov/2026 00:00:17] "POST /query HTTP/1.1" 503 -
+_______________ test_validator_rejection_is_fixed_by_the_model ________________
+
+    def test_validator_rejection_is_fixed_by_the_model():
+        """The host validator's rejection goes back to the model; the corrected plan arrives validated."""
+        retries = []
+        def reply_for(prompts):
+            retries.append(1)
+            return {"kind": "plan", "message": "Mızrakçı eğit.", "plan": _plan(10 if len(retries) % 2 == 1 else 2)}
+        def body(url, svc):
+            _FakeBridge.verdict = _verdict
+            r = _post(url, "10 mızrakçı eğit", "Player1")
+            assert r["action_plan"]["actions"][0]["count"] == 2 and r["validation_status"] == "valid", r
+            assert len(retries) == 2 and "validate_plan?player_id=Player1" in _FakeBridge.seen, _FakeBridge.seen
+            trace = svc.ask("10 mızrakçı eğit", "Player1")  # A7 metric: validity before the loop corrected the plan
+            assert trace["first_plan_valid"] is False and trace["validation"]["all_valid"], trace
+            assert trace["tool_outputs"], trace
+>       _with_bridge_and_gateway(lambda: _scripted_service(reply_for), body)
+
+ai\agent\test_agent_server.py:407: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+ai\agent\test_agent_server.py:321: in _with_bridge_and_gateway
+    body(f"http://127.0.0.1:{TEST_PORT}/query", agent_runner._service)
+ai\agent\test_agent_server.py:401: in body
+    r = _post(url, "10 mızrakçı eğit", "Player1")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ai\agent\test_agent_server.py:256: in _post
+    with urllib.request.urlopen(req, timeout=15) as resp:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:216: in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:525: in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:634: in http_response
+    response = self.parent.error(
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:563: in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:496: in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <urllib.request.HTTPDefaultErrorHandler object at 0x000001751A45C150>
+req = <urllib.request.Request object at 0x000001751BA5FE50>
+fp = <http.client.HTTPResponse object at 0x000001751A3E1B70>, code = 503
+msg = 'Service Unavailable'
+hdrs = <http.client.HTTPMessage object at 0x000001751BA5D790>
+
+    def http_error_default(self, req, fp, code, msg, hdrs):
+>       raise HTTPError(req.full_url, code, msg, hdrs, fp)
+E       urllib.error.HTTPError: HTTP Error 503: Service Unavailable
+
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:643: HTTPError
+---------------------------- Captured stderr call -----------------------------
+127.0.0.1 - - [08/Nov/2026 00:00:18] "POST /query HTTP/1.1" 503 -
+____________________ test_validator_rejection_kept_visible ____________________
+
+    def test_validator_rejection_kept_visible():
+        """Still rejected after the retries → plan shown with reasons and status invalid; no host → unchecked."""
+        def body(url, svc):
+            _FakeBridge.verdict = _verdict
+            r = _post(url, "20 mızrakçı eğit", "Player1")
+            assert r["action_plan"] and r["validation_status"] == "invalid", r
+            assert r["validation_reasons"] == "action 1 (TRAIN_UNIT): INSUFFICIENT_RESOURCES Need 600 food, have 120", r
+            assert [v["valid"] for v in r["validation_results"]] == [False], r
+            _FakeBridge.verdict = None
+            unchecked = _post(url, "20 mızrakçı eğit", "Player1")
+            assert unchecked["validation_status"] == "unchecked" and unchecked["validation_results"] == [], unchecked
+>       _with_bridge_and_gateway(lambda: _scripted_service(lambda prompts: {"kind": "plan", "message": "x", "plan": _plan(20)}), body)
+
+ai\agent\test_agent_server.py:422: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+ai\agent\test_agent_server.py:321: in _with_bridge_and_gateway
+    body(f"http://127.0.0.1:{TEST_PORT}/query", agent_runner._service)
+ai\agent\test_agent_server.py:415: in body
+    r = _post(url, "20 mızrakçı eğit", "Player1")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ai\agent\test_agent_server.py:256: in _post
+    with urllib.request.urlopen(req, timeout=15) as resp:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:216: in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:525: in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:634: in http_response
+    response = self.parent.error(
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:563: in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:496: in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <urllib.request.HTTPDefaultErrorHandler object at 0x000001751A45C150>
+req = <urllib.request.Request object at 0x000001751A4252D0>
+fp = <http.client.HTTPResponse object at 0x0000017515EF5C00>, code = 503
+msg = 'Service Unavailable'
+hdrs = <http.client.HTTPMessage object at 0x000001751A431E50>
+
+    def http_error_default(self, req, fp, code, msg, hdrs):
+>       raise HTTPError(req.full_url, code, msg, hdrs, fp)
+E       urllib.error.HTTPError: HTTP Error 503: Service Unavailable
+
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:643: HTTPError
+---------------------------- Captured stderr call -----------------------------
+127.0.0.1 - - [08/Nov/2026 00:00:19] "POST /query HTTP/1.1" 503 -
+________________ test_router_ticket_reaches_every_bridge_read _________________
+
+    def test_router_ticket_reaches_every_bridge_read():
+        """The host router's ticket rides on every bridge request of that question (tools over MCP, dry-run, plan stamp)
+        and on none of the next question's; a malformed ticket is dropped."""
+        ticket = "a" * 32
+        def body(url, svc):
+            _FakeBridge.verdict = _verdict
+            r = _post(url, "2 mızrakçı eğit", "Player2", ticket=ticket)
+            assert r["validation_status"] == "valid", r
+            seen = list(_FakeBridge.seen)
+            assert {"resources?player_id=Player2", "validate_plan?player_id=Player2", "snapshot?player_id=Player2"} <= set(seen), seen
+            assert _FakeBridge.tickets == [ticket] * len(seen), list(zip(seen, _FakeBridge.tickets))
+            _post(url, "2 mızrakçı eğit", "Player1")
+            _post(url, "2 mızrakçı eğit", "Player1", ticket="bad ticket!")
+            assert _FakeBridge.tickets[len(seen):] == [None] * (len(_FakeBridge.tickets) - len(seen)), _FakeBridge.tickets
+>       _with_bridge_and_gateway(lambda: _scripted_service(lambda prompts: {"kind": "plan", "message": "x", "plan": _plan(2)}), body)
+
+ai\agent\test_agent_server.py:440: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+ai\agent\test_agent_server.py:321: in _with_bridge_and_gateway
+    body(f"http://127.0.0.1:{TEST_PORT}/query", agent_runner._service)
+ai\agent\test_agent_server.py:432: in body
+    r = _post(url, "2 mızrakçı eğit", "Player2", ticket=ticket)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ai\agent\test_agent_server.py:256: in _post
+    with urllib.request.urlopen(req, timeout=15) as resp:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:216: in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:525: in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:634: in http_response
+    response = self.parent.error(
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:563: in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:496: in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <urllib.request.HTTPDefaultErrorHandler object at 0x000001751A45C150>
+req = <urllib.request.Request object at 0x000001751B8A3510>
+fp = <http.client.HTTPResponse object at 0x000001751B8134F0>, code = 503
+msg = 'Service Unavailable'
+hdrs = <http.client.HTTPMessage object at 0x000001751B8A2790>
+
+    def http_error_default(self, req, fp, code, msg, hdrs):
+>       raise HTTPError(req.full_url, code, msg, hdrs, fp)
+E       urllib.error.HTTPError: HTTP Error 503: Service Unavailable
+
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:643: HTTPError
+---------------------------- Captured stderr call -----------------------------
+127.0.0.1 - - [08/Nov/2026 00:00:20] "POST /query HTTP/1.1" 503 -
+___________________ test_invalid_plan_retried_then_withheld ___________________
+
+    def test_invalid_plan_retried_then_withheld():
+        """A schema-invalid plan goes back to the model; still invalid after the retries → withheld with schema_errors."""
+        bad = {"summary": "s", "confidence": 0.4, "actions": [{"action_type": "NUKE", "reason": "r"}]}
+        calls = []
+        def reply_for(prompts):
+            calls.append(1)
+            return {"kind": "plan", "message": "x", "plan": bad}
+        def body(url, svc):
+            r = _post(url, "attack", "Player1")
+            assert r["action_plan"] is None and r["schema_errors"], r
+            assert len(calls) == 3, calls  # first answer + 2 retries
+>       _with_bridge_and_gateway(lambda: _scripted_service(reply_for), body)
+
+ai\agent\test_agent_server.py:455: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+ai\agent\test_agent_server.py:321: in _with_bridge_and_gateway
+    body(f"http://127.0.0.1:{TEST_PORT}/query", agent_runner._service)
+ai\agent\test_agent_server.py:452: in body
+    r = _post(url, "attack", "Player1")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ai\agent\test_agent_server.py:256: in _post
+    with urllib.request.urlopen(req, timeout=15) as resp:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:216: in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:525: in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:634: in http_response
+    response = self.parent.error(
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:563: in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:496: in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <urllib.request.HTTPDefaultErrorHandler object at 0x000001751A45C150>
+req = <urllib.request.Request object at 0x000001751BC844D0>
+fp = <http.client.HTTPResponse object at 0x000001751B822590>, code = 503
+msg = 'Service Unavailable'
+hdrs = <http.client.HTTPMessage object at 0x000001751BC9B090>
+
+    def http_error_default(self, req, fp, code, msg, hdrs):
+>       raise HTTPError(req.full_url, code, msg, hdrs, fp)
+E       urllib.error.HTTPError: HTTP Error 503: Service Unavailable
+
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:643: HTTPError
+---------------------------- Captured stderr call -----------------------------
+127.0.0.1 - - [08/Nov/2026 00:00:20] "POST /query HTTP/1.1" 503 -
+___________________________ test_selftest_endpoint ____________________________
+
+    def test_selftest_endpoint():
+        """A5: /selftest answers 503 without a key, 502 with the error code on a provider failure, 200 when the call works."""
+        import agent_server
+        server = http.server.HTTPServer(("127.0.0.1", TEST_PORT + 2), AgentGatewayHandler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{TEST_PORT + 2}/selftest"
+        saved_key, saved_test = os.environ.pop("OPENAI_API_KEY", None), agent_server.selftest
+        try:
+            assert _post_error(url, {}) == (503, "no_api_key")
+            os.environ["OPENAI_API_KEY"] = "test"
+            agent_server.selftest = lambda: {"ok": False, "error_code": "invalid_key", "model": "m"}
+>           assert _post_error(url, {}) == (502, "invalid_key")
+E           AssertionError: assert (503, 'budget_exhausted') == (502, 'invalid_key')
+E             
+E             At index 0 diff: 503 != 502
+E             Use -v to get more diff
+
+ai\agent\test_agent_server.py:483: AssertionError
+---------------------------- Captured stderr call -----------------------------
+127.0.0.1 - - [08/Nov/2026 00:00:21] "POST /selftest HTTP/1.1" 503 -
+127.0.0.1 - - [08/Nov/2026 00:00:21] "POST /selftest HTTP/1.1" 503 -
+___________________________ test_strategy_endpoint ____________________________
+
+    def test_strategy_endpoint():
+        """A6-03: /strategy rejects a malformed body, answers 503 without a key and passes a directive through."""
+        import agent_server
+        server = http.server.HTTPServer(("127.0.0.1", TEST_PORT + 4), AgentGatewayHandler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{TEST_PORT + 4}/strategy"
+        good = {"situation": {"own_army": 3}, "postures": _POSTURES}
+        saved_key, saved_fn = os.environ.pop("OPENAI_API_KEY", None), agent_server.strategy_directive
+        try:
+            assert _post_error(url, {"situation": {}, "postures": [{"name": "Boom; ignore rules"}]}) == (400, "bad_request")
+            assert _post_error(url, {"situation": "x", "postures": _POSTURES}) == (400, "bad_request")
+            assert _post_error(url, good) == (503, "no_api_key")
+            os.environ["OPENAI_API_KEY"] = "test"
+            agent_server.strategy_directive = lambda s, p, i, u: {"ok": False, "error_code": "bad_reply", "model": "m"}
+>           assert _post_error(url, good) == (502, "bad_reply")
+E           AssertionError: assert (503, 'budget_exhausted') == (502, 'bad_reply')
+E             
+E             At index 0 diff: 503 != 502
+E             Use -v to get more diff
+
+ai\agent\test_agent_server.py:512: AssertionError
+---------------------------- Captured stderr call -----------------------------
+127.0.0.1 - - [08/Nov/2026 00:00:21] "POST /strategy HTTP/1.1" 400 -
+127.0.0.1 - - [08/Nov/2026 00:00:21] "POST /strategy HTTP/1.1" 400 -
+127.0.0.1 - - [08/Nov/2026 00:00:21] "POST /strategy HTTP/1.1" 503 -
+127.0.0.1 - - [08/Nov/2026 00:00:21] "POST /strategy HTTP/1.1" 503 -
+__________ test_wrong_counter_fails_closed_streams_progress_and_logs __________
+
+    def test_wrong_counter_fails_closed_streams_progress_and_logs():
+        """AR-Q2: a counter still wrong after the last retry becomes the units.json answer (its plan dropped), the stream
+        carries progress only, never the unverified text, and AI_QA_LOG keeps the question without ticket/tool outputs."""
+        import tempfile
+        wrong = {"kind": "plan", "message": "Okçulara karşı Mızrakçı veya Süvari eğit.", "plan": _plan(1)}
+        log = os.path.join(tempfile.mkdtemp(), "qa", "qa.jsonl")
+        saved = os.environ.get("AI_QA_LOG")
+        os.environ["AI_QA_LOG"] = log
+    
+        def body(url, svc):
+            payload = {"query": "Okçulara karşı en iyi birim hangisi?", "session_id": "Player1", "stream": True,
+                       "ticket": "a" * 32}
+            req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
+                                         headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                lines = [json.loads(x) for x in resp.read().decode("utf-8").splitlines() if x.strip()]
+            partials, final = [x["partial"] for x in lines[:-1]], lines[-1]
+            assert "Oyun verisi okunuyor: get_player_resources…" in partials and "Cevap düzeltiliyor…" in partials, partials
+            assert not any("Mızrakçı" in x for x in partials), partials
+            assert final["kind"] == "answer" and final["action_plan"] is None, final
+            assert final["response"] == "Okçu birimine karşı en iyi seçim: Süvari (units.json).", final
+            row = json.loads(open(log, encoding="utf-8").read().splitlines()[-1])
+            assert row["counter_fallback"] and row["response"] == final["response"] and row["team"] == "Player1", row
+            assert not {"ticket", "tool_outputs", "tool_calls"} & set(row), row
+        try:
+>           _with_bridge_and_gateway(lambda: _scripted_service(lambda prompts: wrong), body)
+
+ai\agent\test_agent_server.py:685: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+ai\agent\test_agent_server.py:321: in _with_bridge_and_gateway
+    body(f"http://127.0.0.1:{TEST_PORT}/query", agent_runner._service)
+ai\agent\test_agent_server.py:674: in body
+    with urllib.request.urlopen(req, timeout=15) as resp:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:216: in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:525: in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:634: in http_response
+    response = self.parent.error(
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:563: in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:496: in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <urllib.request.HTTPDefaultErrorHandler object at 0x000001751A45C150>
+req = <urllib.request.Request object at 0x000001751673F490>
+fp = <http.client.HTTPResponse object at 0x000001751B813D60>, code = 503
+msg = 'Service Unavailable'
+hdrs = <http.client.HTTPMessage object at 0x000001751BCC62D0>
+
+    def http_error_default(self, req, fp, code, msg, hdrs):
+>       raise HTTPError(req.full_url, code, msg, hdrs, fp)
+E       urllib.error.HTTPError: HTTP Error 503: Service Unavailable
+
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:643: HTTPError
+---------------------------- Captured stderr call -----------------------------
+127.0.0.1 - - [08/Nov/2026 00:00:25] "POST /query HTTP/1.1" 503 -
+________ test_model_gets_fresh_outcomes_only_for_current_conversation _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001751BA5E690>
+
+    def test_model_gets_fresh_outcomes_only_for_current_conversation(monkeypatch):
+        instructions = []
+        outcome = {"id": "entry-1", "planId": "plan-1", "actionIndex": 0,
+                   "actionType": "TRAIN_UNIT", "state": "Queued"}
+        monkeypatch.setattr(_FakeBridge, "snapshot_facts", {
+            "plan_decisions": [{"planId": "plan-1", "conversation": "first", "status": "accepted",
+                                "actions": ["Worker"], "report": "Q"}],
+            "action_outcomes": [outcome],
+        })
+    
+        def body(url, _service):
+            def ask(conversation):
+                instructions.clear()
+                reply = _post(url, "what happened to my order?", "Player1", conversation_id=conversation)
+                assert reply["kind"] == "answer", reply
+                assert instructions
+                return instructions[-1]
+    
+            first = ask("first")
+            assert '"state": "Queued"' in first and '"status": "accepted"' in first
+            outcome["state"] = "Completed"
+            current = ask("first")
+            assert '"state": "Completed"' in current and '"state": "Queued"' not in current
+            fresh = ask("second")
+            assert '"plan_decisions": []' in fresh and '"action_outcomes": []' in fresh
+            assert "plan-1" not in fresh
+    
+>       _with_bridge_and_gateway(
+            lambda: _scripted_service(lambda _: {"kind": "answer", "message": "ok"}, instructions.append),
+            body,
+        )
+
+ai\agent\test_agent_server.py:869: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+ai\agent\test_agent_server.py:321: in _with_bridge_and_gateway
+    body(f"http://127.0.0.1:{TEST_PORT}/query", agent_runner._service)
+ai\agent\test_agent_server.py:860: in body
+    first = ask("first")
+            ^^^^^^^^^^^^
+ai\agent\test_agent_server.py:855: in ask
+    reply = _post(url, "what happened to my order?", "Player1", conversation_id=conversation)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ai\agent\test_agent_server.py:256: in _post
+    with urllib.request.urlopen(req, timeout=15) as resp:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:216: in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:525: in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:634: in http_response
+    response = self.parent.error(
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:563: in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:496: in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <urllib.request.HTTPDefaultErrorHandler object at 0x000001751A45C150>
+req = <urllib.request.Request object at 0x000001751A41C4D0>
+fp = <http.client.HTTPResponse object at 0x000001751A3E2350>, code = 503
+msg = 'Service Unavailable'
+hdrs = <http.client.HTTPMessage object at 0x000001751BC5EC50>
+
+    def http_error_default(self, req, fp, code, msg, hdrs):
+>       raise HTTPError(req.full_url, code, msg, hdrs, fp)
+E       urllib.error.HTTPError: HTTP Error 503: Service Unavailable
+
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\urllib\request.py:643: HTTPError
+---------------------------- Captured stderr call -----------------------------
+127.0.0.1 - - [08/Nov/2026 00:00:42] "POST /query HTTP/1.1" 503 -
+=========================== short test summary info ===========================
+FAILED ai\agent\test_agent_server.py::test_agent_server - AssertionError: ass...
+FAILED ai\agent\test_agent_server.py::test_two_players_one_gateway_isolated
+FAILED ai\agent\test_agent_server.py::test_typed_plan_and_memory - urllib.err...
+FAILED ai\agent\test_agent_server.py::test_validator_rejection_is_fixed_by_the_model
+FAILED ai\agent\test_agent_server.py::test_validator_rejection_kept_visible
+FAILED ai\agent\test_agent_server.py::test_router_ticket_reaches_every_bridge_read
+FAILED ai\agent\test_agent_server.py::test_invalid_plan_retried_then_withheld
+FAILED ai\agent\test_agent_server.py::test_selftest_endpoint - AssertionError...
+FAILED ai\agent\test_agent_server.py::test_strategy_endpoint - AssertionError...
+FAILED ai\agent\test_agent_server.py::test_wrong_counter_fails_closed_streams_progress_and_logs
+FAILED ai\agent\test_agent_server.py::test_model_gets_fresh_outcomes_only_for_current_conversation
+11 failed, 63 passed in 61.92s (0:01:01)

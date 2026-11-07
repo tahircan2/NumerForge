@@ -1,0 +1,51 @@
+"""The frozen gateway must exit when its designated parent disappears; no model call."""
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+
+out = Path(__file__).resolve().parent
+with socket.socket() as sock:
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+parent = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], creationflags=subprocess.CREATE_NO_WINDOW)
+env = dict(os.environ, OPENAI_API_KEY="test", AI_BUDGET_USD="0", NUMERFORGE_PARENT_PID=str(parent.pid), AGENT_SERVER_PORT=str(port))
+with (out / "watchdog-log.txt").open("w", encoding="utf-8") as log:
+    gateway = subprocess.Popen([str(out / "player/AiService/numerforge-ai.exe")], cwd=out, env=env, stdout=log,
+                               stderr=log, creationflags=subprocess.CREATE_NO_WINDOW)
+    try:
+        deadline = time.monotonic() + 30
+        while True:
+            assert gateway.poll() is None
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1) as response:
+                    health = json.load(response)
+                break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise TimeoutError("Watchdog gateway did not start")
+                time.sleep(.2)
+        assert health["reason"] == "budget_exhausted" and health["spend"]["budget_usd"] == 0
+        assert health["spend"]["calls"] == 0 and health["spend"]["usd"] == 0
+        parent.terminate()
+        parent.wait(timeout=5)
+        exit_code = gateway.wait(timeout=10)
+        assert exit_code == 0, exit_code
+        with socket.socket() as sock:
+            assert sock.connect_ex(("127.0.0.1", port)) != 0
+        result = dict(parentPid=parent.pid, gatewayPid=gateway.pid, health=health, gatewayExit=exit_code,
+                      parentLossCleanup=True, portClosed=True, modelCalls=0)
+        (out / "watchdog.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+        print(json.dumps(result))
+    finally:
+        if parent.poll() is None:
+            parent.terminate()
+            parent.wait(timeout=5)
+        if gateway.poll() is None:
+            subprocess.run(["taskkill", "/PID", str(gateway.pid), "/T", "/F"], check=True,
+                           stdout=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+            gateway.wait(timeout=5)

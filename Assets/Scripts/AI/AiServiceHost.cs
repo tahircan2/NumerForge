@@ -109,7 +109,8 @@ public class AiServiceHost : MonoBehaviour
             if (req.result == UnityWebRequest.Result.Success) health = Parse<Health>(req.downloadHandler.text);
         }
         polling = false;
-        if (!ShouldRun) yield break;
+        // A pending health reply must not undo a crash limit or its restart backoff.
+        if (!ShouldRun || Current == State.Failed || (Current == State.Restarting && Time.unscaledTime < restartAt)) yield break;
 
         if (health != null)
         {
