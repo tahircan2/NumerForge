@@ -126,34 +126,29 @@ public class AiServiceHost : MonoBehaviour
         Launch();
     }
 
-    // Launch only runs when /health got no answer. A python/numerforge-ai process still listening on our port then is a
-    // wedged leftover of an earlier session (Editor domain reload or crash skips Stop); it would make our own start die on bind.
-    private void ClearStalePort()
+    private bool CanBindPort()
     {
-        if (Application.platform != RuntimePlatform.WindowsEditor && Application.platform != RuntimePlatform.WindowsPlayer) return;
         try
         {
-            using var netstat = Process.Start(new ProcessStartInfo("netstat", "-ano -p tcp") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true });
-            string output = netstat.StandardOutput.ReadToEnd();
-            netstat.WaitForExit(3000);
-            foreach (string line in output.Split('\n'))
-            {
-                var cols = line.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-                if (cols.Length < 5 || cols[3] != "LISTENING" || !cols[1].EndsWith(":" + port) || !int.TryParse(cols[4], out int pid)) continue;
-                var owner = Process.GetProcessById(pid);
-                if (!owner.ProcessName.StartsWith("python", StringComparison.OrdinalIgnoreCase) && !owner.ProcessName.StartsWith("numerforge-ai", StringComparison.OrdinalIgnoreCase)) continue;
-                Debug.LogWarning($"[AiServiceHost] Port {port} is held by an unresponsive {owner.ProcessName} (pid {pid}); stopping it.");
-                owner.Kill();
-                owner.WaitForExit(3000);
-            }
+            using var probe = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+                System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+            probe.ExclusiveAddressUse = true;
+            probe.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, port));
+            return true;
         }
-        catch (Exception) { }
+        catch (System.Net.Sockets.SocketException)
+        {
+            Debug.LogWarning($"[AiServiceHost] AI port unavailable: {port}; external listener left untouched.");
+            Set(State.Failed, "AI bağlantı noktası kullanımda veya erişilemiyor");
+            return false;
+        }
     }
 
     private void Launch()
     {
         if (!TryResolveLauncher(out var psi, out string why)) { Set(State.Failed, why); return; }
-        ClearStalePort();
+        // A process name cannot prove ownership; never kill an unknown listener to take its port.
+        if (!CanBindPort()) return;
         psi.UseShellExecute = false;
         psi.CreateNoWindow = true;
         psi.RedirectStandardOutput = true;

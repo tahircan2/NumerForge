@@ -1,0 +1,11 @@
+{
+  "mode": "before",
+  "listenerPid": 17556,
+  "listenerAlive": true,
+  "playerAlive": true,
+  "noOwnedServiceLaunched": false,
+  "headless": true,
+  "silent": true,
+  "modelCalls": 0,
+  "observedSeconds": 12
+}

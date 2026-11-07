@@ -1,0 +1,47 @@
+"""Assert source, copied package and repository receipt equality without model calls."""
+import hashlib
+import json
+import re
+from pathlib import Path
+
+repo = Path(__file__).resolve().parents[2]
+out = repo / "scratch/nf27"
+source = repo / "ai/dist/AiService"
+target = out / "player/AiService"
+sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+manifest = json.loads((source / "package-manifest.json").read_text())
+assert manifest["version"] == 2
+assert sha(source / "package-manifest.json") == sha(target / "package-manifest.json")
+assert len(manifest["files"]) == 222 and len(manifest["sources"]) == 14
+for folder in (source, target):
+    expected = {"package-manifest.json"}
+    for entry in manifest["files"]:
+        file = folder / entry["path"]
+        assert file.resolve().is_relative_to(folder.resolve())
+        assert file.stat().st_size == entry["size"] and sha(file) == entry["sha256"], entry["path"]
+        expected.add(entry["path"])
+    assert {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()} == expected
+for entry in manifest["sources"]:
+    file = repo / "ai" / entry["path"]
+    assert file.resolve().is_relative_to((repo / "ai").resolve())
+    assert file.stat().st_size == entry["size"] and sha(file) == entry["sha256"], entry["path"]
+knowledge = [p for p in (repo / "ai/rag/knowledge").rglob("*") if p.is_file()]
+for file in knowledge:
+    assert sha(file) == sha(target / "_internal/knowledge" / file.relative_to(repo / "ai/rag/knowledge"))
+assert sha(repo / "ai/agent/schemas/action_plan.schema.json") == sha(target / "_internal/schemas/action_plan.schema.json")
+files = [p for p in (out / "player").rglob("*") if p.is_file()]
+assert not any(p.name.startswith(".env") for p in files)
+assert not any(p.name.lower().startswith("profile.json") for p in files)
+text_files = [p for p in files if p.suffix in {".json", ".md", ".txt", ".cfg", ".ini"}]
+assert not any(re.search(rb"sk-[A-Za-z0-9_-]{20,}", p.read_bytes()) for p in text_files)
+result = dict(sourceCommit="c07f9f16", sourceBranch="fix/real-mocap-work-combat", sourceWorkingTreeDirty=True,
+              taskSourceDiff="AiServiceHost exclusive port probe and authored UI catalog message",
+              aiServiceHostSha256=sha(repo / "Assets/Scripts/AI/AiServiceHost.cs"),
+              unrelatedSourceChange="ProjectSettings/QualitySettings.asset", testProduct="NumerForge AI Verification",
+              aiManifestVersion=2, aiPackageFiles=222, aiSourceFiles=14, aiManifestSha256=sha(source / "package-manifest.json"),
+              copiedPackageMatches=True, currentSourcesMatch=True, knowledgeFiles=len(knowledge), knowledgeAndSchemaMatch=True,
+              noEnvOrProfileFiles=True, secretPatternTextFilesChecked=len(text_files), modelCalls=0,
+              artifacts={name: sha(out / "player" / name) for name in
+                         ("NumerForge.exe", "UnityPlayer.dll", "NumerForge_Data/Managed/Assembly-CSharp.dll")})
+(out / "integrity.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+print(json.dumps(result))
