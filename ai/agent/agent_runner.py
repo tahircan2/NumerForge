@@ -15,6 +15,7 @@ Usage:
 import asyncio
 import json
 import logging
+import math
 import os
 import re
 import sys
@@ -73,7 +74,16 @@ def cost_usd(tokens: dict, model: str = MODEL_NAME) -> float:
 # Every paid call of this service run (questions, bot strategy, self-test, their retries) goes through record_spend.
 # AI_BUDGET_USD caps it; unset means no cap. ponytail: checked before a call, not reserved, so calls already in flight
 # can pass the cap by one call each; reserve per call if a hard cap is ever required.
-BUDGET_USD = float(os.getenv("AI_BUDGET_USD") or 0) or None
+def _budget_limit(value: str | None) -> float | None:
+    if not value:
+        return None
+    limit = float(value)
+    if not math.isfinite(limit) or limit < 0:
+        raise ValueError("AI_BUDGET_USD must be finite and non-negative")
+    return limit
+
+
+BUDGET_USD = _budget_limit(os.getenv("AI_BUDGET_USD"))
 _spend = {"calls": 0, "input": 0, "cached": 0, "output": 0, "usd": 0.0}
 _spend_lock = threading.Lock()
 
