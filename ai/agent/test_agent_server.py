@@ -773,6 +773,51 @@ def test_adviser_facts_block_redundant_house_and_scout():
     assert agent_runner.situation_facts(brief)["short"]["Spearman"] == {"food": 40}
 
 
+def test_budget_environment_preserves_zero_and_rejects_invalid_limits():
+    import subprocess
+    from pathlib import Path
+    script = "import dotenv; dotenv.load_dotenv = lambda **kw: False; import agent_runner as a; print(a.BUDGET_USD, a.budget_exhausted())"
+    for value, expected in ((None, "None False"), ("", "None False"), ("0", "0.0 True"), ("0.20", "0.2 False")):
+        env = dict(os.environ, OPENAI_API_KEY="test")
+        env.pop("AI_BUDGET_USD", None)
+        if value is not None:
+            env["AI_BUDGET_USD"] = value
+        result = subprocess.run([sys.executable, "-c", script], cwd=Path(__file__).parent, env=env,
+                                capture_output=True, text=True, timeout=20,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        assert result.returncode == 0 and result.stdout.strip() == expected, (value, result.stdout, result.stderr)
+    for value in ("-1", "nan", "inf", "invalid"):
+        env = dict(os.environ, OPENAI_API_KEY="test", AI_BUDGET_USD=value)
+        result = subprocess.run([sys.executable, "-c", script], cwd=Path(__file__).parent, env=env,
+                                capture_output=True, text=True, timeout=20,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        assert result.returncode != 0 and "ValueError" in result.stderr, value
+
+
+def test_zero_budget_blocks_all_paid_gateway_entries(monkeypatch):
+    import io
+    import agent_runner
+    import agent_server
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setattr(agent_runner, "BUDGET_USD", 0.0)
+    monkeypatch.setattr(agent_runner, "_spend", dict(calls=0, input=0, cached=0, output=0, usd=0.0))
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Zero-budget request reached a model function")
+    for name in ("selftest", "strategy_directive", "run_agent_traced"):
+        monkeypatch.setattr(agent_server, name, forbidden)
+    requests = (("/selftest", {}), ("/strategy", {"situation": {}, "postures": _POSTURES}),
+                ("/query", {"query": "hello", "session_id": "Player1"}))
+    for path, body in requests:
+        raw = json.dumps(body).encode()
+        handler = AgentGatewayHandler.__new__(AgentGatewayHandler)
+        handler.path, handler.headers, handler.rfile = path, {"Content-Length": str(len(raw))}, io.BytesIO(raw)
+        replies = []
+        handler._send_json = lambda code, payload: replies.append((code, payload))
+        handler.do_POST()
+        assert replies[0][0] == 503 and replies[0][1]["error_code"] == "budget_exhausted", (path, replies)
+    assert agent_runner.spend()["calls"] == 0
+
+
 def test_spend_ledger_counts_paid_calls_and_caps():
     """AR-Q3b: every paid call adds its list-price cost; an unlisted model is priced at the dearest list price."""
     import agent_runner
