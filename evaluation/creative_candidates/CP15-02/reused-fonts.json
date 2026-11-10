@@ -1,0 +1,26 @@
+[
+  {
+    "font": "Assets/Art/UI/Fonts/Cinzel-Bold.ttf",
+    "versionStrings": [
+      "Version 2.000"
+    ],
+    "fontSha256": "f606ab3a8a0a75863022676ea496478bb0f4d520ae8c40b6050df3d6dbffad20",
+    "license": "Assets/Art/UI/Fonts/OFL_Cinzel.txt",
+    "licenseVersion": "SIL OFL 1.1",
+    "licenseSha256": "f06e9999b32649379c4a9259e6e639de7714353c539592d22ea7dfadad1ea68d",
+    "newDownload": false,
+    "modified": false
+  },
+  {
+    "font": "Assets/Art/UI/Fonts/NotoSans-SemiBold.ttf",
+    "versionStrings": [
+      "Version 2.015"
+    ],
+    "fontSha256": "e691fe27813ec6ed11d0a5be4c6c1f6739996ed682462eaa3244a6185217dd6c",
+    "license": "Assets/Art/UI/Fonts/OFL_NotoSans.txt",
+    "licenseVersion": "SIL OFL 1.1",
+    "licenseSha256": "be2f3f8727ac2e18b714ad1c4336d4ddb3f3adbeb9a7f70bfab74d21f4d2b3fb",
+    "newDownload": false,
+    "modified": false
+  }
+]

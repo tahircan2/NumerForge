@@ -1,0 +1,126 @@
+{
+  "date": "2026-11-10",
+  "scope": "Static code and primary-source research only; no runtime acceptance",
+  "records": [
+    {
+      "ref": "82a765fd",
+      "path": "Assets/Scripts/AI/AiCommanderPanel.cs",
+      "exists": true,
+      "sha256": "c62a59aead69153191e83712d9e033fc2820fdd429df1e09ba04ae1839ee1b31"
+    },
+    {
+      "ref": "82a765fd",
+      "path": "Assets/Scripts/Core/OperationService.cs",
+      "exists": true,
+      "sha256": "fdf6f1e323f17f65fba60ad8a7a1329ff156c5dd98ac069d7283a9190c2a8010"
+    },
+    {
+      "ref": "82a765fd",
+      "path": "Assets/Scripts/Core/TrainingFlow.cs",
+      "exists": true,
+      "sha256": "e8355d78d84184059629d4eb9750bff46512c3b79e38c09a1fa7ef5ce6e69891"
+    },
+    {
+      "ref": "82a765fd",
+      "path": "Assets/Scripts/Core/MatchStats.cs",
+      "exists": true,
+      "sha256": "160ae2dce37af05a482c58914bec766a874bc3add6efb1aa9f1aaadb9e6ed3c5"
+    },
+    {
+      "ref": "82a765fd",
+      "path": "Assets/Scripts/Core/MatchCoach.cs",
+      "exists": true,
+      "sha256": "fe3548b0c312c36a59665e8aecbaa54fb4aa34f3df10bd06e16655ee042f21e1"
+    },
+    {
+      "ref": "82a765fd",
+      "path": "Assets/Scripts/Core/MatchReport.cs",
+      "exists": true,
+      "sha256": "ce4c7b061ac9cd4b86ab03e9870f91f3401b9c2f26d4614ebcf6c3182ccb8147"
+    },
+    {
+      "ref": "82a765fd",
+      "path": "Assets/Scripts/UI/VictoryScreenUI.cs",
+      "exists": true,
+      "sha256": "a8d3f9f9f68d9e3436c85d2fda33dfc98b9104335091cccd1ce227d3f125ddf8"
+    },
+    {
+      "ref": "82a765fd",
+      "path": "Assets/Scripts/UI/MatchChart.cs",
+      "exists": false,
+      "sha256": null
+    },
+    {
+      "ref": "82a765fd",
+      "path": "ai/agent/schemas/action_plan.schema.json",
+      "exists": true,
+      "sha256": "814698b9eae675eb82bc7ca12abf9c3827d6e5ea5c3f39e9cd4adabfae0bcff6"
+    },
+    {
+      "ref": "43d3c4a5",
+      "path": "Assets/Scripts/AI/AiCommanderPanel.cs",
+      "exists": true,
+      "sha256": "c62a59aead69153191e83712d9e033fc2820fdd429df1e09ba04ae1839ee1b31"
+    },
+    {
+      "ref": "43d3c4a5",
+      "path": "Assets/Scripts/Core/OperationService.cs",
+      "exists": true,
+      "sha256": "fdf6f1e323f17f65fba60ad8a7a1329ff156c5dd98ac069d7283a9190c2a8010"
+    },
+    {
+      "ref": "43d3c4a5",
+      "path": "Assets/Scripts/Core/TrainingFlow.cs",
+      "exists": true,
+      "sha256": "e8355d78d84184059629d4eb9750bff46512c3b79e38c09a1fa7ef5ce6e69891"
+    },
+    {
+      "ref": "43d3c4a5",
+      "path": "Assets/Scripts/Core/MatchStats.cs",
+      "exists": true,
+      "sha256": "160ae2dce37af05a482c58914bec766a874bc3add6efb1aa9f1aaadb9e6ed3c5"
+    },
+    {
+      "ref": "43d3c4a5",
+      "path": "Assets/Scripts/Core/MatchCoach.cs",
+      "exists": true,
+      "sha256": "826eb6e3ed93a9344bc3b9e3649531b6f2beb21d2c2bc55f822206401f3c19fa"
+    },
+    {
+      "ref": "43d3c4a5",
+      "path": "Assets/Scripts/Core/MatchReport.cs",
+      "exists": true,
+      "sha256": "ce4c7b061ac9cd4b86ab03e9870f91f3401b9c2f26d4614ebcf6c3182ccb8147"
+    },
+    {
+      "ref": "43d3c4a5",
+      "path": "Assets/Scripts/UI/VictoryScreenUI.cs",
+      "exists": true,
+      "sha256": "0ee63227122c8e5cb6c76ec9fb2224677165ccc8cd87eaeed3c9adef071be137"
+    },
+    {
+      "ref": "43d3c4a5",
+      "path": "Assets/Scripts/UI/MatchChart.cs",
+      "exists": true,
+      "sha256": "307f56f258ef58595caa3bdfdd546650e032beb225b708a503089b0d8854cea4"
+    },
+    {
+      "ref": "43d3c4a5",
+      "path": "ai/agent/schemas/action_plan.schema.json",
+      "exists": true,
+      "sha256": "814698b9eae675eb82bc7ca12abf9c3827d6e5ea5c3f39e9cd4adabfae0bcff6"
+    }
+  ],
+  "newAssetPackages": [],
+  "paidCalls": 0,
+  "primarySources": [
+    "https://wiki.factorio.com/Ghost",
+    "https://media.gdcvault.com/gdc2019/presentations/Into%20the%20Breach%20Postmortem%20Final.pdf",
+    "https://www.ageofempires.com/news/art-of-war-plus-plus/",
+    "https://www.feralinteractive.com/en/manuals/companyofheroes2/latest/linux/",
+    "https://news.blizzard.com/en-us/article/20245429/patch-3-6-preview-custom-mutators",
+    "https://partner.steamgames.com/doc/gettingstarted/appfee",
+    "https://unity.com/releases/editor/whats-new/6000.0.0f1",
+    "https://openfontlicense.org/open-font-license-official-text/"
+  ]
+}
