@@ -164,6 +164,9 @@ public class AiServiceHost : MonoBehaviour
         psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
         psi.EnvironmentVariables["NUMERFORGE_PARENT_PID"] = Process.GetCurrentProcess().Id.ToString();
         if (AiSettings.HasKey) psi.EnvironmentVariables["OPENAI_API_KEY"] = AiSettings.ApiKey;
+        // Editor and development builds keep a local question/answer record, so a playtest finding can be reproduced.
+        if ((Application.isEditor || Debug.isDebugBuild) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AI_QA_LOG")))
+            psi.EnvironmentVariables["AI_QA_LOG"] = Path.Combine(Application.persistentDataPath, "ai_qa.jsonl");
         if (AiSettings.Model.Length > 0) psi.EnvironmentVariables["OPENAI_MODEL"] = AiSettings.Model;
 
         OpenLog();
@@ -298,8 +301,12 @@ public class AiServiceHost : MonoBehaviour
     private void OpenLog()
     {
         CloseLog();
-        // A relaunch after a crash appends, so the crash output survives.
-        try { lock (logLock) log = new StreamWriter(LogPath, crashes > 0) { AutoFlush = true }; }
+        // Appends across sessions so a playtest can be read afterwards; starts over once the file passes 2 MB.
+        try
+        {
+            bool append = File.Exists(LogPath) && new FileInfo(LogPath).Length < 2 * 1024 * 1024;
+            lock (logLock) log = new StreamWriter(LogPath, append) { AutoFlush = true };
+        }
         catch (Exception) { log = null; }
     }
 

@@ -1160,8 +1160,9 @@ public class AiCommanderPanel : MonoBehaviour
         queryInputField.caretPosition = queryInputField.text.Length;
     }
 
-    private static string TargetText(ActionData a) =>
-        a.targetTile != ActionData.NoTile ? $"({a.targetTile.x}, {a.targetTile.y})" : a.targetZone ?? "";
+    // Player-facing: what is there, never a tile coordinate (owner playtest 2026-11-10).
+    private string TargetText(ActionData a) =>
+        a.targetTile != ActionData.NoTile ? NetworkedActionRequest.PlaceName(_currentPlayerId, TileToWorld(a.targetTile)) : a.targetZone ?? "";
 
     /// <summary>Nearest idle worker, else any free one; never one already building, whose site a new order would cancel (AR-Q6a loop).</summary>
     public static WorkerUnit PickBuilder(IEnumerable<WorkerUnit> workers, string team, Vector3 buildPos, ICollection<WorkerUnit> taken,

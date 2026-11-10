@@ -36,8 +36,11 @@ public static class KnowledgeCoverageChecks
             "No zones on the map is not an error.");
 
         foreach (var key in new[] { "ai.coverage", "ai.unknowns", "ai.unknown.base_never", "ai.unknown.base_stale",
-                                    "ai.unknown.no_enemy", "ai.unknown.zone" })
+                                    "ai.unknown.no_enemy", "ai.unknown.zone", "ai.place.resource", "ai.place.enemy",
+                                    "ai.place.open", "ai.cost.move" })
             Check(!string.IsNullOrEmpty(UiText.Format(key, "x", 1)), "Catalog has " + key + ".");
+        Check(!UiText.Format("ai.unknown.base_never").Contains("Town Center") && !UiText.Format("ai.unknown.base_never").Contains("Kent"),
+            "Any enemy building counts as scouted, so the line no longer names the Town Center.");
         Check(KnowledgeCoverage.Line("Player1") == "" || !Application.isPlaying, "No fog grid outside a match gives no line.");
         Debug.Log("AI knowledge coverage checks passed.");
     }

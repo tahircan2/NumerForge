@@ -1048,3 +1048,36 @@ def test_order_ready_only_when_the_brief_shows_the_order_can_be_queued():
     assert not agent_runner.order_ready("Research Wheelbarrow", studying), "a research is already running"
     busy = dict(brief, buildings=dict(brief["buildings"], Barracks={"count": 1, "under_construction": 0, "queued": 4}))
     assert not agent_runner.order_ready("2 mızrakçı üret", busy), "queue room"
+
+
+def test_reply_never_shows_tile_coordinates():
+    import agent_runner
+    """Owner playtest 2026-11-10: the adviser said "(68,24)". Shown text is checked; plan data keeps its tiles."""
+    plan = {"summary": "Send the worker to (15, 12)", "actions": [
+        {"action_type": "MOVE_GROUP", "description": "Move to x=15, y=12", "target_tile": {"x": 15, "y": 12}}]}
+    reply = agent_runner.AiReply(kind="plan", message="İşçiyi (15,12) konumundaki oduna gönderiyorum.", plan=plan)
+    assert agent_runner.has_coordinates(reply)
+    agent_runner.strip_coordinates(reply)
+    assert not agent_runner.has_coordinates(reply)
+    assert reply.message == "İşçiyi konumundaki oduna gönderiyorum."
+    assert plan["actions"][0]["target_tile"] == {"x": 15, "y": 12}, "plan data keeps the tile"
+    # Verifier (ae28b9c7): other ways to write a tile, and a reply that was only a tile.
+    for bad in ("[68, 24]", "68,24 karosuna git", "x 68 y 24", "x: 68, y: 24", "tile 68/24", "karo 68 24", "(68/24)"):
+        assert agent_runner.has_coordinates(agent_runner.AiReply(kind="answer", message=bad)), bad
+    only = agent_runner.AiReply(kind="answer", message="(68, 24)")
+    agent_runner.strip_coordinates(only)
+    assert only.message == "—"
+    for ok in ("Nüfus 12/20.", "Okçu 25 odun, 45 altın.", "2 karo menzil", "Max 20 karo", "x2 hasar",
+               "Odun 50, yiyecek 0, altın 5.", "Okçu 1,5 kat hasar verir.", "Nüfus 5/10 (5 boş).", "2 işçi (boşta) var."):
+        assert not agent_runner.has_coordinates(agent_runner.AiReply(kind="answer", message=ok)), ok
+
+
+def test_facts_say_what_was_scouted():
+    import agent_runner
+    """Owner playtest 2026-11-10: the adviser said the enemy was not scouted although a Tower had been found."""
+    brief = {"economy": {}, "army": {}, "enemy_buildings": [
+        {"building_type": "Tower", "visibility": "last_seen", "seen_s_ago": 40},
+        {"building_type": "TownCenter", "visibility": "visible"}]}
+    assert agent_runner.situation_facts(brief)["enemy_buildings"] == ["Tower (last seen 40 s ago)", "TownCenter (visible now)"]
+    assert agent_runner.situation_facts(dict(brief, enemy_buildings=[]))["enemy_buildings"] == []
+    assert agent_runner.situation_facts(dict(brief, enemy_buildings={"error": "x"}))["enemy_buildings"] is None

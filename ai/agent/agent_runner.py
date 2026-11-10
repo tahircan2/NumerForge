@@ -169,6 +169,9 @@ the host executes it.
 7. Reply in the language of the player's latest question: English question → English reply, Turkish question →
    Turkish reply, even when tool data, the brief or earlier turns are Turkish. `message` is plain text, at most ~600
    characters, and never contains JSON or code blocks.
+8. Never write a tile coordinate such as (68, 24) in `message`, a plan `summary` or an action `description`: the
+   player cannot read tiles. Name the place by what is there ("the gold near your base", "the enemy Tower") or by its
+   zone name. Tiles belong only in `target_tile`.
 
 ## Intent → kind
 - A question about rules, units, counters, costs or the current situation → "answer". Knowledge-only questions need
@@ -728,6 +731,12 @@ def situation_facts(brief: Any) -> dict:
     facts["short"] = {n: short for n in facts["trainable_now"]
                       if (short := {k: v - int(eco.get(k, 0)) for k, v in _UNIT_BY_NAME[n]["cost"].items() if v > int(eco.get(k, 0))})}
     facts["needs_building"] = {u["name"]: u["trainedAt"] for u in _UNITS if u["trainedAt"] not in finished}
+    known = brief.get("enemy_buildings")
+    facts["enemy_buildings"] = [
+        f"{b.get('building_type', '?')} (" + ("visible now" if b.get("visibility") == "visible" else
+                                              f"last seen {b['seen_s_ago']} s ago" if b.get("seen_s_ago") is not None
+                                              else "seen earlier") + ")"
+        for b in known if isinstance(b, dict)] if isinstance(known, list) else None
     seen = _part(brief, "visible_enemies").get("by_type") or {}
     facts["counters"] = {t: [u["name"] for u in _beaters(_UNIT_BY_NAME[t])]
                          for t in seen if t in _UNIT_BY_NAME and _beaters(_UNIT_BY_NAME[t])}
@@ -744,6 +753,14 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
     if facts["scouts"]:
         lines.append(f"- The player already has {facts['scouts']} Scout(s), owned or in production: never train "
                      "another; to explore, MOVE_GROUP the existing Scout.")
+    else:
+        lines.append("- No Scout owned or in production now. Whether one was trained earlier and lost is not in the "
+                     "data: never say the player has not scouted.")
+    if facts["enemy_buildings"]:
+        lines.append("- Enemy buildings the player has already found: " + ", ".join(facts["enemy_buildings"])
+                     + ". Never say the enemy or these buildings were not scouted or not seen.")
+    elif facts["enemy_buildings"] is not None:
+        lines.append("- No enemy building has been seen yet.")
     queued = _part(ctx.deps.brief, "in_production")
     if queued:
         lines.append("- Already in production (paid, population counted): "
@@ -888,10 +905,41 @@ def _json_or_none(text: str) -> Any:
         return None
 
 
+_COORDINATE = re.compile(  # (68, 24) · [68, 24] · x=68, y=24 · tile 68/24 · 68,24 karosu
+    r"[(\[]\s*\d{1,3}\s*[,;/]\s*\d{1,3}\s*[)\]]"
+    r"|\bx\s*[=:]?\s*\d{1,3}\s*[,;]?\s*y\s*[=:]?\s*\d{1,3}\b"
+    r"|\b(?:tiles?|karo\w*|koordinat\w*|coordinates?)\W{0,3}\d{1,3}\s*[,;/ ]\s*\d{1,3}\b"
+    r"|\b\d{1,3}\s*[,;/]\s*\d{1,3}\s+(?:tile|karo|koordinat)", re.I)
+
+
+def _shown_texts(reply: AiReply) -> list[tuple[Any, str]]:
+    """(holder, key) of every text the panel shows the player: the message, the plan summary, action descriptions."""
+    plan = reply.plan if isinstance(reply.plan, dict) else {}
+    actions = [a for a in plan.get("actions") or [] if isinstance(a, dict)]
+    return [(h, k) for h, k in [(plan, "summary")] + [(a, "description") for a in actions] if isinstance(h.get(k), str)]
+
+
+def has_coordinates(reply: AiReply) -> bool:
+    return bool(_COORDINATE.search(reply.message) or any(_COORDINATE.search(h[k]) for h, k in _shown_texts(reply)))
+
+
+def strip_coordinates(reply: AiReply) -> None:
+    """Last resort when the model keeps writing tiles: the player never sees one."""
+    clean = lambda s: re.sub(r"\s{2,}", " ", _COORDINATE.sub("", s)).replace(" .", ".").replace(" ,", ",").strip()
+    reply.message = clean(reply.message) or "—"  # never an empty reply
+    for holder, key in _shown_texts(reply):
+        holder[key] = clean(holder[key])
+
+
 async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
     """Schema, then the host validator; problems go back to the model. On the last retry the reply passes on with its
     verdict (the gateway withholds a schema-invalid plan, the panel blocks approving a rejected one)."""
     ctx.deps.validation = None
+    if has_coordinates(reply):
+        if ctx.retry < ctx.max_retries:
+            raise ModelRetry("Tile coordinates such as (68, 24) must not appear in `message`, `summary` or a "
+                             "`description`: name the place by what is there or by its zone. Keep `target_tile`.")
+        strip_coordinates(reply)
     wrong = counter_problem(str(ctx.prompt or ""), reply.message)
     if wrong and ctx.retry < ctx.max_retries:
         raise ModelRetry(wrong)

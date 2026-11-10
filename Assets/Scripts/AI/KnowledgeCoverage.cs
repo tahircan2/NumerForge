@@ -73,10 +73,10 @@ public static class KnowledgeCoverage
             if (u != null && !u.IsGarrisoned && !Same(u.teamId, team) && VisibilityService.IsEnemyVisible(team, u.transform.position))
             { enemyUnit = true; break; }
         var enemyBase = EnemyBase.NeverSeen;
-        foreach (var seen in fog.LastSeenBuildings(team).Values)
-            if (seen.type == BuildingType.TownCenter) enemyBase = EnemyBase.Remembered;
+        foreach (var _ in fog.LastSeenBuildings(team).Values)
+            enemyBase = EnemyBase.Remembered; // any enemy building counts: a scouted Tower is not "never seen"
         foreach (var b in FogOfWarManager.RegisteredBuildings)
-            if (b != null && !b.IsDestroyed && b.buildingType == BuildingType.TownCenter && !Same(b.teamId, team)
+            if (b != null && !b.IsDestroyed && !string.IsNullOrEmpty(b.teamId) && !Same(b.teamId, team)
                 && VisibilityService.IsBuildingVisible(team, b))
                 enemyBase = EnemyBase.Visible;
 
