@@ -135,7 +135,8 @@ AGENT_ERRORS = {
     "rate_limited": "Sağlayıcı limiti/kotası doldu; biraz sonra tekrar dene.",
     "provider_unreachable": "Sağlayıcıya ulaşılamadı veya zamanında cevap gelmedi (internet?).",
     "step_limit": "AI cevabı adım sınırını aştı; soruyu daraltıp tekrar dene.",
-    "budget_exhausted": "Bu oturumun AI bütçesi (AI_BUDGET_USD) doldu; rakip yerel botla oynamaya devam eder.",
+    "budget_exhausted": "AI bütçesinde bu istek için yeterli tutar yok; rakip yerel botla oynamaya devam eder.",
+    "budget_unavailable": "AI bütçe kaydı veya güvenli maliyet hesabı doğrulanamadı; yeni model isteği başlatılmadı.",
 }
 
 
@@ -145,6 +146,8 @@ def not_ready():
         return "agent_unavailable", f"AI ajanı yüklenemedi: {AGENT_IMPORT_ERROR}"
     if not os.getenv("OPENAI_API_KEY"):
         return "no_api_key", "OPENAI_API_KEY tanımlı değil; AI Komutan kapalı."
+    if spend().get("error_code"):
+        return "budget_unavailable", AGENT_ERRORS["budget_unavailable"]
     if budget_exhausted():
         return "budget_exhausted", AGENT_ERRORS["budget_exhausted"]
     return None

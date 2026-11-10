@@ -1,0 +1,41 @@
+{
+  "sourceHashes": {
+    "ai/agent/agent_runner.py": "d7519945be8ada9cd45ab3e4273e4885c909a51dea93d45eab2056cfd900ab75",
+    "ai/agent/model_budget.py": "5bfded369b2b36504b78e28ee52057a7e2af7a5380c65445fc7a8995c36b67c0",
+    "Assets/Scripts/AI/AiServiceAcceptanceCheck.cs": "0e8404b0805006b2421c7f5b1ef16cdedc09a5779f36100be749b6867c125de9",
+    "Assets/Scripts/AI/AiServiceHost.cs": "b0e863cd24bbebd1e13fb9a69176012f0a37db5fca0163cd615268d1a0bc7a4d",
+    "Assets/Scripts/Editor/AiServiceLifecycleChecks.cs": "6c3bdbeeaef4564107d8bb09c480088198f305250f46131f88dc27a81431c239"
+  },
+  "packageManifestSha256": "2108df647b5050ef5e9c7dbe590294ccf169ac223b42a14c5c7bc7cfaa95e78b",
+  "packageFiles": 224,
+  "runtimePythonSources": 15,
+  "releaseFilesScannedForConfiguredPrivateKey": 403,
+  "configuredKeyAvailableForPrivateScan": true,
+  "privateKeyFound": false,
+  "envOrKeyFilesInRelease": false,
+  "fakeAndPrivateKeysAbsentFromPlayerLogs": true,
+  "sourceAndReleaseCopyMatch": true,
+  "preservedImages": 272,
+  "qualitySha256": "5a7f2001180e8a57db8ff4a9db7c30f45ab9655ce7c210dc49a69809ce076817",
+  "logNormalization": "UTF-8/LF and trailing whitespace only; original bytes retained in ignored scratch",
+  "logs": [
+    {
+      "path": "evaluation\\ai_service\\CP15-03\\acceptance\\player-log.txt",
+      "rawSha256": "c7fb2c2ebc9d0450ebf5de4675935b4e89da4ec757de0b6c43a37f3d04053bc6",
+      "normalizedSha256": "faea47d55ae8daf3f6588baa1787217210ddb638dcb6090723a245b0a95395ec",
+      "rawCopy": "scratch\\cp15-03\\acceptance\\raw-player-log.txt"
+    },
+    {
+      "path": "evaluation\\ai_service\\CP15-03\\acceptance\\release-attempt1-log.txt",
+      "rawSha256": "ba6b4645d6aaf9b7f5e31ab718158337cb2801e38d84c2eaaca0410a165ccbe3",
+      "normalizedSha256": "70c40e86f4f8b9db59b5b02f36d4fd9d351b1adcf3f64b07c78ba88c81912660",
+      "rawCopy": "scratch\\cp15-03\\acceptance\\raw-release-attempt1-log.txt"
+    },
+    {
+      "path": "evaluation\\ai_service\\CP15-03\\acceptance\\release-log.txt",
+      "rawSha256": "26a80c7ebdb5d83db77b3a353598426f9fcb623c6c1b27b6cebc3abc95ac24e5",
+      "normalizedSha256": "fce65bbaca3a3fd6cb08b07d02955bef0871248700133ac181c5af996286f036",
+      "rawCopy": "scratch\\cp15-03\\acceptance\\raw-release-log.txt"
+    }
+  ]
+}

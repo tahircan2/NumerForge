@@ -1,0 +1,130 @@
+{
+  "baseCommit": "6703bface62c1adf91e0defdba03a23fbf10f11e",
+  "before": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "continued": false,
+        "state": "External",
+        "model": "cp15-delayed-fixture",
+        "owned": false
+      },
+      "compiler": "codedom"
+    }
+  },
+  "after": [
+    {
+      "name": "normal",
+      "result": {
+        "success": true,
+        "message": "Code executed successfully.",
+        "data": {
+          "result": {
+            "continued": false,
+            "state": "External",
+            "model": "cp15-delayed-fixture",
+            "owned": false
+          },
+          "compiler": "codedom"
+        }
+      }
+    },
+    {
+      "name": "restart",
+      "result": {
+        "success": true,
+        "message": "Code executed successfully.",
+        "data": {
+          "result": {
+            "continued": false,
+            "state": "Starting",
+            "model": "",
+            "owned": false
+          },
+          "compiler": "codedom"
+        }
+      }
+    },
+    {
+      "name": "failed",
+      "result": {
+        "success": true,
+        "message": "Code executed successfully.",
+        "data": {
+          "result": {
+            "continued": false,
+            "state": "Failed",
+            "model": "",
+            "owned": false
+          },
+          "compiler": "codedom"
+        }
+      }
+    },
+    {
+      "name": "backoff",
+      "result": {
+        "success": true,
+        "message": "Code executed successfully.",
+        "data": {
+          "result": {
+            "continued": false,
+            "state": "Restarting",
+            "model": "",
+            "owned": false
+          },
+          "compiler": "codedom"
+        }
+      }
+    },
+    {
+      "name": "client",
+      "result": {
+        "success": true,
+        "message": "Code executed successfully.",
+        "data": {
+          "result": {
+            "continued": false,
+            "state": "Off",
+            "model": "",
+            "owned": false
+          },
+          "compiler": "codedom"
+        }
+      }
+    }
+  ],
+  "bindRace": {
+    "success": true,
+    "message": "Code executed successfully.",
+    "data": {
+      "result": {
+        "passed": true,
+        "initialProbe": true,
+        "childExit": 1,
+        "childPid": 15452,
+        "crashes": 5,
+        "state": "Failed",
+        "competingListenerUntouched": true,
+        "scope": "Real probe and Python bind, child start injected at post-probe launch point; no game launch"
+      },
+      "compiler": "codedom"
+    }
+  },
+  "realProviderCalls": 0,
+  "realSpendUSD": 0,
+  "playModeStarted": false,
+  "notes": "Real local HTTP delayed 800ms. Native coroutine manually advanced after real request completion. Bind race uses real successful probe, competing socket, actual Python gateway child and host OnCrash; child start injected at post-probe launch point. Not Windows game/Photon/endurance.",
+  "sourceHashes": {
+    "Assets/Scripts/AI/AiServiceHost.cs": "b0e863cd24bbebd1e13fb9a69176012f0a37db5fca0163cd615268d1a0bc7a4d",
+    "Assets/Scripts/Editor/AiServiceLifecycleChecks.cs": "6c3bdbeeaef4564107d8bb09c480088198f305250f46131f88dc27a81431c239"
+  },
+  "qualitySha256": "5a7f2001180e8a57db8ff4a9db7c30f45ab9655ce7c210dc49a69809ce076817",
+  "finalGate": {
+    "passed": 17,
+    "compileClean": true,
+    "consoleErrors": 0
+  },
+  "fixturePortClosed": true
+}

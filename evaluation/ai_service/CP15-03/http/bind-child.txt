@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "C:\Users\user\Documents\game\CSE377-RTS\ai/agent/agent_server.py", line 410, in <module>
+    run_server()
+  File "C:\Users\user\Documents\game\CSE377-RTS\ai/agent/agent_server.py", line 400, in run_server
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), AgentGatewayHandler)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\socketserver.py", line 456, in __init__
+    self.server_bind()
+  File "C:\Users\user\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\http\server.py", line 136, in server_bind
+    socketserver.TCPServer.server_bind(self)
+  File "C:\Users\user\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\socketserver.py", line 472, in server_bind
+    self.socket.bind(self.server_address)
+OSError: [WinError 10048] Normal olarak her yuva adresi (ileti┼şim kural─▒/a─ş adresi/ba─şlant─▒ noktas─▒) i├ğin yaln─▒zca bir kullan─▒ma izin veriliyor

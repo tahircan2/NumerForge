@@ -38,6 +38,7 @@ public class AiServiceHost : MonoBehaviour
     private float readySince = -1f;
     private float nextPoll;
     private bool polling;
+    private int healthGeneration;
     private string healthUrl;
     private string selftestUrl;
     private int port;
@@ -91,12 +92,18 @@ public class AiServiceHost : MonoBehaviour
         if (process != null && process.HasExited) OnCrash();
         if (Current == State.Failed) return;
         if (Current == State.Restarting && Time.unscaledTime < restartAt) return;
-        if (readySince >= 0f && Time.unscaledTime - readySince > StableSeconds) crashes = 0;
+        ResetCrashesIfStable(Time.unscaledTime);
         if (!polling && Time.unscaledTime >= nextPoll) StartCoroutine(Poll());
+    }
+
+    private void ResetCrashesIfStable(float now)
+    {
+        if (Current == State.Ready && readySince >= 0f && now - readySince > StableSeconds) crashes = 0;
     }
 
     private IEnumerator Poll()
     {
+        int generation = healthGeneration;
         polling = true;
         nextPoll = Time.unscaledTime + (Current == State.Ready || Current == State.External ? PollSeconds : 1f);
         Health health = null;
@@ -108,7 +115,8 @@ public class AiServiceHost : MonoBehaviour
         }
         polling = false;
         // A pending health reply must not undo a crash limit or its restart backoff.
-        if (!ShouldRun || Current == State.Failed || (Current == State.Restarting && Time.unscaledTime < restartAt)) yield break;
+        if (generation != healthGeneration || !ShouldRun || Current == State.Failed
+            || (Current == State.Restarting && Time.unscaledTime < restartAt)) yield break;
 
         if (health != null)
         {
@@ -228,6 +236,7 @@ public class AiServiceHost : MonoBehaviour
 
     private void Stop()
     {
+        healthGeneration++; // Replies started before a stop/restart belong to the old service.
         if (process == null) return;
         try
         {
@@ -317,7 +326,8 @@ public class AiServiceHost : MonoBehaviour
     {
         "no_api_key" => "API anahtarı yok",
         "agent_unavailable" => "ajan yüklenemedi",
-        "budget_exhausted" => "Bu oturumun AI bütçesi doldu",
+        "budget_exhausted" => "AI bütçesinde yeterli tutar yok",
+        "budget_unavailable" => "AI bütçe kaydı doğrulanamadı",
         _ => reason ?? "",
     };
 
@@ -330,6 +340,7 @@ public class AiServiceHost : MonoBehaviour
         "provider_unreachable" => UiText.Translate("Sağlayıcıya ulaşılamadı (internet?)"),
         "agent_unavailable" => UiText.Translate("AI ajanı yüklenemedi"),
         "budget_exhausted" => UiText.Translate(ReasonLabel(code)),
+        "budget_unavailable" => UiText.Translate(ReasonLabel(code)),
         _ => string.IsNullOrEmpty(fallback) ? UiText.Translate("Sağlayıcı hatası") : fallback,
     };
 

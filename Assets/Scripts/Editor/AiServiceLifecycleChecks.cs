@@ -1,0 +1,130 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public static class AiServiceLifecycleChecks
+{
+    const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    [MenuItem("NumerForge/Checks/AI service lifecycle")]
+    public static void Run()
+    {
+        if (Application.isPlaying || SceneManager.GetActiveScene().isDirty)
+            throw new InvalidOperationException("Run outside Play Mode with a clean scene.");
+        var previous = SceneManager.GetActiveScene();
+        var networkField = typeof(RTSNetworkManager).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic);
+        var previousNetwork = networkField.GetValue(null);
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+        SceneManager.SetActiveScene(scene);
+        var go = new GameObject("AiLifecycleCheck");
+        var netGo = new GameObject("AiLifecycleNetwork");
+        try
+        {
+            var net = netGo.AddComponent<RTSNetworkManager>();
+            networkField.SetValue(null, net);
+            net.isHost = true;
+            var host = go.AddComponent<AiServiceHost>();
+            var type = typeof(AiServiceHost);
+            void Field(string name, object value) => type.GetField(name, Private).SetValue(host, value);
+            object Get(string name) => type.GetField(name, Private).GetValue(host);
+            void Set(AiServiceHost.State state) => type.GetMethod("Set", Private).Invoke(host, new object[] { state, "fixture" });
+            void Update() => type.GetMethod("Update", Private).Invoke(host, null);
+            void Tick(float now) => type.GetMethod("ResetCrashesIfStable", Private).Invoke(host, new object[] { now });
+            void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+            Field("nextPoll", float.MaxValue); // No coroutine/launcher runs in these state-boundary checks.
+            // A regressed poll must fail safely before launching a real configured service.
+            using var portBlocker = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+                System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+            portBlocker.ExclusiveAddressUse = true;
+            portBlocker.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+            portBlocker.Listen(1);
+            Field("port", ((System.Net.IPEndPoint)portBlocker.LocalEndPoint).Port);
+            foreach (var state in new[] { AiServiceHost.State.Starting, AiServiceHost.State.NotReady,
+                         AiServiceHost.State.External, AiServiceHost.State.Off })
+            {
+                Set(state);
+                Field("crashes", 4);
+                Field("readySince", 100f);
+                Tick(161f);
+                Require((int)Get("crashes") == 4, "Stale readiness reset crash count in " + state);
+            }
+            Set(AiServiceHost.State.Ready);
+            Field("readySince", 100f);
+            Tick(130f);
+            Require((int)Get("crashes") == 4, "Short healthy interval reset crash count");
+            Tick(160f);
+            Require((int)Get("crashes") == 4, "Boundary healthy interval reset crash count");
+            Tick(161f);
+            Require((int)Get("crashes") == 0, "Stable ready service did not reset crash count");
+
+            Field("healthUrl", "http://127.0.0.1:9/health");
+            foreach (var state in new[] { AiServiceHost.State.Failed, AiServiceHost.State.Restarting })
+            {
+                Set(AiServiceHost.State.Starting);
+                var poll = (IEnumerator)type.GetMethod("Poll", Private).Invoke(host, null);
+                try
+                {
+                    Require(poll.MoveNext(), "Poll did not suspend");
+                    Set(state);
+                    Field("restartAt", Time.unscaledTime + 60f);
+                    Require(!poll.MoveNext() && host.Current == state && Get("process") == null,
+                            "Late poll bypassed " + state);
+                }
+                finally { (poll as IDisposable)?.Dispose(); }
+            }
+            Set(AiServiceHost.State.Starting);
+            var clientPoll = (IEnumerator)type.GetMethod("Poll", Private).Invoke(host, null);
+            try
+            {
+                Require(clientPoll.MoveNext(), "Client transition poll did not suspend");
+                net.isHost = false;
+                Update();
+                Require(host.Current == AiServiceHost.State.Off && !host.Restart(), "Client admitted restart");
+                Require(!clientPoll.MoveNext() && host.Current == AiServiceHost.State.Off && Get("process") == null,
+                        "Late poll launched a client service");
+            }
+            finally { (clientPoll as IDisposable)?.Dispose(); }
+            net.isHost = true;
+            Set(AiServiceHost.State.Starting);
+            var restartedPoll = (IEnumerator)type.GetMethod("Poll", Private).Invoke(host, null);
+            try
+            {
+                Require(restartedPoll.MoveNext(), "Restart poll did not suspend");
+                Require(host.Restart(), "Owned/startup restart rejected");
+                Require(!restartedPoll.MoveNext() && host.Current == AiServiceHost.State.Starting && host.Model == ""
+                        && Get("process") == null, "Old health response survived restart");
+            }
+            finally { (restartedPoll as IDisposable)?.Dispose(); }
+            if (Application.platform == RuntimePlatform.WindowsEditor)
+            {
+                net.isHost = true;
+                using var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                    "powershell.exe", "-NoProfile -NonInteractive -Command Start-Sleep -Seconds 60")
+                    { UseShellExecute = false, CreateNoWindow = true });
+                using var observer = System.Diagnostics.Process.GetProcessById(child.Id);
+                Field("process", child);
+                Set(AiServiceHost.State.Ready);
+                net.isHost = false;
+                Update();
+                Require(observer.WaitForExit(4000) && Get("process") == null && host.Current == AiServiceHost.State.Off,
+                        "Host-to-client did not stop its owned fixture child");
+                Require(!host.Restart(), "Client restarted after stopping owned process");
+            }
+            Debug.Log("[AiServiceLifecycleChecks] PASS: stale/short/stable readiness; late failed/backoff/client polls; client restart denied; Windows owned fixture stopped on role change. No model.");
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(go);
+            UnityEngine.Object.DestroyImmediate(netGo);
+            networkField.SetValue(null, previousNetwork);
+            SceneManager.SetActiveScene(previous);
+            EditorSceneManager.CloseScene(scene, true);
+        }
+    }
+}
+#endif

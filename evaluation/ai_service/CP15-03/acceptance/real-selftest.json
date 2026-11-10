@@ -1,0 +1,42 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "outputTokenBound": 256,
+  "budgetCapUSD": 0.2,
+  "priorConservativeCarryUSD": 0.1972,
+  "before": {
+    "calls": 0,
+    "input": 0,
+    "cached": 0,
+    "output": 0,
+    "pending": 0,
+    "usd": 0.1972,
+    "charged_usd": 0.1972,
+    "reserved_usd": 0.0,
+    "budget_usd": 0.2,
+    "model": "gpt-6-luna",
+    "history_initialized": true,
+    "error_code": null
+  },
+  "result": {
+    "ok": true,
+    "model": "gpt-6-luna",
+    "latency_ms": 4725.3
+  },
+  "after": {
+    "calls": 1,
+    "input": 18,
+    "cached": 0,
+    "output": 5,
+    "pending": 0,
+    "usd": 0.197207,
+    "charged_usd": 0.197207,
+    "reserved_usd": 0.0,
+    "budget_usd": 0.2,
+    "model": "gpt-6-luna",
+    "history_initialized": true,
+    "error_code": null
+  },
+  "newConservativeChargeUSD": 7e-06,
+  "scope": "One bounded selftest; no gameplay/tool invocation; no key or provider text recorded. Ledger is conservative, not an invoice."
+}

@@ -1,0 +1,140 @@
+"""Durable reservations for individual provider requests, including agent retries."""
+import sqlite3
+from contextlib import asynccontextmanager, closing
+from decimal import Decimal, ROUND_CEILING
+from pathlib import Path
+
+from pydantic_ai.models.wrapper import WrapperModel
+
+MAX_OUTPUT_TOKENS = 8192
+MAX_INPUT_TOKENS = 272_000  # Stay below long-context pricing, not a character estimate.
+
+
+class BudgetError(RuntimeError):
+    def __init__(self, code="budget_unavailable"):
+        self.code = code
+        super().__init__(code)
+
+
+def _nanos(usd):
+    return int((Decimal(str(usd)) * 1_000_000_000).to_integral_value(rounding=ROUND_CEILING))
+
+
+def _charge(input_tokens, output_tokens, prices):
+    # Standard global endpoint: even a 12-hour cache write (2.5x input) fits this conservative charge.
+    value = (Decimal(input_tokens) * Decimal(str(prices[0])) * Decimal("2.5")
+             + Decimal(output_tokens) * Decimal(str(prices[2]))) / 1_000_000
+    return _nanos(value)
+
+
+class Ledger:
+    def __init__(self, path, limit, initial=None):
+        self.path, self.limit, self.initial = Path(path), limit, initial
+
+    def _connect(self):
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            db = sqlite3.connect(self.path, timeout=5)
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("CREATE TABLE IF NOT EXISTS charges (id INTEGER PRIMARY KEY, reserved INTEGER NOT NULL, "
+                       "charged INTEGER, input INTEGER NOT NULL DEFAULT 0, cached INTEGER NOT NULL DEFAULT 0, "
+                       "output INTEGER NOT NULL DEFAULT 0)")
+            seed_row = db.execute("SELECT charged FROM charges WHERE id=0").fetchone()
+            if seed_row is None:
+                if self.initial is None and self.limit is not None:
+                    raise BudgetError()  # An upgrade must explicitly carry over previous spending.
+                seed = _nanos(self.initial or 0)
+                db.execute("INSERT INTO charges (id,reserved,charged) VALUES (0,?,?)",
+                           (seed, seed if self.initial is not None else None))
+            elif seed_row[0] is None and self.limit is not None and self.limit > 0:
+                if self.initial is None:
+                    raise BudgetError()
+                seed = _nanos(self.initial)
+                db.execute("UPDATE charges SET reserved=?,charged=? WHERE id=0", (seed, seed))
+            return db
+        except BaseException:
+            if "db" in locals():
+                db.close()
+            raise
+
+    def status(self):
+        try:
+            with closing(self._connect()) as db, db:
+                row = db.execute("SELECT COUNT(*)-1, SUM(input), SUM(cached), SUM(output), "
+                                 "SUM(COALESCE(charged,0)), "
+                                 "SUM(CASE WHEN charged IS NULL AND id>0 THEN reserved ELSE 0 END), "
+                                 "SUM(CASE WHEN charged IS NULL AND id>0 THEN 1 ELSE 0 END) FROM charges").fetchone()
+                initialized = db.execute("SELECT charged IS NOT NULL FROM charges WHERE id=0").fetchone()[0]
+            return dict(zip(("calls", "input", "cached", "output", "charged", "reserved", "pending"), row),
+                        history_initialized=bool(initialized))
+        except (OSError, sqlite3.Error) as e:
+            raise BudgetError() from e
+
+    def reserve(self, amount):
+        if type(amount) is not int or amount <= 0:
+            raise BudgetError()
+        try:
+            with closing(self._connect()) as db, db:
+                used = db.execute("SELECT SUM(COALESCE(charged,reserved)) FROM charges").fetchone()[0]
+                if self.limit is not None and used + amount > int(Decimal(str(self.limit)) * 1_000_000_000):
+                    raise BudgetError("budget_exhausted")
+                return db.execute("INSERT INTO charges (reserved) VALUES (?)", (amount,)).lastrowid
+        except (OSError, sqlite3.Error) as e:
+            raise BudgetError() from e
+
+    def settle(self, reservation, usage, prices, input_bound, output_bound=MAX_OUTPUT_TOKENS):
+        values = (usage.input_tokens, usage.cache_read_tokens, usage.output_tokens)
+        if (any(type(v) is not int or v < 0 for v in values) or not values[0]
+                or values[1] > values[0] or values[0] > input_bound or values[2] > output_bound):
+            raise BudgetError()  # Missing/inconsistent usage leaves the full reservation committed.
+        try:
+            with closing(self._connect()) as db, db:
+                db.execute("UPDATE charges SET charged=?, input=?, cached=?, output=? WHERE id=? AND charged IS NULL",
+                           (_charge(values[0], values[2], prices), *values, reservation))
+        except (OSError, sqlite3.Error) as e:
+            raise BudgetError() from e
+
+
+class BudgetModel(WrapperModel):
+    def __init__(self, model, ledger, prices):
+        super().__init__(model)
+        self.ledger, self.prices = ledger, prices
+
+    async def _reserve(self, messages, settings, parameters):
+        ledger = self.ledger()
+        if ledger.limit == 0:
+            raise BudgetError("budget_exhausted")
+        if self.model_name not in self.prices:
+            raise BudgetError()
+        ledger.status()  # Fail before contacting the provider if previous spend cannot be recovered.
+        # Public SDK counting uses the same Responses mapping (instructions, history, tools, output schema).
+        count = (await self.wrapped.count_tokens(messages, settings, parameters)).input_tokens
+        if type(count) is not int or not 0 < count <= MAX_INPUT_TOKENS:
+            raise BudgetError()
+        prices = self.prices[self.model_name]
+        reservation = ledger.reserve(_charge(count, settings["max_tokens"], prices))
+        return ledger, reservation, prices, count
+
+    async def request(self, messages, model_settings, model_request_parameters):
+        settings = self._bounded_settings(model_settings)
+        ledger, reservation, prices, count = await self._reserve(messages, settings, model_request_parameters)
+        response = await self.wrapped.request(messages, settings, model_request_parameters)
+        ledger.settle(reservation, response.usage, prices, count, settings["max_tokens"])
+        return response
+
+    @asynccontextmanager
+    async def request_stream(self, messages, model_settings, model_request_parameters, run_context=None):
+        settings = self._bounded_settings(model_settings)
+        ledger, reservation, prices, count = await self._reserve(messages, settings, model_request_parameters)
+        async with self.wrapped.request_stream(messages, settings, model_request_parameters, run_context) as response:
+            yield response
+            ledger.settle(reservation, response.get().usage, prices, count, settings["max_tokens"])
+
+    @staticmethod
+    def _bounded_settings(model_settings):
+        settings = dict(model_settings or {}, openai_service_tier="default", openai_store=False)
+        limit = settings.get("max_tokens", MAX_OUTPUT_TOKENS)
+        if type(limit) is not int or limit <= 0:
+            raise BudgetError()
+        settings["max_tokens"] = min(limit, MAX_OUTPUT_TOKENS)
+        return settings

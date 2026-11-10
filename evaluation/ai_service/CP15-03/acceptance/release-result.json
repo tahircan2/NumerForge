@@ -1,0 +1,838 @@
+{
+  "passed": true,
+  "gamePid": 21868,
+  "ownedGatewayPid": 18780,
+  "healthSamples": [
+    {
+      "seconds": 0.0,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 2.0160000000014406,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 4.04700000000048,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 6.078000000001339,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 8.09400000000096,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 10.125,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 12.14100000000144,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 14.156000000000859,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 16.188000000000102,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 18.20300000000134,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 20.21900000000096,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 22.235000000000582,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 24.235000000000582,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 26.25,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 28.28100000000086,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 30.313000000000102,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 32.32800000000134,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 34.36000000000058,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 36.39100000000144,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 38.40600000000086,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 40.4380000000001,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 42.45300000000134,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 44.46900000000096,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 46.5,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 48.5,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 50.53100000000086,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 52.54700000000048,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 54.5630000000001,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 56.59400000000096,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 58.61000000000058,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 60.64100000000144,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 62.65600000000086,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    },
+    {
+      "seconds": 64.6880000000001,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-5.4-mini",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-5.4-mini",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 8766
+      }
+    }
+  ],
+  "normalCloseExit": 0,
+  "portClosed": true,
+  "normalCloseMethod": "WM_CLOSE to owned UnityWndClass window",
+  "developmentFlagIgnored": true,
+  "realProviderCalls": 0,
+  "realSpendUSD": 0
+}

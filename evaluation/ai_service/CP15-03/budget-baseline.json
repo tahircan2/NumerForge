@@ -1,0 +1,16 @@
+{
+  "source": "8c403702",
+  "kind": "synthetic accounting reproduction; no provider invoked",
+  "limitFixtureUSD": 0.001,
+  "admittedBeforeRecording": [
+    true,
+    true
+  ],
+  "syntheticRecordedUSD": 0.0015,
+  "syntheticLedgerCalls": 2,
+  "freshProcessLedgerCalls": 0,
+  "freshProcessRecordedUSD": 0.0,
+  "realProviderCalls": 0,
+  "realSpendUSD": 0,
+  "status": "REPRODUCED: pre-check is not a strict reservation; ledger starts fresh per process. Host restart carry-over still needs caller audit."
+}

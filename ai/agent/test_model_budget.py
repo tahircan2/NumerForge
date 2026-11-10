@@ -1,0 +1,291 @@
+"""No network/key: exercise reservations at the same boundary used by every provider call."""
+import asyncio
+import json
+import os
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from pydantic_ai import Agent, ModelRetry
+from pydantic_ai.messages import ModelResponse, TextPart
+from pydantic_ai.models import ModelRequestParameters
+from pydantic_ai.models.function import FunctionModel
+from pydantic_ai.usage import RequestUsage
+
+from model_budget import BudgetError, BudgetModel, Ledger, MAX_OUTPUT_TOKENS, _charge
+
+PRICES = {"gpt-6-luna": (0.10, 0.01, 0.50), "gpt-5.4-mini": (0.75, 0.075, 4.50)}
+
+
+class CountedModel(FunctionModel):
+    async def count_tokens(self, messages, model_settings, model_request_parameters):
+        return RequestUsage(input_tokens=100)
+
+
+def test_reservation_is_atomic_and_survives_a_fresh_process(tmp_path):
+    ledger = Ledger(tmp_path / "budget.db", .001, 0)
+    def attempt(_):
+        try:
+            ledger.reserve(750_000)
+            return True
+        except BudgetError as e:
+            assert e.code == "budget_exhausted"
+            return False
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(attempt, range(2))) == [False, True]
+    script = ("from model_budget import Ledger, BudgetError; import sys; "
+              "l=Ledger(sys.argv[1], .001); print(l.status()['reserved']); l.reserve(750000)")
+    result = subprocess.run([sys.executable, "-c", script, str(ledger.path)], cwd=Path(__file__).parent,
+                            capture_output=True, text=True, timeout=10,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert result.returncode != 0 and result.stdout.strip() == "750000"
+    assert "budget_exhausted" in result.stderr
+    assert ledger.status()["calls"] == 1
+
+
+def test_bootstrap_is_explicit_and_does_not_reset_history(tmp_path):
+    path = tmp_path / "budget.db"
+    with pytest.raises(BudgetError):
+        Ledger(path, .20).reserve(1)
+    ledger = Ledger(path, .20, .197200)
+    assert ledger.status()["charged"] == 197_200_000
+    with pytest.raises(BudgetError):
+        ledger.reserve(2_800_001)
+    ledger.reserve(2_800_000)
+    assert Ledger(path, .20, 0).status()["charged"] == 197_200_000
+    with pytest.raises(BudgetError):
+        Ledger(path, .20, 0).reserve(1)
+
+
+@pytest.mark.parametrize("model_name", PRICES)
+def test_settled_usage_releases_only_unused_output_reservation(tmp_path, model_name):
+    ledger = Ledger(tmp_path / "budget.db", .20, 0)
+    settings_seen = []
+    def respond(messages, info):
+        settings_seen.append(info.model_settings)
+        return ModelResponse([TextPart("OK")], usage=RequestUsage(input_tokens=100, output_tokens=10))
+    model = BudgetModel(CountedModel(respond, model_name=model_name), lambda: ledger, PRICES)
+    result = asyncio.run(Agent(model).run("ping"))
+    assert result.output == "OK"
+    assert settings_seen[0]["max_tokens"] == MAX_OUTPUT_TOKENS
+    assert settings_seen[0]["openai_service_tier"] == "default"
+    assert settings_seen[0]["openai_store"] is False
+    assert ledger.status()["charged"] == _charge(100, 10, PRICES[model_name])
+    assert ledger.status()["reserved"] == 0
+
+
+def test_agent_retry_is_a_separate_reservation(tmp_path):
+    ledger = Ledger(tmp_path / "budget.db", .0045, 0)  # One full Luna request fits; a second does not.
+    calls = []
+    def respond(messages, info):
+        calls.append(1)
+        raise TimeoutError("usage unknown")
+    model = BudgetModel(CountedModel(respond, model_name="gpt-6-luna"), lambda: ledger, PRICES)
+    for expected in (TimeoutError, BudgetError):
+        with pytest.raises(expected):
+            asyncio.run(Agent(model).run("ping"))
+    assert len(calls) == 1 and ledger.status()["pending"] == 1
+    # A validation retry after a known successful response is independently counted, too.
+    clean = Ledger(tmp_path / "retry.db", .20, 0)
+    model = BudgetModel(CountedModel(lambda m, i: ModelResponse([TextPart("OK")],
+                       usage=RequestUsage(input_tokens=100, output_tokens=10)), model_name="gpt-6-luna"),
+                       lambda: clean, PRICES)
+    agent = Agent(model, retries=1)
+    @agent.output_validator
+    def retry_once(ctx, value):
+        if ctx.retry == 0:
+            raise ModelRetry("again")
+        return value
+    asyncio.run(agent.run("ping"))
+    assert clean.status()["calls"] == 2
+
+
+@pytest.mark.parametrize("failure", [asyncio.CancelledError, TimeoutError, OSError])
+def test_interrupted_request_keeps_full_reservation(tmp_path, failure):
+    ledger = Ledger(tmp_path / "budget.db", .20, 0)
+    async def respond(messages, info):
+        raise failure()
+    model = BudgetModel(CountedModel(respond, model_name="gpt-6-luna"), lambda: ledger, PRICES)
+    with pytest.raises(failure):
+        asyncio.run(Agent(model).run("ping"))
+    assert ledger.status()["reserved"] == _charge(100, MAX_OUTPUT_TOKENS, PRICES["gpt-6-luna"])
+    assert ledger.status()["pending"] == 1
+
+
+def test_stream_completion_and_cancellation(tmp_path):
+    ledger = Ledger(tmp_path / "budget.db", .20, 0)
+    async def stream(messages, info):
+        yield "OK"
+    raw = CountedModel(stream_function=stream, model_name="gpt-6-luna")
+    model = BudgetModel(raw, lambda: ledger, PRICES)
+    async def run(cancel):
+        async with model.request_stream([], {}, ModelRequestParameters()) as response:
+            async for event in response:
+                if cancel:
+                    raise asyncio.CancelledError()
+    asyncio.run(run(False))
+    assert ledger.status()["pending"] == 0
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(run(True))
+    assert ledger.status()["pending"] == 1
+
+
+def test_missing_or_invalid_usage_never_releases_money(tmp_path):
+    ledger = Ledger(tmp_path / "budget.db", .20, 0)
+    for inp, cached, out in ((0, 0, 0), (101, 0, 1), (100, 101, 1), (100, 0, MAX_OUTPUT_TOKENS + 1)):
+        reservation = ledger.reserve(1000)
+        with pytest.raises(BudgetError):
+            ledger.settle(reservation, SimpleNamespace(input_tokens=inp, cache_read_tokens=cached, output_tokens=out),
+                          PRICES["gpt-6-luna"], 100)
+    assert ledger.status()["reserved"] == 4000
+
+
+def test_unpriced_zero_overlong_and_corrupt_ledger_fail_before_generation(tmp_path):
+    calls = []
+    raw = CountedModel(lambda m, i: calls.append(1), model_name="unknown-model")
+    for limit, name, count in ((.20, "unknown-model", 100), (0, "gpt-6-luna", 100),
+                               (.20, "gpt-6-luna", 272_001)):
+        raw._model_name = name
+        async def count_tokens(*args):
+            return RequestUsage(input_tokens=count)
+        raw.count_tokens = count_tokens
+        model = BudgetModel(raw, lambda: Ledger(tmp_path / "budget.db", limit, 0), PRICES)
+        with pytest.raises(BudgetError):
+            asyncio.run(model.request([], {}, ModelRequestParameters()))
+    assert not calls
+    corrupt = tmp_path / "corrupt.db"
+    corrupt.write_bytes(b"not a database")
+    with pytest.raises(BudgetError):
+        Ledger(corrupt, .20, 0).reserve(1)
+
+
+def test_all_paid_entry_points_use_guarded_model(monkeypatch, tmp_path):
+    import agent_runner as a
+    ledger = Ledger(tmp_path / "budget.db", 0, 0)
+    model = BudgetModel(CountedModel(lambda m, i: pytest.fail("generation started"), model_name="gpt-6-luna"),
+                        lambda: ledger, PRICES)
+    monkeypatch.setattr(a, "_paid_model", lambda: model)
+    assert a.selftest()["error_code"] == "budget_exhausted"
+    assert a.strategy_directive({}, [{"name": "Boom"}])["error_code"] == "budget_exhausted"
+    service = a.AgentService()
+    assert service._agent.model is model  # Query's model is the identical guarded object.
+    service._loop.call_soon_threadsafe(service._loop.stop)
+
+
+def test_default_client_disables_sdk_retry_and_uses_responses(monkeypatch):
+    import agent_runner as a
+    monkeypatch.setenv("OPENAI_API_KEY", "test-not-a-real-key")
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    model = a._paid_model()
+    assert model.wrapped.client.max_retries == 0
+    assert model.wrapped.__class__.__name__ == "OpenAIResponsesModel"
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://example.invalid/v1")
+    with pytest.raises(BudgetError):
+        a._paid_model()
+
+
+@pytest.mark.parametrize("model_name", PRICES)
+@pytest.mark.parametrize("structured", [False, True])
+def test_sdk_counts_the_exact_tool_request_and_history_without_network(monkeypatch, tmp_path, model_name, structured):
+    import httpx2
+    import pydantic_ai.models
+    from openai import AsyncOpenAI, DefaultAsyncHttpxClient
+    from pydantic_ai.models.openai import OpenAIResponsesModel
+    from pydantic_ai.providers.openai import OpenAIProvider
+    from pydantic import BaseModel
+    # Only the in-process transport below can receive these requests. No real key/network is present.
+    monkeypatch.setattr(pydantic_ai.models, "ALLOW_MODEL_REQUESTS", True)
+    requests = []
+    def handle(request):
+        body = json.loads(request.content)
+        requests.append((request.url.path, body))
+        if request.url.path.endswith("input_tokens"):
+            return httpx2.Response(200, json={"object": "response.input_tokens", "input_tokens": 100})
+        assert request.url.path == "/v1/responses"
+        output = [{"id": "msg-fixture", "type": "message", "status": "completed", "role": "assistant",
+                   "content": [{"type": "output_text", "text": "OK", "annotations": []}]}]
+        if structured:
+            output = [{"id": "fc-fixture", "type": "function_call", "call_id": "call-fixture",
+                       "name": "final_result", "arguments": '{"message":"OK"}', "status": "completed"}]
+        return httpx2.Response(200, json={
+            "id": "resp-fixture", "object": "response", "created_at": 0, "model": model_name,
+            "status": "completed", "parallel_tool_calls": True, "tool_choice": "auto", "tools": [],
+            "output": output,
+            "usage": {"input_tokens": 100, "output_tokens": 10, "total_tokens": 110,
+                      "input_tokens_details": {"cached_tokens": 0}, "output_tokens_details": {"reasoning_tokens": 4}},
+        })
+    client = AsyncOpenAI(api_key="fixture-not-a-key", max_retries=0,
+                         http_client=DefaultAsyncHttpxClient(transport=httpx2.MockTransport(handle)))
+    ledger = Ledger(tmp_path / "sdk.db", .20, 0)
+    model = BudgetModel(OpenAIResponsesModel(model_name, provider=OpenAIProvider(openai_client=client)),
+                        lambda: ledger, PRICES)
+    class Reply(BaseModel):
+        message: str
+    agent = Agent(model, output_type=Reply if structured else str, instructions="Answer using only known facts.",
+                  model_settings={"openai_reasoning_effort": "low"})
+    @agent.tool_plain
+    def inspect_army() -> str:
+        """Read the visible army."""
+        return "fixture"
+    async def run():
+        async with client:
+            first = await agent.run("first question")
+            await agent.run("follow-up", message_history=first.all_messages())
+    asyncio.run(run())
+    assert len(requests) == 4 and ledger.status()["calls"] == 2
+    for (count_path, count_body), (_, generation) in zip(requests[::2], requests[1::2]):
+        assert count_path.endswith("input_tokens")
+        for key in ("model", "input", "instructions", "tools", "tool_choice", "reasoning", "text"):
+            assert count_body.get(key) == generation.get(key), key
+        assert count_body["tools"][0]["name"] == "inspect_army"
+        assert generation["max_output_tokens"] == MAX_OUTPUT_TOKENS
+        assert generation["service_tier"] == "default" and generation["store"] is False
+    assert len(requests[2][1]["input"]) > len(requests[0][1]["input"])
+
+
+def test_rounding_never_increases_the_allowed_cap(tmp_path):
+    with pytest.raises(BudgetError):
+        Ledger(tmp_path / "tiny.db", .0000000001, 0).reserve(1)
+
+
+def test_zero_budget_health_cannot_silently_bootstrap_past_spending(monkeypatch, tmp_path):
+    import agent_runner as a
+    monkeypatch.setenv("AI_BUDGET_LEDGER", str(tmp_path / "zero-first.db"))
+    monkeypatch.delenv("AI_BUDGET_USED_USD", raising=False)
+    monkeypatch.setattr(a, "BUDGET_USD", 0)
+    assert a.budget_exhausted() and a.spend()["history_initialized"] is False
+    monkeypatch.setattr(a, "BUDGET_USD", .20)
+    assert a.spend()["error_code"] == "budget_unavailable"
+    monkeypatch.setenv("AI_BUDGET_USED_USD", ".197200")
+    assert a.spend()["charged_usd"] == .1972 and a.spend()["history_initialized"] is True
+
+
+def test_tiny_selftest_uses_its_own_output_reservation(monkeypatch, tmp_path):
+    import agent_runner as a
+    ledger = Ledger(tmp_path / "tiny-selftest.db", .20, .197200)
+    settings = []
+    def reply(messages, info):
+        settings.append(info.model_settings)
+        return ModelResponse([TextPart("OK")], usage=RequestUsage(input_tokens=100, output_tokens=10))
+    model = BudgetModel(CountedModel(reply, model_name="gpt-6-luna"), lambda: ledger, PRICES)
+    monkeypatch.setattr(a, "_paid_model", lambda: model)
+    assert a.selftest()["ok"]
+    assert settings[0]["max_tokens"] == 256 and ledger.status()["calls"] == 1
+    assert ledger.status()["charged"] < 200_000_000
+    with pytest.raises(BudgetError):
+        asyncio.run(model.request([], {"max_tokens": 0}, ModelRequestParameters()))
+
+
+def test_uncapped_first_use_does_not_bypass_later_history_migration(tmp_path):
+    path = tmp_path / "uncapped.db"
+    ledger = Ledger(path, None)
+    ledger.reserve(100_000)
+    assert ledger.status()["history_initialized"] is False and ledger.status()["pending"] == 1
+    with pytest.raises(BudgetError):
+        Ledger(path, .20).reserve(1)
+    carried = Ledger(path, .20, .197207)
+    assert carried.status()["charged"] == 197_207_000 and carried.status()["reserved"] == 100_000
+    assert carried.status()["history_initialized"] is True
