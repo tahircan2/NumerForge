@@ -9,6 +9,7 @@ import time
 import urllib.request
 import urllib.error
 import threading
+import pytest
 
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -16,6 +17,12 @@ from agent_server import AgentGatewayHandler, PORT
 import http.server
 
 TEST_PORT = 8798
+
+
+@pytest.fixture(autouse=True)
+def isolated_budget(monkeypatch, tmp_path):
+    monkeypatch.setenv("AI_BUDGET_LEDGER", str(tmp_path / "budget.sqlite3"))
+    monkeypatch.setenv("AI_BUDGET_USED_USD", "0")
 
 
 def test_farm_targets_are_accepted_only_when_currently_gatherable():
@@ -794,13 +801,15 @@ def test_budget_environment_preserves_zero_and_rejects_invalid_limits():
         assert result.returncode != 0 and "ValueError" in result.stderr, value
 
 
-def test_zero_budget_blocks_all_paid_gateway_entries(monkeypatch):
+@pytest.mark.parametrize("budget,seed,expected", [(0, "0", "budget_exhausted"), (.20, None, "budget_unavailable")])
+def test_budget_blocks_all_paid_gateway_entries(monkeypatch, budget, seed, expected):
     import io
     import agent_runner
     import agent_server
     monkeypatch.setenv("OPENAI_API_KEY", "test")
-    monkeypatch.setattr(agent_runner, "BUDGET_USD", 0.0)
-    monkeypatch.setattr(agent_runner, "_spend", dict(calls=0, input=0, cached=0, output=0, usd=0.0))
+    monkeypatch.setattr(agent_runner, "BUDGET_USD", budget)
+    if seed is None:
+        monkeypatch.delenv("AI_BUDGET_USED_USD", raising=False)
     def forbidden(*args, **kwargs):
         raise AssertionError("Zero-budget request reached a model function")
     for name in ("selftest", "strategy_directive", "run_agent_traced"):
@@ -814,30 +823,16 @@ def test_zero_budget_blocks_all_paid_gateway_entries(monkeypatch):
         replies = []
         handler._send_json = lambda code, payload: replies.append((code, payload))
         handler.do_POST()
-        assert replies[0][0] == 503 and replies[0][1]["error_code"] == "budget_exhausted", (path, replies)
-    assert agent_runner.spend()["calls"] == 0
+        assert replies[0][0] == 503 and replies[0][1]["error_code"] == expected, (path, replies)
+    assert agent_runner.spend().get("calls", 0) == 0
 
 
-def test_spend_ledger_counts_paid_calls_and_caps():
-    """AR-Q3b: every paid call adds its list-price cost; an unlisted model is priced at the dearest list price."""
+def test_list_price_reporting_is_separate_from_budget_authority():
+    """Legacy report estimates retain their format; unknown models cannot use this fallback to spend."""
     import agent_runner
-    saved = dict(agent_runner._spend), agent_runner.BUDGET_USD
-    try:
-        agent_runner._spend.update(calls=0, input=0, cached=0, output=0, usd=0.0)
-        agent_runner.BUDGET_USD = 0.001
-        tokens = {"input": 10_000, "cached": 8_000, "output": 500}
-        assert abs(agent_runner.cost_usd(tokens, "gpt-6-luna") - (2_000 * 0.10 + 8_000 * 0.01 + 500 * 0.50) / 1e6) < 1e-12
-        assert agent_runner.cost_usd(tokens, "unknown-model") == agent_runner.cost_usd(tokens, "gpt-5.4-mini")
-        agent_runner.record_spend(tokens)
-        assert agent_runner.spend()["calls"] == 1 and agent_runner.spend()["cached"] == 8_000
-        assert agent_runner.budget_exhausted() == (agent_runner.spend()["usd"] >= 0.001)
-        agent_runner.record_spend({"input": 1_000_000, "output": 0})
-        assert agent_runner.budget_exhausted()
-        agent_runner.BUDGET_USD = None
-        assert not agent_runner.budget_exhausted()
-    finally:
-        agent_runner._spend.update(saved[0])
-        agent_runner.BUDGET_USD = saved[1]
+    tokens = {"input": 10_000, "cached": 8_000, "output": 500}
+    assert abs(agent_runner.cost_usd(tokens, "gpt-6-luna") - (2_000 * 0.10 + 8_000 * 0.01 + 500 * 0.50) / 1e6) < 1e-12
+    assert agent_runner.cost_usd(tokens, "unknown-model") == agent_runner.cost_usd(tokens, "gpt-5.4-mini")
 
 def test_model_gets_fresh_outcomes_only_for_current_conversation(monkeypatch):
     instructions = []

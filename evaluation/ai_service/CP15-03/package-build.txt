@@ -1,0 +1,141 @@
+166 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.8
+166 INFO: Python: 3.11.5
+181 INFO: Platform: Windows-10-10.0.26200-SP0
+181 INFO: Python environment: C:\Users\user\Documents\game\CSE377-RTS\ai\.venv
+185 INFO: Removing temporary files and cleaning cache in C:\Users\user\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{cc073605-8eef-480a-b373-e1590a0b3a77}\pyinstaller
+8652 INFO: Module search paths (PYTHONPATH):
+['C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai',
+ 'C:\\Users\\user\\AppData\\Roaming\\uv\\python\\cpython-3.11-windows-x86_64-none\\python311.zip',
+ 'C:\\Users\\user\\AppData\\Roaming\\uv\\python\\cpython-3.11-windows-x86_64-none\\DLLs',
+ 'C:\\Users\\user\\AppData\\Roaming\\uv\\python\\cpython-3.11-windows-x86_64-none\\Lib',
+ 'C:\\Users\\user\\AppData\\Roaming\\uv\\python\\cpython-3.11-windows-x86_64-none',
+ 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv',
+ 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages',
+ 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\win32',
+ 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\win32\\lib',
+ 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\pythonwin',
+ 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai',
+ 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\agent',
+ 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\mcp-server',
+ 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\rag']
+8984 INFO: Appending 'datas' from .spec
+8991 INFO: checking Analysis
+8991 INFO: Building Analysis because Analysis-00.toc is non existent
+8991 INFO: Looking for Python shared library...
+8991 INFO: Using Python shared library: C:\Users\user\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\python311.dll
+8991 INFO: Running Analysis Analysis-00.toc
+8991 INFO: Target bytecode optimization level: 0
+8991 INFO: Initializing module dependency graph...
+8994 INFO: Initializing module graph hook caches...
+9014 INFO: Analyzing modules for base_library.zip ...
+9917 INFO: Processing standard module hook 'hook-encodings.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+10410 INFO: Processing standard module hook 'hook-heapq.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+10519 INFO: Processing standard module hook 'hook-math.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+10748 INFO: Processing standard module hook 'hook-pickle.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+12589 INFO: Caching module dependency graph...
+12625 INFO: Analyzing C:\Users\user\Documents\game\CSE377-RTS\ai\numerforge_ai.py
+12731 INFO: Processing standard module hook 'hook-pydantic.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+13133 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+13133 INFO: SetuptoolsInfo: initializing cached setuptools info...
+13979 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+14124 INFO: Processing standard module hook 'hook-xml.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+14327 INFO: Processing standard module hook 'hook-_ctypes.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+14665 INFO: Processing standard module hook 'hook-platform.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+14822 INFO: Processing standard module hook 'hook-rich.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+15460 INFO: Processing standard module hook 'hook-pygments.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+17336 INFO: Processing standard module hook 'hook-sysconfig.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+17414 INFO: Processing standard module hook 'hook-webbrowser.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+17717 INFO: Processing standard module hook 'hook-zoneinfo.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+18330 INFO: Processing standard module hook 'hook-dns.rdata.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+18968 INFO: Processing standard module hook 'hook-anyio.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+19673 INFO: Processing standard module hook 'hook-pythoncom.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+19794 INFO: Processing standard module hook 'hook-pywintypes.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+20719 INFO: Processing standard module hook 'hook-opentelemetry.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+21112 INFO: Processing standard module hook 'hook-uvicorn.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+22110 INFO: Processing standard module hook 'hook-difflib.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+22548 INFO: Processing standard module hook 'hook-urllib3.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+22645 INFO: Processing pre-safe-import-module hook 'hook-backports.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+22649 INFO: Setuptools: 'backports' appears to be a partial setuptools-vendored copy - extending search paths to ['C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\backports', 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\setuptools\\_vendor\\backports']!
+22652 INFO: Processing standard module hook 'hook-backports.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+23031 INFO: Processing standard module hook 'hook-certifi.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+23073 INFO: Processing standard module hook 'hook-charset_normalizer.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+23188 INFO: Processing standard module hook 'hook-cryptography.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+24660 INFO: hook-cryptography: cryptography does not seem to be using dynamically linked OpenSSL.
+25543 INFO: Processing standard module hook 'hook-jsonschema.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+25709 INFO: Processing standard module hook 'hook-jsonschema_specifications.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+25750 INFO: Processing pre-safe-import-module hook 'hook-importlib_resources.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+25925 INFO: Processing standard module hook 'hook-fastmcp.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+25934 INFO: Processing pre-safe-import-module hook 'hook-platformdirs.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+25944 INFO: Processing standard module hook 'hook-platformdirs.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+26175 INFO: Processing pre-safe-import-module hook 'hook-tomli.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+26175 INFO: Setuptools: 'tomli' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.tomli'!
+26181 INFO: Processing standard module hook 'hook-setuptools.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+26192 INFO: Processing pre-safe-import-module hook 'hook-distutils.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+26192 INFO: Processing pre-find-module-path hook 'hook-distutils.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_find_module_path'
+26598 INFO: Processing standard module hook 'hook-distutils.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+26615 INFO: Processing standard module hook 'hook-distutils.util.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+26654 INFO: Processing standard module hook 'hook-_osx_support.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+26709 INFO: Processing pre-safe-import-module hook 'hook-packaging.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+26958 INFO: Processing pre-safe-import-module hook 'hook-jaraco.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+26958 INFO: Setuptools: 'jaraco' appears to be a partial setuptools-vendored copy - extending search paths to ['C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\jaraco', 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\setuptools\\_vendor\\jaraco']!
+26960 INFO: Processing pre-safe-import-module hook 'hook-jaraco.text.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+26962 INFO: Setuptools: 'jaraco.text' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.jaraco.text'!
+26970 INFO: Processing standard module hook 'hook-setuptools._vendor.jaraco.text.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+26973 INFO: Processing pre-safe-import-module hook 'hook-jaraco.context.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+26979 INFO: Processing pre-safe-import-module hook 'hook-backports.tarfile.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+27072 INFO: Processing pre-safe-import-module hook 'hook-jaraco.functools.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+27079 INFO: Processing pre-safe-import-module hook 'hook-more_itertools.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+27792 INFO: Processing pre-safe-import-module hook 'hook-wheel.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+27792 INFO: Setuptools: 'wheel' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.wheel'!
+37779 INFO: Processing standard module hook 'hook-regex.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+39548 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+39564 INFO: Processing standard module hook 'hook-sqlite3.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+39862 INFO: Analyzing hidden import 'pydantic_ai.models.fallback'
+39876 INFO: Analyzing hidden import 'pydantic_ai.models.mcp_sampling'
+39881 INFO: Processing module hooks (post-graph stage)...
+40378 WARNING: Hidden import "tzdata" not found!
+42527 INFO: Performing binary vs. data reclassification (95 entries)
+42552 INFO: Looking for ctypes DLLs
+42660 INFO: Analyzing run-time hooks ...
+42675 INFO: Including run-time hook 'pyi_rth_inspect.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+42678 INFO: Including run-time hook 'pyi_rth_pythoncom.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\rthooks'
+42679 INFO: Including run-time hook 'pyi_rth_pywintypes.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\rthooks'
+42679 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+42683 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+42683 INFO: Including run-time hook 'pyi_rth_setuptools.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+42683 INFO: Including run-time hook 'pyi_rth_cryptography_openssl.py' from 'C:\\Users\\user\\Documents\\game\\CSE377-RTS\\ai\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\rthooks'
+42732 INFO: Creating base_library.zip...
+42749 INFO: Looking for dynamic libraries
+C:\Users\user\Documents\game\CSE377-RTS\ai\.venv\Lib\site-packages\PyInstaller\building\build_main.py:227: AuthlibDeprecationWarning: authlib.jose module is deprecated, please use joserfc instead.
+It will be compatible before version 2.0.0.
+  __import__(package)
+47708 INFO: Extra DLL search directories (AddDllDirectory): []
+47708 INFO: Extra DLL search directories (PATH): []
+48467 INFO: Warnings written to C:\Users\user\Documents\game\CSE377-RTS\ai\build\numerforge-ai\warn-numerforge-ai.txt
+48811 INFO: Graph cross-reference written to C:\Users\user\Documents\game\CSE377-RTS\ai\build\numerforge-ai\xref-numerforge-ai.html
+48899 INFO: checking PYZ
+48899 INFO: Building PYZ because PYZ-00.toc is non existent
+48899 INFO: Building PYZ (ZlibArchive) C:\Users\user\Documents\game\CSE377-RTS\ai\build\numerforge-ai\PYZ-00.pyz
+50437 INFO: Building PYZ (ZlibArchive) C:\Users\user\Documents\game\CSE377-RTS\ai\build\numerforge-ai\PYZ-00.pyz completed successfully.
+50511 INFO: checking PKG
+50511 INFO: Building PKG because PKG-00.toc is non existent
+50511 INFO: Building PKG (CArchive) numerforge-ai.pkg
+50540 INFO: Building PKG (CArchive) numerforge-ai.pkg completed successfully.
+50541 INFO: Bootloader C:\Users\user\Documents\game\CSE377-RTS\ai\.venv\Lib\site-packages\PyInstaller\bootloader\Windows-64bit-intel\run.exe
+50541 INFO: checking EXE
+50541 INFO: Building EXE because EXE-00.toc is non existent
+50541 INFO: Building EXE from EXE-00.toc
+50541 INFO: Copying bootloader EXE to C:\Users\user\Documents\game\CSE377-RTS\ai\build\numerforge-ai\numerforge-ai.exe
+50547 INFO: Copying icon to EXE
+50550 INFO: Copying 0 resources to EXE
+50550 INFO: Embedding manifest in EXE
+50554 INFO: Appending PKG archive to EXE
+50568 INFO: Fixing EXE headers
+50665 INFO: Building EXE from EXE-00.toc completed successfully.
+50667 INFO: checking COLLECT
+50667 INFO: Building COLLECT because COLLECT-00.toc is non existent
+50667 INFO: Removing dir C:\Users\user\Documents\game\CSE377-RTS\ai\dist\AiService
+50754 INFO: Building COLLECT COLLECT-00.toc
+51135 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+51139 INFO: Build complete! The results are available in: C:\Users\user\Documents\game\CSE377-RTS\ai\dist
+AI service package: C:\Users\user\Documents\game\CSE377-RTS\ai\dist\AiService

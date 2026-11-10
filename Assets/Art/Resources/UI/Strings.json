@@ -2460,8 +2460,13 @@
     },
     {
       "key": "ai.budget.exhausted",
-      "en": "This session's AI budget is exhausted",
-      "tr": "Bu oturumun AI bütçesi doldu"
+      "en": "Insufficient AI budget",
+      "tr": "AI bütçesinde yeterli tutar yok"
+    },
+    {
+      "key": "ai.budget.unavailable",
+      "en": "AI budget record could not be verified",
+      "tr": "AI bütçe kaydı doğrulanamadı"
     },
     {
       "key": "ai.port.unavailable",

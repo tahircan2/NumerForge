@@ -1,0 +1,2 @@
+2026-11-10 15:24:13,507 [INFO] 🌐 AI Agent Gateway Server running at http://127.0.0.1:56053/
+127.0.0.1 - - [10/Nov/2026 15:24:14] "GET /health HTTP/1.1" 200 -

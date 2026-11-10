@@ -1,0 +1,2 @@
+2026-11-10 15:24:23,105 [INFO] \U0001f310 AI Agent Gateway Server running at http://127.0.0.1:56074/
+127.0.0.1 - - [10/Nov/2026 15:24:23] "GET /health HTTP/1.1" 200 -

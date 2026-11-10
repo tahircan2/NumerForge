@@ -42,6 +42,7 @@ from pydantic_ai.profiles.openai import openai_model_profile
 from pydantic_ai.messages import (ModelRequest, ModelResponse, PartStartEvent, ToolCallPart, ToolReturnPart,
                                   UserPromptPart)
 from pydantic_ai.usage import UsageLimits
+from model_budget import BudgetError, BudgetModel, Ledger
 
 logger = logging.getLogger(__name__)
 
@@ -71,9 +72,7 @@ def cost_usd(tokens: dict, model: str = MODEL_NAME) -> float:
         + (tokens.get("output") or 0) * price_out / 1e6
 
 
-# Every paid call of this service run (questions, bot strategy, self-test, their retries) goes through record_spend.
-# AI_BUDGET_USD caps it; unset means no cap. ponytail: checked before a call, not reserved, so calls already in flight
-# can pass the cap by one call each; reserve per call if a hard cap is ever required.
+# AI_BUDGET_USD is a total cap, shared by all provider requests and process restarts.
 def _budget_limit(value: str | None) -> float | None:
     if not value:
         return None
@@ -84,30 +83,49 @@ def _budget_limit(value: str | None) -> float | None:
 
 
 BUDGET_USD = _budget_limit(os.getenv("AI_BUDGET_USD"))
-_spend = {"calls": 0, "input": 0, "cached": 0, "output": 0, "usd": 0.0}
-_spend_lock = threading.Lock()
 
 
 def _tokens(usage) -> dict:
     return {"input": usage.input_tokens, "cached": usage.cache_read_tokens, "output": usage.output_tokens}
 
 
-def record_spend(tokens: dict) -> None:
-    with _spend_lock:
-        _spend["calls"] += 1
-        for k in ("input", "cached", "output"):
-            _spend[k] += tokens.get(k) or 0
-        _spend["usd"] += cost_usd(tokens)
+def _ledger() -> Ledger:
+    root = Path(os.getenv("LOCALAPPDATA") or Path.home() / ".local" / "share")
+    path = os.getenv("AI_BUDGET_LEDGER") or root / "NumerForge" / "ai-budget.sqlite3"
+    return Ledger(path, BUDGET_USD, _budget_limit(os.getenv("AI_BUDGET_USED_USD")))
 
 
 def spend() -> dict:
-    with _spend_lock:
-        return dict(_spend, usd=round(_spend["usd"], 6), budget_usd=BUDGET_USD, model=MODEL_NAME)
+    try:
+        row = _ledger().status()
+        charged, reserved = row.pop("charged"), row.pop("reserved")
+        return dict(row, usd=(charged + reserved) / 1e9, charged_usd=charged / 1e9, reserved_usd=reserved / 1e9,
+                    budget_usd=BUDGET_USD, model=MODEL_NAME, history_initialized=True, error_code=None)
+    except (BudgetError, ValueError):
+        if BUDGET_USD == 0:
+            # Zero is an off switch, not permission to initialise unknown historical spending at zero.
+            return dict(calls=0, input=0, cached=0, output=0, pending=0, usd=0.0, charged_usd=0.0,
+                        reserved_usd=0.0, budget_usd=0.0, model=MODEL_NAME, history_initialized=False, error_code=None)
+        return {"usd": None, "budget_usd": BUDGET_USD, "model": MODEL_NAME, "error_code": "budget_unavailable"}
 
 
 def budget_exhausted() -> bool:
-    with _spend_lock:
-        return BUDGET_USD is not None and _spend["usd"] >= BUDGET_USD
+    status = spend()
+    return bool(status["error_code"]) or (BUDGET_USD is not None and status["usd"] >= BUDGET_USD)
+
+
+def _paid_model():
+    from openai import AsyncOpenAI
+    from pydantic_ai.models.openai import OpenAIResponsesModel
+    from pydantic_ai.providers.openai import OpenAIProvider
+    # The verified price bound applies to the global Standard endpoint, not arbitrary compatible providers.
+    if os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") != "https://api.openai.com/v1":
+        raise BudgetError()
+    client = AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY") or "not-configured", max_retries=0,
+                         base_url="https://api.openai.com/v1")
+    model = OpenAIResponsesModel(MODEL_NAME, provider=OpenAIProvider(openai_client=client))
+    # Only prices rechecked for this guard are executable; the reporting fallback is not a spending authority.
+    return BudgetModel(model, _ledger, {name: LIST_PRICES[name] for name in ("gpt-6-luna", "gpt-5.4-mini")})
 
 
 def _model_settings(effort: str) -> dict:
@@ -817,7 +835,7 @@ class AgentService:
         self._toolset = MCPToolset(
             StdioTransport(command=sys.executable, keep_alive=True, **_mcp_launch()),
             process_tool_call=_call_with_session, tool_error_behavior="failed")
-        self._agent = Agent(model or f"openai:{MODEL_NAME}", output_type=AiReply,
+        self._agent = Agent(model or _paid_model(), output_type=AiReply,
                             instructions=[SYSTEM_PROMPT, RULE_SUMMARY, _brief_instructions, _facts_instructions, _language_instructions,
                                           _counter_instructions, _resource_instructions],
                             deps_type=Deps, retries=2,
@@ -874,7 +892,6 @@ class AgentService:
         reply: AiReply = result.output
         schema_errors = plan_schema_errors(reply.plan) if reply.plan else []
         usage = result.usage
-        record_spend(_tokens(usage))
         traced = {
             "query": query,
             "kind": reply.kind,
@@ -985,6 +1002,8 @@ def run_agent_traced(query: str, session_id: str | None = None, conversation_id:
 def _error_code(e: Exception) -> str:
     """Model call failure → stable code; provider error text is never passed on."""
     from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError, UnexpectedModelBehavior, UsageLimitExceeded
+    if isinstance(e, BudgetError):
+        return e.code
     if isinstance(e, ModelHTTPError):
         return {401: "invalid_key", 403: "invalid_key", 404: "model_not_found", 429: "rate_limited"}.get(e.status_code,
                                                                                                        "provider_error")
@@ -1001,10 +1020,10 @@ def selftest() -> dict:
     """One tiny model call without tools: proves the key and model before a match (Ayarlar → Yapay Zekâ → Test).
     Returns {"ok", "model", "latency_ms"} or {"ok": False, "error_code"}."""
     start = time.time()
-    probe = Agent(f"openai:{MODEL_NAME}", instructions="Reply with the single word OK.", defer_model_check=True,
-                  model_settings=_model_settings("low"))
     try:
-        record_spend(_tokens(asyncio.run(asyncio.wait_for(probe.run("ping"), timeout=30)).usage))
+        probe = Agent(_paid_model(), instructions="Reply with the single word OK.", defer_model_check=True,
+                      model_settings=_model_settings("low"))
+        asyncio.run(asyncio.wait_for(probe.run("ping"), timeout=30))
     except Exception as e:
         return {"ok": False, "error_code": _error_code(e), "model": MODEL_NAME}
     return {"ok": True, "model": MODEL_NAME, "latency_ms": round((time.time() - start) * 1000.0, 1)}
@@ -1066,8 +1085,11 @@ def strategy_directive(situation: dict, postures: list[dict], investments: list[
         focus: Literal[focuses] = ""  # type: ignore[valid-type]
         reason: str = Field(max_length=200)
 
-    agent = Agent(model or f"openai:{MODEL_NAME}", output_type=StrategyDirective, retries=1, defer_model_check=True,
-                  instructions=[STRATEGY_PROMPT, RULE_SUMMARY], model_settings=_model_settings("low"))
+    try:
+        agent = Agent(model or _paid_model(), output_type=StrategyDirective, retries=1, defer_model_check=True,
+                      instructions=[STRATEGY_PROMPT, RULE_SUMMARY], model_settings=_model_settings("low"))
+    except BudgetError as e:
+        return {"ok": False, "error_code": e.code, "model": MODEL_NAME}
 
     @agent.output_validator
     def _check_focus(out: StrategyDirective) -> StrategyDirective:
@@ -1082,7 +1104,6 @@ def strategy_directive(situation: dict, postures: list[dict], investments: list[
     try:
         result = asyncio.run(asyncio.wait_for(agent.run(prompt), timeout=STRATEGY_TIMEOUT_S))
         tokens = _tokens(result.usage)
-        record_spend(tokens)
         out = result.output
     except Exception as e:
         return {"ok": False, "error_code": _error_code(e), "model": MODEL_NAME}

@@ -317,7 +317,8 @@ public class AiServiceHost : MonoBehaviour
     {
         "no_api_key" => "API anahtarı yok",
         "agent_unavailable" => "ajan yüklenemedi",
-        "budget_exhausted" => "Bu oturumun AI bütçesi doldu",
+        "budget_exhausted" => "AI bütçesinde yeterli tutar yok",
+        "budget_unavailable" => "AI bütçe kaydı doğrulanamadı",
         _ => reason ?? "",
     };
 
@@ -330,6 +331,7 @@ public class AiServiceHost : MonoBehaviour
         "provider_unreachable" => UiText.Translate("Sağlayıcıya ulaşılamadı (internet?)"),
         "agent_unavailable" => UiText.Translate("AI ajanı yüklenemedi"),
         "budget_exhausted" => UiText.Translate(ReasonLabel(code)),
+        "budget_unavailable" => UiText.Translate(ReasonLabel(code)),
         _ => string.IsNullOrEmpty(fallback) ? UiText.Translate("Sağlayıcı hatası") : fallback,
     };
 

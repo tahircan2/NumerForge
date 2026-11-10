@@ -1,0 +1,273 @@
+{
+  "scope": "Source and rebuilt AI service only. All usage synthetic. HTTP health and exhausted selftest only; no game/player or real provider.",
+  "realProviderCalls": 0,
+  "realSpendUSD": 0,
+  "runs": [
+    {
+      "kind": "source",
+      "scenario": "zero-uninitialised",
+      "pid": 7592,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-6-luna",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-6-luna",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 56049
+      },
+      "selftestStatus": 503,
+      "portClosedAfterRun": true
+    },
+    {
+      "kind": "source",
+      "scenario": "carried-history",
+      "pid": 17056,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": true,
+        "reason": null,
+        "model": "gpt-6-luna",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.1972,
+          "charged_usd": 0.1972,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.2,
+          "model": "gpt-6-luna",
+          "history_initialized": true,
+          "error_code": null
+        },
+        "port": 56053
+      },
+      "selftestStatus": "not sent",
+      "portClosedAfterRun": true
+    },
+    {
+      "kind": "source",
+      "scenario": "filled-0",
+      "pid": 16576,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-6-luna",
+        "spend": {
+          "calls": 1,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 1,
+          "usd": 0.2,
+          "charged_usd": 0.1972,
+          "reserved_usd": 0.0028,
+          "budget_usd": 0.2,
+          "model": "gpt-6-luna",
+          "history_initialized": true,
+          "error_code": null
+        },
+        "port": 56057
+      },
+      "selftestStatus": 503,
+      "portClosedAfterRun": true
+    },
+    {
+      "kind": "source",
+      "scenario": "filled-1",
+      "pid": 14804,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-6-luna",
+        "spend": {
+          "calls": 1,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 1,
+          "usd": 0.2,
+          "charged_usd": 0.1972,
+          "reserved_usd": 0.0028,
+          "budget_usd": 0.2,
+          "model": "gpt-6-luna",
+          "history_initialized": true,
+          "error_code": null
+        },
+        "port": 56062
+      },
+      "selftestStatus": 503,
+      "portClosedAfterRun": true
+    },
+    {
+      "kind": "package",
+      "scenario": "zero-uninitialised",
+      "pid": 21416,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-6-luna",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.0,
+          "charged_usd": 0.0,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.0,
+          "model": "gpt-6-luna",
+          "history_initialized": false,
+          "error_code": null
+        },
+        "port": 56068
+      },
+      "selftestStatus": 503,
+      "portClosedAfterRun": true
+    },
+    {
+      "kind": "package",
+      "scenario": "carried-history",
+      "pid": 1216,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": true,
+        "reason": null,
+        "model": "gpt-6-luna",
+        "spend": {
+          "calls": 0,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 0,
+          "usd": 0.1972,
+          "charged_usd": 0.1972,
+          "reserved_usd": 0.0,
+          "budget_usd": 0.2,
+          "model": "gpt-6-luna",
+          "history_initialized": true,
+          "error_code": null
+        },
+        "port": 56074
+      },
+      "selftestStatus": "not sent",
+      "portClosedAfterRun": true
+    },
+    {
+      "kind": "package",
+      "scenario": "filled-0",
+      "pid": 21216,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-6-luna",
+        "spend": {
+          "calls": 1,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 1,
+          "usd": 0.2,
+          "charged_usd": 0.1972,
+          "reserved_usd": 0.0028,
+          "budget_usd": 0.2,
+          "model": "gpt-6-luna",
+          "history_initialized": true,
+          "error_code": null
+        },
+        "port": 56085
+      },
+      "selftestStatus": 503,
+      "portClosedAfterRun": true
+    },
+    {
+      "kind": "package",
+      "scenario": "filled-1",
+      "pid": 4300,
+      "health": {
+        "status": "ok",
+        "service": "NumerForge-Agent-Gateway",
+        "ready": false,
+        "reason": "budget_exhausted",
+        "model": "gpt-6-luna",
+        "spend": {
+          "calls": 1,
+          "input": 0,
+          "cached": 0,
+          "output": 0,
+          "pending": 1,
+          "usd": 0.2,
+          "charged_usd": 0.1972,
+          "reserved_usd": 0.0028,
+          "budget_usd": 0.2,
+          "model": "gpt-6-luna",
+          "history_initialized": true,
+          "error_code": null
+        },
+        "port": 56089
+      },
+      "selftestStatus": 503,
+      "portClosedAfterRun": true
+    }
+  ],
+  "packageFiles": 224,
+  "runtimeSources": 15,
+  "executableSha256": "5c7c1a8ba565a1bcc3f997531b90001a762058b1d6bfd6ce265ce3fdaed52bd3",
+  "manifestSha256": "899a6dcb47e4f0d3bf8a31cd4a9b09c292823e55589907348cba03491312d61b",
+  "packageBuildWarnings": [
+    "40378 WARNING: Hidden import \"tzdata\" not found!"
+  ],
+  "sourceHeadBeforeChange": "5ce808ada9150fbfbe4bfcccaa8bef01f45667a4",
+  "workingTreeDirty": true,
+  "sourceHashes": {
+    "ai/agent/agent_runner.py": "53d900136f91c291a362353c0f888369fb776bae902d3bf434a1a0a7033c346d",
+    "ai/agent/agent_server.py": "ba589ca6185e186a4e080f0e4c98ef01e88f1d94139bfac315362f7b3209d8b0",
+    "ai/agent/model_budget.py": "76b971921138aef6593b3428a1e6345f5764d06d695816e9ae88a9a8a6b4783c",
+    "ai/agent/test_model_budget.py": "ac5e640fc7b4582f2ba9ad9bef0cb25e87a999f30d65c2bb25cdd3f582cc56b6",
+    "ai/agent/test_agent_server.py": "67e980e81e3dfd5680ebfdff721ad21e50b0623cb95f3597dbd760a6943c969d",
+    "Assets/Scripts/AI/AiServiceHost.cs": "f365d14d0c652e41ece937fa03ef9f143fe8e109ef792a4950c9cadc14147d83",
+    "Assets/Scripts/Editor/LanguageChecks.cs": "6e998caf8b544aa251666f20de370ef64eabe97ae5551d4cd66389eb02317d7d",
+    "Assets/Art/Resources/UI/Strings.json": "26ccacdbb9239ff36d2d105d1ecb43d5c4fab037a657727f66660b27a0cc7e82",
+    "ai/mcp-server/.env.example": "9954971d02c9d3f0f5236a37214f40c83c3f3babd5e5b62a61a07f90b78dd57b"
+  },
+  "initialGeneralSuite": {
+    "passed": 99,
+    "scope": "before final zero-budget bootstrap refinement"
+  },
+  "finalBudgetGatewaySuite": {
+    "passed": 54,
+    "budgetTests": 19,
+    "gatewayTests": 35,
+    "warnings": 1
+  },
+  "languageChecks": "PASS Unity Edit Mode",
+  "aiPackageChecks": "PASS final package Unity Edit Mode",
+  "preservedImages": 272,
+  "qualityPreserved": "5a7f2001180e8a57db8ff4a9db7c30f45ab9655ce7c210dc49a69809ce076817"
+}
