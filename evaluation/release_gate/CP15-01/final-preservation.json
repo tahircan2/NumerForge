@@ -1,0 +1,12 @@
+{
+  "qualityFileUnchanged": true,
+  "qualitySha256": "5a7f2001180e8a57db8ff4a9db7c30f45ab9655ce7c210dc49a69809ce076817",
+  "imagesUnchanged": 272,
+  "originalGameplayPackageUnchanged": true,
+  "packageFiles": 222,
+  "masterHistoricalRC01Unchanged": true,
+  "masterHistoricalRC01Sha256": "1b4503603aa1a874ff8cb3fd2011329740b2197ede1e7f961f1cf6f08c41cb0f",
+  "gameplayHistoricalRC01RestoredToGit": true,
+  "gameplayGitBlobSha256": "dae52a86f98b7f03d6837fddc2f1b9bfa9cafaa168b6eb9eec06c321751560ea",
+  "scope": "Disk/image/package integrity; transient Editor quality restoration separately verified through MCP. No clean build or whole-game acceptance."
+}

@@ -1,0 +1,1362 @@
+[
+  {
+    "path": "evaluation/overhaul/AN/a_cast1.png.png",
+    "size": 265567,
+    "sha256": "65d04c9c4bd154f9eb5f25243d411ab87680fa89ccbcbd4818b2299139e898e7"
+  },
+  {
+    "path": "evaluation/overhaul/AN/a_fire.png",
+    "size": 239220,
+    "sha256": "1282922d095e2832b78230b3c953dbc5dcc61956feb164c3903f797a13ee31c9"
+  },
+  {
+    "path": "evaluation/overhaul/AN/a_kk.png.png",
+    "size": 255472,
+    "sha256": "9eff07b0155b2063e0fdb3628660a184fc2d2bab8443fe63ebaad08f455e92d3"
+  },
+  {
+    "path": "evaluation/overhaul/AN/adept_a.png",
+    "size": 1130714,
+    "sha256": "f3bc33c689be93f6fdf6b4c07d597d2e62d415a7e04e601a028b868026f8f564"
+  },
+  {
+    "path": "evaluation/overhaul/AN/adept_b.png",
+    "size": 1101807,
+    "sha256": "99522cdc8667ecb4dd05529438e660d09028506bea269a4a9568919fc0031fb0"
+  },
+  {
+    "path": "evaluation/overhaul/AN/adept_c.png",
+    "size": 1084747,
+    "sha256": "595df5b67e18acfba6140c3fb957829ae143497b3b922fcedc7274bd28e94983"
+  },
+  {
+    "path": "evaluation/overhaul/AN/adept_d.png",
+    "size": 1096055,
+    "sha256": "3daefb7778f9be261ddf1c3f38289446defa979cdc0cf08da657c32b4f8782b3"
+  },
+  {
+    "path": "evaluation/overhaul/AN/adept_e.png",
+    "size": 1098966,
+    "sha256": "4d385e1cb9854a5032aed0af56fda35070f015289597a37a90615048bd0db6ae"
+  },
+  {
+    "path": "evaluation/overhaul/AN/adept_f.png",
+    "size": 1092732,
+    "sha256": "0ddf5bef2b9c76ce219210ff0674c5b61a837009621b9198940c1a99c7873381"
+  },
+  {
+    "path": "evaluation/overhaul/AN/c_ride_front.png",
+    "size": 221749,
+    "sha256": "a363be5af6045f9990270f0341befbc702b240022739a6d30ce6585f897d8484"
+  },
+  {
+    "path": "evaluation/overhaul/AN/c_ride_side.png",
+    "size": 221283,
+    "sha256": "64cd7c3d32a75219ad7870cbcc09c8fdf8f3f23c6290c75ba58624f894194873"
+  },
+  {
+    "path": "evaluation/overhaul/AN/c_run2.png",
+    "size": 252220,
+    "sha256": "14605a82dad02fc58684bad3f76abf106e3f347d840664c7e9ba5aa6bd7d78cc"
+  },
+  {
+    "path": "evaluation/overhaul/AN/c_run_side.png",
+    "size": 237407,
+    "sha256": "b53ac815e9a3ebdb59fe47f3c023d16fef74bdb967aeb87cc601976de2b3d220"
+  },
+  {
+    "path": "evaluation/overhaul/AN/c_strike.png",
+    "size": 231233,
+    "sha256": "fa3cf7c30a6164b224ba974ae592ee5c8baae50c78433bb19ac6850f54ebdd85"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cav_a.png",
+    "size": 1222468,
+    "sha256": "4f6db18acf5fa47f6480daf7ca7571c8811bb26eac53002a51614cc613589fc3"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cav_b.png",
+    "size": 1216114,
+    "sha256": "3b5868d82a3c8a7c1957a232bd67a2b623d4ac8c0d54d3ad0aa8455af4d16203"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cav_c.png",
+    "size": 1210208,
+    "sha256": "4c72f4e8cc8a83712572a510173203b9d957cf36cceac61e961c43b75a05fcee"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cav_d.png",
+    "size": 1206007,
+    "sha256": "3a2a15820b08f4dfef67a0b42659f74314cea464c1945b2fd5edc94be300551b"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cav_e.png",
+    "size": 1225496,
+    "sha256": "d2184dc1365a45a618d75c73886059d76b71f863a9b58ec50c155403cadf5693"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cav_f.png",
+    "size": 1215437,
+    "sha256": "519cd531cc241abaa309141eb63826aede80ec3410c3f5a7eea1b54b4efbdbaa"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cav_merged.png",
+    "size": 325909,
+    "sha256": "3825a065518eafc6849a198cc285be682eb3f6b45ec27b5125c2bd2f1117ca1a"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cmp_combat.png",
+    "size": 1120690,
+    "sha256": "908993751c40d230dc1fd538a1bb58968bee706c262163bff7142323ae4f83df"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cmp_ki.png",
+    "size": 808620,
+    "sha256": "e947a164143211c27b31505d37b428192c472b2d7d8f19356c95606f5609249d"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cmp_new.png",
+    "size": 684856,
+    "sha256": "de8882faf3e956305319355a25326a6860513e344636625c115dd22002e0b7ea"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cmp_worker.png",
+    "size": 948810,
+    "sha256": "6fe99b7f8da2db9352d344eb1f2486066477784a7e35b97eda109bb1a5d82dfa"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cw_q.png",
+    "size": 390516,
+    "sha256": "e4b99b20bb5d62a5bdad17f44f9a7ad777df405a44ba9d51699c76853c0782d2"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cz_back.png",
+    "size": 222073,
+    "sha256": "9ba45fc252e44d4861f6e2d29b4e8a10de667bc30890a78d084e2809afbba0b7"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cz_front.png",
+    "size": 202109,
+    "sha256": "beed45de67464ce6546f0ce70c995470e0b44ec57108a432e899cb366c6edbf4"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cz_q.png",
+    "size": 253428,
+    "sha256": "f9be7ced10ce04a9e3043f736d30e70b906322f6d7eb3b18caa746255b06ae5c"
+  },
+  {
+    "path": "evaluation/overhaul/AN/cz_side.png",
+    "size": 233267,
+    "sha256": "e28e021f3f573ab79a9525920eb9b49a1c287010636caba295fd73e9a98dd8c6"
+  },
+  {
+    "path": "evaluation/overhaul/AN/end_chart.png",
+    "size": 110709,
+    "sha256": "416818d9715f6db41ff87af42d9a7fdc3a1f78138243ccb109b3b7c3693d3ac2"
+  },
+  {
+    "path": "evaluation/overhaul/AN/fix_march1.png",
+    "size": 1985775,
+    "sha256": "9cff454dba51ef8bc3b9b1f4ce3d177dfb25bd4f39cd1f97497d643723bc7a32"
+  },
+  {
+    "path": "evaluation/overhaul/AN/fix_march2.png",
+    "size": 1820723,
+    "sha256": "e39e60acb7c7fb8f2c9dcde732b39da767b28de687d7c6523cca4cafe01f1ca8"
+  },
+  {
+    "path": "evaluation/overhaul/AN/fix_march3.png",
+    "size": 1864145,
+    "sha256": "3f21ce5623889b652389ecc4df2eddd57b964c80d232527d7f48dd1269440eee"
+  },
+  {
+    "path": "evaluation/overhaul/AN/front_0.png",
+    "size": 945823,
+    "sha256": "730beb8a480034a2d59d133053b18c387621fc787778b3bf56936b6d95be15e0"
+  },
+  {
+    "path": "evaluation/overhaul/AN/front_1.png",
+    "size": 1105380,
+    "sha256": "ed8f4cc16a954d6322bd3e4292a50fb789164525af3d434c729bb9ef98d56d8c"
+  },
+  {
+    "path": "evaluation/overhaul/AN/front_2.png",
+    "size": 1130306,
+    "sha256": "5d83181d48e21300553f3e0c49db595c8ed6696b04e9012aa0bf8d0ee608a0c4"
+  },
+  {
+    "path": "evaluation/overhaul/AN/front_3.png",
+    "size": 1150405,
+    "sha256": "2c33e45c489ec42004ae10e4df15cd641a6928f6b489ed3f3d8d993b09254745"
+  },
+  {
+    "path": "evaluation/overhaul/AN/h_archer_aim.png",
+    "size": 237994,
+    "sha256": "3c6e47e4bfa02dff3e20b7c1413c8c7496b26eb9c46194e5a0d68d442592d81d"
+  },
+  {
+    "path": "evaluation/overhaul/AN/h_Archer_PT_LeftHand.png",
+    "size": 260483,
+    "sha256": "d3d0a21e068b3bfcd8dc02dd80344025355de775dd4642e106bce58a04e5cd29"
+  },
+  {
+    "path": "evaluation/overhaul/AN/h_Archer_PT_RightHand.png",
+    "size": 322723,
+    "sha256": "50f9b92c0a22bc80b7474dc11129966363da788d0af5dc24d7d602999f179902"
+  },
+  {
+    "path": "evaluation/overhaul/AN/h_Cavalry_PT_RightHand.png",
+    "size": 186966,
+    "sha256": "06cd17d73ccd5b4391f932a37f6d86f84b7a8b440f890b031cbf1784e32197e9"
+  },
+  {
+    "path": "evaluation/overhaul/AN/h_NumericAdept_PT_RightHand.png",
+    "size": 246929,
+    "sha256": "a35d3fc26a53476cd8c1e9851c432261fe2da86c52b4a2064f762967860ca569"
+  },
+  {
+    "path": "evaluation/overhaul/AN/h_Spearman_PT_LeftHand.png",
+    "size": 315030,
+    "sha256": "95c2dd5b4819cf98f363564b0b06d82c49a98ed202290026be5751b68b81b77b"
+  },
+  {
+    "path": "evaluation/overhaul/AN/h_Spearman_PT_RightHand.png",
+    "size": 207192,
+    "sha256": "6543b1794c8ba02ba83768ef3429168d2734ae3ec065f3af660d917b58705fe4"
+  },
+  {
+    "path": "evaluation/overhaul/AN/h_Worker_PT_RightHand.png",
+    "size": 252530,
+    "sha256": "fba2c8022753f7062fed82d4f086534fb8dd959cc62bdbfa0f79a118312ba658"
+  },
+  {
+    "path": "evaluation/overhaul/AN/hn1.png",
+    "size": 212235,
+    "sha256": "c9ecdedd4079b529ff0d5cf31d4fc5567504f184fcda1a56684357c65b92a3f1"
+  },
+  {
+    "path": "evaluation/overhaul/AN/horse_flank.png",
+    "size": 263712,
+    "sha256": "120902655eb6f12424534dc3a3b2c901baa808ee23c28a8aac74c0b5db591553"
+  },
+  {
+    "path": "evaluation/overhaul/AN/horse_flank_ns.png",
+    "size": 209273,
+    "sha256": "c9aa7c4418cbdf369030148f2c2fb3a630752037e506dc6be7452503fe6d0cf8"
+  },
+  {
+    "path": "evaluation/overhaul/AN/horse_flank_static.png",
+    "size": 382183,
+    "sha256": "457141271fb4ab35a9874785dc2209b3de51d9ad77975e92be375b357e9a1d88"
+  },
+  {
+    "path": "evaluation/overhaul/AN/horse_run_locked.png",
+    "size": 205079,
+    "sha256": "2cd0d855845901a532b655ad5a140a09fcc6e2b5aae3577fd22558bdf6b19375"
+  },
+  {
+    "path": "evaluation/overhaul/AN/horse_run_src.png",
+    "size": 204680,
+    "sha256": "bb3202eafd4a3070224a8ebe82273c9733d15a25b309a9711a34e76275c64043"
+  },
+  {
+    "path": "evaluation/overhaul/AN/hs1.png",
+    "size": 316144,
+    "sha256": "520696bd6dc2737cd9eb7d00adb4c1864e32a982de847bfa4cede9cfb32fcb2e"
+  },
+  {
+    "path": "evaluation/overhaul/AN/hs2.png",
+    "size": 258026,
+    "sha256": "eb45850a170daa33cbeee0ed0befe2e7971922a47b9ebafadba39b68e1322135"
+  },
+  {
+    "path": "evaluation/overhaul/AN/hs3.png",
+    "size": 352978,
+    "sha256": "072461039ef37a8a43fb74e9ed8ef933bce764eb05b4e3b9075981d20a9c3a2b"
+  },
+  {
+    "path": "evaluation/overhaul/AN/hw1.png",
+    "size": 230276,
+    "sha256": "636c70ffe94fd206c18de04caa5e9df617fd0eea1cabc5ce28f79856bb40a002"
+  },
+  {
+    "path": "evaluation/overhaul/AN/hw2.png",
+    "size": 300215,
+    "sha256": "a9200758f1932ab23b548c19bd27bda4fe50b51d156d621194e7b1b8c95df12c"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ki_g1.png.png",
+    "size": 226957,
+    "sha256": "e9513fc1aa2c44d8f72902a2290bf7015d68795e1166ba66e53d4493a3670743"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ki_g2.png.png",
+    "size": 207544,
+    "sha256": "db1814a6403f505aaf6ce1a80fad31d8fcbf1fc1cc4547b41b9fb5da31640421"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ki_g3.png.png",
+    "size": 214278,
+    "sha256": "1e30d33e41f9a4e2dd5ae7c093ec4752a787a79a9a5e9322462d668fc25ed435"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ki_ham.png.png",
+    "size": 220401,
+    "sha256": "cadf755d97d0f5fe5adcee9c9d446c112ceaf61401931ee52272de4f38bb682a"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ki_mineG.png.png",
+    "size": 237009,
+    "sha256": "06985336f3d1eefef66525887c814fa1264ef50c50fae5617e19394190f40e33"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ki_mineW.png.png",
+    "size": 237209,
+    "sha256": "211c6c3802f830e164fa02c5d7b82f79e2e159d9cf59d3e9ce3bf9958be77f65"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ki_plow.png.png",
+    "size": 239317,
+    "sha256": "e8d9ac9328c07ded3e31336d4751cfd05855e432882db371a4c7ec608cb9b2df"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_bow.png.png",
+    "size": 264858,
+    "sha256": "346cd77c203d4768901094b15e76aaea384ff22518cb4b3f698064bcade2f9a2"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Chopping.png",
+    "size": 211278,
+    "sha256": "83ed082e5febe2bb62aeebf06774afec52cdd8e197877acc8e7dd7ab5631746f"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Death_A.png",
+    "size": 213112,
+    "sha256": "a605d8d2cb36ef967e81b14e1d9dd9d65987afbb0c2f3eccb9f449030e372dec"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Death_B.png",
+    "size": 191470,
+    "sha256": "487566d2cf05d01fca1fc5872319831f93e0da3c25af50ca66cd61c4a46bcc27"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Digging.png",
+    "size": 217083,
+    "sha256": "abe39067fa186c13b26a4fdb73c973061cd632156f9ac80e26f263ce9c3102f0"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Hammering.png",
+    "size": 209546,
+    "sha256": "61567e4789067163cbacb32d4cdd31f582a08cc1615914e1d4d85a94dae7fae5"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Hit_A.png",
+    "size": 210315,
+    "sha256": "b830d8b5ce6801ecf38aad76d6dbdb1201adee407d7b5f903f37fc0e670d20fa"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Idle_A.png",
+    "size": 208049,
+    "sha256": "e6afa83fdcd8d5f5db4b15946dc7598673a3a43a2e1869671aec050dd3143a27"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Melee_1H_Attack_Chop.png",
+    "size": 204186,
+    "sha256": "8b5122c13987c38072afc9384a61b26043e538052d543e614c4276a536feea25"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Melee_1H_Attack_Slice_Horizontal.png",
+    "size": 188581,
+    "sha256": "db790942bf44336ba7a725b9b5b38ac0d195053f0b113609b4080b5c64c861ff"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Melee_1H_Attack_Stab.png",
+    "size": 241830,
+    "sha256": "04079b787fe57dffcc150eb3d1087c4926272876fdb18d5858834b02a92e7071"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Melee_2H_Attack_Stab.png",
+    "size": 247030,
+    "sha256": "1980e2b6b14874bb1ecede4a0eccbc6ce83525cc6636a712bd1bee25430686de"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Melee_Block_Hit.png",
+    "size": 259010,
+    "sha256": "8a3563e71c806b5e867e03558f24fbc19425d6c43d73bc25a3ccd2fd8758eef5"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Melee_Blocking.png",
+    "size": 246357,
+    "sha256": "c4bb96a378484fd80f25208e2b0b3ae6e570149c3f30b1427246b88f7c5ba72f"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Pickaxing.png",
+    "size": 223036,
+    "sha256": "d33802ddccc24d66863bf02b12cf28f2fdd7d22dfb37d1f4d1f453b09aab107a"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Ranged_Bow_Aiming_Idle.png",
+    "size": 239468,
+    "sha256": "1b932d4c17938096dd22b767e195265c64dd5e9525ad662c13070913e21f614f"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Ranged_Bow_Draw.png",
+    "size": 249831,
+    "sha256": "b12f13404104dc385c8cd174bb4313594c3fcb42762569d5282977b51e990165"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Ranged_Bow_Idle.png",
+    "size": 247292,
+    "sha256": "6e764b5a5906984f2b2a9276a628f5c08d3d5b695c87bd1a5c8d74513c601c34"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Ranged_Bow_Release.png",
+    "size": 240264,
+    "sha256": "c50a4a80fdf7a0e40ec05ad6ac9c69db3983bc0abf66a2c48bec29303c20d0e3"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Ranged_Magic_Raise.png",
+    "size": 199190,
+    "sha256": "6eddaf95df6797e2467c3b154f915f6f24a71ef4c69e4547f373994e5c117f4f"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Ranged_Magic_Shoot.png",
+    "size": 202853,
+    "sha256": "dff4b475cf1b004691a8d15ec122b1b16a17bf8e7ed5299178dbbd0fa953d4ed"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Ranged_Magic_Spellcasting.png",
+    "size": 212709,
+    "sha256": "280e84da77e52025f5f874dba637252b9a6edd28f37dfba36e86f13408644d55"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Running_A.png",
+    "size": 223245,
+    "sha256": "025e47afa6b560635a0cad49abab20dc89a9751073e4d4869e64ec5d9afccf2b"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Running_B.png",
+    "size": 275433,
+    "sha256": "1e69d3328eefa9bda8cb17486eb0588c0160c0b6da3c378ade7d95c3cd91e7e4"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_spear.png.png",
+    "size": 287832,
+    "sha256": "d6dffcdbc3f474e0016651b6a1f7d66fcde2f34faa72a80b630502478b9e7647"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_walk.png.png",
+    "size": 291157,
+    "sha256": "edf19030f18ab753459271534ea8f68a1395358757c51250041c4ba129288697"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Walking_A.png",
+    "size": 215434,
+    "sha256": "c76707138c0c4a667c2541a6079f29458e5b1823a389531b8f2ce3f10188f52c"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Walking_B.png",
+    "size": 258427,
+    "sha256": "2e131750503615d780cbc3726b2fceba4e22aefbda780ab442eeed3cfa219b2f"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Walking_C.png",
+    "size": 252265,
+    "sha256": "399e921694dad9e292131bb362cae2956bea800e3a200ad4e1d9a79b764494b9"
+  },
+  {
+    "path": "evaluation/overhaul/AN/kk_Working_A.png",
+    "size": 211707,
+    "sha256": "e12fbdec372174bb9fbf15275cb2f3e8d0bc6318f354ac7401a031ed2284f4d9"
+  },
+  {
+    "path": "evaluation/overhaul/AN/live_farm.png",
+    "size": 904710,
+    "sha256": "f1bbc92618e9c4aad02340aa0c292a14039701afd030f27a276383a49e2ea610"
+  },
+  {
+    "path": "evaluation/overhaul/AN/live_tower.png",
+    "size": 712127,
+    "sha256": "f3f20abc6ffcd071219dc7f6dfe97516dde04e522f5fb0303e9dcae65feaed08"
+  },
+  {
+    "path": "evaluation/overhaul/AN/live_work.png",
+    "size": 1913092,
+    "sha256": "f831815a98c5bdaec151011628eea62a0495355ccb614dd6539364fed4012429"
+  },
+  {
+    "path": "evaluation/overhaul/AN/mx_bow.png.png",
+    "size": 282766,
+    "sha256": "70da36799b011f6f9eaa60590c8f421f289d84c8d0843718074f2264d93e449f"
+  },
+  {
+    "path": "evaluation/overhaul/AN/mx_spear.png.png",
+    "size": 280167,
+    "sha256": "81ce028831335adafb18ea2bea0e93dee5e9b9e8bb08d0b3b23c0d66e3ce4f21"
+  },
+  {
+    "path": "evaluation/overhaul/AN/mx_walk.png.png",
+    "size": 288817,
+    "sha256": "b89f5129c31719d4c5b545df9863dffba8a7738bf2828a4bedc89274bea1a213"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_aim.png.png",
+    "size": 263011,
+    "sha256": "f4fb9b7c2237448c2265a4591bcef19365893aa32b6bb35f34f064a68dc397a8"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_Archer_AttackIdle.png",
+    "size": 227458,
+    "sha256": "72f0f77e6dc4781b450eeae317c39d12428cef82a612cb45114e52ce095debd1"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_Archer_Idle.png",
+    "size": 224816,
+    "sha256": "68b571726282ce0d8964b26b3fb6bff3978935737d3d751676997751b796ca83"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_Archer_March.png",
+    "size": 231005,
+    "sha256": "085b4578452e6f3a2b3176d6cecbae3d0b3033014ea0d3bc6b22d397e2db7bf4"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_Archer_Reload.png",
+    "size": 240766,
+    "sha256": "d58c8c3623f425d3c27516f0a2487f7993e6d4216fec157e79b2bc0c4e499d15"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_Archer_Strike.png",
+    "size": 226610,
+    "sha256": "8c1c459918d113750a2d76050e12c25fb30a5ba4cc66eea926feb1856f086788"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_bow.png.png",
+    "size": 275530,
+    "sha256": "9f8b684ffb22b0a105c6a9836ea39ea3a7a17ff3ecfdfdfca644c68154402eb2"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_gather.png.png",
+    "size": 212374,
+    "sha256": "914f2b19567129b80f5b9d8cc1409888f095a5f05f05971e38d0f6c57847bd32"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_NumericAdept_Channel.png",
+    "size": 205177,
+    "sha256": "9d4f12a1970032d01a6860db7bd518e7b5dcb922861b74bee10272062926a441"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_NumericAdept_Idle.png",
+    "size": 203588,
+    "sha256": "47f8d2bbcbb1408313db5615374246a9a2c5f09f4926d7d547285fcee3afc268"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_NumericAdept_March.png",
+    "size": 218558,
+    "sha256": "e4c6954dd9277d7f214ca010f5c009899cca91bf078299b59fef3ddf54be30f0"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_NumericAdept_Strike.png",
+    "size": 212731,
+    "sha256": "b99868512b0bf9407f2e128c1068807de2662c03b0eee2055f09e6d3645137d5"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_spear.png.png",
+    "size": 279792,
+    "sha256": "637ee43d8f614e85e435984150c40b13ae498a074aab45546e40415e51bc09c7"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_Spearman_AttackIdle.png",
+    "size": 252114,
+    "sha256": "e247954fb58d6eb37e2e6be9490ff80e4ca7fe15ff938248709a47460467f83f"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_Spearman_Idle.png",
+    "size": 227825,
+    "sha256": "9bd47c45c521b20d4e49d6632c78d969bc44beb8fa60f666d1619406b64047d1"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_Spearman_March.png",
+    "size": 241993,
+    "sha256": "efc620a6f839bb1c6be13bffece2b8b1a11ba38f4bf672fd4025a5273a80472b"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_Spearman_Strike.png",
+    "size": 243079,
+    "sha256": "f78ab028097a318c0d0631d1bf23baabc4b54c489f08d141df73708b25764482"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_strike.png",
+    "size": 222882,
+    "sha256": "4b8ba5be20ffffb1d5642bb21cb6be20d321a308542ce45dcc8d06e704c97140"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_w_Build.png",
+    "size": 210855,
+    "sha256": "061b922001dc59d36d3222f99b5e27befad7b5e53518525e0c337e85dd580408"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_w_Chop.png",
+    "size": 202413,
+    "sha256": "88fbb2d742eb11bf9a9776c73f7795d3a12462179f08768f376c191a3b57d59a"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_w_Idle.png",
+    "size": 199903,
+    "sha256": "66f7874b5257754db7b2b346484297e960a87d82dfcd64e85e6be5d6ee20f261"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_w_March.png",
+    "size": 210770,
+    "sha256": "8bd4aefcff296e6ff1742ccde8c25ced542c133e196d8bd5f837b84902522255"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_w_Mine.png",
+    "size": 225468,
+    "sha256": "bc0eb48393f5885042a2bc90cea3e983f35f0dff57e6f5b17813206959f736b9"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_w_Strike.png",
+    "size": 206804,
+    "sha256": "94375e96162070235f872777da878092ff1aaf04eb4e55645f6c6c59798b7369"
+  },
+  {
+    "path": "evaluation/overhaul/AN/n_Worker_March.png",
+    "size": 208961,
+    "sha256": "2debd9ca15c06f72748ab44e5cfc3b9ea463691d937744745ad2bc23f8e354b0"
+  },
+  {
+    "path": "evaluation/overhaul/AN/now_Build.png.png",
+    "size": 240435,
+    "sha256": "5b78815efec5e23b91d61b06a137308251b1f8d21eac43454bbe5f047409d300"
+  },
+  {
+    "path": "evaluation/overhaul/AN/now_Chop.png.png",
+    "size": 242929,
+    "sha256": "e3296c4b29d1adffdb28260e004a5e8cc4ceb4000f1f899ce1552561f91fa03a"
+  },
+  {
+    "path": "evaluation/overhaul/AN/now_Mine.png.png",
+    "size": 229587,
+    "sha256": "1a9050f2e60ec8231b9fa1f181fc38a3e51c6bd42a49f74acfa1a44e95520500"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov21_cav_final.png",
+    "size": 278917,
+    "sha256": "c663403e33f26597ac25669cdedcdd402bda601b0c74310cfe7165b93f443320"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov21_cav_front.png",
+    "size": 354113,
+    "sha256": "9cae534a5a4379f16f5a4ccd81e19216977eb46192243ce7fe5e53c203f16669"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov21_cav_full.png",
+    "size": 256466,
+    "sha256": "705099d07794446dc89d1a1c1f0274d8bca953ba9406c6714db3144bbcc86d11"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov21_cav_head.png",
+    "size": 269955,
+    "sha256": "2c82b95121708d1174f908fb3cd801fcdff046518936652299c53aba8c2c019f"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov21_cav_walk.png",
+    "size": 240961,
+    "sha256": "95cd5bb4b232e0d5cfe61f566142be1dffdaaaad6ef8416180cc2b551a31733e"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov21_cav_walk_final.png",
+    "size": 240961,
+    "sha256": "95cd5bb4b232e0d5cfe61f566142be1dffdaaaad6ef8416180cc2b551a31733e"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov21_horse_front_final.png",
+    "size": 176602,
+    "sha256": "e14f4c268cbe9eb33a707d915ad1597d5756fdf3dd25bd344085009b6a0de024"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov21_horse_front_final2.png",
+    "size": 128612,
+    "sha256": "960ea7e0747c0a2bf3c11725e86c16c3a996074e25ebaf1fadaf5390100b36b7"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov21_horse_right_final.png",
+    "size": 337074,
+    "sha256": "57ed7d1513c3e9d45063dd9bdd829472ae5994fe57e3d5c5e0e495c3b9c6ebbb"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_00.png",
+    "size": 177671,
+    "sha256": "ee8ed48acc8ec5c72d0061213e50bff5bef966ea0783c4d61074ddd18d855f4e"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_01.png",
+    "size": 178258,
+    "sha256": "21a40783a1666136ac6ee94460d966f18c6f2722a4712b386df5f21afa3ccc58"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_02.png",
+    "size": 171461,
+    "sha256": "e0d1cdd2861365a7083e8ab5de2ab95fb9f24fcc184d2d0cbf2a8f11a280a384"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_03.png",
+    "size": 175890,
+    "sha256": "8f5f96b19f3b95b3d08726aabded4bea961115bc40c2830167a2e6292ae8ac57"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_04.png",
+    "size": 177233,
+    "sha256": "4bd389d90001e54cfbed6ed5d446779f180008c9db997656fe6e9e379458b1c0"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_05.png",
+    "size": 180033,
+    "sha256": "372d2f1d2b8f0b42c271acc9cbaf5a079f990aeafc9007ec282b04a30a9e5755"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_06.png",
+    "size": 177917,
+    "sha256": "3943f673fba078096b4fc61fd4a2c7ed17d66c3d7df24f683436d998c593ea8e"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_07.png",
+    "size": 176578,
+    "sha256": "c01755a603df64e3d2adf69995d7d269a89a3b867f80336ed728034faa051ae1"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_08.png",
+    "size": 175272,
+    "sha256": "aab4846cfc3be1e396c04e2e1b0c4c10dd7a9e845e11be3b5c47a48933ef161a"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_09.png",
+    "size": 167916,
+    "sha256": "6b753c5426a7c1b847769ba6d21f2ab1a8473d03fe7c8d3a7bbf9f965486c57d"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_10.png",
+    "size": 163358,
+    "sha256": "aefc6bb3f12e7ab08c888292e4587bb965a28148ad2e21fcfd5c495d9879d9df"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_11.png",
+    "size": 171271,
+    "sha256": "e3a2b938d771179d144490ff581a69640177f9d6b385b0ac17e087405a3ffc02"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_12.png",
+    "size": 181099,
+    "sha256": "9456bee5d86424f73ba09a23245192a750a0b8ba26a0e2eaa803e8570c3a361e"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_13.png",
+    "size": 183951,
+    "sha256": "411bd0793377cbdc933d96893409694a5775c593c226b8df6eb80a242b7aefc1"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_14.png",
+    "size": 180117,
+    "sha256": "c3f4eb639b1f21019e1e73df5fd1b06a7b2a89a7c7d2e98263712a2ce52fcb83"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_15.png",
+    "size": 180765,
+    "sha256": "fa20ab8b0677c41e34eda0e3e1c68aed43ff99532bf124998ff73a548389219d"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_16.png",
+    "size": 177238,
+    "sha256": "90d5eb84df577af44b208160b277b4e0becf3eb0420664054470cc9e7099182f"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_17.png",
+    "size": 177091,
+    "sha256": "5b291924efd843ad118bc3e8c61564d8e288f70ea9fe7032edae29d645f95db4"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_18.png",
+    "size": 172489,
+    "sha256": "102d2df47b64811a820d32beac13f126a2f263ab996700af1482e7cc8dc321c8"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_19.png",
+    "size": 175732,
+    "sha256": "3c20ef7a349b0986fd04c4a3dad35a3841ff9d420f6788cf16a68297c885529a"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_20.png",
+    "size": 177382,
+    "sha256": "141e2abc7d6750a935981f32439f15d3558ca39e554136e59a500ac755db2f0b"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_21.png",
+    "size": 180730,
+    "sha256": "4a767c8652ca1918002206f11fe5234f6f3ed1c36bb96994bd7421cf7e651616"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_22.png",
+    "size": 177654,
+    "sha256": "f91ee039387adf140a8ec355295ca281ea6e0a73c1f22a9c096890e77397cb3b"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_base_23.png",
+    "size": 177508,
+    "sha256": "b150fb41430abe4e51720780df30b3a2603341e4fd8e66b5e32d1dd0ca543254"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_00.png",
+    "size": 176811,
+    "sha256": "2f3d7e32df9f96b849a08d6b8a7d0ed09e7729a43e12498e0f241810956f1a6d"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_01.png",
+    "size": 174803,
+    "sha256": "b9ec074954af435a9861745a16898b35ed45007756c0a5ccd5a6fcf67df7a3e3"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_02.png",
+    "size": 177958,
+    "sha256": "75eb52729ca0e43272e90f1a1b93e583f18ec91ff7539f3d111bcd671b1608dc"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_03.png",
+    "size": 175611,
+    "sha256": "0551201eab7b41401b44821d8e866219b9077cfb25d2873fee681279836533a6"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_04.png",
+    "size": 182687,
+    "sha256": "cf28673257f844e7bbd09ba3f606af9b0ba62cb287a701c6f758a126cc2bc0f3"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_05.png",
+    "size": 180442,
+    "sha256": "e0f721bfcf415d77688beddbbcc6ee237672e31d812309fd0e9b6e20beafd255"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_06.png",
+    "size": 182928,
+    "sha256": "bb9e1ad3e062a16f65044693151328b419967f8ef19b6da1930a6d5bf23864b4"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_07.png",
+    "size": 176119,
+    "sha256": "7ef30c0e6aaf98dac4278cdfb15775c97ec73a6ccae8d3e1b17183d4cb65fcb3"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_08.png",
+    "size": 176417,
+    "sha256": "742b2098f15e2046fa8da0c9d3312481d55ea933a315cc59098ad0410c89b059"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_09.png",
+    "size": 175675,
+    "sha256": "39debbab2ed95db121ebe4f3904972d79474cc59362a08a8df7f1f7affb4a074"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_10.png",
+    "size": 179075,
+    "sha256": "e14491dcb6385d0a8ab253a7a337f2d094cb32a8765b56c3eb8b8119f001a17c"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_11.png",
+    "size": 181060,
+    "sha256": "7d4e65af056f951a386d766fded389ef6585dbc20827cba61d0d268c0af506f8"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_12.png",
+    "size": 182388,
+    "sha256": "d894bc9cebab80315744e9ff6fc140b6e8bab93437f1384552a4c504a1046683"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_13.png",
+    "size": 177123,
+    "sha256": "e6c0d3d590c19c39a42bacec7eb3d88f37a8863f40396211f91e251e19e039d8"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_14.png",
+    "size": 175149,
+    "sha256": "2a8d11ec509e95324cef5844fdc3c2f6b47266d17b4d7e82b0b77e624cf192e4"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_15.png",
+    "size": 178383,
+    "sha256": "bd4446265f980042cb1dee0ced44a5235b7e0e4282333dd093b93bf2a2851728"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_16.png",
+    "size": 177018,
+    "sha256": "fff287b9ae05bdd1bf3b631f393e3906267020a67a7b00e93a2ff32a9d0cbce0"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_17.png",
+    "size": 182018,
+    "sha256": "d701b614d463001ff45fa8a2fa93cf13268e0ba1e81566f0f48c54c388ea505e"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_18.png",
+    "size": 181743,
+    "sha256": "fb42728620b0bd7bf279e1c3204927b83226ad008c2dbd530b11ebc98d6d2edd"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_19.png",
+    "size": 181782,
+    "sha256": "04f85ae15ee0e2e81bd066485673dd48a75e825383e2c088427eb624cc5e4334"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_20.png",
+    "size": 176310,
+    "sha256": "901d5470a5984dd14c997b5e1c94d9f8c703c63aa79c2a836cee98631d152a25"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_21.png",
+    "size": 175429,
+    "sha256": "8e4b3154abcb818eac05adfc0e37e31ce664d553155914cb2f8a7ac7bd0bd321"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_22.png",
+    "size": 174731,
+    "sha256": "d82bbb94aa6c5035dbe412c1cc6698b9f329c4ca6814555a9b6c1ca314a06b02"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_kay_23.png",
+    "size": 179697,
+    "sha256": "993eac0130b7d67684d2a13a41ea1d502fd70660277d3ad0f55e629840b401f8"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_ST_OV22_WalkA.png",
+    "size": 240805,
+    "sha256": "da122e2413d14a5560a6f154bb0fe97c1c6912477aa6195ff55df28a7f996a82"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_ST_OV22_WalkA_Run20.png",
+    "size": 248457,
+    "sha256": "5ee88f0a3359980c57cf96d295ee8490f5fe0aa9215c9a13e150518bf0da4d67"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_ST_OV22_WalkB.png",
+    "size": 239149,
+    "sha256": "42dacaf8afe5fa005a6b44da9b2ed351e4224f73c1a6c4c0de41df1e2fb5ad70"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_ST_OV22_WalkC.png",
+    "size": 242202,
+    "sha256": "962fa9de93b22d05b8c5c4aa96d5815f6eedf5e4d8b2780fe2519fb302f9607b"
+  },
+  {
+    "path": "evaluation/overhaul/AN/ov22_ST_Worker_March.png",
+    "size": 243578,
+    "sha256": "605360464970ffd85ca55392b7f9c92022de6a182baf9139142f74625a8d96a1"
+  },
+  {
+    "path": "evaluation/overhaul/AN/p_adept_channel.png",
+    "size": 200657,
+    "sha256": "8462f2947069e1719b3e79a0568316c1620b966bd27250837bbd59682e665873"
+  },
+  {
+    "path": "evaluation/overhaul/AN/p_adept_strike.png",
+    "size": 201883,
+    "sha256": "130d676a2b611a8277d51373acc123c2e98d5bfa48316559903618b61b3a6e1d"
+  },
+  {
+    "path": "evaluation/overhaul/AN/p_cav_strike.png",
+    "size": 194835,
+    "sha256": "04ec20aba52397854e53034c1f06b73c530a47d402824e51278f0dd0df712597"
+  },
+  {
+    "path": "evaluation/overhaul/AN/p_cav_strike_z.png",
+    "size": 316151,
+    "sha256": "71478e61667879c43ebcebc669e8f036f46cdc1d531daf0053b8f41852512f74"
+  },
+  {
+    "path": "evaluation/overhaul/AN/p_worker_march.png",
+    "size": 226737,
+    "sha256": "10bc979bc89a595f663fdde8ebb264fb81acbb9b88a936d25c39409788000541"
+  },
+  {
+    "path": "evaluation/overhaul/AN/parade1.png",
+    "size": 1858729,
+    "sha256": "ccd9a7f403daa7de915275e94837e9652ba77fbb2b2a140a624a7e42eafb7ca5"
+  },
+  {
+    "path": "evaluation/overhaul/AN/parade2.png",
+    "size": 1864179,
+    "sha256": "641a0410d32659af3d8bdf7c960ecb0edcd6883fdbb10ba3b8602c5e6403844e"
+  },
+  {
+    "path": "evaluation/overhaul/AN/parade3.png",
+    "size": 1832410,
+    "sha256": "3639fff5cdd9b4ae14d3c863e18c0b60a633d50cf0f79be3c533a8d43ae14c76"
+  },
+  {
+    "path": "evaluation/overhaul/AN/parade4.png",
+    "size": 1860162,
+    "sha256": "94a5d32d1e2f92fdee536cddc8462a729ea543e75199d52aeb37d4c176d696e1"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFF_Archer.png",
+    "size": 254049,
+    "sha256": "7fc1e6db6a5d806181cd63a85e0d0d7e6b2c34c5c7e05e131e5f873e7af8e86e"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFF_Cavalry.png",
+    "size": 248212,
+    "sha256": "3cbaa171fa40931c5f8933dc39c1d1729ff856b5419de5076a0d06a998f6c63a"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFF_NumericAdept.png",
+    "size": 247776,
+    "sha256": "a26760f358d79adfd32d3cbffe9aa7436a10ea4883aeaa8418fba9f5855ff357"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFF_Siege.png",
+    "size": 181381,
+    "sha256": "55d6f2d374aba37581b1e4c4f636abac7c67d0558da0e04693f282e40f8441f0"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFF_Spearman.png",
+    "size": 293417,
+    "sha256": "9f87d991a7ea4ca4eb6e2bfee2755cf08201b99dbcbea231e0025dea0ea08e8a"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFF_Worker.png",
+    "size": 231698,
+    "sha256": "461d233df8afb0b48df29377c6ce1e707b58819f9e0212b77edd679bb4e17d05"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFX_Archer.png",
+    "size": 253336,
+    "sha256": "a48454bbe41eec0defd05ef35ad57cc98927f8416a6093ad4689cca425ab3c11"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFX_Cavalry.png",
+    "size": 248518,
+    "sha256": "395257137b3ade4aca3112f8e5f83a9a774ddab9857f3c9d49e41728be663818"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFX_NumericAdept.png",
+    "size": 249567,
+    "sha256": "100d15deff0d905a2a100864264657962cf77d9192cf546fb5e4e98c03439e21"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFX_Siege.png",
+    "size": 181381,
+    "sha256": "55d6f2d374aba37581b1e4c4f636abac7c67d0558da0e04693f282e40f8441f0"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFX_Spearman.png",
+    "size": 293521,
+    "sha256": "bf9ae899cb4cd63d2043a6d9bbbc94b3bc3f9b015363d1805e14b65e29701b60"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFX_Worker.png",
+    "size": 233457,
+    "sha256": "993b3aaf7e47f163a7c93013ee1242e30ca99e530459e3a752dfcbefd86a4990"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFY_Archer.png",
+    "size": 253099,
+    "sha256": "70a621e8c693a1bc7977fd668435e27b84bcc30e132cfc904a5465ae00852f05"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFY_Cavalry.png",
+    "size": 248224,
+    "sha256": "8cff4f1dfc3194b8e271d21296c2601efe3d51139bea94d928053da244ee46a7"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFY_NumericAdept.png",
+    "size": 247524,
+    "sha256": "8611ff244ee7d2a4038a3a278800c7a9fceb532c1ba5c9762f9a95a4579c0c30"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFY_Siege.png",
+    "size": 181381,
+    "sha256": "55d6f2d374aba37581b1e4c4f636abac7c67d0558da0e04693f282e40f8441f0"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFY_Spearman.png",
+    "size": 292962,
+    "sha256": "22b153e343c9c709193d4aaa7a21e63297d653fac7a1cbe646ad164dbc648c5c"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFY_Worker.png",
+    "size": 231052,
+    "sha256": "cc65d3af9cedb8ab9d6782b3ac9ba76b132fec66561d7af900b98955d49add90"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFZ_Archer.png",
+    "size": 254269,
+    "sha256": "1c592ed4a23fadb8a999b36a76cdce47ae117818a827baa105a866b8b85e4b37"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFZ_Cavalry.png",
+    "size": 248302,
+    "sha256": "9d995bb6d9a3451ac87582076a03e21e6d4195fe8793f18a6909489f129f9939"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFZ_NumericAdept.png",
+    "size": 247910,
+    "sha256": "624c874af963ce2c91f2397feb9ce6537d550c0ed297fad546317b78b7ddb798"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFZ_Siege.png",
+    "size": 181381,
+    "sha256": "55d6f2d374aba37581b1e4c4f636abac7c67d0558da0e04693f282e40f8441f0"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFZ_Spearman.png",
+    "size": 293277,
+    "sha256": "8171c85fc7951f6365988b32499e01076d2b7d2013e99b9f357794173ba40ad7"
+  },
+  {
+    "path": "evaluation/overhaul/AN/PFZ_Worker.png",
+    "size": 231925,
+    "sha256": "4596e903cbe19a7a5d20767aae7bcd7a150c9ede51f30f0965422b4c03d5f260"
+  },
+  {
+    "path": "evaluation/overhaul/AN/play_0.png",
+    "size": 1473895,
+    "sha256": "ddd001762983e8980270270ce71242bcc6176f36d9a82c8e4ca6a67c8ac25fb3"
+  },
+  {
+    "path": "evaluation/overhaul/AN/play_fight1.png",
+    "size": 2163400,
+    "sha256": "e1425bce1f80cc2412c134fe68cdd68a30f080d340a30c08544b3404600a3981"
+  },
+  {
+    "path": "evaluation/overhaul/AN/play_fight2.png",
+    "size": 1970926,
+    "sha256": "3ffe7984e4c100ebff5f8e74f2918b16670501fc521add9bf2e6bc0e08f91129"
+  },
+  {
+    "path": "evaluation/overhaul/AN/play_fight3.png",
+    "size": 1984126,
+    "sha256": "dc2cf98feaefe8f019e5c0ad9ba41ff79ba5a2ccf12b6c080b4d03b30cfa9c2a"
+  },
+  {
+    "path": "evaluation/overhaul/AN/play_fight4.png",
+    "size": 1975272,
+    "sha256": "6712773085d9b6e12c10d3c971a28a39f118acae9244fe75c59e5fddfe9a0cbf"
+  },
+  {
+    "path": "evaluation/overhaul/AN/play_idle.png",
+    "size": 1891488,
+    "sha256": "11beccd978fbee089a04e191f6a7f11ed584514e31f23a3853e8c20703113a78"
+  },
+  {
+    "path": "evaluation/overhaul/AN/play_march1.png",
+    "size": 1974832,
+    "sha256": "3bb64a32c65f7933d34153e7f215e68281b77d3d32b64dff4ede34175e024227"
+  },
+  {
+    "path": "evaluation/overhaul/AN/play_march2.png",
+    "size": 1996608,
+    "sha256": "c0712be32764de63ffd86d954d9fe8a5a944335187adbc23d7ee20444b294134"
+  },
+  {
+    "path": "evaluation/overhaul/AN/play_march3.png",
+    "size": 1981208,
+    "sha256": "8c8d6f20f234e839754213697a023b19d0ac29b1e0c9557cbb5fe7aacc9c34fa"
+  },
+  {
+    "path": "evaluation/overhaul/AN/raw_Chopping.png.png",
+    "size": 246423,
+    "sha256": "1ff2613af03a3df53428b772a5de9ee8b26ce41cb31dc4e7d28376cded112c9c"
+  },
+  {
+    "path": "evaluation/overhaul/AN/raw_Hammering.png.png",
+    "size": 239071,
+    "sha256": "7c9dd72b71253672d62ea4591b3ea26c3bb9c5d2e8455d1562375ed3050829d9"
+  },
+  {
+    "path": "evaluation/overhaul/AN/raw_Pickaxing.png.png",
+    "size": 233537,
+    "sha256": "432f3da215d0b7ee8f55deb7abce9d996318700a69746f13ab32a18acbdf2da1"
+  },
+  {
+    "path": "evaluation/overhaul/AN/s_strike.png",
+    "size": 234876,
+    "sha256": "6b95dccb5d1a3bef5288f7565b2ef29313c492f811ba0467023a88b380d0cb3c"
+  },
+  {
+    "path": "evaluation/overhaul/AN/side_0.png",
+    "size": 944948,
+    "sha256": "e40036fc177447621808ecfb40a8a9cd5de4f264022b4efbbfb88685d4d38543"
+  },
+  {
+    "path": "evaluation/overhaul/AN/side_1.png",
+    "size": 1110367,
+    "sha256": "8ad7503131b072d9e64a1b2e3b2248eb4f248e38e002f129923e517e8d4bc87f"
+  },
+  {
+    "path": "evaluation/overhaul/AN/side_2.png",
+    "size": 1088289,
+    "sha256": "f303143415e13384683bf57271987c0ca792397dadd2bad60fbaede032668f8d"
+  },
+  {
+    "path": "evaluation/overhaul/AN/side_3.png",
+    "size": 1088544,
+    "sha256": "b5e00a7328a9e445e364adea966a0e318793d3a1489dfbcf51cd8c36310e785f"
+  },
+  {
+    "path": "evaluation/overhaul/AN/side_4.png",
+    "size": 1033987,
+    "sha256": "f25de43a3a66fb60f8b9a719370c24695083afd2892d2379e57e75ac537b7a88"
+  },
+  {
+    "path": "evaluation/overhaul/AN/t_Archer.png",
+    "size": 262448,
+    "sha256": "d6f24164d17b5736ac3356b2e3083c1277a3aad9836cdfefded7d3a901260056"
+  },
+  {
+    "path": "evaluation/overhaul/AN/t_cav.png",
+    "size": 169019,
+    "sha256": "78ba7a7270c2fe84a346f3dfc20ada5a841804af28528b93cb6d518225c4f2f3"
+  },
+  {
+    "path": "evaluation/overhaul/AN/t_NumericAdept.png",
+    "size": 217980,
+    "sha256": "80de100726364b087509903176f10afa506d24e850df69831fa801973ed6b3db"
+  },
+  {
+    "path": "evaluation/overhaul/AN/t_Spearman.png",
+    "size": 277270,
+    "sha256": "4b3dbc742229b2c0a5026029a7426bfb9579baac1e442635a9ea576f50f20642"
+  },
+  {
+    "path": "evaluation/overhaul/AN/t_Worker.png",
+    "size": 230009,
+    "sha256": "9a26f80c9f4a3b83fc07ade6d66c8b619de7ae5a5c4c14fe6585216465a5d440"
+  },
+  {
+    "path": "evaluation/overhaul/AN/TOP_Archer_0,35.png",
+    "size": 204925,
+    "sha256": "d4017551de74c3f013a4cf81f5028171cd0b3333cdb9c364925e18561ffffdf9"
+  },
+  {
+    "path": "evaluation/overhaul/AN/TOP_Archer_0.png",
+    "size": 204323,
+    "sha256": "820d00568d78cfe5ea64619d213f3846e5cf353f80482da041afa2ba87929a51"
+  },
+  {
+    "path": "evaluation/overhaul/AN/TOP_cmp.png",
+    "size": 510317,
+    "sha256": "7f965c2ab41923fd8b46805a347cc260c25bcfeb137a4576b457b961240c5d2b"
+  },
+  {
+    "path": "evaluation/overhaul/AN/TOP_Spearman_0,35.png",
+    "size": 232595,
+    "sha256": "0784677b255a15d22ffb0032362b7bf5a1940460fc22480299fc671b2c7f36e7"
+  },
+  {
+    "path": "evaluation/overhaul/AN/TOP_Spearman_0.png",
+    "size": 231681,
+    "sha256": "ba2af28e5d02145f0f899da4c59c7b4d4d5d6ce79eddd438c76ce650fc4a56a7"
+  },
+  {
+    "path": "evaluation/overhaul/AN/TOP_Worker_0,35.png",
+    "size": 185976,
+    "sha256": "798652eccd270479029af2fb5f775266476357ded3ecfaa8c4361f108fd2fa30"
+  },
+  {
+    "path": "evaluation/overhaul/AN/TOP_Worker_0.png",
+    "size": 185692,
+    "sha256": "81fdbae78af56d1d20dae0f7352fddad4d8ba99f2c0adfd191464ba4c545742a"
+  },
+  {
+    "path": "evaluation/overhaul/AN/vfx_Death_Dust_100.png",
+    "size": 135717,
+    "sha256": "52bebd356ae2f1d1e90fcb894265be5023416fab78fdab76b2c28a13db012ab1"
+  },
+  {
+    "path": "evaluation/overhaul/AN/vfx_Death_Dust_15.png",
+    "size": 170558,
+    "sha256": "9e91f76051f6b4572c255e405bb04ccdcbf7d797995463f275ca059379c7a666"
+  },
+  {
+    "path": "evaluation/overhaul/AN/vfx_Death_Dust_50.png",
+    "size": 270442,
+    "sha256": "b706a8143cfc24f4a4bc7740b35f6f5c9ddcde7cf978122440fb2af80ef6804b"
+  },
+  {
+    "path": "evaluation/overhaul/AN/w_chop.png",
+    "size": 221013,
+    "sha256": "81b2789286b7c7a546537c43dc94fb9c184f1585f8fecf08f09f9ef4f330f87e"
+  },
+  {
+    "path": "evaluation/overhaul/AN/w_die.png",
+    "size": 184708,
+    "sha256": "ebbacfb2ab9166ee1ea59264c831b70a8afe70d588a65fe86a79428a69c4e70f"
+  },
+  {
+    "path": "evaluation/overhaul/AN/w_down.png.png",
+    "size": 258448,
+    "sha256": "3be81c703342a8f39fde5bb0d3537ae936238c0b1355e409ca2e898d3a5ffc57"
+  },
+  {
+    "path": "evaluation/overhaul/AN/w_gather.png",
+    "size": 191470,
+    "sha256": "35cdfb541eef199fbb66a552231c747a4557800d6331f7f7fc8ee5d2843438b3"
+  },
+  {
+    "path": "evaluation/overhaul/AN/w_gather.png.png",
+    "size": 213241,
+    "sha256": "6b415ca54b136eae3a412d3869dc828662af498d24f8b4f8a96a12de83db2436"
+  },
+  {
+    "path": "evaluation/overhaul/AN/w_mine.png",
+    "size": 222106,
+    "sha256": "7062469065def49544daf32ff0674c913f57f59dae0995b77ac23498c0fd91aa"
+  },
+  {
+    "path": "evaluation/overhaul/AN/w_pick.png.png",
+    "size": 236696,
+    "sha256": "b8fdc2991a6c6a0df950d03a75935559c5cd2e89c64d60d25cb83cdc689a6993"
+  },
+  {
+    "path": "evaluation/overhaul/AN/w_side.png.png",
+    "size": 248923,
+    "sha256": "ef30d1b17ad305c50fffe7c6c4aede7f41b9abc744abca83ab7948a78ad9ed3d"
+  },
+  {
+    "path": "evaluation/overhaul/AN/walk_0_0_a.png",
+    "size": 881094,
+    "sha256": "d456e02e4c332f3bf3975f4467899128c914ed5d930f4176e9aa99972bc7ab39"
+  },
+  {
+    "path": "evaluation/overhaul/AN/walk_0_0_b.png",
+    "size": 984020,
+    "sha256": "bce069729009157b82894e91a49fe5832dfb9f3d6597cdabd6661abd5125b32d"
+  },
+  {
+    "path": "evaluation/overhaul/AN/walk_1_0_a.png",
+    "size": 1062507,
+    "sha256": "d07911a852a5505323cec1148506ec80be2b5e435cefee1e64429d792e506b45"
+  },
+  {
+    "path": "evaluation/overhaul/AN/walk_1_0_b.png",
+    "size": 1075076,
+    "sha256": "33969318634c6888d6c1fffb5fe085082aae92da0011e3ee4ef0c8dbf52c98e6"
+  },
+  {
+    "path": "evaluation/overhaul/AN/walk_2_0_a.png",
+    "size": 1113620,
+    "sha256": "5c0f2c21ea088bd3f0975495fb7a5dfdf217414ab0f15177a26c62a550c54476"
+  },
+  {
+    "path": "evaluation/overhaul/AN/walk_2_0_b.png",
+    "size": 1074803,
+    "sha256": "6f177c682fb06dbcc73c27b6b6b6bdc6fc36f6238b1d80af2ed04674cf84cdbb"
+  },
+  {
+    "path": "evaluation/overhaul/AN/walk_3_0_a.png",
+    "size": 1052354,
+    "sha256": "d3972e02f5160321708ca589e960abb88386c2e8a963cf7614c6db17acb3d0dd"
+  },
+  {
+    "path": "evaluation/overhaul/AN/walk_3_0_b.png",
+    "size": 1048897,
+    "sha256": "d0c9da61cc67154eefee30b0e1afeddeaba612aacbdf6f5cf7ef5bce02d4549a"
+  }
+]

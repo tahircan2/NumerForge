@@ -1,0 +1,17 @@
+{
+  "success": true,
+  "message": "Code executed successfully.",
+  "data": {
+    "result": {
+      "play": false,
+      "compileFailed": false,
+      "quality": "Ultra",
+      "resolution": "1920 x 1080 @ 144.003435268759Hz",
+      "targetFrameRate": -1,
+      "vsync": 1,
+      "fingerprint": "SSOT_SHA256_v1:17714f3a9a04eab5c936577bd7005c626cc5ff974a778a8e1d8deb26337100f4",
+      "activeSceneDirty": false
+    },
+    "compiler": "codedom"
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "refs": {
+    "master": "1636b565ab68f45ff3f3883a77a0cc0928f6d91e",
+    "origin/master": "1636b565ab68f45ff3f3883a77a0cc0928f6d91e",
+    "origin/fix/real-mocap-work-combat": "4b6398965dac34f37d248c5804da5ded8d2b31e7",
+    "snapshot-2026-11-02-pre-ai^{}": "000fd7f0360b2403ce7c87f05248538d03c9a3c2"
+  },
+  "validationBranch": "codex/cp15-01-baseline",
+  "commit": "1636b565ab68f45ff3f3883a77a0cc0928f6d91e",
+  "workingTree": "M ProjectSettings/QualitySettings.asset\n M docs/NUMERFORGE_15_ADIM_TAMAMLAMA_PLANI_v1.md\n M docs/ops/CURRENT_STATUS.md\n?? evaluation/overhaul/AN/\n?? evaluation/release_gate/CP15-01/\n?? tasks/active/CP15-01-source-evidence-baseline.md",
+  "preservedRC01Sha256": "1b4503603aa1a874ff8cb3fd2011329740b2197ede1e7f961f1cf6f08c41cb0f",
+  "preservedQualitySha256": "5a7f2001180e8a57db8ff4a9db7c30f45ab9655ce7c210dc49a69809ce076817",
+  "preservedImages": 272,
+  "knowledge": [
+    {
+      "path": "ai/rag/knowledge/buildings.json",
+      "sha256": "4b02dd9a20275db9a6a324e8c1b0ba77f2293b480162295dd1eae3eabb84e194"
+    },
+    {
+      "path": "ai/rag/knowledge/game_constants.json",
+      "sha256": "76a6553091fb61b0052a593d88ef8ff7de1b3d168305725972bc6978417628f2"
+    },
+    {
+      "path": "ai/rag/knowledge/hypotheses.json",
+      "sha256": "b6267d263beffe8dfed0cc9a3885ffbb0dd26dfe9e05c428cae9ed357014bb1c"
+    },
+    {
+      "path": "ai/rag/knowledge/operations.json",
+      "sha256": "1fc53654732105f3db66af54e6ebc9cfeb059c6e4587edc87334d2c93a3fc9dc"
+    },
+    {
+      "path": "ai/rag/knowledge/rules.md",
+      "sha256": "18ec846db51c482691983bef19f682a16f36c71da1e0a1142f88f180df80fb98"
+    },
+    {
+      "path": "ai/rag/knowledge/technologies.json",
+      "sha256": "a27e9dd65ed7e757bd279aed8a220df961ab9fae1feca8efe724b1da1a2b703b"
+    },
+    {
+      "path": "ai/rag/knowledge/units.json",
+      "sha256": "42ea57409f24e9bfe8881f8aa50dae6bf576aced0738a28ac78409d7ca8c741d"
+    }
+  ],
+  "packages": {
+    "original": {
+      "path": "ai/dist/AiService",
+      "files": 222,
+      "manifestSha256": "a1ff097c474b31dc2ae54567fd6226de0aa8ddbafba5635ca75bec9892033da7",
+      "sources": 14,
+      "bytesVerified": true,
+      "staleRuntimeSources": [],
+      "staleKnowledge": [
+        "buildings.json",
+        "hypotheses.json",
+        "rules.md"
+      ]
+    },
+    "master-backup": {
+      "path": "scratch/nf34/master-AiService",
+      "files": 222,
+      "manifestSha256": "23d8edc0a1a1221f773b4552e0c21909574af78f60413a21600e1bb89a2120a1",
+      "sources": 14,
+      "bytesVerified": true,
+      "staleRuntimeSources": [],
+      "staleKnowledge": []
+    }
+  },
+  "modelCalls": 0,
+  "modelSpendUSD": 0,
+  "sourceComparisonFiles": 120
+}

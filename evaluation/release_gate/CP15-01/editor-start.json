@@ -1,0 +1,39 @@
+{
+  "success": true,
+  "message": "Code executed successfully.",
+  "data": {
+    "result": {
+      "project": "C:/Users/user/Documents/game/CSE377-RTS/Assets",
+      "unity": "6000.6.0f1",
+      "os": "Windows 11  (10.0.26200)",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+      "cpuThreads": 12,
+      "memoryMiB": 16105,
+      "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+      "gpuMemoryMiB": 3962,
+      "graphics": "Direct3D 12 [level 12.2]",
+      "isPlaying": false,
+      "isCompiling": false,
+      "compileFailed": false,
+      "quality": 1,
+      "audioPaused": false,
+      "audioVolume": 1,
+      "activeTarget": "StandaloneWindows64",
+      "scenes": [
+        {
+          "path": "Assets/Scenes/MainScene.unity",
+          "dirty": false,
+          "loaded": true
+        }
+      ],
+      "buildScenes": [
+        {
+          "enabled": true,
+          "path": "Assets/Scenes/MainScene.unity",
+          "guid": {}
+        }
+      ]
+    },
+    "compiler": "codedom"
+  }
+}

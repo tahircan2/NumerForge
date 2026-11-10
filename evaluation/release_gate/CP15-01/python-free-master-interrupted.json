@@ -1,0 +1,7 @@
+{
+  "status": "interrupted",
+  "reason": "No completion after six progress marks; explicitly interrupted. No passed-suite claim.",
+  "exitCode": 1,
+  "source": "1636b565",
+  "paidProviderCalls": 0
+}

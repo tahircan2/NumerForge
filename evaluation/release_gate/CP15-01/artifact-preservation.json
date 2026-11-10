@@ -1,0 +1,6 @@
+{
+  "masterOriginalSha256": "1b4503603aa1a874ff8cb3fd2011329740b2197ede1e7f961f1cf6f08c41cb0f",
+  "gameplayOriginalSha256": "dae52a86f98b7f03d6837fddc2f1b9bfa9cafaa168b6eb9eec06c321751560ea",
+  "restoredGameplayMatchesGit": true,
+  "note": "RC01 historical report differs between branches; each branch uses its own HEAD bytes. Initial user working tree had no RC01 change."
+}
