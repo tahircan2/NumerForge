@@ -2599,6 +2599,18 @@
       "keyed": true
     },
     {
+      "key": "ai.plan.age",
+      "en": "made {0} s ago",
+      "tr": "{0} sn önce hazırlandı",
+      "keyed": true
+    },
+    {
+      "key": "ai.plan.reassigned",
+      "en": "A unit in this plan took up other work after the plan was made, so nothing was done. Ask again.",
+      "tr": "Plandaki bir birim plan hazırlandıktan sonra başka işe geçti; hiçbir şey uygulanmadı. Yeniden sorun.",
+      "keyed": true
+    },
+    {
       "key": "ai.feedback.up",
       "en": "Helpful",
       "tr": "Faydalı",

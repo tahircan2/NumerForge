@@ -1081,3 +1081,15 @@ def test_facts_say_what_was_scouted():
     assert agent_runner.situation_facts(brief)["enemy_buildings"] == ["Tower (last seen 40 s ago)", "TownCenter (visible now)"]
     assert agent_runner.situation_facts(dict(brief, enemy_buildings=[]))["enemy_buildings"] == []
     assert agent_runner.situation_facts(dict(brief, enemy_buildings={"error": "x"}))["enemy_buildings"] is None
+
+
+def test_plan_prefers_idle_units():
+    """Owner playtest 2026-11-10: the adviser redirected a working worker while idle ones stood by."""
+    import agent_runner
+    units = {"w1": ("Worker", "GATHERING_WOOD"), "w2": ("Worker", "IDLE"), "s1": ("Spearman", "MOVING")}
+    move = lambda *ids: {"actions": [{"action_type": "MOVE_GROUP", "unit_ids": list(ids), "target_tile": {"x": 1, "y": 1}}]}
+    assert "w1 is GATHERING_WOOD" in agent_runner.busy_unit_problem(move("w1"), units)
+    assert agent_runner.busy_unit_problem(move("w2"), units) is None
+    assert agent_runner.busy_unit_problem(move("w1", "w2"), units) is None, "every idle worker is already in the plan"
+    assert agent_runner.busy_unit_problem(move("s1"), units) is None, "no idle unit of that type"
+    assert agent_runner.busy_unit_problem(move("ghost"), units) is None, "unknown ids are the validator's job"

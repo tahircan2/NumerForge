@@ -221,7 +221,32 @@ public class AiRequestRouter : MonoBehaviour
         foreach (var action in plan.actions) if (action == null) return;
         plan.Normalize();
         plan.hostConversation = IsPlanId(conversation) ? conversation : null;
+        plan.hostUnitJobs = new Dictionary<string, string>();
+        foreach (var unit in FindObjectsByType<Unit>())
+            if (unit != null && !unit.IsDead && unit.teamId == team && plan.actions.Exists(a => a.actionType == "MOVE_GROUP"
+                && a.unitIds != null && a.unitIds.Contains(unit.unitId)))
+                plan.hostUnitJobs[unit.unitId] = VisibilityService.Activity(unit);
         plans[team] = plan;
+    }
+
+    /// <summary>True when a unit took up other work between the plan and its approval. A gatherer carrying its load
+    /// is still on the same job; a unit that is now idle or holding is free; ATTACKING may be self-defence.</summary>
+    // ponytail: read from the activity, not from the player's clicks, so a builder that finished and went to gather
+    // also counts. A per-unit order counter if that turns out too strict.
+    public static bool Reassigned(string then, string now)
+    {
+        string Job(string a) => a != null && a.StartsWith("CARRYING_") ? "GATHERING_" + a.Substring(9) : a;
+        return Job(then) != Job(now) && now != "IDLE" && now != "HOLDING" && now != "ATTACKING";
+    }
+
+    private static bool AnyReassigned(ActionPlanData plan, string team)
+    {
+        if (plan.hostUnitJobs == null || plan.hostUnitJobs.Count == 0) return false;
+        foreach (var unit in FindObjectsByType<Unit>())
+            if (unit != null && !unit.IsDead && unit.teamId == team && plan.hostUnitJobs.TryGetValue(unit.unitId, out string then)
+                && Reassigned(then, VisibilityService.Activity(unit)))
+                return true;
+        return false;
     }
 
     private bool TakePlan(string team, string id, out ActionPlanData plan)
@@ -257,8 +282,10 @@ public class AiRequestRouter : MonoBehaviour
             return false;
         }
         if (instance == null || !instance.TakePlan(team, id, out var plan)) return false;
-        bool executed = approve && AiCommanderPanel.ExecutePlanOnHost(plan, team, out reason, out report);
+        bool reassigned = approve && AnyReassigned(plan, team);
+        bool executed = approve && !reassigned && AiCommanderPanel.ExecutePlanOnHost(plan, team, out reason, out report);
         if (!approve) reason = "Plan reddedildi.";
+        if (reassigned) reason = UiText.Format("ai.plan.reassigned");
         if (plan.hostConversation != null)
         {
             if (!instance.decisionHistory.TryGetValue(team, out var rows)) instance.decisionHistory[team] = rows = new();
