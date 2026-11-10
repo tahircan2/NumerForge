@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -8,6 +9,211 @@ using UnityEngine.SceneManagement;
 
 public static class AtomicPlanChecks
 {
+    [Serializable] private class SchemaLimit { public SchemaProperties properties = new SchemaProperties(); }
+    [Serializable] private class SchemaProperties { public SchemaActions actions = new SchemaActions(); }
+    [Serializable] private class SchemaActions { public int maxItems = 0; }
+
+    public static void BeginNaturalApproachCheck()
+    {
+        if (!Application.isPlaying || Environment.GetEnvironmentVariable("AI_BUDGET_USD") != "0"
+            || FogOfWarManager.RegisteredUnits.Count != 0 || FogOfWarManager.RegisteredBuildings.Count != 0
+            || !(bool)typeof(EditorUtility).GetProperty("audioMasterMute", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).GetValue(null))
+            throw new InvalidOperationException("Use muted Play in an empty fixture, budget zero.");
+        if (AiServiceHost.Instance != null) AiServiceHost.Instance.enabled = false;
+        if (UnityLiveStateBridge.Instance != null) UnityLiveStateBridge.Instance.enabled = false;
+        if (GameVictoryManager.Instance != null) GameVictoryManager.Instance.enabled = false;
+        var eco = PlayerEconomy.Instance; eco.enabled = false;
+        eco.player1Economy = TeamEconomyData.CreateStarting(); eco.player1Economy.currentAge = 3; eco.player1Economy.numberEssence = 10000;
+        if (RTSNetworkManager.Instance != null) { RTSNetworkManager.Instance.isHost = true; RTSNetworkManager.Instance.enabled = false; }
+        var gm = CreateBuilderGrid(); gm.enabled = false;
+        typeof(GridManager).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, gm);
+        var fog = new GameObject("NaturalFog").AddComponent<FogOfWarManager>(); fog.enabled = false;
+        typeof(FogOfWarManager).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, fog);
+        var cells = new FogState[40, 40];
+        for (int x = 0; x < 40; x++) for (int y = 0; y < 40; y++) cells[x, y] = FogState.Visible;
+        foreach (string name in new[] { "player1Fog", "player2Fog" })
+            typeof(FogOfWarManager).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(fog, cells);
+        new GameObject("NaturalListener").AddComponent<AudioListener>();
+        Unit Make(string name, UnitType kind, string team)
+        {
+            var u = new GameObject(name).AddComponent<Unit>(); u.unitId = name; u.unitType = kind; u.teamId = team;
+            u.currentHealth = u.maxHealth = 100; u.unitValue = 5; u.enabled = false; return u;
+        }
+        var caster = Make("NaturalCaster", UnitType.NumericAdept, "Player1");
+        var target = Make("NaturalTarget", UnitType.Spearman, "Player2");
+        var def = GameData.GetOperation("SUBTRACT"); target.transform.position = Vector3.right * (def.range + 2);
+        var run = (System.Collections.IEnumerator)typeof(OperationService).GetMethod("ApproachAndCast", BindingFlags.Static | BindingFlags.NonPublic)
+            .Invoke(null, new object[] { caster, def.name, target, def.paramMin, caster.OrderRevision });
+        System.IO.Directory.CreateDirectory("evaluation/ai_security/CP15-04");
+        System.IO.File.Delete("evaluation/ai_security/CP15-04/natural-completion.json");
+        System.IO.File.Delete("evaluation/ai_security/CP15-04/natural-timeout.json");
+        System.IO.File.WriteAllText("evaluation/ai_security/CP15-04/natural-start.txt", Time.time.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        caster.StartCoroutine(ObserveNaturalCompletion(run, Time.time));
+    }
+
+    private static System.Collections.IEnumerator ObserveNaturalCompletion(System.Collections.IEnumerator run, float start)
+    {
+        yield return run;
+        float elapsed = Time.time - start;
+        float timeout = (float)typeof(OperationService).GetField("ApproachTimeout", BindingFlags.Static | BindingFlags.NonPublic).GetRawConstantValue();
+        Check(elapsed >= timeout, "Natural approach must actually finish at its own deadline.");
+        System.IO.File.WriteAllText("evaluation/ai_security/CP15-04/natural-completion.json",
+            "{\"completed\":true,\"elapsedGameSeconds\":" + elapsed.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}");
+    }
+
+    public static string CompleteNaturalApproachCheck()
+    {
+        float start = float.Parse(System.IO.File.ReadAllText("evaluation/ai_security/CP15-04/natural-start.txt"), System.Globalization.CultureInfo.InvariantCulture);
+        var caster = GameObject.Find("NaturalCaster").GetComponent<Unit>(); var target = GameObject.Find("NaturalTarget").GetComponent<Unit>();
+        float elapsed = Time.time - start;
+        Check(System.IO.File.Exists("evaluation/ai_security/CP15-04/natural-completion.json"), "Real approach completion callback required.");
+        float timeout = (float)typeof(OperationService).GetField("ApproachTimeout", BindingFlags.Static | BindingFlags.NonPublic).GetRawConstantValue();
+        Check(elapsed >= timeout && caster.state == UnitState.Idle && target.unitValue == 5
+            && PlayerEconomy.Instance.player1Economy.numberEssence == 10000, "Natural approach deadline stops without charge or effect.");
+        string json = "{\"passed\":true,\"elapsedGameSeconds\":" + elapsed.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + ",\"clockModified\":false,\"casterMovementDisabled\":true,\"uncharged\":true,\"targetUnchanged\":true}";
+        System.IO.File.WriteAllText("evaluation/ai_security/CP15-04/natural-timeout.json", json); return json;
+    }
+
+    private static void CheckEightActionMixedPlan(TeamEconomyData eco, Building producer)
+    {
+        int limit = JsonUtility.FromJson<SchemaLimit>(System.IO.File.ReadAllText("ai/agent/schemas/action_plan.schema.json")).properties.actions.maxItems;
+        var academy = (Academy)Building.Create(BuildingType.Academy, "Player1", Vector3.left * 6);
+        FogOfWarManager.RegisterBuilding(academy);
+        var target = Unit.Create(UnitType.Spearman, "Player1", Vector3.zero);
+        var caster = Unit.Create(UnitType.NumericAdept, "Player1", Vector3.zero);
+        var movers = new List<Unit>();
+        for (int i = 0; i < 3; i++) movers.Add(Unit.Create(UnitType.Spearman, "Player1", Vector3.zero));
+        foreach (var unit in movers.Concat(new[] { target, caster }))
+        { unit.unitId = Guid.NewGuid().ToString("N"); FogOfWarManager.RegisterUnit(unit); }
+        var add = GameData.GetOperation("ADD"); var multiply = GameData.GetOperation("MULTIPLY");
+        var tech = GameData.FindTechnology("Wheelbarrow");
+        eco.numberEssence = 10000;
+        int essence = eco.numberEssence;
+        int cost = OperationService.EffectiveCost(caster, add) + OperationService.EffectiveCost(caster, multiply);
+        int before = target.unitValue;
+        var plan = new ActionPlanData { plan_id = Guid.NewGuid().ToString("N"), actions = new List<ActionData>
+        {
+            new ActionData { actionType = "BUILD", buildingType = "House", targetTile = new Vector2Int(8, 30) },
+            new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string>{movers[0].unitId}, targetTile = new Vector2Int(27, 27) },
+            new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 },
+            new ActionData { actionType = "RESEARCH", technologyId = tech.key },
+            new ActionData { actionType = "CAST_OPERATION", operationType = add.name, operationValue = add.paramMin, targetUnitId = target.unitId },
+            new ActionData { actionType = "CAST_OPERATION", operationType = multiply.name, operationValue = multiply.paramMin, targetUnitId = target.unitId },
+            new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string>{movers[1].unitId}, targetTile = new Vector2Int(26, 27) },
+            new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string>{movers[2].unitId}, targetTile = new Vector2Int(25, 27) }
+        } };
+        Check(plan.actions.Count == limit, "Mixed fixture covers canonical schema action limit.");
+        Check(AiCommanderPanel.ExecutePlanOnHost(plan, "Player1", out var reason, out var report), "Full mixed plan executes: " + reason);
+        Check(report.Split('|').Length == limit, "Mixed plan reports every action.");
+        Check(producer.QueueCount == 1 && academy.IsResearchQueued(tech.key), "Mixed training and research are queued.");
+        Check(eco.numberEssence == essence - cost && target.unitValue == OperationService.ValueAfter(multiply,
+            OperationService.ValueAfter(add, before, add.paramMin), multiply.paramMin), "Mixed operations use host cumulative cost and values.");
+        Check(AiRequestRouter.HostConstructionReceipts("Player1").Any(r => r.planId == plan.plan_id), "Mixed build has its own receipt.");
+    }
+
+    private static void CheckDepletedResourceMemory()
+    {
+        var field = typeof(FogOfWarManager).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic);
+        var old = field.GetValue(null);
+        var go = new GameObject("ResourceMemoryFog");
+        var source = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var hudObject = new GameObject("ResourceMemoryHUD");
+        source.AddComponent<Rigidbody>();
+        var stockLabel = new GameObject("LiveStock", typeof(TMPro.TextMeshPro));
+        stockLabel.transform.SetParent(source.transform);
+        try
+        {
+            var fog = go.AddComponent<FogOfWarManager>(); field.SetValue(null, fog);
+            int w = GridManager.Instance.gridSizeX, h = GridManager.Instance.gridSizeY;
+            var grid = new FogState[w, h];
+            for (int x = 0; x < w; x++) for (int y = 0; y < h; y++) grid[x, y] = FogState.Explored;
+            typeof(FogOfWarManager).GetField("sizeX", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(fog, w);
+            typeof(FogOfWarManager).GetField("sizeY", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(fog, h);
+            typeof(FogOfWarManager).GetField("player1Fog", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(fog, grid);
+            typeof(FogOfWarManager).GetField("player2Fog", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(fog, new FogState[w, h]);
+            var node = source.AddComponent<ResourceNode>(); node.amountRemaining = node.maxAmount = 1;
+            fog.LastSeenStock("Player1")[node] = 1; FogOfWarManager.RegisterResource(node);
+            node.Gather(1);
+            var ghosts = (Dictionary<ResourceNode, GameObject>)typeof(FogOfWarManager).GetField("resourceGhosts",
+                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(fog);
+            Check(node.IsDepleted && !source.activeSelf && fog.KnownStock("Player1", node) == 1 && ghosts.Count == 1,
+                $"Hidden depletion memory: depleted={node.IsDepleted}, active={source.activeSelf}, stock={fog.KnownStock("Player1", node)}, ghosts={ghosts.Count}, tile={fog.GetTileStateAtWorldPos("Player1", source.transform.position)}");
+            var ghost = ghosts[node];
+            var hud = hudObject.AddComponent<AoEHUDManager>();
+            var label = new GameObject("RememberedStock", typeof(RectTransform)).AddComponent<TMPro.TextMeshProUGUI>();
+            label.transform.SetParent(hudObject.transform);
+            hud.combatStatsText = label;
+            var show = typeof(AoEHUDManager).GetMethod("ShowResourceNode", BindingFlags.Instance | BindingFlags.NonPublic);
+            show.Invoke(hud, new object[] { node, false });
+            Check(label.text == UiText.Format("resource.lastseen", 1), "Selected hidden resource shows remembered stock, not depleted state");
+            Check(ghost.activeInHierarchy && ghost.GetComponentsInChildren<Renderer>().Length > 0
+                && ghost.GetComponentsInChildren<MonoBehaviour>().Length == 0 && ghost.GetComponentsInChildren<Collider>().Length == 0
+                && ghost.GetComponentsInChildren<Rigidbody>().Length == 0,
+                "Resource memory is render-only, never a gameplay node or collider");
+            var tile = GridManager.Instance.NodeFromWorldPoint(source.transform.position);
+            grid[tile.gridX, tile.gridY] = FogState.Visible;
+            typeof(FogOfWarManager).GetMethod("UpdateResourceGhosts", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(fog, null);
+            Check(ghosts.Count == 0 && ghost == null && fog.KnownStock("Player1", node) == 0,
+                "Revisiting the depleted site removes the remembered model and exposes zero stock");
+            show.Invoke(hud, new object[] { node, false });
+            Check(label.text == "—", "Visible depleted resource clears the remembered selection");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(hudObject); UnityEngine.Object.DestroyImmediate(source); UnityEngine.Object.DestroyImmediate(go); field.SetValue(null, old); }
+    }
+
+    private static void CheckThrowingEconomyObserver(Building producer, TeamEconomyData eco)
+    {
+        int food = eco.food, wood = eco.wood, gold = eco.gold, pop = eco.currentPopulation;
+        int calls = 0, laterCalls = 0;
+        Action fault = () => { if (++calls == 2) throw new InvalidOperationException("CP15 injected economy observer fault"); };
+        Action later = () => laterCalls++;
+        var economy = PlayerEconomy.Instance;
+        economy.OnResourcesChanged += fault; economy.OnResourcesChanged += later;
+        try
+        {
+            var plan = new ActionPlanData { plan_id = Guid.NewGuid().ToString("N"), actions = new List<ActionData>
+            { new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 2 } } };
+            bool ok = false; string error = "";
+            try { ok = AiCommanderPanel.ExecutePlanOnHost(plan, "Player1", out error); }
+            catch (Exception e) { error = e.Message; }
+            Check(ok && producer.QueueCount == 2 && laterCalls == 2,
+                $"Observer fault must not interrupt commit: ok={ok}, queue={producer.QueueCount}, later={laterCalls}, error={error}");
+            var worker = GameData.GetUnit(UnitType.Worker);
+            Check(eco.food == food - 2 * worker.cost.food && eco.wood == wood - 2 * worker.cost.wood
+                && eco.gold == gold - 2 * worker.cost.gold && eco.currentPopulation == pop + 2 * worker.populationCost,
+                "Observer failure preserves the exact cost and population for both queued units");
+        }
+        finally
+        {
+            economy.OnResourcesChanged -= fault; economy.OnResourcesChanged -= later;
+            while (producer.QueueCount > 0) producer.CancelLastQueuedUnit();
+            eco.food = food; eco.wood = wood; eco.gold = gold; eco.currentPopulation = pop;
+        }
+    }
+
+    private static void CheckClientPlanAuthority(Building producer, TeamEconomyData economy)
+    {
+        var manager = RTSNetworkManager.Instance;
+        if (manager == null) manager = new GameObject("ClientAuthorityFixture").AddComponent<RTSNetworkManager>();
+        bool original = manager.isHost;
+        int food = economy.food, queue = producer.QueueCount;
+        var plan = new ActionPlanData { plan_id = Guid.NewGuid().ToString("N"), actions = new List<ActionData>
+        { new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 } } };
+        try
+        {
+            manager.isHost = false;
+            bool accepted = AiCommanderPanel.ExecutePlanOnHost(plan, "Player1", out string reason);
+            Check(!accepted && reason.Contains(GameActionValidator.RejectionReason.NotAuthorized),
+                $"Client execution boundary must reject before validation: accepted={accepted}, reason={reason}");
+            Check(economy.food == food && producer.QueueCount == queue, "Client plan cannot alter resources or queue.");
+            manager.isHost = true;
+            Check(GameActionValidator.TryRegisterPlanExecution(plan.plan_id, manager.roomName, "Player1"),
+                "Client refusal must not consume replay identity.");
+        }
+        finally { manager.isHost = original; }
+    }
+
     [MenuItem("Tools/CSE377/Checks/Atomic Plan Legality")]
     public static void Run()
     {
@@ -35,6 +241,8 @@ public static class AtomicPlanChecks
             var tc = Building.Create(BuildingType.TownCenter, "Player1", Vector3.zero, "atomic-tc");
             tc.currentHealth = tc.maxHealth = GameData.GetBuilding(tc.buildingType).hp; // Awake is not run in Edit Mode.
             FogOfWarManager.RegisterBuilding(tc);
+            CheckClientPlanAuthority(tc, eco);
+            CheckThrowingEconomyObserver(tc, eco);
             var target = new GameObject("duplicate-worker-name").AddComponent<Unit>();
             target.unitId = "atomic-target"; target.teamId = "Player1"; target.unitType = UnitType.Spearman;
             target.currentHealth = target.maxHealth = 100; target.unitValue = 5; target.garrisonedIn = tc.buildingId;
@@ -55,6 +263,23 @@ public static class AtomicPlanChecks
             Check(tc.QueueCount == 0 && eco.food == food && eco.wood == wood && eco.gold == gold
                 && eco.numberEssence == essence && eco.currentPopulation == pop && target.unitValue == 5, "Rejected plan must not partially mutate.");
             Check(OperationService.TargetBlock(caster, def, target, def.paramMin) != null, "Manual target rule must also reject garrison.");
+            var garrisonMove = new ActionPlanData { plan_id = Guid.NewGuid().ToString("N"), actions = new List<ActionData>
+            {
+                new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 },
+                new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string> { target.unitId }, targetTile = Vector2Int.zero }
+            } };
+            var garrisonValidation = GameActionValidator.ValidatePlan(garrisonMove.actions, null, "Player1");
+            Check(!garrisonValidation.AllValid && garrisonValidation.Results[1].RejectionCode == GameActionValidator.RejectionReason.StalePlan,
+                $"Mixed train/move must reject a garrisoned mover, got valid={garrisonValidation.AllValid}, reason={garrisonValidation.Results[1].Message}");
+            Check(!AiCommanderPanel.ExecutePlanOnHost(garrisonMove, "Player1", out _) && tc.QueueCount == 0
+                && eco.food == food && eco.wood == wood && eco.gold == gold, "Garrison move must reject the entire plan before training.");
+            target.teamId = "Player2";
+            Check(GameActionValidator.ValidatePlan(garrisonMove.actions, null, "Player1").Results[1].RejectionCode
+                == GameActionValidator.RejectionReason.NotAuthorized, "Foreign move must not disclose garrison status.");
+            target.currentHealth = 0;
+            Check(GameActionValidator.ValidatePlan(garrisonMove.actions, null, "Player1").Results[1].RejectionCode
+                == GameActionValidator.RejectionReason.NotAuthorized, "Foreign move must not disclose dead status.");
+            target.teamId = "Player1"; target.currentHealth = target.maxHealth;
             target.garrisonedIn = null;
             Check(OperationService.TargetBlock(caster, def, target, def.paramMin) == null, "Available friendly target must pass common rule.");
             caster.garrisonedIn = tc.buildingId;
@@ -67,6 +292,7 @@ public static class AtomicPlanChecks
 
             CheckBuilderReservations(eco, tc);
             CheckOperationApproach(caster, target, eco, tc);
+            CheckDepletedResourceMemory();
             CheckTrainingTargets(tc, eco);
             CheckTrainingReceipts(tc);
 
@@ -173,6 +399,7 @@ public static class AtomicPlanChecks
             Check(destroyed.State == AiRequestRouter.ConstructionState.Destroyed && eco.wood == afterLoss,
                 "Site destruction is not a cancellation/refund and cannot change terminal state.");
             Debug.Log("[ConstructionReceiptChecks] PASS: host plan/site identity, unrelated building, helper, actual completion/damage, cancellation/refund, site and completed-building destruction.");
+            CheckEightActionMixedPlan(eco, tc);
         }
         finally
         {

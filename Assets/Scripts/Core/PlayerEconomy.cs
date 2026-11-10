@@ -87,7 +87,10 @@ public class PlayerEconomy : MonoBehaviour
 
     public void NotifyResourcesChanged()
     {
-        OnResourcesChanged?.Invoke();
+        if (OnResourcesChanged == null) return;
+        foreach (Action observer in OnResourcesChanged.GetInvocationList())
+            try { observer(); }
+            catch (Exception e) { Debug.LogWarning($"[PlayerEconomy] Resource observer failed ({e.GetType().Name})."); }
     }
 
     public bool CanAfford(ResourceCost cost, int popCost = 0, string teamId = null)
@@ -108,7 +111,7 @@ public class PlayerEconomy : MonoBehaviour
         eco.gold -= cost.gold;
         eco.currentPopulation += popCost;
 
-        OnResourcesChanged?.Invoke();
+        NotifyResourcesChanged();
         return true;
     }
 
@@ -120,7 +123,7 @@ public class PlayerEconomy : MonoBehaviour
         eco.wood += cost.wood;
         eco.gold += cost.gold;
         eco.currentPopulation = Mathf.Max(0, eco.currentPopulation - popCost);
-        OnResourcesChanged?.Invoke();
+        NotifyResourcesChanged();
     }
 
     public void AddResource(ResourceType type, int amount, string teamId = null)
@@ -135,7 +138,7 @@ public class PlayerEconomy : MonoBehaviour
                 eco.numberEssence = Mathf.Min(GameData.Constants.essenceStorageCap, eco.numberEssence + amount);
                 break;
         }
-        OnResourcesChanged?.Invoke();
+        NotifyResourcesChanged();
     }
 
     public bool CanAffordEssence(int amount, string teamId = null)
@@ -147,7 +150,7 @@ public class PlayerEconomy : MonoBehaviour
     {
         if (!CanAffordEssence(amount, teamId)) return false;
         GetEconomy(teamId).numberEssence -= amount;
-        OnResourcesChanged?.Invoke();
+        NotifyResourcesChanged();
         return true;
     }
 
@@ -155,7 +158,7 @@ public class PlayerEconomy : MonoBehaviour
     {
         TeamEconomyData eco = GetEconomy(teamId);
         eco.currentPopulation = Mathf.Max(0, eco.currentPopulation - popCost);
-        OnResourcesChanged?.Invoke();
+        NotifyResourcesChanged();
     }
 
     // ── Ages & technologies (technologies.json) ───────────────────────────
@@ -281,7 +284,7 @@ public class PlayerEconomy : MonoBehaviour
             }
         }
 
-        OnResourcesChanged?.Invoke();
+        NotifyResourcesChanged();
         Debug.Log($"[PlayerEconomy] Researched {tech.name} for {teamId}. Age {eco.currentAge}, pop cap {eco.maxPopulation}.");
     }
 

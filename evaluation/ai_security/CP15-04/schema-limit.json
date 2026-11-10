@@ -1,0 +1,6 @@
+{
+  "canonicalLimit": 8,
+  "atLimitValid": true,
+  "aboveLimitRejected": true,
+  "realProviderCalls": 0
+}

@@ -85,12 +85,14 @@ public class FogOfWarManager : MonoBehaviour
         ForgetLastSeen(lastSeenP2);
         seenStockP1.Clear();
         seenStockP2.Clear();
+        ClearResourceGhosts();
         DestroyFogVisuals();
         Setup3DFogVisuals();
     }
 
     private void OnDestroy()
     {
+        ClearResourceGhosts();
         if (instance == this) DestroyFogVisuals();
     }
 
@@ -525,6 +527,7 @@ public class FogOfWarManager : MonoBehaviour
 
     private void ApplyEntityVisibility()
     {
+        UpdateResourceGhosts();
         // Enemy units: only on a Visible tile.
         foreach (var u in registeredUnits)
         {
@@ -651,6 +654,7 @@ public class FogOfWarManager : MonoBehaviour
 
     // Resource stock as last seen per team: refreshed while the tile is Visible, frozen otherwise. A node depleted out
     // of sight leaves the registry but stays remembered, so its disappearance is learned only by seeing the tile.
+    private readonly System.Collections.Generic.Dictionary<ResourceNode, GameObject> resourceGhosts = new();
     private readonly System.Collections.Generic.Dictionary<ResourceNode, int> seenStockP1 = new System.Collections.Generic.Dictionary<ResourceNode, int>();
     private readonly System.Collections.Generic.Dictionary<ResourceNode, int> seenStockP2 = new System.Collections.Generic.Dictionary<ResourceNode, int>();
     private static readonly System.Collections.Generic.List<ResourceNode> StockScratch = new System.Collections.Generic.List<ResourceNode>();
@@ -681,6 +685,54 @@ public class FogOfWarManager : MonoBehaviour
     {
         foreach (var s in seen.Values) if (s.ghost != null) Destroy(s.ghost);
         seen.Clear();
+    }
+
+    public void LeaveResourceGhost(ResourceNode resource)
+    {
+        if (resource == null || resourceGhosts.ContainsKey(resource)
+            || GetTileStateAtWorldPos(localPlayerTeam, resource.transform.position) != FogState.Explored
+            || KnownStock(localPlayerTeam, resource) <= 0) return;
+        // Inactive staging prevents cloned gameplay scripts from waking; retain native mesh/LOD hierarchy only.
+        var staging = new GameObject("ResourceGhostStaging");
+        staging.SetActive(false);
+        var ghost = Instantiate(resource.gameObject, resource.transform.position, resource.transform.rotation, staging.transform);
+        foreach (var text in ghost.GetComponentsInChildren<TMPro.TMP_Text>(true))
+        { var renderer = text.GetComponent<Renderer>(); DestroyImmediate(text); if (renderer != null) DestroyImmediate(renderer); }
+        foreach (var c in ghost.GetComponentsInChildren<MonoBehaviour>(true)) DestroyImmediate(c);
+        foreach (var c in ghost.GetComponentsInChildren<Collider>(true)) DestroyImmediate(c);
+        foreach (var c in ghost.GetComponentsInChildren<Rigidbody>(true)) DestroyImmediate(c);
+        foreach (var c in ghost.GetComponentsInChildren<AudioSource>(true)) DestroyImmediate(c);
+        foreach (var c in ghost.GetComponentsInChildren<Canvas>(true)) DestroyImmediate(c);
+        foreach (var c in ghost.GetComponentsInChildren<Animator>(true)) c.enabled = false;
+        ghost.name = "LastSeenResource";
+        ghost.transform.SetParent(null, true);
+        ghost.transform.localScale = resource.transform.lossyScale;
+        DestroyImmediate(staging);
+        resourceGhosts.Add(resource, ghost);
+    }
+
+    private void UpdateResourceGhosts()
+    {
+        StockScratch.Clear();
+        foreach (var pair in resourceGhosts)
+        {
+            if (pair.Key == null || IsTileVisible(localPlayerTeam, pair.Key.transform.position)) StockScratch.Add(pair.Key);
+            else if (pair.Value != null) pair.Value.SetActive(GetTileStateAtWorldPos(localPlayerTeam, pair.Key.transform.position) == FogState.Explored);
+        }
+        foreach (var key in StockScratch) { RemoveResourceGhost(resourceGhosts[key]); resourceGhosts.Remove(key); }
+        StockScratch.Clear();
+    }
+
+    private static void RemoveResourceGhost(GameObject ghost)
+    {
+        if (ghost == null) return;
+        if (Application.isPlaying) Destroy(ghost); else DestroyImmediate(ghost);
+    }
+
+    private void ClearResourceGhosts()
+    {
+        foreach (var ghost in resourceGhosts.Values) RemoveResourceGhost(ghost);
+        resourceGhosts.Clear();
     }
 
     /// <summary>

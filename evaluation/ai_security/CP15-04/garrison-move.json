@@ -1,0 +1,26 @@
+{
+  "sourceBase": "d4c9b0c96ad72f6aac9ca93f8765da2bb90f8b4b",
+  "before": {
+    "scenario": "TRAIN Worker then MOVE own garrisoned Spearman",
+    "observedPreflightValid": true,
+    "actualPartialExecutionProven": false
+  },
+  "after": {
+    "ownGarrisonRejected": "STALE_PLAN",
+    "mixedPlanQueueAndResourcesUnchanged": true,
+    "foreignGarrisonAndDeadRejected": "NOT_AUTHORIZED before state details",
+    "AtomicPlanChecks": "PASS",
+    "PlanApprovalChecks": "PASS",
+    "compileClean": true,
+    "consoleErrors": 0
+  },
+  "scope": "Edit Mode only; no live network exploit/general rollback/atomicity acceptance",
+  "realProviderCalls": 0,
+  "realSpendUSD": 0,
+  "playModeStarted": false,
+  "hashes": {
+    "Assets/Scripts/AI/GameActionValidator.cs": "e556e34a337d33f3bc98fc94cc7bf47d99e50f19f1499fc359e40f8dfd16ab06",
+    "Assets/Scripts/Editor/AtomicPlanChecks.cs": "8157c185e526f0287977ca32454d8ec9427e510757d9260fd2fae58515bcb9d6"
+  },
+  "preservedQualitySha256": "5a7f2001180e8a57db8ff4a9db7c30f45ab9655ce7c210dc49a69809ce076817"
+}
