@@ -407,6 +407,20 @@ public class NetworkedActionRequest : MonoBehaviour
         OrderMove(u, slot, true, formationSpeed);
     }
 
+    /// <summary>What `team` knows to be at `pos`, for player-facing text (never a tile coordinate): the same lookups
+    /// OrderAt uses, so the row names what the order will actually do there.</summary>
+    public static string PlaceName(string team, Vector3 pos)
+    {
+        ResourceNode node = KnownResourceAt(team, pos);
+        if (node != null) return UiText.Format("ai.place.resource", UiText.Translate(node.resourceType.ToString()));
+        Building b = OwnBuildingAt(team, pos);
+        if (b != null) return UiText.Translate(GameData.GetBuilding(b.buildingType).name);
+        b = KnownEnemyBuildingAt(team, pos);
+        if (b != null) return UiText.Format("ai.place.enemy", UiText.Translate(GameData.GetBuilding(b.buildingType).name));
+        string zone = VisibilityService.GetZoneName(pos);
+        return zone != "Unknown" ? zone : UiText.Format("ai.place.open");
+    }
+
     // Explored by `team` only: an AI order never reveals or uses a node the team has not seen.
     private static ResourceNode KnownResourceAt(string team, Vector3 pos)
     {

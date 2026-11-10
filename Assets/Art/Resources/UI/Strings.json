@@ -2331,8 +2331,8 @@
     },
     {
       "key": "ai.cost.move",
-      "en": "Tactical Action: Move {0} units to {1} | Cost: 0",
-      "tr": "Taktik: {0} birimi {1} konumuna taşı | Maliyet: 0",
+      "en": "Tactical Action: Move {0} units → {1} | Cost: 0",
+      "tr": "Taktik: {0} birim → {1} | Maliyet: 0",
       "keyed": true
     },
     {
@@ -2558,14 +2558,14 @@
     },
     {
       "key": "ai.unknown.base_never",
-      "en": "enemy Town Center never seen",
-      "tr": "düşman Kent Merkezi hiç görülmedi",
+      "en": "no enemy building seen yet",
+      "tr": "henüz hiçbir düşman binası görülmedi",
       "keyed": true
     },
     {
       "key": "ai.unknown.base_stale",
-      "en": "enemy Town Center not in sight now",
-      "tr": "düşman Kent Merkezi şu an görünmüyor",
+      "en": "no enemy building in sight now",
+      "tr": "şu an görünen düşman binası yok",
       "keyed": true
     },
     {
@@ -2578,6 +2578,24 @@
       "key": "ai.unknown.zone",
       "en": "{0} is {1}% explored",
       "tr": "{0} bölgesi %{1} keşfedildi",
+      "keyed": true
+    },
+    {
+      "key": "ai.place.resource",
+      "en": "{0} source",
+      "tr": "{0} kaynağı",
+      "keyed": true
+    },
+    {
+      "key": "ai.place.enemy",
+      "en": "enemy {0}",
+      "tr": "düşman {0}",
+      "keyed": true
+    },
+    {
+      "key": "ai.place.open",
+      "en": "open ground",
+      "tr": "açık arazi",
       "keyed": true
     },
     {
