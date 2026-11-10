@@ -905,7 +905,11 @@ def _json_or_none(text: str) -> Any:
         return None
 
 
-_COORDINATE = re.compile(r"\(\s*\d{1,3}\s*[,;]\s*\d{1,3}\s*\)|x\s*[=:]\s*\d{1,3}\s*[,;]?\s*y\s*[=:]\s*\d{1,3}", re.I)
+_COORDINATE = re.compile(  # (68, 24) · [68, 24] · x=68, y=24 · tile 68/24 · 68,24 karosu
+    r"[(\[]\s*\d{1,3}\s*[,;/]\s*\d{1,3}\s*[)\]]"
+    r"|\bx\s*[=:]?\s*\d{1,3}\s*[,;]?\s*y\s*[=:]?\s*\d{1,3}\b"
+    r"|\b(?:tiles?|karo\w*|koordinat\w*|coordinates?)\W{0,3}\d{1,3}\s*[,;/ ]\s*\d{1,3}\b"
+    r"|\b\d{1,3}\s*[,;/]\s*\d{1,3}\s+(?:tile|karo|koordinat)", re.I)
 
 
 def _shown_texts(reply: AiReply) -> list[tuple[Any, str]]:
@@ -922,7 +926,7 @@ def has_coordinates(reply: AiReply) -> bool:
 def strip_coordinates(reply: AiReply) -> None:
     """Last resort when the model keeps writing tiles: the player never sees one."""
     clean = lambda s: re.sub(r"\s{2,}", " ", _COORDINATE.sub("", s)).replace(" .", ".").replace(" ,", ",").strip()
-    reply.message = clean(reply.message)
+    reply.message = clean(reply.message) or "—"  # never an empty reply
     for holder, key in _shown_texts(reply):
         holder[key] = clean(holder[key])
 

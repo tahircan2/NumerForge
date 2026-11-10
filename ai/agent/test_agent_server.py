@@ -1061,7 +1061,14 @@ def test_reply_never_shows_tile_coordinates():
     assert not agent_runner.has_coordinates(reply)
     assert reply.message == "İşçiyi konumundaki oduna gönderiyorum."
     assert plan["actions"][0]["target_tile"] == {"x": 15, "y": 12}, "plan data keeps the tile"
-    for ok in ("Odun 50, yiyecek 0, altın 5.", "Okçu 1,5 kat hasar verir.", "Nüfus 5/10 (5 boş).", "2 işçi (boşta) var."):
+    # Verifier (ae28b9c7): other ways to write a tile, and a reply that was only a tile.
+    for bad in ("[68, 24]", "68,24 karosuna git", "x 68 y 24", "x: 68, y: 24", "tile 68/24", "karo 68 24", "(68/24)"):
+        assert agent_runner.has_coordinates(agent_runner.AiReply(kind="answer", message=bad)), bad
+    only = agent_runner.AiReply(kind="answer", message="(68, 24)")
+    agent_runner.strip_coordinates(only)
+    assert only.message == "—"
+    for ok in ("Nüfus 12/20.", "Okçu 25 odun, 45 altın.", "2 karo menzil", "Max 20 karo", "x2 hasar",
+               "Odun 50, yiyecek 0, altın 5.", "Okçu 1,5 kat hasar verir.", "Nüfus 5/10 (5 boş).", "2 işçi (boşta) var."):
         assert not agent_runner.has_coordinates(agent_runner.AiReply(kind="answer", message=ok)), ok
 
 
