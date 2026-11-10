@@ -1,0 +1,160 @@
+[
+ {
+  "query": "Kışladan 3 mızrakçı üret.",
+  "route": "tools",
+  "steps": 2,
+  "ms": 7381,
+  "kind": "plan",
+  "tools": [
+   "get_player_resources",
+   "get_army_status",
+   "estimate_plan_cost"
+  ],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Spearman",
+    "count": 3
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "Kışladan 3 mızrakçı üretmek için plan öneriyorum. Maliyet 180 yiyecek ve 60 altın; kaynaklar yeterli. Nüfus 25/30 olduğundan üretim mevcut kapasiteye sığıyor."
+ },
+ {
+  "query": "İkinci çağa geçmek için araştırmayı başlat.",
+  "route": "tools",
+  "steps": 2,
+  "ms": 5558,
+  "kind": "plan",
+  "tools": [
+   "get_player_resources",
+   "estimate_plan_cost",
+   "get_technology_status"
+  ],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "RESEARCH",
+    "technology_id": "AgeII"
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "Age II araştırmasını başlatmayı öneriyorum. Mevcut 774 Yiyecek ve 506 Altın, gereken 400 Yiyecek ve 200 Altından fazla; plan maliyeti karşılanabilir görünüyor."
+ },
+ {
+  "query": "Queue 2 Archers at my Archery Range.",
+  "route": "tools",
+  "steps": 3,
+  "ms": 6665,
+  "kind": "plan",
+  "tools": [
+   "get_player_resources",
+   "estimate_plan_cost"
+  ],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Archer",
+    "count": 2
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "Queue 2 Archers at your Archery Range. The order costs 80 food and 80 gold and adds 2 population; it is affordable with your current resources."
+ },
+ {
+  "query": "5 okçu bas",
+  "route": "tools",
+  "steps": 5,
+  "ms": 13072,
+  "kind": "plan",
+  "tools": [
+   "get_player_resources",
+   "get_army_status",
+   "estimate_plan_cost",
+   "get_army_status",
+   "estimate_plan_cost"
+  ],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Archer",
+    "count": 4
+   }
+  ],
+  "valid": true,
+  "first_valid": false,
+  "response": "Okçuluk Alanı’nda 5. sıra kabul edilmedi; 1 okçu zaten kuyrukta olduğundan şu an yalnızca 4 boş sıra var. 4 okçuyu şimdi eğitmeyi öneriyorum; kalan 1’ini sıra açılınca yeniden kuyruğa ekleyebilirsin."
+ },
+ {
+  "query": "Train 3 workers",
+  "route": "tools",
+  "steps": 2,
+  "ms": 5268,
+  "kind": "plan",
+  "tools": [
+   "get_player_resources",
+   "estimate_plan_cost",
+   "get_army_status"
+  ],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Worker",
+    "count": 3
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "Propose training 3 Workers. It costs 150 Food and adds 3 population; you have 5 free population, so it fits the current cap."
+ },
+ {
+  "query": "Research Wheelbarrow",
+  "route": "tools",
+  "steps": 3,
+  "ms": 6559,
+  "kind": "plan",
+  "tools": [
+   "get_technology_status",
+   "estimate_plan_cost"
+  ],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "RESEARCH",
+    "technology_id": "Wheelbarrow"
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "Propose researching Wheelbarrow. It costs 75 food and 50 wood, is affordable, and increases workers’ carry capacity by 5 and movement speed by 10%."
+ },
+ {
+  "query": "Demir Mızrakları araştır",
+  "route": "tools",
+  "steps": 2,
+  "ms": 5802,
+  "kind": "plan",
+  "tools": [
+   "get_technology_status",
+   "get_player_resources",
+   "search_game_knowledge"
+  ],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "RESEARCH",
+    "technology_id": "IronSpears"
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "Demir Mızraklar araştırmasını öneriyorum. Akademi ve Kışla mevcut; teknoloji henüz araştırılmamış. Maliyet 100 yiyecek ve 50 altın, mevcut kaynakların yeterli. Tamamlanınca Mızrakçıların hasarı 2 artar."
+ }
+]

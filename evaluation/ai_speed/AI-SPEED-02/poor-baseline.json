@@ -1,0 +1,132 @@
+[
+ {
+  "query": "Kışladan 3 mızrakçı üret.",
+  "route": "tools",
+  "steps": 6,
+  "ms": 18434,
+  "kind": "answer",
+  "tools": [
+   "get_player_resources",
+   "get_army_status",
+   "estimate_plan_cost",
+   "estimate_plan_cost"
+  ],
+  "error": null,
+  "actions": [],
+  "valid": null,
+  "first_valid": false,
+  "response": "3 mızrakçı üretimi şu an kaynak yetersizliği nedeniyle reddedildi: her biri 60 yiyecek ve 20 altın istiyor; 74 yiyeceğiniz var, toplam 180 yiyecek gerektiğinden 106 eksik. Daha fazla yiyecek topladıktan sonra tekrar isteyebilirsiniz."
+ },
+ {
+  "query": "İkinci çağa geçmek için araştırmayı başlat.",
+  "route": "tools",
+  "steps": 6,
+  "ms": 17717,
+  "kind": "answer",
+  "tools": [
+   "get_player_resources",
+   "get_technology_status",
+   "estimate_plan_cost",
+   "get_player_resources"
+  ],
+  "error": null,
+  "actions": [],
+  "valid": null,
+  "first_valid": false,
+  "response": "Araştırma başlatılamadı: Age II için 400 yiyecek ve 200 altın gerekiyor; mevcut kaynakların 74 yiyecek ve 206 altın. 326 yiyecek daha topladıktan sonra yeniden deneyebilirsin."
+ },
+ {
+  "query": "Queue 2 Archers at my Archery Range.",
+  "route": "tools",
+  "steps": 5,
+  "ms": 9893,
+  "kind": "answer",
+  "tools": [
+   "get_player_resources",
+   "get_army_status",
+   "estimate_plan_cost"
+  ],
+  "error": null,
+  "actions": [],
+  "valid": null,
+  "first_valid": false,
+  "response": "The validator rejected the order: two Archers require 80 food, but you have 74. The order was not accepted; gather at least 6 more food, then request the queue again."
+ },
+ {
+  "query": "5 okçu bas",
+  "route": "tools",
+  "steps": 7,
+  "ms": 16185,
+  "kind": "answer",
+  "tools": [
+   "get_player_resources",
+   "get_army_status",
+   "estimate_plan_cost",
+   "get_player_resources"
+  ],
+  "error": null,
+  "actions": [],
+  "valid": null,
+  "first_valid": false,
+  "response": "5 okçu siparişi, poligonda yalnızca 4 boş kuyruk yeri olduğu için reddedildi. Ayrıca 200 yiyecek gerekirken 74 var. Mevcut okçu eğitimi tamamlanıp yeterli yiyecek toplandıktan sonra yeniden deneyebilirsin."
+ },
+ {
+  "query": "Train 3 workers",
+  "route": "tools",
+  "steps": 4,
+  "ms": 11988,
+  "kind": "plan",
+  "tools": [
+   "get_player_resources",
+   "get_army_status",
+   "estimate_plan_cost",
+   "estimate_plan_cost"
+  ],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Worker",
+    "count": 1
+   }
+  ],
+  "valid": true,
+  "first_valid": false,
+  "response": "Three Workers cannot be trained with your current 74 food: the order was rejected for insufficient resources. I can queue one Worker now for 50 food, leaving 24; gathering more food will be needed before training the other two."
+ },
+ {
+  "query": "Research Wheelbarrow",
+  "route": "tools",
+  "steps": 5,
+  "ms": 11743,
+  "kind": "answer",
+  "tools": [
+   "get_technology_status",
+   "get_player_resources",
+   "search_game_knowledge",
+   "estimate_plan_cost"
+  ],
+  "error": null,
+  "actions": [],
+  "valid": null,
+  "first_valid": false,
+  "response": "Wheelbarrow research was rejected: you have 74 food, but it costs 75 food and 50 wood. You are 1 food short. Gather or otherwise obtain at least 1 more food, then request the research again."
+ },
+ {
+  "query": "Demir Mızrakları araştır",
+  "route": "tools",
+  "steps": 3,
+  "ms": 9533,
+  "kind": "answer",
+  "tools": [
+   "get_player_resources",
+   "get_technology_status",
+   "estimate_plan_cost"
+  ],
+  "error": null,
+  "actions": [],
+  "valid": null,
+  "first_valid": false,
+  "response": "Demir Mızrakları araştırması reddedildi: 100 yiyecek gerekiyor, elinizde 74 var; 26 yiyecek eksik. 50 altın mevcut ve Akademi ile Kışla koşulları sağlanmış görünüyor. Yiyecek topladıktan sonra yeniden deneyin."
+ }
+]

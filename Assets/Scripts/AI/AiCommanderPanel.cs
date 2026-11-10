@@ -363,6 +363,9 @@ public class AiCommanderPanel : MonoBehaviour
             model = resp.model,
         });
         if (_badge != null) _badge.ReportReply(resp.model, resp.latency_ms);
+        // AI-UNC-01: what the player themself has not seen, from their own fog only (no model, no hidden state).
+        string coverage = KnowledgeCoverage.Line(_currentPlayerId);
+        if (coverage.Length > 0) AddChat(Plain(coverage), UiTheme.Muted);
         if (hasPlan)
         {
             plan.Normalize();

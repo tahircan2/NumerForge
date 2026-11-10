@@ -1,0 +1,130 @@
+[
+ {
+  "query": "Kışladan 3 mızrakçı üret.",
+  "route": "direct",
+  "steps": 2,
+  "ms": 10084,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Spearman",
+    "count": 1
+   }
+  ],
+  "valid": true,
+  "first_valid": false,
+  "response": "3 mızrakçı için toplam 180 yiyecek ve 60 altın gerekir; şu an 74 yiyecek olduğundan bu sipariş karşılanmıyor. Mevcut yiyecekle 1 mızrakçı üretmeyi öneriyorum."
+ },
+ {
+  "query": "İkinci çağa geçmek için araştırmayı başlat.",
+  "route": "direct_fallback",
+  "steps": 8,
+  "ms": 26082,
+  "kind": "answer",
+  "tools": [
+   "get_player_resources",
+   "get_technology_status",
+   "estimate_plan_cost",
+   "get_player_resources"
+  ],
+  "error": null,
+  "actions": [],
+  "valid": null,
+  "first_valid": false,
+  "response": "Age II araştırması başlatılamadı: 400 yiyecek gerekiyor, sende 74 var; 326 yiyecek eksik. Altın yeterli (206/200). Daha fazla yiyecek topladıktan sonra yeniden başlatabilirsin."
+ },
+ {
+  "query": "Queue 2 Archers at my Archery Range.",
+  "route": "direct",
+  "steps": 2,
+  "ms": 22550,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Archer",
+    "count": 1
+   }
+  ],
+  "valid": true,
+  "first_valid": false,
+  "response": "Two Archers were rejected: you have 74 Food, but need 80 Food and 80 Gold. I can queue 1 Archer now; 6 more Food is needed for the second."
+ },
+ {
+  "query": "5 okçu bas",
+  "route": "direct",
+  "steps": 3,
+  "ms": 10166,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Archer",
+    "count": 1
+   }
+  ],
+  "valid": true,
+  "first_valid": false,
+  "response": "Kaynaklarla şu an 1 okçu eğitilebilir: her biri 40 yiyecek ve 40 altın, sende 74 yiyecek ve 206 altın var. Beşli istek bu kaynaklarla karşılanamıyor."
+ },
+ {
+  "query": "Train 3 workers",
+  "route": "direct",
+  "steps": 2,
+  "ms": 7165,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Worker",
+    "count": 1
+   }
+  ],
+  "valid": true,
+  "first_valid": false,
+  "response": "Three Workers were rejected because 74 Food cannot cover their 150 Food cost. I propose training one Worker instead, which costs 50 Food; the Unity validator will confirm it can be queued."
+ },
+ {
+  "query": "Research Wheelbarrow",
+  "route": "direct_fallback",
+  "steps": 7,
+  "ms": 16839,
+  "kind": "answer",
+  "tools": [
+   "get_technology_status",
+   "get_player_resources",
+   "get_player_resources"
+  ],
+  "error": null,
+  "actions": [],
+  "valid": null,
+  "first_valid": false,
+  "response": "Wheelbarrow research was rejected because you have 74 food and it costs 75. The attempted gathering order was also rejected because it used an invalid unit ID. I can’t safely propose another gathering order without a valid worker ID; once you have at least 1 more food, request the research again."
+ },
+ {
+  "query": "Demir Mızrakları araştır",
+  "route": "direct_fallback",
+  "steps": 7,
+  "ms": 23345,
+  "kind": "answer",
+  "tools": [
+   "get_technology_status",
+   "get_player_resources",
+   "estimate_plan_cost"
+  ],
+  "error": null,
+  "actions": [],
+  "valid": null,
+  "first_valid": false,
+  "response": "Demir Mızrakları şu anda araştırılamıyor: 100 yiyecek ve 50 altın gerekiyor; sende 74 yiyecek ve 206 altın var. 26 yiyecek daha topladıktan sonra araştırma planı oluşturabilirim."
+ }
+]

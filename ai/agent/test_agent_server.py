@@ -313,12 +313,13 @@ def _scripted_service(reply_for, observe_instructions=None):
     return agent_runner.AgentService(model=FunctionModel(fn, stream_function=stream))
 
 
-def _with_bridge_and_gateway(service, body):
+def _with_bridge_and_gateway(service, body, direct=False):
     import agent_runner
     _FakeBridge.seen, _FakeBridge.tickets, _FakeBridge.verdict = [], [], None
     bridge = http.server.HTTPServer(("127.0.0.1", 0), _FakeBridge)
     threading.Thread(target=bridge.serve_forever, daemon=True).start()
     saved = (agent_runner._service, os.environ.get("OPENAI_API_KEY"), os.environ.get("UNITY_BRIDGE_URL"))
+    saved_direct, agent_runner.DIRECT_ANSWERS = agent_runner.DIRECT_ANSWERS, direct  # tool-path tests by default
     os.environ["OPENAI_API_KEY"] = "test"
     os.environ["UNITY_BRIDGE_URL"] = f"http://127.0.0.1:{bridge.server_port}"
     server = http.server.HTTPServer(("127.0.0.1", TEST_PORT), AgentGatewayHandler)
@@ -332,6 +333,7 @@ def _with_bridge_and_gateway(service, body):
         bridge.shutdown()
         bridge.server_close()
         agent_runner._service = saved[0]
+        agent_runner.DIRECT_ANSWERS = saved_direct
         for name, value in (("OPENAI_API_KEY", saved[1]), ("UNITY_BRIDGE_URL", saved[2])):
             if value is None: os.environ.pop(name, None)
             else: os.environ[name] = value
@@ -662,6 +664,29 @@ def test_question_language_turkish_without_special_letters():
     assert agent_runner.question_language("Okçulara karşı en iyi birim hangisi?") == "Turkish"
     assert agent_runner.question_language("Kac asker var") == "Turkish"
     assert agent_runner.question_language("Am I falling behind in technology?") == "English"
+    # Turkish without its letters and without a function word used to be answered in English.
+    for text in ("odun topla", "ordumu topla", "savunma kule kur", "okculara karsi en iyi unite", "kisla kur"):
+        assert agent_runner.question_language(text) == "Turkish", text
+    # No English function word, no Turkish word: stays English. A Turkish unit name in an English sentence too.
+    for text in ("Build house", "Train archers", "Attack now", "Tell us the cost", "Yes do it",
+                 "How many okcu do I have?", "Research binary search", "Carp diem", "carps"):
+        assert agent_runner.question_language(text) == "English", text
+
+
+def test_question_language_on_every_evaluation_prompt():
+    """Each benchmark prompt keeps its language, and the Turkish ones also when typed without Turkish letters."""
+    import agent_runner, knowledge_base
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "evaluation")
+    names = {"tr": "Turkish", "en": "English"}
+    prompts = [json.loads(line) for name in ("prompts.jsonl", "prompts_extra.jsonl")
+               for line in open(os.path.join(root, name), encoding="utf-8") if line.strip()]
+    assert len(prompts) >= 40
+    for p in prompts:
+        for text in [p["prompt"], *p.get("setup", [])]:
+            assert agent_runner.question_language(text) == names[p["lang"]], text
+            if p["lang"] == "tr":
+                folded = text.translate(knowledge_base._FOLD)
+                assert agent_runner.question_language(folded) == "Turkish", folded
 
 
 def test_wrong_counter_fails_closed_streams_progress_and_logs():
@@ -700,6 +725,14 @@ def test_counter_question_direction_and_check():
     assert agent_runner.counter_question("Okçulara karşı en iyi birim hangisi ve neden?")[1]["name"] == "Archer"
     assert agent_runner.counter_question("What's the best counter to spearmen?")[1]["name"] == "Spearman"
     assert agent_runner.counter_question("Okçular neye karşı iyi?")[1] is None
+    assert agent_runner.counter_question("What beats archers?")[1]["name"] == "Archer"
+    assert agent_runner.counter_question("Which unit beats Spearmen?")[1]["name"] == "Spearman"
+    assert agent_runner.counter_question("Okçuların karşısında ne kullanayım?")[1]["name"] == "Archer"
+    assert agent_runner.counter_question("Cavalry beats what?")[1] is None
+    assert agent_runner.counter_question("Okçuları süvariyle karşılaştır")[1] is None
+    # Two units with a new marker state a matchup; flagging the reply would replace a correct answer.
+    assert agent_runner.counter_question("Okçular süvarinin karşısında ne yapar?")[1] is None
+    assert agent_runner.counter_question("Spearmen beats cavalry, what beats spearmen?")[1] is None
     assert agent_runner.counter_problem("Okçulara karşı en iyi birim hangisi?", "En iyi birim Mızraklıdır.")
     assert agent_runner.counter_problem("Okçulara karşı en iyi birim hangisi?", "Süvariler okçuları yener.") is None
     # AR-Q2: a unit the target beats, named before the right one, is a contradiction; named after it is context.
@@ -865,3 +898,153 @@ def test_model_gets_fresh_outcomes_only_for_current_conversation(monkeypatch):
         lambda: _scripted_service(lambda _: {"kind": "answer", "message": "ok"}, instructions.append),
         body,
     )
+
+
+def test_direct_question_routing_keeps_every_tool_question_on_the_tool_path():
+    """AI-SPEED-01: a benchmark prompt goes tool-free only when it is an answer needing no unit, enemy or tile tool."""
+    import agent_runner
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "evaluation")
+    prompts = [json.loads(line) for name in ("prompts.jsonl", "prompts_extra.jsonl")
+               for line in open(os.path.join(root, name), encoding="utf-8") if line.strip()]
+    covered = {"search_game_knowledge", "get_player_resources", "get_technology_status", "get_weather_forecast"}
+    direct = [p for p in prompts if agent_runner.direct_question(p["prompt"])]
+    for p in direct:
+        assert set(p.get("expected_tools", [])) <= covered and "answer" in p["expected_kind"], p["id"]
+        assert not p.get("expected_actions"), p["id"]
+    ids = {p["id"] for p in direct}
+    assert {"TR-K1", "TR-K2", "TR-L1", "EN-K1", "EN-K2", "EN-L1"} <= ids, ids
+    for text in ("Kışladan 3 mızrakçı üret.", "Okçu eğit", "Altın madenine işçi gönder", "Tamam yap", "Yes do it",
+                 "Ordumda kaç birim var?", "Where is the enemy base?", "Build a Barracks", "Bana bir şiir yaz",
+                 # Verifier (2ee6d063): orders without a listed verb, and requests shaped like questions.
+                 "Okçu bas", "5 okçu basar mısın?", "Okcu al", "Okçu çıkar", "Okçu ekle", "Okçu istiyorum",
+                 "Okcu lazim", "Okçuları öne al", "Okçuları geliştir", "Okçu", "Archers", "Bana ev yapar mısın?",
+                 "Feodal çağa geç", "Age up", "Kışlayı yükselt", "Upgrade archers", "Archer production please",
+                 "produce archers", "spawn archers", "Recruit 3 spearmen", "hire archers", "get me archers",
+                 "give me archers", "buy archers", "I want more archers", "I need 10 archers", "Idle villagers?",
+                 "Rakibin altını ne kadar", "What is the opponent's gold?"):
+        assert not agent_runner.direct_question(text), text
+
+
+def test_direct_answer_takes_one_request_and_falls_back_when_facts_are_missing():
+    """AI-SPEED-01: a routed question is one model request with no tools offered; `need_tools` reruns the tool path."""
+    import agent_runner
+    from pydantic_ai.models.function import FunctionModel
+    from pydantic_ai.messages import ModelResponse, ToolCallPart, ToolReturnPart
+    seen = []
+
+    def fn(messages, info):
+        seen.append(([t.name for t in info.function_tools], info.instructions or ""))
+        if not info.function_tools:  # direct pass
+            lacking = "ne kadar" in str(messages[-1].parts[-1].content)
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {
+                "kind": "answer", "message": "" if lacking else "Süvari.", "need_tools": lacking})])
+        if not any(isinstance(p, ToolReturnPart) for p in messages[-1].parts):
+            return ModelResponse(parts=[ToolCallPart("get_player_resources", {})])
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"kind": "answer", "message": "3 altın."})])
+
+    def body(url, svc):
+        first = svc.ask("Okçulara karşı en iyi birim hangisi?", "Player1")
+        assert first["route"] == "direct" and first["step_count"] == 1 and first["response"] == "Süvari.", first
+        assert first["tools_called"] == ["search_game_knowledge"], first
+        assert seen[0][0] == [] and "unit_archer" in seen[0][1] and "answered without tools" in seen[0][1], seen[0]
+        second = svc.ask("Elimde ne kadar altın var?", "Player1")
+        assert second["route"] == "direct_fallback" and second["step_count"] == 3, second
+        assert second["response"] == "3 altın." and second["tools_called"] == ["get_player_resources"], second
+        assert "answered without tools" not in seen[-1][1], "the tool path keeps its unchanged instructions"
+        third = svc.ask("Üssümün yanına bir ev inşa et.", "Player1")
+        assert third["route"] == "tools" and third["step_count"] == 2, third
+    _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, direct=True)
+
+
+def test_direct_order_routing_only_plain_train_and_research_orders():
+    """AI-SPEED-02: only a plain train/research order is planned without tools; every other plan prompt keeps them."""
+    import agent_runner
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "evaluation")
+    prompts = [json.loads(line) for name in ("prompts.jsonl", "prompts_extra.jsonl")
+               for line in open(os.path.join(root, name), encoding="utf-8") if line.strip()]
+    routed = [p for p in prompts if agent_runner.direct_order(p["prompt"])]
+    for p in routed:
+        assert not p.get("expected_tools") and "plan" in p["expected_kind"], p["id"]
+        assert not agent_runner.direct_question(p["prompt"]), p["id"]
+    assert {"TR-P1", "TR-P4", "EN-P1"} <= {p["id"] for p in routed}, [p["id"] for p in routed]
+    for text in ("5 okçu bas", "Train 3 workers", "Research Wheelbarrow", "Demir Mızrakları araştır", "okcu uret"):
+        assert agent_runner.direct_order(text), text
+    for text in ("Kışladan 2 okçu üretmeli miyim?", "Should I train archers?", "Okçu üret ve saldır", "Biraz birlik üret.",
+                 "Train 2 workers and send them to wood", "Build a Barracks", "Üssümün yanına bir ev inşa et.",
+                 "Tamam yap", "Okçu", "Queue something", "Move my Spearmen to the nearest visible enemy.",
+                 "Cast ADD on my strongest unit.", "Odun toplamak için 2 işçi üret",
+                 # Verifier (4b0d5d0d): a number the code cannot read, negations, conditions, scope words.
+                 "üç mızrakçı üret", "train three spearmen", "mızrakçı üret x3", "3x mızrakçı üret",
+                 "mızrakçı üretme", "okçu üretme", "don't train archers", "okçu üretmeyi durdur", "stop training workers",
+                 "altın yeterse okçu üret", "if we have gold train an archer", "mümkün olduğunca çok okçu üret",
+                 "train as many archers as possible", "her kışlada okçu üret", "train archers in all barracks",
+                 "okçu ve mızrakçı üret savunma için", "odun için 2 işçi üret", "train workers for gold"):
+        assert not agent_runner.direct_order(text), text
+
+
+def test_direct_order_plans_in_one_request_and_other_actions_fall_back():
+    """AI-SPEED-02: a train order is one validated request; a plan with any other action reruns the tool path."""
+    import agent_runner
+    from pydantic_ai.models.function import FunctionModel
+    from pydantic_ai.messages import ModelResponse, ToolCallPart, ToolReturnPart
+    train = _plan(3)
+    move = {"summary": "s", "confidence": 0.5, "actions": [
+        {"action_type": "MOVE_GROUP", "unit_ids": ["u1"], "target_zone": "CentralCenter", "reason": "r"}]}
+    seen = []
+
+    def fn(messages, info):
+        seen.append(([t.name for t in info.function_tools], info.instructions or ""))
+        if not info.function_tools:
+            plan = move if "okçu" in str(messages[-1].parts[-1].content) else train
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name,
+                                                     {"kind": "plan", "message": "Plan.", "plan": plan})])
+        if not any(isinstance(p, ToolReturnPart) for p in messages[-1].parts):
+            return ModelResponse(parts=[ToolCallPart("get_player_resources", {})])
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"kind": "answer", "message": "araçlı"})])
+
+    def body(url, svc):
+        _FakeBridge.verdict = lambda plan: {"all_valid": True, "actions": []}
+        ready, agent_runner.order_ready = agent_runner.order_ready, lambda q, b: True  # fake bridge: no buildings
+        facts, agent_runner.order_cost_facts = agent_runner.order_cost_facts, lambda q, b: ""
+        first = svc.ask("Kışladan 3 mızrakçı üret.", "Player1")
+        assert first["route"] == "direct" and first["step_count"] == 1 and first["kind"] == "plan", first
+        assert first["action_plan"]["actions"][0]["unit_type"] == "Spearman" and first["tools_called"] == [], first
+        assert "validate_plan" in " ".join(_FakeBridge.seen), "the host validator still checks a tool-free plan"
+        assert seen[0][0] == [] and "planned without tools" in seen[0][1], seen[0]
+        second = svc.ask("3 okçu üret", "Player1")
+        assert second["route"] == "direct_fallback" and second["response"] == "araçlı", second
+        agent_runner.order_ready = ready
+        agent_runner.order_cost_facts = facts
+        third = svc.ask("Kışladan 3 mızrakçı üret.", "Player1")
+        assert third["route"] == "tools", "an order the brief cannot back keeps the tool path"
+    _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, direct=True)
+
+
+def test_order_ready_only_when_the_brief_shows_the_order_can_be_queued():
+    """AI-SPEED-02: an order the validator would reject keeps the tool path (measured slower without tools)."""
+    import agent_runner
+    brief = {"economy": {"food": 200, "wood": 100, "gold": 100, "current_population": 10, "max_population": 20,
+                         "current_age": 1},
+             "technology": {"current_age": 1, "researched": []},
+             "buildings": {"Barracks": {"count": 1, "under_construction": 0, "queued": 0},
+                           "Academy": {"count": 1, "under_construction": 0, "queued": 0}}}
+    ready = lambda q, **eco: agent_runner.order_ready(q, dict(brief, economy=dict(brief["economy"], **eco)))
+    assert ready("Kışladan 3 mızrakçı üret.") and ready("Train a spearman") and ready("Research Wheelbarrow")
+    assert not ready("Kışladan 3 mızrakçı üret.", food=179), "not enough food"
+    facts = agent_runner.order_cost_facts("Kışladan 3 mızrakçı üret.", brief)
+    assert "3 x Spearman" in facts and "180 food, 60 gold" in facts and "200 food, 100 gold" in facts, facts
+    assert "uses 3, 10 free" in facts and "75 food, 50 wood" in agent_runner.order_cost_facts(
+        "Research Wheelbarrow", brief), facts
+    assert not ready("Kışladan 3 mızrakçı üret.", current_population=18), "no population room"
+    assert not ready("6 mızrakçı üret", food=999, gold=999), "more than the queue holds"
+    assert not ready("Train 2 archers"), "no Archery Range"
+    assert not ready("Train 2 cavalry", food=999, gold=999), "Age II unit"
+    assert not ready("İkinci çağa geçmek için araştırmayı başlat."), "400 food needed"
+    assert ready("İkinci çağa geçmek için araştırmayı başlat.", food=400, gold=200)
+    assert not ready("Train 2 spearmen and 3 archers", food=999, gold=999), "two units, two numbers"
+    assert not agent_runner.order_ready("Train a spearman", {"error": "bridge"})
+    studying = dict(brief, buildings=dict(brief["buildings"], Academy={"count": 1, "under_construction": 0,
+                                                                        "queued": 1, "researching": "IronSpears"}))
+    assert not agent_runner.order_ready("Research Wheelbarrow", studying), "a research is already running"
+    busy = dict(brief, buildings=dict(brief["buildings"], Barracks={"count": 1, "under_construction": 0, "queued": 4}))
+    assert not agent_runner.order_ready("2 mızrakçı üret", busy), "queue room"
