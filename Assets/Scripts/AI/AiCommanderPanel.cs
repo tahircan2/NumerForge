@@ -62,6 +62,7 @@ public class AiCommanderPanel : MonoBehaviour
 
     // ── Runtime state ─────────────────────────────────────────────────────
     private ActionPlanData _pendingPlan;  // Section 64.1: single pending plan
+    private float _planShownAt, _nextAgeTick;  // real time: a waiting plan shows its age, the host still revalidates on approval
     private ActionPlanData _shownPlan;    // last plan on screen, approvable or not (Why / Fix read it)
     private readonly List<(TMP_Text label, ActionData action, string prefix, string suffix)> costRows = new();
     private readonly HashSet<(Unit, string)> previewCasts = new();
@@ -557,6 +558,12 @@ public class AiCommanderPanel : MonoBehaviour
             if (cancelLabel != null) cancelLabel.text = uiLanguage == 0 ? "İptal" : "Cancel";
             if (latestLabel != null) latestLabel.text = uiLanguage == 0 ? "Yeni mesaj" : "New message";
         }
+        if (_pendingPlan != null && Time.unscaledTime >= _nextAgeTick)
+        {
+            _nextAgeTick = Time.unscaledTime + 1f;
+            SetText(confidenceText, UiText.Format("ai.confidence", _pendingPlan.confidence) + " · "
+                + UiText.Format("ai.plan.age", Mathf.FloorToInt(Time.unscaledTime - _planShownAt)));
+        }
         if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)
         {
             _pendingPlan = null;
@@ -621,6 +628,8 @@ public class AiCommanderPanel : MonoBehaviour
         bool rejected = verdict != null && verdict.validation_status != "valid";
         _shownPlan = plan;
         _pendingPlan = rejected ? null : plan;   // Overwrites previous (Section 64.1); a rejected plan is never approvable
+        _planShownAt = Time.unscaledTime;
+        _nextAgeTick = 0f;
         _currentPlayerId = playerId;
         PopulateUI(plan, verdict);
         if (approveButton != null) approveButton.interactable = !queryBusy && !rejected;
@@ -1381,6 +1390,8 @@ public class CommanderDecisionLog
 public class ActionPlanData
 {
     [NonSerialized] public string hostConversation;
+    // Host only: what each MOVE_GROUP unit was doing when the plan was made (VisibilityService.Activity).
+    [NonSerialized] public Dictionary<string, string> hostUnitJobs;
     public string summary;
     public float confidence;
     public int snapshotVersion;

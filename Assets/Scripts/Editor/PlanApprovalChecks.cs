@@ -48,7 +48,17 @@ public static class PlanApprovalChecks
             Check(AiRequestRouter.TryReadDecision(Encoding.UTF8.GetBytes(JsonUtility.ToJson(new AiRequestRouter.PlanDecision { plan_id = a, approve = false })), out decision)
                 && !decision.approve, "Reject round trip.");
 
+            // Owner rule 2026-11-10: a unit that took up other work after the plan makes the approval fail.
+            Check(!AiRequestRouter.Reassigned("IDLE", "IDLE") && !AiRequestRouter.Reassigned("GATHERING_WOOD", "CARRYING_WOOD")
+                && !AiRequestRouter.Reassigned("MOVING", "IDLE") && !AiRequestRouter.Reassigned("IDLE", "ATTACKING")
+                && !AiRequestRouter.Reassigned("MOVING", "HOLDING"), "Same job, a freed unit or self-defence is not a new order.");
+            Check(AiRequestRouter.Reassigned("IDLE", "GATHERING_GOLD") && AiRequestRouter.Reassigned("GATHERING_WOOD", "CARRYING_GOLD")
+                && AiRequestRouter.Reassigned("IDLE", "MOVING") && AiRequestRouter.Reassigned("GATHERING_FOOD", "BUILDING"),
+                "New work since the plan is a new order.");
+            Check(UiText.Format("ai.plan.reassigned").Length > 0 && UiText.Format("ai.plan.age", 5).Contains("5"), "Catalog has the plan texts.");
+
             remember.Invoke(router, new object[] { "Player1", Body(a), a });
+            Check(plans["Player1"].hostUnitJobs != null && plans["Player1"].hostUnitJobs.Count == 0, "No such unit: nothing recorded, nothing blocks.");
             Check(!Take("Player2", a, out _) && plans.Count == 1, "Cross-team consume must fail without dropping owner plan.");
             Check(!Take("Player1", b, out _) && plans.Count == 1, "Unknown ID must not replace canonical plan.");
             Check(Take("Player1", a, out var canonical) && canonical.actions[0].actionType == "MOVE_GROUP", "Host canonical plan must normalize.");

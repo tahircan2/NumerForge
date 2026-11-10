@@ -261,6 +261,8 @@ looked, `resource_sites` / `enemy_buildings` list what it found; then send worke
 BUILDING, GATHERING_<RESOURCE>, CARRYING_<RESOURCE>. The brief's `army.activity` counts them per unit type. Idle
 workers waste the economy: when asked what to do, put them to work (MOVE_GROUP to a `resource_sites` tile). To change
 what a unit does, give it a new MOVE_GROUP order; the new order replaces the old one.
+Choose IDLE units first. Order a unit that is doing something else only when the player's words ask for that working
+unit or no idle unit of its type exists; then say in `message` which job the order interrupts.
 
 ## How to play (when the player asks what to do or how to win)
 The "Situation facts" section is computed by the game from the brief and the rule files: it is exact. Never contradict
@@ -319,6 +321,7 @@ class Deps:
     validation: Optional[dict] = None
     first_plan_valid: Optional[bool] = None  # A7: plan validity before the validator loop corrected it
     counter_fallback: bool = False  # AR-Q2: the model's counter stayed wrong, units.json's answer replaced it
+    busy_warned: bool = False  # AI-PANEL-E: the one reminder to prefer idle units was already sent
     order: bool = False  # AI-SPEED-02: a train / research order planned without tools
     knowledge: Optional[list] = None  # AI-SPEED-01: records already retrieved for a question answered without tools
 
@@ -664,13 +667,31 @@ def send_idle_scouts(question: str, plan: dict, brief: Any) -> None:
             a["target_zone"] = zone
 
 
-def _own_workers(ctx: RunContext[Deps]) -> set:
-    found = set()
+def busy_unit_problem(plan: dict, units: dict) -> Optional[str]:
+    """Why a MOVE_GROUP takes a working unit although an idle one of its type is free, or None. `units`: own unit id →
+    (unit_type, activity) from get_army_status."""
+    ordered = {u for a in plan.get("actions") or [] for u in a.get("unit_ids") or []}
+    idle = {}
+    for uid, (kind, activity) in units.items():
+        if activity == "IDLE" and uid not in ordered:
+            idle.setdefault(kind, []).append(uid)
+    for i, a in enumerate(plan.get("actions") or []):
+        for uid in (a.get("unit_ids") or []) if a.get("action_type") == "MOVE_GROUP" else []:
+            kind, activity = units.get(uid, (None, None))
+            if activity and activity != "IDLE" and idle.get(kind):
+                return (f"action {i + 1}: unit {uid} is {activity}, but idle {kind} unit(s) {idle[kind][:5]} are free. Use "
+                        "the idle ones; keep the working unit only if the player's words ask for that unit, and then "
+                        "resubmit the plan unchanged.")
+    return None
+
+
+def _own_units(ctx: RunContext[Deps]) -> dict:
+    found = {}
 
     def walk(v):
         if isinstance(v, dict):
-            if v.get("unit_type") == "Worker" and isinstance(v.get("unit_id"), str):
-                found.add(v["unit_id"])
+            if isinstance(v.get("unit_id"), str) and isinstance(v.get("unit_type"), str):
+                found[v["unit_id"]] = (v["unit_type"], v.get("activity") or "")
             for x in v.values():
                 walk(x)
         elif isinstance(v, list):
@@ -681,6 +702,10 @@ def _own_workers(ctx: RunContext[Deps]) -> set:
             if isinstance(p, ToolReturnPart):
                 walk(p.content if not isinstance(p.content, str) else _json_or_none(p.content))
     return found
+
+
+def _own_workers(ctx: RunContext[Deps]) -> set:
+    return {uid for uid, (kind, _) in _own_units(ctx).items() if kind == "Worker"}
 
 
 _BUILDINGS = {r["data"]["name"]: r["data"] for r in knowledge_base.records() if r["type"] == "building"}
@@ -957,6 +982,10 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
         if not problem:
             problem = (gather_problem(str(ctx.prompt or ""), reply.plan, ctx.deps.brief, _own_workers(ctx))
                        or redundant_problem(str(ctx.prompt or ""), reply.plan, ctx.deps.brief) or "")
+        # Asked once (the player may have meant the working unit) and never on the last try, which must be validated.
+        if not problem and not ctx.deps.busy_warned and ctx.retry < ctx.max_retries:
+            problem = busy_unit_problem(reply.plan, _own_units(ctx)) or ""
+            ctx.deps.busy_warned = bool(problem)
         if problem.startswith("action") and "tool data" in problem:
             problem += (". Use an exact tile: an enemy_buildings / resource_sites / base_tile entry of the brief, a "
                         "visible enemy's tile, or a get_build_sites tile; or use target_zone")
