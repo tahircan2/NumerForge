@@ -458,10 +458,14 @@ DIRECT_ANSWERS = os.getenv("AI_DIRECT_ANSWERS", "1") != "0"
 _NEEDS_TOOLS_WORDS = set("""kur kurun kuralim dik dikin yap yapin yapalim et edin evet tamam devam can hp us
 build train queue put place move send attack gather collect harvest research cast plan use make create start cancel
 proceed ahead yes ok okay sure resend same again army armies military soldier soldiers troops enemy enemies opponent
-health weakest strongest visible see attacking attacked threat base where near nearest closest position""".split())
+health weakest strongest visible see attacking attacked threat base where near nearest closest position
+bas basalim basar al alin alalim ekle gec gecelim lazim istiyorum ister misin misiniz musun musunuz
+produce spawn recruit hire buy get give want need upgrade advance production more please""".split())
 _NEEDS_TOOLS_STEMS = ("uret", "egit", "insa", "gonder", "saldir", "topla", "arastir", "baslat", "planla", "tasi", "yolla",
                       "getir", "kullan", "olustur", "yerlestir", "iptal", "onayla", "ordu", "asker", "birlik", "dusman",
-                      "rakip", "gorebil", "gorun", "saglik", "zayif", "tehdit", "nerede", "yakin", "ussu", "ayni")
+                      "rakip", "rakib", "bast", "cikar", "yukselt", "gelistir", "yapar", "yapabil", "gorebil", "gorun", "saglik", "zayif", "tehdit", "nerede", "yakin", "ussu", "ayni")
+_QUESTION_WORDS = set("ne nedir neler nasil hangi hangisi kac neden niye mi mu midir what whats which how why "
+                      "when does is are am".split())
 _BRIEF_STEMS = ("altin", "odun", "yemek", "yiyecek", "gida", "kaynak", "gold", "wood", "food", "resource", "teknoloji",
                 "technolog", "hava", "weather", "nufus", "population", "essence")
 
@@ -471,7 +475,9 @@ def direct_question(question: str) -> bool:
     about the economy, technology or weather the brief carries, and it neither orders something nor needs unit ids,
     enemy positions or tiles. Unsure means False (the tool path)."""
     words = knowledge_base.tokens(question)
-    if any(w in _NEEDS_TOOLS_WORDS or w.startswith(_NEEDS_TOOLS_STEMS) for w in words):
+    # An order has no question word ("Okçu bas", "Archers", "Age up"); only a real question may skip the tools.
+    if not _QUESTION_WORDS & set(words) or any(w in _NEEDS_TOOLS_WORDS or w.startswith(_NEEDS_TOOLS_STEMS)
+                                                for w in words):
         return False
     return bool(counter_question(question)[1] or knowledge_base.entity_matches(question)
                 or any(w.startswith(_BRIEF_STEMS) for w in words))

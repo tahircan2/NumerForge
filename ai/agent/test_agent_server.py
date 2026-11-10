@@ -914,7 +914,14 @@ def test_direct_question_routing_keeps_every_tool_question_on_the_tool_path():
     ids = {p["id"] for p in direct}
     assert {"TR-K1", "TR-K2", "TR-L1", "EN-K1", "EN-K2", "EN-L1"} <= ids, ids
     for text in ("Kışladan 3 mızrakçı üret.", "Okçu eğit", "Altın madenine işçi gönder", "Tamam yap", "Yes do it",
-                 "Ordumda kaç birim var?", "Where is the enemy base?", "Build a Barracks", "Bana bir şiir yaz"):
+                 "Ordumda kaç birim var?", "Where is the enemy base?", "Build a Barracks", "Bana bir şiir yaz",
+                 # Verifier (2ee6d063): orders without a listed verb, and requests shaped like questions.
+                 "Okçu bas", "5 okçu basar mısın?", "Okcu al", "Okçu çıkar", "Okçu ekle", "Okçu istiyorum",
+                 "Okcu lazim", "Okçuları öne al", "Okçuları geliştir", "Okçu", "Archers", "Bana ev yapar mısın?",
+                 "Feodal çağa geç", "Age up", "Kışlayı yükselt", "Upgrade archers", "Archer production please",
+                 "produce archers", "spawn archers", "Recruit 3 spearmen", "hire archers", "get me archers",
+                 "give me archers", "buy archers", "I want more archers", "I need 10 archers", "Idle villagers?",
+                 "Rakibin altını ne kadar", "What is the opponent's gold?"):
         assert not agent_runner.direct_question(text), text
 
 
