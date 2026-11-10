@@ -2539,6 +2539,42 @@
       "keyed": true
     },
     {
+      "key": "ai.coverage",
+      "en": "Knowledge coverage: {0}% of the map explored",
+      "tr": "Bilgi kapsamı: haritanın %{0} kadarı keşfedildi",
+      "keyed": true
+    },
+    {
+      "key": "ai.unknowns",
+      "en": "Not known: {0}",
+      "tr": "Bilmediklerim: {0}",
+      "keyed": true
+    },
+    {
+      "key": "ai.unknown.base_never",
+      "en": "enemy Town Center never seen",
+      "tr": "düşman Kent Merkezi hiç görülmedi",
+      "keyed": true
+    },
+    {
+      "key": "ai.unknown.base_stale",
+      "en": "enemy Town Center not in sight now",
+      "tr": "düşman Kent Merkezi şu an görünmüyor",
+      "keyed": true
+    },
+    {
+      "key": "ai.unknown.no_enemy",
+      "en": "no enemy unit in sight now",
+      "tr": "şu an görünen düşman birimi yok",
+      "keyed": true
+    },
+    {
+      "key": "ai.unknown.zone",
+      "en": "{0} is {1}% explored",
+      "tr": "{0} bölgesi %{1} keşfedildi",
+      "keyed": true
+    },
+    {
       "key": "ai.feedback.up",
       "en": "Helpful",
       "tr": "Faydalı",
