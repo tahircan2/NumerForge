@@ -1,0 +1,120 @@
+M	Assets/Art/Animation/AC_UNIT_Horse.controller
+M	Assets/Art/Animation/AC_UNIT_Humanoid.controller
+M	Assets/Art/Animation/AC_UNIT_Rider.controller
+M	Assets/Art/Animation/AC_UNIT_Siege.controller
+M	Assets/Art/Animation/AOC_UNIT_Archer.overrideController
+M	Assets/Art/Animation/AOC_UNIT_NumericAdept.overrideController
+M	Assets/Art/Animation/AOC_UNIT_Spearman.overrideController
+M	Assets/Art/Animation/AOC_UNIT_Worker.overrideController
+M	Assets/Art/Animation/Baked/ST_Archer_AttackIdle.anim
+M	Assets/Art/Animation/Baked/ST_Archer_Die.anim
+M	Assets/Art/Animation/Baked/ST_Archer_Hit.anim
+M	Assets/Art/Animation/Baked/ST_Archer_Idle.anim
+M	Assets/Art/Animation/Baked/ST_Archer_March.anim
+M	Assets/Art/Animation/Baked/ST_Archer_Reload.anim
+M	Assets/Art/Animation/Baked/ST_Archer_Run.anim
+M	Assets/Art/Animation/Baked/ST_Archer_Strike.anim
+M	Assets/Art/Animation/Baked/ST_Cavalry_Ride.anim
+M	Assets/Art/Animation/Baked/ST_NumericAdept_AttackIdle.anim
+M	Assets/Art/Animation/Baked/ST_NumericAdept_Idle.anim
+M	Assets/Art/Animation/Baked/ST_NumericAdept_March.anim
+M	Assets/Art/Animation/Baked/ST_NumericAdept_Run.anim
+M	Assets/Art/Animation/Baked/ST_Spearman_Idle.anim
+M	Assets/Art/Animation/Baked/ST_Spearman_March.anim
+M	Assets/Art/Animation/Baked/ST_Spearman_Run.anim
+M	Assets/Art/Animation/Baked/ST_Spearman_Strike.anim
+M	Assets/Art/Animation/Baked/ST_Worker_AttackIdle.anim
+M	Assets/Art/Animation/Baked/ST_Worker_Build.anim
+M	Assets/Art/Animation/Baked/ST_Worker_Chop.anim
+M	Assets/Art/Animation/Baked/ST_Worker_Die.anim
+M	Assets/Art/Animation/Baked/ST_Worker_Gather.anim
+M	Assets/Art/Animation/Baked/ST_Worker_Hit.anim
+M	Assets/Art/Animation/Baked/ST_Worker_Idle.anim
+M	Assets/Art/Animation/Baked/ST_Worker_March.anim
+M	Assets/Art/Animation/Baked/ST_Worker_Mine.anim
+M	Assets/Art/Animation/Baked/ST_Worker_Run.anim
+A	Assets/Art/Animation/Baked/ST_Worker_Sow.anim
+A	Assets/Art/Animation/Baked/ST_Worker_Sow.anim.meta
+M	Assets/Art/Animation/Baked/ST_Worker_Strike.anim
+A	Assets/Art/Resources/Audio/Music/mus_battle.mp3
+A	Assets/Art/Resources/Audio/Music/mus_battle.mp3.meta
+M	Assets/Art/Resources/UI/Credits.txt
+A	Assets/Art/Resources/UI/Icons/Bld_Farm.png
+A	Assets/Art/Resources/UI/Icons/Bld_Farm.png.meta
+A	Assets/Art/Resources/UI/Icons/Bld_Tower.png
+A	Assets/Art/Resources/UI/Icons/Bld_Tower.png.meta
+A	Assets/Art/Resources/UI/Icons/Bld_Wall.png
+A	Assets/Art/Resources/UI/Icons/Bld_Wall.png.meta
+M	Assets/Art/Resources/UI/Strings.json
+A	Assets/Art/Source/KevinIglesias.meta
+A	Assets/Art/Source/KevinIglesias/HumanM@FarmingWithPlow01_R - Begin.fbx
+A	Assets/Art/Source/KevinIglesias/HumanM@FarmingWithPlow01_R - Begin.fbx.meta
+A	Assets/Art/Source/KevinIglesias/HumanM@FarmingWithPlow01_R - Loop.fbx
+A	Assets/Art/Source/KevinIglesias/HumanM@FarmingWithPlow01_R - Loop.fbx.meta
+A	Assets/Art/Source/KevinIglesias/HumanM@FarmingWithPlow01_R - Stop.fbx
+A	Assets/Art/Source/KevinIglesias/HumanM@FarmingWithPlow01_R - Stop.fbx.meta
+A	Assets/Art/Source/KevinIglesias/HumanM@Gathering01.fbx
+A	Assets/Art/Source/KevinIglesias/HumanM@Gathering01.fbx.meta
+A	Assets/Art/Source/KevinIglesias/HumanM@Gathering02.fbx
+A	Assets/Art/Source/KevinIglesias/HumanM@Gathering02.fbx.meta
+A	Assets/Art/Source/KevinIglesias/HumanM@Gathering03.fbx
+A	Assets/Art/Source/KevinIglesias/HumanM@Gathering03.fbx.meta
+A	Assets/Art/Source/KevinIglesias/HumanM@HammeringGround01_R - Begin.fbx
+A	Assets/Art/Source/KevinIglesias/HumanM@HammeringGround01_R - Begin.fbx.meta
+A	Assets/Art/Source/KevinIglesias/HumanM@HammeringGround01_R - Loop.fbx
+A	Assets/Art/Source/KevinIglesias/HumanM@HammeringGround01_R - Loop.fbx.meta
+A	Assets/Art/Source/KevinIglesias/HumanM@HammeringGround01_R - Stop.fbx
+A	Assets/Art/Source/KevinIglesias/HumanM@HammeringGround01_R - Stop.fbx.meta
+A	Assets/Art/Source/KevinIglesias/HumanM@Idle01.fbx
+A	Assets/Art/Source/KevinIglesias/HumanM@Idle01.fbx.meta
+A	Assets/Art/Source/KevinIglesias/HumanM@MiningOneHand01_R - Ground.fbx
+A	Assets/Art/Source/KevinIglesias/HumanM@MiningOneHand01_R - Ground.fbx.meta
+A	Assets/Art/Source/KevinIglesias/HumanM@MiningOneHand01_R - Wall.fbx
+A	Assets/Art/Source/KevinIglesias/HumanM@MiningOneHand01_R - Wall.fbx.meta
+A	Assets/Art/Source/KevinIglesias/HumanM_Model.fbx
+A	Assets/Art/Source/KevinIglesias/HumanM_Model.fbx.meta
+M	Assets/Art/Source/OV04/OV_farm.fbx.meta
+M	Assets/Scripts/AI/SoloBotController.cs
+M	Assets/Scripts/Buildings/Building.cs
+M	Assets/Scripts/Buildings/BuildingPlacementManager.cs
+M	Assets/Scripts/Buildings/Farm.cs
+M	Assets/Scripts/Buildings/Tower.cs
+M	Assets/Scripts/Core/GameData.cs
+M	Assets/Scripts/Core/MatchCoach.cs
+M	Assets/Scripts/Editor/FarmChecks.cs
+M	Assets/Scripts/Editor/UnitAnimatorBuilder.cs
+M	Assets/Scripts/Editor/UnitMotion.cs
+M	Assets/Scripts/Networking/ClientNetworkSync.cs
+M	Assets/Scripts/Networking/NetworkCommandChecks.cs
+M	Assets/Scripts/Networking/NetworkedActionRequest.cs
+M	Assets/Scripts/Networking/UnityLiveStateBridge.cs
+M	Assets/Scripts/Resources/ResourceNode.cs
+M	Assets/Scripts/UI/AoEHUDManager.cs
+A	Assets/Scripts/UI/MatchChart.cs
+A	Assets/Scripts/UI/MatchChart.cs.meta
+M	Assets/Scripts/UI/VictoryScreenUI.cs
+A	Assets/Scripts/Units/AnimationMarkerSink.cs
+A	Assets/Scripts/Units/AnimationMarkerSink.cs.meta
+M	Assets/Scripts/Units/Unit.cs
+M	Assets/Scripts/Units/WorkerUnit.cs
+A	Assets/Scripts/Visuals/FarmFieldView.cs
+A	Assets/Scripts/Visuals/FarmFieldView.cs.meta
+A	Assets/Scripts/Visuals/TowerGuard.cs
+A	Assets/Scripts/Visuals/TowerGuard.cs.meta
+M	ai/rag/knowledge/buildings.json
+M	ai/rag/knowledge/hypotheses.json
+M	ai/rag/knowledge/rules.md
+M	docs/assets/LICENSES.md
+M	docs/ops/PENDING_VERIFICATION.md
+M	evaluation/bot_arena/metrics.jsonl
+M	evaluation/bot_arena/results.csv
+M	evaluation/bot_arena/summary.md
+M	evaluation/release_gate/RC01/gate.json
+M	tasks/active/AI-EXP-05B-farm-state.md
+M	tasks/active/AI-EXP-05C-builder-reservations.md
+M	tasks/active/AI-EXP-05D-operation-approach.md
+M	tasks/active/AI-EXP-05E-training-targets.md
+M	tasks/active/AI-EXP-05F-prompt-ssot.md
+M	tasks/active/AI-EXP-06B-training-receipts.md
+M	tasks/active/AI-EXP-06C-building-receipts.md
+M	tasks/active/AI-EXP-06D-filtered-outcome-panel.md

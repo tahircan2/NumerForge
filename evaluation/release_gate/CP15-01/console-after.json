@@ -1,0 +1,48 @@
+{
+  "success": true,
+  "message": "Retrieved 6 log entries.",
+  "data": [
+    {
+      "type": "Warning",
+      "message": "[MapNetworkHandshake] VERSION_MISMATCH_GAMEDATA: Gameplay data differs. Both players need the same game update.",
+      "file": "Assets/Scripts/Map/MapNetworkHandshake.cs",
+      "line": 67,
+      "stackTrace": null
+    },
+    {
+      "type": "Warning",
+      "message": "[MapNetworkHandshake] VERSION_MISMATCH_GAMEDATA: Gameplay data differs. Both players need the same game update.",
+      "file": "Assets/Scripts/Map/MapNetworkHandshake.cs",
+      "line": 67,
+      "stackTrace": null
+    },
+    {
+      "type": "Warning",
+      "message": "[MapNetworkHandshake] VERSION_MISMATCH_GAMEDATA: Gameplay data differs. Both players need the same game update.",
+      "file": "Assets/Scripts/Map/MapNetworkHandshake.cs",
+      "line": 67,
+      "stackTrace": null
+    },
+    {
+      "type": "Warning",
+      "message": "[AiCommander FAIL] Player1 plan '0c3b2b95e4d9402e824cfd4825cd3fd5' rejected atomically: [STALE_PLAN: Target unit 'atomic-target' is garrisoned] ",
+      "file": "Assets/Scripts/AI/AiCommanderPanel.cs",
+      "line": 1085,
+      "stackTrace": null
+    },
+    {
+      "type": "Warning",
+      "message": "[AiCommander FAIL] Player1 plan 'aaf643eac8384cd783a6a61ad40ef7fe' rejected atomically: [TARGET_NOT_FOUND: No free living Worker to build 'House'] ",
+      "file": "Assets/Scripts/AI/AiCommanderPanel.cs",
+      "line": 1085,
+      "stackTrace": null
+    },
+    {
+      "type": "Warning",
+      "message": "[AiCommander FAIL] Player1 plan '7d761f7a50fa47f3b4b72435f0efe76b' rejected atomically: [TARGET_NOT_FOUND: No free living Worker to build 'House'] ",
+      "file": "Assets/Scripts/AI/AiCommanderPanel.cs",
+      "line": 1085,
+      "stackTrace": null
+    }
+  ]
+}

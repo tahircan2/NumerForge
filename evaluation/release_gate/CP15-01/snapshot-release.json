@@ -1,0 +1,79 @@
+{
+  "assets": [
+    {
+      "apiUrl": "https://api.github.com/repos/tahircan2/NumerForge/releases/assets/702095317",
+      "contentType": "application/zip",
+      "createdAt": "2026-11-02T14:51:46Z",
+      "digest": "sha256:9969b14c3ed394182e3689125b925c3645dce5defc87949285b30f21d1af90ac",
+      "downloadCount": 0,
+      "id": "RA_kwDOUchXUc4p2R_V",
+      "label": "",
+      "name": "NumerForge-visuals-2026-11-02.zip",
+      "size": 117831903,
+      "state": "uploaded",
+      "updatedAt": "2026-11-02T14:52:37Z",
+      "url": "https://github.com/tahircan2/NumerForge/releases/download/snapshot-2026-11-02-pre-ai/NumerForge-visuals-2026-11-02.zip"
+    },
+    {
+      "apiUrl": "https://api.github.com/repos/tahircan2/NumerForge/releases/assets/702095314",
+      "contentType": "application/zip",
+      "createdAt": "2026-11-02T14:51:46Z",
+      "digest": "sha256:4e48c17df04eea7413b981c81fbf072cf8576988ec364ba24b753cd7dceb81fa",
+      "downloadCount": 0,
+      "id": "RA_kwDOUchXUc4p2R_S",
+      "label": "",
+      "name": "NumerForge-Windows-snapshot-2026-11-02-pre-ai.zip",
+      "size": 142330831,
+      "state": "uploaded",
+      "updatedAt": "2026-11-02T14:52:43Z",
+      "url": "https://github.com/tahircan2/NumerForge/releases/download/snapshot-2026-11-02-pre-ai/NumerForge-Windows-snapshot-2026-11-02-pre-ai.zip"
+    },
+    {
+      "apiUrl": "https://api.github.com/repos/tahircan2/NumerForge/releases/assets/702095312",
+      "contentType": "application/json",
+      "createdAt": "2026-11-02T14:51:46Z",
+      "digest": "sha256:9bbb72a2277524805ccd2e34c0b742adb676f828faa884302251ef8f8883b133",
+      "downloadCount": 0,
+      "id": "RA_kwDOUchXUc4p2R_Q",
+      "label": "",
+      "name": "release-manifest.json",
+      "size": 79098,
+      "state": "uploaded",
+      "updatedAt": "2026-11-02T14:51:47Z",
+      "url": "https://github.com/tahircan2/NumerForge/releases/download/snapshot-2026-11-02-pre-ai/release-manifest.json"
+    },
+    {
+      "apiUrl": "https://api.github.com/repos/tahircan2/NumerForge/releases/assets/702095315",
+      "contentType": "application/octet-stream",
+      "createdAt": "2026-11-02T14:51:46Z",
+      "digest": "sha256:17fa24313c24f4c659b98dd666cb1c4a980d81a8d58985e4ccfe1966b58fcd0c",
+      "downloadCount": 0,
+      "id": "RA_kwDOUchXUc4p2R_T",
+      "label": "",
+      "name": "release-notes.md",
+      "size": 2740,
+      "state": "uploaded",
+      "updatedAt": "2026-11-02T14:51:47Z",
+      "url": "https://github.com/tahircan2/NumerForge/releases/download/snapshot-2026-11-02-pre-ai/release-notes.md"
+    },
+    {
+      "apiUrl": "https://api.github.com/repos/tahircan2/NumerForge/releases/assets/702095308",
+      "contentType": "application/json",
+      "createdAt": "2026-11-02T14:51:46Z",
+      "digest": "sha256:70067864ccdcc21448d4a3b87d8c24b6cc83047c2f9737f871ffc0f26672a56b",
+      "downloadCount": 0,
+      "id": "RA_kwDOUchXUc4p2R_M",
+      "label": "",
+      "name": "visuals-manifest.json",
+      "size": 42791,
+      "state": "uploaded",
+      "updatedAt": "2026-11-02T14:51:47Z",
+      "url": "https://github.com/tahircan2/NumerForge/releases/download/snapshot-2026-11-02-pre-ai/visuals-manifest.json"
+    }
+  ],
+  "isPrerelease": true,
+  "publishedAt": "2026-11-02T14:52:57Z",
+  "tagName": "snapshot-2026-11-02-pre-ai",
+  "targetCommitish": "000fd7f0360b2403ce7c87f05248538d03c9a3c2",
+  "url": "https://github.com/tahircan2/NumerForge/releases/tag/snapshot-2026-11-02-pre-ai"
+}
