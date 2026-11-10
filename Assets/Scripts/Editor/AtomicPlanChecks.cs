@@ -13,6 +13,44 @@ public static class AtomicPlanChecks
     [Serializable] private class SchemaProperties { public SchemaActions actions = new SchemaActions(); }
     [Serializable] private class SchemaActions { public int maxItems = 0; }
 
+    public static void BeginNaturalOutcomeCheck()
+    {
+        if (!Application.isPlaying || Environment.GetEnvironmentVariable("AI_BUDGET_USD") != "0"
+            || FogOfWarManager.RegisteredUnits.Count != 0 || FogOfWarManager.RegisteredBuildings.Count != 0
+            || !(bool)typeof(EditorUtility).GetProperty("audioMasterMute", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).GetValue(null))
+            throw new InvalidOperationException("Use muted Play in an empty fixture, budget zero.");
+        var net = RTSNetworkManager.Instance;
+        if (net != null) { net.isHost = true; net.lobbyState = NetworkLobbyState.InGame; net.enabled = false; }
+        if (AiServiceHost.Instance != null) AiServiceHost.Instance.enabled = false;
+        if (UnityLiveStateBridge.Instance != null) UnityLiveStateBridge.Instance.enabled = false;
+        if (GameVictoryManager.Instance != null) GameVictoryManager.Instance.enabled = false;
+        var panel = new GameObject("NaturalOutcomePanel").AddComponent<AiCommanderPanel>(); panel.enabled = false;
+        var chat = new GameObject("NaturalOutcomeChat", typeof(RectTransform)).GetComponent<RectTransform>();
+        chat.SetParent(panel.transform);
+        typeof(AiCommanderPanel).GetField("chatContent", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(panel, chat);
+        new GameObject("NaturalOutcomeListener").AddComponent<AudioListener>();
+        var run = (System.Collections.IEnumerator)typeof(AiCommanderPanel).GetMethod("WatchUntil", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(panel, new object[] { Guid.NewGuid().ToString("N"), 0,
+                new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 }, "Player1", panel.gameObject.scene });
+        System.IO.Directory.CreateDirectory("evaluation/ai_economy/CP15-05");
+        System.IO.File.Delete("evaluation/ai_economy/CP15-05/natural-outcome.json");
+        System.IO.File.WriteAllText("evaluation/ai_economy/CP15-05/natural-start.txt", Time.unscaledTime.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        panel.StartCoroutine(ObserveNaturalOutcome(run, panel, chat, Time.unscaledTime));
+    }
+
+    private static System.Collections.IEnumerator ObserveNaturalOutcome(System.Collections.IEnumerator run, AiCommanderPanel panel, RectTransform chat, float start)
+    {
+        yield return run;
+        float elapsed = Time.unscaledTime - start;
+        float timeout = (float)typeof(AiCommanderPanel).GetField("OutcomeTimeoutSeconds", BindingFlags.Static | BindingFlags.NonPublic).GetRawConstantValue();
+        Check(elapsed >= timeout && chat.childCount == 1 && panel.HasUnread && !panel.IsOpen, "Natural outcome timeout reports once without reopening.");
+        string text = chat.GetChild(0).GetComponent<TMPro.TMP_Text>().text;
+        Check(text.Contains("doğrulanamadı") || text.Contains("could not be confirmed"), "Missing evidence is unknown, never success or failure.");
+        System.IO.File.WriteAllText("evaluation/ai_economy/CP15-05/natural-outcome.json",
+            "{\"passed\":true,\"clockModified\":false,\"elapsedUnscaledSeconds\":" + elapsed.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + ",\"singleUnknownNotification\":true,\"panelReopened\":false}");
+    }
+
     public static void BeginNaturalApproachCheck()
     {
         if (!Application.isPlaying || Environment.GetEnvironmentVariable("AI_BUDGET_USD") != "0"
@@ -398,6 +436,25 @@ public static class AtomicPlanChecks
             builder.CancelConstruction();
             Check(destroyed.State == AiRequestRouter.ConstructionState.Destroyed && eco.wood == afterLoss,
                 "Site destruction is not a cancellation/refund and cannot change terminal state.");
+            wood = eco.wood;
+            Check(builder.CommandBuildBuilding(BuildingType.House, Position(24), Guid.NewGuid().ToString("N"), 3), "Garrison replacement fixture starts.");
+            var shelteredSite = (Building)target.GetValue(builder);
+            var sheltered = shelteredSite.constructionReceipt;
+            Check(((TownCenter)tc).CommandGarrison(builder) && !builder.isConstructing
+                && sheltered.State == AiRequestRouter.ConstructionState.Cancelled && eco.wood == wood,
+                "Real garrison command releases the last builder and refunds its own site once.");
+            builder.Stop();
+            Check(eco.wood == wood, "Stop after garrison request cannot repeat the refund.");
+            Check(builder.CommandBuildBuilding(BuildingType.House, Position(30), Guid.NewGuid().ToString("N"), 4), "Helper death fixture starts.");
+            var survivingSite = (Building)target.GetValue(builder);
+            var surviving = survivingSite.constructionReceipt;
+            Check(helper.CommandHelpBuild(survivingSite), "Helper joins before its loss.");
+            helper.TakeDamage(helper.maxHealth);
+            Check(helper.IsDead && survivingSite.ConstructionWorkers == 1 && builder.isConstructing
+                && surviving.State == AiRequestRouter.ConstructionState.Started, "Helper death preserves the remaining builder and site identity.");
+            builder.PlayerMoveCommand(Vector3.zero);
+            Check(surviving.State == AiRequestRouter.ConstructionState.Cancelled && eco.wood == wood,
+                "Replacement movement releases the final worker and refunds exactly once.");
             Debug.Log("[ConstructionReceiptChecks] PASS: host plan/site identity, unrelated building, helper, actual completion/damage, cancellation/refund, site and completed-building destruction.");
             CheckEightActionMixedPlan(eco, tc);
         }
@@ -576,9 +633,49 @@ public static class AtomicPlanChecks
             Check(run.MoveNext(), "Old conversation watcher starts.");
             conversation.SetValue(panel, Guid.NewGuid().ToString("N"));
             Check(!run.MoveNext() && chat.childCount == 3, "Same-match outcome tracking survives a conversation reset.");
+            CheckInterleavedClientOutcomes(panel, chat, watch, plan);
             Debug.Log("[OutcomeWatcherChecks] PASS: receipt-only completion, hidden notification, single terminal line, unknown timeout, conversation reset.");
         }
         finally { UnityEngine.Object.DestroyImmediate(go); }
+    }
+
+    private static void CheckInterleavedClientOutcomes(AiCommanderPanel panel, RectTransform chat, MethodInfo watch, string plan)
+    {
+        var net = RTSNetworkManager.Instance;
+        bool created = net == null;
+        if (created) net = new GameObject("OutcomeClientRole").AddComponent<RTSNetworkManager>();
+        bool host = net.isHost; var lobby = net.lobbyState;
+        var syncField = typeof(ClientNetworkSync).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic);
+        var oldSync = syncField.GetValue(null);
+        var go = new GameObject("OutcomeClientData"); go.SetActive(false);
+        var sync = go.AddComponent<ClientNetworkSync>();
+        int lines = chat.childCount;
+        try
+        {
+            net.isHost = false; net.lobbyState = NetworkLobbyState.InGame;
+            syncField.SetValue(null, sync); sync.isConnectedToHost = true;
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(ClientNetworkSync).GetField("<OutcomeReceivedAt>k__BackingField", flags).SetValue(sync, Time.unscaledTime);
+            typeof(ClientNetworkSync).GetField("<OutcomeMatchId>k__BackingField", flags).SetValue(sync, "interleaved-fixture");
+            AiActionOutcome Row(string id, string state, string p = null, int index = 0) => new()
+                { id = id, state = state, planId = p ?? plan, actionIndex = index, actionType = "TRAIN_UNIT" };
+            sync.ActionOutcomes.AddRange(new[] { Row("one", "Completed"), Row("one", "Completed"),
+                Row("foreign", "Completed", "other-plan"), Row("other-action", "Completed", index: 1), Row("two", "Queued") });
+            var run = (System.Collections.IEnumerator)watch.Invoke(panel, new object[] { plan, 0,
+                new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 2 }, "Player1", panel.gameObject.scene });
+            Check(run.MoveNext() && run.MoveNext() && chat.childCount == lines,
+                "Duplicates and unrelated plan/action rows cannot complete a pending unit.");
+            sync.ActionOutcomes.Clear();
+            sync.ActionOutcomes.AddRange(new[] { Row("one", "Queued"), Row("two", "Completed") });
+            Check(!run.MoveNext() && chat.childCount == lines + 1 && !run.MoveNext() && chat.childCount == lines + 1,
+                "Remembered terminal evidence survives stale rows and reports both units exactly once.");
+        }
+        finally
+        {
+            syncField.SetValue(null, oldSync); UnityEngine.Object.DestroyImmediate(go);
+            net.isHost = host; net.lobbyState = lobby;
+            if (created) UnityEngine.Object.DestroyImmediate(net.gameObject);
+        }
     }
 
     private static void CheckOperationApproach(Unit caster, Unit target, TeamEconomyData economy, Building defender)
