@@ -97,6 +97,39 @@ public static class PlayerInformationChecks
                 Check(display.Contains(GameSettings.Language==0 ? "Anlık tahmin" : "Current estimate") && display.Contains(GameSettings.Language==0 ? "sunucu yeniden kontrol eder" : "host rechecks"), "Honest current-state estimate");
             }
             Check(OperationService.EffectiveCost(first, def) != clearCost, "Fixture actually exercises non-neutral weather cost");
+            var wholeZone = context.ContestedCenterBounds;
+            var secondPosition = second.transform.position;
+            second.transform.position = Vector3.right * (def.range * 0.75f);
+            var tile = CoordinateUtility.WorldToGrid(second.transform.position, context.Width, context.Height, context.CellSize);
+            context.ContestedCenterBounds = new RectInt(tile.x, tile.y, 1, 1);
+            var playerField = typeof(AiCommanderPanel).GetField("_currentPlayerId", BindingFlags.Instance | BindingFlags.NonPublic);
+            foreach (string team in new[] { "Player1", "Player2" })
+            {
+                first.teamId = second.teamId = target.teamId = team; playerField.SetValue(panel, team);
+                var teamEco = PlayerEconomy.Instance.GetEconomy(team); int oldEssence = teamEco.numberEssence;
+                int cheap = OperationService.EffectiveCost(second, def), expensive = OperationService.EffectiveCost(first, def);
+                Check(cheap < expensive, "Fixture separates discounted and neutral caster positions.");
+                teamEco.numberEssence = cheap;
+                Check(OperationService.NearestAdept(team, target.transform.position, def.name) == second,
+                    team + ": an affordable weather-discounted caster wins over a nearer unaffordable one.");
+                string estimate = panel.CalculateActionCostDisplay(action);
+                Check(estimate.Contains(second.unitId) && estimate.Contains($"{cheap} {UiText.Translate("Essence")}"),
+                    team + ": approval preview shows the affordable caster and its actual cost.");
+                Check(GameActionValidator.ValidatePlan(new List<ActionData> { action }, null, team).AllValid,
+                    team + ": authoritative dry-run accepts the affordable caster.");
+                var reservedCaster = new HashSet<(Unit, string)> { (second, def.name) };
+                Check(OperationService.NearestAdept(team, target.transform.position, def.name, reservedCaster) == first,
+                    team + ": a reserved caster is not reused; nearest blocked fallback remains available for an error.");
+                teamEco.numberEssence = 0;
+                Check(OperationService.NearestAdept(team, target.transform.position, def.name) == first
+                    && !GameActionValidator.ValidatePlan(new List<ActionData> { action }, null, team).AllValid,
+                    team + ": all blocked keeps nearest fallback and fails validation.");
+                Check(OperationService.NearestAdept(team, target.transform.position) == first,
+                    team + ": no-operation selection still means nearest available Adept.");
+                teamEco.numberEssence = oldEssence;
+            }
+            first.teamId = second.teamId = target.teamId = "Player1"; playerField.SetValue(panel, "Player1");
+            context.ContestedCenterBounds = wholeZone; second.transform.position = secondPosition;
             var root = new GameObject("CostRow", typeof(RectTransform));
             TMP_Text label = UiTheme.Text(root, "Text", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, 16, Color.white, "");
             var rows = (IList)typeof(AiCommanderPanel).GetField("costRows", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(panel);
