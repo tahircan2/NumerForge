@@ -486,23 +486,31 @@ def direct_question(question: str) -> bool:
 
 # AI-SPEED-02: a train or research order needs no unit id and no tile; the brief and the rule summary carry what the
 # plan needs, and the Unity validator still checks it.
-_ORDER_WORDS = {"bas", "basalim", "train", "queue", "recruit", "produce", "research"}
-_ORDER_STEMS = ("uret", "egit", "arastir", "baslat")
+_ORDER_WORDS = set("uret uretin uretelim egit egitin egitelim arastir arastirin arastiralim arastirmayi arastirmasini "
+                   "baslat bas basalim train queue recruit produce research".split())
+_ORDER_FILLER = set("at my the a an from in please lutfen bir tane adet icin gecmek".split())
 _DIRECT_ORDER_ACTIONS = {"TRAIN_UNIT", "RESEARCH"}
-# "Should I train archers?" / "okçu üretmeli miyim?" asks for advice, not for a plan.
-_ADVICE_WORDS = _QUESTION_WORDS | set("should can could would do miyim miyiz muyum muyuz".split())
 
 
 def direct_order(question: str) -> bool:
-    """True for a plain order to train a named unit or research a named technology: an order word, no question word
-    ("should I train...?" is advice) and nothing else that needs tools (send, build, attack, a target)."""
+    """True for a plain order to train a named unit or research a named technology. Every word must be an order word,
+    a digit, part of a knowledge name or filler: a negation ("üretme", "don't"), a condition, a written number
+    ("three", "x3"), "as many as possible" or a target leaves a word over, and the order keeps the tools."""
     words = knowledge_base.tokens(question)
-    is_order = lambda w: w in _ORDER_WORDS or w.startswith(_ORDER_STEMS)
-    if _ADVICE_WORDS & set(words) or not any(is_order(w) for w in words):
+    records = knowledge_base.entity_matches(question)
+    named = set()
+    for record in records:
+        if record["type"] not in ("unit", "technology", "age", "building"):
+            continue  # a rule section named in the order ("odun toplamak için") is a purpose, not the thing ordered
+        for name in record["names"]:
+            for pos in knowledge_base._alias_matches(words, name):
+                named.update(range(pos, pos + len(knowledge_base.tokens(name))))
+    if not any(w in _ORDER_WORDS for w in words):
         return False
-    if any(w in _NEEDS_TOOLS_WORDS or w.startswith(_NEEDS_TOOLS_STEMS) for w in words if not is_order(w)):
+    if any(i not in named and w not in _ORDER_WORDS and w not in _ORDER_FILLER and not w.isdigit()
+           for i, w in enumerate(words)):
         return False
-    return any(r["type"] in ("unit", "technology", "age") for r in knowledge_base.entity_matches(question))
+    return any(r["type"] in ("unit", "technology", "age") for r in records)
 
 
 _QUEUE_SIZE = 5
@@ -529,9 +537,9 @@ def order_ready(question: str, brief: Any) -> bool:
             return (1 <= count <= _QUEUE_SIZE and data["minAge"] <= age and data["trainedAt"] in finished
                     and int(place.get("queued", 0)) + count <= _QUEUE_SIZE
                     and int(eco["current_population"]) + data["populationCost"] * count <= int(eco["max_population"]))
-        key, busy = data["key"], {e.get("researching") for e in buildings.values()}
+        key, busy = data["key"], any(e.get("researching") for e in buildings.values())
         right_age = data["age"] == age + 1 if records[0]["type"] == "age" else data["age"] <= age
-        return (right_age and key not in (tech.get("researched") or []) and key not in busy
+        return (right_age and key not in (tech.get("researched") or []) and not busy  # one research at a time
                 and all(b in finished for b in data.get("prerequisites") or []))
     except (KeyError, TypeError, ValueError):
         return False

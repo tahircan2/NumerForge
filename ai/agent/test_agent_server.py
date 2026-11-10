@@ -972,7 +972,13 @@ def test_direct_order_routing_only_plain_train_and_research_orders():
     for text in ("Kışladan 2 okçu üretmeli miyim?", "Should I train archers?", "Okçu üret ve saldır", "Biraz birlik üret.",
                  "Train 2 workers and send them to wood", "Build a Barracks", "Üssümün yanına bir ev inşa et.",
                  "Tamam yap", "Okçu", "Queue something", "Move my Spearmen to the nearest visible enemy.",
-                 "Cast ADD on my strongest unit.", "Odun toplamak için 2 işçi üret"):
+                 "Cast ADD on my strongest unit.", "Odun toplamak için 2 işçi üret",
+                 # Verifier (4b0d5d0d): a number the code cannot read, negations, conditions, scope words.
+                 "üç mızrakçı üret", "train three spearmen", "mızrakçı üret x3", "3x mızrakçı üret",
+                 "mızrakçı üretme", "okçu üretme", "don't train archers", "okçu üretmeyi durdur", "stop training workers",
+                 "altın yeterse okçu üret", "if we have gold train an archer", "mümkün olduğunca çok okçu üret",
+                 "train as many archers as possible", "her kışlada okçu üret", "train archers in all barracks",
+                 "okçu ve mızrakçı üret savunma için", "odun için 2 işçi üret", "train workers for gold"):
         assert not agent_runner.direct_order(text), text
 
 
@@ -1037,5 +1043,8 @@ def test_order_ready_only_when_the_brief_shows_the_order_can_be_queued():
     assert ready("İkinci çağa geçmek için araştırmayı başlat.", food=400, gold=200)
     assert not ready("Train 2 spearmen and 3 archers", food=999, gold=999), "two units, two numbers"
     assert not agent_runner.order_ready("Train a spearman", {"error": "bridge"})
+    studying = dict(brief, buildings=dict(brief["buildings"], Academy={"count": 1, "under_construction": 0,
+                                                                        "queued": 1, "researching": "IronSpears"}))
+    assert not agent_runner.order_ready("Research Wheelbarrow", studying), "a research is already running"
     busy = dict(brief, buildings=dict(brief["buildings"], Barracks={"count": 1, "under_construction": 0, "queued": 4}))
     assert not agent_runner.order_ready("2 mızrakçı üret", busy), "queue room"
