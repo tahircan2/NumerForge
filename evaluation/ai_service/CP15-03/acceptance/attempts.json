@@ -1,0 +1,26 @@
+{
+  "failedAttempts": [
+    {
+      "stage": "Python output-bound helper",
+      "reason": "SDK internal _settings name collision; corrected to _bounded_settings before any real model request",
+      "passed": false
+    },
+    {
+      "stage": "Normal close attempt 1",
+      "reason": "CloseMainWindow did not reach hidden owned window; fixture cleaned its own process tree; final helper uses normal WM_CLOSE to owned UnityWndClass",
+      "passed": false
+    },
+    {
+      "stage": "Language gate",
+      "reason": "Test model-input literal was classified as authored label; extracted unchanged fixture input to constant; Language and full gate then passed",
+      "passed": false
+    },
+    {
+      "stage": "Incremental development build rerun",
+      "reason": "globalgamemanagers cached NumerForge product metadata; runtime isolation guard aborted before key actions; clean build and encoded-product preflight added",
+      "passed": false
+    }
+  ],
+  "realProviderCallsInFailedAttempts": 0,
+  "notes": "No failed/interrupted attempt is a PASS. Final reports are separate."
+}

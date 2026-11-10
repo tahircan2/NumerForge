@@ -261,3 +261,31 @@ def test_zero_budget_health_cannot_silently_bootstrap_past_spending(monkeypatch,
     assert a.spend()["error_code"] == "budget_unavailable"
     monkeypatch.setenv("AI_BUDGET_USED_USD", ".197200")
     assert a.spend()["charged_usd"] == .1972 and a.spend()["history_initialized"] is True
+
+
+def test_tiny_selftest_uses_its_own_output_reservation(monkeypatch, tmp_path):
+    import agent_runner as a
+    ledger = Ledger(tmp_path / "tiny-selftest.db", .20, .197200)
+    settings = []
+    def reply(messages, info):
+        settings.append(info.model_settings)
+        return ModelResponse([TextPart("OK")], usage=RequestUsage(input_tokens=100, output_tokens=10))
+    model = BudgetModel(CountedModel(reply, model_name="gpt-6-luna"), lambda: ledger, PRICES)
+    monkeypatch.setattr(a, "_paid_model", lambda: model)
+    assert a.selftest()["ok"]
+    assert settings[0]["max_tokens"] == 256 and ledger.status()["calls"] == 1
+    assert ledger.status()["charged"] < 200_000_000
+    with pytest.raises(BudgetError):
+        asyncio.run(model.request([], {"max_tokens": 0}, ModelRequestParameters()))
+
+
+def test_uncapped_first_use_does_not_bypass_later_history_migration(tmp_path):
+    path = tmp_path / "uncapped.db"
+    ledger = Ledger(path, None)
+    ledger.reserve(100_000)
+    assert ledger.status()["history_initialized"] is False and ledger.status()["pending"] == 1
+    with pytest.raises(BudgetError):
+        Ledger(path, .20).reserve(1)
+    carried = Ledger(path, .20, .197207)
+    assert carried.status()["charged"] == 197_207_000 and carried.status()["reserved"] == 100_000
+    assert carried.status()["history_initialized"] is True
