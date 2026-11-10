@@ -1,0 +1,83 @@
+{
+  "date": "2026-11-10",
+  "baseCommit": "1f2f9ae36b177cf32585e680ba84c5aeb5daf96e",
+  "testedParentCommit": "233ba53c91fb6601ed519cca0e454564aa512d81",
+  "dirtySourceHashes": {
+    "Assets/Art/Resources/UI/Strings.json": "ef507c21f63eb6fd24df074310131143576f0dda7ae5b86e4a863c15b417c92a",
+    "Assets\\Scripts\\AI\\AiCommanderPanel.cs": "db203a74b1297c6c976d5354baf6b398f24365b73126904751a393f1b7e74cc6",
+    "Assets\\Scripts\\AI\\GameActionValidator.cs": "e556e34a337d33f3bc98fc94cc7bf47d99e50f19f1499fc359e40f8dfd16ab06",
+    "Assets\\Scripts\\Core\\PlayerEconomy.cs": "78b92e08c476feeb0b30ab7758e8ee8a4baa52e82001666f306f1ee4ca09545b",
+    "Assets\\Scripts\\Editor\\AtomicPlanChecks.cs": "a3cf805f22c5f9746487ed6e70b81d82c727320d6d57e38b599a750a024795bc",
+    "Assets\\Scripts\\Editor\\PlanApprovalChecks.cs": "f5555548252488a8b7457b68404af94a8440cd144c521ac8569fd0ded63b3308",
+    "Assets\\Scripts\\Editor\\PlayerInformationChecks.cs": "112c06b9fb8c7bc601776362e9ad5584b0fdde313969ece02d8125f17c6145ca",
+    "Assets\\Scripts\\Fog\\FogOfWarManager.cs": "6d45a48c7556aff2be73ee223a86f351b2f07021d06f7f46046995feb183ac4b",
+    "Assets\\Scripts\\Resources\\ResourceNode.cs": "ba6004cfacb9886d5451bc86391756b134f15c4dd121de2cf616fff200b1a835",
+    "Assets\\Scripts\\UI\\AoEHUDManager.cs": "5f914b42c87fd2d3597ef7a73927180aba2e7efd0b4421c603094dbcb1d80ee3",
+    "Assets\\Scripts\\Visuals\\SelectionVisualizer.cs": "f85335088f3b9882acb9b9b55749e80658dd4535f6b06dc1f92cd2354a484d81",
+    "ai/agent/schemas/action_plan.schema.json": "cb4ca5d79e1ae18c7a83f1caf4c597dd772eaf2a3c4eae85bcf0b42a4cc6135f"
+  },
+  "finalGate": {
+    "passed": true,
+    "groups": 17,
+    "compileClean": true,
+    "consoleErrors": 0
+  },
+  "faultInjection": {
+    "before": "second economy observer notification threw after deduction; accepted TRAIN count2 stopped with queue1",
+    "after": "both queued; exact SSOT costs/population; later observer notified twice; callback isolated",
+    "generalArbitraryExceptionRollbackClaimed": false
+  },
+  "resourceMemory": {
+    "before": "hidden depleted source inactive/unregistered but KnownStock1",
+    "after": "render-only memory, no MonoBehaviour/collider/rigidbody/live TMP renderer; removed upon visibility; HUD remembered stock; selection ring uses KnownStock",
+    "renderedScreenshotVerified": false
+  },
+  "mixedPlan": {
+    "environment": "muted paused Unity Play",
+    "actions": 8,
+    "types": [
+      "BUILD",
+      "MOVE_GROUP",
+      "TRAIN_UNIT",
+      "RESEARCH",
+      "CAST_OPERATION"
+    ],
+    "passed": true,
+    "checks": [
+      "all eight receipts/report entries",
+      "training/research queued",
+      "construction identity",
+      "sequential operation values and cumulative host Essence"
+    ],
+    "movementOrTrainingCompletionClaimed": false
+  },
+  "naturalTimeout": {
+    "callbackElapsedGameSeconds": 15.0852,
+    "inspectionElapsedGameSeconds": 93.00341,
+    "clockModified": false,
+    "stationaryCaster": true,
+    "uncharged": true,
+    "targetUnchanged": true
+  },
+  "priorFailures": [
+    "AI package stale relative to PR492; package rebuilt locally; final hash checks passed",
+    "HUD probe first hit cached pre-refresh string catalog; Editor restart/reload then passed",
+    "language source-literal scanner rejected inline ternary key; local key expression fixed; final language check passed",
+    "initial natural probe lost AppDomain fixture reference across bridge reload; native objects/completion file replaced it"
+  ],
+  "editorInterruption": "Editor connection disappeared during full asset refresh; cause not established; reopened -noaudio with AI_BUDGET_USD=0; final checks passed",
+  "preservation": {
+    "images": 272,
+    "allImageHashesUnchanged": true,
+    "qualitySettingsSha256": "5a7f2001180e8a57db8ff4a9db7c30f45ab9655ce7c210dc49a69809ce076817",
+    "unrelatedUserDocumentExcluded": true
+  },
+  "paidCalls": 0,
+  "newSpendUSD": 0,
+  "remainingCrossAcceptance": [
+    "06 actual-model adversarial output/quality",
+    "08 actual Photon peers/current-state approval",
+    "12 rendered visual/human acceptance",
+    "15 final Windows Player and master audit"
+  ]
+}

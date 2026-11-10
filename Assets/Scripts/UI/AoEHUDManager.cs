@@ -906,14 +906,19 @@ public class AoEHUDManager : MonoBehaviour
 
     private void ShowResourceNode(ResourceNode r, bool selectionChanged)
     {
-        if (r == null || r.IsDepleted) { ShowEmptySelection(selectionChanged); return; }
+        if (r == null) { ShowEmptySelection(selectionChanged); return; }
+        var fog = FogOfWarManager.Instance;
+        int known = fog != null ? fog.KnownStock(fog.localPlayerTeam, r) : r.amountRemaining;
+        if (known <= 0) { ShowEmptySelection(selectionChanged); return; }
 
         if (selectionTitleText != null) selectionTitleText.text = UiText.Format("resource.deposit",UiText.Translate(r.resourceType.ToString()));
         if (selectionSubtitleText != null) selectionSubtitleText.text = "Natural Resource Node";
 
-        UpdateHealthBar(r.amountRemaining, r.maxAmount);
+        UpdateHealthBar(known, r.maxAmount);
 
-        if (combatStatsText != null) combatStatsText.text = UiText.Format("resource.remaining",r.amountRemaining);
+        string stockKey = fog != null && !fog.IsTileVisible(fog.localPlayerTeam, r.transform.position)
+            ? "resource.lastseen" : "resource.remaining";
+        if (combatStatsText != null) combatStatsText.text = UiText.Format(stockKey, known);
         if (arithmeticValueText != null) arithmeticValueText.text = "Workers can gather this resource";
         SetStatus("Harvesters may gather");
 

@@ -89,7 +89,10 @@ public class SelectionVisualizer : MonoBehaviour
         }
 
         // 3. Selected Resource Node
-        if (SelectionManager.Instance.SelectedResourceNode != null && !SelectionManager.Instance.SelectedResourceNode.IsDepleted)
+        var selectedResource = SelectionManager.Instance.SelectedResourceNode;
+        var resourceFog = FogOfWarManager.Instance;
+        if (selectedResource != null && (resourceFog != null
+            ? resourceFog.KnownStock(resourceFog.localPlayerTeam, selectedResource) > 0 : !selectedResource.IsDepleted))
         {
             var r = SelectionManager.Instance.SelectedResourceNode;
             currentlySelected.Add(r.gameObject);

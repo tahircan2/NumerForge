@@ -1734,6 +1734,12 @@
       "keyed": true
     },
     {
+      "key": "resource.lastseen",
+      "en": "Last seen stock: {0}",
+      "tr": "Son görülen stok: {0}",
+      "keyed": true
+    },
+    {
       "key": "resource.remaining",
       "en": "Yield: {0} units remaining",
       "tr": "Kalan miktar: {0}",
