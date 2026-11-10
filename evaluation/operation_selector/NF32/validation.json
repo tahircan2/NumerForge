@@ -1,0 +1,11 @@
+{
+  "sourceBase": "3ac0ba43",
+  "branch": "codex/operation-plan-remaining-essence",
+  "beforeFailure": "Player1: second operation uses remaining Essence to choose its affordable caster.",
+  "after": {"twoTeamTwoOperationValidation": true, "sequentialApprovalForecast": true, "insufficientTotalRejected": true, "previewNoMutation": true, "twoTeamSequentialHostCommands": true, "ReleaseGateGroups": 16, "compileClean": true, "consoleErrors": 0},
+  "hostEvidence": "Two real host operation commands per team in Edit Mode; expected casters confirmed by cooldowns, exact spending and Value result. This is not live Photon or UI approval interaction.",
+  "fixtureCorrection": "Player2 initially remained in Age I; compound MULTIPLY fixture now derives its age prerequisite from GameData before testing.",
+  "modelCalls": 0,
+  "playModeRun": false,
+  "windowsBuildRun": false
+}

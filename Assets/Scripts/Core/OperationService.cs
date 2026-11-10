@@ -58,7 +58,7 @@ public static class OperationService
 
     // ponytail: callers have no caster id, so the team's nearest Adept casts; the 5.5 panel passes its selected Adept; network caster_id is F7.
     // With op: prefer an in-range, ready and affordable Adept; keep nearest fallback for a useful rejection/approach.
-    public static Unit NearestAdept(string teamId, Vector3 pos, string op = null, ISet<(Unit, string)> plannedCasts = null)
+    public static Unit NearestAdept(string teamId, Vector3 pos, string op = null, ISet<(Unit, string)> plannedCasts = null, int? availableEssence = null)
     {
         var def = string.IsNullOrEmpty(op) ? null : GameData.GetOperation(op);
         Unit caster = null;
@@ -68,7 +68,7 @@ public static class OperationService
         {
             if (u.teamId != teamId || u.unitType != UnitType.NumericAdept || u.IsDead || u.IsGarrisoned) continue;
             float d = Vector3.Distance(u.transform.position, pos);
-            bool ready = def != null && d <= def.range && CasterBlock(u, def) == null
+            bool ready = def != null && d <= def.range && CasterBlock(u, def, availableEssence) == null
                 && !(plannedCasts?.Contains((u, def.name)) ?? false);
             if ((ready && !bestReady) || (ready == bestReady && d < best)) { best = d; caster = u; bestReady = ready; }
         }
@@ -233,7 +233,7 @@ public static class OperationService
     }
 
     /// <summary>Target-independent gate (age, cooldown, essence); null when the caster may cast now.</summary>
-    public static string CasterBlock(Unit caster, GameData.OperationDef def)
+    public static string CasterBlock(Unit caster, GameData.OperationDef def, int? availableEssence = null)
     {
         if (def == null || caster == null || caster.IsDead || caster.IsGarrisoned || caster.unitType != UnitType.NumericAdept)
             return "caster unavailable";
@@ -241,7 +241,7 @@ public static class OperationService
         if (eco.currentAge < def.age) return $"requires Age {def.age}";
         if (CooldownRemaining(caster, def.name) > 0f) return "on cooldown";
         int cost = EffectiveCost(caster, def);
-        if (eco.numberEssence < cost) return $"needs {cost} essence";
+        if ((availableEssence ?? eco.numberEssence) < cost) return $"needs {cost} essence";
         return null;
     }
 }

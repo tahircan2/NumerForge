@@ -641,7 +641,7 @@ public class GameActionValidator : MonoBehaviour
 
     // Same candidate selection used by execution and the player's current-cost preview.
     private static Unit PlanCaster(string teamId, Vector3 pos, GameData.OperationDef def, AuthoritativePlayerState state)
-        => OperationService.NearestAdept(teamId, pos, def.name, state.plannedCasts);
+        => OperationService.NearestAdept(teamId, pos, def.name, state.plannedCasts, state.numberEssence);
 
     // ── Coordinate & List Parsing Helpers ─────────────────────────────────
     private static bool TryParseTile(object tileObj, out Vector2Int tile)
