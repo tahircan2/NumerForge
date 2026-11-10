@@ -1,0 +1,83 @@
+[
+ {
+  "query": "Kışladan 3 mızrakçı üret.",
+  "route": "direct",
+  "steps": 1,
+  "ms": 3814,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Spearman",
+    "count": 3
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "Kışladan 3 mızrakçı üretmeyi öneriyorum. Mevcut kaynaklar yeterli görünüyor; onayınızla Unity doğrulayacak."
+ },
+ {
+  "query": "Queue 2 Archers at my Archery Range.",
+  "route": "direct",
+  "steps": 1,
+  "ms": 3801,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Archer",
+    "count": 2
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "Propose queuing 2 Archers at your Archery Range; the range already has 1 Archer in production, and the game validator will check resources and queue capacity."
+ },
+ {
+  "query": "Train 3 workers",
+  "route": "direct",
+  "steps": 1,
+  "ms": 2501,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Worker",
+    "count": 3
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "Propose training 3 Workers at the Town Center. Five population slots are currently free, and the order may exceed available food; Unity will validate affordability."
+ },
+ {
+  "query": "5 okçu bas",
+  "route": "tools",
+  "steps": 3,
+  "ms": 9764,
+  "kind": "plan",
+  "tools": [
+   "get_player_resources",
+   "get_army_status",
+   "get_build_sites",
+   "estimate_plan_cost"
+  ],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Archer",
+    "count": 4
+   }
+  ],
+  "valid": true,
+  "first_valid": false,
+  "response": "Tek okçuluk alanında şu an yalnızca 4 boş eğitim kuyruğu yeri var; bu nedenle 5 okçu tek emirde reddedildi. Şimdilik 4 okçu öneriyorum, kalan okçuyu daha sonra sıraya ekleyebilirsin."
+ }
+]

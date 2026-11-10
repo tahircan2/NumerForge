@@ -1,0 +1,113 @@
+[
+ {
+  "query": "Kışladan 3 mızrakçı üret.",
+  "route": "direct",
+  "steps": 1,
+  "ms": 4367,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Spearman",
+    "count": 3
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "3 mızrakçı üretimi toplam 180 yiyecek ve 60 altın tutar; kaynakların ve nüfus kapasiten yeterli. Bu bir öneridir, onayını bekler."
+ },
+ {
+  "query": "İkinci çağa geçmek için araştırmayı başlat.",
+  "route": "direct",
+  "steps": 1,
+  "ms": 7929,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "RESEARCH",
+    "technology_id": "AgeII"
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "İkinci Çağ araştırmasını başlatmayı öneriyorum. Toplam maliyet: 400 yiyecek ve 200 altın; mevcut kaynaklar yeterli görünüyor."
+ },
+ {
+  "query": "Queue 2 Archers at my Archery Range.",
+  "route": "direct",
+  "steps": 1,
+  "ms": 2899,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Archer",
+    "count": 2
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "Queue 2 Archers at the Archery Range. Total cost: 80 food and 80 gold; both are affordable, with 5 population slots free."
+ },
+ {
+  "query": "Train 3 workers",
+  "route": "direct",
+  "steps": 1,
+  "ms": 2031,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Worker",
+    "count": 3
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "Propose training 3 Workers for a total cost of 150 food. You have 774 food and 5 population slots free."
+ },
+ {
+  "query": "Research Wheelbarrow",
+  "route": "direct",
+  "steps": 1,
+  "ms": 2935,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "RESEARCH",
+    "technology_id": "Wheelbarrow"
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "I propose researching Wheelbarrow for 75 food and 50 wood; you have enough resources, and the required age and buildings are met."
+ },
+ {
+  "query": "Demir Mızrakları araştır",
+  "route": "direct",
+  "steps": 1,
+  "ms": 3797,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "RESEARCH",
+    "technology_id": "IronSpears"
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "Demir Mızrakları araştırmasını öneriyorum. Toplam maliyet: 100 Yiyecek ve 50 Altın; mevcut kaynaklar yeterli. Mızraklıların temel hasarını 2 artırır."
+ }
+]

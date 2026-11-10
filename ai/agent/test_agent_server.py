@@ -998,6 +998,8 @@ def test_direct_order_plans_in_one_request_and_other_actions_fall_back():
 
     def body(url, svc):
         _FakeBridge.verdict = lambda plan: {"all_valid": True, "actions": []}
+        ready, agent_runner.order_ready = agent_runner.order_ready, lambda q, b: True  # fake bridge: no buildings
+        facts, agent_runner.order_cost_facts = agent_runner.order_cost_facts, lambda q, b: ""
         first = svc.ask("Kışladan 3 mızrakçı üret.", "Player1")
         assert first["route"] == "direct" and first["step_count"] == 1 and first["kind"] == "plan", first
         assert first["action_plan"]["actions"][0]["unit_type"] == "Spearman" and first["tools_called"] == [], first
@@ -1005,4 +1007,35 @@ def test_direct_order_plans_in_one_request_and_other_actions_fall_back():
         assert seen[0][0] == [] and "planned without tools" in seen[0][1], seen[0]
         second = svc.ask("3 okçu üret", "Player1")
         assert second["route"] == "direct_fallback" and second["response"] == "araçlı", second
+        agent_runner.order_ready = ready
+        agent_runner.order_cost_facts = facts
+        third = svc.ask("Kışladan 3 mızrakçı üret.", "Player1")
+        assert third["route"] == "tools", "an order the brief cannot back keeps the tool path"
     _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, direct=True)
+
+
+def test_order_ready_only_when_the_brief_shows_the_order_can_be_queued():
+    """AI-SPEED-02: an order the validator would reject keeps the tool path (measured slower without tools)."""
+    import agent_runner
+    brief = {"economy": {"food": 200, "wood": 100, "gold": 100, "current_population": 10, "max_population": 20,
+                         "current_age": 1},
+             "technology": {"current_age": 1, "researched": []},
+             "buildings": {"Barracks": {"count": 1, "under_construction": 0, "queued": 0},
+                           "Academy": {"count": 1, "under_construction": 0, "queued": 0}}}
+    ready = lambda q, **eco: agent_runner.order_ready(q, dict(brief, economy=dict(brief["economy"], **eco)))
+    assert ready("Kışladan 3 mızrakçı üret.") and ready("Train a spearman") and ready("Research Wheelbarrow")
+    assert not ready("Kışladan 3 mızrakçı üret.", food=179), "not enough food"
+    facts = agent_runner.order_cost_facts("Kışladan 3 mızrakçı üret.", brief)
+    assert "3 x Spearman" in facts and "180 food, 60 gold" in facts and "200 food, 100 gold" in facts, facts
+    assert "uses 3, 10 free" in facts and "75 food, 50 wood" in agent_runner.order_cost_facts(
+        "Research Wheelbarrow", brief), facts
+    assert not ready("Kışladan 3 mızrakçı üret.", current_population=18), "no population room"
+    assert not ready("6 mızrakçı üret", food=999, gold=999), "more than the queue holds"
+    assert not ready("Train 2 archers"), "no Archery Range"
+    assert not ready("Train 2 cavalry", food=999, gold=999), "Age II unit"
+    assert not ready("İkinci çağa geçmek için araştırmayı başlat."), "400 food needed"
+    assert ready("İkinci çağa geçmek için araştırmayı başlat.", food=400, gold=200)
+    assert not ready("Train 2 spearmen and 3 archers", food=999, gold=999), "two units, two numbers"
+    assert not agent_runner.order_ready("Train a spearman", {"error": "bridge"})
+    busy = dict(brief, buildings=dict(brief["buildings"], Barracks={"count": 1, "under_construction": 0, "queued": 4}))
+    assert not agent_runner.order_ready("2 mızrakçı üret", busy), "queue room"

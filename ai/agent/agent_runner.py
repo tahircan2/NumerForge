@@ -505,9 +505,62 @@ def direct_order(question: str) -> bool:
     return any(r["type"] in ("unit", "technology", "age") for r in knowledge_base.entity_matches(question))
 
 
+_QUEUE_SIZE = 5
+
+
+def order_ready(question: str, brief: Any) -> bool:
+    """True when the brief shows the one ordered unit or technology can be queued right now: resources, population,
+    age, the finished building and queue room. Measured 2026-11-10: an order the validator rejects costs retries or a
+    rerun with tools, slower than the tool path, so anything else (or anything unclear) keeps the tools."""
+    try:
+        records = [r for r in knowledge_base.entity_matches(question) if r["type"] in ("unit", "technology", "age")]
+        numbers = [int(w) for w in knowledge_base.tokens(question) if w.isdigit()]
+        if len(records) != 1 or len(numbers) > 1:
+            return False
+        data, eco, tech = records[0]["data"], _part(brief, "economy"), _part(brief, "technology")
+        buildings = _part(brief, "buildings")
+        count = numbers[0] if numbers and records[0]["type"] == "unit" else 1
+        age = int(tech.get("current_age") or eco["current_age"])
+        finished = {b for b, e in buildings.items() if e.get("count", 0) - e.get("under_construction", 0) > 0}
+        if any(int(eco[k]) < v * count for k, v in data["cost"].items()):
+            return False
+        if records[0]["type"] == "unit":
+            place = buildings.get(data["trainedAt"], {})
+            return (1 <= count <= _QUEUE_SIZE and data["minAge"] <= age and data["trainedAt"] in finished
+                    and int(place.get("queued", 0)) + count <= _QUEUE_SIZE
+                    and int(eco["current_population"]) + data["populationCost"] * count <= int(eco["max_population"]))
+        key, busy = data["key"], {e.get("researching") for e in buildings.values()}
+        right_age = data["age"] == age + 1 if records[0]["type"] == "age" else data["age"] <= age
+        return (right_age and key not in (tech.get("researched") or []) and key not in busy
+                and all(b in finished for b in data.get("prerequisites") or []))
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def order_cost_facts(question: str, brief: Any) -> str:
+    """What estimate_plan_cost would have told the model about an order `order_ready` accepted."""
+    record = next(r for r in knowledge_base.entity_matches(question) if r["type"] in ("unit", "technology", "age"))
+    numbers = [int(w) for w in knowledge_base.tokens(question) if w.isdigit()]
+    data, eco = record["data"], _part(brief, "economy")
+    count = numbers[0] if numbers and record["type"] == "unit" else 1
+    cost = {k: v * count for k, v in data["cost"].items() if v}
+    lines = [f"- Ordered: {count} x {data.get('key') or data['name']}. Total cost: "
+             + ", ".join(f"{v} {k}" for k, v in cost.items()) + ". Player has: "
+             + ", ".join(f"{eco[k]} {k}" for k in cost) + " (enough)."]
+    if record["type"] == "unit":
+        lines.append(f"- Population: uses {data['populationCost'] * count}, "
+                     f"{int(eco['max_population']) - int(eco['current_population'])} free (enough). "
+                     f"Trained at {data['trainedAt']} (built, queue has room).")
+    else:
+        lines.append("- Required age and buildings are met; it is not researched yet.")
+    return ("## Cost facts for this order (computed from the knowledge files and the live situation)\n"
+            + "\n".join(lines) + "\nState the total cost in `message`.\n\n")
+
+
 def _direct_instructions(ctx: RunContext[Deps]) -> str:
     if ctx.deps.order:
-        return ("## This order is planned without tools\n"
+        return (order_cost_facts(str(ctx.prompt or ""), ctx.deps.brief) +
+                "## This order is planned without tools\n"
                 "No tool can be called for this order. The player orders training or research: return `kind` \"plan\" "
                 "whose actions are only TRAIN_UNIT and/or RESEARCH, built from the rule summary, the live situation "
                 "and the facts above (no `target_tile`, no `target_zone`). The Unity validator checks the plan.\n"
@@ -1003,7 +1056,7 @@ class AgentService:
         run = dict(deps=deps, message_history=history, usage_limits=UsageLimits(request_limit=MAX_AGENT_STEPS))
         result, route, spent = None, "tools", None
         if DIRECT_ANSWERS and "error" not in (deps.brief if isinstance(deps.brief, dict) else {"error": 1}) \
-                and (direct_question(query) or direct_order(query)):
+                and (direct_question(query) or direct_order(query) and order_ready(query, deps.brief)):
             deps.order = not direct_question(query)
             deps.knowledge = [] if deps.order else knowledge_base.search(query)
             result = await self._direct.run(query, **run)

@@ -1,0 +1,39 @@
+[
+ {
+  "query": "Kışladan 3 mızrakçı üret.",
+  "route": "direct",
+  "steps": 1,
+  "ms": 3334,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "TRAIN_UNIT",
+    "unit_type": "Spearman",
+    "count": 3
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "3 mızrakçı üretim planı hazır. Toplam maliyet: 180 yiyecek ve 60 altın. Kışla mevcut ve sıra uygun; nüfus da yeterli. İstersen planı onayla."
+ },
+ {
+  "query": "Research Wheelbarrow",
+  "route": "direct",
+  "steps": 1,
+  "ms": 2403,
+  "kind": "plan",
+  "tools": [],
+  "error": null,
+  "actions": [
+   {
+    "action_type": "RESEARCH",
+    "technology_id": "Wheelbarrow"
+   }
+  ],
+  "valid": true,
+  "first_valid": true,
+  "response": "Research Wheelbarrow. Total cost: 75 food and 50 wood."
+ }
+]
