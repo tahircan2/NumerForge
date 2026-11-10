@@ -91,8 +91,13 @@ public class AiServiceHost : MonoBehaviour
         if (process != null && process.HasExited) OnCrash();
         if (Current == State.Failed) return;
         if (Current == State.Restarting && Time.unscaledTime < restartAt) return;
-        if (readySince >= 0f && Time.unscaledTime - readySince > StableSeconds) crashes = 0;
+        ResetCrashesIfStable(Time.unscaledTime);
         if (!polling && Time.unscaledTime >= nextPoll) StartCoroutine(Poll());
+    }
+
+    private void ResetCrashesIfStable(float now)
+    {
+        if (Current == State.Ready && readySince >= 0f && now - readySince > StableSeconds) crashes = 0;
     }
 
     private IEnumerator Poll()

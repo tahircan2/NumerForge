@@ -1,0 +1,39 @@
+{
+  "baseCommit": "bda258e53bf640fbe51d12732ba085b770caa249",
+  "workingTreeDirty": true,
+  "before": {
+    "method": "Unity Editor native component + reflection; old readySince Time.unscaledTime-61, state Starting; invoke Update",
+    "crashesInitial": 4,
+    "crashesObserved": 0,
+    "crashesExpected": 4,
+    "reproducedByPermanentCheck": "Stale readiness reset crash count in Starting"
+  },
+  "after": {
+    "editModeGatePassed": 17,
+    "editModeGateTotal": 17,
+    "virtualTimeChecks": "Starting/NotReady/External/Off preserve 4; Ready at 30/60 seconds preserves 4; at 61 resets 0",
+    "pollBoundaryChecks": "Failed/backoff/client transitions between enumerator steps; failure/unavailable endpoint, not live successful delayed health",
+    "ownedProcessCheck": "Windows hidden PowerShell sleep fixture stopped by real AiServiceHost.Stop on isHost=false; separate observer confirms exit; client Restart false",
+    "compileClean": true,
+    "consoleErrors": 0
+  },
+  "realProviderCalls": 0,
+  "realSpendUSD": 0,
+  "playModeStarted": false,
+  "audioPlayback": false,
+  "remaining": [
+    "real healthy duration endurance",
+    "Windows Player/gateway role transition with Photon",
+    "actual probe-to-child-bind race",
+    "successful delayed health reply",
+    "physical settings/key/privacy matrix",
+    "real provider/quality/latency"
+  ],
+  "sourceHashes": {
+    "Assets/Scripts/AI/AiServiceHost.cs": "440d0759176141ff34b3899ad165fd0e0fcbe2e155224d47e112801d26b982cb",
+    "Assets/Scripts/Editor/AiServiceLifecycleChecks.cs": "20c2e771e797e81414c8ca41cc7c125ed02f6f7881996eafae34e99c7b733332",
+    "Assets/Scripts/Editor/AiServiceLifecycleChecks.cs.meta": "a5a14894ab1ff272d10e35db94bd1b1d0727b6e10f24b18efe9e0531d52ba565",
+    "Assets/Scripts/Editor/ReleaseGate.cs": "c183e5a418ff051d419d6be3d4d27d4311e8532b3067b2b13c539af9d15f7885"
+  },
+  "qualitySha256": "5a7f2001180e8a57db8ff4a9db7c30f45ab9655ce7c210dc49a69809ce076817"
+}

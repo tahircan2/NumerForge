@@ -40,6 +40,7 @@ public static class ReleaseGate
         ("ObjectiveBot", ObjectiveBotChecks.Run),
         ("MapFairness", MapFairnessGate),
         ("AiPackage", AiPackageChecks.Run),
+        ("AiServiceLifecycle", AiServiceLifecycleChecks.Run),
         ("Pathfinding", () => Require(PathfindingSelfCheckRunner.RunAllTests())),
         ("MapCore", () => Require(MapCoreTestRunner.RunAllTests())),
         ("MapAiSecurity", () => InEmptyScene(() => Require(MapAiSecurityTestRunner.RunAllTests()))),
