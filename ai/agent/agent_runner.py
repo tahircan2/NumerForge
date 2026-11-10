@@ -326,7 +326,7 @@ _ASCII_TURKISH_STEMS = ("odun", "altin", "yemek", "topla", "uret", "gonder", "sa
                         "kule", "savun", "dusman", "birlik", "kaynak", "harita", "karsi")
 _ASCII_TURKISH_NAMES = {t for r in knowledge_base.records() for name in r["names"] for word in name.split()
                         if any(ch in word for ch in _TURKISH_LETTERS)
-                        for t in knowledge_base.tokens(word) if len(t) >= 4}
+                        for t in knowledge_base.tokens(word) if len(t) >= 5}  # 4 letters: "carp" (çarp) is English
 # Not here: on, an, in, it, is, has. Folded Turkish has the same words (ön, an, in, it, iş, has).
 _ENGLISH_WORDS = set("the a are am do does did how what which who why when where my i me you your to of and for "
                      "can should with yes no please have".split())
@@ -370,17 +370,22 @@ def _unit_at(word: str) -> Optional[dict]:
 def counter_question(question: str) -> tuple[list[dict], Optional[dict]]:
     """(units named in the question, X when it asks for the best unit against X). Direction comes from word order:
     TR "okçulara karşı / okçuların karşısında" (unit right before), EN "against / counter / beat(s) / vs (the)
-    archers"."""
+    archers". "karşısında" and "beats" also state a matchup ("okçular süvarinin karşısında ne yapar"), so they only
+    count when the question names one unit."""
     words = knowledge_base.tokens(question)
-    named = [u for u in (_unit_at(w) for w in words) if u]
+    named = list({u["name"]: u for u in (_unit_at(w) for w in words) if u}.values())
+    markers_tr, markers_en = {"karsi"}, {"against", "counter", "counters", "beat", "vs"}
+    if len(named) == 1:
+        markers_tr |= {"karsisinda", "karsisina"}
+        markers_en |= {"beats"}
     target = None
     for i, w in enumerate(words):
-        if w in ("karsi", "karsisinda", "karsisina") and i > 0:
+        if w in markers_tr and i > 0:
             target = target or _unit_at(words[i - 1])
-        elif w in ("against", "counter", "counters", "beat", "beats", "vs"):
+        elif w in markers_en:
             rest = [x for x in words[i + 1:] if x not in _FILLER]
             target = target or (_unit_at(rest[0]) if rest else None)
-    return list({u["name"]: u for u in named}.values()), target
+    return named, target
 
 
 def _beaters(target: dict) -> list[dict]:

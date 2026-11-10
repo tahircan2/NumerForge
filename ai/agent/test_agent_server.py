@@ -667,7 +667,7 @@ def test_question_language_turkish_without_special_letters():
         assert agent_runner.question_language(text) == "Turkish", text
     # No English function word, no Turkish word: stays English. A Turkish unit name in an English sentence too.
     for text in ("Build house", "Train archers", "Attack now", "Tell us the cost", "Yes do it",
-                 "How many okcu do I have?", "Research binary search"):
+                 "How many okcu do I have?", "Research binary search", "Carp diem", "carps"):
         assert agent_runner.question_language(text) == "English", text
 
 
@@ -728,6 +728,9 @@ def test_counter_question_direction_and_check():
     assert agent_runner.counter_question("Okçuların karşısında ne kullanayım?")[1]["name"] == "Archer"
     assert agent_runner.counter_question("Cavalry beats what?")[1] is None
     assert agent_runner.counter_question("Okçuları süvariyle karşılaştır")[1] is None
+    # Two units with a new marker state a matchup; flagging the reply would replace a correct answer.
+    assert agent_runner.counter_question("Okçular süvarinin karşısında ne yapar?")[1] is None
+    assert agent_runner.counter_question("Spearmen beats cavalry, what beats spearmen?")[1] is None
     assert agent_runner.counter_problem("Okçulara karşı en iyi birim hangisi?", "En iyi birim Mızraklıdır.")
     assert agent_runner.counter_problem("Okçulara karşı en iyi birim hangisi?", "Süvariler okçuları yener.") is None
     # AR-Q2: a unit the target beats, named before the right one, is a contradiction; named after it is context.
