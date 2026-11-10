@@ -982,7 +982,8 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
         if not problem:
             problem = (gather_problem(str(ctx.prompt or ""), reply.plan, ctx.deps.brief, _own_workers(ctx))
                        or redundant_problem(str(ctx.prompt or ""), reply.plan, ctx.deps.brief) or "")
-        if not problem and not ctx.deps.busy_warned:  # asked once: the player may have meant the working unit
+        # Asked once (the player may have meant the working unit) and never on the last try, which must be validated.
+        if not problem and not ctx.deps.busy_warned and ctx.retry < ctx.max_retries:
             problem = busy_unit_problem(reply.plan, _own_units(ctx)) or ""
             ctx.deps.busy_warned = bool(problem)
         if problem.startswith("action") and "tool data" in problem:
