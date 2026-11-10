@@ -100,7 +100,7 @@ def spend() -> dict:
         row = _ledger().status()
         charged, reserved = row.pop("charged"), row.pop("reserved")
         return dict(row, usd=(charged + reserved) / 1e9, charged_usd=charged / 1e9, reserved_usd=reserved / 1e9,
-                    budget_usd=BUDGET_USD, model=MODEL_NAME, history_initialized=True, error_code=None)
+                    budget_usd=BUDGET_USD, model=MODEL_NAME, error_code=None)
     except (BudgetError, ValueError):
         if BUDGET_USD == 0:
             # Zero is an off switch, not permission to initialise unknown historical spending at zero.
@@ -1021,8 +1021,8 @@ def selftest() -> dict:
     Returns {"ok", "model", "latency_ms"} or {"ok": False, "error_code"}."""
     start = time.time()
     try:
-        probe = Agent(_paid_model(), instructions="Reply with the single word OK.", defer_model_check=True,
-                      model_settings=_model_settings("low"))
+        probe = Agent(_paid_model(), instructions="Reply with the single word OK.", retries=0, defer_model_check=True,
+                      model_settings=dict(_model_settings("low"), max_tokens=256))
         asyncio.run(asyncio.wait_for(probe.run("ping"), timeout=30))
     except Exception as e:
         return {"ok": False, "error_code": _error_code(e), "model": MODEL_NAME}

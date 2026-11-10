@@ -1,0 +1,26 @@
+{
+    "passed": true,
+    "error": "",
+    "checks": [
+        "Host booted",
+        "Isolated host authority",
+        "Owned fixture ready through actual health polling",
+        "Crash history retained after real 30 seconds",
+        "Crash history resets after real 63 healthy seconds",
+        "Player host-to-client stops owned fixture",
+        "Player client cannot restart service",
+        "External fixture remains unowned",
+        "Actual Save-and-test listener persists trimmed model and clears input",
+        "Key input password-masked and saved hint redacted",
+        "Fake key stored only in isolated product key file",
+        "Save-and-test success callback reaches actual panel",
+        "Panel code mapped: invalid_key",
+        "Panel code mapped: model_not_found",
+        "Panel code mapped: rate_limited",
+        "Panel code mapped: provider_unreachable",
+        "Actual clear-key listener removes isolated key file",
+        "No fake key in known key preference slots",
+        "No full key in panel text",
+        "Missing-key readiness reaches actual panel without provider test"
+    ]
+}
