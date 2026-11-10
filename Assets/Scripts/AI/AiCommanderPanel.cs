@@ -583,10 +583,12 @@ public class AiCommanderPanel : MonoBehaviour
     {
         // ponytail: scans current casters per operation at 4 Hz; cache only if profiling shows this as a hotspot.
         previewCasts.Clear();
+        if (costRows.Count == 0) return;
+        var previewState = GameActionValidator.GetCurrentAuthoritativeState(_currentPlayerId);
         foreach (var row in costRows)
         {
             if (row.label == null) continue;
-            string text = row.prefix + CalculateActionCostDisplay(row.action, previewCasts) + row.suffix;
+            string text = row.prefix + CalculateActionCostDisplay(row.action, previewCasts, previewState) + row.suffix;
             if (row.label.text != text) row.label.text = text;
             // The live estimate must remain readable rather than disappear behind the fixed two-line card height.
             var layout = row.label.GetComponentInParent<LayoutElement>();
@@ -739,9 +741,9 @@ public class AiCommanderPanel : MonoBehaviour
     /// Calculate display cost from authoritative Unity data (Section 8.1–8.2 tables).
     /// NEVER use cost from LLM output.
     /// </summary>
-    public string CalculateActionCostDisplay(ActionData action) => CalculateActionCostDisplay(action, null);
+    public string CalculateActionCostDisplay(ActionData action) => CalculateActionCostDisplay(action, null, null);
 
-    private string CalculateActionCostDisplay(ActionData action, HashSet<(Unit, string)> plannedCasts)
+    private string CalculateActionCostDisplay(ActionData action, HashSet<(Unit, string)> plannedCasts, AuthoritativePlayerState previewState)
     {
         if (action == null || string.IsNullOrEmpty(action.actionType))
             return UiText.Translate("Cost: unknown (invalid action)");
@@ -789,11 +791,15 @@ public class AiCommanderPanel : MonoBehaviour
                         && (unit.teamId == _currentPlayerId || VisibilityService.IsEnemyVisible(_currentPlayerId, unit.transform.position)))
                     { target = unit; break; }
                 if (target == null) return UiText.Translate("Current cost: unknown • target unavailable • host rechecks");
-                var caster = OperationService.NearestAdept(_currentPlayerId, target.transform.position, opDef.name, plannedCasts);
+                var caster = OperationService.NearestAdept(_currentPlayerId, target.transform.position, opDef.name, plannedCasts, previewState?.numberEssence);
                 if (caster == null) return UiText.Translate("Current cost: unknown • no available Adept • host rechecks");
-                string block = OperationService.TargetBlock(caster, opDef, target, action.operationValue) ?? OperationService.CasterBlock(caster, opDef);
+                string block = OperationService.TargetBlock(caster, opDef, target, action.operationValue) ?? OperationService.CasterBlock(caster, opDef, previewState?.numberEssence);
                 if (plannedCasts?.Contains((caster, opDef.name)) ?? false) block = "caster already used earlier in plan";
-                if (block == null && opDef.cooldown > 0) plannedCasts?.Add((caster, opDef.name));
+                if (block == null)
+                {
+                    if (opDef.cooldown > 0) plannedCasts?.Add((caster, opDef.name));
+                    if (previewState != null) previewState.numberEssence -= OperationService.EffectiveCost(caster, opDef);
+                }
                 return UiText.Format("ai.cost.cast",OperationService.EffectiveCost(caster,opDef),caster.unitId,UiText.Reason(block??"ready"));
 
             default:

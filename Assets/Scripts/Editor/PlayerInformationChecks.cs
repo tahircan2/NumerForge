@@ -103,10 +103,11 @@ public static class PlayerInformationChecks
             var tile = CoordinateUtility.WorldToGrid(second.transform.position, context.Width, context.Height, context.CellSize);
             context.ContestedCenterBounds = new RectInt(tile.x, tile.y, 1, 1);
             var playerField = typeof(AiCommanderPanel).GetField("_currentPlayerId", BindingFlags.Instance | BindingFlags.NonPublic);
+            var executor = new GameObject("InformationExecutor").AddComponent<NetworkedActionRequest>();
             foreach (string team in new[] { "Player1", "Player2" })
             {
                 first.teamId = second.teamId = target.teamId = team; playerField.SetValue(panel, team);
-                var teamEco = PlayerEconomy.Instance.GetEconomy(team); int oldEssence = teamEco.numberEssence;
+                var teamEco = PlayerEconomy.Instance.GetEconomy(team); int oldEssence = teamEco.numberEssence, oldAge = teamEco.currentAge;
                 int cheap = OperationService.EffectiveCost(second, def), expensive = OperationService.EffectiveCost(first, def);
                 Check(cheap < expensive, "Fixture separates discounted and neutral caster positions.");
                 teamEco.numberEssence = cheap;
@@ -117,6 +118,51 @@ public static class PlayerInformationChecks
                     team + ": approval preview shows the affordable caster and its actual cost.");
                 Check(GameActionValidator.ValidatePlan(new List<ActionData> { action }, null, team).AllValid,
                     team + ": authoritative dry-run accepts the affordable caster.");
+                var multiply = GameData.GetOperation("MULTIPLY");
+                teamEco.currentAge = Math.Max(teamEco.currentAge, multiply.age);
+                var nextAction = new ActionData { actionType = "CAST_OPERATION", operationType = multiply.name,
+                    operationValue = multiply.paramMin, targetUnitId = target.unitId };
+                int planBudget = expensive + OperationService.EffectiveCost(second, multiply);
+                Check(planBudget >= OperationService.EffectiveCost(first, multiply), "Initial bank permits the nearer second operation.");
+                teamEco.numberEssence = planBudget;
+                Check(GameActionValidator.ValidatePlan(new List<ActionData> { action, nextAction }, null, team).AllValid,
+                    team + ": second operation uses remaining Essence to choose its affordable caster.");
+                Check(teamEco.numberEssence == planBudget, team + ": dry-run never spends actual Essence.");
+                var forecast = GameActionValidator.GetCurrentAuthoritativeState(team);
+                var forecastCasts = new HashSet<(Unit, string)>();
+                var previewMethod = typeof(AiCommanderPanel).GetMethod("CalculateActionCostDisplay", BindingFlags.Instance | BindingFlags.NonPublic);
+                string firstRow = (string)previewMethod.Invoke(panel, new object[] { action, forecastCasts, forecast });
+                string secondRow = (string)previewMethod.Invoke(panel, new object[] { nextAction, forecastCasts, forecast });
+                Check(firstRow.Contains(first.unitId) && secondRow.Contains(second.unitId) && forecast.numberEssence == 0,
+                    team + ": sequential preview uses the same affordable casters as validation.");
+                Check(teamEco.numberEssence == planBudget && target.unitValue == 3
+                    && OperationService.CooldownRemaining(first, def.name) == 0 && OperationService.CooldownRemaining(second, multiply.name) == 0,
+                    team + ": preview never spends, changes Value or starts a cooldown.");
+                teamEco.numberEssence = planBudget - 1;
+                Check(!GameActionValidator.ValidatePlan(new List<ActionData> { action, nextAction }, null, team).AllValid,
+                    team + ": insufficient total Essence still rejects the complete plan.");
+                var oldOps = (int[])MatchStats.Current.opsMask.Clone();
+                try
+                {
+                    teamEco.numberEssence = planBudget;
+                    Check(executor.ExecuteHostOperationValidation(team, def.name, target.unitId, action.operationValue),
+                        team + ": first host operation executes.");
+                    Check(executor.ExecuteHostOperationValidation(team, multiply.name, target.unitId, multiply.paramMin),
+                        team + ": second host operation executes with remaining Essence.");
+                    int expected = OperationService.ValueAfter(multiply, OperationService.ValueAfter(def, 3, action.operationValue), multiply.paramMin);
+                    Check(teamEco.numberEssence == 0 && target.unitValue == expected
+                        && OperationService.CooldownRemaining(first, def.name) > 0
+                        && OperationService.CooldownRemaining(second, multiply.name) > 0
+                        && OperationService.CooldownRemaining(first, multiply.name) == 0,
+                        team + ": host spends the forecast total and uses the forecast casters.");
+                }
+                finally
+                {
+                    Array.Copy(oldOps, MatchStats.Current.opsMask, oldOps.Length);
+                    OperationService.ApplyCooldownSnapshot(first, ""); OperationService.ApplyCooldownSnapshot(second, "");
+                    target.SetValue(3);
+                }
+                teamEco.numberEssence = cheap;
                 var reservedCaster = new HashSet<(Unit, string)> { (second, def.name) };
                 Check(OperationService.NearestAdept(team, target.transform.position, def.name, reservedCaster) == first,
                     team + ": a reserved caster is not reused; nearest blocked fallback remains available for an error.");
@@ -126,7 +172,7 @@ public static class PlayerInformationChecks
                     team + ": all blocked keeps nearest fallback and fails validation.");
                 Check(OperationService.NearestAdept(team, target.transform.position) == first,
                     team + ": no-operation selection still means nearest available Adept.");
-                teamEco.numberEssence = oldEssence;
+                teamEco.numberEssence = oldEssence; teamEco.currentAge = oldAge;
             }
             first.teamId = second.teamId = target.teamId = "Player1"; playerField.SetValue(panel, "Player1");
             context.ContestedCenterBounds = wholeZone; second.transform.position = secondPosition;
@@ -141,7 +187,7 @@ public static class PlayerInformationChecks
             var reserved = new HashSet<(Unit, string)> { (first, "ADD") };
             Check(OperationService.NearestAdept("Player1", target.transform.position, "ADD", reserved) == second, "Repeated casts share validator selector");
             var calculate = typeof(AiCommanderPanel).GetMethod("CalculateActionCostDisplay", BindingFlags.Instance | BindingFlags.NonPublic);
-            string next = (string)calculate.Invoke(panel, new object[] { action, reserved });
+            string next = (string)calculate.Invoke(panel, new object[] { action, reserved, null });
             Check(next.Contains(second.unitId) && reserved.Contains((second, "ADD")), "Preview reserves candidate without gameplay mutation");
             action.operationType = "SUBTRACT"; action.targetUnitId = hidden.unitId;
             string unavailable=GameSettings.Language==0 ? "Anlık maliyet: bilinmiyor • hedef kullanılamıyor • sunucu yeniden kontrol eder" : "Current cost: unknown • target unavailable • host rechecks";
