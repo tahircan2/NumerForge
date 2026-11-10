@@ -1,0 +1,11 @@
+{
+  "sourceBase": "dcb27909",
+  "branch": "codex/caster-weather-budget",
+  "beforeFailure": "Player1: an affordable weather-discounted caster wins over a nearer unaffordable one.",
+  "after": {"PlayerInformationChecks": true, "ObjectiveBotChecks": true, "AtomicPlanChecks": true, "PlanApprovalChecks": true, "ReleaseGateGroups": 16, "compileClean": true, "consoleErrors": 0},
+  "covered": ["Both teams: farther Heatwave-discounted caster within range", "Approval estimate candidate and effective cost", "Authoritative single-action dry-run", "Reserved candidate excluded", "All-blocked nearest fallback and rejection", "No-operation nearest selection"],
+  "modelCalls": 0,
+  "hostExecutionInNewFixture": false,
+  "windowsBuildRun": false,
+  "scope": "Shared current-state selection, not a compound-plan resource forecast or proof of match-balance improvement."
+}
