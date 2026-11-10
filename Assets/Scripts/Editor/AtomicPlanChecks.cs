@@ -8,6 +8,28 @@ using UnityEngine.SceneManagement;
 
 public static class AtomicPlanChecks
 {
+    private static void CheckClientPlanAuthority(Building producer, TeamEconomyData economy)
+    {
+        var manager = RTSNetworkManager.Instance;
+        if (manager == null) manager = new GameObject("ClientAuthorityFixture").AddComponent<RTSNetworkManager>();
+        bool original = manager.isHost;
+        int food = economy.food, queue = producer.QueueCount;
+        var plan = new ActionPlanData { plan_id = Guid.NewGuid().ToString("N"), actions = new List<ActionData>
+        { new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 } } };
+        try
+        {
+            manager.isHost = false;
+            bool accepted = AiCommanderPanel.ExecutePlanOnHost(plan, "Player1", out string reason);
+            Check(!accepted && reason.Contains(GameActionValidator.RejectionReason.NotAuthorized),
+                $"Client execution boundary must reject before validation: accepted={accepted}, reason={reason}");
+            Check(economy.food == food && producer.QueueCount == queue, "Client plan cannot alter resources or queue.");
+            manager.isHost = true;
+            Check(GameActionValidator.TryRegisterPlanExecution(plan.plan_id, manager.roomName, "Player1"),
+                "Client refusal must not consume replay identity.");
+        }
+        finally { manager.isHost = original; }
+    }
+
     [MenuItem("Tools/CSE377/Checks/Atomic Plan Legality")]
     public static void Run()
     {
@@ -35,6 +57,7 @@ public static class AtomicPlanChecks
             var tc = Building.Create(BuildingType.TownCenter, "Player1", Vector3.zero, "atomic-tc");
             tc.currentHealth = tc.maxHealth = GameData.GetBuilding(tc.buildingType).hp; // Awake is not run in Edit Mode.
             FogOfWarManager.RegisterBuilding(tc);
+            CheckClientPlanAuthority(tc, eco);
             var target = new GameObject("duplicate-worker-name").AddComponent<Unit>();
             target.unitId = "atomic-target"; target.teamId = "Player1"; target.unitType = UnitType.Spearman;
             target.currentHealth = target.maxHealth = 100; target.unitValue = 5; target.garrisonedIn = tc.buildingId;

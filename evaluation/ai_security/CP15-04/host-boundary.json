@@ -1,0 +1,26 @@
+{
+  "base": "1f2f9ae36b177cf32585e680ba84c5aeb5daf96e",
+  "scope": "Unity Edit Mode direct execution boundary; no live network attack or general atomicity acceptance",
+  "before": {
+    "accepted": false,
+    "reason": "1 action(s) failed after validation; plan partially executed",
+    "expected": "NOT_AUTHORIZED before validation/replay registration",
+    "partialGameplayMutationProven": false
+  },
+  "after": {
+    "AtomicPlanChecks": "PASS",
+    "PlanApprovalChecks": "PASS",
+    "compileClean": true,
+    "sceneDirty": false,
+    "clientResourcesAndQueueUnchanged": true,
+    "clientDidNotConsumeReplayIdentity": true
+  },
+  "realProviderCalls": 0,
+  "realSpendUSD": 0,
+  "playStarted": false,
+  "sources": {
+    "Assets/Scripts/AI/AiCommanderPanel.cs": "db203a74b1297c6c976d5354baf6b398f24365b73126904751a393f1b7e74cc6",
+    "Assets/Scripts/Editor/AtomicPlanChecks.cs": "c4493ad0448480927fbfa54c66b3ee053c4e3634b954ae55c57f98d87124bdb0"
+  },
+  "qualitySha256": "5a7f2001180e8a57db8ff4a9db7c30f45ab9655ce7c210dc49a69809ce076817"
+}
