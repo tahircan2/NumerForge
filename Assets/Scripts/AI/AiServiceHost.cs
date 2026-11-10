@@ -45,10 +45,8 @@ public class AiServiceHost : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
-#if DEVELOPMENT_BUILD
         // These checks own their local gateway process.
         if (NetworkCommandChecks.GatewayOutageCheck || NetworkCommandChecks.PanelFollowupCheck) return;
-#endif
         if (Instance != null) return;
         var go = new GameObject("AiServiceHost");
         DontDestroyOnLoad(go);

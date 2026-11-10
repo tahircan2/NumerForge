@@ -26,7 +26,7 @@ public class NetworkCommandChecks : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
-        if (started || (!GatewayOutageCheck && !PanelFollowupCheck && !LateApprovalCheck && !ApprovalDisconnectCheck && !OutcomeCheck &&
+        if (!Debug.isDebugBuild || started || (!GatewayOutageCheck && !PanelFollowupCheck && !LateApprovalCheck && !ApprovalDisconnectCheck && !OutcomeCheck &&
             Array.IndexOf(Environment.GetCommandLineArgs(), "-netparity") < 0)) return;
         started = true;
         var go = new GameObject("NetworkCommandChecks");
