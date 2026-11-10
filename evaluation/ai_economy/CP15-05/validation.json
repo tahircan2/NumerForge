@@ -1,0 +1,48 @@
+{
+  "date": "2026-11-11",
+  "baseCommit": "9560cc1c26677b5ab1d6529534ecaa377cd0c470",
+  "productionCodeChanged": false,
+  "finalDirtySourceHashes": {
+    "Assets/Scripts/Editor/AtomicPlanChecks.cs": "6af930a3b9d9e0b0c2801b3308b294c293b00139d6320a16e4814558e9f18e0f",
+    "ai/mcp-server/tests/test_tools.py": "3965691908156e8823af74db061b47166b6278a4540eb6b311deef1262767042"
+  },
+  "finalUnityGateGroups": 17,
+  "compileClean": true,
+  "targetedPythonPassed": 38,
+  "naturalTimeout": {
+    "passed": true,
+    "clockModified": false,
+    "elapsedUnscaledSeconds": 600.5121,
+    "singleUnknownNotification": true,
+    "panelReopened": false
+  },
+  "naturalProductionAndConstruction": true,
+  "clientStaleProbe": {
+    "actualWaitSeconds": 32.58795,
+    "iteratorDrivenDirectly": true,
+    "livePhoton": false,
+    "cleanupErrorAfterAssertions": "detached child then indexed it again; follow-up removed only that detached TMP root; host role restored; long-run chat empty before final callback"
+  },
+  "priorAttempts": [
+    "First production fixture lacked Fog/Pathfinding: units spawned but remained idle; not accepted as target arrival. Complete fixture then passed natural production, two resource arrivals, gathering/deposit loops and dynamic manual rally.",
+    "Construction/capacity inline probes first used wrong member/signature and did not execute; corrected probes passed.",
+    "Optional broad unrelated Python run stopped after no progress beyond four tests for several minutes; not passed. Final targeted farm/knowledge36 and schema2 passed. No production budget code changed."
+  ],
+  "scopeLimits": [
+    "No live Photon or new Windows Player build",
+    "Client gap sampled after32.58795 actual seconds; not precise15s timing benchmark",
+    "Natural600s run verified missing evidence timeout, not600s live-network endurance",
+    "Outcome capacity uses synthetic records and local serialization/gzip, not transport throughput",
+    "Brief capacity uses fake bridge, not real model tokens or response quality",
+    "Current farms renewable per SSOT; legacy reseed fixtures do not prove an implemented finite-farm reseeding mechanic",
+    "Independent audit and human visual acceptance pending"
+  ],
+  "preserved": {
+    "qualitySha256": "5a7f2001180e8a57db8ff4a9db7c30f45ab9655ce7c210dc49a69809ce076817",
+    "images": 272,
+    "allHashesUnchanged": true,
+    "originalSceneRestored": true
+  },
+  "paidCalls": 0,
+  "newSpendUSD": 0
+}

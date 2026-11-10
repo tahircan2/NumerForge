@@ -329,6 +329,33 @@ def with_bridge_fn(fake, fn):
         lst._fetch_from_bridge = original
 
 
+def test_farm_brief_limit_keeps_farther_assignable_fields_before_near_full_ones(monkeypatch):
+    import tools.live_state_tools as live
+    monkeypatch.setattr(live, "_FARM_RULES", {"renewableFood": True})
+    def field(name, x, slots, **extra):
+        return dict(building_type="Farm", team_id="Player1", building_id=name,
+                    grid_x=x, grid_y=2, field_food=0, field_slots_free=slots, **extra)
+    buildings = [field(f"full-{i}", i, 0) for i in range(live.MAX_BRIEF_FARMS + 2)]
+    buildings += [field("far-free", 30, 1), field("near-free", 20, 2), field("site", 0, 2, is_under_construction=True)]
+    farms = live._own_farms({"buildings": buildings}, "Player1", {"x": 0, "y": 2}, {"wood": 0})
+    assert len(farms) == live.MAX_BRIEF_FARMS
+    assert [f["building_id"] for f in farms[:2]] == ["near-free", "far-free"]
+    assert all(f["gatherable"] for f in farms[:2])
+    assert all(not f["gatherable"] for f in farms[2:])
+    assert farms[0]["state"] == "renewable" and farms[0]["sowing_seconds"] == 0
+
+
+def test_farm_sowing_last_fraction_is_assignable_without_charging_for_reseed_twice(monkeypatch):
+    import tools.live_state_tools as live
+    monkeypatch.setattr(live, "_FARM_RULES", {"reseedWood": 30})
+    node = dict(building_type="Farm", team_id="Player1", grid_x=2, grid_y=3,
+                field_food=0, field_sowing_seconds=0.1, field_slots_free=1)
+    sowing = live._own_farms({"buildings": [node]}, "Player1", None, {"wood": 0})[0]
+    assert sowing["state"] == "sowing" and sowing["sowing_seconds"] == 0.1 and sowing["gatherable"]
+    empty = live._own_farms({"buildings": [dict(node, field_sowing_seconds=0)]}, "Player1", None, {"wood": 0})[0]
+    assert empty["state"] == "empty" and not empty["gatherable"]
+
+
 # ── Tool 8: search_game_knowledge ─────────────────────────────────────────
 
 def test_search_game_knowledge_valid():

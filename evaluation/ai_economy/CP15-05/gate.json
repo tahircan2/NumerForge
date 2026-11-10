@@ -1,0 +1,116 @@
+{
+    "commit": "9560cc1c26677b5ab1d6529534ecaa377cd0c470",
+    "unityVersion": "6000.6.0f1",
+    "gameDataFingerprint": "SSOT_SHA256_v1:07963163ff94815cbb8c1c91c62b1652b16720f314ae08517efeec956e3a5a91",
+    "aiPackageManifestSha256": "f48f57ebe2ffef63fbe157e9951a65669a8ca20fa4a11798de754a132f2990a2",
+    "utc": "2026-11-10T21:07:44.4016503Z",
+    "scope": "Edit Mode only. Excludes live Photon, real model responses and visual acceptance.",
+    "workingTreeDirty": true,
+    "compileClean": true,
+    "passed": true,
+    "aiPackageFiles": 224,
+    "checks": [
+        {
+            "name": "GameDataCompatibility",
+            "passed": true,
+            "ms": 49,
+            "error": ""
+        },
+        {
+            "name": "PlanApproval",
+            "passed": true,
+            "ms": 34,
+            "error": ""
+        },
+        {
+            "name": "AtomicPlan",
+            "passed": true,
+            "ms": 148,
+            "error": ""
+        },
+        {
+            "name": "NetworkReplica",
+            "passed": true,
+            "ms": 28,
+            "error": ""
+        },
+        {
+            "name": "SoloEntry",
+            "passed": true,
+            "ms": 10,
+            "error": ""
+        },
+        {
+            "name": "Language",
+            "passed": true,
+            "ms": 215,
+            "error": ""
+        },
+        {
+            "name": "Modules",
+            "passed": true,
+            "ms": 20,
+            "error": ""
+        },
+        {
+            "name": "Farm",
+            "passed": true,
+            "ms": 12,
+            "error": ""
+        },
+        {
+            "name": "PlayerInformation",
+            "passed": true,
+            "ms": 74,
+            "error": ""
+        },
+        {
+            "name": "BotTempo",
+            "passed": true,
+            "ms": 18,
+            "error": ""
+        },
+        {
+            "name": "ObjectiveBot",
+            "passed": true,
+            "ms": 9,
+            "error": ""
+        },
+        {
+            "name": "MapFairness",
+            "passed": true,
+            "ms": 361,
+            "error": ""
+        },
+        {
+            "name": "AiPackage",
+            "passed": true,
+            "ms": 653,
+            "error": ""
+        },
+        {
+            "name": "AiServiceLifecycle",
+            "passed": true,
+            "ms": 172,
+            "error": ""
+        },
+        {
+            "name": "Pathfinding",
+            "passed": true,
+            "ms": 22,
+            "error": ""
+        },
+        {
+            "name": "MapCore",
+            "passed": true,
+            "ms": 7,
+            "error": ""
+        },
+        {
+            "name": "MapAiSecurity",
+            "passed": true,
+            "ms": 125,
+            "error": ""
+        }
+    ]
+}
