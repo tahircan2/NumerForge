@@ -38,6 +38,7 @@ public class AiServiceHost : MonoBehaviour
     private float readySince = -1f;
     private float nextPoll;
     private bool polling;
+    private int healthGeneration;
     private string healthUrl;
     private string selftestUrl;
     private int port;
@@ -102,6 +103,7 @@ public class AiServiceHost : MonoBehaviour
 
     private IEnumerator Poll()
     {
+        int generation = healthGeneration;
         polling = true;
         nextPoll = Time.unscaledTime + (Current == State.Ready || Current == State.External ? PollSeconds : 1f);
         Health health = null;
@@ -113,7 +115,8 @@ public class AiServiceHost : MonoBehaviour
         }
         polling = false;
         // A pending health reply must not undo a crash limit or its restart backoff.
-        if (!ShouldRun || Current == State.Failed || (Current == State.Restarting && Time.unscaledTime < restartAt)) yield break;
+        if (generation != healthGeneration || !ShouldRun || Current == State.Failed
+            || (Current == State.Restarting && Time.unscaledTime < restartAt)) yield break;
 
         if (health != null)
         {
@@ -233,6 +236,7 @@ public class AiServiceHost : MonoBehaviour
 
     private void Stop()
     {
+        healthGeneration++; // Replies started before a stop/restart belong to the old service.
         if (process == null) return;
         try
         {

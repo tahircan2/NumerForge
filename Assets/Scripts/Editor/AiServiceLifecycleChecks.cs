@@ -37,6 +37,13 @@ public static class AiServiceLifecycleChecks
             void Tick(float now) => type.GetMethod("ResetCrashesIfStable", Private).Invoke(host, new object[] { now });
             void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
             Field("nextPoll", float.MaxValue); // No coroutine/launcher runs in these state-boundary checks.
+            // A regressed poll must fail safely before launching a real configured service.
+            using var portBlocker = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+                System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+            portBlocker.ExclusiveAddressUse = true;
+            portBlocker.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+            portBlocker.Listen(1);
+            Field("port", ((System.Net.IPEndPoint)portBlocker.LocalEndPoint).Port);
             foreach (var state in new[] { AiServiceHost.State.Starting, AiServiceHost.State.NotReady,
                          AiServiceHost.State.External, AiServiceHost.State.Off })
             {
@@ -82,6 +89,17 @@ public static class AiServiceLifecycleChecks
                         "Late poll launched a client service");
             }
             finally { (clientPoll as IDisposable)?.Dispose(); }
+            net.isHost = true;
+            Set(AiServiceHost.State.Starting);
+            var restartedPoll = (IEnumerator)type.GetMethod("Poll", Private).Invoke(host, null);
+            try
+            {
+                Require(restartedPoll.MoveNext(), "Restart poll did not suspend");
+                Require(host.Restart(), "Owned/startup restart rejected");
+                Require(!restartedPoll.MoveNext() && host.Current == AiServiceHost.State.Starting && host.Model == ""
+                        && Get("process") == null, "Old health response survived restart");
+            }
+            finally { (restartedPoll as IDisposable)?.Dispose(); }
             if (Application.platform == RuntimePlatform.WindowsEditor)
             {
                 net.isHost = true;
