@@ -317,11 +317,34 @@ _TURKISH_WORDS = {"ne", "neden", "nasıl", "nasil", "kaç", "kac", "mi", "mı", 
                   "ve", "ile", "için", "icin", "bana", "benim", "şimdi", "simdi", "evet", "hayır", "hayir"}
 
 
+_TURKISH_LETTERS = "çğışöüÇĞİŞÖÜ"
+# Turkish typed without its letters ("odun topla", "okculara karsi"): game words that are not English words.
+# ponytail: hand-picked command words plus the knowledge aliases; a language-ID model if players hit gaps.
+_ASCII_TURKISH_WORDS = {"kur", "insa", "egit", "bina", "tane", "tum", "butun", "hepsi", "tamam", "olsun", "lutfen",
+                        "nedir", "kadar"}
+_ASCII_TURKISH_STEMS = ("odun", "altin", "yemek", "topla", "uret", "gonder", "saldir", "arastir", "asker", "ordu",
+                        "kule", "savun", "dusman", "birlik", "kaynak", "harita", "karsi")
+_ASCII_TURKISH_NAMES = {t for r in knowledge_base.records() for name in r["names"] for word in name.split()
+                        if any(ch in word for ch in _TURKISH_LETTERS)
+                        for t in knowledge_base.tokens(word) if len(t) >= 4}
+# Not here: on, an, in, it, is, has. Folded Turkish has the same words (ön, an, in, it, iş, has).
+_ENGLISH_WORDS = set("the a are am do does did how what which who why when where my i me you your to of and for "
+                     "can should with yes no please have".split())
+
+
 def question_language(text: str) -> str:
     """'Turkish' or 'English': stated per question because small models drift to the language of the tool data."""
-    if any(ch in text for ch in "çğışöüÇĞİŞÖÜ"):
+    if any(ch in text for ch in _TURKISH_LETTERS):
         return "Turkish"
-    return "Turkish" if _TURKISH_WORDS & set(re.findall(r"\w+", text.lower())) else "English"
+    words = set(re.findall(r"\w+", text.lower()))
+    if _TURKISH_WORDS & words:
+        return "Turkish"
+    if _ENGLISH_WORDS & words:  # a Turkish unit name inside an English sentence stays English
+        return "English"
+    named = any(w == n or w.startswith(n) and w[len(n):] in knowledge_base._SUFFIXES
+                for w in words for n in _ASCII_TURKISH_NAMES)
+    return "Turkish" if named or _ASCII_TURKISH_WORDS & words or any(
+        w.startswith(_ASCII_TURKISH_STEMS) for w in words) else "English"
 
 
 def _language_instructions(ctx: RunContext[Deps]) -> str:
@@ -346,14 +369,15 @@ def _unit_at(word: str) -> Optional[dict]:
 
 def counter_question(question: str) -> tuple[list[dict], Optional[dict]]:
     """(units named in the question, X when it asks for the best unit against X). Direction comes from word order:
-    TR "okçulara karşı" (unit right before "karşı"), EN "against / counter / beat / vs (the) archers"."""
+    TR "okçulara karşı / okçuların karşısında" (unit right before), EN "against / counter / beat(s) / vs (the)
+    archers"."""
     words = knowledge_base.tokens(question)
     named = [u for u in (_unit_at(w) for w in words) if u]
     target = None
     for i, w in enumerate(words):
-        if w == "karsi" and i > 0:
+        if w in ("karsi", "karsisinda", "karsisina") and i > 0:
             target = target or _unit_at(words[i - 1])
-        elif w in ("against", "counter", "counters", "beat", "vs"):
+        elif w in ("against", "counter", "counters", "beat", "beats", "vs"):
             rest = [x for x in words[i + 1:] if x not in _FILLER]
             target = target or (_unit_at(rest[0]) if rest else None)
     return list({u["name"]: u for u in named}.values()), target

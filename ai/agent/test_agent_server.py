@@ -662,6 +662,29 @@ def test_question_language_turkish_without_special_letters():
     assert agent_runner.question_language("Okçulara karşı en iyi birim hangisi?") == "Turkish"
     assert agent_runner.question_language("Kac asker var") == "Turkish"
     assert agent_runner.question_language("Am I falling behind in technology?") == "English"
+    # Turkish without its letters and without a function word used to be answered in English.
+    for text in ("odun topla", "ordumu topla", "savunma kule kur", "okculara karsi en iyi unite", "kisla kur"):
+        assert agent_runner.question_language(text) == "Turkish", text
+    # No English function word, no Turkish word: stays English. A Turkish unit name in an English sentence too.
+    for text in ("Build house", "Train archers", "Attack now", "Tell us the cost", "Yes do it",
+                 "How many okcu do I have?", "Research binary search"):
+        assert agent_runner.question_language(text) == "English", text
+
+
+def test_question_language_on_every_evaluation_prompt():
+    """Each benchmark prompt keeps its language, and the Turkish ones also when typed without Turkish letters."""
+    import agent_runner, knowledge_base
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "evaluation")
+    names = {"tr": "Turkish", "en": "English"}
+    prompts = [json.loads(line) for name in ("prompts.jsonl", "prompts_extra.jsonl")
+               for line in open(os.path.join(root, name), encoding="utf-8") if line.strip()]
+    assert len(prompts) >= 40
+    for p in prompts:
+        for text in [p["prompt"], *p.get("setup", [])]:
+            assert agent_runner.question_language(text) == names[p["lang"]], text
+            if p["lang"] == "tr":
+                folded = text.translate(knowledge_base._FOLD)
+                assert agent_runner.question_language(folded) == "Turkish", folded
 
 
 def test_wrong_counter_fails_closed_streams_progress_and_logs():
@@ -700,6 +723,11 @@ def test_counter_question_direction_and_check():
     assert agent_runner.counter_question("Okçulara karşı en iyi birim hangisi ve neden?")[1]["name"] == "Archer"
     assert agent_runner.counter_question("What's the best counter to spearmen?")[1]["name"] == "Spearman"
     assert agent_runner.counter_question("Okçular neye karşı iyi?")[1] is None
+    assert agent_runner.counter_question("What beats archers?")[1]["name"] == "Archer"
+    assert agent_runner.counter_question("Which unit beats Spearmen?")[1]["name"] == "Spearman"
+    assert agent_runner.counter_question("Okçuların karşısında ne kullanayım?")[1]["name"] == "Archer"
+    assert agent_runner.counter_question("Cavalry beats what?")[1] is None
+    assert agent_runner.counter_question("Okçuları süvariyle karşılaştır")[1] is None
     assert agent_runner.counter_problem("Okçulara karşı en iyi birim hangisi?", "En iyi birim Mızraklıdır.")
     assert agent_runner.counter_problem("Okçulara karşı en iyi birim hangisi?", "Süvariler okçuları yener.") is None
     # AR-Q2: a unit the target beats, named before the right one, is a contradiction; named after it is context.
