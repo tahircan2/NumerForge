@@ -951,6 +951,58 @@ def test_direct_answer_takes_one_request_and_falls_back_when_facts_are_missing()
         assert second["route"] == "direct_fallback" and second["step_count"] == 3, second
         assert second["response"] == "3 altın." and second["tools_called"] == ["get_player_resources"], second
         assert "answered without tools" not in seen[-1][1], "the tool path keeps its unchanged instructions"
-        third = svc.ask("Kışladan 3 mızrakçı üret.", "Player1")
+        third = svc.ask("Üssümün yanına bir ev inşa et.", "Player1")
         assert third["route"] == "tools" and third["step_count"] == 2, third
+    _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, direct=True)
+
+
+def test_direct_order_routing_only_plain_train_and_research_orders():
+    """AI-SPEED-02: only a plain train/research order is planned without tools; every other plan prompt keeps them."""
+    import agent_runner
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "evaluation")
+    prompts = [json.loads(line) for name in ("prompts.jsonl", "prompts_extra.jsonl")
+               for line in open(os.path.join(root, name), encoding="utf-8") if line.strip()]
+    routed = [p for p in prompts if agent_runner.direct_order(p["prompt"])]
+    for p in routed:
+        assert not p.get("expected_tools") and "plan" in p["expected_kind"], p["id"]
+        assert not agent_runner.direct_question(p["prompt"]), p["id"]
+    assert {"TR-P1", "TR-P4", "EN-P1"} <= {p["id"] for p in routed}, [p["id"] for p in routed]
+    for text in ("5 okçu bas", "Train 3 workers", "Research Wheelbarrow", "Demir Mızrakları araştır", "okcu uret"):
+        assert agent_runner.direct_order(text), text
+    for text in ("Kışladan 2 okçu üretmeli miyim?", "Should I train archers?", "Okçu üret ve saldır", "Biraz birlik üret.",
+                 "Train 2 workers and send them to wood", "Build a Barracks", "Üssümün yanına bir ev inşa et.",
+                 "Tamam yap", "Okçu", "Queue something", "Move my Spearmen to the nearest visible enemy.",
+                 "Cast ADD on my strongest unit.", "Odun toplamak için 2 işçi üret"):
+        assert not agent_runner.direct_order(text), text
+
+
+def test_direct_order_plans_in_one_request_and_other_actions_fall_back():
+    """AI-SPEED-02: a train order is one validated request; a plan with any other action reruns the tool path."""
+    import agent_runner
+    from pydantic_ai.models.function import FunctionModel
+    from pydantic_ai.messages import ModelResponse, ToolCallPart, ToolReturnPart
+    train = _plan(3)
+    move = {"summary": "s", "confidence": 0.5, "actions": [
+        {"action_type": "MOVE_GROUP", "unit_ids": ["u1"], "target_zone": "CentralCenter", "reason": "r"}]}
+    seen = []
+
+    def fn(messages, info):
+        seen.append(([t.name for t in info.function_tools], info.instructions or ""))
+        if not info.function_tools:
+            plan = move if "okçu" in str(messages[-1].parts[-1].content) else train
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name,
+                                                     {"kind": "plan", "message": "Plan.", "plan": plan})])
+        if not any(isinstance(p, ToolReturnPart) for p in messages[-1].parts):
+            return ModelResponse(parts=[ToolCallPart("get_player_resources", {})])
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"kind": "answer", "message": "araçlı"})])
+
+    def body(url, svc):
+        _FakeBridge.verdict = lambda plan: {"all_valid": True, "actions": []}
+        first = svc.ask("Kışladan 3 mızrakçı üret.", "Player1")
+        assert first["route"] == "direct" and first["step_count"] == 1 and first["kind"] == "plan", first
+        assert first["action_plan"]["actions"][0]["unit_type"] == "Spearman" and first["tools_called"] == [], first
+        assert "validate_plan" in " ".join(_FakeBridge.seen), "the host validator still checks a tool-free plan"
+        assert seen[0][0] == [] and "planned without tools" in seen[0][1], seen[0]
+        second = svc.ask("3 okçu üret", "Player1")
+        assert second["route"] == "direct_fallback" and second["response"] == "araçlı", second
     _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, direct=True)

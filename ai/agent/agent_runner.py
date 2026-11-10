@@ -316,6 +316,7 @@ class Deps:
     validation: Optional[dict] = None
     first_plan_valid: Optional[bool] = None  # A7: plan validity before the validator loop corrected it
     counter_fallback: bool = False  # AR-Q2: the model's counter stayed wrong, units.json's answer replaced it
+    order: bool = False  # AI-SPEED-02: a train / research order planned without tools
     knowledge: Optional[list] = None  # AI-SPEED-01: records already retrieved for a question answered without tools
 
 
@@ -483,7 +484,36 @@ def direct_question(question: str) -> bool:
                 or any(w.startswith(_BRIEF_STEMS) for w in words))
 
 
+# AI-SPEED-02: a train or research order needs no unit id and no tile; the brief and the rule summary carry what the
+# plan needs, and the Unity validator still checks it.
+_ORDER_WORDS = {"bas", "basalim", "train", "queue", "recruit", "produce", "research"}
+_ORDER_STEMS = ("uret", "egit", "arastir", "baslat")
+_DIRECT_ORDER_ACTIONS = {"TRAIN_UNIT", "RESEARCH"}
+# "Should I train archers?" / "okçu üretmeli miyim?" asks for advice, not for a plan.
+_ADVICE_WORDS = _QUESTION_WORDS | set("should can could would do miyim miyiz muyum muyuz".split())
+
+
+def direct_order(question: str) -> bool:
+    """True for a plain order to train a named unit or research a named technology: an order word, no question word
+    ("should I train...?" is advice) and nothing else that needs tools (send, build, attack, a target)."""
+    words = knowledge_base.tokens(question)
+    is_order = lambda w: w in _ORDER_WORDS or w.startswith(_ORDER_STEMS)
+    if _ADVICE_WORDS & set(words) or not any(is_order(w) for w in words):
+        return False
+    if any(w in _NEEDS_TOOLS_WORDS or w.startswith(_NEEDS_TOOLS_STEMS) for w in words if not is_order(w)):
+        return False
+    return any(r["type"] in ("unit", "technology", "age") for r in knowledge_base.entity_matches(question))
+
+
 def _direct_instructions(ctx: RunContext[Deps]) -> str:
+    if ctx.deps.order:
+        return ("## This order is planned without tools\n"
+                "No tool can be called for this order. The player orders training or research: return `kind` \"plan\" "
+                "whose actions are only TRAIN_UNIT and/or RESEARCH, built from the rule summary, the live situation "
+                "and the facts above (no `target_tile`, no `target_zone`). The Unity validator checks the plan.\n"
+                "If the order needs anything else (unit ids, a tile, a zone, another action type), is unclear, or "
+                "cannot be planned from these facts, do not guess: set `need_tools` to true, `kind` to \"answer\" and "
+                "`message` to \"\". The order is then handled again with the tools.")
     records = "\n\n".join(f"[{r['source_id']}]\n{r['text']}" for r in ctx.deps.knowledge or [])
     return ("## This question is answered without tools\n"
             "No tool can be called for this question. `search_game_knowledge` has already run for it; its records are "
@@ -496,8 +526,12 @@ def _direct_instructions(ctx: RunContext[Deps]) -> str:
 
 
 async def _check_direct(ctx: RunContext[Deps], reply: DirectReply) -> AiReply:
-    if reply.need_tools or reply.kind == "plan" or not reply.message.strip():
-        reply.need_tools = True  # a plan needs ids and tiles from the tools
+    actions = (reply.plan or {}).get("actions") or []
+    plain_order = (ctx.deps.order and reply.kind == "plan" and actions and all(
+        isinstance(a, dict) and a.get("action_type") in _DIRECT_ORDER_ACTIONS
+        and not a.get("target_tile") and not a.get("target_zone") for a in actions))
+    if reply.need_tools or not reply.message.strip() or (ctx.deps.order or reply.kind == "plan") and not plain_order:
+        reply.need_tools = True  # any other plan needs ids and tiles from the tools; an order must become a plan
         return reply
     return await _check_reply(ctx, reply)
 
@@ -969,14 +1003,16 @@ class AgentService:
         run = dict(deps=deps, message_history=history, usage_limits=UsageLimits(request_limit=MAX_AGENT_STEPS))
         result, route, spent = None, "tools", None
         if DIRECT_ANSWERS and "error" not in (deps.brief if isinstance(deps.brief, dict) else {"error": 1}) \
-                and direct_question(query):
-            deps.knowledge = knowledge_base.search(query)
+                and (direct_question(query) or direct_order(query)):
+            deps.order = not direct_question(query)
+            deps.knowledge = [] if deps.order else knowledge_base.search(query)
             result = await self._direct.run(query, **run)
             route = "direct"
             if getattr(result.output, "need_tools", False):  # (the counter fallback returns a plain AiReply)
                 # the model says the given facts are not enough: nothing of this run is kept
                 spent, result, route = result.usage, None, "direct_fallback"
                 deps.knowledge, deps.validation, deps.first_plan_valid, deps.counter_fallback = None, None, None, False
+                deps.order = False
             elif deps.knowledge:
                 deps.tool_trace.append({"tool": "search_game_knowledge", "ms": 0, "direct": True})
         if result is None:
