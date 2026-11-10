@@ -967,7 +967,8 @@ class AgentService:
             deps.knowledge = knowledge_base.search(query)
             result = await self._direct.run(query, **run)
             route = "direct"
-            if result.output.need_tools:  # the model says the given facts are not enough: nothing of this run is kept
+            if getattr(result.output, "need_tools", False):  # (the counter fallback returns a plain AiReply)
+                # the model says the given facts are not enough: nothing of this run is kept
                 spent, result, route = result.usage, None, "direct_fallback"
                 deps.knowledge, deps.validation, deps.first_plan_valid, deps.counter_fallback = None, None, None, False
             elif deps.knowledge:
