@@ -1,0 +1,16 @@
+[
+  {
+    "variant": "release",
+    "debugFlagCheckedFirst": true,
+    "nonDevelopmentReturnsBeforeFixture": true,
+    "lateApprovalMethodPresent": true,
+    "branch": "IL_0005: brfalse.s IL_0043"
+  },
+  {
+    "variant": "development",
+    "debugFlagCheckedFirst": true,
+    "nonDevelopmentReturnsBeforeFixture": true,
+    "lateApprovalMethodPresent": true,
+    "branch": "IL_0005: brfalse.s IL_0043"
+  }
+]

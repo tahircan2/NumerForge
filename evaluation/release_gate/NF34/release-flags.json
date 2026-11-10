@@ -1,0 +1,38 @@
+{
+  "artifactSource": "a3f04204 + NF34 development-gate diff",
+  "playerPid": 17000,
+  "service": {
+    "ProcessId": 11228,
+    "ParentProcessId": 17000,
+    "ExecutablePath": "C:\\Users\\user\\Documents\\game\\CSE377-RTS\\scratch\\nf34\\release\\AiService\\numerforge-ai.exe"
+  },
+  "health": {
+    "status": "ok",
+    "service": "NumerForge-Agent-Gateway",
+    "ready": false,
+    "reason": "budget_exhausted",
+    "model": "gpt-5.4-mini",
+    "spend": {
+      "calls": 0,
+      "input": 0,
+      "cached": 0,
+      "output": 0,
+      "usd": 0.0,
+      "budget_usd": 0.0,
+      "model": "gpt-5.4-mini"
+    },
+    "port": 8766
+  },
+  "close": {
+    "requested": true,
+    "handle": 656820
+  },
+  "releaseIgnoresTestFlags": true,
+  "normalClose": true,
+  "playerExit": 0,
+  "serviceExited": true,
+  "portClosed": true,
+  "forcedTermination": false,
+  "silent": true,
+  "modelCalls": 0
+}
