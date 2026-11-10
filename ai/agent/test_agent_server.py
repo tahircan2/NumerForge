@@ -313,12 +313,13 @@ def _scripted_service(reply_for, observe_instructions=None):
     return agent_runner.AgentService(model=FunctionModel(fn, stream_function=stream))
 
 
-def _with_bridge_and_gateway(service, body):
+def _with_bridge_and_gateway(service, body, direct=False):
     import agent_runner
     _FakeBridge.seen, _FakeBridge.tickets, _FakeBridge.verdict = [], [], None
     bridge = http.server.HTTPServer(("127.0.0.1", 0), _FakeBridge)
     threading.Thread(target=bridge.serve_forever, daemon=True).start()
     saved = (agent_runner._service, os.environ.get("OPENAI_API_KEY"), os.environ.get("UNITY_BRIDGE_URL"))
+    saved_direct, agent_runner.DIRECT_ANSWERS = agent_runner.DIRECT_ANSWERS, direct  # tool-path tests by default
     os.environ["OPENAI_API_KEY"] = "test"
     os.environ["UNITY_BRIDGE_URL"] = f"http://127.0.0.1:{bridge.server_port}"
     server = http.server.HTTPServer(("127.0.0.1", TEST_PORT), AgentGatewayHandler)
@@ -332,6 +333,7 @@ def _with_bridge_and_gateway(service, body):
         bridge.shutdown()
         bridge.server_close()
         agent_runner._service = saved[0]
+        agent_runner.DIRECT_ANSWERS = saved_direct
         for name, value in (("OPENAI_API_KEY", saved[1]), ("UNITY_BRIDGE_URL", saved[2])):
             if value is None: os.environ.pop(name, None)
             else: os.environ[name] = value
@@ -896,3 +898,52 @@ def test_model_gets_fresh_outcomes_only_for_current_conversation(monkeypatch):
         lambda: _scripted_service(lambda _: {"kind": "answer", "message": "ok"}, instructions.append),
         body,
     )
+
+
+def test_direct_question_routing_keeps_every_tool_question_on_the_tool_path():
+    """AI-SPEED-01: a benchmark prompt goes tool-free only when it is an answer needing no unit, enemy or tile tool."""
+    import agent_runner
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "evaluation")
+    prompts = [json.loads(line) for name in ("prompts.jsonl", "prompts_extra.jsonl")
+               for line in open(os.path.join(root, name), encoding="utf-8") if line.strip()]
+    covered = {"search_game_knowledge", "get_player_resources", "get_technology_status", "get_weather_forecast"}
+    direct = [p for p in prompts if agent_runner.direct_question(p["prompt"])]
+    for p in direct:
+        assert set(p.get("expected_tools", [])) <= covered and "answer" in p["expected_kind"], p["id"]
+        assert not p.get("expected_actions"), p["id"]
+    ids = {p["id"] for p in direct}
+    assert {"TR-K1", "TR-K2", "TR-L1", "EN-K1", "EN-K2", "EN-L1"} <= ids, ids
+    for text in ("Kışladan 3 mızrakçı üret.", "Okçu eğit", "Altın madenine işçi gönder", "Tamam yap", "Yes do it",
+                 "Ordumda kaç birim var?", "Where is the enemy base?", "Build a Barracks", "Bana bir şiir yaz"):
+        assert not agent_runner.direct_question(text), text
+
+
+def test_direct_answer_takes_one_request_and_falls_back_when_facts_are_missing():
+    """AI-SPEED-01: a routed question is one model request with no tools offered; `need_tools` reruns the tool path."""
+    import agent_runner
+    from pydantic_ai.models.function import FunctionModel
+    from pydantic_ai.messages import ModelResponse, ToolCallPart, ToolReturnPart
+    seen = []
+
+    def fn(messages, info):
+        seen.append(([t.name for t in info.function_tools], info.instructions or ""))
+        if not info.function_tools:  # direct pass
+            lacking = "ne kadar" in str(messages[-1].parts[-1].content)
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {
+                "kind": "answer", "message": "" if lacking else "Süvari.", "need_tools": lacking})])
+        if not any(isinstance(p, ToolReturnPart) for p in messages[-1].parts):
+            return ModelResponse(parts=[ToolCallPart("get_player_resources", {})])
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"kind": "answer", "message": "3 altın."})])
+
+    def body(url, svc):
+        first = svc.ask("Okçulara karşı en iyi birim hangisi?", "Player1")
+        assert first["route"] == "direct" and first["step_count"] == 1 and first["response"] == "Süvari.", first
+        assert first["tools_called"] == ["search_game_knowledge"], first
+        assert seen[0][0] == [] and "unit_archer" in seen[0][1] and "answered without tools" in seen[0][1], seen[0]
+        second = svc.ask("Elimde ne kadar altın var?", "Player1")
+        assert second["route"] == "direct_fallback" and second["step_count"] == 3, second
+        assert second["response"] == "3 altın." and second["tools_called"] == ["get_player_resources"], second
+        assert "answered without tools" not in seen[-1][1], "the tool path keeps its unchanged instructions"
+        third = svc.ask("Kışladan 3 mızrakçı üret.", "Player1")
+        assert third["route"] == "tools" and third["step_count"] == 2, third
+    _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, direct=True)
