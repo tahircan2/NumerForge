@@ -421,11 +421,14 @@ public class GameActionValidator : MonoBehaviour
             if (foundUnit == null)
                 return ValidationResult.Fail(RejectionReason.TargetNotFound, $"Unit '{id}' not found on battlefield");
 
+            if (foundUnit.teamId != playerId)
+                return ValidationResult.Fail(RejectionReason.NotAuthorized, $"Unit '{id}' is not owned by '{playerId}'");
+
             if (foundUnit.IsDead)
                 return ValidationResult.Fail(RejectionReason.StalePlan, $"Unit '{id}' is dead on battlefield (stale target)");
 
-            if (foundUnit.teamId != playerId)
-                return ValidationResult.Fail(RejectionReason.NotAuthorized, $"Unit '{id}' is owned by '{foundUnit.teamId}', not '{playerId}'");
+            if (foundUnit.IsGarrisoned)
+                return ValidationResult.Fail(RejectionReason.StalePlan, $"Unit '{id}' is garrisoned");
 
             // A later order replaces an earlier one, so a second MOVE_GROUP for the same unit silently drops the first.
             if (!state.plannedMovers.Add(id))

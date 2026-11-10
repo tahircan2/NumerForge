@@ -78,6 +78,23 @@ public static class AtomicPlanChecks
             Check(tc.QueueCount == 0 && eco.food == food && eco.wood == wood && eco.gold == gold
                 && eco.numberEssence == essence && eco.currentPopulation == pop && target.unitValue == 5, "Rejected plan must not partially mutate.");
             Check(OperationService.TargetBlock(caster, def, target, def.paramMin) != null, "Manual target rule must also reject garrison.");
+            var garrisonMove = new ActionPlanData { plan_id = Guid.NewGuid().ToString("N"), actions = new List<ActionData>
+            {
+                new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 },
+                new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string> { target.unitId }, targetTile = Vector2Int.zero }
+            } };
+            var garrisonValidation = GameActionValidator.ValidatePlan(garrisonMove.actions, null, "Player1");
+            Check(!garrisonValidation.AllValid && garrisonValidation.Results[1].RejectionCode == GameActionValidator.RejectionReason.StalePlan,
+                $"Mixed train/move must reject a garrisoned mover, got valid={garrisonValidation.AllValid}, reason={garrisonValidation.Results[1].Message}");
+            Check(!AiCommanderPanel.ExecutePlanOnHost(garrisonMove, "Player1", out _) && tc.QueueCount == 0
+                && eco.food == food && eco.wood == wood && eco.gold == gold, "Garrison move must reject the entire plan before training.");
+            target.teamId = "Player2";
+            Check(GameActionValidator.ValidatePlan(garrisonMove.actions, null, "Player1").Results[1].RejectionCode
+                == GameActionValidator.RejectionReason.NotAuthorized, "Foreign move must not disclose garrison status.");
+            target.currentHealth = 0;
+            Check(GameActionValidator.ValidatePlan(garrisonMove.actions, null, "Player1").Results[1].RejectionCode
+                == GameActionValidator.RejectionReason.NotAuthorized, "Foreign move must not disclose dead status.");
+            target.teamId = "Player1"; target.currentHealth = target.maxHealth;
             target.garrisonedIn = null;
             Check(OperationService.TargetBlock(caster, def, target, def.paramMin) == null, "Available friendly target must pass common rule.");
             caster.garrisonedIn = tc.buildingId;
