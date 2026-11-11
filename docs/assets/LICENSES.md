@@ -254,6 +254,16 @@ Where used in project: AOC_OV_Spearman (OV-01 prototype)
 Notes: Humanoid import rule in ArtImportRules; do not ship the FBX files outside the build
 ```
 
+### Adobe Mixamo — worker Pull Plant (CP15-13)
+
+- Owner download snapshot: 2026-11-11; no upstream package version supplied.
+- Source: https://www.mixamo.com; license checked at https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html (2026-11-11).
+- Royalty-free game use; keep source FBX inside the private project, distribute as game content under the existing Mixamo policy above.
+- Imported: `Assets/Art/Source/Mixamo/MX_Worker_PullPlant.fbx` (60 fps, Humanoid); derivative: `ST_Worker_Gather.anim`.
+- Exact bytes, SHA-256 and four-file candidate roster: `evaluation/animation/CP15-13-worker/source-receipt.json`.
+- Canonical owner archive: `C:/Users/user/Documents/game/_downloads/Mixamo_Worker_2026-11-11/`; Downloads originals unchanged. Only Pull Plant is admitted; Digging, Pick Fruit and Plant A Plant remain outside Assets.
+- No purchase, subscription, provider generation or new runtime service.
+
 ### KayKit Medieval Hexagon — modified house (OV-01)
 
 ```text
