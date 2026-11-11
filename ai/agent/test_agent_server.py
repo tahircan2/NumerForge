@@ -1211,3 +1211,49 @@ def test_failed_mcp_open_is_retried():
         await svc._open()
     asyncio.run(run())
     assert len(calls) == 2, "retried once after the failure, then kept"
+
+
+def test_v2_set_checks():
+    """Second prompt set (2026-11-11): idle-only orders, an order with no place, and the "cannot refresh" excuse."""
+    import agent_runner
+    units = {"w1": ("Worker", "GATHERING_FOOD"), "w2": ("Worker", "IDLE")}
+    move = lambda *ids: {"actions": [{"action_type": "MOVE_GROUP", "unit_ids": list(ids), "target_tile": {"x": 1, "y": 1}}]}
+    assert "IDLE units only" in agent_runner.idle_only_problem("Boştaki işçilerin hepsini altına gönder.", move("w1", "w2"), units)
+    assert agent_runner.idle_only_problem("Send my idle workers to gold.", move("w2"), units) is None
+    assert agent_runner.idle_only_problem("İşçileri altına gönder.", move("w1"), units) is None, "no idle word, no rule"
+    reply = agent_runner.AiReply(kind="plan", message="x", plan=move("w1", "w2"))
+    agent_runner.keep_idle_only("Boştaki işçileri gönder", reply, units)
+    assert reply.kind == "plan" and reply.plan["actions"][0]["unit_ids"] == ["w2"], reply
+    reply = agent_runner.AiReply(kind="plan", message="x", plan=move("w1"))
+    agent_runner.keep_idle_only("Boştaki işçileri gönder", reply, units)
+    assert reply.kind == "answer" and reply.plan is None and "Boşta birim yok" in reply.message, reply
+
+    assert agent_runner.no_place_problem("Hepsini oraya topla, sonra saldır.", False, move("w2"))
+    assert agent_runner.no_place_problem("Send them over there.", False, move("w2"))
+    assert agent_runner.no_place_problem("Hepsini oraya topla.", True, move("w2")) is None, "an earlier turn may name it"
+    assert agent_runner.no_place_problem("Build a Barracks, then queue three Spearmen there.", False,
+                                         {"actions": [{"action_type": "TRAIN_UNIT"}]}) is None
+
+    hit = agent_runner._REFRESH_EXCUSE.search
+    assert hit("I can’t refresh the live state for this request.") and hit("Güncel durumu yenileyemem.")
+    assert hit("I can’t confirm the site because build sites have not been refreshed.")
+    assert hit("Son bilinen duruma göre nüfusun 15.") and hit("In the last known state you had 3 workers.")
+    assert not hit("Düşman Şehir Merkezi en son 115 sn önce görüldü.")
+    assert not hit("Your current state is 18/20 population.") and not hit("I can't target an enemy hidden by fog.")
+
+    names = agent_runner._TURKISH_NAMES
+    assert "Barracks = Kışla" in names and "TownCenter = Şehir Merkezi" in names and "NumericAdept = Sayı Ustası" in names, names
+
+
+def test_old_readings_leave_the_chat_memory():
+    """A tool's game data is true only for its own request; the memory keeps the talk, not the readings."""
+    import agent_runner
+    from pydantic_ai.messages import ModelRequest, ToolReturnPart, UserPromptPart
+    kept = agent_runner._forget_readings([
+        ModelRequest(parts=[UserPromptPart(content="q")]),
+        ModelRequest(parts=[ToolReturnPart(tool_name="get_player_resources", content={"food": 690}, tool_call_id="a"),
+                            ToolReturnPart(tool_name="final_result", content="Final result processed.", tool_call_id="b"),
+                            ToolReturnPart(tool_name="search_game_knowledge", content="rule", tool_call_id="c")])])
+    assert kept[0].parts[0].content == "q"
+    assert "690" not in str(kept[1].parts[0].content) and kept[1].parts[0].tool_call_id == "a"
+    assert kept[1].parts[1].content == "Final result processed." and kept[1].parts[2].content == "rule"
