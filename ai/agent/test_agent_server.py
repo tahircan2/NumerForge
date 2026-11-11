@@ -1174,3 +1174,30 @@ def test_facts_say_how_many_units_fit_and_follow_up_names_the_house():
     ctx = SimpleNamespace(prompt="Okay, go ahead and plan it.",
                           messages=[ModelRequest(parts=[UserPromptPart(content="Can I build a House?")])])
     assert agent_runner.redundant_problem(agent_runner._asked(ctx), plan, roomy) is None
+
+
+def test_failed_mcp_open_is_retried():
+    """Verifier (a0e84b10): a failed warm-up must not fail every later question."""
+    import asyncio
+    import agent_runner
+    calls = []
+
+    class Toolset:
+        async def __aenter__(self):
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("process did not start")
+
+    svc = agent_runner.AgentService.__new__(agent_runner.AgentService)
+    svc._toolset, svc._opening = Toolset(), None
+
+    async def run():
+        try:
+            await svc._open()
+            raise AssertionError("the first open fails")
+        except RuntimeError:
+            pass
+        await svc._open()
+        await svc._open()
+    asyncio.run(run())
+    assert len(calls) == 2, "retried once after the failure, then kept"
