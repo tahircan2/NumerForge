@@ -1,0 +1,30 @@
+{
+  "package": "Mixamo worker owner download snapshot",
+  "version": "2026-11-11 snapshot, no upstream version supplied",
+  "source": "https://www.mixamo.com",
+  "licenseSource": "https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html",
+  "license": "Adobe Mixamo terms; use as game content, no standalone raw redistribution",
+  "provenance": "Owner downloaded four files and explicitly authorized local animation trials",
+  "files": [
+    {
+      "path": "Digging.fbx",
+      "size": 787088,
+      "sha256": "8525616b2591d541353f38ffde85f46b9d914e936fbc25abe1881efe3cec3ad3"
+    },
+    {
+      "path": "Pick Fruit.fbx",
+      "size": 1527936,
+      "sha256": "c6bbd962e23284467be89f2a79d354c306705660b5f693cb7bda462afd4a6b4a"
+    },
+    {
+      "path": "Pull Plant.fbx",
+      "size": 1052464,
+      "sha256": "b19c7a51672d0b44a5245bb6e65db903f2fededa25bab527cd2e6c9d0bb06807"
+    },
+    {
+      "path": "Plant A Plant.fbx",
+      "size": 1499968,
+      "sha256": "3b8e7d15fd3529959e1ee098ab0f4251bc35e170d6993ef9f2e7c9ba52174b1c"
+    }
+  ]
+}

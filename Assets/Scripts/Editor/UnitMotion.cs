@@ -148,15 +148,43 @@ public static class UnitMotion
             // Work loops run brisker than KayKit's: about one tool contact per gather tick (game_constants gatherIntervalSeconds).
             new Take { name = "ST_Worker_Chop", source = KK("Chopping"), loop = true, right = Held(Axe, ChopSwing), twoHandY = -0.14f, elbowOut = 0.6f, contacts = Contacts("Chopping"), timeScale = 0.7f },
             new Take { name = "ST_Worker_Mine", source = KK("Pickaxing"), loop = true, right = Held(Axe, Repeat(MineSwing, 2)), twoHandY = -0.14f, elbowOut = 0.6f, contacts = Contacts("Pickaxing"), timeScale = 0.52f },
-            // farms, berries and the obelisk: the worker stoops to the ground and lifts the crop
-            new Take { name = "ST_Worker_Gather", source = KK("PickUp"), loop = true, right = new Hand(), contacts = Contacts("PickUp"), timeScale = 0.8f },
             new Take { name = "ST_Worker_Build", source = KK("Hammering"), loop = true, right = Held(Axe, Repeat(HammerSwing, 2)), left = new Hand { grip = new Grip(), stance = Hold(BoardHand), curl = Relaxed }, elbowOut = 0.6f, contacts = Contacts("Hammering"), timeScale = 0.68f },
             One("ST_Worker_AttackIdle", KK("Melee_Unarmed_Idle"), true, R(), null),
             One("ST_Worker_Strike", KK("Melee_1H_Attack_Chop"), false, R(), null, StrikeImpact("Melee_1H_Attack_Chop")),
             One("ST_Worker_Hit", KK("Hit_A"), false, R(), null),
             One("ST_Worker_Die", KK("Death_A"), false, R(), null),
         });
+        BakeWorkerGather();
         return "worker baked";
+    }
+
+    // Keep the downloaded full-body harvest, including hips and knees; no tool-hand IK over the bare-handed motion.
+    public static AnimationClip BakeWorkerGather()
+    {
+        clips = UnitAnimatorBuilder.LoadClips();
+        var source = Mx("MX_Worker_PullPlant");
+        float contact = 0f, lowest = float.MaxValue;
+        using (var rig = new Rig())
+            for (int i = 0; i < 120; i++)
+            {
+                source.SampleAnimation(rig.go, source.length * i / 120f);
+                float height = (rig.Bone(HumanBodyBones.LeftHand).position.y + rig.Bone(HumanBodyBones.RightHand).position.y) * .5f;
+                if (height < lowest) { lowest = height; contact = i / 120f; }
+            }
+        // A second Get/SetHumanPose bake clamps the mocap's kneeling ankles; copy its Humanoid curves intact.
+        var clip = UnityEngine.Object.Instantiate(source);
+        clip.name = "ST_Worker_Gather";
+        var settings = AnimationUtility.GetAnimationClipSettings(clip);
+        settings.loopTime = true;
+        AnimationUtility.SetAnimationClipSettings(clip, settings);
+        AnimationUtility.SetAnimationEvents(clip, new[] { new AnimationEvent { functionName = UnitAnimatorBuilder.ContactEvent, time = contact * clip.length } });
+        string path = UnitStance.OutDir + clip.name + ".anim";
+        var existing = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+        if (existing == null) { AssetDatabase.CreateAsset(clip, path); return clip; }
+        EditorUtility.CopySerialized(clip, existing);
+        UnityEngine.Object.DestroyImmediate(clip);
+        EditorUtility.SetDirty(existing);
+        return existing;
     }
 
     // ---- Spearman: pike in the right hand, shield on the left ----------------------------------------------------------------

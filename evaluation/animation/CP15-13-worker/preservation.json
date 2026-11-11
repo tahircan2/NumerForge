@@ -1,0 +1,724 @@
+{
+  "baseCommit": "73b4f13f",
+  "assetBaseline": [
+    {
+      "path": "Assets/Art/Animation/AC_UNIT_Horse.controller",
+      "sha256": "4B23B292C24E03E42228ED923F9C87601327FC9CAB6A6F7D1280BC8408F528E1"
+    },
+    {
+      "path": "Assets/Art/Animation/AC_UNIT_Horse.controller.meta",
+      "sha256": "6ACC5D4A7C193031CC12AAF480FA897E9D1504EB31707AB3FDB81234B2812A97"
+    },
+    {
+      "path": "Assets/Art/Animation/AC_UNIT_Humanoid.controller",
+      "sha256": "755552CBE0FBC419B349E6C0102BD2672B70DC1FF534D6F1387C9951CEF4C329"
+    },
+    {
+      "path": "Assets/Art/Animation/AC_UNIT_Humanoid.controller.meta",
+      "sha256": "7CF6CFA25830FCF4F2B9AF2FBE45677A7DC9877CCF29BE1BF020F5C3C407950E"
+    },
+    {
+      "path": "Assets/Art/Animation/AC_UNIT_Rider.controller",
+      "sha256": "35DCF535DF6C5DAC12F496ADEBECA1D5E7735159F676B683ECC020185762243B"
+    },
+    {
+      "path": "Assets/Art/Animation/AC_UNIT_Rider.controller.meta",
+      "sha256": "7C66E28BEA211BF10059D1F3AFF5197C3492933AC10C7943FD776E5EC81D9BB7"
+    },
+    {
+      "path": "Assets/Art/Animation/AC_UNIT_Siege.controller",
+      "sha256": "57F5717693645BE4FE7CC1CF80295C9876878124BEB516059B9992E0AE95A341"
+    },
+    {
+      "path": "Assets/Art/Animation/AC_UNIT_Siege.controller.meta",
+      "sha256": "693F6438C072A1C6CE047E8A78CA134F3DD29372767E2CC378F261139792BBEF"
+    },
+    {
+      "path": "Assets/Art/Animation/AM_UNIT_UpperBody.mask",
+      "sha256": "11C8A3629F59E05A33971276E95F0D8103574B64E8C83BFE87E508CEDAD64608"
+    },
+    {
+      "path": "Assets/Art/Animation/AM_UNIT_UpperBody.mask.meta",
+      "sha256": "4D44131EF358BCE3958E8352E08A956C42306869919A03D459BD6CD9A191FDA7"
+    },
+    {
+      "path": "Assets/Art/Animation/AN_UNIT_Horse_Run.anim",
+      "sha256": "FDB02EEDEFE23220431D4BE52F7CF2B4CB071F519FA4A121255E11CD3469D4CC"
+    },
+    {
+      "path": "Assets/Art/Animation/AN_UNIT_Horse_Run.anim.meta",
+      "sha256": "FA1658BBE7314E2D68A17EE1C7F5F22B79ECDE99525AF3D51A12F714D3142FC0"
+    },
+    {
+      "path": "Assets/Art/Animation/AN_UNIT_Horse_Walk.anim",
+      "sha256": "4E1DDA5482938A71E3007FF0B40A949C71408ED88FB7BC1758EAE8FC29D74AF9"
+    },
+    {
+      "path": "Assets/Art/Animation/AN_UNIT_Horse_Walk.anim.meta",
+      "sha256": "727951B947DE51176993A8FFEB8C9CD5ABA3710300D44443F041BCF604D4E8EA"
+    },
+    {
+      "path": "Assets/Art/Animation/AN_UNIT_Siege_Destroyed.anim",
+      "sha256": "2C9261A19BC13A217E0964A32F1B0B1C25D4FC424A1E7363C3989F2EFEE237E1"
+    },
+    {
+      "path": "Assets/Art/Animation/AN_UNIT_Siege_Destroyed.anim.meta",
+      "sha256": "B8237389A6A54D05A05BF60F66BAC5E9B7AD68F0A2B497BF8882071083D40FE3"
+    },
+    {
+      "path": "Assets/Art/Animation/AN_UNIT_Siege_Fire.anim",
+      "sha256": "3D7DD69803516CBAE727D7F84214BCD30D4ECAAF47ED01CFA152FCD46927F5A0"
+    },
+    {
+      "path": "Assets/Art/Animation/AN_UNIT_Siege_Fire.anim.meta",
+      "sha256": "0C2466F0D5E3A315A4842C6C8786B419FFBF30101768C72AE238D358CDAEF738"
+    },
+    {
+      "path": "Assets/Art/Animation/AN_UNIT_Siege_Idle.anim",
+      "sha256": "9B4B46585E0750775CA728F95AC17639A233BAF694BCB69FB901DF34B1BECE8E"
+    },
+    {
+      "path": "Assets/Art/Animation/AN_UNIT_Siege_Idle.anim.meta",
+      "sha256": "FA40DFC597F836395515AA0583163502FFD71F04EDFC77B2B331AF598B1537CC"
+    },
+    {
+      "path": "Assets/Art/Animation/AN_UNIT_Siege_Move.anim",
+      "sha256": "5A090EB23356412EE69DC09FC88F656FA6CD26A9826D3115A398F90361659C08"
+    },
+    {
+      "path": "Assets/Art/Animation/AN_UNIT_Siege_Move.anim.meta",
+      "sha256": "8F1BDEBF73FF98E7DA41A20F9B86F5BA579498C87B2DB4437CE1875B82D787D4"
+    },
+    {
+      "path": "Assets/Art/Animation/AOC_UNIT_Archer.overrideController",
+      "sha256": "25E47727F4B7DD5372FAF03602635B3FBEE8CDF64AA30C2CA97C0FE9539D2815"
+    },
+    {
+      "path": "Assets/Art/Animation/AOC_UNIT_Archer.overrideController.meta",
+      "sha256": "7D7669378F606F66B3080E800A9DBB5985AAD46585503FC9694859A4C8408CFB"
+    },
+    {
+      "path": "Assets/Art/Animation/AOC_UNIT_NumericAdept.overrideController",
+      "sha256": "8B6929AD610B44A0CB4A9766140001DB50F77EB73D9EB4A2A54E6B394E9B3670"
+    },
+    {
+      "path": "Assets/Art/Animation/AOC_UNIT_NumericAdept.overrideController.meta",
+      "sha256": "A41BC3F352525E43DDB5610BD0D224EDCDDF018C33A9236D0BFB09321B0500CC"
+    },
+    {
+      "path": "Assets/Art/Animation/AOC_UNIT_Spearman.overrideController",
+      "sha256": "A06959666A77FE2B4A31BE385ADAF63F1DFA60D2D8D1A724340225C6143032B5"
+    },
+    {
+      "path": "Assets/Art/Animation/AOC_UNIT_Spearman.overrideController.meta",
+      "sha256": "97238A4096861834142333CEA96D61C156F115948D68DAC349FCC9C18ED0C6AC"
+    },
+    {
+      "path": "Assets/Art/Animation/AOC_UNIT_Worker.overrideController",
+      "sha256": "DCBA28124FD6970A7088AC78AFCB08A986E0AE659FCA96BC1F1CF33FF535EA2F"
+    },
+    {
+      "path": "Assets/Art/Animation/AOC_UNIT_Worker.overrideController.meta",
+      "sha256": "4CC656CEE984BCC527DB337F0EB772D172F500E86967E31D111D33BD22C01862"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked.meta",
+      "sha256": "06691AF5731B2FB912D6AC1FBEE849282198111169295181DA72D53AA7DC6005"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_AttackIdle.anim",
+      "sha256": "DFD609004C21E9148151B79DD86123D9021E465E895CE668DC8684579D9D1CD8"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_AttackIdle.anim.meta",
+      "sha256": "0CBDA75A43A450F9A31E2DA741FB0554D09BD1172AC4C9B135917C75CE1B8FE9"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_Die.anim",
+      "sha256": "B5E9D8BB3FCF8D24C6CC9057A0034D7DADEEA27612547E52D0F7CE951948D3B8"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_Die.anim.meta",
+      "sha256": "8842F009FBBA4C46B67565BD0A210C38066C5D0D16D7720E8BC2FE503561532B"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_Hit.anim",
+      "sha256": "9F404B8B0B797C7AE8DB7A8EE6E9A80A48529BE206B096F09A4209CDFCE1D456"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_Hit.anim.meta",
+      "sha256": "882833CBE6D0A9BEDE7323CB604A98B31715F3B8D752B2EF6FAE2F285D2CD451"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_Idle.anim",
+      "sha256": "4B91E7548CEB32BD556A7B969641F8CAC4DF2F37B48B9064C4810D5D002CBFBD"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_Idle.anim.meta",
+      "sha256": "B858E150B1A0E040F4D5DE72DEAE585F4B741FD4687B4B49B3906A0D7F2DC316"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_March.anim",
+      "sha256": "AD1F53640A470B1C297E9D2AB3C716F4C90C8978D55B28092931C58F7D31E6BB"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_March.anim.meta",
+      "sha256": "1E12B46A7047AD7ABF42D74A7F52DA6909B7704F3C2A362CC236BA89962D1C7C"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_Reload.anim",
+      "sha256": "3261AE4569E5B830B10E3FB44723878B0D3383297410B31F5D027024DD0A866E"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_Reload.anim.meta",
+      "sha256": "FCAD00E47407FB6F27B4155D9EB8A04A67C7FD9655C58B79145B95124552544C"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_Run.anim",
+      "sha256": "E7D74571FDFD3BC8F2F61DC4839532F9CA6457971C1AEDC5C1347C6F41A77E70"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_Run.anim.meta",
+      "sha256": "901E502C457E39DD4DEE2FE04678E36B9FCB68699E227941EA38DE510B426FDC"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_Strike.anim",
+      "sha256": "FE049E7CDE1BEAFED2CC3C81A341158AAC4E0ED435136F01AE3CBA9DEE8A85B3"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Archer_Strike.anim.meta",
+      "sha256": "1D7EC6514D274F5F88CE61B148BD744EE4421122DBC36229C8947574EE6009E7"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Cavalry_Die.anim",
+      "sha256": "8C17EAC7D5EBBC8F7241335505F4DC7B3FF16755996B0A6A661BE411AFAEF27C"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Cavalry_Die.anim.meta",
+      "sha256": "B0265A013CA9B75DD355FACC86F8F5125791968378034197B4B56073538B6670"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Cavalry_Hit.anim",
+      "sha256": "11C14328D1CDE193C391AB665B81D4E78348725252DC2E86F8E8959EA32EE86E"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Cavalry_Hit.anim.meta",
+      "sha256": "9FAB38C594875E8BB7383C2212665529378A3A1CDCAC08B1DA3B1F440E8B2637"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Cavalry_Ride.anim",
+      "sha256": "56432F7D44794DE1836706FDFC65DEEDB55508A886539B4589B186136A371536"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Cavalry_Ride.anim.meta",
+      "sha256": "807F0A7CFC3B124873DDA32D531A2BC9EE5F6D1FBF130D4796D6A1A7A778FB1D"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Cavalry_Strike.anim",
+      "sha256": "45E6FBEF99B72923AE66117FA53EC964C3C98A6A9A4597F1AB87A8AB2A25A293"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Cavalry_Strike.anim.meta",
+      "sha256": "9AB3067F0BC4B713D3F1E220D41765BCD3C105358469C010596BA40F686D076F"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_AttackIdle.anim",
+      "sha256": "18810497605FC71EDD2F53F5717611A12227C1738AD7F8AFEA289B9CD8AF37EF"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_AttackIdle.anim.meta",
+      "sha256": "855004DEC19EA39F13319695E3C0A3854B7B252169D2F5ACB50DC82BC9E4E704"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_Channel.anim",
+      "sha256": "024499B9FA179730EC335AC6DB47539CF1015FA601919C8CF874D0F885193D26"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_Channel.anim.meta",
+      "sha256": "49DEB502629F26816B6E9723DA2D7F2BABE02B9F91A65E50B3F3ABB9D6E7DA98"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_Die.anim",
+      "sha256": "40971133ECFD7055835EB8720A97DF0E7BF9EB8541CB9C1A4612FEE7CF178788"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_Die.anim.meta",
+      "sha256": "82BEA65A0E4C08648282E13DEC004D7D124802443B59C28459936CCCD2E89548"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_Hit.anim",
+      "sha256": "E6D011F33B26760B23162606281BBF03B40E21A8EDD6F5B7968095D332804061"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_Hit.anim.meta",
+      "sha256": "93A6B1C2E49DF68CE109C1892E7BDED93CABF104CA19E9D18301D347CFF6A173"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_Idle.anim",
+      "sha256": "EC65D305A0152A22A3A595AD0BDDB9097589A0753D44C19A685F619FE6E2224D"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_Idle.anim.meta",
+      "sha256": "00A47A46E4B0AE086A85D0AF1FCC1AA94758161C090BE369D89CB704C09DDF33"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_March.anim",
+      "sha256": "2928DC86F9ED0C63467147A0A4A0289E2885B9313202DF23A9B2787B1994D8F9"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_March.anim.meta",
+      "sha256": "616D46016D02E977BDD60BD366B643B1FEC4127AE7857BB7F9333B63C836E1E1"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_Run.anim",
+      "sha256": "26AAF83A905D2D66A9DD0DB41B4D46CE3314570C05A6CFEFB0BFC746D1FD89E8"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_Run.anim.meta",
+      "sha256": "372269EE9E27FBCF7A197BC01FDD651F3DBAF40D6B536AAE7314F2CB12A0596E"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_Strike.anim",
+      "sha256": "95B8D5385E3D46777FC0B8677334801B4E7F915974DA4B7C9D26B8137AD59309"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_NumericAdept_Strike.anim.meta",
+      "sha256": "7C671359F5F3EADD212798FEFC75B29FD0BA011BEEB1053A545704E0A6CA5EBD"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_AttackIdle.anim",
+      "sha256": "622AEBF680F82E6E484AF775C6B6AF94B7BF640EEF6ACF9CDC634B41E59C438F"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_AttackIdle.anim.meta",
+      "sha256": "C191EFE95DE6B136353BE7B84A08210FD7568FB68D4C45DC04599B838E778D8B"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_Brace.anim",
+      "sha256": "13785E32BC87F83A38677E9362B90C0FA8B1C6A325AF1BD912D2845E3846554E"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_Brace.anim.meta",
+      "sha256": "BC41A57C6D687B88617C963D528046DF38EFF898E69B6260F7D4F74451B78723"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_Die.anim",
+      "sha256": "0B86A548AAA708AFC450AE1554C3497CB2DBD36046CBE186B7FB1C0D99C6A3F0"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_Die.anim.meta",
+      "sha256": "AE09F1E59C8762C8EC9685F893BDF8E0A282991F108549AB751B8A8EB2ACB1A2"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_Hit.anim",
+      "sha256": "F9219AD9F081711F2C5EB617EA018B4324A6032AA1AB982D85330E3900E6103D"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_Hit.anim.meta",
+      "sha256": "F9BE14046C84223E89ED8BA51A4C932B2100C21166E952FEA29F24D29812D142"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_Idle.anim",
+      "sha256": "84912EBC52FBD1FCBD2F9AB51A9EB008F14ED8119A2083060C12D0FB63249EFE"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_Idle.anim.meta",
+      "sha256": "1FD8A90EB5DE4496735DB44D079887B5487D449412C60B7BF772A473ED428A3B"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_March.anim",
+      "sha256": "BFAE604B6CFE70B01C1C709271B8BEB45725DBD0FE964DB35AA1CFD27D310276"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_March.anim.meta",
+      "sha256": "3CF7348A38E6FEA1D00DEFF49B27B86185A96942237B1BC7E43B2110A69E1908"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_Run.anim",
+      "sha256": "CAA21B6D4106D04EA35B041135E0EEEFE4D453D951062FE5698659AC51F98A65"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_Run.anim.meta",
+      "sha256": "886F26E5A851AB5C023C69FDD792CE37F6C660BECFA5A0A0BDBB66932E3043F7"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_Strike.anim",
+      "sha256": "9F90ABE9A6403135DBCF26A6DD05A2C2D4CF12E69C16C83323FE140EE47AF09F"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Spearman_Strike.anim.meta",
+      "sha256": "B5300464770552ACE197F4569E2E72A6BC71683B82EC62EB611D768962E91682"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_AttackIdle.anim",
+      "sha256": "CE300DCDA16B45377D710E0E26F276C5B748CEE3B302C0EBCCD8C838BC174B0F"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_AttackIdle.anim.meta",
+      "sha256": "0E8EBCE273461A96B034B9A259D5449A53B0B32D550D6A6ED868BB80D780FDB0"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Build.anim",
+      "sha256": "D643D47AE3412422E89C876667CD9EA622E5C9AC034E16FEEFECD2ED2AF989C8"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Build.anim.meta",
+      "sha256": "8507B5BF1BDB887B9D1E4364C44532836965971FCC73EA087ADF55CBE81E8B54"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Chop.anim",
+      "sha256": "58E29901F17FA41030A7B9FADFA08D7719401C34A1DCEF79593609A2F36D8ABE"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Chop.anim.meta",
+      "sha256": "6C44D03DE7A9D50E9CC961A47B4AAE1FDBC9F855704AF0FCDC4CAEE11E1EDA4F"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Die.anim",
+      "sha256": "26EA42B3BCE1CCE833C2DBDB7B5E1CF07953C9419C22B5BB1ED75F655028A324"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Die.anim.meta",
+      "sha256": "4D90FAAB0541801436629CBCE19B2AE918722299CB14DD1F2365B31B6B2562F2"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Gather.anim",
+      "sha256": "90C3C4D695DC3EF3E9F618E9CE558704A4C2505393E3F90DB0AEF711DA04E04C"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Gather.anim.meta",
+      "sha256": "63FE440B42D94CC50E5F0F31DB404854016852A83D9C42CA97203B6239AC33E0"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Hit.anim",
+      "sha256": "6FE381FF41D5517E14855F54CF01F27469EB770E38A02EB680BC9AF06F45FFE1"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Hit.anim.meta",
+      "sha256": "C87A602FA48D7111EC72115ADDFA266D91A149DCD4B4B3255EF0CD9AA4022095"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Idle.anim",
+      "sha256": "0D67B8323FD1A407CE05AC5C60BF1EAD9C17D46BD5C9E981790DA16338371ED5"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Idle.anim.meta",
+      "sha256": "20AE3F06052E957C5FD5A6406AEA8D7334B2F7D02513DE9D9099C417BC6AA467"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_March.anim",
+      "sha256": "D95CCA2FB2F66ABD4BB8610E2A319A6CEFAD3B7F82F0457EA03A8721641B84E5"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_March.anim.meta",
+      "sha256": "7B6F8414D27BA9E08D6277C882EAB3B8CA473835142ADBA5A59C2E065E508981"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Mine.anim",
+      "sha256": "2F243D897D4829FD19BACDB19CEE1484174803ADDA6E6788D33F030DC9064A7F"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Mine.anim.meta",
+      "sha256": "033C01858F4C28F958A6F24CC1311A8841D5697182E9B646867CE1C6B41E3480"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Run.anim",
+      "sha256": "1830B04A622159BC6057F80A9CC6BFF7BC2F4C6D7E89952821935692DE591DA9"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Run.anim.meta",
+      "sha256": "1606A790C13A3BC0FACDAF9ABBFDB4B75740F693D4327B9A0F79961C54C3179F"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Strike.anim",
+      "sha256": "060269F1F0BCCE998E026C0685DD05FB63D8F408767E2C0E6A3E1F89C018E6FE"
+    },
+    {
+      "path": "Assets/Art/Animation/Baked/ST_Worker_Strike.anim.meta",
+      "sha256": "1CF3B69F4B2788C92B1A58631E26C9D481E74E49F290577C6261BCF14FA5DD24"
+    },
+    {
+      "path": "Assets/Art/Resources/Props/Tool_Hammer.asset",
+      "sha256": "AA30899930FAEFD36A1B80C1695F3162130B87114A9D3919C2CE52025596F570"
+    },
+    {
+      "path": "Assets/Art/Resources/Props/Tool_Hammer.asset.meta",
+      "sha256": "102FA78C8F7AF9572FE3F98AF5E31B1D89D653543B1C0072C0BF49FFCEB5647C"
+    },
+    {
+      "path": "Assets/Art/Resources/Props/Tool_Pickaxe.asset",
+      "sha256": "3F53DBC88082972919FD647DFA8FCDF39CB669312A82593FB6274022B44E036A"
+    },
+    {
+      "path": "Assets/Art/Resources/Props/Tool_Pickaxe.asset.meta",
+      "sha256": "8D08B666FA256CE79BECF90496946682811EB2D52E5D345AA6BEEBC1BC77F371"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/M_UnitSilhouetteInert.mat",
+      "sha256": "4B3EDE397E36394288995D6D0078CF5D161ED620A477EBFB83AAF81DEAA651D4"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/M_UnitSilhouetteInert.mat.meta",
+      "sha256": "6B5C57577DD9367A0521B9630EBD3F14AC704096AFD746ADAAC459147B86D3F3"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Archer.prefab",
+      "sha256": "D99D48749CCA2CDDB24138D6F92CF68819366FFFD35A69AA1A6988B7A8206811"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Archer.prefab.meta",
+      "sha256": "5711D402F5961C59F8F67C163DA0D53AAF059F4A2BEBECA56A6E2FAF9217B80A"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Archer_Body.asset",
+      "sha256": "BB5DCEADA18CB857E2C328D19A9AA2AFB29A325D62A592809C7C59EC77C72F79"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Archer_Body.asset.meta",
+      "sha256": "321BD4F4C0BC63470FF34A3B54E9FF57AA6B69958D0009A7419CB3C2C1BC6CA3"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Cavalry.prefab",
+      "sha256": "7B535890774F3ACB0E1965F2FE41312C4356BB6623C51384236FD19307989761"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Cavalry.prefab.meta",
+      "sha256": "3AE7348D40A7E7EF09280C5B38ADAE3767090E77336C86202A0479038FA0E74B"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Cavalry_Body.asset",
+      "sha256": "D5A0AA047E900ED62DA854E26CC9998DC71B828FBA2FB79B4B56539368DDB167"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Cavalry_Body.asset.meta",
+      "sha256": "8CA522F9260487A571021E736523357AEABB4691987DBD534AC922D5ED1F29AB"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Cavalry_Horse.asset",
+      "sha256": "DE7B20993E4776A045F631FD1DFC88A93AC0D2941226DA9566693BB46786755A"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Cavalry_Horse.asset.meta",
+      "sha256": "8C88486A120908BCC35D2ECE5F3CA7EB129125E04B22F3A6584FEC4AA2A19CD5"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Cavalry_Horse_Mask.asset",
+      "sha256": "4CC1F4DBA10FB28D1004000017B4B3284BE224E6A783839C3EE4FA10DE820D17"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Cavalry_Horse_Mask.asset.meta",
+      "sha256": "FD7AA9118A0235B651B3B3B65F0146E09795E4B369008F263B847849399FCEB8"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Cavalry_Tack.asset",
+      "sha256": "4F757EBB905CFAD0013E42615A3F9052E2A7D9C02127D4551BED4DCE18CC37E3"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Cavalry_Tack.asset.meta",
+      "sha256": "1A3AC8E8FB1C0874C6CE2BF27F7B05DEB3B3C6EAF9BDB94106F7C3BAA161CFBC"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Cavalry_Tack_Mask.asset",
+      "sha256": "FC7DBC1C3AF9F1257F80F0C22FEEE274A119ED9F5E0834627255025BC0196653"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Cavalry_Tack_Mask.asset.meta",
+      "sha256": "F177F02AB03137B5765785BF22A4DA1150D70AB2233E8979EF8281FE61998A39"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_NumericAdept.prefab",
+      "sha256": "986FCB05A65F0BDC694C777694FFE6DF0C090640183EB5726A627EC09FB9296E"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_NumericAdept.prefab.meta",
+      "sha256": "7DBC73CE9889BAEBBAEAAEC9816BF4552B9208602EE35BACD87FA056285AB05A"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_NumericAdept_Body.asset",
+      "sha256": "0FA6390F254710EB8746D7A487EB69E37ED21EFA74F062C020AEDE66505E6A26"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_NumericAdept_Body.asset.meta",
+      "sha256": "0A134B4C9C8A8D520D88952DA04073531CB6CF492A686A839E7FF44B1897595C"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_NumericAdept_OV_staff_Batched.asset",
+      "sha256": "72EE39AAE6BECD68BB2046B30F2BDB9CF24C990B3896CE8DE8AD722DA432B5D5"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_NumericAdept_OV_staff_Batched.asset.meta",
+      "sha256": "72834E0E346CB85239BD10683BD93E8ED974E1A31BF0B751440C1378F11E5073"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege.prefab",
+      "sha256": "3B36F787E72881469EADF627F46EF0180705CC24ACB276802A95C88FAA329484"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege.prefab.meta",
+      "sha256": "B4C2AFE7F79C7EC36E087C6B4B5D88B6F1154A8A7D826910F419DC316C7AED70"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Arm_Batched.asset",
+      "sha256": "CE79DF22B319CEC0FBBB7B8FF7C4B9C9C78378BA3E8FEF488D931700D25A7429"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Arm_Batched.asset.meta",
+      "sha256": "0EB99F60B06A630479DC801FA730A4DC0B0414F59A38D8A8F69A38A9F8B360FD"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Arm_Mask.asset",
+      "sha256": "BB295327151CD403372D1F149BA534761878CA902795650253F079592212D9AA"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Arm_Mask.asset.meta",
+      "sha256": "FF49867E09F80452585D2EB8F15240C7E22B0BE8AF3A76DCA1412EE8600DF3C1"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Body_Batched.asset",
+      "sha256": "35B33F6D22BE5A2793822916C4E13B076198F1A5A81E8D6DF0042CE2A56FADBD"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Body_Batched.asset.meta",
+      "sha256": "C368E6477E48F5F3DEA2B887F49E25B20FEE21D7BD5C0BA56D377856E2AEFC9A"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Body_Mask.asset",
+      "sha256": "81C2257CA6466368F59386938E20913B08569F340AD407131122E383DFB7825F"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Body_Mask.asset.meta",
+      "sha256": "54735F7CEE588459B896392416A983712ACBFF9F1BCED28CDC57536B165CF2A3"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_FL_Batched.asset",
+      "sha256": "067377061B3182315A72B155A52363BA5BBFE4FABE15D17FDFE427100403FCBB"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_FL_Batched.asset.meta",
+      "sha256": "FB850E81608A436B3E95E57F55B11D6BB137FC480BC94BCADB7162B98A762724"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_FL_Mask.asset",
+      "sha256": "0DA1DFFE56642DF5CF0C9CF03E949D6F8AB5A3205EE6B3017579FDBD8895EB07"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_FL_Mask.asset.meta",
+      "sha256": "31346AE4490137CE432CB36667615874F4F4D82C362C0F72048D9277784F606B"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_FR_Batched.asset",
+      "sha256": "7345EDC116A70F321B282ED99AFF860D82FEA0545771439B13EED181202CA520"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_FR_Batched.asset.meta",
+      "sha256": "B25DC19B97EA3CC0D0C2A21E656389D7D2D74110592A06CEA4F42293AA39A83B"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_FR_Mask.asset",
+      "sha256": "E92EA074BADCBA34DFA72FF727709BDC4FD8F4A25F1D7CB025BE1BC6A29EFEA3"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_FR_Mask.asset.meta",
+      "sha256": "9E88EFDCA38DC71814EEFF4579137524DBE0A5CA656E2F27D9E0C5A26EA44CA9"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_RL_Batched.asset",
+      "sha256": "4D4054C0194648032F5A1E59EE3651E949E429423F59F45A693B65F1A3D3CC69"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_RL_Batched.asset.meta",
+      "sha256": "F0037B9BDF9DA5DA368E9245287232457DCA517A1FD1F460B649F2B08824083F"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_RL_Mask.asset",
+      "sha256": "1E5675CCC9F1330900C390F32CB319173AC2C19FC3A940CAD31437507E99FDAD"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_RL_Mask.asset.meta",
+      "sha256": "23A791188F50E5265645BC668E0B161E5FE9BDF74E40C3695902D504594BF5F2"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_RR_Batched.asset",
+      "sha256": "FD6633401397E1F30E015ABCE2F4BC72ABEBF735AC71271ECCDB8180B2B73F49"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_RR_Batched.asset.meta",
+      "sha256": "EB221D79A431EC00B36B166A2290C0839A892A9CDF28F31DC1C88E49831CCBEF"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_RR_Mask.asset",
+      "sha256": "84D3EEB8FF25DA4A84516B00F9B9CE4605936FADADCA31A2CB0AF0467D441796"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Siege_Wheel_RR_Mask.asset.meta",
+      "sha256": "3DBEE1877026A514FF33F99101ABE0078946A88655A32F766B8344B433F33EE2"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Spearman.prefab",
+      "sha256": "6B555C3E398B80FEFEDFD3081A2865DB5A6B7C7D4A3788F0B9B0C820B3E24F16"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Spearman.prefab.meta",
+      "sha256": "47EB8B421FBF7A264DF43BF735B627E82ABC1186EBDACD839030A4D07E12DCFE"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Spearman_Body.asset",
+      "sha256": "7491B3C44A308BDA4EBF0F367650815ED65197A8EB2D1518FF9E4C4FF6F444E2"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Spearman_Body.asset.meta",
+      "sha256": "D761E6E8F70FAD09614C1A5CFC3654E81FF658C10E7F0B35A75688766D0AEBF7"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Spearman_Spear_Batched.asset",
+      "sha256": "5D324DBF2A6328ADC1AE8586F5D57359C73ED6F005FC3CE293CBDBAE2A021159"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Spearman_Spear_Batched.asset.meta",
+      "sha256": "6EF5F06B909575B67D5D05BFCFE9D73BA6DE568998BD7829B67A0CC1D2508FFE"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Worker.prefab",
+      "sha256": "A5986A8ED3C6961D9F4F0F4E5653D725C1FC49736569C1193F12D834880DABED"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Worker.prefab.meta",
+      "sha256": "E92C742BC1F033F299BCB96BE18A5090E307A534FB5BEB9B26B47470127C3799"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Worker_Body.asset",
+      "sha256": "CB70806AA61E92811B4A558DCDE7A9C5A5F57161585806C31B78B18B6A703C93"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Worker_Body.asset.meta",
+      "sha256": "8D16843F9370F16C175FE4B6BDA68C9FCF867171A227FDDDD10DF2A78BBC0447"
+    }
+  ],
+  "changedAssets": [
+    "Assets/Art/Animation/Baked/ST_Worker_Gather.anim",
+    "Assets/Art/Resources/Props/Tool_Pickaxe.asset"
+  ],
+  "unchangedAssets": 171,
+  "ownerImagesChecked": 272,
+  "ownerImagesChanged": 0,
+  "qualitySha256": "5a7f2001180e8a57db8ff4a9db7c30f45ab9655ce7c210dc49a69809ce076817",
+  "downloads": [
+    {
+      "name": "Digging.fbx",
+      "originalUnchanged": true
+    },
+    {
+      "name": "Pick Fruit.fbx",
+      "originalUnchanged": true
+    },
+    {
+      "name": "Pull Plant.fbx",
+      "originalUnchanged": true
+    },
+    {
+      "name": "Plant A Plant.fbx",
+      "originalUnchanged": true
+    }
+  ],
+  "selectedSourceMatchesReceipt": true
+}
