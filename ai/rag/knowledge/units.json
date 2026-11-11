@@ -142,7 +142,7 @@
     "type": "unit",
     "version": 1,
     "name": "NumericAdept",
-    "aliases": ["Numeric Adept", "Sayısal Usta", "Adept", "Büyücü", "Mage"],
+    "aliases": ["Numeric Adept", "Sayı Ustası", "Sayısal Usta", "Adept", "Büyücü", "Mage"],
     "cost": { "food": 50, "wood": 0, "gold": 60 },
     "populationCost": 2,
     "hp": 25,
