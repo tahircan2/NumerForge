@@ -62,6 +62,7 @@ public class AiCommanderPanel : MonoBehaviour
 
     // ── Runtime state ─────────────────────────────────────────────────────
     private ActionPlanData _pendingPlan;  // Section 64.1: single pending plan
+    private int _layoutState = -1;  // RefreshLayout: what is on screen now (plan shown, approvable, retry)
     private float _planShownAt, _nextAgeTick;  // real time: a waiting plan shows its age, the host still revalidates on approval
     private ActionPlanData _shownPlan;    // last plan on screen, approvable or not (Why / Fix read it)
     private readonly List<(TMP_Text label, ActionData action, string prefix, string suffix)> costRows = new();
@@ -548,8 +549,44 @@ public class AiCommanderPanel : MonoBehaviour
         }
     }
 
+    public const float ChatBottomWithPlan = 0.57f, ChatBottomWithRetry = 0.15f, ChatBottomAlone = 0.03f;
+
+    /// <summary>What the panel shows in a state: the plan block only while a plan is on screen, Approve / Reject only
+    /// while it can be approved. Without a plan the chat takes the room (owner playtest 2026-11-10: four buttons and an
+    /// empty box with nothing to act on).</summary>
+    public static (bool planBlock, bool decide, float chatBottom) Layout(bool planShown, bool approvable, bool retry) =>
+        (planShown, planShown && approvable, planShown ? ChatBottomWithPlan : retry ? ChatBottomWithRetry : ChatBottomAlone);
+
+    private void RefreshLayout()
+    {
+        bool shown = _shownPlan != null, approvable = _pendingPlan != null;
+        bool retry = retryButton != null && retryButton.gameObject.activeSelf;
+        int state = (shown ? 1 : 0) | (approvable ? 2 : 0) | (retry ? 4 : 0);
+        if (state == _layoutState) return;
+        _layoutState = state;
+        var (planBlock, decide, chatBottom) = Layout(shown, approvable, retry);
+        foreach (var graphic in new Component[] { threatText, confidenceText, evidenceText, askWhyButton, fixButton,
+                                                  actionsContainer != null ? actionsContainer.parent : null })
+            if (graphic != null) graphic.gameObject.SetActive(planBlock);
+        if (approveButton != null) approveButton.gameObject.SetActive(decide);
+        if (rejectButton != null) rejectButton.gameObject.SetActive(decide);
+        if (chatScroll != null)
+        {
+            var chat = (RectTransform)chatScroll.transform;
+            chat.anchorMin = new Vector2(chat.anchorMin.x, chatBottom);
+        }
+        if (retryButton != null)
+        {
+            // With a plan on screen it sits over the action list (as before); alone it takes the bottom row.
+            var rt = (RectTransform)retryButton.transform;
+            rt.anchorMin = new Vector2(0.28f, shown ? 0.31f : 0.03f);
+            rt.anchorMax = new Vector2(0.72f, shown ? 0.41f : 0.13f);
+        }
+    }
+
     private void Update()
     {
+        RefreshLayout();
         if (uiLanguage != GameSettings.Language)
         {
             uiLanguage = GameSettings.Language;
@@ -558,14 +595,15 @@ public class AiCommanderPanel : MonoBehaviour
             if (cancelLabel != null) cancelLabel.text = uiLanguage == 0 ? "İptal" : "Cancel";
             if (latestLabel != null) latestLabel.text = uiLanguage == 0 ? "Yeni mesaj" : "New message";
         }
-        if (_pendingPlan != null && Time.unscaledTime >= _nextAgeTick)
+        // The status label has the room for it; next to the model estimate it was cut off (live frame 2026-11-11).
+        if (_pendingPlan != null && !queryBusy && Time.unscaledTime >= _nextAgeTick)
         {
             _nextAgeTick = Time.unscaledTime + 1f;
-            SetText(confidenceText, UiText.Format("ai.confidence", _pendingPlan.confidence) + " · "
-                + UiText.Format("ai.plan.age", Mathf.FloorToInt(Time.unscaledTime - _planShownAt)));
+            SetText(queryStatusText, UiText.Format("ai.plan.age", Mathf.FloorToInt(Time.unscaledTime - _planShownAt)));
         }
         if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)
         {
+            if (_pendingPlan != null) SetState("Hazır"); // not "Plan waiting" for a plan that is gone
             _pendingPlan = null;
             FinishPendingApprovals();
             if (approveButton != null) approveButton.interactable = false;
@@ -1146,6 +1184,7 @@ public class AiCommanderPanel : MonoBehaviour
         HudOverlay.Toast("Plan rejected");
         OnPlanRejected?.Invoke(planToReject);
         ShowMessage(UiText.Translate("Plan reddedildi."), "", retry: false);
+        SetState("Hazır"); // the status label was showing the plan's age
         HidePanel();
     }
 
