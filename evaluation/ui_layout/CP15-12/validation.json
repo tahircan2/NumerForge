@@ -1,0 +1,121 @@
+{
+  "date": "2026-11-11",
+  "task": "CP15-12",
+  "scope": "Local implementation/technical verification; full step/phase acceptance remains open.",
+  "sourceReceipt": "source-receipt.json",
+  "releaseGate": {
+    "passed": true,
+    "checks": 17,
+    "compileClean": true,
+    "artefact": "release-gate.json"
+  },
+  "layout": {
+    "passed": true,
+    "cases": 42,
+    "dimensions": [
+      [
+        1280,
+        720
+      ],
+      [
+        1366,
+        768
+      ],
+      [
+        1440,
+        1080
+      ],
+      [
+        1920,
+        1080
+      ],
+      [
+        2560,
+        1440
+      ],
+      [
+        3440,
+        1440
+      ],
+      [
+        3840,
+        2160
+      ]
+    ],
+    "uiScales": [
+      0.8,
+      1,
+      1.25
+    ],
+    "languages": [
+      "tr",
+      "en"
+    ],
+    "checks": [
+      "ribbon bounds and overlap",
+      "six menu actions above version and below header",
+      "large menu labels/targets preserved",
+      "1900 to 1920 ribbon restore",
+      "1007 to 1080 menu restore"
+    ],
+    "artefact": "layout.csv"
+  },
+  "targetedEditMode": [
+    "InputComfort",
+    "CommandHud"
+  ],
+  "python": {
+    "passed": 7,
+    "failed": 0,
+    "artefact": "python-free.xml",
+    "scope": [
+      "test_knowledge.py",
+      "test_build_package.py"
+    ]
+  },
+  "play": {
+    "muted": true,
+    "budgetUsd": 0,
+    "paidCalls": 0,
+    "shortcuts": "PASS F2 last attack; Shift+F2 military; keybinding modal blocks keyboard and minimap drag; pan resumes after modal close. Synthetic Input System keyboard, isolated Play fixture.",
+    "fog": "PASS fogUpdateP1 units=3 p50=0,026ms p95=0,030ms vision 112x112 raw=4299B gzip=299B",
+    "worldScenario": "MainScene, Small_1v1, seed42, local host without bot. Controlled additional own spearman for Might help screenshot.",
+    "captures": "TR 1366x768 and EN 3840x2160 GameView at scale1.25; excludes physical 4K hardware acceptance.",
+    "profileAndBackupUnchangedAfterFixedChecks": true,
+    "profileUnchangedAfterFinalPlaySessions": true
+  },
+  "package": {
+    "rebuiltLocally": true,
+    "files": 224,
+    "manifestSha256": "0dcc5b0afad75e114118f243e4536561c6dcbacb0297ed782165e490a3222f6c",
+    "paidCalls": 0
+  },
+  "editorRestored": {
+    "scene": "Assets/Scenes/MainScene.unity",
+    "sceneDirty": false,
+    "playing": false,
+    "muted": true,
+    "uiScale": 1.09620762,
+    "language": 0,
+    "temporaryGameViewRemoved": true,
+    "temporaryBudgetRestored": true
+  },
+  "profileRecovery": "profile-recovery.json",
+  "console": {
+    "compileClean": true,
+    "errors": ["Curl error 52: Empty reply from server; origin unverified"],
+    "warnings": ["AiServiceHost: port 8766 unavailable; external listener left untouched"],
+    "scope": "Latest muted menu session; not a zero-error claim or AI connection acceptance. External service was not stopped."
+  },
+  "pending": "handoff.md acceptance table and docs/ops/PENDING_VERIFICATION.md",
+  "notPerformed": [
+    "Windows Player build",
+    "physical TR/EN keyboard or high-DPI device acceptance",
+    "real Photon peers",
+    "real model naming/quality evaluation",
+    "full dynamic UI/effect matrix",
+    "long Medium/Large crowd/weather/edge/LOD matrix",
+    "owner art acceptance",
+    "full master-audit phase closure"
+  ]
+}

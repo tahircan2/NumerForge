@@ -1,0 +1,100 @@
+{
+  "utc": "2026-11-11T20:36:28.381267+00:00",
+  "base": "10907042d018142cae1c2fa3ed4b40264e493364",
+  "testedHead": "459836bba3b7d40bf7d68d97c25d8c41cf2b85fe",
+  "workingTreeDirty": true,
+  "scope": "Source bytes tested before final documentation commit. Descriptions and UI only; numeric/schema fields unchanged.",
+  "sources": [
+    {
+      "path": "Assets/Art/Resources/UI/Strings.json",
+      "sha256": "875b31a76d59d90f90c25e1bc874fc7a76543c901fdd1df9d94cca57117f3145"
+    },
+    {
+      "path": "Assets/Scripts/Core/Phase2DemoSceneSetup.cs",
+      "sha256": "071f86a05e85615b56cfc865418aee2b54280d26ef9bb91feb908967a91331ed"
+    },
+    {
+      "path": "Assets/Scripts/Editor/CommandHudChecks.cs",
+      "sha256": "9b93ad932b1608b4ff611ad9e01afb12126f49486f5d47489a3c1eb58b243ced"
+    },
+    {
+      "path": "Assets/Scripts/Editor/InputComfortChecks.cs",
+      "sha256": "ca669de365afa00f766dcb39ebd66364a5950068331bc52699a37be48d2b327b"
+    },
+    {
+      "path": "Assets/Scripts/Editor/LanguageChecks.cs",
+      "sha256": "80ed9c6d36485887784e20a4de3a1ddc07df055311ef064e15f0e7873badb17c"
+    },
+    {
+      "path": "Assets/Scripts/Editor/PlayerInformationChecks.cs",
+      "sha256": "aaeb5d7ad7e0cf06dfb36121e945d55e707c316e07cc8eb46feb1b970a4a6541"
+    },
+    {
+      "path": "Assets/Scripts/Editor/UiClarityChecks.cs",
+      "sha256": "8fc6e7daf2e5ce3aa95b89fa5d1e63dcf5b80230f1b2ac57d9b8d372934adc8c"
+    },
+    {
+      "path": "Assets/Scripts/Editor/UiClarityChecks.cs.meta",
+      "sha256": "0d83c7b50c0dc2025fe80a49c84d90a10c22778fc026eb8729023cf75e846e56"
+    },
+    {
+      "path": "Assets/Scripts/UI/AoEHUDManager.cs",
+      "sha256": "9d9997096f3bb93aee2156cd9570797329081fd084c8df03108808d03c5101f1"
+    },
+    {
+      "path": "Assets/Scripts/UI/HudOverlay.cs",
+      "sha256": "297a5f6f63dd5cc8e1c6652af75649ff803b29b268990701f1cb69a3be276fba"
+    },
+    {
+      "path": "Assets/Scripts/UI/HudRibbonLayout.cs",
+      "sha256": "994ec9f410394790284441daacfd9ec4bb0c7742c107fcf980394bed52382261"
+    },
+    {
+      "path": "Assets/Scripts/UI/HudRibbonLayout.cs.meta",
+      "sha256": "45a76e23d31d00ba518c448802006486e7acba1fcb5a4d82a4452a2b55b41404"
+    },
+    {
+      "path": "Assets/Scripts/UI/LobbyNetworkUI.cs",
+      "sha256": "72f29efc63c72bc5700c1f892775be7894cb9bc57d730f3869ce2c0d8dbd5e6b"
+    },
+    {
+      "path": "Assets/Scripts/UI/MiniMapController.cs",
+      "sha256": "659561d1060f768138c8bdd38722bdc54f87c06df2e1848bf37af56c9daeb322"
+    },
+    {
+      "path": "Assets/Scripts/UI/VictoryScreenUI.cs",
+      "sha256": "d6647979db4dd851ede69f756279431b3603535f880c25841a499fe3133007ab"
+    },
+    {
+      "path": "Assets/Scripts/Visuals/WorldHealthBar.cs",
+      "sha256": "b74d00d25d0f3e519555132242cb246a83379a4b03956f0e2181bbb09bfe659b"
+    },
+    {
+      "path": "ai/mcp-server/tests/test_knowledge.py",
+      "sha256": "660ae785d9dbcaf70f060c31eec7851aaf3ff372d6b8c81e0ade1491cac9d795"
+    },
+    {
+      "path": "ai/rag/knowledge/operations.json",
+      "sha256": "1765a8767e5dbabb189447cc261b969b34fca38b0cbcfc50ea3abc5d7f95f62e"
+    },
+    {
+      "path": "ai/rag/knowledge/rules.md",
+      "sha256": "44315591e028ecb752b74f09a7a21bd957b011c7321f266caca0e1cc6b99b401"
+    },
+    {
+      "path": "ai/rag/knowledge/technologies.json",
+      "sha256": "13c4b3bc8e29026557580bc2333740464b462a456dd503ab5151f26c08c7fad5"
+    },
+    {
+      "path": "ai/rag/knowledge/units.json",
+      "sha256": "b084fd6912cf99dfe3b12957523f6774147397d3f08781c79b14a389e85f6856"
+    }
+  ],
+  "preserved": {
+    "qualitySettingsSha256": "5a7f2001180e8a57db8ff4a9db7c30f45ab9655ce7c210dc49a69809ce076817",
+    "imagesVerified": 272,
+    "animationFilesUnchangedFromBase": 173,
+    "profileRecoveryOtherFieldsUnchanged": true
+  },
+  "numericDataOutsideDescriptionsUnchanged": true
+}

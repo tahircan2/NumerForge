@@ -30,6 +30,7 @@ public static class UiClarityChecks
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         try
         {
+            GameSettings.ReducedMotion = true;
             var camera = new GameObject("ClarityCamera", typeof(Camera)).GetComponent<Camera>(); camera.tag = "MainCamera";
             var light = new GameObject("ClaritySun").AddComponent<Light>(); light.type = LightType.Directional;
             typeof(UiMotion).GetField("instance",BindingFlags.Static|BindingFlags.NonPublic)
@@ -41,6 +42,10 @@ public static class UiClarityChecks
             var root = (RectTransform)canvas.transform; root.localPosition = Vector3.zero; root.localRotation = Quaternion.identity;
             var ribbon = (RectTransform)root.Find("AoE_TopRibbon");
             var layout = ribbon.GetComponent<HudRibbonLayout>();
+            var lobbyObject = new GameObject("ClarityLobby"); lobbyObject.SetActive(false);
+            var lobby = lobbyObject.AddComponent<LobbyNetworkUI>();
+            typeof(LobbyNetworkUI).GetMethod("BuildMainMenu",Private).Invoke(lobby,new object[] { root.gameObject,null,(Action)(() => {}),(Action)(() => {}) });
+            var menu = (RectTransform)root.Find("MainMenu");
             var csv = new System.Text.StringBuilder("width,height,scale,language,canvasWidth,ribbonHeight\n");
             int cases = 0;
             foreach (var size in new[] { new Vector2Int(1280,720), new Vector2Int(1366,768), new Vector2Int(1440,1080),
@@ -53,6 +58,7 @@ public static class UiClarityChecks
                         root.sizeDelta = new Vector2(Mathf.Max(1920f / scale, 1080f / scale * aspect), Mathf.Max(1080f / scale, 1920f / scale / aspect));
                         Canvas.ForceUpdateCanvases(); layout.Refresh(); Canvas.ForceUpdateCanvases();
                         CheckRibbon(root, ribbon);
+                        Invoke(lobby,"RefreshMainMenuLayout"); CheckMenu(root,menu);
                         csv.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,"{0},{1},{2},{3},{4},{5}\n",size.x,size.y,scale,lang,root.rect.width,ribbon.rect.height);
                         cases++;
                     }
@@ -60,8 +66,11 @@ public static class UiClarityChecks
             root.sizeDelta = new Vector2(1900,1080); Canvas.ForceUpdateCanvases(); layout.Refresh(); Canvas.ForceUpdateCanvases(); CheckRibbon(root,ribbon);
             root.sizeDelta = new Vector2(1920,1080); Canvas.ForceUpdateCanvases(); layout.Refresh(); Canvas.ForceUpdateCanvases(); CheckRibbon(root,ribbon);
             Check(!layout.Compact && ribbon.rect.height == 68, "Returning wide restores the original ribbon.");
+            root.sizeDelta = new Vector2(1920,1007); Canvas.ForceUpdateCanvases(); Invoke(lobby,"RefreshMainMenuLayout"); CheckMenu(root,menu);
+            root.sizeDelta = new Vector2(1920,1080); Canvas.ForceUpdateCanvases(); Invoke(lobby,"RefreshMainMenuLayout"); CheckMenu(root,menu);
+            Check(menu.Find("Emblem").gameObject.activeSelf && ((RectTransform)menu.Find("MenuItems")).anchoredPosition.y == -496f,"Returning tall restores the original menu.");
             File.WriteAllText(Output + "/layout.csv", csv.ToString());
-            return cases + " TR/EN resolution/scale cases and ribbon restore passed";
+            return cases + " TR/EN resolution/scale cases, menu/ribbon bounds and restore passed";
         }
         finally
         {
@@ -79,13 +88,35 @@ public static class UiClarityChecks
         for (int i = 0; i < names.Length; i++)
         {
             var target = (RectTransform)(names[i] == "AI_StatusBadge" ? root.Find(names[i] + "_Viewport") : ribbon.Find(names[i]));
-            var corners = new Vector3[4]; target.GetWorldCorners(corners);
-            var lo = root.InverseTransformPoint(corners[0]); var hi = root.InverseTransformPoint(corners[2]);
-            var box = Rect.MinMaxRect(lo.x,lo.y,hi.x,hi.y);
+            var box = Box(root,target);
             Check(box.xMin >= root.rect.xMin-.5f && box.xMax <= root.rect.xMax+.5f && box.yMax <= root.rect.yMax+.5f, "Ribbon on canvas: "+names[i]);
             for (int j = 0; j < boxes.Count; j++) Check(!box.Overlaps(boxes[j]), "Overlapping ribbon: "+names[i]+" / "+names[j]+" at width "+root.rect.width);
             boxes.Add(box);
         }
+    }
+
+    private static void CheckMenu(RectTransform root, RectTransform menu)
+    {
+        var version = Box(root,(RectTransform)menu.Find("Version"));
+        var rule = Box(root,(RectTransform)menu.Find("Rule"));
+        var buttons = menu.GetComponentsInChildren<Button>();
+        Check(buttons.Length == 6,"All six menu actions remain available.");
+        var boxes = new List<Rect>();
+        foreach (var button in buttons)
+        {
+            var box = Box(root,(RectTransform)button.transform);
+            Check(box.xMin >= root.rect.xMin && box.xMax <= root.rect.xMax && box.yMax <= rule.yMin && box.yMin >= version.yMax+12f,"Menu action remains above version and below header: "+button.name);
+            foreach (var previous in boxes) Check(!box.Overlaps(previous),"Menu actions overlap: "+button.name);
+            Check(((RectTransform)button.transform).rect.height == 64f && button.transform.Find("Label").GetComponent<TMP_Text>().fontSize == 26f,"Large menu text and targets preserved.");
+            boxes.Add(box);
+        }
+    }
+
+    private static Rect Box(RectTransform root, RectTransform target)
+    {
+        var corners = new Vector3[4]; target.GetWorldCorners(corners);
+        var lo = root.InverseTransformPoint(corners[0]); var hi = root.InverseTransformPoint(corners[2]);
+        return Rect.MinMaxRect(lo.x,lo.y,hi.x,hi.y);
     }
 
     public static string RunPlayShortcuts(AoEHUDManager hud, Camera camera)
