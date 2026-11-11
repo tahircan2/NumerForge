@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-11",
+  "sourceBase": "73b4f13f",
+  "check": "Worker harvest full-body/cadence/contact and pick-plane checks passed",
+  "sourceAvatarValid": true,
+  "sourceHumanoid": true,
+  "frameRate": 60,
+  "duration": 4.73333359,
+  "loop": true,
+  "contactSeconds": 2.13,
+  "sampledFullBodyPoses": 121,
+  "simulatedControllerSeconds": 12,
+  "rootMotion": false,
+  "pickDownstrokePhase": 0.0665,
+  "oldPointWorldY": 0.08712852,
+  "correctedPointWorldY": -0.5034369,
+  "sceneDirty": false,
+  "playMode": false,
+  "compilationErrorEntries": 0,
+  "mode": "Editor-only sampling; no Play Mode, Player, audio or paid calls",
+  "limits": [
+    "Owner visual acceptance pending",
+    "No real match or Photon validation",
+    "Full CP15-13 remains open"
+  ]
+}

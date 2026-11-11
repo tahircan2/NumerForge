@@ -79,14 +79,15 @@ public static class WorkToolArtBuilder
     private static Mesh Pickaxe()
     {
         var b = new Builder();
-        Vector3 up = Vector3.forward;
+        Vector3 up = Vector3.right;
         b.Frustum(0, new Vector3(0f, 0.10f, 0f), new Vector3(0f, -0.40f, 0f), new Vector2(0.014f, 0.014f), new Vector2(0.018f, 0.018f), 8, Vector3.forward);
         // The head: a hub on the handle and two arms that sweep down to points, so the strike lands tip-first.
         Vector3 hub = new Vector3(0f, -0.33f, 0f);
-        b.Frustum(1, hub + Vector3.left * 0.045f, hub + Vector3.right * 0.045f, new Vector2(0.026f, 0.03f), new Vector2(0.026f, 0.03f), 4, up);
+        // Axe +X lies across the swing; the pick head must lie in its YZ plane so a point leads down into the ore.
+        b.Frustum(1, hub + Vector3.back * 0.045f, hub + Vector3.forward * 0.045f, new Vector2(0.026f, 0.03f), new Vector2(0.026f, 0.03f), 4, up);
         foreach (float s in new[] { 1f, -1f })
         {
-            Vector3 p0 = hub + Vector3.right * (0.045f * s), p1 = hub + new Vector3(0.115f * s, 0.016f, 0f), p2 = hub + new Vector3(0.195f * s, 0.062f, 0f);
+            Vector3 p0 = hub + Vector3.forward * (0.045f * s), p1 = hub + new Vector3(0f, 0.016f, 0.115f * s), p2 = hub + new Vector3(0f, 0.062f, 0.195f * s);
             b.Frustum(1, p0, p1, new Vector2(0.026f, 0.03f), new Vector2(0.019f, 0.021f), 4, up);
             b.Frustum(1, p1, p2, new Vector2(0.019f, 0.021f), new Vector2(0.003f, 0.003f), 4, up);
         }
