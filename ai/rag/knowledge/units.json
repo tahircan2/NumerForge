@@ -158,6 +158,6 @@
     "minAge": 1,
     "counters": [],
     "weaknesses": ["Cavalry", "Spearman", "Archer"],
-    "description": "Mathematical Operations specialist. Uses Number Essence to cast ADD, SUBTRACT, MULTIPLY, DIVIDE, POWER, DERIVATIVE, MEASURE. Fragile in combat. MEASURE reveals hidden enemy Value. Operation targets must be currently visible."
+    "description": "Mathematical Operations specialist. Uses Number Essence to cast ADD, SUBTRACT, MULTIPLY, DIVIDE, POWER, DERIVATIVE, MEASURE. Fragile in combat. MEASURE reveals hidden enemy Might. Operation targets must be currently visible."
   }
 ]

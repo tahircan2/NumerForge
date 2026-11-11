@@ -270,7 +270,7 @@ public class AoEHUDManager : MonoBehaviour
 
     private void RefreshOperationButtons(Unit adept)
     {
-        if (casterLabel != null) casterLabel.text = UiText.Format("op.caster", casterIndex + 1, casterCount, "V: " + adept.unitValue);
+        if (casterLabel != null) casterLabel.text = UiText.Format("op.caster", casterIndex + 1, casterCount, UiText.Format("unit.might.compact", adept.unitValue));
         if (opParamText != null) opParamText.text = pendingOp == null ? UiText.Format("op.choose.n",opParam)
             : pendingOp.paramMax == 0 ? UiText.Translate("N not used") : $"N = {opParam} • {pendingOp.paramMin}–{pendingOp.paramMax}";
         foreach (var (btn, n) in paramButtons)
@@ -403,14 +403,26 @@ public class AoEHUDManager : MonoBehaviour
         ((RectTransform)tacticalPanel.transform).sizeDelta = new Vector2(440, Mathf.Clamp(tacticalText.preferredHeight + 28, 100, 300));
     }
 
+    public void ShowMightTip()
+    {
+        var selection = SelectionManager.Instance;
+        if (selection == null) return;
+        bool military = selection.SelectedEnemyUnit != null && selection.SelectedEnemyUnit.unitType != UnitType.Worker;
+        foreach (var unit in selection.SelectedUnits) military |= unit != null && unit.unitType != UnitType.Worker;
+        if (military) HudOverlay.ShowTip(UiText.Format("unit.might.help"));
+    }
+
     private void HandleKeyboardShortcuts()
     {
+        var kb = Keyboard.current;
+        if (kb == null || kb.ctrlKey.isPressed || kb.altKey.isPressed
+            || (kb.shiftKey.isPressed && !kb.f2Key.wasPressedThisFrame)) return;
         string localTeam = (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam))
             ? SelectionManager.Instance.playerTeam
             : "Player1";
 
         // F1: Select and Focus Town Center
-        if (Input.GetKeyDown(KeyCode.F1))
+        if (kb.f1Key.wasPressedThisFrame)
         {
             TownCenter[] tcs = FindObjectsByType<TownCenter>(FindObjectsInactive.Exclude);
             TownCenter myTC = null;
@@ -434,8 +446,8 @@ public class AoEHUDManager : MonoBehaviour
                 ShowStatusMessage("❌ No Town Center found!");
             }
         }
-        // F2: Cycle Military Buildings
-        else if (Input.GetKeyDown(KeyCode.F2))
+        // Plain F2 belongs to the last attack alert.
+        else if (kb.f2Key.wasPressedThisFrame && kb.shiftKey.isPressed)
         {
             Building[] allBuildings = FindObjectsByType<Building>(FindObjectsInactive.Exclude);
             List<Building> militaryList = new List<Building>();
@@ -467,7 +479,7 @@ public class AoEHUDManager : MonoBehaviour
             }
         }
         // F3: Cycle Idle Workers
-        else if (Input.GetKeyDown(KeyCode.F3))
+        else if (kb.f3Key.wasPressedThisFrame)
         {
             Unit[] allUnits = FindObjectsByType<Unit>(FindObjectsInactive.Exclude);
             List<Unit> idleWorkers = new List<Unit>();
@@ -492,7 +504,7 @@ public class AoEHUDManager : MonoBehaviour
             }
         }
         // F4: Cycle Camera Overview / Map Center
-        else if (Input.GetKeyDown(KeyCode.F4))
+        else if (kb.f4Key.wasPressedThisFrame)
         {
             if (RTSCameraController.Instance != null)
             {
@@ -501,7 +513,7 @@ public class AoEHUDManager : MonoBehaviour
             }
         }
         // F5: Toggle AI Commander Panel
-        else if (Input.GetKeyDown(KeyCode.F5))
+        else if (kb.f5Key.wasPressedThisFrame)
         {
             if (AiCommanderPanel.Instance != null)
             {
@@ -833,7 +845,8 @@ public class AoEHUDManager : MonoBehaviour
         foreach (var (f, btn) in formationButtons)
             if (btn != null) btn.targetGraphic.color = f.ToString() == formStr ? UiTheme.Gold : UiTheme.ButtonWood;
         if (combatStatsText != null) combatStatsText.text = UiText.Format("group.formation",units.Count,UiText.Translate(formStr));
-        if (arithmeticValueText != null) arithmeticValueText.text = "Multiple arithmetic entities";
+        if (arithmeticValueText != null) arithmeticValueText.text = workerCount == units.Count
+            ? UiText.Format("group.workers.might") : UiText.Format("group.might", ObeliskProofManager.SelectedValueSum(units, LocalTeam));
         SetStatus(UiText.Format("group.ready",UiText.Translate(formStr)));
 
         if (selectionChanged)
@@ -932,7 +945,7 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (e == null || e.IsDead) { ShowEmptySelection(selectionChanged); return; }
 
-        if (selectionTitleText != null) selectionTitleText.text = UiText.Format("enemy.title",GetUnitTitle(e.unitType),e.teamId);
+        if (selectionTitleText != null) selectionTitleText.text = UiText.Format("enemy.title",GetUnitTitle(e.unitType),TeamColors.PlayerLabel(e.teamId));
         if (selectionSubtitleText != null) selectionSubtitleText.text = UiText.Format("enemy.type",GetUnitTitle(e.unitType));
 
         UpdateHealthBar(e.currentHealth, e.maxHealth);

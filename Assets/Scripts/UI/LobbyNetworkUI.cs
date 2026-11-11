@@ -25,6 +25,7 @@ public class LobbyNetworkUI : MonoBehaviour
     private GameObject lobbyPanel;
     private GameObject backdrop;
     private GameObject menuRoot;
+    private float menuHeight = -1f;
     private Button backBtn;
     private Canvas hudCanvas;
     private TextMeshProUGUI titleText;
@@ -142,6 +143,7 @@ public class LobbyNetworkUI : MonoBehaviour
 
     private void Update()
     {
+        RefreshMainMenuLayout();
         if (connectRoot != null && connectRoot.activeSelf && Time.unscaledTime >= nextServerPing)
         {
             nextServerPing = Time.unscaledTime + 5f;
@@ -469,13 +471,15 @@ public class LobbyNetworkUI : MonoBehaviour
             ("EMEĞİ GEÇENLER", openCredits, false),
             ("ÇIKIŞ", QuitGame, false),
         };
+        var menuItems = UiTheme.Rect(menuRoot, "MenuItems", Vector2.up, Vector2.up);
+        UiTheme.At(menuItems, Vector2.up, Vector2.up, new Vector2(140f, -496f), new Vector2(560f, 444f));
         for (int i = 0; i < items.Length; i++)
         {
             var act = items[i].act;
-            var b = UiTheme.MenuItem(menuRoot, "Menu_" + i, Vector2.up, Vector2.up, items[i].label,
+            var b = UiTheme.MenuItem(menuItems.gameObject, "Menu_" + i, Vector2.up, Vector2.up, items[i].label,
                 act == null ? null : new UnityEngine.Events.UnityAction(act), items[i].primary, act == null ? 20f : 26f,
                 act == null ? UiTheme.Muted * 0.8f : (Color?)null);
-            UiTheme.At((RectTransform)b.transform, Vector2.up, Vector2.up, new Vector2(140f, -496f - i * 76f), new Vector2(560f, 64f));
+            UiTheme.At((RectTransform)b.transform, Vector2.up, Vector2.up, new Vector2(0f, -i * 76f), new Vector2(560f, 64f));
             b.interactable = act != null;
             var entrance = b.gameObject.AddComponent<UiEntrance>();
             entrance.delay = 0.15f + i * 0.07f;
@@ -484,6 +488,23 @@ public class LobbyNetworkUI : MonoBehaviour
         var ver = UiTheme.Text(menuRoot, "Version", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, UiTheme.SizeSmall,
             UiTheme.Muted * 0.85f, "NumerForge  ·  v" + Application.version, TextAlignmentOptions.MidlineLeft);
         UiTheme.At(ver.rectTransform, Vector2.zero, Vector2.zero, new Vector2(144f, 36f), new Vector2(520f, 30f));
+    }
+
+    private void RefreshMainMenuLayout()
+    {
+        if (menuRoot == null) return;
+        var menu = (RectTransform)menuRoot.transform;
+        float height = menu.rect.height;
+        if (height < 1f || Mathf.Abs(height - menuHeight) < .1f) return;
+        menuHeight = height;
+        bool compact = height < 1008f;
+        // Preserve large text and button targets by reclaiming the decorative emblem's space.
+        menu.Find("Emblem").gameObject.SetActive(!compact);
+        menu.Find("EmblemHalo").gameObject.SetActive(!compact);
+        ((RectTransform)menu.Find("Title")).anchoredPosition = new Vector2(144f, compact ? -48f : -270f);
+        ((RectTransform)menu.Find("Tagline")).anchoredPosition = new Vector2(150f, compact ? -208f : -414f);
+        ((RectTransform)menu.Find("Rule")).anchoredPosition = new Vector2(140f, compact ? -250f : -456f);
+        ((RectTransform)menu.Find("MenuItems")).anchoredPosition = new Vector2(140f, compact ? -290f : -496f);
     }
 
     private void ShowMenu(bool show)

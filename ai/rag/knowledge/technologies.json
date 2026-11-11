@@ -51,7 +51,7 @@
     "unlocksBuildings": [],
     "unlocksOperations": ["POWER", "DERIVATIVE"],
     "effects": [],
-    "description": "Late-game age, researched at the Academy after Age II. Unlocks POWER and DERIVATIVE operations (most powerful) and Scale Armor. Population cap increases to 40. DERIVATIVE resets enemy Value to 0 (derivative-inspired reset)."
+    "description": "Late-game age, researched at the Academy after Age II. Unlocks POWER and DERIVATIVE operations (most powerful) and Scale Armor. Population cap increases to 40. DERIVATIVE resets enemy Might to 0 (derivative-inspired reset)."
   },
   {
     "id": "tech_wheelbarrow_v1",
