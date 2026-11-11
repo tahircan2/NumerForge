@@ -1,0 +1,86 @@
+[
+  {
+    "name": "normal-before",
+    "kind": "Food",
+    "samples": 3345,
+    "seconds": 12.00079,
+    "rootMin": 0.0,
+    "rootMax": 0.0,
+    "maxVerticalSampleJump": 0.0,
+    "finalX": -4.0,
+    "finalZ": -2.0,
+    "workSamples": 879
+  },
+  {
+    "name": "normal-before",
+    "kind": "Wood",
+    "samples": 3345,
+    "seconds": 12.00079,
+    "rootMin": 0.0,
+    "rootMax": 0.0,
+    "maxVerticalSampleJump": 0.0,
+    "finalX": 4.0,
+    "finalZ": -2.0,
+    "workSamples": 879
+  },
+  {
+    "name": "normal-after",
+    "kind": "Food",
+    "samples": 559,
+    "seconds": 12.01693,
+    "rootMin": 0.0,
+    "rootMax": 0.0,
+    "maxVerticalSampleJump": 0.0,
+    "finalX": -4.0,
+    "finalZ": -2.0,
+    "workSamples": 220
+  },
+  {
+    "name": "normal-after",
+    "kind": "Wood",
+    "samples": 559,
+    "seconds": 12.01693,
+    "rootMin": 0.0,
+    "rootMax": 0.0,
+    "maxVerticalSampleJump": 0.0,
+    "finalX": 4.0,
+    "finalZ": -2.0,
+    "workSamples": 220
+  },
+  {
+    "name": "overlap-before",
+    "kind": "OverlapWood",
+    "samples": 285,
+    "seconds": 6.00333,
+    "rootMin": 0.0,
+    "rootMax": 1.20569,
+    "maxVerticalSampleJump": 0.32028000000000006,
+    "finalX": 8.0,
+    "finalZ": 6.0,
+    "workSamples": 244
+  },
+  {
+    "name": "overlap-after",
+    "kind": "OverlapWood",
+    "samples": 285,
+    "seconds": 6.00784,
+    "rootMin": 0.0,
+    "rootMax": 0.0,
+    "maxVerticalSampleJump": 0.0,
+    "finalX": 8.0,
+    "finalZ": 7.55,
+    "workSamples": 242
+  },
+  {
+    "name": "overlap-food-after",
+    "kind": "OverlapFood",
+    "samples": 141,
+    "seconds": 6.02489,
+    "rootMin": 0.0,
+    "rootMax": 0.0,
+    "maxVerticalSampleJump": 0.0,
+    "finalX": -8.0,
+    "finalZ": 7.55,
+    "workSamples": 124
+  }
+]

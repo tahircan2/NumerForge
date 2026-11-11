@@ -40,6 +40,10 @@ public static class LanguageChecks
             Check(label.textPreprocessor.PreprocessText("Resolution")=="Çözünürlük","Turkish glyphs survive filter");
             Check(UiText.Format("keys.capture","Durdur")=="Durdur: yeni tuşa bas (Esc: vazgeç).","Turkish capture template");
             Check(UiText.Reason("requires Age 3")=="Çağ 3 gerekir","Age gate preserves canonical number");
+            Check(UiText.Reason("target has no Value")==UiText.Format("reason.target.value"),"Canonical Value refusal displays the new Might name");
+            var badgeMethod = typeof(WorldHealthBar).GetMethod("ValueLabel",BindingFlags.Static|BindingFlags.NonPublic);
+            string unknownBadge = (string)badgeMethod.Invoke(null,new object[]{"Player2",null});
+            Check(unknownBadge.Contains("Kudret") && unknownBadge.Contains("?") && !unknownBadge.Contains("Value"),"Unknown overhead Might is named without a hidden number");
             Check(UiText.Reason("needs 17 essence")=="17 Esans gerekir","Cost gate preserves live amount");
             Check(UiText.Reason("out of range (12)")=="Menzil dışında (12)","Range gate preserves live range");
             Check(UiText.Reason("must target a enemy unit")=="düşman birimi hedeflenmeli","Target gate translates canonical target");
@@ -79,6 +83,8 @@ public static class LanguageChecks
             Check(UiText.Entries.Count>100,"Menu catalog loaded");
             foreach(var entry in UiText.Entries)
             {
+                Check(!Regex.IsMatch(entry.en,@"\bValues?\b|\bV:") && !Regex.IsMatch(entry.tr,@"Değer|DEĞER|\bV:"),
+                    "Military player-facing number must use Might/Kudret: "+entry.key);
                 var values=Enumerable.Repeat<object>(1,16).ToArray();
                 string.Format(CultureInfo.InvariantCulture,entry.en,values); string.Format(CultureInfo.InvariantCulture,entry.tr,values);
                 if(!entry.keyed) Check(UiText.Translate(entry.en)==entry.tr,"Catalog aliases: "+entry.key);

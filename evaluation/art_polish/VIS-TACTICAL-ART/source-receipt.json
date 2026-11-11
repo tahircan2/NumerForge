@@ -1,0 +1,586 @@
+{
+  "utc": "2026-11-11T22:25:59.827529+00:00",
+  "base": "2264f3dbb5ab4e86d4164ef2f97661e9867f2e78",
+  "testedHead": "2264f3dbb5ab4e86d4164ef2f97661e9867f2e78",
+  "workingTreeDirty": true,
+  "scope": "Final tested working-tree asset/script bytes; documentation/evidence commit follows. Raw SHA256, prior to Git newline normalization.",
+  "sources": [
+    {
+      "path": "Assets/Art/Materials/M_PT_Armors.mat",
+      "sha256": "641fb19775b3a165ea00dcd001eeffbc9697add834efecc9b2ac6b34cf43e955"
+    },
+    {
+      "path": "Assets/Art/Materials/M_PT_NumericAdept_Fabric.mat",
+      "sha256": "0e82e828a6a3fa0b43b4e6ecd51b8220f40fd64fbae75486f86e44727953f51d"
+    },
+    {
+      "path": "Assets/Art/Materials/M_PT_NumericAdept_Fabric.mat.meta",
+      "sha256": "3a19233b6ceeb3c9818fe599afcbc5c6a71cdc786e8af94d5e802eb5d7543ea6"
+    },
+    {
+      "path": "Assets/Art/Materials/M_PT_Worker_Fabric.mat",
+      "sha256": "53a8fa6305b473ce4651f25077ad70922f4691e1d54aacfebcf176108f744cf0"
+    },
+    {
+      "path": "Assets/Art/Materials/M_PT_Worker_Fabric.mat.meta",
+      "sha256": "6c07a6d394a7fccb985dcd677f23cf9444bc88d5bd9c7051b3d48ec6f6d446d6"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Academy.png",
+      "sha256": "41df9bcded7e705721fcce804dc0685f99c1074491912c0d403d7d998c97a91d"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Academy_Age2.png",
+      "sha256": "6cab7ba57c0ef094ea3867d19d0f4c9b682e19003c007d13d3f75f2a8149e5db"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Academy_Age2.png.meta",
+      "sha256": "5b1b438c644359014764f481084006ea457f7637ee08258394768c6e06863236"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Academy_Age2_Blue.png",
+      "sha256": "324b41b0605c8ee0112d0a0363c23f062b28216ba84acaf093df2d0495862c98"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Academy_Age2_Blue.png.meta",
+      "sha256": "f1dd44f9f86ea504f1c5646ff7212085414ff9395b48027b80df80a72f466a6b"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Academy_Age2_Red.png",
+      "sha256": "65ca72ebcdf7d7054dcfb01dd3af6afbd0845519081a0ce65e2a8366800c3162"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Academy_Age2_Red.png.meta",
+      "sha256": "82734997980d9ee24775c2e3d17caeb02ef03b33494f74fb25938e8c9dee8460"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Academy_Blue.png",
+      "sha256": "cfcb4539e191f1df839920ba6681bc84dbf76c4c45db9f33d3665c5d6f2182db"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Academy_Blue.png.meta",
+      "sha256": "8043b056d67bd4a281fec0a0b749f2171cadeba659bd8a03e43a7485217a5f12"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Academy_Red.png",
+      "sha256": "c224704cb68b22463bcc7da472f2018da0cadfae466c173f033e4e7fcb43ec08"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Academy_Red.png.meta",
+      "sha256": "3ded6589a180abcc3d4300acd2f0849e0576feae2e0732dce0a764529069e38f"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_ArcheryRange.png",
+      "sha256": "dca504df4c1408f4c588e0d96ea183aae1766533d172c3253ff74c0ed71c3768"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_ArcheryRange_Blue.png",
+      "sha256": "b6f539114fdf68d4d127393dd309ceaf3bf62b9700653b997d02e1086fd9e920"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_ArcheryRange_Blue.png.meta",
+      "sha256": "63df787292cf17a9c9e41a98859334a44fecee47993a01fc0ffb8bfbc5548112"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_ArcheryRange_Red.png",
+      "sha256": "eaf3faa394a33efc94e869c6205329cdef9f8912a4182787c183f5e313e440d2"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_ArcheryRange_Red.png.meta",
+      "sha256": "0ac9d9359f3f363057335c05ec4d02a6772f81bf0a5e75762324a614bc4bf70e"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Barracks.png",
+      "sha256": "c12ec8bd5af2622fe9704bdc1e947837658f02967f3ae82ae556dff32b0a07dd"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Barracks_Blue.png",
+      "sha256": "3363242cbdf3e5727d49aecdb7ed9ac261a6062ac1ec282cf779ed967fd5cd72"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Barracks_Blue.png.meta",
+      "sha256": "5e5e8b6a5fc4e3ca1d314ae9030915378ce7a6f174fd314d8d63941ee2dbea77"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Barracks_Red.png",
+      "sha256": "3b0793653763750fdd4a78ede897237e997bf0dec41feb5db83462bf0f4785c6"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Barracks_Red.png.meta",
+      "sha256": "5b62f2947715b18501ecfb3df253a9b1776aa35ffc2ce9234a35af3a7c0ba34a"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Farm.png",
+      "sha256": "d5e7a13747bf3ebde52f32b338705fcfe75ec7de6e8c39cddcf9ea8a5b4420bb"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Farm.png.meta",
+      "sha256": "8ee0c00a566857c5d58fa400d8f0a66fad03be8adb519733cd2a55dbd16c34e1"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Farm_Blue.png",
+      "sha256": "4272e80c7a46d80eef7da14c7a4a5087aa2191e5104824bc6b7f2a07d9884807"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Farm_Blue.png.meta",
+      "sha256": "dc7da7c839814fdd48ada1ffc9cc6bf3bcd2469392fcc34ce0eb826df8b66276"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Farm_Red.png",
+      "sha256": "7bdc1eb9293635c2a992fc52314a5ddb3e4d7d1d036f731f25236abee03c773f"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Farm_Red.png.meta",
+      "sha256": "8cd4ac3042bf64117d7e867d0674327205c5a62fc4eec71580ad06e40bb6a2c7"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_GatheringCamp.png",
+      "sha256": "5d43f4fd218cc2a5c98fdfe5d44f8ab89389890a2c3eb46bb8a1732211018bd0"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_GatheringCamp_Blue.png",
+      "sha256": "2c4799ab8e4b67d278d09fe506ff660bfc24eb659ee3b9e90cab68414078a726"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_GatheringCamp_Blue.png.meta",
+      "sha256": "71ad08587776b8966c578ba969c62100d1c22192f4cdd0ab90de7008a476f7b6"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_GatheringCamp_Red.png",
+      "sha256": "d635fe09e8bb1ef8f0b5e2c3ace71dc41aa30cd661a5da232e8eade521e69861"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_GatheringCamp_Red.png.meta",
+      "sha256": "08e82d1efb70c6633e49037b524cd7bc60eac9bb389c0108d01b2e7291b7c18b"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_House.png",
+      "sha256": "4390f174c680e27bff142eb96ae17a54c3c0db9c4af22ca25182cf20d586f7b7"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_House_Blue.png",
+      "sha256": "2adc0087733315de81a594d34fdcf21aab92733fe5763c534cba71417b4ae2cb"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_House_Blue.png.meta",
+      "sha256": "0b7909441aed9bcd7ff172920ea892a2f6a28f8a7c49f51b56b9af324be4da1c"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_House_Red.png",
+      "sha256": "b229e05d1f83631881d43d83368d562d72e4c9ac502a96d4e1f4820bdb76963e"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_House_Red.png.meta",
+      "sha256": "5b84251251f6ecde5476b5aa42179702b0ec800cb1dd179bfa5974373e6621a2"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Observatory.png",
+      "sha256": "b5b022d91c14cccdb860043942a8382090a64d7c9d1af4f0eccdf78a57b9b5ba"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Observatory_Blue.png",
+      "sha256": "ebf8600bcef38077fba73c64d67485c3226906a3bfecda3626ef8e0f0c635cf5"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Observatory_Blue.png.meta",
+      "sha256": "6bd4a8162c351cdfaf25c25bd66071079451046cc804a9bd51fed6b2c481e7c4"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Observatory_Red.png",
+      "sha256": "d8f177da2fe9ba6ea45b90b037e5f086b0473bd48d0d0b8182e576b9e9286015"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Observatory_Red.png.meta",
+      "sha256": "8bfbdf499c1447ddf5b9720652c32b31f7d129c49cacb6841be7e3541be31668"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_SiegeWorkshop.png",
+      "sha256": "5be2dcb1796744c14072d4e8708fadf1ab59d44d06962cfc6fefff9e9644c568"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_SiegeWorkshop_Blue.png",
+      "sha256": "0bc99a0a9511eb1cfe5510d103c338a76fad0457accdd3f00d4872e535058147"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_SiegeWorkshop_Blue.png.meta",
+      "sha256": "1c16644eb375a07b3fc6dce200363c4f1913123695791df9cd2df009f66f60a3"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_SiegeWorkshop_Red.png",
+      "sha256": "211881cf1613ce6d60800644860a3651c2e9999716c9f8a85667736ddcdb848a"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_SiegeWorkshop_Red.png.meta",
+      "sha256": "b88f0d22ca25e7881d7ac3b21c8413fffa42c67a94bb20b13021017e978a938b"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Stable.png",
+      "sha256": "4b71e291e7c786c6a677649bc07f3f7a6f8c04803b8cc775c28893a002f467cf"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Stable_Blue.png",
+      "sha256": "ace0455a634b3c108e1fe0c570446f143a318f21694dc00bd96d3645a9e0faba"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Stable_Blue.png.meta",
+      "sha256": "6a94836ad0cb2a857629fe0f276d9a5db791ffd9686ea8099e9b7fc7d4d1fca6"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Stable_Red.png",
+      "sha256": "751af419d0055c2797e2e285519075789502e3ca1272c41a4231af69d25b3ade"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Stable_Red.png.meta",
+      "sha256": "fec0fdfa1c3e28588b959ab49ffb6156fe2a8021eb703c60f63465860621f0db"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Tower.png",
+      "sha256": "c93f76b3ef7c543a5f8d9c6baf18eccc4e41d9efaffe8c881ee81e119cd96850"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Tower.png.meta",
+      "sha256": "425ce87265c4ff4293d999edab4c07f1dbce341a6c46d8db2b029cef995f4a42"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Tower_Blue.png",
+      "sha256": "2eda726c9b8e8b8ed28f8e1ac49b6ef3e5c0dd44f245b563db1f6ca2331c5521"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Tower_Blue.png.meta",
+      "sha256": "c0e80dfd1ea615704d864101a9cc4397b9cb0d21392277ab287845e109240b43"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Tower_Red.png",
+      "sha256": "8d6a2160e284a5d0b18aa9d23275f8162f7f8b1096f9721af7e76925b87dd450"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Tower_Red.png.meta",
+      "sha256": "1b85861634472ea1f05eb502abe9bfebfbc0a5469616486be40515e7d2cd1a6e"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_TownCenter.png",
+      "sha256": "2853c773160de088d4908b40091e6a8cf4017fad4886bb91377cfe7b9fa91dd5"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_TownCenter_Blue.png",
+      "sha256": "adff4ed90544c370474b42480629ef99bd9bd0a07decf14f765613cf05fa878c"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_TownCenter_Blue.png.meta",
+      "sha256": "e1e1037444b72f2a774bb6aac213df6d16859d75732704a5ccdeee95d8bfb4a4"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_TownCenter_Red.png",
+      "sha256": "7c3d7220f33b65e4b4e0823f07b02b71be5dc8d6df9aaaae1d2671e4617c2646"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_TownCenter_Red.png.meta",
+      "sha256": "943a9aaa129485cf8df33059766f1475b4eee740cc41ce9252f7a07d529c9949"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Wall.png",
+      "sha256": "c0d099061e9f6824ae76ca9d623ac599728d41fd9fb6e9e301451dadbb5a9610"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Wall.png.meta",
+      "sha256": "806a9ff0390575620859a3d96297f455e9464ffdd9dc57e105d9c4652531cf5c"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Wall_Blue.png",
+      "sha256": "481b54c4f1a49beb373b855070618e8fb61c6bd336763d77b857a9b60673a5b4"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Wall_Blue.png.meta",
+      "sha256": "31e9e1f0174ccc37ab6311f2440360ea6b5ba5ed8ed3b4344a3251693f2b761a"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Wall_Red.png",
+      "sha256": "155ad032b4e96b79f96f69dc132f113dd58a434b5336b0ad67b5d910a696e3f9"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Bld_Wall_Red.png.meta",
+      "sha256": "f617f5e0f94f678fdb7328365f7d9c48c5a4e498d64cd777752067ff81ff96a4"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Archer.png",
+      "sha256": "36fdfe2e34f7a61521ea24dd0caf4ed719a372e00964acb8d97ad54017eef2d1"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Archer_Blue.png",
+      "sha256": "05163aa26f6eebdeb3844aa602aea30bcc3d4d8f8c81f90b612be6be0e495b27"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Archer_Blue.png.meta",
+      "sha256": "9af9848dbe9ed5b6a26b742b2867fd7551b524b1b0daa364e7c22682b61ddbc8"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Archer_Red.png",
+      "sha256": "4f73e3a1af5bef20f58062774cc8fd19cdf7a8a2c94a43a513ef3e1957fa4df8"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Archer_Red.png.meta",
+      "sha256": "9dca47dba9cabce8958d578586f7db093ac0ef8d80d0db1d0259e25576684081"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Cavalry.png",
+      "sha256": "b712fb8b30ebf97326d07db51ce4050305f1d46c260bb08dbb849efc1d62c4da"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Cavalry_Blue.png",
+      "sha256": "cc1ec0a61226ce138d8577c2cfb33339cac0cd4f02423d1f1df8d19fa52b4e43"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Cavalry_Blue.png.meta",
+      "sha256": "fad91adf013fe71c7fd19f595c723c0223f2270cff671a6ebee9f72b4c442dd1"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Cavalry_Red.png",
+      "sha256": "7372cc528572fd08cc83f05dc7d493c436f83fa8a8365e44da615f8e6707295e"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Cavalry_Red.png.meta",
+      "sha256": "eccf5a1948c19567dbdb406b6306a21d63d5cb3a1e5b59e5ac342b379220c118"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_NumericAdept.png",
+      "sha256": "2f2337ca5bacb496299364e493848acd5c40d111be32e40ba148fd751d5908e6"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_NumericAdept_Blue.png",
+      "sha256": "e50b4a78ffd8e536056a2496d6a8cb4388a303f0020a1732d77c9e301256ee09"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_NumericAdept_Blue.png.meta",
+      "sha256": "8733a4297216b6bba3cb21c3eb6c1c7d4cc4be926213a43eaeba654968d5932b"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_NumericAdept_Red.png",
+      "sha256": "9589db4ce2a125bbbcb44f668d8e26feaaf8b7e79d3d0030bc43169faa9ce19c"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_NumericAdept_Red.png.meta",
+      "sha256": "9816bd1e085eb2a1e51ce384fb5df03c5a2e14b4ee1698afa37022a7474df950"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Scout.png",
+      "sha256": "16ee26f8a1c839dda225dd237b1a4fd3ad8a633f655dd63a8d42ad6e25f96ea3"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Scout.png.meta",
+      "sha256": "c06630e87746ed2ffbce2d2d4c0e2b38dd7e26355f28150d7b9872033b017de0"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Scout_Blue.png",
+      "sha256": "9cc851cd5cbb2074f0847ca5b719263098dda8d6be6b9374dfb72c6c622003f0"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Scout_Blue.png.meta",
+      "sha256": "c574c8409d06b8b03997122634aea58598f752c8d1b6f080265bb5657a2a977e"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Scout_Red.png",
+      "sha256": "6f4b6c9416d8b114eb08935ac0cf1e8254c7fdb9e9560acf02b0f93eb3048413"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Scout_Red.png.meta",
+      "sha256": "a2970b582a97fe580a203c4f7cd6072ccea2a6c0ec1ddd8f235d26a93cb83db4"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Siege.png",
+      "sha256": "2d77685b733cbf11fec5dc23ce2a38b6ff8c961fa1193329e6938f041dc5c033"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Siege_Blue.png",
+      "sha256": "8066363442f1ed70fb1cc9c1ed59e47337223d891667b5aec36cc76009cd62ba"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Siege_Blue.png.meta",
+      "sha256": "e9bbe5d55ffeb736228c54e72547d006c2470538700e84028dce20db2a4866cd"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Siege_Red.png",
+      "sha256": "de95b2a021c106d40ef14d5558cac12b34520329722cb2162b7fed8483fb5830"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Siege_Red.png.meta",
+      "sha256": "17eea8cd935a2560008e2cb6ab37492ac06acc6e7e808df23b72b1466c7b9a6c"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Spearman.png",
+      "sha256": "273b2e65fad6debc99b95bd8c25f5cf36af1df284f6e3ca10b228fdc76c7c3dd"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Spearman_Blue.png",
+      "sha256": "683ea290a387d33b87ffa4c0c97ca37b45f85189fd4a17ea2dc27df90c396074"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Spearman_Blue.png.meta",
+      "sha256": "1430ba6d793b3ec5573b6d8d6b8ddeb3951d27ab0438718106a8ecc094342916"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Spearman_Red.png",
+      "sha256": "edc27356b7b1e3eb81dff9a89124af2cb2be9ec458ae411b3fe940ac161ee92d"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Spearman_Red.png.meta",
+      "sha256": "ad7ab8e2c539086254c02da498fe30a7594dd653b457c62a813e67f762dc60ad"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Worker.png",
+      "sha256": "c49ba96dcc6acecb5fdd62e7e28af1f3557782397538c2bb526dca9321cee717"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Worker_Blue.png",
+      "sha256": "4a12c6297dfc1fbcf6935613b6aa89dfe039d049db9451652fd539cee1421b1f"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Worker_Blue.png.meta",
+      "sha256": "1aea63d31d9c519348946c007c407c5fe6ee4449fe3c5a724dfefb971f906718"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Worker_Red.png",
+      "sha256": "abeb666ceb411655527b1978f2f11e4647b30d3a7cd7e5e7c55bccc66397f218"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Icons/Unit_Worker_Red.png.meta",
+      "sha256": "809cc12118b28971cd1ef1d471d6a258f2646411941aff0d42a2409ff147b6be"
+    },
+    {
+      "path": "Assets/Art/Resources/UI/Strings.json",
+      "sha256": "76f2383ed5fcf0f067d8d78fa005c54cf2627c2fb4808790f06bad0b5a0fa71e"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Archer_Body.asset",
+      "sha256": "8b04f72229459a0f1c5b9540832103f41fcca5fe9c6f1aa044388d0ea59a48d0"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Cavalry_Body.asset",
+      "sha256": "1757cafc269b2d2359d7d09bf0c526635d5c6ed5c897c794df12cd5e01df64fd"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_NumericAdept.prefab",
+      "sha256": "8c12af9946aeedbc8a39fc577b2daeb99fe5645a66d8fae82d430667fa068e12"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_NumericAdept_Body.asset",
+      "sha256": "de94add8da3d150220a241499233d4b5a449e624168198ace14760da69f6c865"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Spearman_Body.asset",
+      "sha256": "efea8a4985a297e6b3f52d1771ef28f936821ed1f074bbd7c3fae98089156e06"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Worker.prefab",
+      "sha256": "fc9965babbbacfa5189f4b7f048e7594573fc8358d0ea1b6e292b0b92d09e1a0"
+    },
+    {
+      "path": "Assets/Art/Resources/Units/PF_UNIT_Worker_Body.asset",
+      "sha256": "9ec85c3b6d4ddc4bf473c8363bb6a145ceb0ea7676b8d32b44c175051ebda28b"
+    },
+    {
+      "path": "Assets/Art/Shaders/UnitFabric.shader",
+      "sha256": "c39b9042e0351c07cb3a61ae3834f069be0f0e8720ae564452fc35540d9ab662"
+    },
+    {
+      "path": "Assets/Art/Shaders/UnitFabric.shader.meta",
+      "sha256": "d319f60bb98e82d2e920ea7e6cd786d977dfa5cc09f34de1bb7d1359def7776b"
+    },
+    {
+      "path": "Assets/Art/Textures/Portraits.meta",
+      "sha256": "8365845df6651a97d4174ddb1a8713d088c0c5629307fc7529acd662c5c02cba"
+    },
+    {
+      "path": "Assets/Art/Textures/Portraits/T_Portrait_adept.png",
+      "sha256": "f508805b8e4f8cdba49b4912c9749df31605fdd7cd3b701b1e5e7864b3d0a011"
+    },
+    {
+      "path": "Assets/Art/Textures/Portraits/T_Portrait_adept.png.meta",
+      "sha256": "d277d0b6cd7063be38f7ad8924972b7d1504065ee61af81a4ccd5e9cc8c9154e"
+    },
+    {
+      "path": "Assets/Art/Textures/Portraits/T_Portrait_military.png",
+      "sha256": "9c457ab4cd503324af879bc764740c725f8b50a0c2bbc8fc8d3830b5012559bd"
+    },
+    {
+      "path": "Assets/Art/Textures/Portraits/T_Portrait_military.png.meta",
+      "sha256": "77c3b25099802ec168b314cc435c44d4c28078324ce5e88aed1247d068976819"
+    },
+    {
+      "path": "Assets/Art/Textures/Portraits/T_Portrait_worker.png",
+      "sha256": "f53afb50c3992c6a081726597560cae887b55b3a71ce99355a49931100b8c987"
+    },
+    {
+      "path": "Assets/Art/Textures/Portraits/T_Portrait_worker.png.meta",
+      "sha256": "5118b05d11de81758a7b9786dbbe6bc9cea23096c24c935e5ef7137a7a64906b"
+    },
+    {
+      "path": "Assets/Scripts/Core/Phase2DemoSceneSetup.cs",
+      "sha256": "9fa57d70a094395816ec402c79eeabf53fed7a7055aa03ea6493774fe82c54b8"
+    },
+    {
+      "path": "Assets/Scripts/Editor/ArtPolishChecks.cs",
+      "sha256": "77ffab7a60701e277f7910ade9063b1547eff6cd68e0db7e1fda7389607f0a8a"
+    },
+    {
+      "path": "Assets/Scripts/Editor/ArtPolishChecks.cs.meta",
+      "sha256": "4e40b3eef7c8890c1fbcba25ddccdf9ec3416d979f8e72ce7cfeb2f99fa96f73"
+    },
+    {
+      "path": "Assets/Scripts/Editor/CommandHudChecks.cs",
+      "sha256": "e614d6871d4d845cdd837e52222fdf6f4f2169ed433f2abf26e8124744caac91"
+    },
+    {
+      "path": "Assets/Scripts/Editor/IconArtBuilder.cs",
+      "sha256": "a353b367bf8b65bd71195cdaec2708b50ebc72ec83b240df65b54b352d36cdf3"
+    },
+    {
+      "path": "Assets/Scripts/Editor/TeamCueChecks.cs",
+      "sha256": "76e250a78761c2e5879772f6311d0a3ab0baada7b6db3ee959fcaf9c0499502e"
+    },
+    {
+      "path": "Assets/Scripts/Editor/UiClarityChecks.cs",
+      "sha256": "c3085107cd156b99b6508365f48ecd04f9c78fb07ec4b0974144a71085f2fc08"
+    },
+    {
+      "path": "Assets/Scripts/Editor/UnitArtBuilder.cs",
+      "sha256": "99a0c92ecd0a1ed569bf73aa50e59130e8f5490c0eaeb069dbbbab11d6a20f11"
+    },
+    {
+      "path": "Assets/Scripts/Editor/UnitSurfaceArtBuilder.cs",
+      "sha256": "58a90f693e0968d72ebb478c92b553d5359d42de6b2c38ae56ba557b2828622e"
+    },
+    {
+      "path": "Assets/Scripts/Editor/UnitSurfaceArtBuilder.cs.meta",
+      "sha256": "1491e1b9540f533bca9c16a028786f5616d8dcf460bc10d482557c73a42a5d4d"
+    },
+    {
+      "path": "Assets/Scripts/Fog/FogComposite.cs",
+      "sha256": "d0694d500b31f77a6d70ed9a1fabb3f76ed417e9ba74157845126c2ee7dccf96"
+    },
+    {
+      "path": "Assets/Scripts/UI/AoEHUDManager.cs",
+      "sha256": "569641b24435d024d5370c9974dac4a7ffd44c74ec3db6e091d20e65c513f2d4"
+    },
+    {
+      "path": "Assets/Scripts/UI/MiniMapController.cs",
+      "sha256": "ca51871dffaaa15ef5d1ea39fbd0814fc578bcec39b414af0871688a189f3108"
+    },
+    {
+      "path": "Assets/Scripts/UI/UiTheme.cs",
+      "sha256": "4d1d313e5e051a59ba5a3c35df8af5bf697fd22a992393b298704ff3443144bd"
+    },
+    {
+      "path": "Assets/Scripts/Visuals/TeamColors.cs",
+      "sha256": "9ceeead8db3a5f5937ee8d646189810c66a1a2a1a4dbfc7392d9dc766756512a"
+    }
+  ],
+  "preserved": {
+    "qualitySettingsSha256": "5a7f2001180e8a57db8ff4a9db7c30f45ab9655ce7c210dc49a69809ce076817",
+    "personalImagesVerified": 272,
+    "animationFolderUnchanged": true,
+    "aiAndGameplayDataUnchanged": true,
+    "vendorSourceUnchanged": true,
+    "profilePreservation": "FAILED / unattributed, see profile-preservation.json"
+  },
+  "unitPrefabChanges": "Worker/Adept material reference only; five body meshes add UV3 rest positions. All-clip / three-phase posed-vertex verification passed."
+}

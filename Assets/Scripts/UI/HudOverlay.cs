@@ -101,7 +101,9 @@ public class HudOverlay : MonoBehaviour
             string badge = MatchModifiers.Active ? UiText.Format("hud.hypotheses", MatchModifiers.Badge()) : "";
             if (badge != shownBadge) { shownBadge = badge; hypothesisLabel.text = badge; }
         }
-        if (lastAlertPos.HasValue && Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame && !SelectionManager.IsTypingInField && RTSCameraController.Instance != null)
+        if (lastAlertPos.HasValue && Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame
+            && !Keyboard.current.shiftKey.isPressed && !Keyboard.current.ctrlKey.isPressed && !Keyboard.current.altKey.isPressed
+            && !EscMenuUI.IsOpen && !SelectionManager.IsTypingInField && RTSCameraController.Instance != null)
             RTSCameraController.Instance.FocusOnPosition(lastAlertPos.Value, true);
         while (toasts.Count > 0 && Time.unscaledTime >= toasts[0].until) { toasts[0].go.GetComponent<NotificationTween>().Dismiss(); toasts.RemoveAt(0); }
 

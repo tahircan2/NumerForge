@@ -1,5 +1,18 @@
 # Asset Licenses
 
+### NumerForge portrait environment illustrations (VIS-TACTICAL-ART,2026-11-12)
+
+```text
+Asset: T_Portrait_worker.png, T_Portrait_adept.png, T_Portrait_military.png
+Source URL: https://openai.com/policies/terms-of-use/ (Content / Ownership of content; effective2026-01-01, checked2026-11-12)
+Creator: generated for this project with the host-native OpenAI image_gen tool; not human-painted artwork
+License: provider Output terms; no CC0 or exclusive-copyright claim. The terms assign OpenAI's Output interests to the user to the extent permitted by law; third-party rights and applicable law still apply.
+Acquisition:3 host-tool generations; no project API key/external paid-provider credits used. The tool did not return USD usage.
+Where used: Editor-only portrait-bake sources under Assets/Art/Textures/Portraits; baked Unit_/Bld_ portraits retain their model-pack restrictions too.
+Prompts and provenance: evaluation/art_polish/VIS-TACTICAL-ART/portrait-art-provenance.json; exact file hashes in source-receipt.json
+Owner choice: reverted the game-diorama experiment to these preceding illustrated portrait backgrounds. Discarded diorama builder/scenes are outside the game/repository.
+```
+
 One entry per pack copied into `Assets/Art/Source/` (asset plan v3.0 §1, §29). An asset without an entry here must
 not ship. Pre-v3.0 files under `Assets/Art/_Legacy/` keep their old record in
 `docs/archive/assets-v2/LICENSES.md` until V13 deletes them.
@@ -234,9 +247,9 @@ Creator: Polytope Studio
 License: Standard Unity Asset Store EULA (https://unity.com/legal/as-terms, Appendix 1); modification allowed
 Commercial use allowed?: yes, incorporated into a licensed game under the EULA
 Attribution required?: no; publisher credit retained
-Used files: PT_Lowpoly_Armors_Male_Moduar_Free (Armor_01_A, head_01), PT_Pike_01_a, PT_Shield_01_a, PT_Armors_Material (recoloured copy)
-Where used in project: OV-01 prototype only (Assets/Art/Prototypes/OV01); URP sub-packages, demo scene and chest prop not imported
-Notes: Humanoid rig, Mixamo-compatible
+Used files: PT_Lowpoly_Armors_Male_Moduar_Free (cloth_00,01_A,05_C,heads01/10,hair/beard01/20,cape05_C), current unit equipment and existing armor/weapon mask materials; project recoloured/extended copies and rendered portraits
+Where used in project: current PF_UNIT_Worker/Spearman/Archer/Cavalry/NumericAdept, with Scout reusing Cavalry; corresponding rendered UI portraits. URP sub-packages, demo scene and chest prop not imported.
+Notes: Humanoid rig, Mixamo-compatible. VIS-TACTICAL-ART (2026-11-12) adds a project-local derivative of the existing PBR armor shader (Assets/Art/Shaders/UnitFabric.shader), shared fabric materials and rest-coordinate UV3 data. Vendor source remains unchanged. Existing pack/EULA restrictions continue to apply to the derivative shader and rendered model imagery; this is not a newly licensed or standalone redistributable asset pack. No new package acquired or provider used.
 ```
 
 ### Adobe Mixamo — animations (OV-01)

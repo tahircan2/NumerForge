@@ -336,36 +336,29 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         GameObject deck = UiTheme.Rect(canvasObj, "AoE_BottomDeck", Vector2.zero, Vector2.zero).gameObject;
         UiTheme.At((RectTransform)deck.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(1400f, 280f));
 
-        GameObject mmFrame = UiTheme.Panel(deck, "MiniMap_Frame", Vector2.zero, Vector2.zero, UiTheme.WoodDark, pattern: "M_NF_Lattice").gameObject;
+        GameObject mmFrame = UiTheme.Panel(deck, "MiniMap_Frame", Vector2.zero, Vector2.zero, UiTheme.WoodDark).gameObject;
         UiTheme.At((RectTransform)mmFrame.transform, Vector2.zero, Vector2.zero, new Vector2(14f, 14f), new Vector2(264f, 264f));
-        RectTransform mmRawRT = UiTheme.Rect(mmFrame, "MiniMap_RawImage", Vector2.zero, Vector2.one, new Vector2(12, 12), new Vector2(-12, -12));
+        var mapArea = UiTheme.Rect(mmFrame,"MapArea",Vector2.zero,Vector2.one,new Vector2(10,10),new Vector2(-10,-10));
+        mapArea.gameObject.AddComponent<RectMask2D>();
+        RectTransform mmRawRT = UiTheme.Rect(mapArea.gameObject, "MiniMap_RawImage", Vector2.zero, Vector2.one);
+        mmRawRT.gameObject.AddComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.FitInParent;
         RawImage mmRaw = mmRawRT.gameObject.AddComponent<RawImage>();
         mmRaw.raycastTarget = true;
-        // Viewport box must not block clicks on the minimap underneath.
-        RectTransform vpRT = UiTheme.Rect(mmFrame, "CameraViewportBox", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
-        vpRT.sizeDelta = new Vector2(28, 28);
-        Image vpImg = vpRT.gameObject.AddComponent<Image>();
-        vpImg.color = Color.clear;
-        foreach (var (min, max) in new[] { (new Vector2(0, 0), new Vector2(1, 0)), (new Vector2(0, 1), new Vector2(1, 1)),
-                                           (new Vector2(0, 0), new Vector2(0, 1)), (new Vector2(1, 0), new Vector2(1, 1)) })
-        {
-            var edge = UiTheme.Rect(vpRT.gameObject, "Edge", min, max).gameObject.AddComponent<Image>();
-            edge.rectTransform.sizeDelta = new Vector2(min.x == max.x ? 2f : 0f, min.y == max.y ? 2f : 0f);
-            edge.color = Color.white;
-            edge.raycastTarget = false;
-        }
-        vpImg.raycastTarget = false;
         MiniMapController mmCtrl = mmRawRT.gameObject.AddComponent<MiniMapController>();
         mmCtrl.miniMapRect = mmRawRT;
         mmCtrl.miniMapImage = mmRaw;
-        mmCtrl.cameraViewportBox = vpRT;
 
         GameObject selCard = UiTheme.Panel(deck, "SelectionCard_Panel", Vector2.zero, Vector2.zero, UiTheme.Wood, pattern: "M_NF_Lattice").gameObject;
         UiTheme.At((RectTransform)selCard.transform, Vector2.zero, Vector2.zero, new Vector2(292f, 14f), new Vector2(560f, 264f));
         var portraitFrame = UiTheme.Panel(selCard, "Portrait", new Vector2(0.70f, 0.44f), new Vector2(0.97f, 0.96f), UiTheme.WoodDark,
             card: true, raycast: false);
-        var portrait = UiTheme.Rect(portraitFrame.gameObject, "Image", Vector2.zero, Vector2.one, new Vector2(5, 5), new Vector2(-5, -5))
+        var portraitFit = portraitFrame.gameObject.AddComponent<AspectRatioFitter>();
+        portraitFit.aspectMode = AspectRatioFitter.AspectMode.HeightControlsWidth;
+        portraitFit.aspectRatio = 1f;
+        portraitFrame.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+        var portrait = UiTheme.Rect(portraitFrame.gameObject, "Image", Vector2.zero, Vector2.one)
             .gameObject.AddComponent<Image>();
+        portraitFrame.transform.Find("Frame").SetAsLastSibling();
         portrait.preserveAspect = true;
         portrait.raycastTarget = false;
         portrait.enabled = false;
@@ -382,6 +375,12 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             UiTheme.Ivory, "—");
         aoeHud.arithmeticValueText = Label(selCard, "ValueStats", new Vector2(0.05f, 0.19f), new Vector2(0.95f, 0.30f), 15f,
             UiTheme.GoldText, "—");
+        aoeHud.arithmeticValueText.raycastTarget = true;
+        var mightHint = aoeHud.arithmeticValueText.gameObject.AddComponent<UnityEngine.EventSystems.EventTrigger>();
+        var mightEnter = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerEnter };
+        mightEnter.callback.AddListener(_ => aoeHud.ShowMightTip()); mightHint.triggers.Add(mightEnter);
+        var mightExit = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerExit };
+        mightExit.callback.AddListener(_ => HudOverlay.HideTip()); mightHint.triggers.Add(mightExit);
         aoeHud.unitStatusText = Label(selCard, "UnitStatus", new Vector2(0.05f, 0.04f), new Vector2(0.95f, 0.17f), 14f,
             new Color(0.62f, 0.92f, 0.62f), "Awaiting command");
 
@@ -428,6 +427,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
 
         // 5. Toasts + tooltip (last, so they draw above the rest)
         canvasObj.AddComponent<HudOverlay>().Initialize(canvasObj);
+        top.AddComponent<HudRibbonLayout>();
     }
 
     private void SetupAiCommanderUI(GameObject canvasObj)
@@ -535,6 +535,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         // Readiness badge left of the tab; it lives on the canvas, so it also runs the panel's requests (A3-02).
         TMP_Text badgeText = Label(canvasObj, "AI_StatusBadge", new Vector2(0.52f, 0.885f), new Vector2(0.725f, 0.925f), 12f,
             UiTheme.Muted, "AI: kontrol ediliyor…", TextAlignmentOptions.MidlineRight);
+        HudTextReveal.Install(badgeText);
         AiStatusBadge badge = badgeText.gameObject.AddComponent<AiStatusBadge>();
 
         AiCommanderPanel panel = ai.AddComponent<AiCommanderPanel>();

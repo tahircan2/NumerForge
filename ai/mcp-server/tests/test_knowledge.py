@@ -11,6 +11,8 @@ from tools.rag_tool import knowledge_base, search_game_knowledge
 
 # (question, any of these records in the top 3 is correct)
 QUESTIONS = [
+    ("Kudret nedir?", {"rules_combat_rules"}),
+    ("What is Might?", {"rules_combat_rules"}),
     ("Süvariye karşı ne iyi?", {"unit_cavalry_v1", "rules_counter_relationships"}),
     ("Okçuları ne yener?", {"unit_archer_v1", "rules_counter_relationships"}),
     ("Ahırı nasıl açarım?", {"building_stable_v1"}),

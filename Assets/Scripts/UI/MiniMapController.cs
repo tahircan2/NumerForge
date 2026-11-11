@@ -9,20 +9,21 @@ using UnityEngine.EventSystems;
 /// Shows friendly bases, discovered enemy units, resource nodes, and active camera viewport.
 /// Supports clicking/dragging to pan the main camera.
 /// </summary>
-public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandler
+public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerEnterHandler, IPointerExitHandler
 {
     [Header("MiniMap Settings")]
     public RectTransform miniMapRect;
     public RawImage miniMapImage;
-    public RectTransform cameraViewportBox;
 
-    // One texel per grid tile (texture = gridSizeX × gridSizeY); world rect from the grid, per axis.
+    // Cartography is sharper than the fog grid; every sample still uses the authoritative tile state.
     private Texture2D mapTexture;
     private Color32[] mapPixels;
     private Color32[] terrainPixels, exploredPixels;
     private float exploredGrade = -1f;
     private GameObject bakedRoot;
-    private int texW, texH, markerScale = 1;
+    private int texW, texH, gridW, gridH;
+    private readonly HashSet<int> resourceClusters = new HashSet<int>();
+    private static Sprite pingRing;
     private float cellSize = 1f, worldW = 1f, worldH = 1f;
 
     // 10 Hz mini-map radar update ticker
@@ -30,15 +31,25 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
     private float updateTimer = 0f;
 
     private static readonly Color32 VisibleColor = new Color32(61, 56, 43, 255);
-    private static readonly Color32 ColWood = new Color32(51, 204, 76, 255);
-    private static readonly Color32 ColFood = new Color32(230, 153, 51, 255);
-    private static readonly Color32 ColGold = new Color32(255, 217, 38, 255);
-    private static readonly Color32 ColDefaultRes = new Color32(255, 255, 0, 255);
+    private static readonly Color32 UnchartedColor = new Color32(13, 24, 41, 255);
+    private static readonly Color32 ColWood = new Color32(131, 181, 119, 255);
+    private static readonly Color32 ColFood = new Color32(231, 190, 122, 255);
+    private static readonly Color32 ColGold = new Color32(250, 211, 102, 255);
+    private static readonly Color32 ColDefaultRes = new Color32(199, 149, 235, 255);
     private static readonly Color32 ColFriendlyBld = new Color32(51, 166, 255, 255);
     private static readonly Color32 ColEnemyBld = new Color32(255, 64, 64, 255);
     private static readonly Color32 ColEnemyGhost = new Color32(204, 90, 90, 255);
     private static readonly Color32 ColFriendlyUnit = new Color32(102, 204, 255, 255);
     private static readonly Color32 ColEnemyUnit = new Color32(255, 89, 89, 255);
+    private static readonly string[] Tree = {"    #    ","   ###   ","  #####  ","   ###   ","  #####  "," ####### ","    #    ","    #    "};
+    private static readonly string[] Wheat = {" #   # ","  # #  ","#  #  #"," # # # ","  ###  ","   #   ","   #   "};
+    private static readonly string[] Ore = {"   ##   ","  ####  "," ##  ## ","###  ###"," ##  ## "};
+    private static readonly string[] Essence = {"  ###  "," #   # ","#  #  #","# ##  #","#   ## "," #     ","  ###  "};
+    private static readonly string[] Home = {"    #    ","   ###   ","  #####  "," ####### ","## ### ##","   # #   ","   # #   "};
+    private static readonly string[] Castle = {"# #   # #","### # ###","### # ###","#########","#########","###   ###","###   ###"};
+    private static readonly string[] Tower = {" # # # "," ##### ","  ###  ","  # #  ","  ###  ","  ###  "," ##### "};
+    private static readonly string[] Friendly = {"   ###   "," ####### "," ####### ","#########","#########","#########"," ####### "," ####### ","   ###   "};
+    private static readonly string[] Hostile = {"    #    ","   ###   ","  #####  "," ####### ","### # ###","    #    ","    #    ","    #    ","   ###   "};
 
     private void Awake()
     {
@@ -46,6 +57,8 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         if (miniMapRect == null) miniMapRect = GetComponent<RectTransform>();
         if (miniMapImage == null) miniMapImage = GetComponent<RawImage>();
     }
+
+    private void OnEnable() => Current = this;
 
     private void OnDestroy()
     {
@@ -61,14 +74,16 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         cellSize = gm != null ? gm.nodeRadius * 2f : 1f;
         worldW = w * cellSize;
         worldH = h * cellSize;
-        if (mapTexture != null && texW == w && texH == h) return;
+        if (mapTexture != null && gridW == w && gridH == h) return;
 
         if (mapTexture != null) Destroy(mapTexture);
-        texW = w;
-        texH = h;
-        markerScale = Mathf.Max(1, Mathf.Max(w, h) / 128);
-        mapTexture = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-        mapPixels = new Color32[w * h];
+        gridW = w; gridH = h;
+        var fit = miniMapRect != null ? miniMapRect.GetComponent<AspectRatioFitter>() : null;
+        if (fit != null) fit.aspectRatio = worldW / worldH;
+        float scale = Mathf.Max(2f, 384f / Mathf.Max(w,h));
+        texW = Mathf.RoundToInt(w * scale); texH = Mathf.RoundToInt(h * scale);
+        mapTexture = new Texture2D(texW, texH, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        mapPixels = new Color32[texW * texH];
         terrainPixels = exploredPixels = null;
         bakedRoot = null;
         if (miniMapImage != null) miniMapImage.texture = mapTexture;
@@ -134,7 +149,6 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
             RenderMiniMap();
         }
 
-        UpdateCameraViewportBox();
     }
 
     private void RenderMiniMap()
@@ -158,23 +172,26 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         }
         Color32 exploredFlat = FogComposite.GradeExplored(VisibleColor);
 
-        // 1. Shroud: pixel (x, y) is fog tile (x, y).
+        // 1. Supersampled terrain never bypasses the player's fog tile.
         for (int y = 0; y < texH; y++)
         {
             int row = y * texW;
             for (int x = 0; x < texW; x++)
             {
-                FogState fs = fog != null ? fog.GetTileState(localTeam, x, y) : FogState.Visible;
+                FogState fs = fog != null ? fog.GetTileState(localTeam, x * gridW / texW, y * gridH / texH) : FogState.Visible;
                 mapPixels[row + x] = fs switch
                 {
-                    FogState.Unexplored => FogComposite.ShroudOnScreen,
+                    FogState.Unexplored => UnchartedColor,
                     FogState.Explored   => terrainPixels != null ? exploredPixels[row + x] : exploredFlat,
                     _                   => terrainPixels != null ? terrainPixels[row + x] : VisibleColor
                 };
             }
         }
 
+        DrawCameraFootprint();
+
         // 2. Resource nodes once discovered, with the stock last seen (a node depleted out of sight stays marked).
+        resourceClusters.Clear();
         foreach (var r in fog != null ? (IEnumerable<ResourceNode>)fog.LastSeenStock(localTeam).Keys : FogOfWarManager.RegisteredResources)
         {
             if (r == null || (fog != null ? fog.KnownStock(localTeam, r) : r.amountRemaining) <= 0) continue;
@@ -187,22 +204,25 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
                 _ => ColDefaultRes
             };
 
-            PlotMarker(r.transform.position, rCol, 2);
+            var p = MapPoint(r.transform.position);
+            int across = (texW + 13) / 14, rows = (texH + 13) / 14;
+            int cluster = p.x / 14 + p.y / 14 * across + (int)r.resourceType * across * rows;
+            if (resourceClusters.Add(cluster)) PlotSymbol(p, rCol, r.resourceType == ResourceType.Wood ? Tree : r.resourceType == ResourceType.Food ? Wheat : r.resourceType == ResourceType.Gold ? Ore : Essence);
         }
 
         // 3. Own buildings live; enemy buildings from the same last-seen record the world draws.
         foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
             if (b == null || b.IsDestroyed) continue;
-            if (b.teamId == localTeam || fog == null) PlotMarker(b.transform.position, b.teamId == localTeam ? ColFriendlyBld : ColEnemyBld, 3, b.teamId != localTeam);
+            if (b.teamId == localTeam || fog == null) PlotSymbol(MapPoint(b.transform.position), b.teamId == localTeam ? ColFriendlyBld : ColEnemyBld, BuildingSymbol(b.buildingType));
         }
         if (fog != null)
         {
-            // Seen now: live marker; a ghost (last seen, out of sight) is a hollow, muted diamond: same hue, reads as memory.
+            // Memory is an outlined silhouette at its last known position, never the hidden live building.
             foreach (var s in fog.LastSeenBuildings(localTeam).Values)
             {
                 bool live = fog.IsFootprintVisible(localTeam, s.type, s.position);
-                PlotMarker(s.position, live ? ColEnemyBld : ColEnemyGhost, 3, true, live);
+                PlotSymbol(MapPoint(s.position), live ? ColEnemyBld : ColEnemyGhost, BuildingSymbol(s.type), !live);
             }
         }
 
@@ -213,24 +233,59 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
             if (u.teamId != localTeam && fog != null && !fog.IsTileVisible(localTeam, u.transform.position)) continue;
 
             Color32 uCol = (u.teamId == localTeam) ? ColFriendlyUnit : ColEnemyUnit;
-            PlotMarker(u.transform.position, uCol, 2, u.teamId != localTeam);
+            PlotSymbol(MapPoint(u.transform.position), uCol, u.teamId == localTeam ? Friendly : Hostile);
         }
 
         mapTexture.SetPixels32(mapPixels);
         mapTexture.Apply(false);
     }
 
-    private void PlotMarker(Vector3 worldPos, Color32 color, int size, bool enemy = false, bool live = true)
+    private static string[] BuildingSymbol(BuildingType type) => type == BuildingType.TownCenter ? Castle : type == BuildingType.Tower || type == BuildingType.Wall ? Tower : type == BuildingType.Farm ? Wheat : Home;
+
+    private Vector2Int MapPoint(Vector3 worldPos) => new Vector2Int(
+        Mathf.Clamp(Mathf.RoundToInt((worldPos.x / worldW + .5f) * (texW-1)),0,texW-1),
+        Mathf.Clamp(Mathf.RoundToInt((worldPos.z / worldH + .5f) * (texH-1)),0,texH-1));
+
+    private void PlotSymbol(Vector2Int p, Color32 color, string[] symbol, bool outline = false)
     {
-        Vector2Int p = CoordinateUtility.ClampToBounds(CoordinateUtility.WorldToGrid(worldPos, texW, texH, cellSize), texW, texH);
-        size *= markerScale;
-        for (int x = Mathf.Max(0, p.x - size); x <= Mathf.Min(texW - 1, p.x + size); x++)
-            for (int y = Mathf.Max(0, p.y - size); y <= Mathf.Min(texH - 1, p.y + size); y++)
+        int scale = Mathf.Max(1,Mathf.RoundToInt(Mathf.Max(texW,texH)/384f));
+        bool Ink(int x,int y) => y >= 0 && y < symbol.Length && x >= 0 && x < symbol[y].Length && symbol[y][x] == '#';
+        // A dark keyline keeps the silhouette readable over grass, stone, water and the explored grade.
+        for (int pass = 0; pass < 2; pass++)
+            for (int y = -1; y <= symbol.Length; y++)
+                for (int x = -1; x <= symbol[0].Length; x++)
+                {
+                    bool ink = Ink(x,y);
+                    bool edge = ink && (!Ink(x-1,y) || !Ink(x+1,y) || !Ink(x,y-1) || !Ink(x,y+1));
+                    bool halo = !ink && (Ink(x-1,y) || Ink(x+1,y) || Ink(x,y-1) || Ink(x,y+1));
+                    if (pass == 0 ? !halo : !ink || outline && !edge) continue;
+                    for(int sy=0;sy<scale;sy++) for(int sx=0;sx<scale;sx++)
+                    {
+                        int px=p.x+(x-symbol[0].Length/2)*scale+sx, py=p.y+(symbol.Length/2-y)*scale+sy;
+                        if (px >= 0 && py >= 0 && px < texW && py < texH) mapPixels[py*texW+px] = pass == 0 ? new Color32(18,24,29,255) : color;
+                    }
+                }
+    }
+
+    private void DrawCameraFootprint()
+    {
+        var cam = Camera.main;
+        if (cam == null) return;
+        var look = GroundPoint(cam,new Plane(Vector3.up,Vector3.zero),.5f,.5f);
+        var ground = new Plane(Vector3.up,new Vector3(0,MapVisualBuilder.GetTerrainHeightAtWorld(look),0));
+        // Draw the projected view, not a large axis-aligned white box over the terrain.
+        for (int edge = 0; edge < 4; edge++)
+        {
+            int a = edge ^ (edge >> 1), next = (edge+1)%4, b = next ^ (next >> 1);
+            var start = MapPoint(GroundPoint(cam,ground,a&1,a>>1));
+            var end = MapPoint(GroundPoint(cam,ground,b&1,b>>1));
+            int steps = Mathf.Max(Mathf.Abs(end.x-start.x),Mathf.Abs(end.y-start.y));
+            for (int i = 0; i <= steps; i++)
             {
-                int r = Mathf.Abs(x - p.x) + Mathf.Abs(y - p.y);
-                if (enemy && (r > size || !live && r < size - markerScale)) continue;
-                mapPixels[y * texW + x] = enemy && live && x == p.x && y == p.y ? new Color32(255,255,255,255) : color;
+                var p = Vector2Int.RoundToInt(Vector2.Lerp(start,end,steps==0?0:i/(float)steps));
+                mapPixels[p.y*texW+p.x] = new Color32(229,209,153,255);
             }
+        }
     }
 
     private static Vector3 GroundPoint(Camera cam, Plane ground, float vx, float vy)
@@ -239,44 +294,29 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         return ground.Raycast(ray, out float enter) ? ray.GetPoint(enter) : ray.GetPoint(cam.farClipPlane);
     }
 
-    private void UpdateCameraViewportBox()
-    {
-        if (cameraViewportBox == null || Camera.main == null || miniMapRect == null || worldW <= 0f || worldH <= 0f) return;
-
-        Camera cam = Camera.main;
-        // Intersect at the terrain height under the view centre, not y = 0, so the box does not drift on hills.
-        Vector3 look = GroundPoint(cam, new Plane(Vector3.up, Vector3.zero), 0.5f, 0.5f);
-        var ground = new Plane(Vector3.up, new Vector3(0f, MapVisualBuilder.GetTerrainHeightAtWorld(look), 0f));
-        float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
-        for (int i = 0; i < 4; i++)
-        {
-            Vector3 p = GroundPoint(cam, ground, i & 1, i >> 1);
-            minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
-            minZ = Mathf.Min(minZ, p.z); maxZ = Mathf.Max(maxZ, p.z);
-        }
-
-        float mmW = miniMapRect.rect.width;
-        float mmH = miniMapRect.rect.height;
-        float halfX = worldW * 0.5f, halfZ = worldH * 0.5f;
-        minX = Mathf.Clamp(minX, -halfX, halfX); maxX = Mathf.Clamp(maxX, -halfX, halfX);
-        minZ = Mathf.Clamp(minZ, -halfZ, halfZ); maxZ = Mathf.Clamp(maxZ, -halfZ, halfZ);
-
-        cameraViewportBox.sizeDelta = new Vector2((maxX - minX) / worldW * mmW, (maxZ - minZ) / worldH * mmH);
-        cameraViewportBox.anchoredPosition = new Vector2((minX + maxX) * 0.5f / worldW * mmW, (minZ + maxZ) * 0.5f / worldH * mmH);
-    }
-
     public static MiniMapController Current { get; private set; }
 
-    // Expanding, fading square at the world position; presentation only.
+    // Expanding ring at the world position; presentation only.
     public void Ping(Vector3 worldPos, Color color)
     {
-        if (cameraViewportBox == null || worldW <= 0f || worldH <= 0f) return;
+        if (miniMapRect == null || worldW <= 0f || worldH <= 0f) return;
         var go = new GameObject("MiniMapPing", typeof(RectTransform), typeof(UnityEngine.UI.Image));
         var rt = (RectTransform)go.transform;
-        rt.SetParent(cameraViewportBox.parent, false);
+        rt.SetParent(miniMapRect, false);
         rt.anchoredPosition = new Vector2(worldPos.x / worldW * miniMapRect.rect.width, worldPos.z / worldH * miniMapRect.rect.height);
         rt.sizeDelta = new Vector2(10f, 10f);
         var img = go.GetComponent<UnityEngine.UI.Image>();
+        if (pingRing == null)
+        {
+            var tex = new Texture2D(32,32,TextureFormat.RGBA32,false);
+            for (int y=0;y<32;y++) for(int x=0;x<32;x++)
+            {
+                float distance=Mathf.Abs(new Vector2(x-15.5f,y-15.5f).magnitude-12f);
+                tex.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(2f-distance)));
+            }
+            tex.Apply(); pingRing=Sprite.Create(tex,new Rect(0,0,32,32),Vector2.one*.5f);
+        }
+        img.sprite = pingRing;
         img.raycastTarget = false;
         img.color = color;
         Tween.Custom(rt, new TweenSettings<float>(0f, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiSlow * 3f, Ease.OutQuad)), (t, k) =>
@@ -291,6 +331,13 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         PanCameraToMiniMapPoint(eventData);
     }
 
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (!EscMenuUI.IsOpen) HudOverlay.ShowTip(UiText.Format("minimap.legend"));
+    }
+
+    public void OnPointerExit(PointerEventData eventData) => HudOverlay.HideTip();
+
     public void OnDrag(PointerEventData eventData)
     {
         PanCameraToMiniMapPoint(eventData);
@@ -298,7 +345,7 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
 
     private void PanCameraToMiniMapPoint(PointerEventData eventData)
     {
-        if (miniMapRect == null || Camera.main == null) return;
+        if (EscMenuUI.IsOpen || SelectionManager.IsTypingInField || miniMapRect == null || Camera.main == null) return;
 
         if (RectTransformUtility.ScreenPointToLocalPointInRectangle(miniMapRect, eventData.position, eventData.pressEventCamera, out Vector2 localPoint))
         {

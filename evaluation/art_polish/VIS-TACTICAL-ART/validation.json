@@ -1,0 +1,85 @@
+{
+  "task": "VIS-TACTICAL-ART",
+  "localDate": "2026-11-12",
+  "sourceReceipt": "source-receipt.json",
+  "scope": "Local artwork implementation/technical validation; full step12/13 and phase acceptance not closed.",
+  "editMode": {
+    "compileClean": true,
+    "releaseGateChecksPassed": 17,
+    "portraitChecksPassed": 40,
+    "fabricMeshesChecked": 5,
+    "teamCueChecks": true,
+    "allClipsThreePhaseGeometryComparison": true,
+    "rectangularMapEdges": true,
+    "largeRasterMarkerFootprint": true,
+    "layoutCases": 42,
+    "commandHud": true
+  },
+  "play": {
+    "muted": true,
+    "budgetUsd": 0,
+    "scene": "MainScene",
+    "map": "Small_1v1, seed42, no bot",
+    "normalFogPixelAndInputChecks": "PASS hidden-state pixel parity, remembered stock, modal/pan, circular ping; minimap CPU p50=2,453ms p95=4,055ms (36 same-frame samples, not a full-game benchmark)",
+    "ownerAppearance": [
+      "Bld_Academy_Age2_Blue",
+      "Bld_Academy_Red"
+    ],
+    "fogVision": "PASS source/garrison/last_seen/host-grid; P1 four-unit fixture p50 0.024ms p95 0.026ms, vision112x112 raw4299B/gzip329B",
+    "runtimeLayout": "TR/EN1920x1080 scale1.25 PASS",
+    "liveSourceNote": "Fresh Play on final source, no script hot reload. Final title-free navy map and restored illustrated portraits captured; temporary reveal only after normal-fog checks.",
+    "profileUnchanged": false,
+    "temporaryRevealArtFixtures": "Explicitly labelled; never used as normal-fog disclosure evidence.",
+    "gameAiApiCalls": 0,
+    "profileNote": "Unattributed hash difference, left untouched. See profile-preservation.json.",
+    "console": "8765/8766 occupied port warnings and Curl error52; AI connectivity not accepted."
+  },
+  "assets": {
+    "selectedPortraits": 40,
+    "selectedPortraitSize": 512,
+    "commandThumbnails": 20,
+    "thumbnailSize": 128,
+    "unitTypes": 7,
+    "buildingTypes": 12,
+    "extraBuildingAppearance": "Academy Age2",
+    "newExternalPackages": 0,
+    "generation": "Unity native prefab previews composited over three host-native ImageGen backgrounds. Game AI API calls0; host image generation USD usage not returned.",
+    "licenseRecord": "docs/assets/LICENSES.md; existing pack restrictions retained.",
+    "hostImageGenCalls": 3,
+    "portraitOwnerDecision": "Restore preceding illustrated version; rejected game-diorama experiment excluded."
+  },
+  "restored": {
+    "playing": false,
+    "sceneDirty": false,
+    "scene": "Assets/Scenes/MainScene.unity",
+    "uiScale": 1.09620762,
+    "language": 0,
+    "muted": true,
+    "temporaryGameViewRemoved": true,
+    "temporaryBudgetRestored": true
+  },
+  "notVerified": [
+    "Owner visual acceptance",
+    "New Windows Player build",
+    "Real Photon peers",
+    "Physical high-DPI/4K/mouse matrix",
+    "Natural Medium/Large long match and crowd/weather/zoom/quality matrix",
+    "Minimum hardware GPU/FPS regression",
+    "Full phase/master audit",
+    "Attribution of local player-profile hash change"
+  ],
+  "artefacts": [
+    "release-gate.json",
+    "layout.csv",
+    "unit-gallery.png",
+    "building-gallery.png",
+    "final-hud-normal-fog-tr.png",
+    "final-hud-adept-en.png",
+    "current-map-revealed-art-fixture.png",
+    "live-check.txt",
+    "owner-appearance-check.txt",
+    "portrait-art-provenance.json",
+    "profile-preservation.json",
+    "final-map-normal-fog.png"
+  ]
+}

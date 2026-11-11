@@ -1,0 +1,8 @@
+{
+  "status": "FAILED_PRESERVATION_CHECK_UNATTRIBUTED",
+  "baselineSha256": "2a60b930efd7491f53db8ad2d6ec875d4f7b25737c1630e52eca2e0980977ff2",
+  "observedSha256": "8af22f345f94421561d6003ef05b5818916426fda1880abdce0e366e8e1065e3",
+  "observedWriteUtc": "2026-11-11T22:15:36.3866154Z",
+  "action": "Left current profile untouched; old backup not restored over potentially legitimate progress. No profile data included in repository.",
+  "attribution": "Unknown; profile is outside project and may be shared. Not a confirmed visual-code regression. Earlier unchanged claim withdrawn."
+}

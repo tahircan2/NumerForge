@@ -50,6 +50,13 @@ public class VictoryScreenUI : MonoBehaviour
         if (!GameSettings.ReducedMotion) yield return new WaitForSeconds(0.6f);
 
         ApplyTheme(winner, localPlayer, bySurrender, opponentLeft, byProof);
+        var animation = AnimatePanel();
+        while (animation.MoveNext()) yield return animation.Current;
+    }
+
+    // Kept separate so comfort checks exercise animation without recording a synthetic match result.
+    private IEnumerator AnimatePanel()
+    {
         panel.SetActive(true);
         if (GameSettings.ReducedMotion) { panel.transform.localScale=Vector3.one; yield break; }
 
