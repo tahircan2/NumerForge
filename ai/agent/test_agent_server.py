@@ -656,7 +656,12 @@ def test_reasoning_effort_only_for_reasoning_models():
         agent_runner.MODEL_NAME = "gpt-4o-mini"
         assert agent_runner._model_settings("low") == {}
         agent_runner.MODEL_NAME = "gpt-5.4-mini"
-        assert agent_runner._model_settings("low") == {"openai_reasoning_effort": "low"}
+        assert agent_runner._model_settings("low") == {"openai_reasoning_effort": "low"},             "optional settings stay off unless their variable is set"
+        os.environ["OPENAI_TEXT_VERBOSITY"] = "low"
+        try:
+            assert agent_runner._model_settings("low")["openai_text_verbosity"] == "low"
+        finally:
+            del os.environ["OPENAI_TEXT_VERBOSITY"]
     finally:
         agent_runner.MODEL_NAME = saved
 
@@ -1131,7 +1136,9 @@ def test_prefetched_request_is_one_model_request():
         svc._toolset.direct_call_tool = call
         first = svc.ask("Üssümün yanına bir ev inşa et.", "Player1")
         assert first["route"] == "prefetch" and first["step_count"] == 1 and first["kind"] == "plan", first
-        assert first["tools_called"] == list(agent_runner.PREFETCH_TOOLS), first
+        assert first["tools_called"] == list(agent_runner.PREFETCH_TOOLS) + ["get_weather_forecast",
+                                                                              "search_game_knowledge"], first
+        assert "### search_game_knowledge" in seen[0][1], "the request's knowledge records ride along"
         assert seen[0][0] == [] and "w-idle" in seen[0][1] and "handled without tool calls" in seen[0][1], seen[0]
         assert first["action_plan"]["actions"][0]["target_tile"] == {"x": 7, "y": 9}, "a prefetched tile is a known tile"
         assert '"x": 7' in first["tool_outputs"], "prefetched data counts as tool data for the number check"
@@ -1149,3 +1156,48 @@ def test_prefetched_request_is_one_model_request():
         assert third["route"] == "tools", "a failed read keeps the tool loop"
 
     _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, prefetch=True)
+
+
+def test_facts_say_how_many_units_fit_and_follow_up_names_the_house():
+    """AI-SPEED-03: a rejected first plan costs a whole extra request, so the facts give the count that fits, and a
+    follow-up ("okay, plan it") is judged by what the player named earlier in the conversation."""
+    import agent_runner
+    from types import SimpleNamespace
+    from pydantic_ai.messages import ModelRequest, UserPromptPart
+    brief = {"economy": {"food": 200, "gold": 30, "wood": 500, "current_population": 18, "max_population": 20, "current_age": 1},
+             "army": {}, "buildings": {"Barracks": {"count": 1, "under_construction": 0, "queued": 4}}}
+    facts = agent_runner.situation_facts(brief)
+    assert facts["max_now"]["Spearman"] == 1, "food allows 3, gold 1, population 2, the queue 1"
+    plan = {"actions": [{"action_type": "BUILD", "building_type": "House", "target_tile": {"x": 1, "y": 1}}]}
+    roomy = dict(brief, economy=dict(brief["economy"], current_population=5))
+    assert agent_runner.redundant_problem("Okay, go ahead and plan it.", plan, roomy)
+    ctx = SimpleNamespace(prompt="Okay, go ahead and plan it.",
+                          messages=[ModelRequest(parts=[UserPromptPart(content="Can I build a House?")])])
+    assert agent_runner.redundant_problem(agent_runner._asked(ctx), plan, roomy) is None
+
+
+def test_failed_mcp_open_is_retried():
+    """Verifier (a0e84b10): a failed warm-up must not fail every later question."""
+    import asyncio
+    import agent_runner
+    calls = []
+
+    class Toolset:
+        async def __aenter__(self):
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("process did not start")
+
+    svc = agent_runner.AgentService.__new__(agent_runner.AgentService)
+    svc._toolset, svc._opening = Toolset(), None
+
+    async def run():
+        try:
+            await svc._open()
+            raise AssertionError("the first open fails")
+        except RuntimeError:
+            pass
+        await svc._open()
+        await svc._open()
+    asyncio.run(run())
+    assert len(calls) == 2, "retried once after the failure, then kept"
