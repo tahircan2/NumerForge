@@ -603,6 +603,7 @@ public class AiCommanderPanel : MonoBehaviour
         }
         if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)
         {
+            if (_pendingPlan != null) SetState("Hazır"); // not "Plan waiting" for a plan that is gone
             _pendingPlan = null;
             FinishPendingApprovals();
             if (approveButton != null) approveButton.interactable = false;
@@ -1183,6 +1184,7 @@ public class AiCommanderPanel : MonoBehaviour
         HudOverlay.Toast("Plan rejected");
         OnPlanRejected?.Invoke(planToReject);
         ShowMessage(UiText.Translate("Plan reddedildi."), "", retry: false);
+        SetState("Hazır"); // the status label was showing the plan's age
         HidePanel();
     }
 
