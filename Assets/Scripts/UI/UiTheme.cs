@@ -211,6 +211,36 @@ public static class UiTheme
         return t;
     }
 
+    /// <summary>A small frameless button drawn from two bars: "down" (chevron), "check" or "cross". The HUD font has no
+    /// symbol glyphs, so these are shapes, not text. The caller places it; <paramref name="plate"/> adds a round back.</summary>
+    public static Button GlyphButton(GameObject parent, string name, string glyph, Color color, float side, bool plate = false,
+        UnityAction onClick = null)
+    {
+        var rt = Rect(parent, name, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+        rt.sizeDelta = new Vector2(side, side);
+        var back = plate ? Sliced(rt.gameObject, "NF_Pill", new Color(WoodDark.r, WoodDark.g, WoodDark.b, 0.95f), true)
+                         : rt.gameObject.AddComponent<Image>();
+        if (!plate) back.color = Color.clear;  // still the click target
+        var b = rt.gameObject.AddComponent<Button>();
+        b.targetGraphic = back;
+        if (onClick != null) b.onClick.AddListener(onClick);
+        // (x, y, length, angle) of each bar, as shares of the side
+        var bars = glyph == "down" ? new[] { (-0.13f, 0f, 0.40f, -45f), (0.13f, 0f, 0.40f, 45f) }
+                 : glyph == "check" ? new[] { (-0.19f, -0.09f, 0.28f, -45f), (0.09f, 0.02f, 0.55f, 45f) }
+                 : new[] { (0f, 0f, 0.62f, -45f), (0f, 0f, 0.62f, 45f) };
+        foreach (var (x, y, length, angle) in bars)
+        {
+            var bar = Rect(rt.gameObject, "Bar", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+            bar.sizeDelta = new Vector2(length * side, Mathf.Max(2f, side * 0.11f));
+            bar.anchoredPosition = new Vector2(x * side, y * side);
+            bar.localRotation = Quaternion.Euler(0f, 0f, angle);
+            var img = bar.gameObject.AddComponent<Image>();
+            img.color = color;
+            img.raycastTarget = false;
+        }
+        return b;
+    }
+
     public static Button Button(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, string label, Color tint,
         UnityAction onClick = null, float size = SizeSmall)
     {

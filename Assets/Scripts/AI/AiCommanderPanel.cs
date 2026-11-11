@@ -331,7 +331,7 @@ public class AiCommanderPanel : MonoBehaviour
             }
 
             string error = !string.IsNullOrEmpty(reply.error) ? reply.error
-                : ProcessGatewayResponse(reply.body, questionId) ? null : "The AI reply could not be read.";
+                : ProcessGatewayResponse(reply.body, questionId, (Time.realtimeSinceStartup - sentAt) * 1000f) ? null : "The AI reply could not be read.";
             if (error != null)
             {
                 ShowError(error);
@@ -343,7 +343,9 @@ public class AiCommanderPanel : MonoBehaviour
     }
 
     // False when the body is not JSON or carries neither a plan nor an answer.
-    private bool ProcessGatewayResponse(string jsonResponse, string questionId)
+    // waitedMs: from sending the question to this reply, in real time (what the player waited; the service's own
+    // latency_ms leaves out the host hop, the queue and a paused game).
+    private bool ProcessGatewayResponse(string jsonResponse, string questionId, float waitedMs = 0f)
     {
         AgentGatewayResponse resp;
         try { resp = JsonUtility.FromJson<AgentGatewayResponse>(jsonResponse); }
@@ -362,9 +364,11 @@ public class AiCommanderPanel : MonoBehaviour
             kind = hasPlan ? "plan" : resp.kind,
             plan_id = hasPlan ? plan.plan_id : "",
             latency_ms = resp.latency_ms,
+            waited_ms = waitedMs,
             model = resp.model,
         });
-        if (_badge != null) _badge.ReportReply(resp.model, resp.latency_ms);
+        Debug.Log($"[AiCommander] reply {resp.kind}: waited {waitedMs / 1000f:0.00}s, service {resp.latency_ms / 1000f:0.00}s");
+        if (_badge != null) _badge.ReportReply(resp.model, waitedMs > 0f ? waitedMs : resp.latency_ms);
         // AI-UNC-01: what the player themself has not seen, from their own fog only (no model, no hidden state).
         string coverage = KnowledgeCoverage.Line(_currentPlayerId);
         if (coverage.Length > 0) AddChat(Plain(coverage), UiTheme.Muted);
@@ -384,7 +388,8 @@ public class AiCommanderPanel : MonoBehaviour
         {
             ShowMessage(reply, "", retry: false);
         }
-        SetState(hasPlan ? (resp.validation_status == "invalid" ? "Plan (Unity reddetti)" : "Plan") : KindLabel(resp.kind));
+        string state = UiText.Translate(hasPlan ? (resp.validation_status == "invalid" ? "Plan (Unity reddetti)" : "Plan") : KindLabel(resp.kind));
+        SetText(queryStatusText, waitedMs > 0f ? UiText.Format("ai.state.time", state, waitedMs / 1000f) : state);
         return true;
     }
 
@@ -481,20 +486,31 @@ public class AiCommanderPanel : MonoBehaviour
     {
         if (chatContent == null) return;
         var row = UiTheme.Rect(chatContent.gameObject, "Feedback", Vector2.zero, Vector2.one);
-        // Label needs SizeSmall plus the button's 6 px padding; a shorter row ellipsizes it to nothing.
-        row.gameObject.AddComponent<LayoutElement>().minHeight = 30f;
+        // A quiet question with two small marks, right-aligned and muted: it rates the answer and must not read as the
+        // plan's Approve / Reject (owner playtest 2026-11-11: two large framed buttons under every reply).
+        row.gameObject.AddComponent<LayoutElement>().minHeight = 20f;
+        var ask = UiTheme.Text(row.gameObject, "Ask", Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-54f, 0f), 11f,
+            UiTheme.Muted, UiText.Format("ai.feedback.ask"), TextAlignmentOptions.MidlineRight);
+        ask.overflowMode = TextOverflowModes.Overflow;  // the row is lower than the default ellipsis needs
+        ask.enableAutoSizing = false;
         Button up = null, down = null;
         void Rate(string rating, Button chosen)
         {
             up.interactable = down.interactable = false;
             (chosen == up ? down : up).gameObject.SetActive(false);
+            foreach (var bar in chosen.GetComponentsInChildren<Image>()) if (bar.name == "Bar") bar.color = UiTheme.GoldText;
+            ask.text = UiText.Format("ai.feedback.thanks");
             entry.rating = rating;
             WriteFeedback(entry);
         }
-        up = UiTheme.Button(row.gameObject, "Up", new Vector2(0f, 0f), new Vector2(0.24f, 1f), UiText.Format("ai.feedback.up"),
-            UiTheme.ButtonWood, () => Rate("up", up));
-        down = UiTheme.Button(row.gameObject, "Down", new Vector2(0.26f, 0f), new Vector2(0.5f, 1f), UiText.Format("ai.feedback.down"),
-            UiTheme.ButtonWood, () => Rate("down", down));
+        up = UiTheme.GlyphButton(row.gameObject, "Up", "check", UiTheme.Muted, 20f, onClick: () => Rate("up", up));
+        down = UiTheme.GlyphButton(row.gameObject, "Down", "cross", UiTheme.Muted, 20f, onClick: () => Rate("down", down));
+        foreach (var (button, x) in new[] { (up, -28f), (down, -4f) })
+        {
+            var rt = (RectTransform)button.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 0.5f);
+            rt.anchoredPosition = new Vector2(x, 0f);
+        }
     }
 
     private static void WriteFeedback(AiFeedbackLog entry)
@@ -590,9 +606,7 @@ public class AiCommanderPanel : MonoBehaviour
         {
             uiLanguage = GameSettings.Language;
             var cancelLabel = cancelButton != null ? cancelButton.GetComponentInChildren<TMP_Text>(true) : null;
-            var latestLabel = latestButton != null ? latestButton.GetComponentInChildren<TMP_Text>(true) : null;
             if (cancelLabel != null) cancelLabel.text = uiLanguage == 0 ? "İptal" : "Cancel";
-            if (latestLabel != null) latestLabel.text = uiLanguage == 0 ? "Yeni mesaj" : "New message";
         }
         // The status label has the room for it; next to the model estimate it was cut off (live frame 2026-11-11).
         if (_pendingPlan != null && !queryBusy && Time.unscaledTime >= _nextAgeTick)
@@ -1419,6 +1433,7 @@ public class AiFeedbackLog
     public string plan_id;
     public string rating;
     public float latency_ms;
+    public float waited_ms;  // question sent -> reply shown, real time
     public string model;
 }
 
