@@ -9,7 +9,7 @@ using UnityEngine.EventSystems;
 /// Shows friendly bases, discovered enemy units, resource nodes, and active camera viewport.
 /// Supports clicking/dragging to pan the main camera.
 /// </summary>
-public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandler
+public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerEnterHandler, IPointerExitHandler
 {
     [Header("MiniMap Settings")]
     public RectTransform miniMapRect;
@@ -291,6 +291,13 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         PanCameraToMiniMapPoint(eventData);
     }
 
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (!EscMenuUI.IsOpen) HudOverlay.ShowTip(UiText.Format("minimap.legend"));
+    }
+
+    public void OnPointerExit(PointerEventData eventData) => HudOverlay.HideTip();
+
     public void OnDrag(PointerEventData eventData)
     {
         PanCameraToMiniMapPoint(eventData);
@@ -298,7 +305,7 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
 
     private void PanCameraToMiniMapPoint(PointerEventData eventData)
     {
-        if (miniMapRect == null || Camera.main == null) return;
+        if (EscMenuUI.IsOpen || SelectionManager.IsTypingInField || miniMapRect == null || Camera.main == null) return;
 
         if (RectTransformUtility.ScreenPointToLocalPointInRectangle(miniMapRect, eventData.position, eventData.pressEventCamera, out Vector2 localPoint))
         {

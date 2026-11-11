@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+public static class UiClarityChecks
+{
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    private const string Output = "evaluation/ui_layout/CP15-12";
+
+    [MenuItem("NumerForge/Checks/UI clarity")]
+    public static string Run()
+    {
+        if (Application.isPlaying || SceneManager.sceneCount != 1 || SceneManager.GetActiveScene().isDirty)
+            throw new InvalidOperationException("Use a single clean Edit Mode scene.");
+        string previous = SceneManager.GetActiveScene().path;
+        bool hadLanguage = PlayerPrefs.HasKey("set.language"), hadMotion = PlayerPrefs.HasKey("set.reduceMotion");
+        int language = GameSettings.Language, motion = PlayerPrefs.GetInt("set.reduceMotion");
+        Directory.CreateDirectory(Output);
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        try
+        {
+            var camera = new GameObject("ClarityCamera", typeof(Camera)).GetComponent<Camera>(); camera.tag = "MainCamera";
+            var light = new GameObject("ClaritySun").AddComponent<Light>(); light.type = LightType.Directional;
+            typeof(UiMotion).GetField("instance",BindingFlags.Static|BindingFlags.NonPublic)
+                .SetValue(null,new GameObject("ClarityMotion").AddComponent<UiMotion>());
+            var setup = new GameObject("ClaritySetup").AddComponent<Phase2DemoSceneSetup>();
+            Invoke(setup, "SetupUI");
+            var hud = UnityEngine.Object.FindAnyObjectByType<AoEHUDManager>();
+            var canvas = hud.GetComponent<Canvas>(); canvas.renderMode = RenderMode.WorldSpace;
+            var root = (RectTransform)canvas.transform; root.localPosition = Vector3.zero; root.localRotation = Quaternion.identity;
+            var ribbon = (RectTransform)root.Find("AoE_TopRibbon");
+            var layout = ribbon.GetComponent<HudRibbonLayout>();
+            var csv = new System.Text.StringBuilder("width,height,scale,language,canvasWidth,ribbonHeight\n");
+            int cases = 0;
+            foreach (var size in new[] { new Vector2Int(1280,720), new Vector2Int(1366,768), new Vector2Int(1440,1080),
+                new Vector2Int(1920,1080), new Vector2Int(2560,1440), new Vector2Int(3440,1440), new Vector2Int(3840,2160) })
+                foreach (float scale in new[] { .8f, 1f, 1.25f })
+                    foreach (int lang in new[] { 0, 1 })
+                    {
+                        GameSettings.Language = lang;
+                        float aspect = size.x / (float)size.y;
+                        root.sizeDelta = new Vector2(Mathf.Max(1920f / scale, 1080f / scale * aspect), Mathf.Max(1080f / scale, 1920f / scale / aspect));
+                        Canvas.ForceUpdateCanvases(); layout.Refresh(); Canvas.ForceUpdateCanvases();
+                        CheckRibbon(root, ribbon);
+                        csv.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,"{0},{1},{2},{3},{4},{5}\n",size.x,size.y,scale,lang,root.rect.width,ribbon.rect.height);
+                        cases++;
+                    }
+            // Continuous scaling can land just below the original ribbon's required width.
+            root.sizeDelta = new Vector2(1900,1080); Canvas.ForceUpdateCanvases(); layout.Refresh(); Canvas.ForceUpdateCanvases(); CheckRibbon(root,ribbon);
+            root.sizeDelta = new Vector2(1920,1080); Canvas.ForceUpdateCanvases(); layout.Refresh(); Canvas.ForceUpdateCanvases(); CheckRibbon(root,ribbon);
+            Check(!layout.Compact && ribbon.rect.height == 68, "Returning wide restores the original ribbon.");
+            File.WriteAllText(Output + "/layout.csv", csv.ToString());
+            return cases + " TR/EN resolution/scale cases and ribbon restore passed";
+        }
+        finally
+        {
+            if (hadLanguage) PlayerPrefs.SetInt("set.language", language); else PlayerPrefs.DeleteKey("set.language");
+            if (hadMotion) PlayerPrefs.SetInt("set.reduceMotion", motion); else PlayerPrefs.DeleteKey("set.reduceMotion");
+            EditorSceneManager.OpenScene(previous, OpenSceneMode.Single); GameSettings.Apply(); UiTheme.RefreshLanguage();
+        }
+    }
+
+    private static void CheckRibbon(RectTransform root, RectTransform ribbon)
+    {
+        var names = new[] { "FoodText_Chip", "WoodText_Chip", "GoldText_Chip", "EssenceText_Chip", "PopText_Chip",
+            "Age_Plaque", "WeatherText_Chip", "NetStatusText_Chip", "Scoreboard_TopBtn", "AICommander_Tab", "AI_StatusBadge" };
+        var boxes = new List<Rect>();
+        for (int i = 0; i < names.Length; i++)
+        {
+            var target = (RectTransform)(names[i] == "AI_StatusBadge" ? root.Find(names[i] + "_Viewport") : ribbon.Find(names[i]));
+            var corners = new Vector3[4]; target.GetWorldCorners(corners);
+            var lo = root.InverseTransformPoint(corners[0]); var hi = root.InverseTransformPoint(corners[2]);
+            var box = Rect.MinMaxRect(lo.x,lo.y,hi.x,hi.y);
+            Check(box.xMin >= root.rect.xMin-.5f && box.xMax <= root.rect.xMax+.5f && box.yMax <= root.rect.yMax+.5f, "Ribbon on canvas: "+names[i]);
+            for (int j = 0; j < boxes.Count; j++) Check(!box.Overlaps(boxes[j]), "Overlapping ribbon: "+names[i]+" / "+names[j]+" at width "+root.rect.width);
+            boxes.Add(box);
+        }
+    }
+
+    public static string RunPlayShortcuts(AoEHUDManager hud, Camera camera)
+    {
+        if (!Application.isPlaying || !EditorUtility.audioMasterMute || Environment.GetEnvironmentVariable("AI_BUDGET_USD") != "0")
+            throw new InvalidOperationException("Use a muted zero-budget Play fixture.");
+        bool hadMotion = PlayerPrefs.HasKey("set.reduceMotion"); int motion = PlayerPrefs.GetInt("set.reduceMotion");
+        var previousKeyboard = Keyboard.current; var keyboard = InputSystem.AddDevice<Keyboard>();
+        try
+        {
+            GameSettings.ReducedMotion = true;
+            new GameObject("ClaritySelection").AddComponent<SelectionManager>().playerTeam = "Player1";
+            var controller = camera.gameObject.AddComponent<RTSCameraController>();
+            controller.minBounds = Vector2.one * -50; controller.maxBounds = Vector2.one * 50;
+            var building = new GameObject("ClarityBarracks").AddComponent<Barracks>();
+            building.teamId = "Player1"; building.buildingType = BuildingType.Barracks; building.currentHealth = 100;
+            building.transform.position = new Vector3(12,0,3);
+            var overlay = hud.GetComponent<HudOverlay>();
+            typeof(HudOverlay).GetField("lastAlertPos",Private).SetValue(overlay,(Vector3?)new Vector3(6,0,8));
+            Press(keyboard, Key.F2); Invoke(hud,"Update"); Invoke(overlay,"Update");
+            Check(SelectionManager.Instance.SelectedBuilding == null && Mathf.Abs(camera.transform.position.x-6)<.01f,
+                "Plain F2 only focuses the attack: pressed="+keyboard.f2Key.wasPressedThisFrame+", x="+camera.transform.position.x+", typing="+SelectionManager.IsTypingInField+", esc="+EscMenuUI.IsOpen);
+            Press(keyboard, Key.LeftShift, Key.F2); Invoke(hud,"Update"); Invoke(overlay,"Update");
+            Check(SelectionManager.Instance.SelectedBuilding == building && Mathf.Abs(camera.transform.position.x-12)<.01f, "Shift+F2 only focuses the military building.");
+            var bindings = CommandBindingsPanel.Build(hud.gameObject); bindings.SetActive(true); Invoke(bindings.GetComponent<CommandBindingsPanel>(),"OnEnable");
+            var before = camera.transform.position;
+            Press(keyboard, Key.F2); Invoke(hud,"Update"); Invoke(overlay,"Update");
+            Check(camera.transform.position == before, "An open key-binding modal blocks camera shortcuts.");
+            var minimap = hud.GetComponentInChildren<MiniMapController>();
+            typeof(MiniMapController).GetField("worldW",Private).SetValue(minimap,100f);
+            typeof(MiniMapController).GetField("worldH",Private).SetValue(minimap,100f);
+            var point = minimap.miniMapRect.TransformPoint(minimap.miniMapRect.rect.size * .3f);
+            var pointer = new PointerEventData(EventSystem.current) { position = RectTransformUtility.WorldToScreenPoint(null,point) };
+            minimap.OnDrag(pointer);
+            Check(camera.transform.position == before, "An open key-binding modal blocks an existing minimap drag.");
+            bindings.SetActive(false); Invoke(bindings.GetComponent<CommandBindingsPanel>(),"OnDisable");
+            minimap.OnPointerDown(pointer);
+            Check(camera.transform.position != before, "Minimap still pans after closing the modal.");
+            return "F2/Shift+F2 and modal keyboard/minimap checks passed";
+        }
+        finally
+        {
+            InputSystem.RemoveDevice(keyboard); if (previousKeyboard != null) previousKeyboard.MakeCurrent();
+            if (hadMotion) PlayerPrefs.SetInt("set.reduceMotion",motion); else PlayerPrefs.DeleteKey("set.reduceMotion");
+        }
+    }
+
+    private static void Press(Keyboard keyboard, params Key[] keys)
+    {
+        InputSystem.QueueStateEvent(keyboard,new KeyboardState()); InputSystem.Update();
+        InputSystem.QueueStateEvent(keyboard,new KeyboardState(keys)); InputSystem.Update();
+    }
+    private static void Invoke(object target,string method) => target.GetType().GetMethod(method,Private).Invoke(target,null);
+    private static void Check(bool ok,string message) { if(!ok) throw new InvalidOperationException(message); }
+}

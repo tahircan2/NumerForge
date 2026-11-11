@@ -99,7 +99,7 @@ public static class CommandHudChecks
                 second.unitValue = 7;
                 Call(hud, "RefreshOperationButtons", second);
                 var casterText = grid.Find("CmdBtn_Caster/Label").GetComponent<TMP_Text>().text;
-                Check(casterText.Contains("2/2") && casterText.Contains("V: 7") && !casterText.Contains(second.unitId), "Friendly live caster identity");
+                Check(casterText.Contains("2/2") && casterText.Contains(UiText.Format("unit.might.compact", 7)) && !casterText.Contains(second.unitId), "Friendly live caster identity");
                 ((Dictionary<Key, Button>)Field(hud, "commandShortcuts"))[Map(Key.R)].onClick.Invoke();
                 Check((Unit)Field(hud, "pendingCaster") == second, "No silent caster switching");
                 Prepare();
@@ -145,7 +145,7 @@ public static class CommandHudChecks
         var boxes = new List<Rect>();
         foreach (string name in names)
         {
-            var rt = (RectTransform)(name == "AI_StatusBadge" ? hud.transform.Find(name) : top.Find(name));
+            var rt = (RectTransform)(name == "AI_StatusBadge" ? hud.transform.Find(name + "_Viewport") : top.Find(name));
             var box = ScreenRect(rt);
             Check(box.xMin >= -.5f && box.xMax <= Screen.width + .5f && box.yMin >= 0 && box.yMax <= Screen.height + .5f, "Ribbon inside screen: " + name);
 
@@ -153,6 +153,9 @@ public static class CommandHudChecks
             foreach (var text in rt.GetComponentsInChildren<TMP_Text>())
             { text.ForceMeshUpdate(); Check(!text.isTextTruncated || text.GetComponent<HudTextReveal>() != null, "Critical ribbon text: " + text.name); }
         }
+        for (int i = 0; i < boxes.Count; i++)
+            for (int j = i + 1; j < boxes.Count; j++)
+                Check(!boxes[i].Overlaps(boxes[j]), "Ribbon chips do not overlap: " + names[i] + " / " + names[j]);
         var toastBox = ScreenRect(hud.transform.Find("Toasts"));
         foreach (string name in new[] { "TacticalLens", "AICommander_Panel" })
         {
@@ -174,8 +177,10 @@ public static class CommandHudChecks
         hud.selectionSubtitleText.ForceMeshUpdate();
         Check(hud.selectionSubtitleText.GetComponent<HudTextReveal>() != null, "Composition reveals overflow");
         var age = (RectTransform)top.Find("Age_Plaque");
-        Check(age.anchorMin == new Vector2(.5f, 1) && age.anchoredPosition == new Vector2(0, -6) && age.sizeDelta == new Vector2(300, 66), "Original centered age plaque");
-        Check(((RectTransform)top).rect.height == 68, "Original ribbon height");
+        bool compact = top.GetComponent<HudRibbonLayout>().Compact;
+        Check(age.anchorMin == new Vector2(.5f, 1) && age.anchoredPosition == new Vector2(0, compact ? -64 : -6)
+            && age.sizeDelta == new Vector2(300, compact ? 52 : 66), "Centered age plaque follows ribbon width");
+        Check(((RectTransform)top).rect.height == (compact ? 120 : 68), "Ribbon rows follow canvas width");
         var portrait = (RectTransform)hud.portraitImage.transform.parent;
         Check(portrait.rect.width >= 150 && portrait.rect.height >= 130, "Large unit/building portrait");
         var grid = (RectTransform)hud.commandGridContainer;

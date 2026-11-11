@@ -48,6 +48,7 @@ public class WorldHealthBar : MonoBehaviour
 
     private float lastHealth;
     private int shownValue = int.MinValue, lastUnitValue = int.MinValue;
+    private int shownLanguage = -1;
     private float showTimer = 0f;
     private float valueTimer = 0f;
     private const float ValueShowSeconds = 3f;
@@ -150,7 +151,7 @@ public class WorldHealthBar : MonoBehaviour
         valueBadgeObj.transform.SetParent(canvasObj.transform, false);
         RectTransform badgeRT = valueBadgeObj.AddComponent<RectTransform>();
         badgeRT.anchoredPosition = new Vector2(0, 11);
-        badgeRT.sizeDelta = new Vector2(82, 16);
+        badgeRT.sizeDelta = new Vector2(116, 16);
 
         valueBadgeBg = UiTheme.Sliced(valueBadgeObj, "NF_Card", new Color(0.035f, 0.05f, 0.082f, 0.94f), false);
         UiTheme.Sliced(UiTheme.Rect(valueBadgeObj, "Frame", Vector2.zero, Vector2.one).gameObject, "NF_CardFrame", UiTheme.Gold, false);
@@ -222,6 +223,7 @@ public class WorldHealthBar : MonoBehaviour
                 {
                     // Encodes value + reveal state so the badge string is rebuilt only on change.
                     bool revealed = isFriendly || targetUnit.isValueRevealed;
+                    if (shownLanguage != GameSettings.Language) { shownLanguage = GameSettings.Language; shownValue = int.MinValue; }
                     int key = revealed ? targetUnit.unitValue * 4 + (isFriendly ? 1 : 2) : 3;
                     if (key != shownValue)
                     {
@@ -332,5 +334,5 @@ public class WorldHealthBar : MonoBehaviour
         if (canvasObj.activeSelf != hasContent) canvasObj.SetActive(hasContent);
     }
 
-    private static string ValueLabel(string team, int? value) => $"[{TeamColors.PlayerLabel(team)} V: {(value.HasValue ? value.Value.ToString() : "?")}]";
+    private static string ValueLabel(string team, int? value) => UiText.Format("unit.might.badge", TeamColors.PlayerLabel(team), value.HasValue ? value.Value.ToString() : "?");
 }

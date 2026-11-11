@@ -202,7 +202,7 @@ public static class PlayerInformationChecks
                     PlayerPrefs.SetInt("set.language",language);
                     string explanation = MatchScoreboardUI.TelemetryExplanation("test");
                     var culture=System.Globalization.CultureInfo.InvariantCulture;
-                    Check(explanation.Contains("V:5="+GameData.ValueMultiplier(5).ToString("0.##",culture)+"x")
+                    Check(explanation.Contains(UiText.Format("unit.might")) && explanation.Contains("5="+GameData.ValueMultiplier(5).ToString("0.##",culture)+"x")
                         && explanation.Contains("+"+GameData.Constants.obeliskEssenceAmount)
                         && explanation.Contains(GameData.Constants.obeliskEssenceIntervalSeconds.ToString("0.#",culture)), "Bilingual SSOT teaching values");
                 }
