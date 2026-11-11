@@ -670,8 +670,9 @@ public class Unit : MonoBehaviour
                 float minSafeDist = GridManager.ObstacleClearance; // = the grid's gap, so path and push agree
                 if (pushDist < minSafeDist)
                 {
-                    Vector3 pushNorm = (pushDist > 0.001f) ? pushOut.normalized : (transform.position - c.transform.position).normalized;
-                    if (pushNorm == Vector3.zero) pushNorm = Vector3.forward;
+                    Vector3 pushNorm = (pushDist > 0.001f) ? pushOut : transform.position - c.transform.position;
+                    pushNorm.y = 0f; // Separation is planar; terrain and bridges own ground height.
+                    pushNorm = pushNorm == Vector3.zero ? Vector3.forward : pushNorm.normalized;
 
                     float overlap = minSafeDist - pushDist;
                     transform.position += pushNorm * overlap;

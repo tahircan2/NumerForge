@@ -1,0 +1,7 @@
+{
+  "source": "2471a426",
+  "scenario": "Resource overlap at a different pivot height",
+  "successBeforeFix": false,
+  "observedVerticalPush": 0.45,
+  "message": "Runtime error: Food overlap changed ground height at -0,25, 0."
+}
