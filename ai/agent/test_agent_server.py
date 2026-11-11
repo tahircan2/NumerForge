@@ -1144,8 +1144,11 @@ def test_prefetched_request_is_one_model_request():
         assert '"x": 7' in first["tool_outputs"], "prefetched data counts as tool data for the number check"
         second = svc.ask("Hava nasıl olacak, ona göre asker gönder.", "Player1")
         assert second["route"] == "prefetch_fallback" and second["response"] == "araçlı", second
-        assert second["tools_called"] == ["get_player_resources"], second
-        assert "handled without tool calls" not in seen[-1][1], "the tool path keeps its unchanged instructions"
+        assert second["tools_called"] == list(agent_runner.PREFETCH_TOOLS) + ["get_weather_forecast",
+                                                                               "get_player_resources"], second
+        assert "handled without tool calls" not in seen[-1][1] and "Already read for this request" in seen[-1][1]
+        assert "w-idle" in seen[-1][1], "the tool loop keeps what the tool-free try already read"
+        assert seen[-1][0] and not set(seen[-1][0]) & set(agent_runner.PREFETCH_TOOLS), "and is not offered it again"
 
         async def broken(name, args, **kw):
             if name == "get_army_status":

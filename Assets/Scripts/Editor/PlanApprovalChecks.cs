@@ -158,7 +158,7 @@ public static class PlanApprovalChecks
         var approve = buttonObject.GetComponent<UnityEngine.UI.Button>();
         typeof(AiCommanderPanel).GetField("approveButton", flags).SetValue(panel, approve);
         var process = typeof(AiCommanderPanel).GetMethod("ProcessGatewayResponse", flags);
-        void Reply(string body) => Check((bool)process.Invoke(panel, new object[] { body, "fixture" }), "Panel reply is readable.");
+        void Reply(string body) => Check((bool)process.Invoke(panel, new object[] { body, "fixture", 0f }), "Panel reply is readable.");
         try
         {
             Reply(first);

@@ -230,6 +230,29 @@ public static class AtomicPlanChecks
         }
     }
 
+    // Paket E: a plan that was valid when proposed is refused whole when the state moved before approval.
+    // ExecutePlanOnHost is what AiRequestRouter.DecidePlan runs on Approve; it revalidates against the live state.
+    private static void CheckStaleApproval(Building producer, TeamEconomyData eco)
+    {
+        int food = eco.food, wood = eco.wood, gold = eco.gold, pop = eco.currentPopulation, queue = producer.QueueCount;
+        var plan = new ActionPlanData { plan_id = Guid.NewGuid().ToString("N"), actions = new List<ActionData>
+            { new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 2 } } };
+        try
+        {
+            Check(GameActionValidator.ValidatePlan(plan.actions, null, "Player1").AllValid, "Fixture: the plan is valid when proposed.");
+            eco.food = 0;  // the player spent the food while the plan waited
+            Check(!AiCommanderPanel.ExecutePlanOnHost(plan, "Player1", out var reason) && !string.IsNullOrEmpty(reason),
+                "A plan whose resources were spent before approval is refused with a reason.");
+            Check(producer.QueueCount == queue && eco.food == 0 && eco.wood == wood && eco.gold == gold && eco.currentPopulation == pop,
+                "The refused stale plan changes nothing.");
+            eco.food = food;
+            eco.currentPopulation = eco.maxPopulation;  // the population filled up meanwhile
+            Check(!AiCommanderPanel.ExecutePlanOnHost(plan, "Player1", out _) && producer.QueueCount == queue && eco.food == food,
+                "A plan that no longer fits the population cap is refused whole.");
+        }
+        finally { eco.food = food; eco.wood = wood; eco.gold = gold; eco.currentPopulation = pop; }
+    }
+
     private static void CheckClientPlanAuthority(Building producer, TeamEconomyData economy)
     {
         var manager = RTSNetworkManager.Instance;
@@ -281,6 +304,7 @@ public static class AtomicPlanChecks
             FogOfWarManager.RegisterBuilding(tc);
             CheckClientPlanAuthority(tc, eco);
             CheckThrowingEconomyObserver(tc, eco);
+            CheckStaleApproval(tc, eco);
             var target = new GameObject("duplicate-worker-name").AddComponent<Unit>();
             target.unitId = "atomic-target"; target.teamId = "Player1"; target.unitType = UnitType.Spearman;
             target.currentHealth = target.maxHealth = 100; target.unitValue = 5; target.garrisonedIn = tc.buildingId;

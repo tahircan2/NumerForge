@@ -2600,18 +2600,6 @@
       "keyed": true
     },
     {
-      "key": "ai.feedback.up",
-      "en": "Helpful",
-      "tr": "Faydalı",
-      "keyed": true
-    },
-    {
-      "key": "ai.feedback.down",
-      "en": "Not helpful",
-      "tr": "Faydasız",
-      "keyed": true
-    },
-    {
       "key": "ai.chat.error",
       "en": "<b>Error:</b> {0}",
       "tr": "<b>Hata:</b> {0}",
@@ -3776,6 +3764,24 @@
       "key": "ui.free",
       "en": "Free",
       "tr": "Ücretsiz"
+    },
+    {
+      "key": "ai.feedback.ask",
+      "en": "Was this helpful?",
+      "tr": "Faydalı oldu mu?",
+      "keyed": true
+    },
+    {
+      "key": "ai.feedback.thanks",
+      "en": "Noted",
+      "tr": "Kaydedildi",
+      "keyed": true
+    },
+    {
+      "key": "ai.state.time",
+      "en": "{0} · {1:0.0}s",
+      "tr": "{0} · {1:0.0} sn",
+      "keyed": true
     }
   ]
 }

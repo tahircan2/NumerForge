@@ -468,14 +468,13 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         var chatRt = (RectTransform)chatCard.transform;
         chatRt.anchorMax = new Vector2(.94f, 1);
         chatRt.offsetMax = new Vector2(0, -96);
-        // Fixed size at the bottom right: as a share of the card it was 26 px tall, too low for its label to draw, and it
-        // sat on the newest question.
-        Button latestBtn = UiTheme.Button(chatCard, "Latest_Message", new Vector2(1f, 0f), new Vector2(1f, 0f),
-            GameSettings.Language == 0 ? "Yeni mesaj" : "New message", UiTheme.Arcane, null, 12f);
+        // It only scrolls the chat to the newest message: a small down chevron in the corner, not a labelled button over
+        // the text (owner playtest 2026-11-11).
+        Button latestBtn = UiTheme.GlyphButton(chatCard, "Latest_Message", "down", UiTheme.GoldText, 26f, plate: true);
         var latestRt = (RectTransform)latestBtn.transform;
+        latestRt.anchorMin = latestRt.anchorMax = new Vector2(1f, 0f);
         latestRt.pivot = new Vector2(1f, 0f);
-        latestRt.sizeDelta = new Vector2(150f, 34f);
-        latestRt.anchoredPosition = new Vector2(-10f, 8f);
+        latestRt.anchoredPosition = new Vector2(-8f, 6f);
         RectTransform viewport = UiTheme.Rect(chatCard, "Viewport", Vector2.zero, Vector2.one, new Vector2(8, 6), new Vector2(-8, -6));
         viewport.gameObject.AddComponent<RectMask2D>();
         RectTransform chatContent = UiTheme.Rect(viewport.gameObject, "Content", new Vector2(0f, 1f), new Vector2(1f, 1f));
