@@ -263,12 +263,18 @@ public static class UiTheme
         return b;
     }
 
+    private static readonly Color InputIdle = new Color(0.07f, 0.095f, 0.145f, 0.96f);
+    private static readonly Color InputFocused = new Color(0.11f, 0.15f, 0.22f, 0.98f);
+
     public static TMP_InputField Input(GameObject parent, string name, Vector2 anchorMin, Vector2 anchorMax, string placeholder,
         float size = SizeSmall)
     {
         var rt = Rect(parent, name, anchorMin, anchorMax);
         rt.gameObject.SetActive(false);
-        Sliced(rt.gameObject, "NF_Input", new Color(0.07f, 0.095f, 0.145f, 0.96f), true);
+        var back = Sliced(rt.gameObject, "NF_Input", InputIdle, true);
+        // Focus is visible: a gold frame and a lighter field (owner playtest 2026-11-10: clicking gave no feedback).
+        var frame = Sliced(Rect(rt.gameObject, "Focus", Vector2.zero, Vector2.one).gameObject, "NF_ButtonFrame", Gold, false);
+        frame.enabled = false;
         var area = Rect(rt.gameObject, "Text Area", Vector2.zero, Vector2.one, new Vector2(10f, 4f), new Vector2(-10f, -4f));
         area.gameObject.AddComponent<RectMask2D>();
         var ph = Text(area.gameObject, "Placeholder", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, size,
@@ -279,7 +285,17 @@ public static class UiTheme
             Ivory, "");
         txt.enableAutoSizing = false;
         txt.textPreprocessor = null; // the input field owns caret indices; typed text must reach it unchanged
+        // A long line scrolls with the caret; the default ellipsis hid what was being typed.
+        txt.overflowMode = TextOverflowModes.Overflow;
+        txt.textWrappingMode = TextWrappingModes.NoWrap;
         var f = rt.gameObject.AddComponent<TMP_InputField>();
+        f.lineType = TMP_InputField.LineType.SingleLine;
+        f.customCaretColor = true;
+        f.caretColor = GoldGlow;
+        f.caretWidth = 2;
+        f.selectionColor = new Color(Gold.r, Gold.g, Gold.b, 0.35f);
+        f.onSelect.AddListener(_ => { frame.enabled = true; back.color = InputFocused; });
+        f.onDeselect.AddListener(_ => { frame.enabled = false; back.color = InputIdle; });
         f.textViewport = area;
         f.textComponent = txt;
         f.placeholder = ph;

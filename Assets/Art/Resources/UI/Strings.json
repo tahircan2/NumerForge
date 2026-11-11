@@ -2600,8 +2600,8 @@
     },
     {
       "key": "ai.plan.age",
-      "en": "made {0} s ago",
-      "tr": "{0} sn önce hazırlandı",
+      "en": "Plan waiting · {0} s",
+      "tr": "Plan bekliyor · {0} sn",
       "keyed": true
     },
     {

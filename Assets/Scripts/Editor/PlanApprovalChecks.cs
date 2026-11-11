@@ -55,6 +55,12 @@ public static class PlanApprovalChecks
             Check(AiRequestRouter.Reassigned("IDLE", "GATHERING_GOLD") && AiRequestRouter.Reassigned("GATHERING_WOOD", "CARRYING_GOLD")
                 && AiRequestRouter.Reassigned("IDLE", "MOVING") && AiRequestRouter.Reassigned("GATHERING_FOOD", "BUILDING"),
                 "New work since the plan is a new order.");
+            // AI-PANEL-B: nothing to act on shows no plan block and no decision buttons; the chat takes the room.
+            Check(AiCommanderPanel.Layout(false, false, false) == (false, false, AiCommanderPanel.ChatBottomAlone), "Empty panel: chat only.");
+            Check(AiCommanderPanel.Layout(false, false, true) == (false, false, AiCommanderPanel.ChatBottomWithRetry), "Error: chat and Retry.");
+            Check(AiCommanderPanel.Layout(true, true, false) == (true, true, AiCommanderPanel.ChatBottomWithPlan), "Approvable plan: everything.");
+            Check(AiCommanderPanel.Layout(true, false, false) == (true, false, AiCommanderPanel.ChatBottomWithPlan), "Rejected plan: no Approve / Reject.");
+            Check(AiCommanderPanel.Layout(false, true, false) == (false, false, AiCommanderPanel.ChatBottomAlone), "No plan on screen: never a decision button.");
             Check(UiText.Format("ai.plan.reassigned").Length > 0 && UiText.Format("ai.plan.age", 5).Contains("5"), "Catalog has the plan texts.");
 
             remember.Invoke(router, new object[] { "Player1", Body(a), a });

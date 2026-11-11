@@ -468,8 +468,14 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         var chatRt = (RectTransform)chatCard.transform;
         chatRt.anchorMax = new Vector2(.94f, 1);
         chatRt.offsetMax = new Vector2(0, -96);
-        Button latestBtn = UiTheme.Button(chatCard, "Latest_Message", new Vector2(.62f, .82f), new Vector2(.98f, .98f),
+        // Fixed size at the bottom right: as a share of the card it was 26 px tall, too low for its label to draw, and it
+        // sat on the newest question.
+        Button latestBtn = UiTheme.Button(chatCard, "Latest_Message", new Vector2(1f, 0f), new Vector2(1f, 0f),
             GameSettings.Language == 0 ? "Yeni mesaj" : "New message", UiTheme.Arcane, null, 12f);
+        var latestRt = (RectTransform)latestBtn.transform;
+        latestRt.pivot = new Vector2(1f, 0f);
+        latestRt.sizeDelta = new Vector2(150f, 34f);
+        latestRt.anchoredPosition = new Vector2(-10f, 8f);
         RectTransform viewport = UiTheme.Rect(chatCard, "Viewport", Vector2.zero, Vector2.one, new Vector2(8, 6), new Vector2(-8, -6));
         viewport.gameObject.AddComponent<RectMask2D>();
         RectTransform chatContent = UiTheme.Rect(viewport.gameObject, "Content", new Vector2(0f, 1f), new Vector2(1f, 1f));
