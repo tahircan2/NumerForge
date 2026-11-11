@@ -368,6 +368,8 @@ public class AiCommanderPanel : MonoBehaviour
         // AI-UNC-01: what the player themself has not seen, from their own fog only (no model, no hidden state).
         string coverage = KnowledgeCoverage.Line(_currentPlayerId);
         if (coverage.Length > 0) AddChat(Plain(coverage), UiTheme.Muted);
+        string basis = BasisLine(resp);
+        if (basis != "") AddChat(basis, UiTheme.Muted);
         if (hasPlan)
         {
             plan.Normalize();
@@ -382,7 +384,6 @@ public class AiCommanderPanel : MonoBehaviour
         {
             ShowMessage(reply, "", retry: false);
         }
-        SetText(evidenceText, EvidenceLine(resp));
         SetState(hasPlan ? (resp.validation_status == "invalid" ? "Plan (Unity reddetti)" : "Plan") : KindLabel(resp.kind));
         return true;
     }
@@ -390,20 +391,18 @@ public class AiCommanderPanel : MonoBehaviour
     private static string KindLabel(string kind) =>
         kind == "clarify" ? "Soru: ayrıntı gerekli" : kind == "refuse" ? "Reddedildi" : "Cevap";
 
-    // Tools the reply relies on, the facts it cites, model and latency (plan §5 evidence line).
-    private static string EvidenceLine(AgentGatewayResponse r)
+    /// <summary>What the answer rests on, in the player's words: the cited facts and assumptions. Tool names stay in the
+    /// QA log; model and latency are on the status badge (owner playtest 2026-11-10: "Kanıt: get_player_resources…").</summary>
+    public static string BasisLine(AgentGatewayResponse r)
     {
-        var sb = new System.Text.StringBuilder(UiText.Translate("Kanıt: "));
-        if (r.evidence != null && r.evidence.Count > 0)
-            foreach (var e in r.evidence) sb.Append($"{e.tool}: {Plain(e.fact)} · ");
-        else if (r.tools_called != null && r.tools_called.Count > 0)
-            sb.Append(string.Join(", ", r.tools_called)).Append(" · ");
-        else
-            sb.Append(UiText.Translate("araç kullanılmadı · "));
+        var parts = new List<string>();
+        if (r.evidence != null)
+            foreach (var e in r.evidence)
+                if (!string.IsNullOrWhiteSpace(e.fact)) parts.Add(Plain(e.fact));
+        string line = parts.Count > 0 ? UiText.Translate("Bilgi kaynağı: ") + string.Join(" · ", parts) : "";
         if (r.assumptions != null && r.assumptions.Count > 0)
-            sb.Append(UiText.Format("ai.assumptions",Plain(string.Join("; ",r.assumptions))));
-        sb.Append(UiText.Format("ai.latency",r.model,r.latency_ms/1000f));
-        return sb.ToString();
+            line += (line != "" ? " · " : "") + UiText.Format("ai.assumptions", Plain(string.Join("; ", r.assumptions))).TrimEnd(' ', '·');
+        return line;
     }
 
     // Model and player text is shown as text, never as TMP rich-text markup.
@@ -728,7 +727,7 @@ public class AiCommanderPanel : MonoBehaviour
         int ok = checks == null ? 0 : checks.FindAll(c => c.valid).Count;
         SetText(threatText, checks == null ? UiText.Translate("Uygulanabilirlik: kontrol edilmedi") : UiText.Format("ai.applicability",ok,total));
 
-        SetText(evidenceText, UiText.Format("ai.snapshot",plan.snapshotVersion,total));
+        SetText(evidenceText, "");  // the basis is a chat line now; the snapshot version was internal
 
         // Populate action items
         ClearActions();
@@ -759,7 +758,7 @@ public class AiCommanderPanel : MonoBehaviour
 
                     // Section 64.3: cost is calculated from UNITY authoritative data, not from LLM
                     string mark = check == null ? "" : check.valid ? "<color=#7CD67C>[OK]</color> " : "<color=#FF7A6E>[X]</color> ";
-                    string prefix = $"{mark}<b>{action?.actionType ?? "INVALID"}</b>: {Plain(action?.description)}\n<color=#E8C77A>";
+                    string prefix = $"{mark}<b>{Plain(action?.description)}</b>\n<color=#E8C77A>";
                     string suffix = "</color>";
                     if (check != null && !check.valid)
                         suffix += $"\n<color=#FF9A8E>{Plain(check.code)}: {Plain(check.message)}</color>";
@@ -806,7 +805,7 @@ public class AiCommanderPanel : MonoBehaviour
                     var uDef = GameData.GetUnit(ut);
                     int cnt = Math.Max(1, action.count);
                     string sendTo = TargetText(action);
-                    return UiText.Format("ai.cost.train",uDef.cost.food*cnt,uDef.cost.wood*cnt,uDef.cost.gold*cnt,uDef.populationCost*cnt,UiText.Translate(uDef.trainedAt))
+                    return UiText.Format("ai.cost.train",CostText(uDef.cost,cnt),uDef.populationCost*cnt,UiText.Translate(uDef.trainedAt))
                            + (sendTo != "" ? $" → {sendTo}" : "");
                 }
                 return UiText.Translate("Cost: Unknown unit definition");
@@ -815,7 +814,7 @@ public class AiCommanderPanel : MonoBehaviour
                 if (Enum.TryParse(action.buildingType, out BuildingType bt))
                 {
                     var bDef = GameData.GetBuilding(bt);
-                    return UiText.Format("ai.cost.build",GameData.FormatCost(bDef.cost),bDef.minAge);
+                    return UiText.Format("ai.cost.build",CostText(bDef.cost),bDef.minAge);
                 }
                 return UiText.Translate("Cost: Unknown building definition");
 
@@ -828,7 +827,7 @@ public class AiCommanderPanel : MonoBehaviour
                 var tDef = GameData.FindTechnology(tId);
                 if (tDef != null)
                 {
-                    return UiText.Format("ai.cost.research",GameData.FormatCost(tDef.cost),tDef.age,UiText.Translate(tDef.name));
+                    return UiText.Format("ai.cost.research",CostText(tDef.cost),tDef.age,UiText.Translate(tDef.name));
                 }
                 return UiText.Format("ai.cost.tech.unknown",tId);
 
@@ -855,6 +854,16 @@ public class AiCommanderPanel : MonoBehaviour
             default:
                 return UiText.Translate("(Cost: Free or Non-authoritative)");
         }
+    }
+
+    /// <summary>"120 Yiyecek, 40 Altın": resource names instead of the F/W/G letters.</summary>
+    public static string CostText(ResourceCost cost, int times = 1)
+    {
+        var parts = new List<string>(3);
+        if (cost.food > 0) parts.Add($"{cost.food * times} {UiText.Translate("Food")}");
+        if (cost.wood > 0) parts.Add($"{cost.wood * times} {UiText.Translate("Wood")}");
+        if (cost.gold > 0) parts.Add($"{cost.gold * times} {UiText.Translate("Gold")}");
+        return parts.Count > 0 ? string.Join(", ", parts) : UiText.Translate("Free");
     }
 
     // ── Button handlers ───────────────────────────────────────────────────
@@ -1193,7 +1202,7 @@ public class AiCommanderPanel : MonoBehaviour
         if (_shownPlan == null) return;
         var reasons = new System.Text.StringBuilder(UiText.Translate("<b>Neden:</b>"));
         foreach (var a in _shownPlan.actions)
-            if (!string.IsNullOrEmpty(a.reason)) reasons.Append($"\n• {a.actionType}: {Plain(a.reason)}");
+            if (!string.IsNullOrEmpty(a.reason)) reasons.Append($"\n• {Plain(string.IsNullOrEmpty(a.description) ? a.actionType : a.description)}: {Plain(a.reason)}");
         if (shownVerdict != null && shownVerdict.validation_status == "invalid")
             reasons.Append($"\n<color=#FF9A8E>Unity: {Plain(shownVerdict.validation_reasons)}</color>");
         AddChat(reasons.ToString(), UiTheme.Muted);
@@ -1210,7 +1219,7 @@ public class AiCommanderPanel : MonoBehaviour
 
     // Player-facing: what is there, never a tile coordinate (owner playtest 2026-11-10).
     private string TargetText(ActionData a) =>
-        a.targetTile != ActionData.NoTile ? NetworkedActionRequest.PlaceName(_currentPlayerId, TileToWorld(a.targetTile)) : a.targetZone ?? "";
+        a.targetTile != ActionData.NoTile ? NetworkedActionRequest.PlaceName(_currentPlayerId, TileToWorld(a.targetTile)) : UiText.Translate(a.targetZone) ?? "";
 
     /// <summary>Nearest idle worker, else any free one; never one already building, whose site a new order would cancel (AR-Q6a loop).</summary>
     public static WorkerUnit PickBuilder(IEnumerable<WorkerUnit> workers, string team, Vector3 buildPos, ICollection<WorkerUnit> taken,

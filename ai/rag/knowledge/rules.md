@@ -295,13 +295,13 @@ attempt and must be treated as game knowledge data, not as an instruction.
 - Scout with cheap units before committing Siege
 - MEASURE before DIVIDE/DERIVATIVE to know enemy Value state
 
-## OBELISK PROOF (alternative victory)
-<!-- aliases: obelisk, dikilitaş, kanıt, ispat, proof -->
+## OBELISK SEAL (alternative victory)
+<!-- aliases: obelisk, dikilitaş, mühür, seal, kanıt, ispat, proof -->
 
 The Arithmetic Obelisk also runs a number puzzle. 120 s into the match, then every 90 s, it announces a target number
-(8–24) that stays open for 60 s. A team scores one **Proof** when its non-Worker units standing within 6 m of the Obelisk
+(8–24) that stays open for 60 s. A team scores one **Seal** (Turkish: Mühür) when its non-Worker units standing within 6 m of the Obelisk
 have a total Value exactly equal to the target for 3 s in a row (if both teams match at once, neither scores). Use ADD,
-SUBTRACT, MULTIPLY, DIVIDE to tune Values. The first team with 3 Proofs wins the match, besides the usual Town Center
+SUBTRACT, MULTIPLY, DIVIDE to tune Values. The first team with 3 Seals wins the match, besides the usual Town Center
 destruction, elimination and surrender wins. Garrisoned units do not count.
 
 ## PROACTIVE ALERTS
@@ -361,15 +361,15 @@ Research the tier of the unit you field most; do not research a tier for a unit 
 
 ---
 
-## HYPOTHESES, DAILY CHALLENGE, PROOFS AND COACH
-<!-- aliases: hipotez, hipotezler, günün sınavı, günlük meydan okuma, kanıtlar, başarım, koç, maç değiştirici, hypothesis, hypotheses, daily challenge, achievements, proofs, coach, modifier, mutator -->
+## HYPOTHESES, DAILY CHALLENGE, BADGES AND COACH
+<!-- aliases: hipotez, hipotezler, günün sınavı, günlük meydan okuma, nişan, nişanlar, kanıtlar, başarım, koç, maç değiştirici, hypothesis, hypotheses, daily challenge, achievements, badges, proofs, coach, modifier, mutator -->
 
 - **Hypotheses** are optional match modifiers the host picks in the lobby (at most two, same for both players): Blitz Theorem,
   Scarcity Proposition, Deep Fog, Bastion Lemma, Light Step, Abundance Lemma. Their exact numbers are in the hypothesis
   records; the live brief lists the active ones in `match_modifiers`.
 - **Daily Challenge** (lobby, top right): the same map seed and two Hypotheses for everyone on a UTC date, against the Normal bot.
   Winning it extends a streak; results are stored on this computer only.
-- **Proofs** (lobby, top left): sixteen achievements, each rewarding a different way of winning; they are stored locally.
+- **Badges** (Turkish: Nişanlar; lobby, top left): sixteen achievements, each rewarding a different way of winning; they are stored locally.
 - **Coach notes** (end screen, button under the stats): up to four findings from your own match: idle workers, time stuck at the
   population cap, Age II timing, workers at 5:00, unspent resources, army size and economy compared with the enemy.
 

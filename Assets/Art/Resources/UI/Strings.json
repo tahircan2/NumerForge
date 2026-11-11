@@ -275,7 +275,7 @@
     },
     {
       "key": "ui.keys.saved.new.badges.appear.in.the.command.panel",
-      "en": "Keys saved. New badges appear in the command panel.",
+      "en": "Keys saved. New labels appear in the command panel.",
       "tr": "Tuşlar kaydedildi. Yeni etiketler komut panelinde görünür."
     },
     {
@@ -927,14 +927,14 @@
     },
     {
       "key": "proof.scores",
-      "en": "Proofs {0}–{1} (first to {2} wins)",
-      "tr": "Kanıt {0}–{1} ({2} kanıt kazanır)",
+      "en": "Seals {0}–{1} (first to {2} wins)",
+      "tr": "Mühür {0}–{1} ({2} mühür kazanır)",
       "keyed": true
     },
     {
       "key": "proof.chip",
-      "en": "Proofs {0}–{1}",
-      "tr": "Kanıt {0}–{1}",
+      "en": "Seals {0}–{1}",
+      "tr": "Mühür {0}–{1}",
       "keyed": true
     },
     {
@@ -1047,26 +1047,26 @@
     },
     {
       "key": "ach.new",
-      "en": "New proofs:",
-      "tr": "Yeni kanıtlar:",
+      "en": "New badges:",
+      "tr": "Yeni nişanlar:",
       "keyed": true
     },
     {
       "key": "ach.title",
-      "en": "Proofs",
-      "tr": "Kanıtlar",
+      "en": "Badges",
+      "tr": "Nişanlar",
       "keyed": true
     },
     {
       "key": "ach.button",
-      "en": "Proofs {0}/{1}",
-      "tr": "Kanıtlar {0}/{1}",
+      "en": "Badges {0}/{1}",
+      "tr": "Nişanlar {0}/{1}",
       "keyed": true
     },
     {
       "key": "ach.hint",
-      "en": "Sixteen proofs: each rewards a different way of playing.",
-      "tr": "On altı kanıt: her biri farklı bir oynayış tarzını ödüllendirir.",
+      "en": "Sixteen badges: each rewards a different way of playing.",
+      "tr": "On altı nişan: her biri farklı bir oynayış tarzını ödüllendirir.",
       "keyed": true
     },
     {
@@ -1131,8 +1131,8 @@
     },
     {
       "key": "ach.FIRST_PROOF.name",
-      "en": "First Proof",
-      "tr": "İlk İspat",
+      "en": "First Win",
+      "tr": "İlk Zafer",
       "keyed": true
     },
     {
@@ -1252,7 +1252,7 @@
     {
       "key": "ach.COMEBACK.name",
       "en": "Q.E.D. from Behind",
-      "tr": "Gerilerden Gelen Kanıt",
+      "tr": "Gerilerden Dönüş",
       "keyed": true
     },
     {
@@ -1263,14 +1263,14 @@
     },
     {
       "key": "ach.PROOF_VICTORY.name",
-      "en": "By Proof",
-      "tr": "İspatla",
+      "en": "By Seal",
+      "tr": "Mühürle",
       "keyed": true
     },
     {
       "key": "ach.PROOF_VICTORY.desc",
-      "en": "Win by completing the Obelisk Proof.",
-      "tr": "Obelisk İspatını tamamlayarak kazan.",
+      "en": "Win by completing the Obelisk's Seals.",
+      "tr": "Dikilitaş'ın Mühürlerini tamamlayarak kazan.",
       "keyed": true
     },
     {
@@ -1299,8 +1299,8 @@
     },
     {
       "key": "ach.DAILY_FIRST.name",
-      "en": "Daily Proof",
-      "tr": "Günlük Kanıt",
+      "en": "Daily Badge",
+      "tr": "Günlük Nişan",
       "keyed": true
     },
     {
@@ -1329,8 +1329,8 @@
     },
     {
       "key": "proof.active",
-      "en": "Proof target {0} · your ring total {1} · {2}s · {3}",
-      "tr": "Kanıt hedefi {0} · çemberdeki toplamın {1} · {2}sn · {3}",
+      "en": "Seal target {0} · your ring total {1} · {2}s · {3}",
+      "tr": "Mühür hedefi {0} · çemberdeki toplamın {1} · {2}sn · {3}",
       "keyed": true
     },
     {
@@ -1915,32 +1915,33 @@
     },
     {
       "key": "proof.start",
-      "en": "PROOF TASK: bring military units into the Obelisk ring so their Values add up to exactly {0}, then hold it for {1:0}s. Workers do not count.",
-      "tr": "KANIT GÖREVİ: Dikilitaş çemberine askeri birim götür; Değerlerinin toplamı tam {0} olsun ve {1:0} sn tut. İşçiler sayılmaz.",
+      "en": "SEAL TASK: bring military units into the Obelisk ring so their Values add up to exactly {0}, then hold it for {1:0}s. Workers do not count.",
+      "tr": "MÜHÜR GÖREVİ: Dikilitaş çemberine askeri birim götür; Değerlerinin toplamı tam {0} olsun ve {1:0} sn tut. İşçiler sayılmaz.",
       "keyed": true
     },
     {
       "key": "proof.won",
-      "en": "{0} proved {1}! Proofs {2}–{3}",
-      "tr": "{0}, {1} hedefini kanıtladı! Kanıtlar {2}–{3}",
+      "en": "{0} matched {1}! Seals {2}–{3}",
+      "tr": "{0}, {1} hedefini tutturdu! Mühürler {2}–{3}",
       "keyed": true
     },
     {
       "key": "proof.client.start",
-      "en": "PROOF TASK: make your military Value total in the Obelisk ring exactly {0} and hold it!",
-      "tr": "KANIT GÖREVİ: Dikilitaş çemberindeki askeri Değer toplamını tam {0} yap ve tut!",
+      "en": "SEAL TASK: make your military Value total in the Obelisk ring exactly {0} and hold it!",
+      "tr": "MÜHÜR GÖREVİ: Dikilitaş çemberindeki askeri Değer toplamını tam {0} yap ve tut!",
       "keyed": true
     },
     {
       "key": "proof.client.end",
-      "en": "Proofs {0}–{1}",
-      "tr": "Kanıtlar {0}–{1}",
+      "en": "Seals {0}–{1}",
+      "tr": "Mühürler {0}–{1}",
       "keyed": true
     },
     {
       "key": "proof.timeout",
-      "en": "No proof this time.",
-      "tr": "Bu tur kanıt kazanılmadı.",
+      "en": "No seal this time.",
+      "tr": "Bu tur mühür kazanılmadı.",
+      "source": "No proof this time.",
       "keyed": false
     },
     {
@@ -2301,8 +2302,8 @@
     },
     {
       "key": "ai.confidence",
-      "en": "Model estimate {0:F2}",
-      "tr": "Model tahmini {0:F2}",
+      "en": "AI confidence {0:0%}",
+      "tr": "AI güveni {0:0%}",
       "keyed": true
     },
     {
@@ -2312,39 +2313,33 @@
       "keyed": true
     },
     {
-      "key": "ai.snapshot",
-      "en": "Snapshot v{0} | Actions: {1}",
-      "tr": "Anlık durum v{0} | Eylemler: {1}",
-      "keyed": true
-    },
-    {
       "key": "ai.cost.train",
-      "en": "Authoritative Cost: {0}F {1}W {2}G | Pop: {3} | Building: {4}",
-      "tr": "Oyun maliyeti: {0}F {1}W {2}G | Nüfus: {3} | Bina: {4}",
+      "en": "Cost: {0} | Pop: {1} | Building: {2}",
+      "tr": "Maliyet: {0} | Nüfus: {1} | Bina: {2}",
       "keyed": true
     },
     {
       "key": "ai.cost.build",
-      "en": "Authoritative Cost: {0} | Req Age: {1}",
-      "tr": "Oyun maliyeti: {0} | Gerekli Çağ: {1}",
+      "en": "Cost: {0} | Requires Age {1}",
+      "tr": "Maliyet: {0} | Çağ {1} gerekir",
       "keyed": true
     },
     {
       "key": "ai.cost.move",
-      "en": "Tactical Action: Move {0} units → {1} | Cost: 0",
-      "tr": "Taktik: {0} birim → {1} | Maliyet: 0",
+      "en": "{0} units, target: {1}",
+      "tr": "{0} birim, hedef: {1}",
       "keyed": true
     },
     {
       "key": "ai.cost.research",
-      "en": "Authoritative Cost: {0} | Age: {1} | Tech: {2}",
-      "tr": "Oyun maliyeti: {0} | Çağ: {1} | Teknoloji: {2}",
+      "en": "Cost: {0} | Age {1} | {2}",
+      "tr": "Maliyet: {0} | Çağ {1} | {2}",
       "keyed": true
     },
     {
       "key": "ai.cost.tech.unknown",
-      "en": "Authoritative Cost: Unknown | Tech: {0}",
-      "tr": "Oyun maliyeti: bilinmiyor | Teknoloji: {0}",
+      "en": "Cost: unknown | {0}",
+      "tr": "Maliyet: bilinmiyor | {0}",
       "keyed": true
     },
     {
@@ -2539,12 +2534,6 @@
       "keyed": true
     },
     {
-      "key": "ai.latency",
-      "en": "{0} · {1:0.0}s",
-      "tr": "{0} · {1:0.0} sn",
-      "keyed": true
-    },
-    {
       "key": "ai.coverage",
       "en": "Knowledge coverage: {0}% of the map explored",
       "tr": "Bilgi kapsamı: haritanın %{0} kadarı keşfedildi",
@@ -2666,8 +2655,8 @@
     },
     {
       "key": "victory.proof.enemy",
-      "en": "{0} completed the Obelisk's Proof!",
-      "tr": "{0} Dikilitaş'ın Kanıtını tamamladı!",
+      "en": "{0} completed the Obelisk's Seals!",
+      "tr": "{0} Dikilitaş'ın Mühürlerini tamamladı!",
       "keyed": true
     },
     {
@@ -2730,13 +2719,8 @@
     },
     {
       "key": "feedback.extra.2",
-      "en": "Evidence: ",
-      "tr": "Kanıt: "
-    },
-    {
-      "key": "feedback.extra.3",
-      "en": "no tools used · ",
-      "tr": "araç kullanılmadı · "
+      "en": "Based on: ",
+      "tr": "Bilgi kaynağı: "
     },
     {
       "key": "feedback.extra.4",
@@ -2806,8 +2790,9 @@
     },
     {
       "key": "feedback.extra.17",
-      "en": "You completed the Obelisk's Proof!",
-      "tr": "Obelisk'in İspatını tamamladın!"
+      "en": "You completed the Obelisk's Seals!",
+      "tr": "Dikilitaş'ın Mühürlerini tamamladın!",
+      "source": "Obelisk'in İspatını tamamladın!"
     },
     {
       "key": "feedback.extra.18",
@@ -2831,8 +2816,9 @@
     },
     {
       "key": "feedback.extra.22",
-      "en": "Victory path: Proof",
-      "tr": "Zafer yolu: İspat"
+      "en": "Victory path: Seal",
+      "tr": "Zafer yolu: Mühür",
+      "source": "Zafer yolu: İspat"
     },
     {
       "key": "feedback.extra.23",
@@ -3285,8 +3271,8 @@
     },
     {
       "key": "training.name.Proof",
-      "en": "Proof",
-      "tr": "Kanıt",
+      "en": "Seal",
+      "tr": "Mühür",
       "keyed": true
     },
     {
@@ -3368,8 +3354,8 @@
     },
     {
       "key": "training.proof.timeout",
-      "en": "The Proof window ended. Choose Retry for a fresh practice event. Move the whole army into the circle, adjust the sum, then hold it. Normal Proof duration and scoring apply.",
-      "tr": "Kanıt penceresi kapandı. Yeni eğitim için Tekrar dene seç. Tüm orduyu çembere taşı; toplamı ayarla ve tut. Normal Kanıt süresi ve puanlama geçerli.",
+      "en": "The Seal window ended. Choose Retry for a fresh practice event. Move the whole army into the circle, adjust the sum, then hold it. Normal Seal duration and scoring apply.",
+      "tr": "Mühür penceresi kapandı. Yeni eğitim için Tekrar dene seç. Tüm orduyu çembere taşı; toplamı ayarla ve tut. Normal Mühür süresi ve puanlama geçerli.",
       "keyed": true
     },
     {
@@ -3428,8 +3414,8 @@
     },
     {
       "key": "lens.proof",
-      "en": "PROOF TASK • target {0} • {4} s left\nGoal: your military units within {6} m of the Obelisk must total exactly {0} Value and hold it {5} s (workers do not count; first to {7} Proofs wins).\nIn the ring now: {1} • selected units: {3}\n{8}",
-      "tr": "KANIT GÖREVİ • hedef {0} • kalan {4} sn\nAmaç: Dikilitaş'ın {6} m çevresindeki askeri birimlerinin Değer toplamı tam {0} olmalı ve {5} sn öyle kalmalı (işçiler sayılmaz; {7} Kanıt alan kazanır).\nŞu an çemberde: {1} • seçili birimler: {3}\n{8}",
+      "en": "SEAL TASK • target {0} • {4} s left\nGoal: your military units within {6} m of the Obelisk must total exactly {0} Value and hold it {5} s (workers do not count; first to {7} Seals wins).\nIn the ring now: {1} • selected units: {3}\n{8}",
+      "tr": "MÜHÜR GÖREVİ • hedef {0} • kalan {4} sn\nAmaç: Dikilitaş'ın {6} m çevresindeki askeri birimlerinin Değer toplamı tam {0} olmalı ve {5} sn öyle kalmalı (işçiler sayılmaz; {7} Mühür alan kazanır).\nŞu an çemberde: {1} • seçili birimler: {3}\n{8}",
       "keyed": true
     },
     {"key": "alert.UNDER_ATTACK", "en": "Your {0} is under attack", "tr": "{0} birimin saldırı altında", "keyed": true},
@@ -3731,6 +3717,65 @@
       "en": "✓ Total matches: hold still. If the rival matches too, nobody scores.",
       "tr": "✓ Toplam tuttu: yerinde bekle. Rakip de aynı anda tutarsa kimse puan almaz.",
       "keyed": true
+    },
+    {
+      "key": "zone.NorthForest",
+      "en": "North Forest",
+      "tr": "Kuzey Ormanı",
+      "source": "NorthForest"
+    },
+    {
+      "key": "zone.SouthForest",
+      "en": "South Forest",
+      "tr": "Güney Ormanı",
+      "source": "SouthForest"
+    },
+    {
+      "key": "zone.NorthMine",
+      "en": "North Mine",
+      "tr": "Kuzey Madeni",
+      "source": "NorthMine"
+    },
+    {
+      "key": "zone.SouthMine",
+      "en": "South Mine",
+      "tr": "Güney Madeni",
+      "source": "SouthMine"
+    },
+    {
+      "key": "zone.NorthGate",
+      "en": "North Gate",
+      "tr": "Kuzey Geçidi",
+      "source": "NorthGate"
+    },
+    {
+      "key": "zone.SouthGate",
+      "en": "South Gate",
+      "tr": "Güney Geçidi",
+      "source": "SouthGate"
+    },
+    {
+      "key": "zone.CentralWest",
+      "en": "Central West",
+      "tr": "Orta Batı",
+      "source": "CentralWest"
+    },
+    {
+      "key": "zone.CentralCenter",
+      "en": "Centre",
+      "tr": "Orta Alan",
+      "source": "CentralCenter"
+    },
+    {
+      "key": "zone.CentralEast",
+      "en": "Central East",
+      "tr": "Orta Doğu",
+      "source": "CentralEast"
+    },
+    {
+      "key": "ui.free",
+      "en": "Free",
+      "tr": "Ücretsiz"
     }
   ]
 }
