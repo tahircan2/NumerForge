@@ -131,7 +131,16 @@ def _paid_model():
 def _model_settings(effort: str) -> dict:
     """A non-reasoning model (gpt-4o-mini, gpt-4.1) answers HTTP 400 to any reasoning effort, so send it only when
     the model supports one."""
-    return {"openai_reasoning_effort": effort} if openai_model_profile(MODEL_NAME).get("openai_supports_reasoning") else {}
+    if not openai_model_profile(MODEL_NAME).get("openai_supports_reasoning"):
+        return {}
+    settings = {"openai_reasoning_effort": effort}
+    # AI-SPEED-03: optional and unset by default; measured 2026-11-11, none earned a default (see the task file). A fixed
+    # prompt cache key was tried too and cut cache hits from 28/46 to 9/46 turns, so there is none.
+    for env, key in (("OPENAI_TEXT_VERBOSITY", "openai_text_verbosity"), ("OPENAI_SERVICE_TIER", "openai_service_tier"),
+                     ("OPENAI_PROMPT_CACHE_RETENTION", "openai_prompt_cache_retention")):
+        if os.getenv(env):
+            settings[key] = os.getenv(env)
+    return settings
 
 
 _MCP_SERVER_DIR = Path(__file__).parent.parent / "mcp-server"
@@ -172,6 +181,8 @@ the host executes it.
 8. Never write a tile coordinate such as (68, 24) in `message`, a plan `summary` or an action `description`: the
    player cannot read tiles. Name the place by what is there ("the gold near your base", "the enemy Tower") or by its
    zone name. Tiles belong only in `target_tile`.
+9. The player sees only your final `message`. Never mention an earlier attempt of this turn, a correction, the
+   validator, Unity, tools or tool names: say in game terms what will be done, or what is missing and how much.
 
 ## Intent → kind
 - A question about rules, units, counters, costs or the current situation → "answer". Knowledge-only questions need
@@ -195,6 +206,8 @@ the host executes it.
 - A follow-up ("yes, do it", "make it 4") refers to the previous turns of this conversation.
 
 ## Plan rules
+- Keep plan text terse (every word costs the player waiting time): `summary` one short sentence, each action's
+  `reason` at most ~10 words, `description` at most ~6 words.
 - `actions`: 1-8 actions; each has `action_type` and a short non-empty `reason`.
 - TRAIN_UNIT: `unit_type`, `count` 1-20. Optional `target_tile` or `target_zone`: every unit of this order goes
   there as soon as it is trained (the destination belongs to this queued order; the manual rally is unchanged),
@@ -295,10 +308,11 @@ class Evidence(BaseModel):
 
 class AiReply(BaseModel):
     kind: Literal["answer", "plan", "clarify", "refuse"]
-    message: str = Field(description="Reply to the player in their language; plain text, no JSON, at most ~600 characters.")
+    message: str = Field(description="Reply to the player in their language; plain text, no JSON. Short: one to three "
+                         "sentences, more only when the player asks for an explanation; at most ~600 characters.")
     plan: Annotated[Optional[dict[str, Any]], WithJsonSchema({"anyOf": [_MODEL_PLAN_SCHEMA, {"type": "null"}]})] = Field(
         default=None, description="Only when kind is 'plan': the candidate ActionPlan.")
-    evidence: list[Evidence] = Field(default_factory=list)
+    evidence: list[Evidence] = Field(default_factory=list, description="At most 2 entries, each fact a short phrase.")
     assumptions: list[str] = Field(default_factory=list)
 
 
@@ -466,6 +480,8 @@ DIRECT_ANSWERS = os.getenv("AI_DIRECT_ANSWERS", "1") != "0"
 # plan already read from the game (a few ms each) and given as text. `need_tools` falls back to the tool loop.
 PREFETCH = os.getenv("AI_PREFETCH", "1") != "0"
 PREFETCH_TOOLS = ("get_army_status", "get_visible_enemies", "get_build_sites")
+# Read too when the game has them; a failed read is left out and `need_tools` covers a request that needed it.
+PREFETCH_OPTIONAL = ("get_recent_events", "get_weather_forecast")
 # Any of these keeps the tools: an order, or a question about single units, enemies or places.
 _NEEDS_TOOLS_WORDS = set("""kur kurun kuralim dik dikin yap yapin yapalim et edin evet tamam devam can hp us
 build train queue put place move send attack gather collect harvest research cast plan use make create start cancel
@@ -588,10 +604,11 @@ def _direct_instructions(ctx: RunContext[Deps]) -> str:
                 "the live situation, the facts and the rule summary. Unit ids come only from get_army_status, BUILD "
                 "tiles only from get_build_sites, other tiles only from the live situation or get_visible_enemies. "
                 "Cite what you used in `evidence` under these tool names.\n"
-                "If the request needs data that is not here (rule or description text beyond the rule summary, "
-                "recent events, weather, a cost estimate you cannot derive), do not guess: set `need_tools` to true, "
+                "If the request needs data that is not here (other rule or description text, a cost estimate you "
+                "cannot derive), do not guess: set `need_tools` to true, "
                 "`kind` to \"answer\" and `message` to \"\". The request is then handled again with the tools.\n\n"
-                + data)
+                + data + "\n\n### search_game_knowledge (already run for this request)\n"
+                + ("\n\n".join(f"[{r['source_id']}]\n{r['text']}" for r in ctx.deps.knowledge or []) or "(none)"))
     if ctx.deps.order:
         return (order_cost_facts(str(ctx.prompt or ""), ctx.deps.brief) +
                 "## This order is planned without tools\n"
@@ -727,6 +744,12 @@ def _own_units(ctx: RunContext[Deps]) -> dict:
     return found
 
 
+def _asked(ctx: RunContext[Deps]) -> str:
+    """Everything the player wrote in this conversation: a follow-up names the thing in an earlier turn."""
+    return " ".join([str(p.content) for m in ctx.messages for p in getattr(m, "parts", [])
+                     if isinstance(p, UserPromptPart) and isinstance(p.content, str)] + [str(ctx.prompt or "")])
+
+
 def _own_workers(ctx: RunContext[Deps]) -> set:
     return {uid for uid, (kind, _) in _own_units(ctx).items() if kind == "Worker"}
 
@@ -778,6 +801,11 @@ def situation_facts(brief: Any) -> dict:
     # AR-Q18: what each trainable unit still lacks, so a building's cost is never read as a unit's (live test).
     facts["short"] = {n: short for n in facts["trainable_now"]
                       if (short := {k: v - int(eco.get(k, 0)) for k, v in _UNIT_BY_NAME[n]["cost"].items() if v > int(eco.get(k, 0))})}
+    free = cap - pop
+    facts["max_now"] = {n: max(0, min([_QUEUE_SIZE - int(buildings.get(_UNIT_BY_NAME[n]["trainedAt"], {}).get("queued", 0)),
+                                       free // max(1, _UNIT_BY_NAME[n]["populationCost"])]
+                                      + [int(eco.get(k, 0)) // v for k, v in _UNIT_BY_NAME[n]["cost"].items() if v > 0]))
+                        for n in facts["trainable_now"]}
     facts["needs_building"] = {u["name"]: u["trainedAt"] for u in _UNITS if u["trainedAt"] not in finished}
     known = brief.get("enemy_buildings")
     facts["enemy_buildings"] = [
@@ -818,7 +846,8 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
     if facts["town_center_idle"]:
         lines.append("- The Town Center is not training anything.")
     trainable = [n + (" (needs " + ", ".join(f"{v} more {k}" for k, v in facts["short"][n].items()) + ")"
-                      if n in facts["short"] else " (affordable)") for n in facts["trainable_now"]]
+                      if n in facts["short"] else f" (up to {facts['max_now'][n]} now: resources, free population "
+                                                  "and queue room)") for n in facts["trainable_now"]]
     lines.append(f"- Trainable now (unit costs only, not building costs): {', '.join(trainable) or 'nothing'}. Not trainable until the building "
                  "is built (TRAIN_UNIT would be rejected; say so and offer to BUILD it): "
                  + (", ".join(f"{u} needs {b}" for u, b in facts["needs_building"].items()) or "none") + ".")
@@ -979,6 +1008,10 @@ def strip_coordinates(reply: AiReply) -> None:
         holder[key] = clean(holder[key])
 
 
+_SILENT_FIX = (". Fix it silently: the player never saw this attempt, so the final `message` must not mention it, a "
+               "rejection or a previous plan.")
+
+
 async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
     """Schema, then the host validator; problems go back to the model. On the last retry the reply passes on with its
     verdict (the gateway withholds a schema-invalid plan, the panel blocks approving a rejected one)."""
@@ -1004,7 +1037,7 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
         send_idle_scouts(str(ctx.prompt or ""), reply.plan, ctx.deps.brief)
         if not problem:
             problem = (gather_problem(str(ctx.prompt or ""), reply.plan, ctx.deps.brief, _own_workers(ctx))
-                       or redundant_problem(str(ctx.prompt or ""), reply.plan, ctx.deps.brief) or "")
+                       or redundant_problem(_asked(ctx), reply.plan, ctx.deps.brief) or "")
         # Asked once (the player may have meant the working unit) and never on the last try, which must be validated.
         if not problem and not ctx.deps.busy_warned and ctx.retry < ctx.max_retries:
             problem = busy_unit_problem(reply.plan, _own_units(ctx)) or ""
@@ -1020,7 +1053,7 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
     if ctx.deps.first_plan_valid is None:
         ctx.deps.first_plan_valid = not problem
     if problem and ctx.retry < ctx.max_retries:
-        raise ModelRetry("The ActionPlan is not valid: " + problem)
+        raise ModelRetry("The ActionPlan is not valid: " + problem + _SILENT_FIX)
     return reply
 
 
@@ -1137,15 +1170,22 @@ class AgentService:
         self._cancelled_tickets = {}
         self._tasks = {}
         self._request_lock = threading.Lock()
-        self._opened = False
+        self._opening = None  # the one task that opens the MCP session (held open for the service run)
         self._loop = asyncio.new_event_loop()
         threading.Thread(target=self._loop.run_forever, name="agent-loop", daemon=True).start()
 
+    async def _open(self) -> None:
+        if self._opening is None:  # only ever touched on the service loop, so one task opens it
+            self._opening = asyncio.ensure_future(self._toolset.__aenter__())
+        await self._opening
+
+    def warm(self) -> None:
+        """Start the MCP server process before the first question, which otherwise pays for it."""
+        asyncio.run_coroutine_threadsafe(self._open(), self._loop)
+
     async def _ask(self, query: str, session_id: str, conversation_id: Optional[str], ticket: Optional[str],
                    on_partial: Optional[Callable[[str], None]] = None, cancelled=None) -> dict:
-        if not self._opened:
-            await self._toolset.__aenter__()  # held open for the service run
-            self._opened = True
+        await self._open()
         history = []
         if conversation_id:
             remembered = self._memory.get(session_id)
@@ -1171,12 +1211,15 @@ class AgentService:
             deps.knowledge = [] if deps.order else knowledge_base.search(query)
         elif PREFETCH and brief_ok:
             fetched_at = time.perf_counter()
-            fetched = await asyncio.gather(*(self._toolset.direct_call_tool(t, {}, metadata=metadata)
-                                             for t in PREFETCH_TOOLS), return_exceptions=True)
-            if not any(isinstance(f, Exception) for f in fetched):  # a failed read keeps the tool loop, which reports it
-                deps.prefetch = dict(zip(PREFETCH_TOOLS, fetched))
+            names = PREFETCH_TOOLS + PREFETCH_OPTIONAL
+            fetched = dict(zip(names, await asyncio.gather(*(self._toolset.direct_call_tool(t, {}, metadata=metadata)
+                                                             for t in names), return_exceptions=True)))
+            # a failed required read keeps the tool loop, which reports it
+            if not any(isinstance(fetched[t], Exception) for t in PREFETCH_TOOLS):
+                deps.prefetch = {t: v for t, v in fetched.items() if not isinstance(v, Exception)}
+                deps.knowledge = knowledge_base.search(query)
                 ms = round((time.perf_counter() - fetched_at) * 1000)
-                deps.tool_trace.extend({"tool": t, "ms": ms, "auto": True, "prefetch": True} for t in PREFETCH_TOOLS)
+                deps.tool_trace.extend({"tool": t, "ms": ms, "auto": True, "prefetch": True} for t in deps.prefetch)
         if quick or deps.prefetch:
             result = await self._direct.run(query, **run)
             route = "direct" if quick else "prefetch"
