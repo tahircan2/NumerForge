@@ -37,7 +37,7 @@ Audit minimum: ≥6 units, ≥4 technologies, ≥5 rules.
 
 ## rule (rules.md)
 
-`rules_ages_technologies`, `rules_ai_security_rules`, `rules_building_prerequisites`, `rules_combat_rules`, `rules_controls_and_interface`, `rules_counter_relationships`, `rules_farms_towers_and_walls`, `rules_fog_of_war_rules`, `rules_hypotheses_daily_challenge_proofs_and_coach`, `rules_mathematical_operations`, `rules_obelisk_proof`, `rules_population_rules`, `rules_proactive_alerts`, `rules_resource_rules`, `rules_strategy_notes`, `rules_town_center_defense`, `rules_unit_tiers`, `rules_weather_rules`, `rules_win_condition`
+`rules_ages_technologies`, `rules_ai_security_rules`, `rules_building_prerequisites`, `rules_combat_rules`, `rules_controls_and_interface`, `rules_counter_relationships`, `rules_farms_towers_and_walls`, `rules_fog_of_war_rules`, `rules_hypotheses_daily_challenge_badges_and_coach`, `rules_mathematical_operations`, `rules_obelisk_seal`, `rules_population_rules`, `rules_proactive_alerts`, `rules_resource_rules`, `rules_strategy_notes`, `rules_town_center_defense`, `rules_unit_tiers`, `rules_weather_rules`, `rules_win_condition`
 
 ## technology (technologies.json)
 

@@ -83,7 +83,10 @@ public static class KnowledgeCoverage
         int whole = ExploredPercent(explored, fog.SizeX, fog.SizeY, new RectInt(0, 0, fog.SizeX, fog.SizeY));
         var parts = new List<string>();
         foreach (var (key, args) in Unknowns(explored, fog.SizeX, fog.SizeY, zones, enemyBase, enemyUnit))
+        {
+            if (key == "ai.unknown.zone") args[0] = UiText.Translate((string)args[0]);  // zone id -> its name
             parts.Add(UiText.Format(key, args));
+        }
         string line = UiText.Format("ai.coverage", whole);
         return parts.Count == 0 ? line : line + " · " + UiText.Format("ai.unknowns", string.Join("; ", parts));
     }

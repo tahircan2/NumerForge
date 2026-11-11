@@ -83,6 +83,17 @@ public static class LanguageChecks
                 string.Format(CultureInfo.InvariantCulture,entry.en,values); string.Format(CultureInfo.InvariantCulture,entry.tr,values);
                 if(!entry.keyed) Check(UiText.Translate(entry.en)==entry.tr,"Catalog aliases: "+entry.key);
             }
+            // Paket A: one word, one meaning. The Obelisk score is Mühür / Seal, achievements are Nişan / Badge, what an AI
+            // answer rests on is "Bilgi kaynağı" / "Based on"; the word all three used to share is gone.
+            foreach(var entry in UiText.Entries)
+            {
+                Check(!new[]{"kanıt","Kanıt","KANIT","ispat","İspat","İSPAT"}.Any(entry.tr.Contains),"Retired Turkish term in "+entry.key);
+                Check(entry.en.IndexOf("proof",StringComparison.OrdinalIgnoreCase)<0 && entry.en.IndexOf("evidence",StringComparison.OrdinalIgnoreCase)<0,"Retired English term in "+entry.key);
+                bool badge=entry.tr.IndexOf("nişan",StringComparison.OrdinalIgnoreCase)>=0 || entry.en.IndexOf("badge",StringComparison.OrdinalIgnoreCase)>=0;
+                Check(!badge || entry.key.StartsWith("ach.",StringComparison.Ordinal),"Badge wording outside achievements: "+entry.key);
+                bool seal=entry.tr.IndexOf("mühür",StringComparison.OrdinalIgnoreCase)>=0 || Regex.IsMatch(entry.en,@"\bseals?\b",RegexOptions.IgnoreCase);
+                Check(!seal || !new[]{"ach.title","ach.button","ach.new","ach.hint"}.Contains(entry.key),"Seal wording names achievements: "+entry.key);
+            }
             // Runtime literals shown through the translating TMP filter must exist in the catalog, or English mode shows Turkish.
             var shown=new Regex(@"(?:UiText\.Translate|HudOverlay\.Toast|SetState)\(\s*""([^""\\]*)""|\.text\s*=\s*""([^""\\]*)""|\.text\s*=(?!\s*\$)[^;]*\?\s*""([^""\\]*)""\s*:\s*""([^""\\]*)""");
             foreach(var file in System.IO.Directory.GetFiles("Assets/Scripts","*.cs",System.IO.SearchOption.AllDirectories))

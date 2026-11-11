@@ -239,7 +239,8 @@ the host executes it.
 - `confidence`: your own estimate (0-1) that the plan works in the current state, judged from the tool data.
 
 ## Game facts the brief carries
-- Obelisk Proof (`obelisk_proof`): while active, the non-worker units of a side standing within `zone_radius_m` of the
+- Obelisk Seal (`obelisk_proof`; the game shows the player "Seal" / "Mühür", so use that word and never "proof" or
+  "kanıt" for it): while active, the non-worker units of a side standing within `zone_radius_m` of the
   Obelisk must have Values summing to exactly `target` for `hold_s` seconds; first to `proofs_to_win` wins the match.
   Own unit Values are in `get_army_status` (`value`); compare `my_ring_total` with `target` and say which units to
   move in or out, or which ADD / MULTIPLY to cast.

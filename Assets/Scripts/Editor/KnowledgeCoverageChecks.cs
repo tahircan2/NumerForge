@@ -42,6 +42,12 @@ public static class KnowledgeCoverageChecks
         Check(!UiText.Format("ai.unknown.base_never").Contains("Town Center") && !UiText.Format("ai.unknown.base_never").Contains("Kent"),
             "Any enemy building counts as scouted, so the line no longer names the Town Center.");
         Check(KnowledgeCoverage.Line("Player1") == "" || !Application.isPlaying, "No fog grid outside a match gives no line.");
+        // Paket A: the basis line carries the cited facts, never a tool name; nothing cited gives no line.
+        var cited = new AgentGatewayResponse { model = "m", latency_ms = 900f };
+        Check(AiCommanderPanel.BasisLine(cited) == "", "An answer that cites nothing shows no basis line.");
+        cited.evidence.Add(new EvidenceItem { tool = "get_player_resources", fact = "Wood 40" });
+        string basis = AiCommanderPanel.BasisLine(cited);
+        Check(basis.EndsWith("Wood 40") && !basis.Contains("get_") && !basis.Contains("m ·"), "Basis line is the fact alone: " + basis);
         Debug.Log("AI knowledge coverage checks passed.");
     }
 
