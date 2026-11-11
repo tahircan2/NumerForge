@@ -1129,7 +1129,10 @@ def test_prefetched_request_is_one_model_request():
     def body(url, svc):
         real = svc._toolset.direct_call_tool
 
+        reads = []
+
         async def call(name, args, **kw):
+            reads.append(name)
             if name in canned:
                 assert kw["metadata"]["session_id"] == "Player1", "a prefetched read carries the asking session"
             return canned[name] if name in canned else await real(name, args, **kw)
@@ -1142,12 +1145,16 @@ def test_prefetched_request_is_one_model_request():
         assert seen[0][0] == [] and "w-idle" in seen[0][1] and "handled without tool calls" in seen[0][1], seen[0]
         assert first["action_plan"]["actions"][0]["target_tile"] == {"x": 7, "y": 9}, "a prefetched tile is a known tile"
         assert '"x": 7' in first["tool_outputs"], "prefetched data counts as tool data for the number check"
+        del reads[:]
+        canned["get_army_status"] = {"units": [{"unit_id": "w-later", "unit_type": "Worker", "activity": "IDLE"}]}
         second = svc.ask("Hava nasıl olacak, ona göre asker gönder.", "Player1")
+        assert reads.count("get_army_status") == 2 and reads.count("get_situation_brief") == 2, \
+            "the fallback reads the game again: " + str(reads)
+        assert "w-later" in seen[-1][1] and "w-idle" not in seen[-1][1], "the tool loop sees the state after the first try"
         assert second["route"] == "prefetch_fallback" and second["response"] == "araçlı", second
         assert second["tools_called"] == list(agent_runner.PREFETCH_TOOLS) + ["get_weather_forecast",
                                                                                "get_player_resources"], second
         assert "handled without tool calls" not in seen[-1][1] and "Already read for this request" in seen[-1][1]
-        assert "w-idle" in seen[-1][1], "the tool loop keeps what the tool-free try already read"
         assert seen[-1][0] and not set(seen[-1][0]) & set(agent_runner.PREFETCH_TOOLS), "and is not offered it again"
 
         async def broken(name, args, **kw):
