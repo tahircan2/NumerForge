@@ -1125,6 +1125,8 @@ def test_prefetched_request_is_one_model_request():
         real = svc._toolset.direct_call_tool
 
         async def call(name, args, **kw):
+            if name in canned:
+                assert kw["metadata"]["session_id"] == "Player1", "a prefetched read carries the asking session"
             return canned[name] if name in canned else await real(name, args, **kw)
         svc._toolset.direct_call_tool = call
         first = svc.ask("Üssümün yanına bir ev inşa et.", "Player1")
