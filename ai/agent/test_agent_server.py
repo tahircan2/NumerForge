@@ -313,13 +313,14 @@ def _scripted_service(reply_for, observe_instructions=None):
     return agent_runner.AgentService(model=FunctionModel(fn, stream_function=stream))
 
 
-def _with_bridge_and_gateway(service, body, direct=False):
+def _with_bridge_and_gateway(service, body, direct=False, prefetch=False):
     import agent_runner
     _FakeBridge.seen, _FakeBridge.tickets, _FakeBridge.verdict = [], [], None
     bridge = http.server.HTTPServer(("127.0.0.1", 0), _FakeBridge)
     threading.Thread(target=bridge.serve_forever, daemon=True).start()
     saved = (agent_runner._service, os.environ.get("OPENAI_API_KEY"), os.environ.get("UNITY_BRIDGE_URL"))
     saved_direct, agent_runner.DIRECT_ANSWERS = agent_runner.DIRECT_ANSWERS, direct  # tool-path tests by default
+    saved_prefetch, agent_runner.PREFETCH = agent_runner.PREFETCH, prefetch
     os.environ["OPENAI_API_KEY"] = "test"
     os.environ["UNITY_BRIDGE_URL"] = f"http://127.0.0.1:{bridge.server_port}"
     server = http.server.HTTPServer(("127.0.0.1", TEST_PORT), AgentGatewayHandler)
@@ -334,6 +335,7 @@ def _with_bridge_and_gateway(service, body, direct=False):
         bridge.server_close()
         agent_runner._service = saved[0]
         agent_runner.DIRECT_ANSWERS = saved_direct
+        agent_runner.PREFETCH = saved_prefetch
         for name, value in (("OPENAI_API_KEY", saved[1]), ("UNITY_BRIDGE_URL", saved[2])):
             if value is None: os.environ.pop(name, None)
             else: os.environ[name] = value
@@ -1093,3 +1095,57 @@ def test_plan_prefers_idle_units():
     assert agent_runner.busy_unit_problem(move("w1", "w2"), units) is None, "every idle worker is already in the plan"
     assert agent_runner.busy_unit_problem(move("s1"), units) is None, "no idle unit of that type"
     assert agent_runner.busy_unit_problem(move("ghost"), units) is None, "unknown ids are the validator's job"
+
+
+def test_prefetched_request_is_one_model_request():
+    """AI-PANEL-D: a plan request is tried once without tools, with army, enemies and build sites already read; the
+    plan is checked as usual, and `need_tools` falls back to the unchanged tool loop."""
+    import agent_runner
+    from pydantic_ai.models.function import FunctionModel
+    from pydantic_ai.messages import ModelResponse, ToolCallPart, ToolReturnPart
+    seen = []
+    canned = {"get_army_status": {"units": [{"unit_id": "w-idle", "unit_type": "Worker", "activity": "IDLE"}]},
+              "get_visible_enemies": [], "get_build_sites": {"sites": {"House": [{"x": 7, "y": 9}]}}}
+
+    def fn(messages, info):
+        seen.append(([t.name for t in info.function_tools], info.instructions or ""))
+        if not info.function_tools:  # prefetched pass
+            if "hava" in str(messages[-1].parts[-1].content).lower():
+                return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {
+                    "kind": "answer", "message": "", "need_tools": True})])
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {
+                "kind": "plan", "message": "Ev kuruyorum.", "plan": {"summary": "Ev", "confidence": 0.8, "actions": [
+                    {"action_type": "BUILD", "building_type": "House", "target_tile": {"x": 7, "y": 9},
+                     "reason": "Nüfus"}]}})])
+        if not any(isinstance(p, ToolReturnPart) for p in messages[-1].parts):
+            return ModelResponse(parts=[ToolCallPart("get_player_resources", {})])
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"kind": "answer", "message": "araçlı"})])
+
+    def body(url, svc):
+        real = svc._toolset.direct_call_tool
+
+        async def call(name, args, **kw):
+            if name in canned:
+                assert kw["metadata"]["session_id"] == "Player1", "a prefetched read carries the asking session"
+            return canned[name] if name in canned else await real(name, args, **kw)
+        svc._toolset.direct_call_tool = call
+        first = svc.ask("Üssümün yanına bir ev inşa et.", "Player1")
+        assert first["route"] == "prefetch" and first["step_count"] == 1 and first["kind"] == "plan", first
+        assert first["tools_called"] == list(agent_runner.PREFETCH_TOOLS), first
+        assert seen[0][0] == [] and "w-idle" in seen[0][1] and "handled without tool calls" in seen[0][1], seen[0]
+        assert first["action_plan"]["actions"][0]["target_tile"] == {"x": 7, "y": 9}, "a prefetched tile is a known tile"
+        assert '"x": 7' in first["tool_outputs"], "prefetched data counts as tool data for the number check"
+        second = svc.ask("Hava nasıl olacak, ona göre asker gönder.", "Player1")
+        assert second["route"] == "prefetch_fallback" and second["response"] == "araçlı", second
+        assert second["tools_called"] == ["get_player_resources"], second
+        assert "handled without tool calls" not in seen[-1][1], "the tool path keeps its unchanged instructions"
+
+        async def broken(name, args, **kw):
+            if name == "get_army_status":
+                raise RuntimeError("bridge down")
+            return await call(name, args, **kw)
+        svc._toolset.direct_call_tool = broken
+        third = svc.ask("Üssümün yanına bir ev inşa et.", "Player1")
+        assert third["route"] == "tools", "a failed read keeps the tool loop"
+
+    _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, prefetch=True)
