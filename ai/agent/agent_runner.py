@@ -1250,6 +1250,16 @@ class AgentService:
                 deps.knowledge, deps.validation, deps.first_plan_valid, deps.counter_fallback = None, None, None, False
                 # What was already read stays (see _held_instructions): the tool loop is offered only the other tools.
                 deps.order, deps.busy_warned = False, False
+                # The first try took seconds and the game moved on: the loop starts from a fresh read (a few ms each),
+                # never from the state the discarded try saw. A read that fails now is offered to the loop as a tool.
+                names = ["get_situation_brief", *(deps.prefetch or {})]
+                fresh = dict(zip(names, await asyncio.gather(*(self._toolset.direct_call_tool(t, {}, metadata=metadata)
+                                                               for t in names), return_exceptions=True)))
+                if not isinstance(fresh["get_situation_brief"], Exception):
+                    deps.brief = fresh["get_situation_brief"]
+                if deps.prefetch:
+                    deps.prefetch = {t: fresh[t] for t in deps.prefetch if not isinstance(fresh[t], Exception)}
+                    deps.tool_trace = [t for t in deps.tool_trace if not t.get("prefetch") or t["tool"] in deps.prefetch]
             elif deps.knowledge:
                 deps.tool_trace.append({"tool": "search_game_knowledge", "ms": 0, "direct": True})
         if result is None:
