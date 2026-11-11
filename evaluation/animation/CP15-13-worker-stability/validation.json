@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-11",
+  "baseCommit": "2471a426",
+  "collision": "Food/Wood overlap stays planar across 12 height/offset cases",
+  "motion": "Worker harvest full-body/cadence/contact and pick-plane checks passed",
+  "scene": "Assets/Scenes/MainScene.unity",
+  "dirty": false,
+  "playing": false,
+  "muted": true,
+  "compilerErrorEntries": 0,
+  "regressionFixture": "Temporary empty Edit scene; restored MainScene without saving",
+  "realPlayModes": "Normal Food/Wood 12 seconds; overlap Wood and Food 6 seconds each; all muted, zero model budget",
+  "limits": [
+    "Controlled fixture, no owner match reproduction",
+    "No Photon, Player build, long match or full phase acceptance"
+  ],
+  "runtimeConsoleObservation": "Curl error 52; origin unverified; no manual console clearing"
+}
