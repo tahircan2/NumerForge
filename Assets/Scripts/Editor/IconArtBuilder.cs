@@ -5,7 +5,7 @@ using UnityEngine;
 
 /// <summary>
 /// V11 icons (asset plan v3.0 §14) into Resources/UI/Icons, loaded by <see cref="UiTheme.Icon"/>: Unit_/Bld_ portraits
-/// rendered from the real prefabs (idle pose, orthographic camera, transparent), and drawn flat glyphs for the 7
+/// rendered from the real prefabs over a painted backdrop, and drawn flat glyphs for the 7
 /// operations (Op_, white so the UI tints them), 3 age badges (Age_) and 4 weather icons (Weather_).
 /// </summary>
 public static class IconArtBuilder
@@ -18,117 +18,163 @@ public static class IconArtBuilder
     public static void Build()
     {
         Directory.CreateDirectory(Out);
-        foreach (var t in System.Enum.GetNames(typeof(UnitType))) BuildUnitIcon(t);
-        foreach (var t in System.Enum.GetNames(typeof(BuildingType)))
-            Save("Bld_" + t, Render($"Assets/Art/Resources/Buildings/PF_BLD_{t}_Blue.prefab", bust: false, pitch: 28f, yaw: 150f));
+        BuildPortraits();
         BuildGlyphs();
         AssetDatabase.Refresh();
         Debug.Log("[IconArtBuilder] V11 icons built");
     }
 
+    [MenuItem("Tools/CSE377/Art/Build Portraits")]
+    public static void BuildPortraits()
+    {
+        foreach (var t in System.Enum.GetNames(typeof(UnitType))) BuildUnitIcon(t);
+        foreach (var t in System.Enum.GetNames(typeof(BuildingType))) BuildBuildingIcon(t);
+        BuildBuildingIcon("Academy_Age2");
+    }
+
     public static void BuildUnitIcon(string t)
     {
-        Save("Unit_" + t, Render($"Assets/Art/Resources/Units/PF_UNIT_{t}.prefab", bust: t != "Cavalry" && t != "Siege", pitch: 8f,
-            yaw: t is "Cavalry" or "Siege" ? 135f : 165f));
+        foreach (string team in new[] { "Player1", "Player2" })
+        {
+            var tex = Render($"Assets/Art/Resources/Units/PF_UNIT_{(t == "Scout" ? "Cavalry" : t)}.prefab", bust: t is not ("Cavalry" or "Scout" or "Siege"), pitch: 8f,
+                yaw: t is "Cavalry" or "Scout" or "Siege" ? 135f : 165f, team: team, scout: t == "Scout",
+                backdrop: t=="Worker"?"worker":t=="NumericAdept"?"adept":"military");
+            if (team == "Player1") SaveThumbnail("Unit_" + t,tex);
+            Save("Unit_" + t + "_" + TeamColors.Variant(team),tex);
+        }
         AssetDatabase.Refresh();
     }
 
     public static void BuildBuildingIcon(string type)
     {
-        Save("Bld_" + type, Render($"Assets/Art/Resources/Buildings/PF_BLD_{type}_Blue.prefab", bust: false, pitch: 28f, yaw: 150f));
+        foreach (string team in new[] { "Player1", "Player2" })
+        {
+            var tex = Render($"Assets/Art/Resources/Buildings/PF_BLD_{type}_{TeamColors.Variant(team)}.prefab", bust: false, pitch: 28f, yaw: 150f,team:team);
+            if (team == "Player1") SaveThumbnail("Bld_" + type,tex);
+            Save("Bld_" + type + "_" + TeamColors.Variant(team),tex);
+        }
         AssetDatabase.Refresh();
     }
 
-    private static Texture2D Render(string prefab, bool bust, float pitch, float yaw)
+    internal static Texture2D Render(string prefab, bool bust, float pitch, float yaw, string team = "Player1", bool scout = false,string backdrop = "military")
     {
-        var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(prefab));
-        go.transform.position = new Vector3(0f, -1000f, 0f);
-        // Humanoid clips only pose through a running Animator (SampleAnimation leaves a T-pose): settle the real idle state.
-        foreach (var a in go.GetComponentsInChildren<Animator>())
+        var source = AssetDatabase.LoadAssetAtPath<GameObject>(prefab);
+        if (source == null) throw new FileNotFoundException(prefab);
+        var preview = new PreviewRenderUtility();
+        var go = Object.Instantiate(source);
+        preview.AddSingleGO(go);
+        try
         {
-            a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-            a.applyRootMotion = false;
-            a.Rebind();
-            for (int i = 0; i < 6; i++) a.Update(0.25f);
-        }
-        foreach (var m in go.GetComponentsInChildren<MonoBehaviour>()) m.enabled = false;
+            TeamColors.Apply(go,team);
+            if (scout) TeamColors.Tint(go,new Color(.8f,.9f,1));
+            // Humanoid clips only pose through a running Animator (SampleAnimation leaves a T-pose): settle the real idle state.
+            foreach (var a in go.GetComponentsInChildren<Animator>())
+            {
+                a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                a.applyRootMotion = false;
+                a.Rebind();
+                for (int i = 0; i < 6; i++) a.Update(0.25f);
+            }
+            foreach (var m in go.GetComponentsInChildren<MonoBehaviour>()) m.enabled = false;
 
-        var rs = go.GetComponentsInChildren<Renderer>().Where(r => r is MeshRenderer or SkinnedMeshRenderer && r.enabled).ToArray();
-        // A skinned renderer's stored bounds are the rig's rest extents (arms out); the posed mesh is what must fit the frame.
-        Bounds PosedBounds(Renderer r)
+            var rs = go.GetComponentsInChildren<Renderer>().Where(r => r is MeshRenderer or SkinnedMeshRenderer && r.enabled).ToArray();
+            // A skinned renderer's stored bounds are the rig's rest extents (arms out); the posed mesh is what must fit the frame.
+            Bounds PosedBounds(Renderer r)
+            {
+                if (r is not SkinnedMeshRenderer sk) return r.bounds;
+                var baked = new Mesh();
+                sk.BakeMesh(baked, true);
+                var m = sk.transform.localToWorldMatrix;
+                var pb = new Bounds(m.MultiplyPoint3x4(baked.vertices[0]), Vector3.zero);
+                foreach (var v in baked.vertices) pb.Encapsulate(m.MultiplyPoint3x4(v));
+                Object.DestroyImmediate(baked);
+                return pb;
+            }
+            // Framing follows the bodies; a pike or staff towering over the head must not shrink the portrait.
+            var framing = rs.Where(r => r is SkinnedMeshRenderer).ToArray();
+            if (framing.Length == 0) framing = rs;
+            var b = PosedBounds(framing[0]);
+            foreach (var r in framing) b.Encapsulate(PosedBounds(r));
+            if (bust) // head and shoulders: the top 45 % of a standing figure
+            {
+                float top = b.max.y, h = b.size.y * 0.45f;
+                b = new Bounds(new Vector3(b.center.x, top - h * 0.5f, b.center.z), new Vector3(b.size.x, h, b.size.z));
+            }
+
+            var cam = preview.camera;
+            cam.orthographic = true;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Color.clear;
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 200f;
+            var rot = Quaternion.Euler(pitch, yaw, 0f);
+            cam.transform.rotation = rot;
+            // Fit the projected box, not its longest axis, so a side-on siege engine still fills the frame.
+            Vector2 lo = Vector2.positiveInfinity, hi = Vector2.negativeInfinity;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i >> 1 & 1) * 2 - 1, (i >> 2 & 1) * 2 - 1));
+                var q = new Vector2(Vector3.Dot(corner - b.center, rot * Vector3.right), Vector3.Dot(corner - b.center, rot * Vector3.up));
+                lo = Vector2.Min(lo, q);
+                hi = Vector2.Max(hi, q);
+            }
+            cam.orthographicSize = Mathf.Max(hi.x - lo.x, hi.y - lo.y) * 0.5f * 1.08f;
+            var mid = (lo + hi) * 0.5f;
+            cam.transform.position = b.center + rot * (Vector3)mid - cam.transform.forward * 60f;
+            preview.ambientColor = new Color(.48f,.51f,.57f);
+            preview.lights[0].intensity = 1.2f;
+            preview.lights[0].color = new Color(1f,.88f,.72f);
+            preview.lights[0].transform.rotation = Quaternion.Euler(35f,yaw+145f,0);
+            preview.lights[1].intensity = 1.15f;
+            preview.lights[1].color = new Color(.51f,.72f,1f);
+            preview.lights[1].transform.rotation = Quaternion.Euler(10f,yaw-50f,0);
+            preview.BeginStaticPreview(new Rect(0,0,512,512));
+            preview.Render();
+            var previous = RenderTexture.active;
+            RenderTexture.active = cam.targetTexture;
+            var alpha = new Texture2D(cam.targetTexture.width,cam.targetTexture.height,TextureFormat.RGBA32,false);
+            alpha.ReadPixels(new Rect(0,0,alpha.width,alpha.height),0,0);alpha.Apply();
+            RenderTexture.active = previous;
+            var rendered = preview.EndStaticPreview();
+            var tex = PortraitBackdrop(rendered,alpha,team,backdrop);
+            Object.DestroyImmediate(alpha);
+            Object.DestroyImmediate(rendered);
+            return tex;
+        }
+        finally { preview.Cleanup(); }
+    }
+
+    // The character remains the actual game model over the selected illustrated environment.
+    private static Texture2D PortraitBackdrop(Texture2D figure,Texture2D alpha,string team,string backdrop)
+    {
+        var art=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/Portraits/T_Portrait_"+backdrop+".png");
+        if(art==null || !art.isReadable)throw new System.InvalidOperationException("Import readable portrait source artwork: "+backdrop);
+        int n = figure.width;
+        var pixels = figure.GetPixels();
+        Color accent = TeamColors.Of(team);
+        for(int y=0;y<n;y++) for(int x=0;x<n;x++)
         {
-            if (r is not SkinnedMeshRenderer sk) return r.bounds;
-            var baked = new Mesh();
-            sk.BakeMesh(baked, true);
-            var m = sk.transform.localToWorldMatrix;
-            var pb = new Bounds(m.MultiplyPoint3x4(baked.vertices[0]), Vector3.zero);
-            foreach (var v in baked.vertices) pb.Encapsulate(m.MultiplyPoint3x4(v));
-            Object.DestroyImmediate(baked);
-            return pb;
+            float u=x/(float)n,v=y/(float)n;
+            Color background=Color.Lerp(art.GetPixelBilinear(u,v),accent,.025f)*.88f;
+            var fg=pixels[y*n+x];
+            pixels[y*n+x]=Color.Lerp(background,new Color(fg.r,fg.g,fg.b),alpha.GetPixelBilinear(u,v).a);
+            pixels[y*n+x].a=1;
         }
-        // Framing follows the bodies; a pike or staff towering over the head must not shrink the portrait.
-        var framing = rs.Where(r => r is SkinnedMeshRenderer).ToArray();
-        if (framing.Length == 0) framing = rs;
-        var b = PosedBounds(framing[0]);
-        foreach (var r in framing) b.Encapsulate(PosedBounds(r));
-        if (bust) // head and shoulders: the top 45 % of a standing figure
-        {
-            float top = b.max.y, h = b.size.y * 0.45f;
-            b = new Bounds(new Vector3(b.center.x, top - h * 0.5f, b.center.z), new Vector3(b.size.x, h, b.size.z));
-        }
-
-        var camGo = new GameObject("IconCam");
-        var cam = camGo.AddComponent<Camera>();
-        cam.orthographic = true;
-        cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = Color.clear;
-        cam.nearClipPlane = 0.1f;
-        cam.farClipPlane = 200f;
-        var rot = Quaternion.Euler(pitch, yaw, 0f);
-        camGo.transform.rotation = rot;
-        // Fit the projected box, not its longest axis, so a side-on siege engine still fills the frame.
-        Vector2 lo = Vector2.positiveInfinity, hi = Vector2.negativeInfinity;
-        for (int i = 0; i < 8; i++)
-        {
-            var corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i >> 1 & 1) * 2 - 1, (i >> 2 & 1) * 2 - 1));
-            var q = new Vector2(Vector3.Dot(corner - b.center, rot * Vector3.right), Vector3.Dot(corner - b.center, rot * Vector3.up));
-            lo = Vector2.Min(lo, q);
-            hi = Vector2.Max(hi, q);
-        }
-        cam.orthographicSize = Mathf.Max(hi.x - lo.x, hi.y - lo.y) * 0.5f * 1.08f;
-        var mid = (lo + hi) * 0.5f;
-        camGo.transform.position = b.center + rot * (Vector3)mid - camGo.transform.forward * 60f;
-
-        var lightGo = new GameObject("IconLight");
-        lightGo.AddComponent<Light>().type = LightType.Directional;
-        lightGo.transform.rotation = Quaternion.Euler(45f, yaw + 150f, 0f);
-
-        var ambient = (RenderSettings.ambientMode, RenderSettings.ambientLight);
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.62f, 0.60f, 0.58f);
-
-        var rt = RenderTexture.GetTemporary(Size, Size, 24, RenderTextureFormat.ARGB32);
-        rt.antiAliasing = 4;
-        cam.targetTexture = rt;
-        cam.Render();
-        RenderTexture.active = rt;
-        var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
-        tex.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
-        tex.Apply();
-        RenderTexture.active = null;
-        RenderTexture.ReleaseTemporary(rt);
-
-        (RenderSettings.ambientMode, RenderSettings.ambientLight) = ambient;
-        Object.DestroyImmediate(lightGo);
-        Object.DestroyImmediate(camGo);
-        Object.DestroyImmediate(go);
-        return tex;
+        var result=new Texture2D(n,n,TextureFormat.RGBA32,false);result.SetPixels(pixels);result.Apply();return result;
     }
 
     internal static void Save(string name, Texture2D tex)
     {
         File.WriteAllBytes(Out + name + ".png", tex.EncodeToPNG());
         Object.DestroyImmediate(tex);
+    }
+
+    // Small command icons stay small in memory; only the selected-entity portraits use the full artwork.
+    private static void SaveThumbnail(string name,Texture2D source)
+    {
+        var thumbnail=new Texture2D(Size,Size,TextureFormat.RGBA32,false);
+        for(int y=0;y<Size;y++)for(int x=0;x<Size;x++)thumbnail.SetPixel(x,y,source.GetPixelBilinear((x+.5f)/Size,(y+.5f)/Size));
+        thumbnail.Apply();Save(name,thumbnail);
     }
 
     // ---- drawn glyphs (unit square, y up) -------------------------------------------------------------------------

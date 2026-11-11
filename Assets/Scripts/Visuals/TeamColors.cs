@@ -15,7 +15,7 @@ public static class TeamColors
     private static readonly int Cloth1Id = Shader.PropertyToID("_CLOTH1COLOR");
     private static readonly int Cloth2Id = Shader.PropertyToID("_CLOTH2COLOR");
     private static readonly int ArmsId = Shader.PropertyToID("_COATOFARMSCOLOR");
-    // OV-20: the tunic/robe linen (Worker, Adept), the archer's coat leather (only the archer set uses LEATHER2), a dye
+    // Team accents leave most linen and leather natural; the archer's coat (only that set uses LEATHER2), a dye
     // on the dark leather (the archer's shoulders seen from the camera; boots and straps elsewhere) and the helmet plume
     // carry the team too. On the weapons shader only a shield's wood face does (the pike shaft, bow and axe handle share
     // that wood region but are other renderers).
@@ -40,8 +40,8 @@ public static class TeamColors
         block.SetTexture(MainTexId, Texture2D.whiteTexture);
         maskBlock ??= new MaterialPropertyBlock();
         Color team = Of(teamId);
-        maskBlock.SetColor(Cloth1Id, team);
-        maskBlock.SetColor(Cloth2Id, team * 0.85f);
+        maskBlock.SetColor(Cloth1Id, team * 0.85f);
+        maskBlock.SetColor(Cloth2Id, Color.Lerp(team,new Color(.8f,.72f,.55f),.18f));
         maskBlock.SetColor(ArmsId, team);
         maskBlock.SetColor(PlumeId, team);
         shieldBlock ??= new MaterialPropertyBlock();
@@ -53,9 +53,9 @@ public static class TeamColors
             else if (mat == null) continue;
             else if (mat.HasProperty(Cloth1Id))
             {
-                maskBlock.SetColor(Cloth3Id, Color.Lerp(mat.GetColor(Cloth3Id), team, 0.75f));
-                maskBlock.SetColor(Leather2Id, Color.Lerp(mat.GetColor(Leather2Id), team, 0.45f));
-                maskBlock.SetColor(Leather3Id, Color.Lerp(mat.GetColor(Leather3Id), team, 0.35f));
+                maskBlock.SetColor(Cloth3Id, Color.Lerp(mat.GetColor(Cloth3Id), team, 0.20f));
+                maskBlock.SetColor(Leather2Id, Color.Lerp(mat.GetColor(Leather2Id), team, 0.16f));
+                maskBlock.SetColor(Leather3Id, Color.Lerp(mat.GetColor(Leather3Id), team, 0.08f));
                 r.SetPropertyBlock(maskBlock);
             }
             else if (r.name.Contains("Shield") && mat.HasProperty(WoodId)) r.SetPropertyBlock(shieldBlock);

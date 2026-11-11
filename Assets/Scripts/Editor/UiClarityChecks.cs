@@ -82,6 +82,13 @@ public static class UiClarityChecks
 
     private static void CheckRibbon(RectTransform root, RectTransform ribbon)
     {
+        var mapFrame=(RectTransform)root.Find("AoE_BottomDeck/MiniMap_Frame");
+        var map=(RectTransform)mapFrame.Find("MapArea/MiniMap_RawImage");
+        Check(mapFrame.Find("MiniMap_Title")==null,"Minimap keeps its full frame without a title strip.");
+        Check(Mathf.Abs(map.rect.width-(mapFrame.rect.width-20))<.5f && Mathf.Abs(map.rect.height-(mapFrame.rect.height-20))<.5f,"Square map fills the gold frame's inner bounds.");
+        var portrait=(RectTransform)root.Find("AoE_BottomDeck/SelectionCard_Panel/Portrait");
+        var image=(RectTransform)portrait.Find("Image");
+        Check(Mathf.Abs(portrait.rect.width-portrait.rect.height)<.5f && image.rect.size==portrait.rect.size,"Portrait artwork fills its square gold frame.");
         var names = new[] { "FoodText_Chip", "WoodText_Chip", "GoldText_Chip", "EssenceText_Chip", "PopText_Chip",
             "Age_Plaque", "WeatherText_Chip", "NetStatusText_Chip", "Scoreboard_TopBtn", "AICommander_Tab", "AI_StatusBadge" };
         var boxes = new List<Rect>();

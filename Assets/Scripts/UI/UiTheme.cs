@@ -56,7 +56,8 @@ public static class UiTheme
     public static TMP_FontAsset Heading => heading != null ? heading : heading = Resources.Load<TMP_FontAsset>("UI/UI_Font_Heading");
 
     /// <summary>V11 icon/portrait/glyph from Resources/UI/Icons (IconArtBuilder); null if missing.</summary>
-    public static Sprite Icon(string name) => Resources.Load<Sprite>("UI/Icons/" + (name == "Unit_Scout" ? "Unit_Cavalry" : name)); // Scout shares the Cavalry art
+    public static Sprite Icon(string name) => Resources.Load<Sprite>("UI/Icons/" + name)
+        ?? (name == "Unit_Scout" ? Resources.Load<Sprite>("UI/Icons/Unit_Cavalry") : null);
 
     /// <summary>Icon on the left of a <see cref="Button"/>; the label moves right to clear it.</summary>
     public static Image ButtonIcon(Button b, string icon)

@@ -686,7 +686,11 @@ public class AoEHUDManager : MonoBehaviour
         else if (enemyUnit != null) currentTarget = enemyUnit;
         else if (obelisk != null) currentTarget = obelisk;
 
-        SetPortrait(currentTarget is Unit pu ? "Unit_" + pu.unitType : currentTarget is Building pb ? "Bld_" + pb.buildingType : null);
+        string portrait = currentTarget is Unit pu ? "Unit_" + pu.unitType : currentTarget is Building pb ? "Bld_" + pb.buildingType : null;
+        if (currentTarget is Building academy && academy.teamId == LocalTeam && academy.buildingType == BuildingType.Academy
+            && PlayerEconomy.Instance != null && PlayerEconomy.Instance.GetEconomy(academy.teamId).currentAge >= 2) portrait += "_Age2";
+        SetPortrait(portrait,
+            currentTarget is Unit ownerUnit ? ownerUnit.teamId : currentTarget is Building ownerBuilding ? ownerBuilding.teamId : null);
 
         int version = SelectionManager.Instance.SelectionVersion;
         int age = PlayerEconomy.Instance.GetEconomy(LocalTeam).currentAge;
@@ -728,10 +732,10 @@ public class AoEHUDManager : MonoBehaviour
         }
     }
 
-    private void SetPortrait(string icon)
+    private void SetPortrait(string icon,string team)
     {
         if (portraitImage == null) return;
-        var sprite = icon != null ? UiTheme.Icon(icon) : null;
+        var sprite = icon != null ? UiTheme.Icon(icon + "_" + TeamColors.Variant(team)) ?? UiTheme.Icon(icon) : null;
         bool visible = sprite != null;
         if (portraitImage.sprite == sprite && portraitImage.transform.parent.gameObject.activeSelf == visible) return;
         portraitImage.transform.parent.gameObject.SetActive(visible);

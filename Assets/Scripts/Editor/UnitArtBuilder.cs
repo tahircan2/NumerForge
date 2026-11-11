@@ -54,6 +54,7 @@ public static class UnitArtBuilder
         UnitMeshBatching.BuildSilhouetteMasks();
         AssetDatabase.SaveAssets();
         UnitAnimatorBuilder.AssignToPrefabs();
+        UnitSurfaceArtBuilder.Build();
         UnitMeshBatching.VerifyPrefabs();
         Debug.Log("[UnitArtBuilder] OV-02 unit prefabs built.");
     }
