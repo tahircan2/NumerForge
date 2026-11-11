@@ -1,0 +1,1 @@
+PASS hidden-state pixel parity, remembered stock, modal/pan, circular ping; minimap CPU p50=2,453ms p95=4,055ms (36 same-frame samples, not a full-game benchmark)

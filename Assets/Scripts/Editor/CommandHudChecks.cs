@@ -182,7 +182,7 @@ public static class CommandHudChecks
             && age.sizeDelta == new Vector2(300, compact ? 52 : 66), "Centered age plaque follows ribbon width");
         Check(((RectTransform)top).rect.height == (compact ? 120 : 68), "Ribbon rows follow canvas width");
         var portrait = (RectTransform)hud.portraitImage.transform.parent;
-        Check(portrait.rect.width >= 150 && portrait.rect.height >= 130, "Large unit/building portrait");
+        Check(portrait.rect.width >= 130 && portrait.rect.height >= 130 && Mathf.Abs(portrait.rect.width-portrait.rect.height)<.5f, "Large square portrait fills its frame");
         var grid = (RectTransform)hud.commandGridContainer;
         CheckLabelFit(grid);
         Debug.Log("[CommandHudChecks] Live layout PASS " + Screen.width + "x" + Screen.height + " scale=" + GameSettings.UiScale + " language=" + GameSettings.Language);

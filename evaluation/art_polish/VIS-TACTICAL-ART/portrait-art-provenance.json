@@ -1,0 +1,23 @@
+{
+  "date": "2026-11-12",
+  "tool": "Built-in image_gen imagegen (host-native; no project API key or external paid-provider account used)",
+  "intent": "Generated opaque backgrounds for NumerForge portrait baking",
+  "terms": "https://openai.com/policies/terms-of-use/",
+  "outputs": [
+    {
+      "role": "worker",
+      "prompt": "Create one square 1:1 finished painted environment artwork to serve as the BACKGROUND behind a medieval low-poly RTS worker's bust portrait in NumerForge. No people or foreground character. Rich, carefully painted storybook game art, stylized brushwork and dimensional shapes, consistent with a handsome medieval fantasy RTS. An artisan village at golden dawn: timber-framed workshop and old waterwheel toward the left edge, stacked split logs and harvest baskets low at the edges, a winding ochre lane, green fields, distant blue foothills and warm light through foliage. Detailed believable materials, lively yet tasteful colors, small environmental storytelling details. The middle vertical 45 percent is a low-contrast sunlit atmospheric clearing so the rendered character face and torso will read clearly there. The interesting buildings, branches and tools frame the sides; do not leave the whole picture empty. Muted teal shadows, honey amber light, aged brown wood, warm cream stone. Painterly illustration, sophisticated game card background, not photorealistic. No text, no lettering, no numerals, no UI, no border, no gold frame, no central halo or giant symbol, no characters. Full opaque artwork all the way to every edge, square composition.",
+      "path": "Assets/Art/Textures/Portraits/T_Portrait_worker.png"
+    },
+    {
+      "role": "adept",
+      "prompt": "Create one square 1:1 finished painted environment artwork to serve as the BACKGROUND behind a mathematical mage's bust portrait in NumerForge, a stylized medieval fantasy RTS. No people or foreground character. Rich, carefully hand-painted storybook game art with brushwork and dimensional forms. An ancient open-air scholarly observatory at twilight: intricately carved weathered stone arches framing the left and right edges, brass astrolabe and open books low to one side, a suspended crystal and tiny teal magical motes off-center near the sides, mountain sky visible beyond, mathematical geometry suggested by delicate compass engravings in the stone and celestial devices. Beautiful layered lighting: restrained turquoise glow, deep midnight blue, warm amber lantern light, antique brass, aged ivory stone. Make it detailed, atmospheric and expressive, not a flat gradient. The middle vertical 45 percent is a softer lower-contrast atmospheric opening so a rendered character's face and torso remain legible there; concentrate storytelling details at the edges. Sophisticated painterly RTS character card art, not photorealistic. No text, no lettering, no numerals, no diagrams of equations, no UI, no border or gold frame, no giant central halo, no characters. Full opaque artwork to every edge, square composition.",
+      "path": "Assets/Art/Textures/Portraits/T_Portrait_adept.png"
+    },
+    {
+      "role": "military",
+      "prompt": "Create one square 1:1 finished painted environment artwork used as the BACKGROUND behind unit and building portraits in NumerForge, a stylized low-poly medieval fantasy RTS. No foreground subject, no people. High-quality hand-painted storybook game illustration with confident brushwork, beautifully layered depth, and readable detailed environmental forms. A medieval frontier landscape after rain: crenellated stone bastion and timber palisade framing the left edge, archery practice camp and small unmarked dark cloth banners tucked toward the right edge, wet winding road and mossy stones at the lower edges, an old bridge and forest valley receding toward blue mountains, amber early-evening sunlight breaking through clouds. Rich teal-blue shadows, restrained warm gold light, natural green woods, warm weathered stone and leather-brown wood. It should feel like a real place from a polished RTS, not generic abstract art. Keep the middle vertical 45 percent atmospheric and low-contrast to support a rendered character face or building in front, with interesting artwork on the sides and in the distant layers. No text, no lettering, no numerals, no visible heraldic faction logos, no UI, no border or gold frame, no central halo, no people, no weapons as foreground objects. Opaque detailed artwork all the way to every edge, square composition.",
+      "path": "Assets/Art/Textures/Portraits/T_Portrait_military.png"
+    }
+  ]
+}

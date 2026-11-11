@@ -3787,8 +3787,8 @@
     },
     {
       "key": "minimap.legend",
-      "en": "MINIMAP\nSquares: your troops and buildings. Diamonds: enemies. Hollow diamonds: last seen; current position unknown. Smaller coloured squares: known resources. Outline rectangle: camera view.\nClick or drag to move the camera.",
-      "tr": "MİNİ HARİTA\nKareler: dost birlik ve binalar. Elmaslar: düşmanlar. İçi boş elmaslar: son görülen konum; şimdiki konum bilinmiyor. Küçük renkli kareler: bilinen kaynaklar. Çerçeve: kameranın görüşü.\nKamerayı taşımak için tıkla veya sürükle."
+      "en": "TACTICAL MAP\nBlue dots: your troops. Red spearheads: enemy troops in sight. Rooftops and towers: buildings. Faded outlines: last known buildings; current state unknown. Trees, wheat and ore: discovered resources. Spirals: Essence. Gold outline: camera view.\nClick or drag to move the camera.",
+      "tr": "TAKTİK HARİTA\nMavi noktalar: dost birlikler. Kırmızı mızrak uçları: görüşteki düşman birlikleri. Çatılar ve kuleler: binalar. Soluk çizgiler: son bilinen binalar; güncel durum bilinmiyor. Ağaç, başak ve cevher: keşfedilmiş kaynaklar. Sarmallar: Esans. Altın çizgi: kameranın görüşü.\nKamerayı taşımak için tıkla veya sürükle."
     },
     {
       "key": "group.workers.might",
