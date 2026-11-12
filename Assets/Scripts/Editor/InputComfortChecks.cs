@@ -46,8 +46,8 @@ public static class InputComfortChecks
             var selected=new GameObject("Selection").AddComponent<SelectionTween>(); Invoke(selected,"OnEnable");
             Check(selected.Scale==1,"No selection bounce");
             var counter=new GameObject("Counter",typeof(RectTransform)).AddComponent<TextMeshProUGUI>().gameObject.AddComponent<ResourceCounterTween>();
-            counter.Set(1); counter.Set(9); counter.Pulse();
-            Check(counter.GetComponent<TMP_Text>().text=="9" && counter.transform.localScale==Vector3.one,"Immediate value without pulse");
+            counter.Set(1); counter.Set(9); counter.Pulse(); counter.Shortfall();
+            Check(counter.GetComponent<TMP_Text>().text=="9" && counter.transform.localScale==Vector3.one && counter.transform.localRotation==Quaternion.identity,"Immediate value without pulse or wobble");
             var spin=new GameObject("Spin").AddComponent<UiSpin>(); Invoke(spin,"Update");
             Check(spin.transform.rotation==Quaternion.identity,"UI rotation frozen");
             var weather=new GameObject("Flash").AddComponent<WeatherVfx>();
