@@ -2509,8 +2509,8 @@
     },
     {
       "key": "help.controls",
-      "en": "Select: left-click or drag · double-click picks the same type · Ctrl+1..9 stores a group, 1..9 recalls it\n\nMove: right-click · Shift + right-click for waypoints · tap A then left-click to attack-move · A + Shift + left-click patrols\n\nStop / Attack / Hold: Z / X / C · Formations: L Line, B Box, K Battle, F Flank\n\nCamera: WASD · wheel zooms · Q/E rotate · Home resets · F4 map centre\n\nF1 Town Center · F2 last attack · Shift+F2 military buildings · F3 idle worker · N builder · Space last event · Ctrl+A whole army · F5 AI Commander · TAB scoreboard · ESC pause",
-      "tr": "Seçim: sol tık veya sürükle · aynı türü seçmek için çift tık · Ctrl+1..9 grup kaydet, 1..9 çağır\n\nHareket: sağ tık · Shift + sağ tık yol noktaları · A'ya dokun + sol tık: saldırarak ilerle · A + Shift + sol tık: devriye\n\nDurdur / Saldır / Koru: Z / X / C · Düzenler: L Hat, B Kutu, K Savaş, F Kanat\n\nKamera: WASD · tekerlek yakınlaştır · Q/E döndür · Home sıfırla · F4 haritanın ortasına\n\nF1 Ana Kale · F2 son saldırı · Shift+F2 askerî binalar · F3 boştaki işçi · N inşaatçı · Space son olay · Ctrl+A tüm ordu · F5 AI Komutan · TAB maç tablosu · ESC duraklat",
+      "en": "Select: left-click or drag · double-click picks the same type · Ctrl+1..9 stores a group, 1..9 recalls it\n\nMove: right-click · Shift + right-click for waypoints · tap A then left-click to attack-move · A + Shift + left-click patrols\n\nStop / Attack / Hold: Z / X / C · Formations: L Line, B Box, K Battle, F Flank\n\nCamera: WASD · wheel zooms · Q/E rotate · Home resets · F4 map centre\n\nF1 Town Center · F2 last attack · Shift+F2 military buildings · F3 idle worker · N builder · M production strip (Shift = 5) · Space last event · Ctrl+A whole army · F5 AI Commander · TAB scoreboard · ESC pause",
+      "tr": "Seçim: sol tık veya sürükle · aynı türü seçmek için çift tık · Ctrl+1..9 grup kaydet, 1..9 çağır\n\nHareket: sağ tık · Shift + sağ tık yol noktaları · A'ya dokun + sol tık: saldırarak ilerle · A + Shift + sol tık: devriye\n\nDurdur / Saldır / Koru: Z / X / C · Düzenler: L Hat, B Kutu, K Savaş, F Kanat\n\nKamera: WASD · tekerlek yakınlaştır · Q/E döndür · Home sıfırla · F4 haritanın ortasına\n\nF1 Ana Kale · F2 son saldırı · Shift+F2 askerî binalar · F3 boştaki işçi · N inşaatçı · M üretim şeridi (Shift = 5) · Space son olay · Ctrl+A tüm ordu · F5 AI Komutan · TAB maç tablosu · ESC duraklat",
       "keyed": true
     },
     {
@@ -3827,6 +3827,8 @@
     {"key": "quick.idle.workers", "en": "Idle workers: {0}", "tr": "Boştaki işçi: {0}", "keyed": true},
     {"key": "quick.idle.producers", "en": "Idle production: {0}", "tr": "Boş üretim: {0}", "keyed": true},
     {"key": "quick.idle.workers.tip", "en": "Click: next idle worker. Double-click: select them all.", "tr": "Tıkla: sıradaki boştaki işçi. Çift tıkla: hepsini seç.", "keyed": true},
+    {"key": "feedback.quick.train", "en": "{1} × {0} queued", "tr": "{1} × {0} sıraya alındı", "keyed": true},
+    {"key": "feedback.quick.none", "en": "No building can train {0} now", "tr": "Şu an hiçbir bina {0} üretemiyor", "keyed": true},
     {"key": "quick.idle.producers.tip", "en": "Click: next building with an empty training queue.", "tr": "Tıkla: üretim sırası boş olan sıradaki bina.", "keyed": true},
     {"key": "unit.good", "en": "Good against: {0}", "tr": "İyi: {0}", "keyed": true},
     {"key": "unit.weak", "en": "Weak against: {0}", "tr": "Zayıf: {0}", "keyed": true},

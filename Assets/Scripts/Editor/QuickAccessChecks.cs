@@ -27,7 +27,7 @@ public static class QuickAccessChecks
                 Check(UiText.Format("quick.idle.workers", 3).Contains("3"), "idle worker chip shows the count");
                 Check(UiText.Format("quick.idle.producers", 2).Contains("2"), "idle production chip shows the count");
                 foreach (var key in new[] { "feedback.focus.workers", "feedback.builder", "feedback.builder.none",
-                    "quick.idle.workers.tip", "quick.idle.producers.tip" })
+                    "quick.idle.workers.tip", "quick.idle.producers.tip", "feedback.quick.train", "feedback.quick.none" })
                     Check(!string.IsNullOrWhiteSpace(UiText.Format(key, 1)), key + " has text");
                 // O4: every plain command explains itself; matchups come from units.json
                 foreach (var tip in new[] { "Stop", "Attack", "Hold", "Stop Order", "Stop All", "Attack Hostile", "Charge Hostiles",
@@ -41,7 +41,7 @@ public static class QuickAccessChecks
                 Check(AoEHUDManager.Matchups(UnitType.Siege).Contains(UiText.Translate("Buildings")) && (l == 1 || !AoEHUDManager.Matchups(UnitType.Siege).Contains("Buildings")),
                     "Siege target is translated");
                 Check(l == 0 || UiText.Translate("Hold") != "Hold", "the worker's Hold button is translated");
-                Check(UiText.Format("help.controls").Contains("Space") && UiText.Format("help.controls").Contains("N "), "controls card lists N and Space");
+                Check(UiText.Format("help.controls").Contains("Space") && UiText.Format("help.controls").Contains("N ") && UiText.Format("help.controls").Contains("M "), "controls card lists N, M and Space");
             }
         }
         finally { GameSettings.Language = language; }

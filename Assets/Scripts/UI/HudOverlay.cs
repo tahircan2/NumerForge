@@ -87,6 +87,36 @@ public class HudOverlay : MonoBehaviour
         idleProducerChip.gameObject.SetActive(false);
     }
 
+    private RectTransform stripRow;
+
+    public static void ToggleProductionStrip()
+    {
+        var o = Instance;
+        if (o == null || o.stripRow == null || AoEHUDManager.Instance == null) return;
+        bool open = !o.stripRow.gameObject.activeSelf;
+        o.stripRow.gameObject.SetActive(open);
+        if (!open) return;
+        for (int i = o.stripRow.childCount - 1; i >= 0; i--) Destroy(o.stripRow.GetChild(i).gameObject);
+        var hud = AoEHUDManager.Instance;
+        foreach (var type in AoEHUDManager.ProducibleTypes(hud.LocalTeam))
+        {
+            var t = type;
+            var b = UiTheme.Button(o.stripRow.gameObject, "Train_" + t, Vector2.zero, Vector2.zero, hud.GetUnitTitle(t), UiTheme.ButtonWood,
+                () => hud.QuickTrain(t, Keyboard.current != null && Keyboard.current.shiftKey.isPressed ? 5 : 1), UiTheme.SizeSmall);
+            b.gameObject.AddComponent<LayoutElement>().preferredWidth = 150f;
+        }
+    }
+
+    private void BuildProductionStrip(GameObject canvas)
+    {
+        stripRow = UiTheme.Rect(canvas, "ProductionStrip", new Vector2(0f, 1f), new Vector2(0f, 1f));
+        UiTheme.At(stripRow, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -140f), new Vector2(900f, 34f));
+        var h = stripRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+        h.spacing = 8f; h.childAlignment = TextAnchor.MiddleLeft;
+        h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = false; h.childForceExpandHeight = true;
+        stripRow.gameObject.SetActive(false);
+    }
+
     private static Button Chip(GameObject row, string name, UnityEngine.Events.UnityAction onClick, string tipKey, out TMP_Text label)
     {
         var b = UiTheme.Button(row, name, Vector2.zero, Vector2.zero, "", UiTheme.ButtonWood, onClick, UiTheme.SizeSmall);
@@ -144,6 +174,7 @@ public class HudOverlay : MonoBehaviour
         tip.gameObject.SetActive(false);
 
         BuildQuickChips(canvas);
+        BuildProductionStrip(canvas);
 
         // Active match hypotheses, small and quiet under the resource ribbon.
         hypothesisLabel = UiTheme.Text(canvas, "HypothesisBadge", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -134f), new Vector2(620f, -106f),
