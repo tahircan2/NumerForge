@@ -112,6 +112,11 @@ public static class UiClarityChecks
             for (int j = 0; j < boxes.Count; j++) Check(!box.Overlaps(boxes[j]), "Overlapping ribbon: "+names[i]+" / "+names[j]+" at width "+root.rect.width);
             boxes.Add(box);
         }
+        if(notifications!=null)
+        {
+            var bellBox=Box(root,(RectTransform)root.Find("NotificationBell"));
+            foreach(var other in boxes)Check(!bellBox.Overlaps(other),"Notification bell clears the ribbon at width "+root.rect.width);
+        }
     }
 
     private static void CheckMenu(RectTransform root, RectTransform menu)

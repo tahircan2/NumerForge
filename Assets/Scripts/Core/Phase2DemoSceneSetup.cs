@@ -327,8 +327,9 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         }, UiTheme.SizeBody);
         UiTheme.At((RectTransform)board.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-rx, -8f), new Vector2(130f, 52f));
         rx += 130f + gap;
-        aoeHud.networkStatusText = Chip(top, "NetStatusText", true, rx, 210f, UiTheme.ArcaneGlow, UiTheme.Ivory, "HOST");
-        rx += 210f + gap;
+        rx += 44f + gap; // slot for NotificationCenter's bell (positioned from the Tablo button)
+        aoeHud.networkStatusText = Chip(top, "NetStatusText", true, rx, 152f, UiTheme.ArcaneGlow, UiTheme.Ivory, "HOST");
+        rx += 152f + gap;
         aoeHud.weatherText = Chip(top, "WeatherText", true, rx, 236f, new Color(0.75f, 0.92f, 1f), new Color(0.75f, 0.92f, 1f), "Clear (1.0x)");
         aoeHud.weatherIcon = ChipIcon(aoeHud.weatherText);
 
