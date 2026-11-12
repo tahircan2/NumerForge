@@ -793,6 +793,11 @@ public class AoEHUDManager : MonoBehaviour
             networkStatusText.text = TrainingFlow.Selected != TrainingFlow.Lesson.None ? UiText.Translate("TRAINING") : "";
             networkStatusText.color = UiTheme.GoldText;
         }
+        if (networkStatusText != null)
+        {
+            var chip = networkStatusText.transform.parent != null ? networkStatusText.transform.parent.parent : null; // text → viewport → chip
+            if (chip != null && chip.name.EndsWith("_Chip")) chip.gameObject.SetActive(networkStatusText.text.Length > 0);
+        }
     }
 
     private object lastSelectedTarget = null;
