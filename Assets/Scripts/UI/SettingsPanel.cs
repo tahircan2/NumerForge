@@ -128,9 +128,7 @@ public static class SettingsPanel
         Cycle(list, refresher, "Parlamayı azalt", () => GameSettings.ReducedFlashes ? "Açık" : "Kapalı", _ => GameSettings.ReducedFlashes = !GameSettings.ReducedFlashes);
 
         list = pages[4];
-        var bindings = CommandBindingsPanel.Build(overlay);
-        var keyRow = Row(list, "Komut tuşları").gameObject;
-        UiTheme.Button(keyRow, "OpenKeys", new Vector2(.43f,.08f),new Vector2(.99f,.92f),"Düzenle…",UiTheme.ButtonWood,()=>bindings.SetActive(true),UiTheme.SizeBody);
+        CommandBindingsPanel.BuildInline(list);
 
         list = pages[2];
         var ai = AiSettingsPanel.Build(overlay);
@@ -139,11 +137,17 @@ public static class SettingsPanel
             () => ai.SetActive(true), UiTheme.SizeBody);
 
         var close = UiTheme.Button(root, "Close", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), "Kapat", UiTheme.ButtonWood,
-            () => { PlayerPrefs.Save(); overlay.SetActive(false); ai.SetActive(false); bindings.SetActive(false); }, UiTheme.SizeBody);
+            () => { PlayerPrefs.Save(); overlay.SetActive(false); ai.SetActive(false); }, UiTheme.SizeBody);
         var rt = (RectTransform)close.transform;
         rt.pivot = new Vector2(0.5f, 0f);
         rt.sizeDelta = new Vector2(220f, 46f);
-        rt.anchoredPosition = new Vector2(0f, 18f);
+        rt.anchoredPosition = new Vector2(110f, 18f);
+        var reset = UiTheme.Button(root, "ResetDefaults", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), "Varsayılana dön", UiTheme.ButtonWood,
+            GameSettings.ResetDefaults, UiTheme.SizeBody);
+        var rr = (RectTransform)reset.transform;
+        rr.pivot = new Vector2(0.5f, 0f);
+        rr.sizeDelta = new Vector2(240f, 46f);
+        rr.anchoredPosition = new Vector2(-130f, 18f);
 
         showTab(0);
         overlay.SetActive(false);
@@ -167,7 +171,6 @@ public static class SettingsPanel
         { "Kamera hızı", "Klavye ve kenar kaydırma hızı." },
         { "Kenardan kaydırma", "Fare ekran kenarındayken kamerayı kaydırır." },
         { "Üretim şeridi", "M ile açılan hızlı üretim şeridi; hep açık da olabilir." },
-        { "Komut tuşları", "Komut düğmelerinin klavye tuşları." },
         { "Yapay Zekâ", "Yapay zekâ komutanı ve servis durumu." },
         { "Hareketi azalt", "Sayı sıçraması, titreme ve sarsıntı gibi hareketleri kapatır." },
         { "Atmosfer", "Hava ve sis efektlerini azaltır." },
