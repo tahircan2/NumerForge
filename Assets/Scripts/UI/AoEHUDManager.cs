@@ -190,6 +190,16 @@ public class AoEHUDManager : MonoBehaviour
         ShowStatusMessage(sent > 0 ? UiText.Format("feedback.palette.gather", sent, UiText.Translate(type.ToString())) : UiText.Format("feedback.palette.none"));
     }
 
+    // The command panel only exists while something in it can be pressed.
+    private void UpdateCommandPanelVisibility()
+    {
+        if (commandGridContainer == null || commandGridContainer.parent == null || commandGridContainer.parent.parent == null) return;
+        bool any = false;
+        foreach (Transform c in commandGridContainer) if (c.gameObject.activeSelf) { any = true; break; }
+        var panel = commandGridContainer.parent.parent.gameObject;
+        if (panel.activeSelf != any) panel.SetActive(any);
+    }
+
     public void FocusBuilding(Building b) => Focus(b.gameObject);
 
     public void CancelLastQueued(Building b)
@@ -560,6 +570,7 @@ public class AoEHUDManager : MonoBehaviour
     private void LateUpdate()
     {
         RefreshTacticalLens();
+        UpdateCommandPanelVisibility();
         if (Time.unscaledTime >= nextRibbonRefresh)
         {
             nextRibbonRefresh = Time.unscaledTime + HudTextInterval;
