@@ -367,6 +367,21 @@ public class LobbyNetworkUI : MonoBehaviour
 
         loadingScreen = UiTheme.Rect(root, "Loading", Vector2.zero, Vector2.one).gameObject;
         loadingScreen.AddComponent<Image>().color = new Color(0.02f, 0.03f, 0.05f, 1f);
+        // A real match frame behind the cover, graded down so the emblem and text stay readable.
+        var shot = UiTheme.Rect(loadingScreen, "Shot", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+        var shotImg = shot.gameObject.AddComponent<Image>();
+        shotImg.sprite = Resources.Load<Sprite>("UI/NF_BgLoading");
+        shotImg.raycastTarget = false;
+        shotImg.color = shotImg.sprite != null ? new Color(0.78f, 0.82f, 0.9f) : Color.clear;
+        var shotFit = shot.gameObject.AddComponent<AspectRatioFitter>();
+        shotFit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+        shotFit.aspectRatio = 16f / 9f;
+        var shotDrift = shot.gameObject.AddComponent<UiDrift>();
+        shotDrift.parallaxPixels = 0f;
+        UiTheme.Shade(loadingScreen, "ShotGrade", Vector2.zero, Vector2.one, "NF_Vignette", new Color(0.01f, 0.02f, 0.05f, 0.9f));
+        var centre = UiTheme.Shade(loadingScreen, "ShotCentre", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), "NF_Glow", new Color(0.01f, 0.02f, 0.05f, 0.85f));
+        centre.rectTransform.sizeDelta = new Vector2(1500f, 1100f);
+        UiTheme.Shade(loadingScreen, "ShotBottom", Vector2.zero, new Vector2(1f, 0.25f), "NF_GradV", new Color(0.01f, 0.02f, 0.04f, 0.9f));
         var ring = UiTheme.Light(loadingScreen, "Ring", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Color(0.45f, 0.72f, 1f, 0.28f), "NF_RuneRing");
         ring.rectTransform.sizeDelta = new Vector2(820f, 820f);
         ring.rectTransform.anchoredPosition = new Vector2(0f, 70f);
