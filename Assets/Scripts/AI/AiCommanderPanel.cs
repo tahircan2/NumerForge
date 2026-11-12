@@ -763,7 +763,8 @@ public class AiCommanderPanel : MonoBehaviour
                     if (image != null && mapPreview != null)
                     {
                         image.raycastTarget = true;
-                        var select = item.GetComponent<Button>() ?? item.AddComponent<Button>();
+                        var select = item.GetComponent<Button>();
+                        if (select == null) select = item.AddComponent<NfButton>();
                         select.targetGraphic = image;
                         select.onClick.AddListener(() => { mapPreview.Select(plan, action); });
                         suffix += "\n<color=#A8B7C7>" + UiText.Format("plan.preview.hint") + "</color>";

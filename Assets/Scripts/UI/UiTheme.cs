@@ -225,7 +225,7 @@ public static class UiTheme
         var back = plate ? Sliced(rt.gameObject, "NF_Pill", new Color(WoodDark.r, WoodDark.g, WoodDark.b, 0.95f), true)
                          : rt.gameObject.AddComponent<Image>();
         if (!plate) back.color = Color.clear;  // still the click target
-        var b = rt.gameObject.AddComponent<Button>();
+        Button b = rt.gameObject.AddComponent<NfButton>();
         b.targetGraphic = back;
         if (onClick != null) b.onClick.AddListener(onClick);
         // (x, y, length, angle) of each bar, as shares of the side
