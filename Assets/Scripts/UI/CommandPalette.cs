@@ -11,8 +11,8 @@ using UnityEngine.InputSystem;
 /// </summary>
 public class CommandPalette : MonoBehaviour
 {
-    public enum Kind { None, Train, Build, Gather }
-    public struct Intent { public Kind kind; public UnitType unit; public BuildingType building; public ResourceType resource; public int count; }
+    public enum Kind { None, Train, Build, Gather, Research }
+    public struct Intent { public Kind kind; public UnitType unit; public BuildingType building; public ResourceType resource; public string tech; public int count; }
 
     static readonly (string word, ResourceType type)[] ResourceWords =
     {
@@ -38,7 +38,7 @@ public class CommandPalette : MonoBehaviour
     }
 
     /// <summary>Names are the on-screen title and the English enum name; the first prefix match wins (units, buildings, resources).</summary>
-    public static Intent Parse(string text, IEnumerable<(UnitType type, string[] names)> units, IEnumerable<(BuildingType type, string[] names)> buildings)
+    public static Intent Parse(string text, IEnumerable<(UnitType type, string[] names)> units, IEnumerable<(BuildingType type, string[] names)> buildings, IEnumerable<(string key, string[] names)> techs = null)
     {
         var intent = new Intent { count = 1 };
         var parts = Norm(text).Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
@@ -50,6 +50,9 @@ public class CommandPalette : MonoBehaviour
             foreach (var name in names) if (Matches(q, name)) { intent.kind = Kind.Train; intent.unit = type; return intent; }
         foreach (var (type, names) in buildings)
             foreach (var name in names) if (Matches(q, name)) { intent.kind = Kind.Build; intent.building = type; return intent; }
+        if (techs != null)
+            foreach (var (key, names) in techs)
+                foreach (var name in names) if (Matches(q, name)) { intent.kind = Kind.Research; intent.tech = key; return intent; }
         foreach (var (word, type) in ResourceWords)
             if (word.StartsWith(q)) { intent.kind = Kind.Gather; intent.resource = type; return intent; }
         return intent;
@@ -97,11 +100,16 @@ public class CommandPalette : MonoBehaviour
         var buildings = new List<(BuildingType, string[])>();
         foreach (BuildingType bt in System.Enum.GetValues(typeof(BuildingType)))
             if (!GameData.GetBuilding(bt).isStartingBuilding) buildings.Add((bt, new[] { UiText.Translate(bt.ToString()), bt.ToString() }));
-        var intent = Parse(text, units, buildings);
+        var techs = new List<(string, string[])>();
+        foreach (bool researchable in new[] { true, false })
+            foreach (var t in GameData.Technologies)
+                if (PlayerEconomy.Instance.CanResearch(t.key, team, out _) == researchable) techs.Add((t.key, new[] { UiText.Translate(t.name), t.name }));
+        var intent = Parse(text, units, buildings, techs);
         switch (intent.kind)
         {
             case Kind.Train: hud.QuickTrain(intent.unit, intent.count); break;
             case Kind.Build: hud.PaletteBuild(intent.building); break;
+            case Kind.Research: hud.ResearchByKey(intent.tech); break;
             case Kind.Gather: hud.SendIdleWorkersTo(intent.resource); break;
             default:
                 if (AiCommanderPanel.Instance != null)
