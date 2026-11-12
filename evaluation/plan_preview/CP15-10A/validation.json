@@ -1,0 +1,66 @@
+{
+  "task": "CP15-10A",
+  "date": "2026-11-12",
+  "integratedMaster": "2d569f2fe5a73c6e6e07a0446c5e4c174fd28d56",
+  "scope": "10A and match notification center only; 10B/10C withdrawn by owner; not full phase acceptance",
+  "editMode": {
+    "compileClean": true,
+    "releaseGate": 17,
+    "historyAndProjectionChecks": true,
+    "quickAccessChecks": true,
+    "layoutCases": 42
+  },
+  "play": {
+    "muted": true,
+    "gameAiApiCalls": 0,
+    "budgetUsd": 0,
+    "isolatedProfile": true,
+    "scene": "MainScene",
+    "eightRowsFiveActionTypes": true,
+    "noWorldMutation": true,
+    "notificationCategoriesReadCleanup": true,
+    "bellMeshAndLocateText": true,
+    "smoothLocateAcrossFrames": true,
+    "escapeInjection": true,
+    "explanatoryUiResponsePreservesPreview": true,
+    "integratedLocatedToastEntry": true,
+    "notes": "Native Editor fixtures, not physical input or real-model/Photon acceptance. Normal smooth camera arrival checked separately from synchronous button assertions."
+  },
+  "restored": {
+    "playing": false,
+    "compileClean": true,
+    "sceneDirty": false,
+    "profileUnchanged": true,
+    "productRestored": true,
+    "ui": 1.09620762,
+    "language": 0,
+    "mute": true,
+    "temporaryGameViewRemoved": true,
+    "quality": 1,
+    "vSync": 1
+  },
+  "limitations": [
+    "New Windows Player build",
+    "Real Photon peers, disconnect and rematch matrix",
+    "Physical input/high-DPI/device acceptance",
+    "Owner final visual/usability acceptance",
+    "120-entry minimum-device load and crowd/weather/zoom/GPU performance",
+    "Paid real model responses/strategy quality",
+    "Full master audit and step11"
+  ],
+  "artefacts": [
+    "source-receipt.json",
+    "release-gate.json",
+    "release-gate-failed.json",
+    "edit-checks.txt",
+    "live-checks.txt",
+    "quick-access-integration.txt",
+    "layout.csv",
+    "smooth-locate.txt",
+    "escape-check.txt",
+    "followup-check.txt",
+    "notifications-task-tr-fixture.png",
+    "notifications-general-en-fixture.png",
+    "plan-preview-tr-fixture.png"
+  ]
+}

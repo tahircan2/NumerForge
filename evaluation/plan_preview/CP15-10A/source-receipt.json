@@ -1,0 +1,76 @@
+{
+  "utc": "2026-11-12T08:17:06.694326+00:00",
+  "integratedMaster": "2d569f2fe5a73c6e6e07a0446c5e4c174fd28d56",
+  "testedHead": "f8d1d816679ff1a15fa47bf23693c87e42d7fb95",
+  "sourceNote": "Tested working-tree byte hashes before final evidence/documentation commit. Integration preserved upstream QUICK-ACCESS-1 and AI-STALE-PLAN-REFRESH. Last production diff after live capture is XML comment placement only; gate compiled this final state.",
+  "sources": [
+    {
+      "path": "Assets/Art/Resources/UI/Strings.json",
+      "sha256": "7b468257a8b38a9d49c2f7243b6344a3e26f01eafe5035f91d036f13684b7725"
+    },
+    {
+      "path": "Assets/Scripts/AI/AiCommanderPanel.cs",
+      "sha256": "075b4be5a958afa3af8fe3bc1469be3dd202cfb3795218916108f0609f219af7"
+    },
+    {
+      "path": "Assets/Scripts/AI/AiPlanPreview.cs",
+      "sha256": "12adf6c29c19bac761d32f2329127ad8dca23d5b9a4cdb378ca4b312c38bc521"
+    },
+    {
+      "path": "Assets/Scripts/AI/AiPlanPreview.cs.meta",
+      "sha256": "753f24a44a9add0558e0b218709709c7db67d30c88e60e4d0f69127ba6cb99f5"
+    },
+    {
+      "path": "Assets/Scripts/AI/ProactiveAlertService.cs",
+      "sha256": "8ea3d48caaf4d3f5748f21d7b792a4cd01404dde7aca5ccd8917b145593f17fd"
+    },
+    {
+      "path": "Assets/Scripts/Core/SelectionManager.cs",
+      "sha256": "00831687b75efbe5c98feb51f58b484d1e5cea7cebafc02e3aa9aedfbfb8d623"
+    },
+    {
+      "path": "Assets/Scripts/Editor/PlanNotificationChecks.cs",
+      "sha256": "7e1cce52a8c51bf913b7711cfba3c7cab5f7f2a99c4631e16d967ede18e81ac5"
+    },
+    {
+      "path": "Assets/Scripts/Editor/PlanNotificationChecks.cs.meta",
+      "sha256": "55c58d66d3844bda885ce49636bb61d44be6c4a1d00ec684f3db22e1bd97ed5f"
+    },
+    {
+      "path": "Assets/Scripts/Editor/UiClarityChecks.cs",
+      "sha256": "353408a213258aafe103200efac52d864ca05bccd9d45df5da449576af29f08d"
+    },
+    {
+      "path": "Assets/Scripts/UI/EscMenuUI.cs",
+      "sha256": "4e19209cde2eda0f03dfa70df136b04521a8464d52dfb8927b2b2b4388f89559"
+    },
+    {
+      "path": "Assets/Scripts/UI/HudOverlay.cs",
+      "sha256": "37566e34097d637e9c23aee09ef58e664921fa22e4392431bdb00fd62225a607"
+    },
+    {
+      "path": "Assets/Scripts/UI/NotificationCenter.cs",
+      "sha256": "a9cc7d4b5c44a181ce2eba4a665312e4bb41e866a986e2b0fd640e3ac7fd6a62"
+    },
+    {
+      "path": "Assets/Scripts/UI/NotificationCenter.cs.meta",
+      "sha256": "2d95f2eaf64c0d6a79d14900573ae48c7a664e3a704e9625dc4a148dd0fea25b"
+    },
+    {
+      "path": "Assets/Scripts/World/ObeliskProofManager.cs",
+      "sha256": "c4236270c5bc906dcf3e3792a302d27755d1b79b32e015e9e29868bee70c2e97"
+    }
+  ],
+  "aiPackageManifestSha256": "835efb09df210be467d0d64e08fa34954ead424a30a030cbce2365979077719d",
+  "gameDataFingerprint": "SSOT_SHA256_v1:6dea9d557dc9eaeefc5ac586208cd28b92b79502ac95c8bca06a261c6ebba465",
+  "aiPackageFiles": 224,
+  "packageRebuild": "Existing ai/build_package.py, exit0; scratch/cp15-10a/package-build-integrated.log. Local generated package only, no paid provider call.",
+  "preserved": {
+    "qualitySettingsSha256": "5a7f2001180e8a57db8ff4a9db7c30f45ab9655ce7c210dc49a69809ce076817",
+    "personalImagesVerified": 272,
+    "personalProfileHashUnchanged": true,
+    "aiSourceAndKnowledgeMatchIntegratedMaster": true,
+    "unitAnimationAndPortraitAssetsUnchanged": true,
+    "sceneAndProjectSettingsUnchanged": true
+  }
+}
