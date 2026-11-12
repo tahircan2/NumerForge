@@ -25,8 +25,15 @@ public class HudOverlay : MonoBehaviour
     private Sprite arrowSprite;
     private float nextAlertPoll, nextAlertVoice;
 
+    public NotificationCenter Notifications { get; private set; }
     /// <param name="at">Where it happened: the toast becomes clickable and Space jumps there.</param>
-    public static void Toast(string msg, Vector3? at = null) { if (Instance != null) Instance.AddToast(msg, at); }
+    public static void Toast(string msg, Vector3? at = null) => Toast(msg, NotificationGroup.General, at);
+    public static void Toast(string msg, NotificationGroup group, Vector3? position = null)
+    {
+        if (Instance == null) return;
+        Instance.AddToast(msg, position);
+        Instance.Notifications?.Add(UiText.Translate(msg), group, position);
+    }
 
     // Quick access (2026-11-12): idle workers and idle production, one click away under the ribbon.
     private Button idleWorkerChip, idleProducerChip;
@@ -136,6 +143,8 @@ public class HudOverlay : MonoBehaviour
         hypothesisLabel = UiTheme.Text(canvas, "HypothesisBadge", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -134f), new Vector2(620f, -106f),
             15f, UiTheme.GoldText, "", TextAlignmentOptions.Left);
         hypothesisLabel.raycastTarget = false;
+        Notifications = canvas.AddComponent<NotificationCenter>();
+        Notifications.Initialize(canvas);
     }
 
     private TextMeshProUGUI hypothesisLabel;

@@ -96,7 +96,7 @@ public class ObeliskProofManager : MonoBehaviour
         Remaining = C.eventDurationSeconds;
         hold1 = hold2 = 0f;
         Active = true;
-        Announce(UiText.Format("proof.start",Target,C.holdSeconds));
+        Announce(UiText.Format("proof.start",Target,C.holdSeconds), NotificationGroup.Task);
     }
 
     /// <summary>Skip only the opening wait in the explicit local Proof lesson; scoring and target generation stay canonical.</summary>
@@ -124,17 +124,17 @@ public class ObeliskProofManager : MonoBehaviour
         Announce(message);
     }
 
-    private static void Announce(string message)
+    private static void Announce(string message, NotificationGroup group = NotificationGroup.Result)
     {
         Debug.Log($"[ObeliskProof] {message}");
         AoEHUDManager.Instance?.ShowStatusMessage(message);
-        HudOverlay.Toast(message);
+        HudOverlay.Toast(message, group, FindObelisk()?.transform.position);
     }
 
     /// <summary>Client: mirror the host's event state; announce changes.</summary>
     public void ApplyHost(bool active, int target, float remaining, int p1, int p2)
     {
-        if (active && (!Active || target != Target)) Announce(UiText.Format("proof.client.start",target));
+        if (active && (!Active || target != Target)) Announce(UiText.Format("proof.client.start",target), NotificationGroup.Task);
         else if (!active && Active) Announce(UiText.Format("proof.client.end",p1,p2));
         Active = active; Target = target; Remaining = remaining; ProofsP1 = p1; ProofsP2 = p2;
     }

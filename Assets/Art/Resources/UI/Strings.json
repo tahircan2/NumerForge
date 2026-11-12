@@ -3850,6 +3850,27 @@
     {"key": "tip.Drop Off", "en": "Carries what the workers hold to the nearest drop-off building.", "tr": "İşçiler ellerindekini en yakın teslim binasına götürür.", "keyed": true},
     {"key": "tip.Caster", "en": "Picks which Numeric Adept casts the next operation.", "tr": "Sıradaki işlemi hangi Sayı Ustasının yapacağını seçer.", "keyed": true},
     {"key": "tip.Select Workers", "en": "Selects your workers within 25 m of this building.", "tr": "Bu binanın 25 m çevresindeki işçilerini seçer.", "keyed": true},
-    {"key": "tip.Forecast", "en": "Shows the coming weather over the Contested Center.", "tr": "Çekişmeli Merkez'de beklenen havayı gösterir.", "keyed": true}
+    {"key": "tip.Forecast", "en": "Shows the coming weather over the Contested Center.", "tr": "Çekişmeli Merkez'de beklenen havayı gösterir.", "keyed": true},
+    {"key": "notifications.title", "en": "Notification center", "tr": "Bildirim merkezi"},
+    {"key": "notifications.group0", "en": "Seal tasks", "tr": "Mühür görevleri"},
+    {"key": "notifications.group1", "en": "Seal results", "tr": "Mühür sonuçları"},
+    {"key": "notifications.group2", "en": "Notifications", "tr": "Bildirimler"},
+    {"key": "notifications.clearRead", "en": "Clear read", "tr": "Okunanları temizle"},
+    {"key": "notifications.clearAll", "en": "Clear history", "tr": "Geçmişi temizle"},
+    {"key": "notifications.retention", "en": "120 entries/match · Read general notices: 5 min", "tr": "120 kayıt/maç · Okunan genel kayıtlar: 5 dk"},
+    {"key": "notifications.live", "en": "LIVE TASK · Target {0} · {1} s left\nYour Might in the ring: {2} · Seals P1 {3} / P2 {4}", "tr": "CANLI GÖREV · Hedef {0} · {1} sn kaldı\nHalkadaki kendi Kudretin: {2} · Mühür P1 {3} / P2 {4}"},
+    {"key": "notifications.noTask", "en": "No active Seal task.\nSeals P1 {0} / P2 {1}", "tr": "Şu an etkin Mühür görevi yok.\nMühür P1 {0} / P2 {1}"},
+    {"key": "notifications.historyHint", "en": "History reflects the event when received. Locate moves the camera without giving an order.", "tr": "Geçmiş kayıtlar olay anını gösterir. Konum düğmesi emir vermeden kamerayı taşır."},
+    {"key": "notifications.empty", "en": "No entries in this section.", "tr": "Bu bölümde kayıt yok."},
+    {"key": "notifications.ago", "en": "{0} s ago", "tr": "{0} sn önce"},
+    {"key": "notifications.new", "en": "New", "tr": "Yeni"},
+    {"key": "notifications.locate", "en": "Locate", "tr": "Konuma git"},
+    {"key": "plan.preview.hint", "en": "Select to preview · direction line is not a safe route", "tr": "Önizlemek için seç · yön çizgisi güvenli rota değildir"},
+    {"key": "plan.preview.noLocation", "en": "This step has no map destination", "tr": "Bu adımın harita hedefi yok"},
+    {"key": "plan.effect.unavailable", "en": "Effect unavailable: target or caster unavailable.", "tr": "Etki hesaplanamıyor: hedef veya uygulayıcı uygun değil."},
+    {"key": "plan.effect.unknown", "en": "Might unknown; no exact outcome shown.", "tr": "Kudret bilinmiyor; kesin sonuç gösterilmiyor."},
+    {"key": "plan.effect.conditional", "en": "Outcome conditional: earlier effects, area or readiness may change.", "tr": "Sonuç koşula bağlı: önceki etki, alan veya uygunluk değişebilir."},
+    {"key": "plan.effect.approach", "en": "Approach required; Might on arrival is uncertain.", "tr": "Önce yaklaşma gerekiyor; varıştaki Kudret kesin değil."},
+    {"key": "plan.effect.value", "en": "Immediate Might: {0} → {1}", "tr": "Anlık Kudret: {0} → {1}"}
   ]
 }
