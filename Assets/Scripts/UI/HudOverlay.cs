@@ -106,8 +106,31 @@ public class HudOverlay : MonoBehaviour
     private readonly Building[] cardBuildings = new Building[CardCount];
     private readonly List<TMP_Text> altLabels = new();
 
+    private int shownMinimapSize = -1;
+
+    // C6: the bottom dock grows with the minimap; the selection card and command grid slide right by the extra width.
+    public static readonly int[] MinimapPercents = { 100, 125, 150 };
+
+    private void ApplyMinimapSize()
+    {
+        int index = GameSettings.MinimapSize;
+        if (index == shownMinimapSize || canvasRect == null) return;
+        var deck = canvasRect.Find("AoE_BottomDeck") as RectTransform;
+        var frame = deck != null ? deck.Find("MiniMap_Frame") as RectTransform : null;
+        var card = deck != null ? deck.Find("SelectionCard_Panel") as RectTransform : null;
+        var grid = deck != null ? deck.Find("CommandPanel") as RectTransform : null;
+        if (frame == null || card == null || grid == null) return;
+        shownMinimapSize = index;
+        float side = 264f * MinimapPercents[index] / 100f, extra = side - 264f;
+        frame.sizeDelta = new Vector2(side, side);
+        card.anchoredPosition = new Vector2(292f + extra, card.anchoredPosition.y);
+        grid.anchoredPosition = new Vector2(868f + extra, grid.anchoredPosition.y);
+        deck.sizeDelta = new Vector2(1400f + extra, Mathf.Max(280f, side + 16f));
+    }
+
     private void UpdateProduction()
     {
+        ApplyMinimapSize();
         var sm = SelectionManager.Instance;
         var hud = AoEHUDManager.Instance;
         if (sm == null || hud == null || stripRow == null) return;
@@ -290,6 +313,7 @@ public class HudOverlay : MonoBehaviour
         {
             Vector3 pos = at.Value;
             lastEventPos = pos;
+            MiniMapController.Current?.Ping(pos, UiTheme.GoldGlow);
             msg = UiText.Translate(msg);
             plate.gameObject.AddComponent<Button>().onClick.AddListener(() =>
             {
