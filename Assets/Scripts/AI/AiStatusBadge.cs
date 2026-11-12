@@ -106,7 +106,7 @@ public class AiStatusBadge : MonoBehaviour
 
     private void ShowReady()
     {
-        Show(lastLatencyMs<0f ? UiText.Format("ai.service.ready",model) : UiText.Format("ai.badge.ready.time",model,lastLatencyMs/1000f),UiTheme.Muted);
+        Show("",UiTheme.Muted); // ready needs no words on the player's screen; model and service state live in Settings → AI
         readyText=true;
         failureReason=null;
     }
