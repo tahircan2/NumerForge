@@ -19,8 +19,11 @@ public static class UiTheme
     public static readonly Color GoldGlow = new Color(1f, 0.95f, 0.66f);
     public static readonly Color Ivory = new Color(0.95f, 0.93f, 0.88f);
     public static readonly Color Muted = new Color(0.60f, 0.66f, 0.76f);
-    public static readonly Color ButtonWood = new Color(0.27f, 0.31f, 0.43f);           // iron plate (secondary)
-    public static readonly Color ButtonBronze = new Color(0.62f, 0.44f, 0.19f);         // forged bronze (primary)
+    public static readonly Color ButtonWood = new Color(0.15f, 0.21f, 0.38f);           // night blue: orders (default)
+    public static readonly Color ButtonBronze = new Color(0.62f, 0.43f, 0.17f);         // forged bronze: train, research, primary
+    public static readonly Color ButtonEmerald = new Color(0.10f, 0.31f, 0.26f);        // build
+    public static readonly Color ButtonViolet = new Color(0.44f, 0.24f, 0.60f);         // Essence operations
+    public static readonly Color ButtonDanger = new Color(0.50f, 0.18f, 0.19f);         // demolish, cancel
     public static readonly Color Approve = new Color(0.16f, 0.55f, 0.32f);
     public static readonly Color Reject = new Color(0.74f, 0.22f, 0.22f);
     public static readonly Color Arcane = new Color(0.20f, 0.46f, 0.86f);
@@ -254,7 +257,7 @@ public static class UiTheme
         cb.highlightedColor = new Color(1.3f, 1.25f, 1.15f);
         cb.pressedColor = new Color(0.72f, 0.72f, 0.78f);
         cb.selectedColor = Color.white;
-        cb.disabledColor = new Color(0.45f, 0.45f, 0.5f, 0.75f);
+        cb.disabledColor = new Color(0.40f, 0.40f, 0.45f, 0.85f);
         cb.fadeDuration = 0.08f;
         b.colors = cb;
         if (onClick != null) b.onClick.AddListener(onClick);
