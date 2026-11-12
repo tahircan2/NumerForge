@@ -24,6 +24,9 @@ public static class QuickAccessChecks
         Check(i2.kind == CommandPalette.Kind.Build && i2.building == BuildingType.Barracks, "palette: 'kış' builds a Barracks");
         var i3 = CommandPalette.Parse("odun", pu, pb);
         Check(i3.kind == CommandPalette.Kind.Gather && i3.resource == ResourceType.Wood, "palette: 'odun' gathers wood");
+        var pt = new[] { ("bronze_age", new[] { "Tunç Çağı", "Bronze Age" }) };
+        var i4 = CommandPalette.Parse("tunc", pu, pb, pt);
+        Check(i4.kind == CommandPalette.Kind.Research && i4.tech == "bronze_age", "palette: 'tunc' researches the Bronze Age");
         Check(CommandPalette.Parse("what is the enemy doing", pu, pb).kind == CommandPalette.Kind.None, "palette: a question falls through to the AI Commander");
         Check(GameSettings.IsCommandKey(Key.Space) == spaceBound, "Space is global only while no command slot uses it");
 

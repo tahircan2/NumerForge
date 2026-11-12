@@ -200,6 +200,11 @@ public class AoEHUDManager : MonoBehaviour
         ShowStatusMessage(ok ? "❌ Cancelled last queued unit, refunded." : "❌ Nothing to cancel.");
     }
 
+    public void ResearchByKey(string key)
+    {
+        foreach (var t in GameData.Technologies) if (t.key == key) { ResearchFromHud(t); return; }
+    }
+
     private void ResearchFromHud(GameData.TechDef tech)
     {
         if (IsNetworkClient)
