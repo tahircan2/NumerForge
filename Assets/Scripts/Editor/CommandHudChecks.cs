@@ -156,6 +156,18 @@ public static class CommandHudChecks
         for (int i = 0; i < boxes.Count; i++)
             for (int j = i + 1; j < boxes.Count; j++)
                 Check(!boxes[i].Overlaps(boxes[j]), "Ribbon chips do not overlap: " + names[i] + " / " + names[j]);
+        float weatherRoom = hud.weatherText.rectTransform.parent.GetComponent<RectTransform>().rect.width;
+        int savedLanguage = GameSettings.Language;
+        try
+        {
+            for (int l = 0; l < 2; l++)
+            {
+                GameSettings.Language = l;
+                foreach (string key in new[] { "weather.changing", "weather.rain", "weather.storm", "weather.heat", "weather.clear" })
+                    Check(hud.weatherText.GetPreferredValues(UiText.Format(key, 120)).x <= weatherRoom, "Weather text fits its chip without scrolling: " + key + " language " + l);
+            }
+        }
+        finally { GameSettings.Language = savedLanguage; }
         var toastBox = ScreenRect(hud.transform.Find("Toasts"));
         foreach (string name in new[] { "TacticalLens", "AICommander_Panel" })
         {

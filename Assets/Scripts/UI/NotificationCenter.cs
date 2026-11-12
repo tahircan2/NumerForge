@@ -77,7 +77,10 @@ public sealed class NotificationCenter : MonoBehaviour
     {
         canvasRect = (RectTransform)canvas.transform;
         var bell = UiTheme.Rect(canvas, "NotificationBell", Vector2.one, Vector2.one);
-        UiTheme.At(bell, Vector2.one, Vector2.one, new Vector2(-20, -126), new Vector2(44, 44));
+        // Sits in the ribbon row, left of the Tablo button, so it never covers the AI drawer or the ribbon's second row.
+        var board = canvasRect.Find("AoE_TopRibbon/Scoreboard_TopBtn") as RectTransform;
+        float right = board != null ? board.anchoredPosition.x - board.sizeDelta.x - 8 : -20;
+        UiTheme.At(bell, Vector2.one, Vector2.one, new Vector2(right, -12), new Vector2(44, 44));
         bell.gameObject.AddComponent<CanvasRenderer>();
         var graphic = bell.gameObject.AddComponent<NotificationBellGraphic>();
         graphic.color = UiTheme.Gold;

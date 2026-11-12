@@ -1256,11 +1256,18 @@ public class AoEHUDManager : MonoBehaviour
 
     private void AddBuildButtons(WorkerUnit worker)
     {
+        // Keys follow enum order (stable muscle memory); economy/defense buttons come first so they fit the first screen.
+        var keyOf = new Dictionary<BuildingType, Key>();
         int buildIndex = 0;
         foreach (BuildingType bt in System.Enum.GetValues(typeof(BuildingType)))
+            if (!GameData.GetBuilding(bt).isStartingBuilding)
+                keyOf[bt] = buildIndex < BuildKeys.Length ? BuildKeys[buildIndex++] : Key.None;
+        var order = new List<BuildingType> { BuildingType.House, BuildingType.GatheringCamp, BuildingType.Farm, BuildingType.Tower, BuildingType.Wall };
+        foreach (var bt in keyOf.Keys) if (!order.Contains(bt)) order.Add(bt);
+        foreach (BuildingType bt in order)
         {
+            if (!keyOf.ContainsKey(bt)) continue;
             var d = GameData.GetBuilding(bt);
-            if (d.isStartingBuilding) continue;
             var type = bt;
             string title = type switch { BuildingType.SiegeWorkshop => "Siege Shop", BuildingType.ArcheryRange => "Archery",
                 BuildingType.GatheringCamp => "Gather Camp", _ => Nice(type) };
@@ -1268,7 +1275,7 @@ public class AoEHUDManager : MonoBehaviour
             {
                 if (BuildingPlacementManager.Instance != null) BuildingPlacementManager.Instance.StartPlacement(type, worker);
             }, () => BuildingPlacementManager.CanStartBuilding(type, worker.teamId, out string why) ? null : why, "Bld_" + type,
-                buildIndex < BuildKeys.Length ? BuildKeys[buildIndex++] : Key.None,
+                keyOf[type],
                 UiText.Describe(type.ToString(), d.description) + "\n" + UiText.Format("tip.build.time", d.buildTime));
         }
     }
