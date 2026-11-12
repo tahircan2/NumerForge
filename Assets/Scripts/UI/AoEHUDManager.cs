@@ -626,6 +626,7 @@ public class AoEHUDManager : MonoBehaviour
         string r = reason.ToLowerInvariant();
         bool cost = r.Contains("needs") || r.Contains("afford") || r.Contains("resource");
         bool food = r.Contains("food"), wood = r.Contains("wood"), gold = r.Contains("gold");
+        if (r.Contains("population")) popText?.GetComponent<ResourceCounterTween>()?.Shortfall();
         if (!cost && !food && !wood && !gold) return;
         if (!food && !wood && !gold) food = wood = gold = true;
         if (food) foodText?.GetComponent<ResourceCounterTween>()?.Shortfall();

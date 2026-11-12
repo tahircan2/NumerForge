@@ -40,7 +40,7 @@ public class ResourceCounterTween : MonoBehaviour
             (c, s) => c.transform.localScale = new Vector3(s, s, 1f));
     }
 
-    // A refused purchase: the counter that is short flashes red and shakes, so the reason is seen without reading the status line.
+    // A refused purchase: the counter that is short flashes red and wobbles, so the reason is seen without reading the status line.
     public void Shortfall()
     {
         if (label == null) label = GetComponent<TMP_Text>();
@@ -52,6 +52,7 @@ public class ResourceCounterTween : MonoBehaviour
                 c.label.color = Color.Lerp(original, new Color(1f, 0.28f, 0.22f), k);
                 float s = 1f + 0.18f * k;
                 c.transform.localScale = new Vector3(s, s, 1f);
+                c.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(k * 18f) * 7f * k);
             });
     }
 
@@ -59,5 +60,6 @@ public class ResourceCounterTween : MonoBehaviour
     {
         Tween.StopAll(onTarget: this);
         transform.localScale = Vector3.one;
+        transform.localRotation = Quaternion.identity;
     }
 }
