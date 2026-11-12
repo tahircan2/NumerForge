@@ -40,7 +40,7 @@ public static class QuickAccessChecks
                 Check(UiText.Format("quick.idle.producers", 2).Contains("2"), "idle production chip shows the count");
                 foreach (var key in new[] { "feedback.focus.workers", "feedback.builder", "feedback.builder.none",
                     "quick.idle.workers.tip", "quick.idle.producers.tip", "feedback.quick.train", "feedback.quick.none", "quick.cards.tip", "palette.hint", "feedback.palette.none" })
-                    Check(!string.IsNullOrWhiteSpace(UiText.Format(key, 1)), key + " has text");
+                    Check(!string.IsNullOrWhiteSpace(UiText.Format(key, 1, 1)), key + " has text");
                 // O4: every plain command explains itself; matchups come from units.json
                 foreach (var tip in new[] { "Stop", "Attack", "Hold", "Stop Order", "Stop All", "Attack Hostile", "Charge Hostiles",
                     "Hold Ground", "Release Ground", "Gather Nearest", "Harvest Obelisk", "Drop Load", "Drop Off", "Caster",
