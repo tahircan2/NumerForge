@@ -40,6 +40,7 @@ public static class GameSettings
     public static float CameraSpeed { get => Mathf.Clamp(Flt("cam", 1f), 0.5f, 2f); set => Store("cam", value); }
     public static float StepVolume { get => Mathf.Clamp01(Flt("step", 0.5f)); set => Store("step", value); } // march/footstep level; 0.5 = half the old loudness
     public static bool EdgeScroll { get => Int("edge", 0) == 1; set => Store("edge", value ? 1 : 0); }
+    public static bool StripAlways { get => Int("stripAlways", 0) == 1; set => Store("stripAlways", value ? 1 : 0); }
     public static bool ReducedMotion { get => Int("reduceMotion", 0) == 1; set => Store("reduceMotion", value ? 1 : 0); }
     public static float FogExplored { get => Mathf.Clamp(Flt("fogExplored", 0.52f), FogExploredMin, FogExploredMax); set => Store("fogExplored", value); }
     public const float FogExploredMin = 0.47f, FogExploredMax = 0.60f; // gain; measured ratio stays inside plan §4.1 0.45–0.60 (desaturation costs ~3%)

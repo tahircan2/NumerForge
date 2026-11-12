@@ -92,18 +92,109 @@ public class HudOverlay : MonoBehaviour
     public static void ToggleProductionStrip()
     {
         var o = Instance;
-        if (o == null || o.stripRow == null || AoEHUDManager.Instance == null) return;
-        bool open = !o.stripRow.gameObject.activeSelf;
-        o.stripRow.gameObject.SetActive(open);
-        if (!open) return;
-        for (int i = o.stripRow.childCount - 1; i >= 0; i--) Destroy(o.stripRow.GetChild(i).gameObject);
+        if (o == null || o.stripRow == null) return;
+        o.stripRow.gameObject.SetActive(!o.stripRow.gameObject.activeSelf);
+        o.stripSig = null;
+    }
+
+    private string stripSig;
+    private float nextQuickRefresh;
+    private const int CardCount = 6;
+    private RectTransform cardRow;
+    private readonly Button[] cards = new Button[CardCount];
+    private readonly TMP_Text[] cardLabels = new TMP_Text[CardCount];
+    private readonly Building[] cardBuildings = new Building[CardCount];
+    private readonly List<TMP_Text> altLabels = new();
+
+    private void UpdateProduction()
+    {
+        var sm = SelectionManager.Instance;
         var hud = AoEHUDManager.Instance;
-        foreach (var type in AoEHUDManager.ProducibleTypes(hud.LocalTeam))
+        if (sm == null || hud == null || stripRow == null) return;
+        bool alt = Keyboard.current != null && Keyboard.current.altKey.isPressed && !SelectionManager.IsTypingInField;
+        if (Time.unscaledTime < nextQuickRefresh && !alt) return;
+        nextQuickRefresh = Time.unscaledTime + 0.25f;
+        string team = sm.playerTeam;
+
+        if (stripRow.gameObject.activeSelf)
         {
-            var t = type;
-            var b = UiTheme.Button(o.stripRow.gameObject, "Train_" + t, Vector2.zero, Vector2.zero, hud.GetUnitTitle(t), UiTheme.ButtonWood,
-                () => hud.QuickTrain(t, Keyboard.current != null && Keyboard.current.shiftKey.isPressed ? 5 : 1), UiTheme.SizeSmall);
-            b.gameObject.AddComponent<LayoutElement>().preferredWidth = 150f;
+            var types = new List<UnitType>(AoEHUDManager.ProducibleTypes(team));
+            string sig = string.Join(",", types);
+            if (sig != stripSig)
+            {
+                stripSig = sig;
+                for (int i = stripRow.childCount - 1; i >= 0; i--) Destroy(stripRow.GetChild(i).gameObject);
+                foreach (var type in types)
+                {
+                    var t = type;
+                    var b = UiTheme.Button(stripRow.gameObject, "Train_" + t, Vector2.zero, Vector2.zero, hud.GetUnitTitle(t), UiTheme.ButtonWood,
+                        () => hud.QuickTrain(t, Keyboard.current != null && Keyboard.current.shiftKey.isPressed ? 5 : 1), UiTheme.SizeSmall);
+                    b.gameObject.AddComponent<LayoutElement>().preferredWidth = 150f;
+                }
+            }
+        }
+
+        int used = 0, labels = 0;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b == null || b.IsDestroyed || b.IsUnderConstruction || !string.Equals(b.teamId, team, System.StringComparison.OrdinalIgnoreCase)) continue;
+            string name = UiText.Translate(b.GetType().Name);
+            string queue = b.QueueCount > 0 && b.TrainingUnit.HasValue ? $"{hud.GetUnitTitle(b.TrainingUnit.Value)} ×{b.QueueCount}" : null;
+            if (queue != null && used < CardCount)
+            {
+                float left = b.TrainSecondsLeft;
+                cardBuildings[used] = b;
+                cardLabels[used].text = $"{name}: {queue}" + (left >= 0f ? $" · {Mathf.CeilToInt(left)}s" : "");
+                cards[used].gameObject.SetActive(true);
+                used++;
+            }
+            if (alt) ShowAltLabel(labels++, b, $"{name} {100 * b.currentHealth / Mathf.Max(1, b.maxHealth)}%" + (queue != null ? "\n" + queue : ""));
+        }
+        for (int i = used; i < CardCount; i++) { cardBuildings[i] = null; cards[i].gameObject.SetActive(false); }
+        for (int i = labels; i < altLabels.Count; i++) altLabels[i].gameObject.SetActive(false);
+    }
+
+    // E11: while Alt is held every own building shows its health and queue where it stands.
+    private void ShowAltLabel(int i, Building b, string text)
+    {
+        var cam = Camera.main;
+        if (cam == null) return;
+        Vector3 v = cam.WorldToViewportPoint(b.transform.position);
+        while (altLabels.Count <= i)
+        {
+            var l = UiTheme.Text(canvasRect.gameObject, "AltLabel", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, 15f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
+            l.raycastTarget = false;
+            l.rectTransform.sizeDelta = new Vector2(190f, 44f);
+            altLabels.Add(l);
+        }
+        var label = altLabels[i];
+        bool on = v.z > 0f && v.x > 0f && v.x < 1f && v.y > 0f && v.y < 1f;
+        label.gameObject.SetActive(on);
+        if (!on) return;
+        label.text = text;
+        label.rectTransform.anchoredPosition = new Vector2(v.x * canvasRect.rect.width, v.y * canvasRect.rect.height + 40f);
+    }
+
+    private void BuildQueueCards(GameObject canvas)
+    {
+        cardRow = UiTheme.Rect(canvas, "QueueCards", new Vector2(0f, 1f), new Vector2(0f, 1f));
+        UiTheme.At(cardRow, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -180f), new Vector2(1500f, 30f));
+        var h = cardRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+        h.spacing = 6f; h.childAlignment = TextAnchor.MiddleLeft;
+        h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = false; h.childForceExpandHeight = true;
+        for (int i = 0; i < CardCount; i++)
+        {
+            int k = i;
+            cards[i] = Chip(cardRow.gameObject, "QueueCard" + i, () => { if (cardBuildings[k] != null) AoEHUDManager.Instance.FocusBuilding(cardBuildings[k]); },
+                "quick.cards.tip", out cardLabels[i]);
+            cards[i].GetComponent<LayoutElement>().preferredWidth = 230f;
+            var rc = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+            rc.callback.AddListener(e =>
+            {
+                if (((PointerEventData)e).button == PointerEventData.InputButton.Right && cardBuildings[k] != null) AoEHUDManager.Instance.CancelLastQueued(cardBuildings[k]);
+            });
+            cards[i].GetComponent<EventTrigger>().triggers.Add(rc);
+            cards[i].gameObject.SetActive(false);
         }
     }
 
@@ -114,7 +205,7 @@ public class HudOverlay : MonoBehaviour
         var h = stripRow.gameObject.AddComponent<HorizontalLayoutGroup>();
         h.spacing = 8f; h.childAlignment = TextAnchor.MiddleLeft;
         h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = false; h.childForceExpandHeight = true;
-        stripRow.gameObject.SetActive(false);
+        stripRow.gameObject.SetActive(GameSettings.StripAlways);
     }
 
     private static Button Chip(GameObject row, string name, UnityEngine.Events.UnityAction onClick, string tipKey, out TMP_Text label)
@@ -175,6 +266,7 @@ public class HudOverlay : MonoBehaviour
 
         BuildQuickChips(canvas);
         BuildProductionStrip(canvas);
+        BuildQueueCards(canvas);
 
         // Active match hypotheses, small and quiet under the resource ribbon.
         hypothesisLabel = UiTheme.Text(canvas, "HypothesisBadge", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -134f), new Vector2(620f, -106f),
@@ -218,6 +310,7 @@ public class HudOverlay : MonoBehaviour
     private void Update()
     {
         PollAttackAlerts();
+        UpdateProduction();
         if (hypothesisLabel != null)
         {
             string badge = MatchModifiers.Active ? UiText.Format("hud.hypotheses", MatchModifiers.Badge()) : "";
