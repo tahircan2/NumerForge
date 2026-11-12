@@ -12,8 +12,6 @@ using UnityEngine.UI;
 public class EscMenuUI : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
-    /// <summary>Frame in which the menu closed; Enter that pressed a menu button must not also open the command palette.</summary>
-    public static int ClosedFrame { get; private set; } = -1;
 
     private GameObject panel, settings, confirm, help;
     private TMPro.TMP_Text helpText;
@@ -80,7 +78,6 @@ public class EscMenuUI : MonoBehaviour
     private void SetOpen(bool open)
     {
         IsOpen = open;
-        if (!open) ClosedFrame = Time.frameCount;
         panel.SetActive(open);
         if (!open) { settings.SetActive(false); help.SetActive(false); if (confirm.activeSelf) CloseConfirm(false); }
         surrenderBtn.interactable = MatchLive;

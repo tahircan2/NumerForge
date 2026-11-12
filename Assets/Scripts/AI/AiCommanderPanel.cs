@@ -425,6 +425,15 @@ public class AiCommanderPanel : MonoBehaviour
 
     private void SetState(string state) => SetText(queryStatusText, UiText.Translate(state));
 
+    /// <summary>Empties the chat and starts a fresh conversation; a pending plan stays on its own card.</summary>
+    public void ClearChat()
+    {
+        if (chatContent == null) return;
+        for (int i = chatContent.childCount - 1; i >= 0; i--) Destroy(chatContent.GetChild(i).gameObject);
+        _conversationId = Guid.NewGuid().ToString("N");
+        if (latestButton != null) latestButton.gameObject.SetActive(false);
+    }
+
     private TMP_Text AddChat(string richText, Color color)
     {
         if (chatContent == null) return null;

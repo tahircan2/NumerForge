@@ -16,18 +16,6 @@ public static class QuickAccessChecks
             spaceBound |= GameSettings.CommandKey(k) == Key.Space;
         }
         Check(GameSettings.IsCommandKey(Key.N) == nBound, "N is global only while no command slot uses it");
-        var pu = new[] { (UnitType.Spearman, new[] { "Mızrakçı", "Spearman" }), (UnitType.Worker, new[] { "İşçi", "Worker" }) };
-        var pb = new[] { (BuildingType.Barracks, new[] { "Kışla", "Barracks" }), (BuildingType.House, new[] { "Ev", "House" }) };
-        var i1 = CommandPalette.Parse("3 miz", pu, pb);
-        Check(i1.kind == CommandPalette.Kind.Train && i1.unit == UnitType.Spearman && i1.count == 3, "palette: '3 miz' trains 3 Spearmen");
-        var i2 = CommandPalette.Parse("kış", pu, pb);
-        Check(i2.kind == CommandPalette.Kind.Build && i2.building == BuildingType.Barracks, "palette: 'kış' builds a Barracks");
-        var i3 = CommandPalette.Parse("odun", pu, pb);
-        Check(i3.kind == CommandPalette.Kind.Gather && i3.resource == ResourceType.Wood, "palette: 'odun' gathers wood");
-        var pt = new[] { ("bronze_age", new[] { "Tunç Çağı", "Bronze Age" }) };
-        var i4 = CommandPalette.Parse("tunc", pu, pb, pt);
-        Check(i4.kind == CommandPalette.Kind.Research && i4.tech == "bronze_age", "palette: 'tunc' researches the Bronze Age");
-        Check(CommandPalette.Parse("what is the enemy doing", pu, pb).kind == CommandPalette.Kind.None, "palette: a question falls through to the AI Commander");
         Check(GameSettings.IsCommandKey(Key.Space) == spaceBound, "Space is global only while no command slot uses it");
 
         int language = GameSettings.Language;
@@ -39,7 +27,7 @@ public static class QuickAccessChecks
                 Check(UiText.Format("quick.idle.workers", 3).Contains("3"), "idle worker chip shows the count");
                 Check(UiText.Format("quick.idle.producers", 2).Contains("2"), "idle production chip shows the count");
                 foreach (var key in new[] { "feedback.focus.workers", "feedback.builder", "feedback.builder.none",
-                    "quick.idle.workers.tip", "quick.idle.producers.tip", "feedback.quick.train", "feedback.quick.none", "quick.cards.tip", "palette.hint", "feedback.palette.none" })
+                    "quick.idle.workers.tip", "quick.idle.producers.tip", "feedback.quick.train", "feedback.quick.none", "quick.cards.tip" })
                     Check(!string.IsNullOrWhiteSpace(UiText.Format(key, 1, 1)), key + " has text");
                 // O4: every plain command explains itself; matchups come from units.json
                 foreach (var tip in new[] { "Stop", "Attack", "Hold", "Stop Order", "Stop All", "Attack Hostile", "Charge Hostiles",

@@ -13,6 +13,7 @@ public class TrainingFlow : MonoBehaviour
     public enum Lesson { None, Economy, Operations, Proof }
     public static TrainingFlow Instance { get; private set; }
     public static Lesson Selected { get; private set; }
+    private static bool resumeAfterReload;
     public int Step { get; private set; }
     public bool Completed { get; private set; }
     private bool initialized;
@@ -35,7 +36,9 @@ public class TrainingFlow : MonoBehaviour
     private IEnumerator Start()
     {
         yield return null; // Lobby and HUD subscribe before a resumed practice starts.
-        if (Selected != Lesson.None) Launch(Selected);
+        // Only a lesson that asked for the reload resumes; any other way back to the lobby (Esc menu, result screen) ends practice.
+        if (resumeAfterReload && Selected != Lesson.None) { resumeAfterReload = false; Launch(Selected); }
+        else { resumeAfterReload = false; Selected = Lesson.None; }
     }
     private void OnDestroy()
     {
@@ -48,7 +51,7 @@ public class TrainingFlow : MonoBehaviour
         var net = RTSNetworkManager.Instance;
         if (net == null || Instance == null) return;
         Selected = lesson;
-        if (net.lobbyState == NetworkLobbyState.InGame) { net.ReturnToLobby(); return; }
+        if (net.lobbyState == NetworkLobbyState.InGame) { resumeAfterReload = true; net.ReturnToLobby(); return; }
         LobbyNetworkUI.SelectedPresetId = MapPresetId.Small_1v1;
         net.ConfigureSolo();
         net.StartSoloMatch(withBot: false);
@@ -217,6 +220,7 @@ public class TrainingFlow : MonoBehaviour
     public static void Exit()
     {
         Selected = Lesson.None;
+        resumeAfterReload = false;
         LobbyNetworkUI.OpenMenuOnReload();
         var net = RTSNetworkManager.Instance;
         if (net != null) { net.LeaveSession(); net.ReturnToLobby(); }

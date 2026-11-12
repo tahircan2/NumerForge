@@ -151,46 +151,6 @@ public class AoEHUDManager : MonoBehaviour
         }
     }
 
-    /// <summary>Palette: select a builder (if none is selected) and start placing the building.</summary>
-    public void PaletteBuild(BuildingType type)
-    {
-        var sm = SelectionManager.Instance;
-        if (sm == null) return;
-        SelectBuilder();
-        WorkerUnit worker = null;
-        foreach (var u in sm.SelectedUnits) if (u is WorkerUnit w && !u.IsDead) { worker = w; break; }
-        if (worker == null || BuildingPlacementManager.Instance == null) return;
-        if (!BuildingPlacementManager.CanStartBuilding(type, worker.teamId, out string why)) { FlashShortfall(why); ShowStatusMessage(why); return; }
-        BuildingPlacementManager.Instance.StartPlacement(type, worker);
-    }
-
-    /// <summary>Palette: every idle worker walks to the nearest open node of that resource (a farm counts as food).</summary>
-    public void SendIdleWorkersTo(ResourceType type)
-    {
-        var nodes = new List<ResourceNode>();
-        foreach (var n in FindObjectsByType<ResourceNode>())
-            if (n.resourceType == type && !n.IsDepleted && n.UsableBy(LocalTeam) && !n.IsFull) nodes.Add(n);
-        int sent = 0;
-        foreach (var u in FogOfWarManager.RegisteredUnits)
-        {
-            if (!IsIdleWorker(u, LocalTeam) || !(u is WorkerUnit w)) continue;
-            ResourceNode best = null;
-            float bestD = float.MaxValue;
-            foreach (var n in nodes)
-            {
-                float d = (n.transform.position - w.transform.position).sqrMagnitude;
-                if (d < bestD) { bestD = d; best = n; }
-            }
-            if (best == null) break;
-            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-                NetworkedActionRequest.Instance.RequestGatherAuthoritative(LocalTeam, !string.IsNullOrEmpty(w.unitId) ? w.unitId : w.name, best.name);
-            w.CommandGather(best);
-            sent++;
-        }
-        ShowStatusMessage(sent > 0 ? UiText.Format("feedback.palette.gather", sent, UiText.Translate(type.ToString())) : UiText.Format("feedback.palette.none"));
-    }
-
-    // The command panel only exists while something in it can be pressed.
     private void UpdateCommandPanelVisibility()
     {
         if (commandGridContainer == null || commandGridContainer.parent == null || commandGridContainer.parent.parent == null) return;
@@ -208,11 +168,6 @@ public class AoEHUDManager : MonoBehaviour
             ? NetworkedActionRequest.Instance.RequestCancelTrainAuthoritative(b.teamId, b.buildingId)
             : b.CancelLastQueuedUnit();
         ShowStatusMessage(ok ? "❌ Cancelled last queued unit, refunded." : "❌ Nothing to cancel.");
-    }
-
-    public void ResearchByKey(string key)
-    {
-        foreach (var t in GameData.Technologies) if (t.key == key) { ResearchFromHud(t); return; }
     }
 
     private void ResearchFromHud(GameData.TechDef tech)
