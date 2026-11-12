@@ -660,8 +660,8 @@ public class LobbyNetworkUI : MonoBehaviour
     {
         if(show) soloSetup=false;
         menuDone = !show;
-        if (menuRoot != null) menuRoot.SetActive(show);
         if (show) RefreshMenuEntries();
+        if (menuRoot != null) menuRoot.SetActive(show);
         if (show && connectRoot != null) connectRoot.SetActive(false);
         if (backBtn != null) backBtn.gameObject.SetActive(!show && !(connectRoot != null && connectRoot.activeSelf));
         SyncScreens();

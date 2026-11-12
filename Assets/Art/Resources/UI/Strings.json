@@ -530,8 +530,8 @@
     },
     {
       "key": "loading.tip.4",
-      "en": "Space jumps to the latest event; Enter opens the command palette.",
-      "tr": "Space son olaya gider; Enter komut paletini açar.",
+      "en": "Space jumps to the latest event.",
+      "tr": "Space son olaya gider.",
       "keyed": true
     },
     {
@@ -3903,9 +3903,6 @@
     {"key": "feedback.quick.train", "en": "{1} × {0} queued", "tr": "{1} × {0} sıraya alındı", "keyed": true},
     {"key": "feedback.quick.none", "en": "No building can train {0} now", "tr": "Şu an hiçbir bina {0} üretemiyor", "keyed": true},
     {"key": "quick.cards.tip", "en": "Click: go to the building. Right-click: cancel its last queued unit.", "tr": "Tıkla: binaya git. Sağ tık: sıradaki son birimi iptal et.", "keyed": true},
-    {"key": "palette.hint", "en": "Enter a command: 3 spear · barracks · wood", "tr": "Komut yaz: 3 mız · kış · odun", "keyed": true},
-    {"key": "feedback.palette.gather", "en": "{0} idle workers sent to {1}", "tr": "{0} boştaki işçi {1} toplamaya gitti", "keyed": true},
-    {"key": "feedback.palette.none", "en": "No idle worker or no open node for that resource", "tr": "Boştaki işçi ya da açık kaynak yok", "keyed": true},
     {"key": "ai.badge.latency", "en": "AI reply: {0:0.0}s", "tr": "AI yanıtı: {0:0.0} sn", "keyed": true},
     {"key": "set.c8.a6655bcb", "en": "Display", "tr": "Görüntü"},
     {"key": "set.c8.057b5a21", "en": "Sound", "tr": "Ses"},
