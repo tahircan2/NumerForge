@@ -25,8 +25,8 @@ public class HudOverlay : MonoBehaviour
     private Sprite arrowSprite;
     private float nextAlertPoll, nextAlertVoice;
 
-    /// <param name="at">Where it happened: the toast becomes clickable and Space jumps there.</param>
     public NotificationCenter Notifications { get; private set; }
+    /// <param name="at">Where it happened: the toast becomes clickable and Space jumps there.</param>
     public static void Toast(string msg, Vector3? at = null) => Toast(msg, NotificationGroup.General, at);
     public static void Toast(string msg, NotificationGroup group, Vector3? position = null)
     {

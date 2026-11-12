@@ -1,1 +1,1 @@
-PASS eight-row/five-action preview, membership/visibility/no-position, hide/reopen/replace, no world mutation; task/result/general routing, unread, wired clear buttons, Locate, score preservation; normal smooth Locate arrival is in smooth-locate.txt
+PASS eight-row/five-action preview, membership/visibility/no-position, hide/reopen/replace, no world mutation; task/result/general routing, unread, wired clear buttons, Locate, score preservation; integrated master2d569f2f includes located toast/Space/quick chips

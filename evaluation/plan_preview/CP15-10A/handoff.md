@@ -22,7 +22,9 @@ HUD'daki çan native UI geometrisidir; yeni resim/font/paket yok. Okunmamış ro
 
 Görüntüler kontrollü Editor fixture'ıdır: Mühür durumu, çağ, Esans ve gösterim birlikleri elle hazırlanmıştır; doğal denge/model/Photon/Player kanıtı değildir. Kişisel profil yerine ayrı ürün profili kullanıldı; gerçek profil hash'i başlangıçla aynı. Geçici ürün adı, UI dili/ölçeği, bütçe ve GameView geri alındı; MainScene temiz, ses kapalı. GameSettings.Apply'ın değiştirdiği iki geçici kalite/vsync alanı ve orijinal kullanıcı dosyası byte olarak geri alındı. Önceki VIS görevindeki profil farkının sebebi çözülmüş varsayılmaz.
 
-**Entegrasyon sürüyor:** çalışma sırasında `origin/master`2d569f2f'ye ilerledi (QUICK-ACCESS-1 ve AI-STALE-PLAN-REFRESH). Bu değişiklikler korunarak birleştirilecek; son kaynak receipt ve güncel kontroller bundan sonra kaydedilecek. Şimdiki resimler ilk kaynak göstergesidir.
+**Son entegrasyon:** `origin/master`2d569f2f (QUICK-ACCESS-1 ve AI-STALE-PLAN-REFRESH), f8d1d816 ile korundu. Toast(message, position) API'si eski tıklanabilir/Space davranışını korur; aynı konumlu mesaj genel geçmişe de girer. Gruplu API aynı girişe bağlandı. Boştaki işçi/üretim, N/inşa, işçi grubu ve AI yenileme kodu bu PR'da yeniden yazılmadı. Birleşmiş kaynakta17/17 gate, QuickAccess/Language/yeni kontroller ve42 yerleşim yenilendi; taze sessiz profilde RunLive tekrar geçti. Resimler birleşmiş kaynaktan yenilendi. Üretim kodunda sonrasında yalnız XML açıklamasının yeri düzeltildi; temiz derleme/gate son hali kapsar. `source-receipt.json` test edilen byte'ları ve paket kimliğini bağlar.
+
+Son temizlikte gerçek profil hash'i yine aynı, MainScene temiz, Play kapalı/ses kapalı, geçici görünüm/bütçe/ürün adı ve ayarlar geri alındı. Kalite dosyası başlangıç hash'iyle ve272 görselin tamamı hash'leriyle doğrulandı. Bu görevin profil koruma kontrolü PASS'tir; eski VIS farkı tarihsel açık olarak kalır.
 
 ## Açık kabul
 

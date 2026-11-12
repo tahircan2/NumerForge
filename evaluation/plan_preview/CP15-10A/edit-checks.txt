@@ -1,1 +1,1 @@
-PASS history grouping/merge/read/expiry/dismiss/cap; known/clamped/temporary/movement/hidden/invalid-divisor projection without mutation
+PASS history grouping/merge/read/expiry/dismiss/cap; known/clamped/temporary/movement/hidden/invalid-divisor projection without mutation; QuickAccessChecks PASS on integrated source
