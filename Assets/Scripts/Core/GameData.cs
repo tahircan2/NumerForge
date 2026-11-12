@@ -54,6 +54,7 @@ public static class GameData
         public string trainedAt;
         public int minAge;
         public string[] counters;
+        public string[] weaknesses;
         public string description;
     }
 

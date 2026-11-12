@@ -201,7 +201,8 @@
       "en": "Hold position",
       "tr": "Konumu koru",
       "aliases": [
-        "Hold Ground"
+        "Hold Ground",
+        "Hold"
       ]
     },
     {
@@ -3827,6 +3828,28 @@
     {"key": "quick.idle.producers", "en": "Idle production: {0}", "tr": "Boş üretim: {0}", "keyed": true},
     {"key": "quick.idle.workers.tip", "en": "Click: next idle worker. Double-click: select them all.", "tr": "Tıkla: sıradaki boştaki işçi. Çift tıkla: hepsini seç.", "keyed": true},
     {"key": "quick.idle.producers.tip", "en": "Click: next building with an empty training queue.", "tr": "Tıkla: üretim sırası boş olan sıradaki bina.", "keyed": true},
-    {"key": "quick.event.jump", "en": "  [Space]", "tr": "  [Space]", "keyed": true}
+    {"key": "quick.event.jump", "en": "  [Space]", "tr": "  [Space]", "keyed": true},
+    {"key": "unit.good", "en": "Good against: {0}", "tr": "İyi: {0}", "keyed": true},
+    {"key": "unit.weak", "en": "Weak against: {0}", "tr": "Zayıf: {0}", "keyed": true},
+    {"key": "tip.key", "en": "Key: {0}", "tr": "Kısayol: {0}", "keyed": true},
+    {"key": "unit.target.buildings", "en": "Buildings", "tr": "Binalar"},
+    {"key": "tip.train.time", "en": "Training time: {0:0} s", "tr": "Üretim süresi: {0:0} sn", "keyed": true},
+    {"key": "tip.build.time", "en": "Build time: {0:0} s", "tr": "İnşa süresi: {0:0} sn", "keyed": true},
+    {"key": "tip.Stop", "en": "Cancels the current order; the unit stays where it is.", "tr": "Verilen emri iptal eder; birim olduğu yerde kalır.", "keyed": true},
+    {"key": "tip.Attack", "en": "Attacks the nearest visible enemy.", "tr": "Görünen en yakın düşmana saldırır.", "keyed": true},
+    {"key": "tip.Hold", "en": "Holds position: fights what comes close, does not chase.", "tr": "Yerini korur: yaklaşana saldırır, peşinden gitmez.", "keyed": true},
+    {"key": "tip.Stop Order", "en": "Cancels the current order; the unit stays where it is.", "tr": "Verilen emri iptal eder; birim olduğu yerde kalır.", "keyed": true},
+    {"key": "tip.Stop All", "en": "Cancels the orders of every selected unit.", "tr": "Seçili bütün birimlerin emrini iptal eder.", "keyed": true},
+    {"key": "tip.Attack Hostile", "en": "Attacks the nearest visible enemy.", "tr": "Görünen en yakın düşmana saldırır.", "keyed": true},
+    {"key": "tip.Charge Hostiles", "en": "Sends the soldiers at the nearest visible enemy.", "tr": "Askerleri görünen en yakın düşmana yollar.", "keyed": true},
+    {"key": "tip.Hold Ground", "en": "Holds position: fights what comes close, does not chase.", "tr": "Yerini korur: yaklaşana saldırır, peşinden gitmez.", "keyed": true},
+    {"key": "tip.Release Ground", "en": "Lets the unit chase enemies again.", "tr": "Birim yeniden düşmanın peşine düşebilir.", "keyed": true},
+    {"key": "tip.Gather Nearest", "en": "Sends the worker to the nearest known resource.", "tr": "İşçiyi bilinen en yakın kaynağa gönderir.", "keyed": true},
+    {"key": "tip.Harvest Obelisk", "en": "Sends the worker to the Obelisk to collect Essence for operations.", "tr": "İşçiyi Dikilitaş'a gönderir; işlemler için Esans toplar.", "keyed": true},
+    {"key": "tip.Drop Load", "en": "Carries what the worker holds to the nearest drop-off building.", "tr": "İşçi elindekini en yakın teslim binasına götürür.", "keyed": true},
+    {"key": "tip.Drop Off", "en": "Carries what the workers hold to the nearest drop-off building.", "tr": "İşçiler ellerindekini en yakın teslim binasına götürür.", "keyed": true},
+    {"key": "tip.Caster", "en": "Picks which Numeric Adept casts the next operation.", "tr": "Sıradaki işlemi hangi Sayı Ustasının yapacağını seçer.", "keyed": true},
+    {"key": "tip.Select Workers", "en": "Selects your workers within 25 m of this building.", "tr": "Bu binanın 25 m çevresindeki işçilerini seçer.", "keyed": true},
+    {"key": "tip.Forecast", "en": "Shows the coming weather over the Contested Center.", "tr": "Çekişmeli Merkez'de beklenen havayı gösterir.", "keyed": true}
   ]
 }
