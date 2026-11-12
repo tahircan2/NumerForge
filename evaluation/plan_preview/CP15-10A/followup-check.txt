@@ -1,0 +1,1 @@
+PASS explanatory UI response preserves pending plan and its selected world preview; no provider call

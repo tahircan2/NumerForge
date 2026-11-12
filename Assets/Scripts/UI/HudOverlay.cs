@@ -24,7 +24,13 @@ public class HudOverlay : MonoBehaviour
     private Sprite arrowSprite;
     private float nextAlertPoll, nextAlertVoice;
 
-    public static void Toast(string msg) { if (Instance != null) Instance.AddToast(msg); }
+    public NotificationCenter Notifications { get; private set; }
+    public static void Toast(string msg, NotificationGroup group = NotificationGroup.General, Vector3? position = null)
+    {
+        if (Instance == null) return;
+        Instance.AddToast(msg);
+        Instance.Notifications?.Add(UiText.Translate(msg), group, position);
+    }
 
     // Explanations sit in a fixed card on the right, between the proof panel and the command deck (owner 2026-10-08),
     // as tall as the text so a red requirement line never spills out of it.
@@ -72,6 +78,8 @@ public class HudOverlay : MonoBehaviour
         hypothesisLabel = UiTheme.Text(canvas, "HypothesisBadge", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -96f), new Vector2(620f, -68f),
             15f, UiTheme.GoldText, "", TextAlignmentOptions.Left);
         hypothesisLabel.raycastTarget = false;
+        Notifications = canvas.AddComponent<NotificationCenter>();
+        Notifications.Initialize(canvas);
     }
 
     private TextMeshProUGUI hypothesisLabel;

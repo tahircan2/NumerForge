@@ -160,7 +160,8 @@ public class ProactiveAlertService : MonoBehaviour
         if (state.alerts.Count > MaxAlerts) state.alerts.RemoveAt(0);
         // The remote team's alerts only feed its AI on the host; they never show on the host's screen.
         if (team != LocalTeam) return;
-        HudOverlay.Toast(UiText.Format("alert." + type, displayValues));
+        // The Obelisk already announces its public task on both peers; keep one player-facing card.
+        if (type != "OBELISK_TARGET") HudOverlay.Toast(UiText.Format("alert." + type, displayValues), NotificationGroup.General, at);
         Debug.Log($"[Alert] {type}: {message}");
     }
 

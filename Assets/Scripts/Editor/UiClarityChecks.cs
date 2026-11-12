@@ -92,6 +92,18 @@ public static class UiClarityChecks
         var names = new[] { "FoodText_Chip", "WoodText_Chip", "GoldText_Chip", "EssenceText_Chip", "PopText_Chip",
             "Age_Plaque", "WeatherText_Chip", "NetStatusText_Chip", "Scoreboard_TopBtn", "AICommander_Tab", "AI_StatusBadge" };
         var boxes = new List<Rect>();
+        var notifications=root.GetComponent<NotificationCenter>();
+        if(notifications!=null)
+        {
+            var bell=Box(root,(RectTransform)root.Find("NotificationBell"));
+            Check(bell.xMin>=root.rect.xMin && bell.xMax<=root.rect.xMax && bell.yMin>=root.rect.yMin && bell.yMax<=root.rect.yMax,"Notification bell stays on canvas.");
+            notifications.SetOpen(true);notifications.RefreshView();Canvas.ForceUpdateCanvases();
+            var drawer=(RectTransform)root.Find("NotificationCenter");
+            var bounds=Box(root,drawer);
+            Check(bounds.xMin>=root.rect.xMin && bounds.xMax<=root.rect.xMax && bounds.yMin>=root.rect.yMin && bounds.yMax<=root.rect.yMax,"Notification center stays on canvas.");
+            Check(drawer.Find("History").GetComponent<RectTransform>().rect.height>=60,"Notification history remains scrollable at largest scale.");
+            notifications.SetOpen(false);
+        }
         for (int i = 0; i < names.Length; i++)
         {
             var target = (RectTransform)(names[i] == "AI_StatusBadge" ? root.Find(names[i] + "_Viewport") : ribbon.Find(names[i]));

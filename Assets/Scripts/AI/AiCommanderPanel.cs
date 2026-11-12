@@ -68,6 +68,8 @@ public class AiCommanderPanel : MonoBehaviour
     private readonly List<(TMP_Text label, ActionData action, string prefix, string suffix)> costRows = new();
     private readonly HashSet<(Unit, string)> previewCasts = new();
     private float nextCostRefresh;
+    private AiPlanPreview mapPreview;
+    private readonly AiPlanPreview.Projection projection = new();
     private string _currentPlayerId = "Player1";
     private string _lastQuery;
     private bool queryBusy;
@@ -162,6 +164,13 @@ public class AiCommanderPanel : MonoBehaviour
             cancelButton.gameObject.SetActive(false);
         }
         panelRoot = root;
+        if (mapPreview == null && root != null)
+        {
+            var previewObject = new GameObject("PendingPlanPreview");
+            previewObject.transform.SetParent(root.transform, false);
+            mapPreview = previewObject.AddComponent<AiPlanPreview>();
+            mapPreview.Initialize(this);
+        }
         if (panelRoot != null && panelRoot.GetComponent<PanelTween>() == null) panelRoot.AddComponent<PanelTween>();
         summaryText = summary;
         if(summaryText != null) UiTheme.PreserveContent(summaryText);
@@ -555,6 +564,7 @@ public class AiCommanderPanel : MonoBehaviour
 
     private void ClearActions()
     {
+        if (mapPreview != null && mapPreview.SelectedPlanId != _pendingPlan?.plan_id) mapPreview.Clear();
         costRows.Clear();
         if (actionsContainer == null) return;
         foreach (Transform child in actionsContainer)
@@ -644,11 +654,13 @@ public class AiCommanderPanel : MonoBehaviour
     {
         // ponytail: scans current casters per operation at 4 Hz; cache only if profiling shows this as a hotspot.
         previewCasts.Clear();
+        projection.Reset();
         if (costRows.Count == 0) return;
         var previewState = GameActionValidator.GetCurrentAuthoritativeState(_currentPlayerId);
         foreach (var row in costRows)
         {
             if (row.label == null) continue;
+            projection.Note(row.action);
             string text = row.prefix + CalculateActionCostDisplay(row.action, previewCasts, previewState) + row.suffix;
             if (row.label.text != text) row.label.text = text;
             // The live estimate must remain readable rather than disappear behind the fixed two-line card height.
@@ -668,6 +680,7 @@ public class AiCommanderPanel : MonoBehaviour
     {
         ShowPlan(plan, playerId, null);
         AiRequestRouter.RememberDebugPlan(playerId, plan);
+        HudOverlay.Instance?.Notifications?.Close();
         if (panelRoot != null) panelRoot.SetActive(true);
     }
 
@@ -691,6 +704,7 @@ public class AiCommanderPanel : MonoBehaviour
     {
         if (panelRoot != null)
             panelRoot.SetActive(false);
+        if (mapPreview != null) mapPreview.Refresh();
     }
 
     private void NotifyReply()
@@ -705,6 +719,7 @@ public class AiCommanderPanel : MonoBehaviour
         if (panelRoot != null)
         {
             bool showLatest = unread;
+            HudOverlay.Instance?.Notifications?.Close();
             panelRoot.SetActive(!panelRoot.activeSelf);
             if (panelRoot.activeSelf)
             {
@@ -778,6 +793,15 @@ public class AiCommanderPanel : MonoBehaviour
                         suffix += $"\n<color=#FF9A8E>{Plain(check.code)}: {Plain(check.message)}</color>";
 
                     var tmpLabel = item.GetComponentInChildren<TMP_Text>();
+                    var image = item.GetComponent<Image>();
+                    if (image != null && mapPreview != null)
+                    {
+                        image.raycastTarget = true;
+                        var select = item.GetComponent<Button>() ?? item.AddComponent<Button>();
+                        select.targetGraphic = image;
+                        select.onClick.AddListener(() => { mapPreview.Select(plan, action); });
+                        suffix += "\n<color=#A8B7C7>" + UiText.Format("plan.preview.hint") + "</color>";
+                    }
                     if (tmpLabel != null)
                     {
                         tmpLabel.textWrappingMode = TextWrappingModes.Normal;
@@ -804,7 +828,11 @@ public class AiCommanderPanel : MonoBehaviour
     /// Calculate display cost from authoritative Unity data (Section 8.1–8.2 tables).
     /// NEVER use cost from LLM output.
     /// </summary>
-    public string CalculateActionCostDisplay(ActionData action) => CalculateActionCostDisplay(action, null, null);
+    public string CalculateActionCostDisplay(ActionData action)
+    {
+        projection.Reset();
+        return CalculateActionCostDisplay(action, null, null);
+    }
 
     private string CalculateActionCostDisplay(ActionData action, HashSet<(Unit, string)> plannedCasts, AuthoritativePlayerState previewState)
     {
@@ -820,7 +848,7 @@ public class AiCommanderPanel : MonoBehaviour
                     int cnt = Math.Max(1, action.count);
                     string sendTo = TargetText(action);
                     return UiText.Format("ai.cost.train",CostText(uDef.cost,cnt),uDef.populationCost*cnt,UiText.Translate(uDef.trainedAt))
-                           + (sendTo != "" ? $" → {sendTo}" : "");
+                           + (sendTo != "" ? $" → {sendTo}" : " · " + UiText.Format("plan.preview.noLocation"));
                 }
                 return UiText.Translate("Cost: Unknown unit definition");
 
@@ -841,18 +869,14 @@ public class AiCommanderPanel : MonoBehaviour
                 var tDef = GameData.FindTechnology(tId);
                 if (tDef != null)
                 {
-                    return UiText.Format("ai.cost.research",CostText(tDef.cost),tDef.age,UiText.Translate(tDef.name));
+                    return UiText.Format("ai.cost.research",CostText(tDef.cost),tDef.age,UiText.Translate(tDef.name)) + " · " + UiText.Format("plan.preview.noLocation");
                 }
                 return UiText.Format("ai.cost.tech.unknown",tId);
 
             case "CAST_OPERATION":
                 var opDef = GameData.GetOperation(action.operationType);
                 if (opDef == null) return UiText.Format("ai.cost.op.unknown",action.operationType);
-                Unit target = null;
-                foreach (var unit in FogOfWarManager.RegisteredUnits)
-                    if (unit != null && unit.unitId == action.targetUnitId && !unit.IsDead
-                        && (unit.teamId == _currentPlayerId || VisibilityService.IsEnemyVisible(_currentPlayerId, unit.transform.position)))
-                    { target = unit; break; }
+                Unit target = AiPlanPreview.VisibleTarget(action.targetUnitId, _currentPlayerId);
                 if (target == null) return UiText.Translate("Current cost: unknown • target unavailable • host rechecks");
                 var caster = OperationService.NearestAdept(_currentPlayerId, target.transform.position, opDef.name, plannedCasts, previewState?.numberEssence);
                 if (caster == null) return UiText.Translate("Current cost: unknown • no available Adept • host rechecks");
@@ -863,7 +887,8 @@ public class AiCommanderPanel : MonoBehaviour
                     if (opDef.cooldown > 0) plannedCasts?.Add((caster, opDef.name));
                     if (previewState != null) previewState.numberEssence -= OperationService.EffectiveCost(caster, opDef);
                 }
-                return UiText.Format("ai.cost.cast",OperationService.EffectiveCost(caster,opDef),caster.unitId,UiText.Reason(block??"ready"));
+                return UiText.Format("ai.cost.cast",OperationService.EffectiveCost(caster,opDef),caster.unitId,UiText.Reason(block??"ready"))
+                    + "\n" + projection.Describe(_currentPlayerId,opDef,caster,target,action.operationValue,block);
 
             default:
                 return UiText.Translate("(Cost: Free or Non-authoritative)");
