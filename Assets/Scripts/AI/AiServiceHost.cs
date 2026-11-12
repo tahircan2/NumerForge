@@ -63,6 +63,13 @@ public class AiServiceHost : MonoBehaviour
         nextPoll = Time.unscaledTime + 1f; // let RTSNetworkManager read -client before deciding
     }
 
+#if UNITY_EDITOR
+    // A script reload in Play Mode drops the Process handle and its stdout reader without OnDestroy; the orphaned
+    // service then blocks on a full stdout pipe, hangs on the port and locks every later Editor or build out of AI.
+    private void OnEnable() => UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += Stop;
+    private void OnDisable() => UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= Stop;
+#endif
+
     private static bool ShouldRun => RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority;
     private bool Owned => process != null && !process.HasExited;
 
