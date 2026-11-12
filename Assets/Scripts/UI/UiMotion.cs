@@ -122,6 +122,7 @@ public class UiBreath : MonoBehaviour
 public class UiDrift : MonoBehaviour
 {
     public float zoomFrom = 1.04f, zoomTo = 1.12f, period = 60f, parallaxPixels = 22f;
+    public bool bottomPinned; // pivot on the bottom edge: never lift it, or the backdrop shows under the image
     private RectTransform rt;
     private Vector2 offset;
 
@@ -136,7 +137,7 @@ public class UiDrift : MonoBehaviour
         Vector2 n = mouse != null ? mouse.position.ReadValue() / new Vector2(Screen.width, Screen.height) - Vector2.one * 0.5f : Vector2.zero;
         n = Vector2.ClampMagnitude(n * 2f, 1.2f);
         offset = Vector2.Lerp(offset, -n * parallaxPixels, 1f - Mathf.Exp(-3f * Time.unscaledDeltaTime));
-        rt.anchoredPosition = offset;
+        rt.anchoredPosition = bottomPinned ? new Vector2(offset.x, Mathf.Min(0f, offset.y)) : offset;
     }
 }
 

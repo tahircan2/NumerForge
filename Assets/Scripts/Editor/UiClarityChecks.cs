@@ -125,14 +125,15 @@ public static class UiClarityChecks
         var logo=Box(root,emblem);
         Check(emblem.gameObject.activeSelf && logo.xMin>=root.rect.xMin && logo.xMax<=root.rect.xMax
             && logo.yMin>=root.rect.yMin && logo.yMax<=root.rect.yMax,"Original logo stays visible at every menu scale.");
-        Check(root.rect.height>=1008 || !logo.Overlaps(Box(root,(RectTransform)menu.Find("Title"))),"Logo does not obscure the title.");
+        Check(root.rect.height>=1080 || !logo.Overlaps(Box(root,(RectTransform)menu.Find("Title"))),"Logo does not obscure the title.");
         var version = Box(root,(RectTransform)menu.Find("Version"));
         var rule = Box(root,(RectTransform)menu.Find("Rule"));
-        var buttons = menu.GetComponentsInChildren<Button>();
-        Check(buttons.Length == 6,"All six menu actions remain available.");
+        var buttons = menu.Find("MenuItems").GetComponentsInChildren<Button>(true);
+        Check(buttons.Length == 7 && menu.Find("CreditsLink").GetComponent<Button>() != null,"All menu actions remain available.");
         var boxes = new List<Rect>();
         foreach (var button in buttons)
         {
+            if (!button.gameObject.activeSelf) continue; // DEVAM ET only after a first solo match
             var box = Box(root,(RectTransform)button.transform);
             Check(box.xMin >= root.rect.xMin && box.xMax <= root.rect.xMax && box.yMax <= rule.yMin && box.yMin >= version.yMax+12f,"Menu action remains above version and below header: "+button.name);
             foreach (var previous in boxes) Check(!box.Overlaps(previous),"Menu actions overlap: "+button.name);

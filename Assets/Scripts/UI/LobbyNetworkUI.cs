@@ -144,6 +144,7 @@ public class LobbyNetworkUI : MonoBehaviour
     private void Update()
     {
         RefreshMainMenuLayout();
+        if (profileLanguage != GameSettings.Language && menuRoot != null && menuRoot.activeSelf) RefreshMenuEntries();
         if (connectRoot != null && connectRoot.activeSelf && Time.unscaledTime >= nextServerPing)
         {
             nextServerPing = Time.unscaledTime + 5f;
@@ -389,7 +390,8 @@ public class LobbyNetworkUI : MonoBehaviour
         var fit = hero.gameObject.AddComponent<AspectRatioFitter>();
         fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
         fit.aspectRatio = 16f / 9f;
-        hero.gameObject.AddComponent<UiDrift>();
+        hero.pivot = new Vector2(0.5f, 0f); // wide screens and the slow zoom crop the cave ceiling, not the soldiers' legs
+        hero.gameObject.AddComponent<UiDrift>().bottomPinned = true;
 
         // cool grade over the whole render, then darken the left (text side), the bottom and the corners
         UiTheme.Shade(root, "Grade", Vector2.zero, Vector2.one, "NF_Vignette", new Color(0.02f, 0.05f, 0.12f, 0.55f));
@@ -413,10 +415,10 @@ public class LobbyNetworkUI : MonoBehaviour
         }
 
         // arcane seal over the landscape
-        var seal = UiTheme.Light(root, "Seal", new Vector2(0.69f, 0.46f), new Vector2(0.69f, 0.46f), new Color(0.45f, 0.72f, 1f, 0.10f), "NF_RuneRing");
+        var seal = UiTheme.Light(root, "Seal", new Vector2(0.69f, 0.46f), new Vector2(0.69f, 0.46f), new Color(0.45f, 0.72f, 1f, 0.04f), "NF_RuneRing");
         seal.rectTransform.sizeDelta = new Vector2(1060f, 1060f);
         seal.gameObject.AddComponent<UiSpin>().degreesPerSecond = 2.4f;
-        var seal2 = UiTheme.Light(root, "Seal2", new Vector2(0.69f, 0.46f), new Vector2(0.69f, 0.46f), new Color(0.9f, 0.75f, 0.4f, 0.08f), "NF_RuneRing");
+        var seal2 = UiTheme.Light(root, "Seal2", new Vector2(0.69f, 0.46f), new Vector2(0.69f, 0.46f), new Color(0.9f, 0.75f, 0.4f, 0.03f), "NF_RuneRing");
         seal2.rectTransform.sizeDelta = new Vector2(1500f, 1500f);
         seal2.gameObject.AddComponent<UiSpin>().degreesPerSecond = -1.1f;
 
@@ -462,32 +464,106 @@ public class LobbyNetworkUI : MonoBehaviour
         var rule = UiTheme.Divider(menuRoot, "Rule", Vector2.up, Vector2.up);
         UiTheme.At(rule.rectTransform, Vector2.up, Vector2.up, new Vector2(140f, -456f), new Vector2(520f, 22f));
 
-        var items = new (string label, Action act, bool primary)[]
+        var items = new (string label, Action act)[]
         {
-            ("OYUN KUR", () => ShowConnect(true), true),
-            ("OYUNA KATIL", () => ShowConnect(false), false),
-            ("YAPAY ZEKÂYA KARŞI", ShowSoloSetup, false),
-            ("AYARLAR", openSettings, false),
-            ("EMEĞİ GEÇENLER", openCredits, false),
-            ("ÇIKIŞ", QuitGame, false),
+            ("DEVAM ET", ContinueLastSolo),
+            ("NASIL OYNANIR", HowToPlay),
+            ("OYUN KUR", () => ShowConnect(true)),
+            ("OYUNA KATIL", () => ShowConnect(false)),
+            ("YAPAY ZEKÂYA KARŞI", ShowSoloSetup),
+            ("AYARLAR", openSettings),
+            ("ÇIKIŞ", QuitGame),
         };
         var menuItems = UiTheme.Rect(menuRoot, "MenuItems", Vector2.up, Vector2.up);
         UiTheme.At(menuItems, Vector2.up, Vector2.up, new Vector2(140f, -496f), new Vector2(560f, 444f));
         for (int i = 0; i < items.Length; i++)
         {
-            var act = items[i].act;
             var b = UiTheme.MenuItem(menuItems.gameObject, "Menu_" + i, Vector2.up, Vector2.up, items[i].label,
-                act == null ? null : new UnityEngine.Events.UnityAction(act), items[i].primary, act == null ? 20f : 26f,
-                act == null ? UiTheme.Muted * 0.8f : (Color?)null);
-            UiTheme.At((RectTransform)b.transform, Vector2.up, Vector2.up, new Vector2(0f, -i * 76f), new Vector2(560f, 64f));
-            b.interactable = act != null;
-            var entrance = b.gameObject.AddComponent<UiEntrance>();
-            entrance.delay = 0.15f + i * 0.07f;
+                new UnityEngine.Events.UnityAction(items[i].act), i <= 2, 26f, null);
+            ((RectTransform)b.transform).sizeDelta = new Vector2(560f, 64f);
+            b.gameObject.AddComponent<UiEntrance>().delay = 0.15f + i * 0.07f;
         }
+        continueItem = menuItems.Find("Menu_0").gameObject;
 
         var ver = UiTheme.Text(menuRoot, "Version", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, UiTheme.SizeSmall,
             UiTheme.Muted * 0.85f, "NumerForge  ·  v" + Application.version, TextAlignmentOptions.MidlineLeft);
-        UiTheme.At(ver.rectTransform, Vector2.zero, Vector2.zero, new Vector2(144f, 36f), new Vector2(520f, 30f));
+        UiTheme.At(ver.rectTransform, Vector2.zero, Vector2.zero, new Vector2(144f, 36f), new Vector2(260f, 30f));
+        // Credits leave the main column so seven large entries still fit the 864-unit compact height.
+        var credits = UiTheme.Text(menuRoot, "CreditsLink", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, UiTheme.SizeSmall,
+            UiTheme.GoldText, "Emeği geçenler", TextAlignmentOptions.MidlineLeft, true);
+        UiTheme.At(credits.rectTransform, Vector2.zero, Vector2.zero, new Vector2(410f, 36f), new Vector2(240f, 30f));
+        credits.raycastTarget = true;
+        credits.gameObject.AddComponent<Button>().onClick.AddListener(() => openCredits());
+
+        // Profile corner (bottom right): also covers the knight the hero render cuts at its own edge.
+        var shade = UiTheme.Shade(menuRoot, "ProfileShade", Vector2.right, Vector2.right, "NF_Glow", new Color(0.01f, 0.02f, 0.04f, 1f));
+        UiTheme.At(shade.rectTransform, Vector2.right, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500f, 1100f));
+        var label = UiTheme.Text(menuRoot, "ProfileLabel", Vector2.right, Vector2.right, Vector2.zero, Vector2.zero, UiTheme.SizeSmall,
+            UiTheme.GoldText, "PROFİL", TextAlignmentOptions.MidlineRight, true);
+        UiTheme.At(label.rectTransform, Vector2.right, Vector2.right, new Vector2(-48f, 66f), new Vector2(560f, 26f));
+        UiTheme.Spaced(label, 6f);
+        profileText = UiTheme.Text(menuRoot, "Profile", Vector2.right, Vector2.right, Vector2.zero, Vector2.zero, UiTheme.SizeSmall,
+            UiTheme.Ivory, "", TextAlignmentOptions.MidlineRight);
+        UiTheme.At(profileText.rectTransform, Vector2.right, Vector2.right, new Vector2(-48f, 36f), new Vector2(560f, 30f));
+    }
+
+    private GameObject continueItem;
+    private TextMeshProUGUI profileText;
+    private int profileLanguage = -1;
+    private const string LastPresetKey = "menu.lastPreset", LastBotKey = "menu.lastBot";
+
+    private void RefreshMenuEntries()
+    {
+        if (continueItem == null) return;
+        continueItem.SetActive(PlayerPrefs.HasKey(LastPresetKey));
+        var items = continueItem.transform.parent;
+        float top = menuHeight >= 1080f || menuHeight < 1f ? -496f : -290f;
+        int n = 0;
+        for (int i = 0; i < items.childCount; i++) if (items.GetChild(i).gameObject.activeSelf) n++;
+        // Fill the space between the header and the version line, never more than the original 76-unit rhythm.
+        float step = Mathf.Min(76f, (Mathf.Max(menuHeight, 864f) + top - 78f - 64f) / Mathf.Max(1, n - 1));
+        int row = 0;
+        for (int i = 0; i < items.childCount; i++)
+        {
+            var item = (RectTransform)items.GetChild(i);
+            if (!item.gameObject.activeSelf) continue;
+            UiTheme.At(item, Vector2.up, Vector2.up, new Vector2(0f, -row++ * step), new Vector2(560f, 64f));
+        }
+        var p = PlayerProfile.Current;
+        profileText.text = UiText.Format("menu.profile", p.matches, p.wins, p.unlocked.Count);
+        profileLanguage = GameSettings.Language;
+    }
+
+    private void ContinueLastSolo()
+    {
+        var net = RTSNetworkManager.Instance;
+        if (net == null || soloLoading) return;
+        ShowSoloSetup();
+        int preset = PlayerPrefs.GetInt(LastPresetKey, (int)MapPresetId.Small_1v1);
+        if (Enum.IsDefined(typeof(MapPresetId), preset)) SelectedPresetId = (MapPresetId)preset;
+        string bot = PlayerPrefs.GetString(LastBotKey, "");
+        AutoDifficulty = bot == "Auto";
+        if (Array.Exists(GameData.BotProfiles.difficulties, d => d.name == bot)) net.botDifficulty = bot;
+        DailyChallenge.ArmedDate = null;
+        RefreshUI();
+        BeginSolo();
+    }
+
+    private void HowToPlay()
+    {
+        if (RTSNetworkManager.Instance == null || soloLoading) return;
+        ShowSoloSetup();
+        StartCoroutine(LaunchBehindCover());
+    }
+
+    private System.Collections.IEnumerator LaunchBehindCover()
+    {
+        soloLoading = true;
+        if (loadingScreen != null) loadingScreen.SetActive(true);
+        yield return null;
+        yield return null;
+        TrainingFlow.Launch(TrainingFlow.Lesson.Economy);
+        soloLoading = false;
     }
 
     private void RefreshMainMenuLayout()
@@ -497,7 +573,7 @@ public class LobbyNetworkUI : MonoBehaviour
         float height = menu.rect.height;
         if (height < 1f || Mathf.Abs(height - menuHeight) < .1f) return;
         menuHeight = height;
-        bool compact = height < 1008f;
+        bool compact = height < 1080f; // seven 64-unit entries need the full 1080 below the tall header
         // Keep the original logo beside the compact header while preserving the menu targets.
         var emblem=(RectTransform)menu.Find("Emblem");
         emblem.gameObject.SetActive(true);
@@ -510,6 +586,7 @@ public class LobbyNetworkUI : MonoBehaviour
         ((RectTransform)menu.Find("Tagline")).anchoredPosition = new Vector2(150f, compact ? -208f : -414f);
         ((RectTransform)menu.Find("Rule")).anchoredPosition = new Vector2(140f, compact ? -250f : -456f);
         ((RectTransform)menu.Find("MenuItems")).anchoredPosition = new Vector2(140f, compact ? -290f : -496f);
+        RefreshMenuEntries();
     }
 
     private void ShowMenu(bool show)
@@ -517,6 +594,7 @@ public class LobbyNetworkUI : MonoBehaviour
         if(show) soloSetup=false;
         menuDone = !show;
         if (menuRoot != null) menuRoot.SetActive(show);
+        if (show) RefreshMenuEntries();
         if (show && connectRoot != null) connectRoot.SetActive(false);
         if (backBtn != null) backBtn.gameObject.SetActive(!show && !(connectRoot != null && connectRoot.activeSelf));
         SyncScreens();
@@ -1010,6 +1088,12 @@ public class LobbyNetworkUI : MonoBehaviour
         if (AutoDifficulty && !DailyChallenge.ArmedDate.HasValue && RTSNetworkManager.Instance != null)
             RTSNetworkManager.Instance.botDifficulty = AdaptiveDifficulty.Pick(PlayerProfile.Current.botResults);
         if (soloLoading || RTSNetworkManager.Instance == null || !RTSNetworkManager.Instance.IsHostAuthority) return;
+        if (!DailyChallenge.ArmedDate.HasValue)
+        {
+            PlayerPrefs.SetInt(LastPresetKey, (int)SelectedPresetId);
+            PlayerPrefs.SetString(LastBotKey, AutoDifficulty ? "Auto" : RTSNetworkManager.Instance.botDifficulty);
+            PlayerPrefs.Save();
+        }
         StartCoroutine(StartSoloBehindCover());
     }
 
