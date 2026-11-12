@@ -8,9 +8,9 @@ Source URL: https://openai.com/policies/terms-of-use/ (Content / Ownership of co
 Creator: generated for this project with the host-native OpenAI image_gen tool; not human-painted artwork
 License: provider Output terms; no CC0 or exclusive-copyright claim. The terms assign OpenAI's Output interests to the user to the extent permitted by law; third-party rights and applicable law still apply.
 Acquisition:3 host-tool generations; no project API key/external paid-provider credits used. The tool did not return USD usage.
-Where used: Editor-only portrait-bake sources under Assets/Art/Textures/Portraits; baked Unit_/Bld_ portraits retain their model-pack restrictions too.
+Where used: retired/unreferenced historical sources under Assets/Art/Textures/Portraits. Current portraits use native code-drawn backdrops and retain the model-pack restrictions.
 Prompts and provenance: evaluation/art_polish/VIS-TACTICAL-ART/portrait-art-provenance.json; exact file hashes in source-receipt.json
-Owner choice: reverted the game-diorama experiment to these preceding illustrated portrait backgrounds. Discarded diorama builder/scenes are outside the game/repository.
+Owner clarification2026-11-12: the PR515 illustrated restoration was a mistaken interpretation. Restore the simple dark backdrop with restrained native rune/magic details; none of these illustrations are used by IconArtBuilder.
 ```
 
 One entry per pack copied into `Assets/Art/Source/` (asset plan v3.0 §1, §29). An asset without an entry here must

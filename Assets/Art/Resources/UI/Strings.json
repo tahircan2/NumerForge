@@ -820,8 +820,8 @@
     },
     {
       "key": "score.footer",
-      "en": "CSE-377 NumerForge • [TAB] to close",
-      "tr": "CSE-377 NumerForge • Kapatmak için [TAB]"
+      "en": "CSE-377 NumerForge",
+      "tr": "CSE-377 NumerForge"
     },
     {
       "key": "score.p1",
@@ -898,32 +898,32 @@
     },
     {
       "key": "weather.changing",
-      "en": "Changing [{0}s]",
-      "tr": "Değişiyor [{0}sn]",
+      "en": "Changing · {0} s",
+      "tr": "Değişiyor · {0} sn",
       "keyed": true
     },
     {
       "key": "weather.rain",
-      "en": "Rain [{0}s]",
-      "tr": "Yağmur [{0}sn]",
+      "en": "Rain · {0} s",
+      "tr": "Yağmur · {0} sn",
       "keyed": true
     },
     {
       "key": "weather.storm",
-      "en": "Storm [{0}s]",
-      "tr": "Fırtına [{0}sn]",
+      "en": "Storm · {0} s",
+      "tr": "Fırtına · {0} sn",
       "keyed": true
     },
     {
       "key": "weather.heat",
-      "en": "Heat [{0}s]",
-      "tr": "Sıcak [{0}sn]",
+      "en": "Heat · {0} s",
+      "tr": "Sıcak · {0} sn",
       "keyed": true
     },
     {
       "key": "weather.clear",
-      "en": "Clear [{0}s]",
-      "tr": "Açık hava [{0}sn]",
+      "en": "Clear · {0} s",
+      "tr": "Açık hava · {0} sn",
       "keyed": true
     },
     {
@@ -1342,8 +1342,8 @@
     },
     {
       "key": "score.telemetry",
-      "en": "Weather: {0}\nCentral Obelisk: +{2} Essence per worker every {1:0.#} seconds\nMight → damage: 0={3:0.##}x, 2={4:0.##}x, 5={5:0.##}x, 10={6:0.##}x\nTip: [TAB] to close.",
-      "tr": "Hava: {0}\nMerkez Dikilitaşı: işçi başına {1:0.#} saniyede +{2} Esans\nKudret → hasar: 0={3:0.##}x, 2={4:0.##}x, 5={5:0.##}x, 10={6:0.##}x\nİpucu: [TAB] ile kapat.",
+      "en": "Weather: {0}\nCentral Obelisk: +{2} Essence per worker every {1:0.#} seconds\nMight → damage: 0={3:0.##}x, 2={4:0.##}x, 5={5:0.##}x, 10={6:0.##}x",
+      "tr": "Hava: {0}\nMerkez Dikilitaşı: işçi başına {1:0.#} saniyede +{2} Esans\nKudret → hasar: 0={3:0.##}x, 2={4:0.##}x, 5={5:0.##}x, 10={6:0.##}x",
       "keyed": true
     },
     {
@@ -1659,8 +1659,8 @@
     },
     {
       "key": "unit.stats",
-      "en": "ATK:{0}  ARM:{1}  SPD:{2:F1}  RNG:{3:F1}m",
-      "tr": "SAL:{0}  ZRH:{1}  HIZ:{2:F1}  MEN:{3:F1}m",
+      "en": "Attack {0} · Armor {1} · Speed {2:F1} · Range {3:F1} m",
+      "tr": "Saldırı {0} · Zırh {1} · Hız {2:F1} · Menzil {3:F1} m",
       "keyed": true
     },
     {
@@ -1749,8 +1749,8 @@
     },
     {
       "key": "enemy.title",
-      "en": "HOSTILE {0} [{1}]",
-      "tr": "DÜŞMAN {0} [{1}]",
+      "en": "HOSTILE {0}",
+      "tr": "DÜŞMAN {0}",
       "keyed": true
     },
     {
@@ -2075,8 +2075,8 @@
     },
     {
       "key": "feedback.focus.worker",
-      "en": "Focused idle worker ({0}/{1}) [F3]",
-      "tr": "Boştaki işçiye odaklandı ({0}/{1}) [F3]",
+      "en": "Focused idle worker ({0}/{1})",
+      "tr": "Boştaki işçiye odaklandı ({0}/{1})",
       "keyed": true
     },
     {
@@ -3006,13 +3006,13 @@
     },
     {
       "key": "ui.board.tab",
-      "en": "Scoreboard [TAB]",
-      "tr": "Tablo [TAB]"
+      "en": "Scoreboard",
+      "tr": "Tablo"
     },
     {
       "key": "ui.ai.tab",
-      "en": "AI Commander [F5]",
-      "tr": "AI Komutan [F5]"
+      "en": "AI Commander",
+      "tr": "AI Komutan"
     },
     {
       "key": "bot.difficulty",
@@ -3108,8 +3108,8 @@
     },
     {
       "key": "coverage.static.16",
-      "en": "[ DISCONNECTED ]",
-      "tr": "[ BAĞLANMADI ]"
+      "en": "Disconnected",
+      "tr": "Bağlanmadı"
     },
     {
       "key": "coverage.static.17",
@@ -3824,11 +3824,10 @@
     {"key": "feedback.focus.workers", "en": "Selected {0} idle workers", "tr": "{0} boştaki işçi seçildi", "keyed": true},
     {"key": "feedback.builder", "en": "Builder ready: pick a building", "tr": "İnşaatçı hazır: bina seç", "keyed": true},
     {"key": "feedback.builder.none", "en": "No worker to build with", "tr": "İnşa edecek işçi yok", "keyed": true},
-    {"key": "quick.idle.workers", "en": "Idle workers: {0} [F3]", "tr": "Boştaki işçi: {0} [F3]", "keyed": true},
+    {"key": "quick.idle.workers", "en": "Idle workers: {0}", "tr": "Boştaki işçi: {0}", "keyed": true},
     {"key": "quick.idle.producers", "en": "Idle production: {0}", "tr": "Boş üretim: {0}", "keyed": true},
     {"key": "quick.idle.workers.tip", "en": "Click: next idle worker. Double-click: select them all.", "tr": "Tıkla: sıradaki boştaki işçi. Çift tıkla: hepsini seç.", "keyed": true},
     {"key": "quick.idle.producers.tip", "en": "Click: next building with an empty training queue.", "tr": "Tıkla: üretim sırası boş olan sıradaki bina.", "keyed": true},
-    {"key": "quick.event.jump", "en": "  [Space]", "tr": "  [Space]", "keyed": true},
     {"key": "unit.good", "en": "Good against: {0}", "tr": "İyi: {0}", "keyed": true},
     {"key": "unit.weak", "en": "Weak against: {0}", "tr": "Zayıf: {0}", "keyed": true},
     {"key": "tip.key", "en": "Key: {0}", "tr": "Kısayol: {0}", "keyed": true},
@@ -3862,7 +3861,8 @@
     {"key": "notifications.noTask", "en": "No active Seal task.\nSeals P1 {0} / P2 {1}", "tr": "Şu an etkin Mühür görevi yok.\nMühür P1 {0} / P2 {1}"},
     {"key": "notifications.historyHint", "en": "History reflects the event when received. Locate moves the camera without giving an order.", "tr": "Geçmiş kayıtlar olay anını gösterir. Konum düğmesi emir vermeden kamerayı taşır."},
     {"key": "notifications.empty", "en": "No entries in this section.", "tr": "Bu bölümde kayıt yok."},
-    {"key": "notifications.ago", "en": "{0} s ago", "tr": "{0} sn önce"},
+    {"key": "notifications.justNow", "en": "Just now", "tr": "Az önce"},
+    {"key": "notifications.ago", "en": "{0} min ago", "tr": "{0} dk önce"},
     {"key": "notifications.new", "en": "New", "tr": "Yeni"},
     {"key": "notifications.locate", "en": "Locate", "tr": "Konuma git"},
     {"key": "plan.preview.hint", "en": "Select to preview · direction line is not a safe route", "tr": "Önizlemek için seç · yön çizgisi güvenli rota değildir"},

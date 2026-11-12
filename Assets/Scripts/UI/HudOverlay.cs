@@ -31,9 +31,15 @@ public class HudOverlay : MonoBehaviour
     public static void Toast(string msg, NotificationGroup group, Vector3? position = null)
     {
         if (Instance == null) return;
+        if (position.HasValue && !CanLocate(position.Value)) position = null;
         Instance.AddToast(msg, position);
         Instance.Notifications?.Add(UiText.Translate(msg), group, position);
     }
+
+    // Event positions are snapshots; undiscovered locations never become camera hints.
+    public static bool CanLocate(Vector3 position) => SelectionManager.Instance != null
+        && float.IsFinite(position.x) && float.IsFinite(position.y) && float.IsFinite(position.z)
+        && VisibilityService.IsPositionExplored(SelectionManager.Instance.playerTeam, position);
 
     // Quick access (2026-11-12): idle workers and idle production, one click away under the ribbon.
     private Button idleWorkerChip, idleProducerChip;
@@ -160,10 +166,10 @@ public class HudOverlay : MonoBehaviour
         {
             Vector3 pos = at.Value;
             lastEventPos = pos;
-            msg = UiText.Translate(msg) + UiText.Format("quick.event.jump");
+            msg = UiText.Translate(msg);
             plate.gameObject.AddComponent<Button>().onClick.AddListener(() =>
             {
-                if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(pos, true);
+                if (CanLocate(pos)) RTSCameraController.Instance?.FocusOnPosition(pos, true);
             });
         }
         plate.gameObject.AddComponent<LayoutElement>().minHeight = 44f;
@@ -186,11 +192,11 @@ public class HudOverlay : MonoBehaviour
             string badge = MatchModifiers.Active ? UiText.Format("hud.hypotheses", MatchModifiers.Badge()) : "";
             if (badge != shownBadge) { shownBadge = badge; hypothesisLabel.text = badge; }
         }
-        if (lastAlertPos.HasValue && Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame
+        if (lastAlertPos.HasValue && CanLocate(lastAlertPos.Value) && Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame
             && !Keyboard.current.shiftKey.isPressed && !Keyboard.current.ctrlKey.isPressed && !Keyboard.current.altKey.isPressed
             && !EscMenuUI.IsOpen && !SelectionManager.IsTypingInField && RTSCameraController.Instance != null)
             RTSCameraController.Instance.FocusOnPosition(lastAlertPos.Value, true);
-        if (lastEventPos.HasValue && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame
+        if (lastEventPos.HasValue && CanLocate(lastEventPos.Value) && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame
             && !Keyboard.current.shiftKey.isPressed && !Keyboard.current.ctrlKey.isPressed && !Keyboard.current.altKey.isPressed
             && !GameSettings.IsCommandKey(Key.Space) && !EscMenuUI.IsOpen && !SelectionManager.IsTypingInField
             && !(AiCommanderPanel.Instance != null && AiCommanderPanel.Instance.IsOpen) && RTSCameraController.Instance != null)

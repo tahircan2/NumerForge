@@ -498,9 +498,14 @@ public class LobbyNetworkUI : MonoBehaviour
         if (height < 1f || Mathf.Abs(height - menuHeight) < .1f) return;
         menuHeight = height;
         bool compact = height < 1008f;
-        // Preserve large text and button targets by reclaiming the decorative emblem's space.
-        menu.Find("Emblem").gameObject.SetActive(!compact);
-        menu.Find("EmblemHalo").gameObject.SetActive(!compact);
+        // Keep the original logo beside the compact header while preserving the menu targets.
+        var emblem=(RectTransform)menu.Find("Emblem");
+        emblem.gameObject.SetActive(true);
+        UiTheme.At(emblem,compact?Vector2.one:Vector2.up,compact?Vector2.one:Vector2.up,
+            compact?new Vector2(-80,-32):new Vector2(150,-44),new Vector2(236,236));
+        var halo=(RectTransform)menu.Find("EmblemHalo");halo.gameObject.SetActive(true);
+        UiTheme.At(halo,compact?Vector2.one:Vector2.up,compact?Vector2.one:Vector2.up,
+            compact?new Vector2(-8,40):new Vector2(78,28),new Vector2(380,380));
         ((RectTransform)menu.Find("Title")).anchoredPosition = new Vector2(144f, compact ? -48f : -270f);
         ((RectTransform)menu.Find("Tagline")).anchoredPosition = new Vector2(150f, compact ? -208f : -414f);
         ((RectTransform)menu.Find("Rule")).anchoredPosition = new Vector2(140f, compact ? -250f : -456f);
@@ -666,7 +671,7 @@ public class LobbyNetworkUI : MonoBehaviour
             else
             {
                 p2SlotText.text = "⚔️ Player 2 (Kırmızı - Client): BEKLENİYOR...";
-                p2ReadyBadge.text = "[ BAĞLANMADI ]";
+                p2ReadyBadge.text = "BAĞLANMADI";
                 p2ReadyBadge.color = new Color(0.6f, 0.6f, 0.6f);
             }
             if(soloSetup)

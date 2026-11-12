@@ -683,7 +683,6 @@ public class AoEHUDManager : MonoBehaviour
             weatherText.text = (WeatherManager.Instance != null)
                 ? WeatherManager.Instance.GetWeatherDisplayBadge()
                 : UiText.Translate("Weather: Clear (1.0x)");
-            if (ObeliskProofManager.Instance != null) weatherText.text += " • " + ObeliskProofManager.Instance.HudLine(LocalTeam);
         }
         if (networkStatusText != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.offline)
         {
@@ -819,7 +818,7 @@ public class AoEHUDManager : MonoBehaviour
         selectionChanged |= shownHoldGround != u.holdGround;
         shownHoldGround = u.holdGround;
 
-        if (selectionTitleText != null) selectionTitleText.text = $"{GetUnitTitle(u.unitType)} [{TeamColors.PlayerLabel(u.teamId)}]";
+        if (selectionTitleText != null) selectionTitleText.text = $"{GetUnitTitle(u.unitType)}";
         if (selectionSubtitleText != null)
         {
             string matchups = Matchups(u.unitType);
@@ -926,7 +925,7 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (b == null || b.IsDestroyed) { ShowEmptySelection(selectionChanged); return; }
 
-        if (selectionTitleText != null) selectionTitleText.text = $"{UiText.Translate(Nice(b.buildingType))} [{b.teamId}]";
+        if (selectionTitleText != null) selectionTitleText.text = $"{UiText.Translate(Nice(b.buildingType))}";
         if (selectionSubtitleText != null) selectionSubtitleText.text = UiText.Format("building.armor",b.armor);
 
         UpdateHealthBar(b.currentHealth, b.maxHealth);

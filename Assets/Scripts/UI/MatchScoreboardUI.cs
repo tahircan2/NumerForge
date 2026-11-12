@@ -91,7 +91,7 @@ public class MatchScoreboardUI : MonoBehaviour
         weatherDetailsText.textWrappingMode = TextWrappingModes.Normal;
 
         UiTheme.Text(tablePanel, "FooterHint", new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.08f), Vector2.zero, Vector2.zero, 13f,
-            UiTheme.Muted, "CSE-377 NumerForge • Kapatmak için [TAB]", TextAlignmentOptions.Center);
+            UiTheme.Muted, "CSE-377 NumerForge", TextAlignmentOptions.Center);
     }
 
     private TextMeshProUGUI[] BuildRow(string name, float y0, float y1, Color plate, Color text)

@@ -11,7 +11,7 @@ public static class WorkerMotionChecks
         if (EditorApplication.isPlaying) throw new InvalidOperationException("Run worker motion checks in Edit Mode.");
         void Check(bool ok, string message) { if (!ok) throw new InvalidOperationException(message); }
         var mesh = Resources.Load<Mesh>("Props/Tool_Pickaxe");
-        Check(mesh != null && mesh.bounds.size.z > mesh.bounds.size.x * 5,
+        Check(mesh != null && mesh.bounds.size.x > mesh.bounds.size.z * 5,
             "Pick head lies in the swing plane, rather than across it.");
         var source = AssetDatabase.LoadAllAssetsAtPath("Assets/Art/Source/Mixamo/MX_Worker_PullPlant.fbx")
             .OfType<AnimationClip>().First(c => !c.name.StartsWith("__"));
@@ -45,9 +45,11 @@ public static class WorkerMotionChecks
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate; // The offscreen Editor fixture must still update bones.
             animator.fireEvents = false;
             animator.Rebind(); animator.Update(0);
-            animator.Play("Mine", 0, .0665f); animator.Update(.0001f);
+            var mine=AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Art/Animation/Baked/ST_Worker_Mine.anim");
+            float contact=mine.events.First(e=>e.functionName=="Contact").time/mine.length;
+            animator.Play("Mine", 0, contact); animator.Update(.0001f);
             var tool = worker.GetComponentsInChildren<Transform>(true).First(t => t.name == "PT_ShortWaraxe_01_a");
-            Check(Mathf.Abs(tool.TransformDirection(Vector3.forward).y) > .5f,
+            Check(Mathf.Abs(tool.TransformDirection(Vector3.right).y) > .5f,
                 "The pick's head turns toward the ground during the downstroke.");
             animator.Rebind(); animator.Update(0);
             animator.SetBool("IsGathering", true); animator.SetInteger("WorkKind", 2);

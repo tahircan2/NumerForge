@@ -19,6 +19,17 @@ public static class ArtPolishChecks
         if(Application.isPlaying)throw new InvalidOperationException("Use Edit Mode.");
         var units=Enum.GetNames(typeof(UnitType)).Select(x=>"Unit_"+x).ToArray();
         var buildings=Enum.GetNames(typeof(BuildingType)).Select(x=>"Bld_"+x).Concat(new[]{"Bld_Academy_Age2"}).ToArray();
+        foreach(string name in buildings)
+        {
+            var icon=new Texture2D(2,2);icon.LoadImage(File.ReadAllBytes("Assets/Art/Resources/UI/Icons/"+name+".png"));
+            try
+            {
+                Check(icon.width==128 && icon.height==128,"Command building icon remains small.");
+                Check(icon.GetPixel(0,0).a==0 && icon.GetPixel(127,127).a==0,"Building command icon has no backdrop.");
+                Check(icon.GetPixels().Any(c=>c.a>.9f),"Transparent building icon retains its model.");
+            }
+            finally {UnityEngine.Object.DestroyImmediate(icon);}
+        }
         foreach(string name in units.Concat(buildings))foreach(string team in new[]{"Blue","Red"})
         {
             string path="Assets/Art/Resources/UI/Icons/"+name+"_"+team+".png";
