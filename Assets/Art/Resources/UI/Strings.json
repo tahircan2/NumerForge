@@ -3214,8 +3214,8 @@
     },
     {
       "key": "solo.player",
-      "en": "You — Player1",
-      "tr": "Sen — Player1"
+      "en": "You",
+      "tr": "Sen"
     },
     {
       "key": "solo.local",
