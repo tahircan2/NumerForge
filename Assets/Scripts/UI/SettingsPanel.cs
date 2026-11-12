@@ -125,6 +125,7 @@ public static class SettingsPanel
             () => GameSettings.FogExplored, v => GameSettings.FogExplored = v, v => Mathf.RoundToInt(v * 100f) + "%", false);
         Cycle(list, refresher, "Atmosfer", () => GameSettings.ReducedAtmosphere ? "Azaltılmış" : "Normal",
             _ => GameSettings.ReducedAtmosphere = !GameSettings.ReducedAtmosphere);
+        Cycle(list, refresher, "Renk körü haritası", () => GameSettings.ColorblindMap ? "Açık" : "Kapalı", _ => GameSettings.ColorblindMap = !GameSettings.ColorblindMap);
         Cycle(list, refresher, "Parlamayı azalt", () => GameSettings.ReducedFlashes ? "Açık" : "Kapalı", _ => GameSettings.ReducedFlashes = !GameSettings.ReducedFlashes);
 
         list = pages[4];
@@ -175,6 +176,7 @@ public static class SettingsPanel
         { "Hareketi azalt", "Sayı sıçraması, titreme ve sarsıntı gibi hareketleri kapatır." },
         { "Atmosfer", "Hava ve sis efektlerini azaltır." },
         { "Parlamayı azalt", "Şimşek ve ani parlamaları kapatır." },
+        { "Renk körü haritası", "Mini haritada düşman turuncu görünür." },
         { "Keşfedilmiş sis aydınlığı", "Görülmüş ama şu an görünmeyen alanların parlaklığı." },
     };
 

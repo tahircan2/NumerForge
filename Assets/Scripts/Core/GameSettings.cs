@@ -46,6 +46,7 @@ public static class GameSettings
     public static float FogExplored { get => Mathf.Clamp(Flt("fogExplored", 0.52f), FogExploredMin, FogExploredMax); set => Store("fogExplored", value); }
     public const float FogExploredMin = 0.47f, FogExploredMax = 0.60f; // gain; measured ratio stays inside plan §4.1 0.45–0.60 (desaturation costs ~3%)
     public static bool ReducedAtmosphere { get => Int("atmo", 0) == 1; set => Store("atmo", value ? 1 : 0); }
+    public static bool ColorblindMap { get => Int("colorblind", 0) == 1; set => Store("colorblind", value ? 1 : 0); }
     public static bool ReducedFlashes { get => Int("reduceFlashes", 0) == 1; set => Store("reduceFlashes", value ? 1 : 0); }
     public static int Language { get => Mathf.Clamp(Int("language",0),0,1); set { Store("language",Mathf.Clamp(value,0,1)); UiTheme.RefreshLanguage(); } }
 
@@ -90,7 +91,7 @@ public static class GameSettings
     public static void ResetDefaults()
     {
         foreach (var k in new[] { "quality", "aa", "vsync", "fps", "mode", "resW", "resH", "ui", "cam", "step", "edge", "stripAlways",
-            "minimapSize", "reduceMotion", "reduceFlashes", "atmo", "fogExplored" }) PlayerPrefs.DeleteKey("set." + k);
+            "minimapSize", "colorblind", "reduceMotion", "reduceFlashes", "atmo", "fogExplored" }) PlayerPrefs.DeleteKey("set." + k);
         foreach (var c in Channels) PlayerPrefs.DeleteKey("set.vol." + c);
         Apply();
     }

@@ -37,10 +37,11 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
     private static readonly Color32 ColGold = new Color32(250, 211, 102, 255);
     private static readonly Color32 ColDefaultRes = new Color32(199, 149, 235, 255);
     private static readonly Color32 ColFriendlyBld = new Color32(51, 166, 255, 255);
-    private static readonly Color32 ColEnemyBld = new Color32(255, 64, 64, 255);
-    private static readonly Color32 ColEnemyGhost = new Color32(204, 90, 90, 255);
     private static readonly Color32 ColFriendlyUnit = new Color32(102, 204, 255, 255);
-    private static readonly Color32 ColEnemyUnit = new Color32(255, 89, 89, 255);
+    // Red enemies read like the green woods for red-green colour blindness; the colour-blind map swaps them to orange (Okabe-Ito).
+    private static Color32 ColEnemyBld => GameSettings.ColorblindMap ? new Color32(230, 120, 0, 255) : new Color32(255, 64, 64, 255);
+    private static Color32 ColEnemyGhost => GameSettings.ColorblindMap ? new Color32(200, 140, 70, 255) : new Color32(204, 90, 90, 255);
+    private static Color32 ColEnemyUnit => GameSettings.ColorblindMap ? new Color32(245, 165, 20, 255) : new Color32(255, 89, 89, 255);
     private static readonly string[] Tree = {"    #    ","   ###   ","  #####  ","   ###   ","  #####  "," ####### ","    #    ","    #    "};
     private static readonly string[] Wheat = {" #   # ","  # #  ","#  #  #"," # # # ","  ###  ","   #   ","   #   "};
     private static readonly string[] Ore = {"   ##   ","  ####  "," ##  ## ","###  ###"," ##  ## "};
