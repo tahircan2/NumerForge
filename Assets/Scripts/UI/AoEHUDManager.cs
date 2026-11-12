@@ -930,8 +930,9 @@ public class AoEHUDManager : MonoBehaviour
 
         UpdateHealthBar(b.currentHealth, b.maxHealth);
 
-        if (combatStatsText != null) combatStatsText.text = UiText.Format("building.cost",b.cost.wood,b.cost.gold);
-        if (arithmeticValueText != null) arithmeticValueText.text = UiText.Format("building.integrity",b.currentHealth*100f/Mathf.Max(1,b.maxHealth),QueueText(b));
+        // Zero-cost starting buildings and an empty queue say nothing; the health bar already shows integrity.
+        if (combatStatsText != null) combatStatsText.text = b.cost.food + b.cost.wood + b.cost.gold > 0 ? UiText.Format("building.cost",b.cost.wood,b.cost.gold) : "";
+        if (arithmeticValueText != null) arithmeticValueText.text = b.QueueCount > 0 ? QueueText(b) : "";
         if (b is Academy ac && ac.CurrentResearch != shownResearch)
         {
             shownResearch = ac.CurrentResearch;
@@ -957,7 +958,7 @@ public class AoEHUDManager : MonoBehaviour
         else if (b.IsTraining)
             SetStatus(QueueText(b));
         else
-            SetStatus("🟢 Operational • Awaiting Orders");
+            SetStatus("");
 
         if (selectionChanged)
         {
