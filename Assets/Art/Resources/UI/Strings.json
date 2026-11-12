@@ -469,6 +469,32 @@
       "tr": "ÇIKIŞ"
     },
     {
+      "key": "ui.continue.upper",
+      "en": "CONTINUE",
+      "tr": "DEVAM ET"
+    },
+    {
+      "key": "ui.howtoplay.upper",
+      "en": "HOW TO PLAY",
+      "tr": "NASIL OYNANIR"
+    },
+    {
+      "key": "ui.profile.upper",
+      "en": "PROFILE",
+      "tr": "PROFİL"
+    },
+    {
+      "key": "ui.credits.link",
+      "en": "Credits",
+      "tr": "Emeği geçenler"
+    },
+    {
+      "key": "menu.profile",
+      "en": "{0} matches · {1} wins · {2} achievements",
+      "tr": "{0} maç · {1} galibiyet · {2} başarım",
+      "keyed": true
+    },
+    {
       "key": "ui.main.menu",
       "en": "‹ Main Menu",
       "tr": "‹ Ana Menü"
