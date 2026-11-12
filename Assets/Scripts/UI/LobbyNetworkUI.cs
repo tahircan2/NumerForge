@@ -654,7 +654,7 @@ public class LobbyNetworkUI : MonoBehaviour
             p1SlotText.text = UiText.Translate("👑 Player 1 (Mavi - Host): BAĞLI") + (isHost ? "" : pingTag);
             p1ReadyBadge.text = hReady ? "✔ HAZIR" : "⏳ BEKLİYOR";
             p1ReadyBadge.color = hReady ? new Color(0.3f, 1f, 0.4f) : new Color(1f, 0.85f, 0.3f);
-            if(soloSetup) { p1SlotText.text="You — Player1"; p1ReadyBadge.text="READY"; p1ReadyBadge.color=new Color(0.2f,0.8f,0.4f); }
+            if(soloSetup) { p1SlotText.text="You"; p1ReadyBadge.text="READY"; p1ReadyBadge.color=new Color(0.2f,0.8f,0.4f); }
         }
 
         // Update Player 2 Slot
