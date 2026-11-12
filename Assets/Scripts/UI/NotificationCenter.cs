@@ -84,7 +84,7 @@ public sealed class NotificationCenter : MonoBehaviour
         bell.gameObject.AddComponent<CanvasRenderer>();
         var graphic = bell.gameObject.AddComponent<NotificationBellGraphic>();
         graphic.color = UiTheme.Gold;
-        var button = bell.gameObject.AddComponent<Button>(); button.targetGraphic = graphic;
+        Button button = bell.gameObject.AddComponent<NfButton>(); button.targetGraphic = graphic;
         button.onClick.AddListener(() => SetOpen(!IsOpen));
         unreadPlate=UiTheme.Rect(bell.gameObject,"UnreadBadge",new Vector2(.45f,.45f),new Vector2(1.1f,1.1f)).gameObject;
         UiTheme.Sliced(unreadPlate,"NF_Pill",UiTheme.Reject,false);

@@ -6,11 +6,12 @@ using UnityEngine;
 [RequireComponent(typeof(TMP_Text))]
 public class ResourceCounterTween : MonoBehaviour
 {
-    const float PulseScale = 1.12f;
+    const float PulseScale = 1.12f, DropScale = 1.06f;
 
     TMP_Text label;
     int shown, target;
-    bool initialized;
+    bool initialized, restKnown;
+    Color rest;
 
     public void Set(int value)
     {
@@ -30,13 +31,15 @@ public class ResourceCounterTween : MonoBehaviour
         Tween.StopAll(onTarget: this);
         Tween.Custom(this, new TweenSettings<float>(shown, value, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiSlow)),
             (c, v) => { c.shown = Mathf.RoundToInt(v); c.label.text = c.shown.ToString(); });
-        if (rise) Pulse();
+        Pulse(rise ? PulseScale : DropScale);
     }
 
-    public void Pulse()
+    public void Pulse() => Pulse(PulseScale);
+
+    void Pulse(float scale)
     {
         if (GameSettings.ReducedMotion || !isActiveAndEnabled) { transform.localScale = Vector3.one; return; }
-        Tween.Custom(this, new TweenSettings<float>(PulseScale, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiNormal)),
+        Tween.Custom(this, new TweenSettings<float>(scale, 1f, PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiNormal)),
             (c, s) => c.transform.localScale = new Vector3(s, s, 1f));
     }
 
@@ -44,22 +47,29 @@ public class ResourceCounterTween : MonoBehaviour
     public void Shortfall()
     {
         if (label == null) label = GetComponent<TMP_Text>();
-        Color original = label.color;
+        // Rest colour is read once: a second refusal mid-flash would otherwise keep the red as its "original".
+        if (!restKnown) { rest = label.color; restKnown = true; }
+        Color original = rest;
         if (GameSettings.ReducedMotion || !isActiveAndEnabled) return;
-        Tween.Custom(this, new TweenSettings<float>(1f, 0f, 0.7f, Ease.OutQuad),
-            (c, k) =>
+        // Owned by the label, not this component: a number change (Set stops this component's tweens) must not freeze
+        // the flash half red.
+        Tween.StopAll(onTarget: label);
+        Tween.Custom(label, new TweenSettings<float>(1f, 0f, PrimeTweenDefaults.Ui(0.7f)),
+            (l, k) =>
             {
-                c.label.color = Color.Lerp(original, new Color(1f, 0.28f, 0.22f), k);
+                l.color = Color.Lerp(original, new Color(1f, 0.28f, 0.22f), k);
                 float s = 1f + 0.18f * k;
-                c.transform.localScale = new Vector3(s, s, 1f);
-                c.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(k * 18f) * 7f * k);
+                l.transform.localScale = new Vector3(s, s, 1f);
+                l.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(k * 18f) * 7f * k);
             });
     }
 
     void OnDisable()
     {
         Tween.StopAll(onTarget: this);
+        if (label != null) Tween.StopAll(onTarget: label);
         transform.localScale = Vector3.one;
         transform.localRotation = Quaternion.identity;
+        if (restKnown && label != null) label.color = rest;
     }
 }

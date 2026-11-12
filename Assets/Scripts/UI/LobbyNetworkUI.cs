@@ -558,7 +558,9 @@ public class LobbyNetworkUI : MonoBehaviour
             UiTheme.GoldText, "Emeği geçenler", TextAlignmentOptions.MidlineLeft, true);
         UiTheme.At(credits.rectTransform, Vector2.zero, Vector2.zero, new Vector2(410f, 36f), new Vector2(240f, 30f));
         credits.raycastTarget = true;
-        credits.gameObject.AddComponent<Button>().onClick.AddListener(() => openCredits());
+        var creditsButton = credits.gameObject.AddComponent<NfButton>();
+        creditsButton.Bind(null, credits);
+        creditsButton.onClick.AddListener(() => openCredits());
 
         // Profile corner (bottom right): also covers the knight the hero render cuts at its own edge.
         var shade = UiTheme.Shade(menuRoot, "ProfileShade", Vector2.right, Vector2.right, "NF_Glow", new Color(0.01f, 0.02f, 0.04f, 1f));

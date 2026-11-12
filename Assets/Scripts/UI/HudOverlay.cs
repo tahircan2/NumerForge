@@ -323,7 +323,7 @@ public class HudOverlay : MonoBehaviour
             lastEventPos = pos;
             MiniMapController.Current?.Ping(pos, UiTheme.GoldGlow);
             msg = UiText.Translate(msg);
-            plate.gameObject.AddComponent<Button>().onClick.AddListener(() =>
+            plate.gameObject.AddComponent<NfButton>().onClick.AddListener(() =>
             {
                 if (CanLocate(pos)) RTSCameraController.Instance?.FocusOnPosition(pos, true);
             });
