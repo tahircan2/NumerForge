@@ -80,7 +80,7 @@ public class AoEHUDManager : MonoBehaviour
                 }
                 bool ok = b.CanTrain(type, out string reason) && b.TrainUnit(type);
                 ShowStatusMessage(ok ? UiText.Format("feedback.train",GetUnitTitle(type),d.trainTime/GameData.ProductionSpeed) : UiText.Format("feedback.train.block",GetUnitTitle(type),UiText.Reason(reason)));
-            }, () => b.CanTrain(type, out string why) ? null : why, "Unit_" + type, info: UiText.Describe(type.ToString(), d.description));
+            }, () => b.CanTrain(type, out string why) ? null : why, "Unit_" + type, info: TrainInfo(type, d));
         }
 
         if (b.buildingType == BuildingType.Academy)
@@ -820,7 +820,11 @@ public class AoEHUDManager : MonoBehaviour
         shownHoldGround = u.holdGround;
 
         if (selectionTitleText != null) selectionTitleText.text = $"{GetUnitTitle(u.unitType)} [{TeamColors.PlayerLabel(u.teamId)}]";
-        if (selectionSubtitleText != null) selectionSubtitleText.text = UiText.Format("unit.speed",GetUnitTitle(u.unitType),u.moveSpeed);
+        if (selectionSubtitleText != null)
+        {
+            string matchups = Matchups(u.unitType);
+            selectionSubtitleText.text = matchups.Length > 0 ? matchups : UiText.Format("unit.speed",GetUnitTitle(u.unitType),u.moveSpeed);
+        }
 
         UpdateHealthBar(u.currentHealth, u.maxHealth);
 
@@ -999,7 +1003,12 @@ public class AoEHUDManager : MonoBehaviour
         if (e == null || e.IsDead) { ShowEmptySelection(selectionChanged); return; }
 
         if (selectionTitleText != null) selectionTitleText.text = UiText.Format("enemy.title",GetUnitTitle(e.unitType),TeamColors.PlayerLabel(e.teamId));
-        if (selectionSubtitleText != null) selectionSubtitleText.text = UiText.Format("enemy.type",GetUnitTitle(e.unitType));
+        if (selectionSubtitleText != null)
+        {
+            // The unit type is visible, so its counters are public knowledge (units.json), not hidden state.
+            string matchups = Matchups(e.unitType);
+            selectionSubtitleText.text = matchups.Length > 0 ? matchups : UiText.Format("enemy.type",GetUnitTitle(e.unitType));
+        }
 
         UpdateHealthBar(e.currentHealth, e.maxHealth);
 
@@ -1260,7 +1269,8 @@ public class AoEHUDManager : MonoBehaviour
             {
                 if (BuildingPlacementManager.Instance != null) BuildingPlacementManager.Instance.StartPlacement(type, worker);
             }, () => BuildingPlacementManager.CanStartBuilding(type, worker.teamId, out string why) ? null : why, "Bld_" + type,
-                buildIndex < BuildKeys.Length ? BuildKeys[buildIndex++] : Key.None, UiText.Describe(type.ToString(), d.description));
+                buildIndex < BuildKeys.Length ? BuildKeys[buildIndex++] : Key.None,
+                UiText.Describe(type.ToString(), d.description) + "\n" + UiText.Format("tip.build.time", d.buildTime));
         }
     }
 
@@ -1526,7 +1536,11 @@ public class AoEHUDManager : MonoBehaviour
         {
             string why = blocked?.Invoke();
             bool isOp = iconSprite != null && iconSprite.StartsWith("Op_");
-            if (why == null && !isOp && string.IsNullOrEmpty(info)) return; // a self-explanatory button gets no card
+            // O4 (2026-11-12): one sentence on what the button does (the catalog's tip.<English label>) and its key.
+            string what = !string.IsNullOrEmpty(info) ? info : UiText.Optional("tip." + label.Split('\n')[0]);
+            string keyLabel = null;
+            foreach (var entry in commandShortcuts) if (entry.Value == btn) { keyLabel = GameSettings.CommandKeyLabel(entry.Key); break; }
+            if (why == null && !isOp && what == null && keyLabel == null) return;
             string tip = btn.transform.Find("Label").GetComponent<TMP_Text>().text;
             if (isOp)
             {
@@ -1534,7 +1548,8 @@ public class AoEHUDManager : MonoBehaviour
                 tip += "\n" + UiText.Format("op.tooltip",UiText.Translate(def.target),def.range,def.age);
                 tip += def.paramMax == 0 ? " • " + UiText.Translate("no N") : $" • N {def.paramMin}–{def.paramMax}";
             }
-            if (!string.IsNullOrEmpty(info)) tip += $"\n<size=88%><color=#D8CFB8>{info}</color></size>";
+            if (what != null) tip += $"\n<size=88%><color=#D8CFB8>{what}</color></size>";
+            if (keyLabel != null) tip += $"\n<size=88%><color=#9FB4D6>{UiText.Format("tip.key", keyLabel)}</color></size>";
             HudOverlay.ShowTip(why != null ? $"{tip}\n<color=#E08070>{UiText.Reason(why)}</color>" : tip);
         });
         var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
@@ -1566,6 +1581,26 @@ public class AoEHUDManager : MonoBehaviour
         commandShortcuts[key] = btn;
 
     }
+
+    private static string TrainInfo(UnitType type, GameData.UnitDef d)
+    {
+        string text = UiText.Describe(type.ToString(), d.description);
+        // the description already names the counters; the card adds only the time
+        return text + "\n" + UiText.Format("tip.train.time", d.trainTime / GameData.ProductionSpeed);
+    }
+
+    /// <summary>"Good against X · Weak against Y" from units.json; empty when the unit has neither.</summary>
+    public static string Matchups(UnitType type)
+    {
+        var d = GameData.GetUnit(type);
+        string good = Names(d.counters), weak = Names(d.weaknesses);
+        string text = good.Length > 0 ? UiText.Format("unit.good", good) : "";
+        if (weak.Length > 0) text += (text.Length > 0 ? " · " : "") + UiText.Format("unit.weak", weak);
+        return text;
+    }
+
+    private static string Names(string[] list) =>
+        list == null ? "" : string.Join(", ", System.Array.ConvertAll(list, n => UiText.Translate(n)));
 
     /// <summary>"SiegeWorkshop" -> "Siege Workshop" so long names wrap instead of truncating.</summary>
     private static string Nice(object e) => System.Text.RegularExpressions.Regex.Replace(e.ToString(), "(?<=[a-z])(?=[A-Z])", " ");

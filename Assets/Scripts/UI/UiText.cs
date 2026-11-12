@@ -47,6 +47,11 @@ public static class UiText
     {
         Load(); return GameSettings.Language==0&&keys.TryGetValue("desc."+name,out var entry)?entry.tr:ssot;
     }
+    /// <summary>The catalog text for a key that may not exist (optional tooltips); null when it does not.</summary>
+    public static string Optional(string key)
+    {
+        Load(); return keys.TryGetValue(key,out var entry)?Local(entry):null;
+    }
     public static string Format(string key,params object[] values)
     {
         Load(); return string.Format(CultureInfo.InvariantCulture,Local(keys[key]),values);
