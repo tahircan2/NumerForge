@@ -1,12 +1,16 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 /// <summary>Local command-grid key capture; one mapping per physical slot across unit contexts.</summary>
 public class CommandBindingsPanel : MonoBehaviour
 {
     private static CommandBindingsPanel active;
     public static bool IsOpen => active != null && active.gameObject.activeInHierarchy;
+    /// <summary>True only for the stand-alone modal; the Settings tab copy lets Esc close the Settings screen.</summary>
+    public static bool IsModalOpen => IsOpen && !active.inline;
+    private bool inline;
     public static bool IsCapturing => IsOpen && active.capture >= 0;
     private int capture = -1;
     private TMP_Text hint;
@@ -20,6 +24,25 @@ public class CommandBindingsPanel : MonoBehaviour
         var overlay = UiTheme.ModalBackdrop(parent, "CommandBindings", .92f);
         var panel = UiTheme.Panel(overlay, "Box", new Vector2(.12f,.12f),new Vector2(.88f,.88f),UiTheme.Wood).gameObject;
         var control = overlay.AddComponent<CommandBindingsPanel>();
+        Populate(panel, control);
+        UiTheme.Button(panel,"Close",new Vector2(.52f,.04f),new Vector2(.84f,.14f),"Kapat",UiTheme.ButtonWood,()=>overlay.SetActive(false),16);
+        overlay.SetActive(false);
+        return overlay;
+    }
+
+    /// <summary>The same capture grid inside a Settings page (C8): no title, no close button.</summary>
+    public static void BuildInline(RectTransform page)
+    {
+        var host = UiTheme.Rect(page.gameObject, "CommandBindingsInline", Vector2.zero, Vector2.one);
+        host.gameObject.AddComponent<LayoutElement>().minHeight = 560f;
+        var control = host.gameObject.AddComponent<CommandBindingsPanel>();
+        control.inline = true;
+        Populate(host.gameObject, control);
+        host.Find("Title").gameObject.SetActive(false);
+    }
+
+    private static void Populate(GameObject panel, CommandBindingsPanel control)
+    {
         UiTheme.Text(panel,"Title",new Vector2(0,.89f),Vector2.one,new Vector2(24,0),new Vector2(-24,-8),26,UiTheme.GoldText,
             "Komut kısayolları",TextAlignmentOptions.Center,true);
         control.hint = UiTheme.Text(panel,"Hint",new Vector2(0,.78f),new Vector2(1,.89f),new Vector2(24,0),new Vector2(-24,0),16,
@@ -35,12 +58,9 @@ public class CommandBindingsPanel : MonoBehaviour
         }
         UiTheme.Button(panel,"Reset",new Vector2(.16f,.04f),new Vector2(.48f,.14f),"Varsayılanlar",UiTheme.ButtonWood,()=>
         { control.capture=-1; GameSettings.ResetCommandKeys(); control.Refresh(); control.hint.text="Varsayılan komut tuşları geri yüklendi."; },16);
-        UiTheme.Button(panel,"Close",new Vector2(.52f,.04f),new Vector2(.84f,.14f),"Kapat",UiTheme.ButtonWood,()=>overlay.SetActive(false),16);
-        overlay.SetActive(false);
-        return overlay;
     }
 
-    private void OnEnable() { active=this; capture=-1; transform.SetAsLastSibling(); Refresh(); }
+    private void OnEnable() { active=this; capture=-1; if(!inline) transform.SetAsLastSibling(); Refresh(); }
     private void OnDisable() { capture=-1; if(active==this) active=null; PlayerPrefs.Save(); }
     private void BeginCapture(int slot)
     {
@@ -58,7 +78,7 @@ public class CommandBindingsPanel : MonoBehaviour
         if(keyboard==null) return;
         if(keyboard.escapeKey.wasPressedThisFrame)
         {
-            if(capture<0) gameObject.SetActive(false);
+            if(capture<0) { if(!inline) gameObject.SetActive(false); }
             else { capture=-1; hint.text="Tuş değişikliği iptal edildi."; Refresh(); }
             return;
         }

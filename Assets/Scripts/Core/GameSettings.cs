@@ -86,6 +86,15 @@ public static class GameSettings
         return true;
     }
 
+    /// <summary>Every setting back to its default except the language and the command keys (the keys have their own reset).</summary>
+    public static void ResetDefaults()
+    {
+        foreach (var k in new[] { "quality", "aa", "vsync", "fps", "mode", "resW", "resH", "ui", "cam", "step", "edge", "stripAlways",
+            "minimapSize", "reduceMotion", "reduceFlashes", "atmo", "fogExplored" }) PlayerPrefs.DeleteKey("set." + k);
+        foreach (var c in Channels) PlayerPrefs.DeleteKey("set.vol." + c);
+        Apply();
+    }
+
     public static void ResetCommandKeys()
     {
         commandKeys = (Key[])CommandDefaults.Clone();

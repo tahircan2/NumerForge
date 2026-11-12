@@ -3860,6 +3860,7 @@
     {"key": "set.c8.8962e932", "en": "Reduces weather and fog effects.", "tr": "Hava ve sis efektlerini azaltır."},
     {"key": "set.c8.5ae617b1", "en": "Turns off lightning and sudden flashes.", "tr": "Şimşek ve ani parlamaları kapatır."},
     {"key": "set.c8.85229bca", "en": "Brightness of areas seen before but not visible now.", "tr": "Görülmüş ama şu an görünmeyen alanların parlaklığı."},
+    {"key": "set.reset.defaults", "en": "Reset to defaults", "tr": "Varsayılana dön", "keyed": true},
     {"key": "quick.idle.producers.tip", "en": "Click: next building with an empty training queue.", "tr": "Tıkla: üretim sırası boş olan sıradaki bina.", "keyed": true},
     {"key": "unit.good", "en": "Good against: {0}", "tr": "İyi: {0}", "keyed": true},
     {"key": "unit.weak", "en": "Weak against: {0}", "tr": "Zayıf: {0}", "keyed": true},

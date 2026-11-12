@@ -45,7 +45,7 @@ public class EscMenuUI : MonoBehaviour
 
     private void Update()
     {
-        if (CommandBindingsPanel.IsOpen) return;
+        if (CommandBindingsPanel.IsModalOpen || CommandBindingsPanel.IsCapturing) return;
         var net = RTSNetworkManager.Instance;
         if (net != null && net.lobbyState != NetworkLobbyState.InGame)
         {
