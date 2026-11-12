@@ -32,16 +32,30 @@ public static class IconArtBuilder
         BuildBuildingIcon("Academy_Age2");
     }
 
+    [MenuItem("Tools/CSE377/Art/Build Unit Thumbnails")]
+    public static void BuildUnitThumbnails()
+    {
+        foreach (var t in System.Enum.GetNames(typeof(UnitType))) { UnitThumbnail(t); }
+        AssetDatabase.Refresh();
+    }
+
+    private static Texture2D RenderUnit(string t, string team, bool transparent = false) =>
+        Render($"Assets/Art/Resources/Units/PF_UNIT_{(t == "Scout" ? "Cavalry" : t)}.prefab", bust: t is not ("Cavalry" or "Scout" or "Siege"), pitch: 8f,
+            yaw: t is "Cavalry" or "Scout" or "Siege" ? 135f : 165f, team: team, scout: t == "Scout",
+            backdrop: t=="Worker"?"worker":t=="NumericAdept"?"adept":"military", transparent: transparent);
+
+    // Command-button icons are the figure alone (no backdrop), like the building icons; the selection card keeps the full portrait.
+    private static void UnitThumbnail(string t)
+    {
+        var cutout = RenderUnit(t, "Player1", true);
+        SaveThumbnail("Unit_" + t, cutout);
+        Object.DestroyImmediate(cutout);
+    }
+
     public static void BuildUnitIcon(string t)
     {
-        foreach (string team in new[] { "Player1", "Player2" })
-        {
-            var tex = Render($"Assets/Art/Resources/Units/PF_UNIT_{(t == "Scout" ? "Cavalry" : t)}.prefab", bust: t is not ("Cavalry" or "Scout" or "Siege"), pitch: 8f,
-                yaw: t is "Cavalry" or "Scout" or "Siege" ? 135f : 165f, team: team, scout: t == "Scout",
-                backdrop: t=="Worker"?"worker":t=="NumericAdept"?"adept":"military");
-            if (team == "Player1") SaveThumbnail("Unit_" + t,tex);
-            Save("Unit_" + t + "_" + TeamColors.Variant(team),tex);
-        }
+        foreach (string team in new[] { "Player1", "Player2" }) Save("Unit_" + t + "_" + TeamColors.Variant(team), RenderUnit(t, team));
+        UnitThumbnail(t);
         AssetDatabase.Refresh();
     }
 

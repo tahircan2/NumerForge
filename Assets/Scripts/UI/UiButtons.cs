@@ -34,6 +34,7 @@ public class NfButton : Button
             if (lit && !labelLit) { labelRest = label.color; labelLit = true; label.color = UiTheme.GoldGlow; }
             else if (!lit && labelLit) { label.color = labelRest; labelLit = false; }
         }
+        if (label != null) label.alpha = state == SelectionState.Disabled ? 0.55f : 1f; // a blocked command reads as blocked
         float target = GameSettings.ReducedMotion ? 1f : lit ? 1.03f : state == SelectionState.Pressed ? 0.975f : 1f;
         if (instant || !isActiveAndEnabled || GameSettings.ReducedMotion) { transform.localScale = Vector3.one * target; return; }
         Tween.StopAll(onTarget: this);

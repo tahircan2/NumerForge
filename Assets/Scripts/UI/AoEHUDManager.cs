@@ -290,7 +290,7 @@ public class AoEHUDManager : MonoBehaviour
             string name = op.name switch { "ADD" => "Add", "SUBTRACT" => "Subtract", "MEASURE" => "Measure",
                 "MULTIPLY" => "Multiply", "DIVIDE" => "Divide", "POWER" => "Square", "DERIVATIVE" => "Reset", _ => op.name };
             txt.text = $"{UiText.Translate(name)}{(n > 0 ? $" {n}" : "")}\n<size=85%>{OperationService.EffectiveCost(adept, op)}E • {state}</size>";
-            btn.targetGraphic.color = pendingOp == op ? UiTheme.Arcane : UiTheme.ButtonWood;
+            btn.targetGraphic.color = pendingOp == op ? UiTheme.Arcane : UiTheme.ButtonViolet;
         }
     }
 
@@ -1501,6 +1501,23 @@ public class AoEHUDManager : MonoBehaviour
         foreach (var (_, formationButton) in formationButtons) formationButton.transform.SetSiblingIndex(formationSlot++);
     }
 
+    /// <summary>H1: a command's colour says what kind it is: orders steel, train/research bronze, build emerald, operations violet, demolish/cancel red.</summary>
+    private static Color RoleTint(string icon, string iconSprite)
+    {
+        if (iconSprite != null && iconSprite.StartsWith("Unit_")) return UiTheme.ButtonBronze;
+        if (iconSprite != null && iconSprite.StartsWith("Bld_")) return UiTheme.ButtonEmerald;
+        if (iconSprite != null && iconSprite.StartsWith("Op_") || icon == "✨") return UiTheme.ButtonViolet;
+        if (icon == "🔨" || icon == "❌" || icon == "↩️") return UiTheme.ButtonDanger;
+        if (icon == "🔬") return UiTheme.ButtonBronze;
+        return UiTheme.ButtonWood;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex costToken = new System.Text.RegularExpressions.Regex(@"(\d+)([FWG])\b");
+
+    /// <summary>H1: cost amounts wear the same colour as that resource in the top bar (Food, Wood, Gold, Essence).</summary>
+    private static string ColorCosts(string label) => costToken.Replace(label, m =>
+        $"<color={(m.Groups[2].Value == "F" ? "#FFC38A" : m.Groups[2].Value == "W" ? "#B8E89A" : "#FFE08A")}>{m.Value}</color>");
+
     private readonly List<(Button btn, System.Func<string> blocked)> gatedButtons = new List<(Button, System.Func<string>)>();
 
     private string CasterIdentity(Unit unit) => GetUnitTitle(unit.unitType) + " V: " + unit.unitValue;
@@ -1509,8 +1526,8 @@ public class AoEHUDManager : MonoBehaviour
     private Button CreateGridButton(string label, string icon, UnityEngine.Events.UnityAction onClick, System.Func<string> blocked = null,
         string iconSprite = null, Key key = Key.None, string info = null)
     {
-        Button btn = UiTheme.Button(commandGridContainer.gameObject, $"CmdBtn_{icon}", Vector2.zero, Vector2.zero, label,
-            UiTheme.ButtonWood, () =>
+        Button btn = UiTheme.Button(commandGridContainer.gameObject, $"CmdBtn_{icon}", Vector2.zero, Vector2.zero, ColorCosts(label),
+            RoleTint(icon, iconSprite), () =>
             {
                 if (WorldClickFeedback.Instance != null) WorldClickFeedback.Instance.PlaySelectSound();
             }, 13f);
