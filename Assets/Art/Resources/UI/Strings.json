@@ -3813,8 +3813,8 @@
     },
     {
       "key": "unit.might.badge",
-      "en": "[{0} Might {1}]",
-      "tr": "[{0} Kudret {1}]"
+      "en": "Might {1}",
+      "tr": "Kudret {1}"
     },
     {
       "key": "unit.might.help",
@@ -3833,6 +3833,7 @@
     {"key": "palette.hint", "en": "Enter a command: 3 spear · barracks · wood", "tr": "Komut yaz: 3 mız · kış · odun", "keyed": true},
     {"key": "feedback.palette.gather", "en": "{0} idle workers sent to {1}", "tr": "{0} boştaki işçi {1} toplamaya gitti", "keyed": true},
     {"key": "feedback.palette.none", "en": "No idle worker or no open node for that resource", "tr": "Boştaki işçi ya da açık kaynak yok", "keyed": true},
+    {"key": "ai.badge.latency", "en": "AI reply: {0:0.0}s", "tr": "AI yanıtı: {0:0.0} sn", "keyed": true},
     {"key": "quick.idle.producers.tip", "en": "Click: next building with an empty training queue.", "tr": "Tıkla: üretim sırası boş olan sıradaki bina.", "keyed": true},
     {"key": "unit.good", "en": "Good against: {0}", "tr": "İyi: {0}", "keyed": true},
     {"key": "unit.weak", "en": "Weak against: {0}", "tr": "Zayıf: {0}", "keyed": true},
