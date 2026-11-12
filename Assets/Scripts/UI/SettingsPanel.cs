@@ -88,6 +88,8 @@ public static class SettingsPanel
         Slide(list, refresher, "Kamera hızı", 0.5f, 2f, () => GameSettings.CameraSpeed, v => GameSettings.CameraSpeed = v,
             v => v.ToString("0.0") + "×", false);
         Cycle(list, refresher, "Kenardan kaydırma", () => GameSettings.EdgeScroll ? "Açık" : "Kapalı", _ => GameSettings.EdgeScroll = !GameSettings.EdgeScroll);
+        Cycle(list, refresher, "Mini harita boyutu", () => HudOverlay.MinimapPercents[GameSettings.MinimapSize] + "%",
+            d => GameSettings.MinimapSize = (GameSettings.MinimapSize + d + HudOverlay.MinimapPercents.Length) % HudOverlay.MinimapPercents.Length);
         Cycle(list, refresher, "Üretim şeridi", () => GameSettings.StripAlways ? "Her zaman açık" : "Tuşla (M)", _ => GameSettings.StripAlways = !GameSettings.StripAlways);
         Cycle(list, refresher, "Hareketi azalt", () => GameSettings.ReducedMotion ? "Açık" : "Kapalı", _ => GameSettings.ReducedMotion = !GameSettings.ReducedMotion);
         Slide(list, refresher, "Keşfedilmiş sis aydınlığı", GameSettings.FogExploredMin, GameSettings.FogExploredMax,
