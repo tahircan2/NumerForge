@@ -930,7 +930,7 @@ public class AoEHUDManager : MonoBehaviour
             {
                 arithmeticValueText.text = (worker.carriedAmount > 0)
                     ? UiText.Format("unit.backpack",worker.carriedAmount,worker.CarryCapacity,UiText.Translate(worker.carriedResourceType.ToString()))
-                    : UiText.Translate("Backpack: Empty");
+                    : "";
             }
             else
             {
@@ -994,8 +994,8 @@ public class AoEHUDManager : MonoBehaviour
             if (btn != null) btn.targetGraphic.color = f.ToString() == formStr ? UiTheme.Gold : UiTheme.ButtonWood;
         if (combatStatsText != null) combatStatsText.text = UiText.Format("group.formation",units.Count,UiText.Translate(formStr));
         if (arithmeticValueText != null) arithmeticValueText.text = workerCount == units.Count
-            ? UiText.Format("group.workers.might") : UiText.Format("group.might", ObeliskProofManager.SelectedValueSum(units, LocalTeam));
-        SetStatus(UiText.Format("group.ready",UiText.Translate(formStr)));
+            ? "" : UiText.Format("group.might", ObeliskProofManager.SelectedValueSum(units, LocalTeam));
+        SetStatus("");
 
         if (selectionChanged)
         {
@@ -1081,8 +1081,8 @@ public class AoEHUDManager : MonoBehaviour
         string stockKey = fog != null && !fog.IsTileVisible(fog.localPlayerTeam, r.transform.position)
             ? "resource.lastseen" : "resource.remaining";
         if (combatStatsText != null) combatStatsText.text = UiText.Format(stockKey, known);
-        if (arithmeticValueText != null) arithmeticValueText.text = "Workers can gather this resource";
-        SetStatus("Harvesters may gather");
+        if (arithmeticValueText != null) arithmeticValueText.text = "";
+        SetStatus("");
 
         if (selectionChanged)
         {
@@ -1117,7 +1117,7 @@ public class AoEHUDManager : MonoBehaviour
             if (arithmeticValueText != null) arithmeticValueText.text = UiText.Translate("ENEMY VALUE: [V: ?] (Unmeasured)");
         }
 
-        SetStatus("🔴 Threat: Hostile combatant sighted");
+        SetStatus("");
 
         if (selectionChanged)
         {
@@ -1130,9 +1130,9 @@ public class AoEHUDManager : MonoBehaviour
         if (selectionTitleText != null) selectionTitleText.text = UiText.Translate("No Unit Selected");
         if (selectionSubtitleText != null) selectionSubtitleText.text = UiText.Translate("Click or drag to command units");
         UpdateHealthBar(0, 0);
-        if (combatStatsText != null) combatStatsText.text = "—";
-        if (arithmeticValueText != null) arithmeticValueText.text = "—";
-        SetStatus("Awaiting command");
+        if (combatStatsText != null) combatStatsText.text = "";
+        if (arithmeticValueText != null) arithmeticValueText.text = "";
+        SetStatus("");
 
         if (selectionChanged)
         {
@@ -1144,6 +1144,7 @@ public class AoEHUDManager : MonoBehaviour
     {
         if (healthSlider != null)
         {
+            healthSlider.gameObject.SetActive(max > 0);
             healthSlider.maxValue = Mathf.Max(1f, max);
             healthSlider.value = current;
         }
