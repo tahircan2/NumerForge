@@ -1077,6 +1077,7 @@ public class AoEHUDManager : MonoBehaviour
         if (selectionSubtitleText != null) selectionSubtitleText.text = "Natural Resource Node";
 
         UpdateHealthBar(known, r.maxAmount);
+        if (healthStatsText != null) healthStatsText.text = ""; // the stock line below says it; "800 / 800 HP" was wrong for a deposit
 
         string stockKey = fog != null && !fog.IsTileVisible(fog.localPlayerTeam, r.transform.position)
             ? "resource.lastseen" : "resource.remaining";

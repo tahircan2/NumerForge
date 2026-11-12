@@ -174,7 +174,7 @@ public class HudOverlay : MonoBehaviour
             if (alt) ShowAltLabel(labels++, b, $"{name} {100 * b.currentHealth / Mathf.Max(1, b.maxHealth)}%" + (queue != null ? "\n" + queue : ""));
         }
         for (int i = used; i < CardCount; i++) { cardBuildings[i] = null; cards[i].gameObject.SetActive(false); }
-        for (int i = labels; i < altLabels.Count; i++) altLabels[i].gameObject.SetActive(false);
+        for (int i = labels; i < altLabels.Count; i++) altLabels[i].transform.parent.gameObject.SetActive(false);
     }
 
     // E11: while Alt is held every own building shows its health and queue where it stands.
@@ -185,17 +185,25 @@ public class HudOverlay : MonoBehaviour
         Vector3 v = cam.WorldToViewportPoint(b.transform.position);
         while (altLabels.Count <= i)
         {
-            var l = UiTheme.Text(canvasRect.gameObject, "AltLabel", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, 15f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
+            var plateGo = new GameObject("AltLabel", typeof(RectTransform), typeof(Image));
+            plateGo.transform.SetParent(canvasRect, false);
+            var img = plateGo.GetComponent<Image>();
+            img.color = new Color(0f, 0f, 0f, 0.62f); // readable over bright walls
+            img.raycastTarget = false;
+            var plateRt = (RectTransform)plateGo.transform;
+            plateRt.anchorMin = plateRt.anchorMax = Vector2.zero;
+            plateRt.sizeDelta = new Vector2(190f, 44f);
+            var l = UiTheme.Text(plateGo, "Text", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, 15f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
             l.raycastTarget = false;
-            l.rectTransform.sizeDelta = new Vector2(190f, 44f);
             altLabels.Add(l);
         }
         var label = altLabels[i];
+        var plate = label.transform.parent.gameObject;
         bool on = v.z > 0f && v.x > 0f && v.x < 1f && v.y > 0f && v.y < 1f;
-        label.gameObject.SetActive(on);
+        plate.SetActive(on);
         if (!on) return;
         label.text = text;
-        label.rectTransform.anchoredPosition = new Vector2(v.x * canvasRect.rect.width, v.y * canvasRect.rect.height + 40f);
+        ((RectTransform)plate.transform).anchoredPosition = new Vector2(v.x * canvasRect.rect.width, v.y * canvasRect.rect.height + 40f);
     }
 
     private void BuildQueueCards(GameObject canvas)
