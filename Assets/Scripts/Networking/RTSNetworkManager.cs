@@ -389,6 +389,7 @@ public class RTSNetworkManager : MonoBehaviour
         GameActionValidator.ResetPlanExecutionHistory();
         FusionCommands.ResetReplayGuard();
         yield return null; // Destroy is deferred; the new scene's Awake-time setup must see them gone.
+        LobbyNetworkUI.CoverNextLoad = true;
         UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
     }
 

@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using TMPro;
 using UnityEngine.UI;
+using PrimeTween;
 
 /// <summary>
 /// LobbyNetworkUI: Professional RTS Match Lobby and Handshake Overlay.
@@ -175,8 +176,8 @@ public class LobbyNetworkUI : MonoBehaviour
         }
 
         // The host generates the map when the countdown ends and the frame stalls; this covers it.
-        if (loadingScreen != null && RTSNetworkManager.Instance != null)
-            loadingScreen.SetActive(soloLoading || RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.StartingCountdown
+        if (loadingScreen != null && RTSNetworkManager.Instance != null && !curtainOpening)
+            SetLoading(soloLoading || RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.StartingCountdown
                                     && RTSNetworkManager.Instance.countdownTimer <= 1f);
 
         // Continuously refresh countdown timer during countdown state
@@ -319,6 +320,13 @@ public class LobbyNetworkUI : MonoBehaviour
 
         BuildBranding(backdrop); // last: credits and loading cover the lobby card
         SyncScreens();
+        if (CoverNextLoad)
+        {
+            CoverNextLoad = false;
+            SetLoading(true);
+            loadingStep.text = loadingName.text = "";
+            OpenCurtain(loadingScreen, null);
+        }
     }
 
     // V12: emblem above the lobby card, main menu, credits card, and the loading screen (last child, covers the lobby).
@@ -369,12 +377,54 @@ public class LobbyNetworkUI : MonoBehaviour
         var markImg = mark.gameObject.AddComponent<Image>();
         markImg.sprite = logo;
         markImg.raycastTarget = false;
-        UiTheme.Text(loadingScreen, "Label", new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -170f), new Vector2(0f, -110f),
-            28f, UiTheme.GoldText, "Harita hazırlanıyor...", TextAlignmentOptions.Center, true);
+        loadingName = UiTheme.Text(loadingScreen, "MapName", new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -150f), new Vector2(0f, -104f),
+            30f, UiTheme.GoldText, "", TextAlignmentOptions.Center);
+        UiTheme.Spaced(loadingName, 4f);
+        loadingStep = UiTheme.Text(loadingScreen, "Label", new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -196f), new Vector2(0f, -160f),
+            20f, UiTheme.Muted, "Harita hazırlanıyor...", TextAlignmentOptions.Center, true);
+        loadingTip = UiTheme.Text(loadingScreen, "Tip", new Vector2(0.2f, 0f), new Vector2(0.8f, 0f), new Vector2(0f, 56f), new Vector2(0f, 120f),
+            18f, UiTheme.Ivory, "", TextAlignmentOptions.Center);
+        loadingTip.textWrappingMode = TextWrappingModes.Normal;
+        loadingScreen.AddComponent<CanvasGroup>();
         loadingScreen.SetActive(false);
     }
 
-    private TextMeshProUGUI aiStatusText;
+    private TextMeshProUGUI aiStatusText, loadingName, loadingStep, loadingTip;
+    private bool curtainOpening;
+    public const int LoadingTipCount = 6;
+    // Set by RTSNetworkManager.ReloadLobbyScene: the reloaded lobby opens from the loading cover instead of cutting in.
+    public static bool CoverNextLoad;
+
+    // Fills the cover only when it appears, so the tip does not change under the player mid-load.
+    private void SetLoading(bool on)
+    {
+        if (loadingScreen == null || loadingScreen.activeSelf == on) return;
+        if (on)
+        {
+            var net = RTSNetworkManager.Instance;
+            bool host = net != null && net.IsHostAuthority;
+            string size = SelectedPresetId == MapPresetId.Medium_2v2 ? "ORTA 176×176" : SelectedPresetId == MapPresetId.Large_4v4 ? "BÜYÜK 256×256" : "KÜÇÜK 112×112";
+            loadingName.text = !host ? "" : SelectedSeed != 0 ? UiText.Format("loading.map.seed", UiText.Translate(size), SelectedSeed) : UiText.Translate(size);
+            loadingStep.text = UiText.Translate("Harita hazırlanıyor...");
+            loadingTip.text = UiText.Format("loading.tip." + UnityEngine.Random.Range(0, LoadingTipCount));
+        }
+        loadingScreen.SetActive(on);
+    }
+
+    // One transition everywhere: the cover (or the whole lobby layer over a starting match) fades out, then deactivates.
+    private void OpenCurtain(GameObject layer, Action done)
+    {
+        curtainOpening = true;
+        var group = layer.GetComponent<CanvasGroup>();
+        if (group == null) group = layer.AddComponent<CanvasGroup>();
+        void Finish() { curtainOpening = false; layer.SetActive(false); group.alpha = 1f; done?.Invoke(); }
+        Tween.StopAll(onTarget: group);
+        if (GameSettings.ReducedMotion) { Finish(); return; }
+        group.alpha = 1f;
+        var settings = PrimeTweenDefaults.Ui(PrimeTweenDefaults.UiSlow, Ease.InOutQuad);
+        settings.startDelay = PrimeTweenDefaults.UiNormal; // let "Maç başlıyor" register before the world shows
+        Tween.Custom(group, new TweenSettings<float>(1f, 0f, settings), (g, a) => g.alpha = a).OnComplete(Finish);
+    }
     private Image leftShade, lobbyShade;
     private GameObject topLogo;
 
@@ -559,7 +609,7 @@ public class LobbyNetworkUI : MonoBehaviour
     private System.Collections.IEnumerator LaunchBehindCover()
     {
         soloLoading = true;
-        if (loadingScreen != null) loadingScreen.SetActive(true);
+        SetLoading(true);
         yield return null;
         yield return null;
         TrainingFlow.Launch(TrainingFlow.Lesson.Economy);
@@ -1101,7 +1151,7 @@ public class LobbyNetworkUI : MonoBehaviour
     private System.Collections.IEnumerator StartSoloBehindCover()
     {
         soloLoading = true;
-        if (loadingScreen != null) loadingScreen.SetActive(true);
+        SetLoading(true);
         yield return null;
         yield return null;
         if (RTSNetworkManager.Instance != null) RTSNetworkManager.Instance.StartSoloMatch(withBot: true);
@@ -1139,11 +1189,10 @@ public class LobbyNetworkUI : MonoBehaviour
 
     private void OnMatchStarted()
     {
-        if (backdrop != null)
-        {
-            backdrop.SetActive(false);
-        }
-        if (hudCanvas != null) hudCanvas.enabled = true;
+        if (backdrop == null) { if (hudCanvas != null) hudCanvas.enabled = true; return; }
+        SetLoading(true);
+        loadingStep.text = UiText.Translate("Maç başlıyor");
+        OpenCurtain(backdrop, () => { if (hudCanvas != null) hudCanvas.enabled = true; });
     }
 
     // Host only: the client never builds a config, it regenerates from the host's (F7-12 handshake).

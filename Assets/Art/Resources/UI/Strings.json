@@ -505,6 +505,53 @@
       "tr": "Harita hazırlanıyor..."
     },
     {
+      "key": "loading.tip.0",
+      "en": "Ctrl+1..9 saves a group, 1..9 recalls it.",
+      "tr": "Ctrl+1..9 seçimi gruba kaydeder, 1..9 geri çağırır.",
+      "keyed": true
+    },
+    {
+      "key": "loading.tip.1",
+      "en": "F3 jumps to an idle worker.",
+      "tr": "F3 boştaki işçiyi bulur.",
+      "keyed": true
+    },
+    {
+      "key": "loading.tip.2",
+      "en": "Build Houses before you reach the population cap.",
+      "tr": "Nüfus sınırına varmadan Ev kur.",
+      "keyed": true
+    },
+    {
+      "key": "loading.tip.3",
+      "en": "Shift + right click queues waypoints.",
+      "tr": "Shift + sağ tık yol noktası ekler.",
+      "keyed": true
+    },
+    {
+      "key": "loading.tip.4",
+      "en": "Space jumps to the latest event; Enter opens the command palette.",
+      "tr": "Space son olaya gider; Enter komut paletini açar.",
+      "keyed": true
+    },
+    {
+      "key": "loading.tip.5",
+      "en": "Hold Alt to see health and queue labels.",
+      "tr": "Alt basılıyken can ve sıra etiketleri görünür.",
+      "keyed": true
+    },
+    {
+      "key": "loading.map.seed",
+      "en": "{0} · Seed {1}",
+      "tr": "{0} · Tohum {1}",
+      "keyed": true
+    },
+    {
+      "key": "ui.match.starting",
+      "en": "Match starting",
+      "tr": "Maç başlıyor"
+    },
+    {
       "key": "ui.the.game.starts.when.both.players.are.ready",
       "en": "The game starts when both players are ready.",
       "tr": "İki oyuncu da hazır verdiğinde oyun başlar."
