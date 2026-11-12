@@ -2474,8 +2474,8 @@
     },
     {
       "key": "ai.port.unavailable",
-      "en": "AI port is in use or inaccessible",
-      "tr": "AI bağlantı noktası kullanımda veya erişilemiyor"
+      "en": "Port in use",
+      "tr": "Port dolu"
     },
     {
       "key": "ai.static.17",

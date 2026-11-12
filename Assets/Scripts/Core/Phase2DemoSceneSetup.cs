@@ -535,6 +535,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         // Readiness badge left of the tab; it lives on the canvas, so it also runs the panel's requests (A3-02).
         TMP_Text badgeText = Label(canvasObj, "AI_StatusBadge", new Vector2(0.52f, 0.885f), new Vector2(0.725f, 0.925f), 12f,
             UiTheme.Muted, "AI: kontrol ediliyor…", TextAlignmentOptions.MidlineRight);
+        badgeText.overflowMode = TextOverflowModes.Ellipsis;
         HudTextReveal.Install(badgeText);
         AiStatusBadge badge = badgeText.gameObject.AddComponent<AiStatusBadge>();
 
