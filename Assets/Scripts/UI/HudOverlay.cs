@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -24,12 +25,74 @@ public class HudOverlay : MonoBehaviour
     private Sprite arrowSprite;
     private float nextAlertPoll, nextAlertVoice;
 
+    /// <param name="at">Where it happened: the toast becomes clickable and Space jumps there.</param>
     public NotificationCenter Notifications { get; private set; }
-    public static void Toast(string msg, NotificationGroup group = NotificationGroup.General, Vector3? position = null)
+    public static void Toast(string msg, Vector3? at = null) => Toast(msg, NotificationGroup.General, at);
+    public static void Toast(string msg, NotificationGroup group, Vector3? position = null)
     {
         if (Instance == null) return;
-        Instance.AddToast(msg);
+        Instance.AddToast(msg, position);
         Instance.Notifications?.Add(UiText.Translate(msg), group, position);
+    }
+
+    // Quick access (2026-11-12): idle workers and idle production, one click away under the ribbon.
+    private Button idleWorkerChip, idleProducerChip;
+    private TMP_Text idleWorkerLabel, idleProducerLabel;
+    private int shownIdleWorkers = -1, shownIdleProducers = -1;
+    private float idleWorkerClickAt = -1f;
+
+    public static void SetQuickCounts(int idleWorkers, int idleProducers)
+    {
+        var o = Instance;
+        if (o == null || o.idleWorkerChip == null) return;
+        if (idleWorkers != o.shownIdleWorkers)
+        {
+            o.shownIdleWorkers = idleWorkers;
+            o.idleWorkerChip.gameObject.SetActive(idleWorkers > 0);
+            o.idleWorkerLabel.text = UiText.Format("quick.idle.workers", idleWorkers);
+        }
+        if (idleProducers != o.shownIdleProducers)
+        {
+            o.shownIdleProducers = idleProducers;
+            o.idleProducerChip.gameObject.SetActive(idleProducers > 0);
+            o.idleProducerLabel.text = UiText.Format("quick.idle.producers", idleProducers);
+        }
+    }
+
+    private void BuildQuickChips(GameObject canvas)
+    {
+        var row = UiTheme.Rect(canvas, "QuickChips", new Vector2(0f, 1f), new Vector2(0f, 1f));
+        UiTheme.At(row, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -100f), new Vector2(460f, 34f));
+        var h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+        h.spacing = 8f; h.childAlignment = TextAnchor.MiddleLeft;
+        h.childControlWidth = true; h.childControlHeight = true; h.childForceExpandWidth = false; h.childForceExpandHeight = true;
+        idleWorkerChip = Chip(row.gameObject, "IdleWorkers", () =>
+        {
+            // second click within 0.35 s selects them all
+            bool all = Time.unscaledTime - idleWorkerClickAt < 0.35f;
+            idleWorkerClickAt = Time.unscaledTime;
+            if (AoEHUDManager.Instance != null) AoEHUDManager.Instance.CycleIdleWorkers(all);
+        }, "quick.idle.workers.tip", out idleWorkerLabel);
+        idleProducerChip = Chip(row.gameObject, "IdleProducers", () =>
+        {
+            if (AoEHUDManager.Instance != null) AoEHUDManager.Instance.CycleIdleProducers();
+        }, "quick.idle.producers.tip", out idleProducerLabel);
+        idleWorkerChip.gameObject.SetActive(false);
+        idleProducerChip.gameObject.SetActive(false);
+    }
+
+    private static Button Chip(GameObject row, string name, UnityEngine.Events.UnityAction onClick, string tipKey, out TMP_Text label)
+    {
+        var b = UiTheme.Button(row, name, Vector2.zero, Vector2.zero, "", UiTheme.ButtonWood, onClick, UiTheme.SizeSmall);
+        b.gameObject.AddComponent<LayoutElement>().preferredWidth = 210f;
+        label = b.GetComponentInChildren<TMP_Text>();
+        var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+        enter.callback.AddListener(_ => ShowTip(UiText.Format(tipKey)));
+        var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+        exit.callback.AddListener(_ => HideTip());
+        var trigger = b.gameObject.AddComponent<EventTrigger>();
+        trigger.triggers.Add(enter); trigger.triggers.Add(exit);
+        return b;
     }
 
     // Explanations sit in a fixed card on the right, between the proof panel and the command deck (owner 2026-10-08),
@@ -74,8 +137,10 @@ public class HudOverlay : MonoBehaviour
         tipText.overflowMode = TextOverflowModes.Overflow;
         tip.gameObject.SetActive(false);
 
+        BuildQuickChips(canvas);
+
         // Active match hypotheses, small and quiet under the resource ribbon.
-        hypothesisLabel = UiTheme.Text(canvas, "HypothesisBadge", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -96f), new Vector2(620f, -68f),
+        hypothesisLabel = UiTheme.Text(canvas, "HypothesisBadge", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -134f), new Vector2(620f, -106f),
             15f, UiTheme.GoldText, "", TextAlignmentOptions.Left);
         hypothesisLabel.raycastTarget = false;
         Notifications = canvas.AddComponent<NotificationCenter>();
@@ -87,10 +152,20 @@ public class HudOverlay : MonoBehaviour
 
     private void OnDestroy() { if (Instance == this) Instance = null; }
 
-    private void AddToast(string msg)
+    private void AddToast(string msg, Vector3? at = null)
     {
         if (toasts.Count >= MaxToasts) { Destroy(toasts[0].go); toasts.RemoveAt(0); }
-        var plate = UiTheme.Panel(toastRoot.gameObject, "Toast", Vector2.zero, Vector2.one, UiTheme.WoodDark, card: true, raycast: false);
+        var plate = UiTheme.Panel(toastRoot.gameObject, "Toast", Vector2.zero, Vector2.one, UiTheme.WoodDark, card: true, raycast: at.HasValue);
+        if (at.HasValue)
+        {
+            Vector3 pos = at.Value;
+            lastEventPos = pos;
+            msg = UiText.Translate(msg) + UiText.Format("quick.event.jump");
+            plate.gameObject.AddComponent<Button>().onClick.AddListener(() =>
+            {
+                if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(pos, true);
+            });
+        }
         plate.gameObject.AddComponent<LayoutElement>().minHeight = 44f;
         plate.gameObject.AddComponent<NotificationTween>();
         UiTheme.Text(plate.gameObject, "Text", Vector2.zero, Vector2.one, new Vector2(12, 4), new Vector2(-12, -4), UiTheme.SizeBody,
@@ -100,6 +175,8 @@ public class HudOverlay : MonoBehaviour
 
     // F2 jumps the camera to the most recent attack, even after its arrow has faded.
     private Vector3? lastAlertPos;
+    // Space jumps to the latest located event: an attack or a located toast (building finished).
+    private Vector3? lastEventPos;
 
     private void Update()
     {
@@ -113,6 +190,11 @@ public class HudOverlay : MonoBehaviour
             && !Keyboard.current.shiftKey.isPressed && !Keyboard.current.ctrlKey.isPressed && !Keyboard.current.altKey.isPressed
             && !EscMenuUI.IsOpen && !SelectionManager.IsTypingInField && RTSCameraController.Instance != null)
             RTSCameraController.Instance.FocusOnPosition(lastAlertPos.Value, true);
+        if (lastEventPos.HasValue && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame
+            && !Keyboard.current.shiftKey.isPressed && !Keyboard.current.ctrlKey.isPressed && !Keyboard.current.altKey.isPressed
+            && !GameSettings.IsCommandKey(Key.Space) && !EscMenuUI.IsOpen && !SelectionManager.IsTypingInField
+            && !(AiCommanderPanel.Instance != null && AiCommanderPanel.Instance.IsOpen) && RTSCameraController.Instance != null)
+            RTSCameraController.Instance.FocusOnPosition(lastEventPos.Value, true);
         while (toasts.Count > 0 && Time.unscaledTime >= toasts[0].until) { toasts[0].go.GetComponent<NotificationTween>().Dismiss(); toasts.RemoveAt(0); }
 
         DrawAlertArrows();
@@ -144,6 +226,7 @@ public class HudOverlay : MonoBehaviour
         {
             float until = Time.unscaledTime + AlertSeconds;
             lastAlertPos = pos;
+            lastEventPos = pos;
             int i = alerts.FindIndex(a => (a.pos - pos).sqrMagnitude < AlertMergeRadius * AlertMergeRadius);
             if (i >= 0) alerts[i] = (pos, until);
             else

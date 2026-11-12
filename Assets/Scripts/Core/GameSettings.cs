@@ -67,6 +67,7 @@ public static class GameSettings
         int index = System.Array.IndexOf(CommandDefaults, original);
         return index < 0 ? original : commandKeys[index];
     }
+    public static bool IsCommandKey(Key key) { LoadCommandKeys(); return System.Array.IndexOf(commandKeys, key) >= 0; }
     public static string CommandKeyLabel(Key key) => key == Key.Space ? "SP" : key.ToString();
 
     public static bool TryBindCommand(Key original, Key key, out string reason)

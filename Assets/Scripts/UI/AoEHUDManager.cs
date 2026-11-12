@@ -479,30 +479,9 @@ public class AoEHUDManager : MonoBehaviour
             }
         }
         // F3: Cycle Idle Workers
-        else if (kb.f3Key.wasPressedThisFrame)
-        {
-            Unit[] allUnits = FindObjectsByType<Unit>(FindObjectsInactive.Exclude);
-            List<Unit> idleWorkers = new List<Unit>();
-            foreach (var u in allUnits)
-            {
-                if (IsIdleWorker(u, localTeam)) idleWorkers.Add(u);
-            }
-
-            if (idleWorkers.Count == 0)
-            {
-                ShowStatusMessage("✅ No idle workers!");
-            }
-            else
-            {
-                lastIdleWorkerIndex = (lastIdleWorkerIndex + 1) % idleWorkers.Count;
-                Unit targetWorker = idleWorkers[lastIdleWorkerIndex];
-
-                if (SelectionManager.Instance != null) SelectionManager.Instance.SelectEntity(targetWorker.gameObject);
-                if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(targetWorker.transform.position, true);
-
-                ShowStatusMessage(UiText.Format("feedback.focus.worker",lastIdleWorkerIndex+1,idleWorkers.Count));
-            }
-        }
+        else if (kb.f3Key.wasPressedThisFrame) CycleIdleWorkers(false);
+        // N: build from anywhere (skipped when the player bound N to a command slot)
+        else if (kb.nKey.wasPressedThisFrame && !GameSettings.IsCommandKey(Key.N)) SelectBuilder();
         // F4: Cycle Camera Overview / Map Center
         else if (kb.f4Key.wasPressedThisFrame)
         {
@@ -541,11 +520,76 @@ public class AoEHUDManager : MonoBehaviour
             if (btn != null) btn.interactable = blocked() == null;
     }
 
+    private void Focus(GameObject go)
+    {
+        if (SelectionManager.Instance != null) SelectionManager.Instance.SelectEntity(go);
+        if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(go.transform.position, true);
+    }
+
+    /// <summary>F3 and the idle-worker chip: the next idle worker; <paramref name="all"/> selects every idle worker.</summary>
+    public void CycleIdleWorkers(bool all)
+    {
+        var idle = new List<Unit>();
+        foreach (var u in FogOfWarManager.RegisteredUnits) if (IsIdleWorker(u, LocalTeam)) idle.Add(u);
+        if (idle.Count == 0) { ShowStatusMessage("✅ No idle workers!"); return; }
+        if (all)
+        {
+            if (SelectionManager.Instance != null) SelectionManager.Instance.SelectUnits(idle);
+            ShowStatusMessage(UiText.Format("feedback.focus.workers", idle.Count));
+            return;
+        }
+        lastIdleWorkerIndex = (lastIdleWorkerIndex + 1) % idle.Count;
+        Focus(idle[lastIdleWorkerIndex].gameObject);
+        ShowStatusMessage(UiText.Format("feedback.focus.worker", lastIdleWorkerIndex + 1, idle.Count));
+    }
+
+    private static bool IsIdleProducer(Building b, string team) =>
+        b != null && !b.IsDestroyed && !b.IsUnderConstruction && b.QueueCount == 0
+        && string.Equals(b.teamId, team, System.StringComparison.OrdinalIgnoreCase)
+        && (GameData.GetBuilding(b.buildingType).produces?.Length ?? 0) > 0;
+
+    private int lastIdleProducerIndex = -1;
+
+    /// <summary>The idle-production chip: the next finished building that can train and has an empty queue.</summary>
+    public void CycleIdleProducers()
+    {
+        var idle = new List<Building>();
+        foreach (var b in FogOfWarManager.RegisteredBuildings) if (IsIdleProducer(b, LocalTeam)) idle.Add(b);
+        if (idle.Count == 0) return;
+        lastIdleProducerIndex = (lastIdleProducerIndex + 1) % idle.Count;
+        Focus(idle[lastIdleProducerIndex].gameObject);
+        ShowStatusMessage(UiText.Format("feedback.focus.building", UiText.Translate(idle[lastIdleProducerIndex].GetType().Name),
+            lastIdleProducerIndex + 1, idle.Count));
+    }
+
+    /// <summary>Build from anywhere: selects the idle worker nearest the camera (any worker when none is idle), so the
+    /// build buttons and their keys are one press away. The camera stays where the player is looking.</summary>
+    public void SelectBuilder()
+    {
+        var sm = SelectionManager.Instance;
+        if (sm == null) return;
+        foreach (var u in sm.SelectedUnits) if (u is WorkerUnit && !u.IsDead) { ShowStatusMessage(UiText.Format("feedback.builder")); return; }
+        Vector3 at = RTSCameraController.Instance != null ? RTSCameraController.Instance.transform.position : Vector3.zero;
+        Unit best = null;
+        float bestScore = float.MaxValue;
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+        {
+            if (u == null || u.IsDead || !(u is WorkerUnit) || !string.Equals(u.teamId, LocalTeam, System.StringComparison.OrdinalIgnoreCase)) continue;
+            Vector3 d = u.transform.position - at;
+            float score = d.x * d.x + d.z * d.z + (u.state == UnitState.Idle ? 0f : 1e6f); // any idle worker beats a busy one
+            if (score < bestScore) { bestScore = score; best = u; }
+        }
+        if (best == null) { ShowStatusMessage(UiText.Format("feedback.builder.none")); return; }
+        sm.SelectEntity(best.gameObject);
+        ShowStatusMessage(UiText.Format("feedback.builder"));
+    }
+
     private static bool IsIdleWorker(Unit u, string team) =>
         u != null && !u.IsDead && (u is WorkerUnit || u.unitType == UnitType.Worker) && u.state == UnitState.Idle
         && (string.IsNullOrEmpty(u.teamId) || string.Equals(u.teamId, team, System.StringComparison.OrdinalIgnoreCase));
 
     private int toastAge = -1, toastTechs, toastBuildings;
+    private readonly HashSet<Building> finishedSeen = new HashSet<Building>();
     private bool toastStorm;
 
     /// <summary>Toasts from local state changes, so host and client get the same ones; the first call only records a baseline.</summary>
@@ -554,8 +598,13 @@ public class AoEHUDManager : MonoBehaviour
         int techs = 0;
         foreach (var t in GameData.Technologies) if (!t.IsAge && eco.HasResearched(t.key)) techs++;
         int buildings = 0;
+        Vector3? newest = null; // where the newly finished building stands: the toast and Space lead there
         foreach (var b in FogOfWarManager.RegisteredBuildings)
-            if (b != null && !b.IsUnderConstruction && string.Equals(b.teamId, LocalTeam, System.StringComparison.OrdinalIgnoreCase)) buildings++;
+            if (b != null && !b.IsUnderConstruction && string.Equals(b.teamId, LocalTeam, System.StringComparison.OrdinalIgnoreCase))
+            {
+                buildings++;
+                if (finishedSeen.Add(b)) newest = b.transform.position;
+            }
         var wm = WeatherManager.Instance;
         bool storm = wm != null && !wm.IsTransitioning && wm.currentWeather == WeatherType.Storm;
 
@@ -563,7 +612,7 @@ public class AoEHUDManager : MonoBehaviour
         {
             if (eco.currentAge > toastAge) HudOverlay.Toast(UiText.Format("feedback.age",eco.currentAge));
             if (techs > toastTechs) HudOverlay.Toast("Technology researched");
-            if (buildings > toastBuildings) HudOverlay.Toast("Building finished");
+            if (buildings > toastBuildings) HudOverlay.Toast("Building finished", newest);
             if (storm && !toastStorm) HudOverlay.Toast("Storm over the Contested Center");
         }
         toastAge = eco.currentAge; toastTechs = techs; toastBuildings = buildings; toastStorm = storm;
@@ -611,12 +660,12 @@ public class AoEHUDManager : MonoBehaviour
                 c.Pulse();
             }
             lastPop = pop;
-            int idle = 0;
-            foreach (var u in FogOfWarManager.RegisteredUnits) if (IsIdleWorker(u, LocalTeam)) idle++;
-            popText.text = idle > 0
-                ? $"{eco.currentPopulation}/{eco.maxPopulation}  <size=72%><color=#9FB4D6>{UiText.Format("population.idle",idle)} [F3]</color></size>"
-                : $"{eco.currentPopulation}/{eco.maxPopulation}";
+            popText.text = $"{eco.currentPopulation}/{eco.maxPopulation}";
         }
+        int idleWorkers = 0, idleProducers = 0;
+        foreach (var u in FogOfWarManager.RegisteredUnits) if (IsIdleWorker(u, LocalTeam)) idleWorkers++;
+        foreach (var b in FogOfWarManager.RegisteredBuildings) if (IsIdleProducer(b, LocalTeam)) idleProducers++;
+        HudOverlay.SetQuickCounts(idleWorkers, idleProducers);
         if (ageText != null)
         {
             ageText.text = UiText.Format("age.number",eco.currentAge);
@@ -1136,20 +1185,7 @@ public class AoEHUDManager : MonoBehaviour
                 }
             });
 
-            int buildIndex = 0;
-            foreach (BuildingType bt in System.Enum.GetValues(typeof(BuildingType)))
-            {
-                var d = GameData.GetBuilding(bt);
-                if (d.isStartingBuilding) continue;
-                var type = bt;
-                string title = type switch { BuildingType.SiegeWorkshop => "Siege Shop", BuildingType.ArcheryRange => "Archery",
-                    BuildingType.GatheringCamp => "Gather Camp", _ => Nice(type) };
-                CreateGridButton($"{UiText.Translate(title)}\n{GameData.FormatCost(d.cost)}", "🏗️", () =>
-                {
-                    if (BuildingPlacementManager.Instance != null) BuildingPlacementManager.Instance.StartPlacement(type, worker);
-                }, () => BuildingPlacementManager.CanStartBuilding(type, worker.teamId, out string why) ? null : why, "Bld_" + type,
-                    buildIndex < BuildKeys.Length ? BuildKeys[buildIndex++] : Key.None, UiText.Describe(type.ToString(), d.description));
-            }
+            AddBuildButtons(worker);
         }
         else
         {
@@ -1208,6 +1244,24 @@ public class AoEHUDManager : MonoBehaviour
         });
         ArrangeCommonCommands();
         if (commandCaster != null) RefreshOperationButtons(commandCaster);
+    }
+
+    private void AddBuildButtons(WorkerUnit worker)
+    {
+        int buildIndex = 0;
+        foreach (BuildingType bt in System.Enum.GetValues(typeof(BuildingType)))
+        {
+            var d = GameData.GetBuilding(bt);
+            if (d.isStartingBuilding) continue;
+            var type = bt;
+            string title = type switch { BuildingType.SiegeWorkshop => "Siege Shop", BuildingType.ArcheryRange => "Archery",
+                BuildingType.GatheringCamp => "Gather Camp", _ => Nice(type) };
+            CreateGridButton($"{UiText.Translate(title)}\n{GameData.FormatCost(d.cost)}", "🏗️", () =>
+            {
+                if (BuildingPlacementManager.Instance != null) BuildingPlacementManager.Instance.StartPlacement(type, worker);
+            }, () => BuildingPlacementManager.CanStartBuilding(type, worker.teamId, out string why) ? null : why, "Bld_" + type,
+                buildIndex < BuildKeys.Length ? BuildKeys[buildIndex++] : Key.None, UiText.Describe(type.ToString(), d.description));
+        }
     }
 
     private static void IssueStop(Unit u, bool? holdGround = null)
@@ -1333,6 +1387,9 @@ public class AoEHUDManager : MonoBehaviour
                 }
                 ShowStatusMessage(UiText.Format("feedback.drop.group",count));
             });
+            // A worker group can build too: the first worker places it (quick access, 2026-11-12).
+            foreach (var u in units)
+                if (u is WorkerUnit builder && !builder.IsDead) { AddBuildButtons(builder); break; }
         }
 
         // If military units are present in group
