@@ -619,6 +619,7 @@ public class AoEHUDManager : MonoBehaviour
     }
 
     int lastPop = -1;
+    Color popRest;
 
     // Names the resource in a refusal ("needs 40 wood") and flashes that counter; a cost refusal without a name flashes all three.
     private void FlashShortfall(string reason)
@@ -653,6 +654,7 @@ public class AoEHUDManager : MonoBehaviour
         if (essenceText != null) essenceText.text = $"{eco.numberEssence}/{GameData.Constants.essenceStorageCap}";
         if (popText != null)
         {
+            if (lastPop < 0) popRest = popText.color;
             int pop = eco.currentPopulation * 1000 + eco.maxPopulation;
             if (lastPop >= 0 && pop != lastPop)
             {
@@ -662,6 +664,8 @@ public class AoEHUDManager : MonoBehaviour
             }
             lastPop = pop;
             popText.text = $"{eco.currentPopulation}/{eco.maxPopulation}";
+            popText.color = eco.currentPopulation >= eco.maxPopulation ? new Color(1f, 0.35f, 0.3f)
+                : eco.currentPopulation >= eco.maxPopulation - 2 ? new Color(1f, 0.85f, 0.3f) : popRest;
         }
         int idleWorkers = 0, idleProducers = 0;
         foreach (var u in FogOfWarManager.RegisteredUnits) if (IsIdleWorker(u, LocalTeam)) idleWorkers++;
@@ -704,7 +708,7 @@ public class AoEHUDManager : MonoBehaviour
         }
         else if (networkStatusText != null && RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.offline)
         {
-            networkStatusText.text = UiText.Translate(TrainingFlow.Selected != TrainingFlow.Lesson.None ? "TRAINING" : "LOCAL MATCH");
+            networkStatusText.text = TrainingFlow.Selected != TrainingFlow.Lesson.None ? UiText.Translate("TRAINING") : "";
             networkStatusText.color = UiTheme.GoldText;
         }
     }
