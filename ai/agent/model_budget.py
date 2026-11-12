@@ -21,8 +21,16 @@ def _nanos(usd):
 
 
 def _charge(input_tokens, output_tokens, prices):
-    # Standard global endpoint: even a 12-hour cache write (2.5x input) fits this conservative charge.
+    # Reservation upper bound only (released at settle): even a 12-hour cache write (2.5x input) fits.
     value = (Decimal(input_tokens) * Decimal(str(prices[0])) * Decimal("2.5")
+             + Decimal(output_tokens) * Decimal(str(prices[2]))) / 1_000_000
+    return _nanos(value)
+
+
+def _settled(input_tokens, cached_tokens, output_tokens, prices):
+    # Actual list-price cost: cached input at the cached rate, no cache-write premium.
+    value = (Decimal(input_tokens - cached_tokens) * Decimal(str(prices[0]))
+             + Decimal(cached_tokens) * Decimal(str(prices[1]))
              + Decimal(output_tokens) * Decimal(str(prices[2]))) / 1_000_000
     return _nanos(value)
 
@@ -90,7 +98,7 @@ class Ledger:
         try:
             with closing(self._connect()) as db, db:
                 db.execute("UPDATE charges SET charged=?, input=?, cached=?, output=? WHERE id=? AND charged IS NULL",
-                           (_charge(values[0], values[2], prices), *values, reservation))
+                           (_settled(values[0], values[1], values[2], prices), *values, reservation))
         except (OSError, sqlite3.Error) as e:
             raise BudgetError() from e
 

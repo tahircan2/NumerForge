@@ -15,7 +15,7 @@ from pydantic_ai.models import ModelRequestParameters
 from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.usage import RequestUsage
 
-from model_budget import BudgetError, BudgetModel, Ledger, MAX_OUTPUT_TOKENS, _charge
+from model_budget import BudgetError, BudgetModel, Ledger, MAX_OUTPUT_TOKENS, _charge, _settled
 
 PRICES = {"gpt-6-luna": (0.10, 0.01, 0.50), "gpt-5.4-mini": (0.75, 0.075, 4.50)}
 
@@ -73,7 +73,7 @@ def test_settled_usage_releases_only_unused_output_reservation(tmp_path, model_n
     assert settings_seen[0]["max_tokens"] == MAX_OUTPUT_TOKENS
     assert settings_seen[0]["openai_service_tier"] == "default"
     assert settings_seen[0]["openai_store"] is False
-    assert ledger.status()["charged"] == _charge(100, 10, PRICES[model_name])
+    assert ledger.status()["charged"] == _settled(100, 0, 10, PRICES[model_name])
     assert ledger.status()["reserved"] == 0
 
 
@@ -289,3 +289,9 @@ def test_uncapped_first_use_does_not_bypass_later_history_migration(tmp_path):
     carried = Ledger(path, .20, .197207)
     assert carried.status()["charged"] == 197_207_000 and carried.status()["reserved"] == 100_000
     assert carried.status()["history_initialized"] is True
+
+
+def test_cached_input_settles_at_cached_rate():
+    p = PRICES["gpt-5.4-mini"]
+    assert _settled(1000, 900, 0, p) == _settled(100, 0, 0, p) + _settled(900, 900, 0, p)
+    assert _settled(1000, 900, 0, p) < _charge(1000, 0, p) // 10
