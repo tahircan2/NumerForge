@@ -147,14 +147,18 @@ public class AoEHUDManager : MonoBehaviour
 
         if (b.QueueCount > 0)
         {
-            CreateGridButton(UiText.Format("command.queue.cancel",b.QueueCount), "❌", () =>
-            {
-                bool ok = NetworkedActionRequest.Instance != null
-                    ? NetworkedActionRequest.Instance.RequestCancelTrainAuthoritative(b.teamId, b.buildingId)
-                    : b.CancelLastQueuedUnit();
-                ShowStatusMessage(ok ? "❌ Cancelled last queued unit, refunded." : "❌ Nothing to cancel.");
-            });
+            CreateGridButton(UiText.Format("command.queue.cancel",b.QueueCount), "❌", () => CancelLastQueued(b));
         }
+    }
+
+    public void FocusBuilding(Building b) => Focus(b.gameObject);
+
+    public void CancelLastQueued(Building b)
+    {
+        bool ok = NetworkedActionRequest.Instance != null
+            ? NetworkedActionRequest.Instance.RequestCancelTrainAuthoritative(b.teamId, b.buildingId)
+            : b.CancelLastQueuedUnit();
+        ShowStatusMessage(ok ? "❌ Cancelled last queued unit, refunded." : "❌ Nothing to cancel.");
     }
 
     private void ResearchFromHud(GameData.TechDef tech)
