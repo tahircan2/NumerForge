@@ -54,7 +54,7 @@ public class AoEHUDManager : MonoBehaviour
     public Transform commandGridContainer;
     private readonly List<GameObject> commandButtons = new List<GameObject>();
 
-    private string LocalTeam => (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
+    public string LocalTeam => (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
     private static bool IsNetworkClient => RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority;
 
     /// <summary>
@@ -482,6 +482,8 @@ public class AoEHUDManager : MonoBehaviour
         else if (kb.f3Key.wasPressedThisFrame) CycleIdleWorkers(false);
         // N: build from anywhere (skipped when the player bound N to a command slot)
         else if (kb.nKey.wasPressedThisFrame && !GameSettings.IsCommandKey(Key.N)) SelectBuilder();
+        // M: production strip (train without selecting a building)
+        else if (kb.mKey.wasPressedThisFrame && !GameSettings.IsCommandKey(Key.M) && !SelectionManager.IsTypingInField) HudOverlay.ToggleProductionStrip();
         // F4: Cycle Camera Overview / Map Center
         else if (kb.f4Key.wasPressedThisFrame)
         {
@@ -547,6 +549,38 @@ public class AoEHUDManager : MonoBehaviour
         b != null && !b.IsDestroyed && !b.IsUnderConstruction && b.QueueCount == 0
         && string.Equals(b.teamId, team, System.StringComparison.OrdinalIgnoreCase)
         && (GameData.GetBuilding(b.buildingType).produces?.Length ?? 0) > 0;
+
+    public static IEnumerable<UnitType> ProducibleTypes(string team)
+    {
+        var seen = new HashSet<UnitType>();
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b == null || b.IsDestroyed || b.IsUnderConstruction || !string.Equals(b.teamId, team, System.StringComparison.OrdinalIgnoreCase)) continue;
+            foreach (var n in GameData.GetBuilding(b.buildingType).produces ?? System.Array.Empty<string>())
+                if (System.Enum.TryParse(n, out UnitType t) && seen.Add(t)) yield return t;
+        }
+    }
+
+    /// <summary>Production strip: queues up to count units, each at the emptiest own building that can train the type.</summary>
+    public void QuickTrain(UnitType type, int count)
+    {
+        int done = 0;
+        string refusal = null;
+        for (; done < count; done++)
+        {
+            Building best = null;
+            foreach (var b in FogOfWarManager.RegisteredBuildings)
+            {
+                if (b == null || b.IsDestroyed || b.IsUnderConstruction || !string.Equals(b.teamId, LocalTeam, System.StringComparison.OrdinalIgnoreCase)) continue;
+                if (!b.Produces(type)) continue;
+                if (!b.CanTrain(type, out string why)) { refusal ??= why; continue; }
+                if (best == null || b.QueueCount < best.QueueCount) best = b;
+            }
+            if (best == null || !best.TrainUnit(type)) break;
+        }
+        if (done > 0) ShowStatusMessage(UiText.Format("feedback.quick.train", GetUnitTitle(type), done));
+        else { refusal ??= UiText.Format("feedback.quick.none", GetUnitTitle(type)); FlashShortfall(refusal); ShowStatusMessage(refusal); }
+    }
 
     private int lastIdleProducerIndex = -1;
 
@@ -1071,7 +1105,7 @@ public class AoEHUDManager : MonoBehaviour
         }
     }
 
-    private string GetUnitTitle(UnitType t) => UiText.Translate(Nice(GameData.GetUnit(t).name));
+    public string GetUnitTitle(UnitType t) => UiText.Translate(Nice(GameData.GetUnit(t).name));
 
     // ── Command Grid Actions ────────────────────────────────────────────────
 
