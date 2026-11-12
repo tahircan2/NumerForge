@@ -273,19 +273,15 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         if (cam == null) return;
         var look = GroundPoint(cam,new Plane(Vector3.up,Vector3.zero),.5f,.5f);
         var ground = new Plane(Vector3.up,new Vector3(0,MapVisualBuilder.GetTerrainHeightAtWorld(look),0));
-        // Draw the projected view, not a large axis-aligned white box over the terrain.
-        for (int edge = 0; edge < 4; edge++)
+        var min=new Vector2Int(texW-1,texH-1);var max=Vector2Int.zero;
+        for(int i=0;i<4;i++)
         {
-            int a = edge ^ (edge >> 1), next = (edge+1)%4, b = next ^ (next >> 1);
-            var start = MapPoint(GroundPoint(cam,ground,a&1,a>>1));
-            var end = MapPoint(GroundPoint(cam,ground,b&1,b>>1));
-            int steps = Mathf.Max(Mathf.Abs(end.x-start.x),Mathf.Abs(end.y-start.y));
-            for (int i = 0; i <= steps; i++)
-            {
-                var p = Vector2Int.RoundToInt(Vector2.Lerp(start,end,steps==0?0:i/(float)steps));
-                mapPixels[p.y*texW+p.x] = new Color32(229,209,153,255);
-            }
+            var p=MapPoint(GroundPoint(cam,ground,i&1,i>>1));
+            min=Vector2Int.Min(min,p);max=Vector2Int.Max(max,p);
         }
+        var color=new Color32(229,209,153,255);
+        for(int x=min.x;x<=max.x;x++){mapPixels[min.y*texW+x]=color;mapPixels[max.y*texW+x]=color;}
+        for(int y=min.y;y<=max.y;y++){mapPixels[y*texW+min.x]=color;mapPixels[y*texW+max.x]=color;}
     }
 
     private static Vector3 GroundPoint(Camera cam, Plane ground, float vx, float vy)

@@ -105,7 +105,7 @@ public sealed class NotificationCenter : MonoBehaviour
         }
         live = UiTheme.Text(drawer,"LiveTask",new Vector2(0,1),Vector2.one,new Vector2(18,-184),new Vector2(-18,-100),15,UiTheme.GoldText,"");
         live.textWrappingMode=TextWrappingModes.Normal;live.overflowMode=TextOverflowModes.Overflow;
-        var scrollRoot=UiTheme.Rect(drawer,"History",new Vector2(0,0),Vector2.one,new Vector2(14,92),new Vector2(-14,-194));
+        var scrollRoot=UiTheme.Rect(drawer,"History",new Vector2(0,0),Vector2.one,new Vector2(14,58),new Vector2(-14,-194));
         var scroll=scrollRoot.gameObject.AddComponent<ScrollRect>();scroll.horizontal=false;
         var viewport=UiTheme.Rect(scrollRoot.gameObject,"Viewport",Vector2.zero,Vector2.one);
         viewport.gameObject.AddComponent<Image>().color=new Color(0,0,0,.12f);
@@ -116,8 +116,7 @@ public sealed class NotificationCenter : MonoBehaviour
         UiTheme.Button(drawer,"ClearRead",new Vector2(0,0),new Vector2(.5f,0),UiText.Format("notifications.clearRead"),UiTheme.ButtonWood,()=>{History.ClearRead();dirty=true;},14);
         UiTheme.Button(drawer,"ClearAll",new Vector2(.5f,0),new Vector2(1,0),UiText.Format("notifications.clearAll"),UiTheme.ButtonWood,()=>{History.Clear();dirty=true;},14);
         foreach(string name in new[]{"ClearRead","ClearAll"})
-        {var rt=(RectTransform)drawer.transform.Find(name);rt.offsetMin=new Vector2(12,48);rt.offsetMax=new Vector2(-12,82);}
-        UiTheme.Text(drawer,"Retention",Vector2.zero,new Vector2(1,0),new Vector2(18,8),new Vector2(-18,42),12,UiTheme.Muted,UiText.Format("notifications.retention"));
+        {var rt=(RectTransform)drawer.transform.Find(name);rt.offsetMin=new Vector2(12,12);rt.offsetMax=new Vector2(-12,46);}
         drawer.SetActive(false);
         network=RTSNetworkManager.Instance;
         if(network!=null)network.OnMatchStarted+=ResetMatch;
@@ -125,6 +124,7 @@ public sealed class NotificationCenter : MonoBehaviour
 
     public void Add(string message, NotificationGroup group, Vector3? position)
     {
+        if(position.HasValue && !HudOverlay.CanLocate(position.Value))position=null;
         History.Add(message,group,position,Time.unscaledTime);dirty=true;
     }
     public void SetOpen(bool open)
@@ -178,10 +178,14 @@ public sealed class NotificationCenter : MonoBehaviour
         string team=SelectionManager.Instance!=null?SelectionManager.Instance.playerTeam:"Player1";
         live.text=selected==NotificationGroup.Task && proof!=null
             ? (proof.Active?UiText.Format("notifications.live",proof.Target,Mathf.CeilToInt(proof.Remaining),ObeliskProofManager.ValueSum(team),proof.ProofsP1,proof.ProofsP2):UiText.Format("notifications.noTask",proof.ProofsP1,proof.ProofsP2))
-            : UiText.Format("notifications.historyHint");
+            : "";
+        live.gameObject.SetActive(selected==NotificationGroup.Task && proof!=null);
+        var historyRect=(RectTransform)drawer.transform.Find("History");
+        historyRect.offsetMax=new Vector2(-14,live.gameObject.activeSelf?-194:-100);
         if(!dirty)
         {
-            foreach(var pair in timestamps)if(pair.Value!=null)pair.Value.text=Metadata(pair.Key);
+            foreach(var pair in timestamps)if(pair.Value!=null)
+            {var text=Metadata(pair.Key);if(pair.Value.text!=text)pair.Value.text=text;}
             return;
         }
         dirty=false;
@@ -211,17 +215,18 @@ public sealed class NotificationCenter : MonoBehaviour
         timestamps[entry]=UiTheme.Text(row,"Meta",Vector2.zero,new Vector2(1,0),new Vector2(12,6),new Vector2(-130,32),16,UiTheme.Muted,Metadata(entry));
         var remove=UiTheme.Button(row,"Remove",new Vector2(1,1),Vector2.one,"×",UiTheme.ButtonWood,()=>{History.Remove(entry.id);dirty=true;},16);
         UiTheme.At((RectTransform)remove.transform,Vector2.one,Vector2.one,new Vector2(-6,-6),new Vector2(28,28));
-        if(entry.position.HasValue)
+        if(entry.position.HasValue && HudOverlay.CanLocate(entry.position.Value))
         {
             var go=UiTheme.Button(row,"Locate",new Vector2(1,0),new Vector2(1,0),UiText.Format("notifications.locate"),UiTheme.ButtonWood,()=>
             {
-                RTSCameraController.Instance?.FocusOnPosition(entry.position.Value,true);SetOpen(false);
+                if(HudOverlay.CanLocate(entry.position.Value))RTSCameraController.Instance?.FocusOnPosition(entry.position.Value,true);
+                SetOpen(false);
             },12);
             UiTheme.At((RectTransform)go.transform,Vector2.right,Vector2.right,new Vector2(-6,5),new Vector2(112,32));
         }
     }
     private static string Metadata(NotificationHistory.Entry entry) =>
-        UiText.Format("notifications.ago",Mathf.Max(0,Mathf.FloorToInt(Time.unscaledTime-entry.time)))+(entry.count>1?$" · ×{entry.count}":"")+(entry.read?"":" · "+UiText.Format("notifications.new"));
+        (Time.unscaledTime-entry.time<60?UiText.Format("notifications.justNow"):UiText.Format("notifications.ago",Mathf.FloorToInt((Time.unscaledTime-entry.time)/60)))+(entry.count>1?$" · ×{entry.count}":"")+(entry.read?"":" · "+UiText.Format("notifications.new"));
 }
 
 // Native UI geometry keeps the bell crisp at any HUD scale without a font/emoji dependency.

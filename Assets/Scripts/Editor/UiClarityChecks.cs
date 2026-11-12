@@ -116,6 +116,11 @@ public static class UiClarityChecks
 
     private static void CheckMenu(RectTransform root, RectTransform menu)
     {
+        var emblem=(RectTransform)menu.Find("Emblem");
+        var logo=Box(root,emblem);
+        Check(emblem.gameObject.activeSelf && logo.xMin>=root.rect.xMin && logo.xMax<=root.rect.xMax
+            && logo.yMin>=root.rect.yMin && logo.yMax<=root.rect.yMax,"Original logo stays visible at every menu scale.");
+        Check(root.rect.height>=1008 || !logo.Overlaps(Box(root,(RectTransform)menu.Find("Title"))),"Logo does not obscure the title.");
         var version = Box(root,(RectTransform)menu.Find("Version"));
         var rule = Box(root,(RectTransform)menu.Find("Rule"));
         var buttons = menu.GetComponentsInChildren<Button>();

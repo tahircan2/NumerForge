@@ -5,7 +5,7 @@ using UnityEngine;
 
 /// <summary>
 /// V11 icons (asset plan v3.0 §14) into Resources/UI/Icons, loaded by <see cref="UiTheme.Icon"/>: Unit_/Bld_ portraits
-/// rendered from the real prefabs over a painted backdrop, and drawn flat glyphs for the 7
+/// rendered from the real prefabs over a restrained arcane backdrop, and drawn flat glyphs for the 7
 /// operations (Op_, white so the UI tints them), 3 age badges (Age_) and 4 weather icons (Weather_).
 /// </summary>
 public static class IconArtBuilder
@@ -50,13 +50,17 @@ public static class IconArtBuilder
         foreach (string team in new[] { "Player1", "Player2" })
         {
             var tex = Render($"Assets/Art/Resources/Buildings/PF_BLD_{type}_{TeamColors.Variant(team)}.prefab", bust: false, pitch: 28f, yaw: 150f,team:team);
-            if (team == "Player1") SaveThumbnail("Bld_" + type,tex);
+            if (team == "Player1")
+            {
+                var cutout=Render($"Assets/Art/Resources/Buildings/PF_BLD_{type}_{TeamColors.Variant(team)}.prefab",false,28f,150f,team,transparent:true);
+                SaveThumbnail("Bld_"+type,cutout);Object.DestroyImmediate(cutout);
+            }
             Save("Bld_" + type + "_" + TeamColors.Variant(team),tex);
         }
         AssetDatabase.Refresh();
     }
 
-    internal static Texture2D Render(string prefab, bool bust, float pitch, float yaw, string team = "Player1", bool scout = false,string backdrop = "military")
+    internal static Texture2D Render(string prefab, bool bust, float pitch, float yaw, string team = "Player1", bool scout = false,string backdrop = "military", bool transparent = false)
     {
         var source = AssetDatabase.LoadAssetAtPath<GameObject>(prefab);
         if (source == null) throw new FileNotFoundException(prefab);
@@ -136,7 +140,7 @@ public static class IconArtBuilder
             alpha.ReadPixels(new Rect(0,0,alpha.width,alpha.height),0,0);alpha.Apply();
             RenderTexture.active = previous;
             var rendered = preview.EndStaticPreview();
-            var tex = PortraitBackdrop(rendered,alpha,team,backdrop);
+            var tex = PortraitBackdrop(rendered,alpha,team,backdrop,transparent);
             Object.DestroyImmediate(alpha);
             Object.DestroyImmediate(rendered);
             return tex;
@@ -144,22 +148,34 @@ public static class IconArtBuilder
         finally { preview.Cleanup(); }
     }
 
-    // The character remains the actual game model over the selected illustrated environment.
-    private static Texture2D PortraitBackdrop(Texture2D figure,Texture2D alpha,string team,string backdrop)
+    // Quiet game-native light, runes and sparks; no landscape or external illustration.
+    private static Texture2D PortraitBackdrop(Texture2D figure,Texture2D alpha,string team,string backdrop,bool transparent)
     {
-        var art=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/Portraits/T_Portrait_"+backdrop+".png");
-        if(art==null || !art.isReadable)throw new System.InvalidOperationException("Import readable portrait source artwork: "+backdrop);
-        int n = figure.width;
-        var pixels = figure.GetPixels();
-        Color accent = TeamColors.Of(team);
-        for(int y=0;y<n;y++) for(int x=0;x<n;x++)
+        int n=figure.width;var pixels=figure.GetPixels();
+        var accents=new Canvas();
+        Color magic=backdrop=="worker"?new Color(.8f,.4f,.15f,.24f):new Color(.25f,.65f,.9f,.23f);
+        if(!transparent)
         {
-            float u=x/(float)n,v=y/(float)n;
-            Color background=Color.Lerp(art.GetPixelBilinear(u,v),accent,.025f)*.88f;
-            var fg=pixels[y*n+x];
-            pixels[y*n+x]=Color.Lerp(background,new Color(fg.r,fg.g,fg.b),alpha.GetPixelBilinear(u,v).a);
-            pixels[y*n+x].a=1;
+            accents.Ring(V(.5f,.53f),.43f,.006f,magic);
+            for(int side=0;side<2;side++)for(int i=0;i<3;i++)
+            {
+                var p=V(side==0?.12f:.88f,.24f+i*.24f);
+                accents.Line(p+V(0,-.03f),p+V(0,.03f),.009f,magic);
+                accents.Poly(.009f,magic,p+V(-.018f,.01f),p+V(.018f,.03f),p+V(0,-.01f));
+                accents.Disc(p+V(side==0?.035f:-.035f,-.07f),.008f,magic);
+            }
         }
+        var details=accents.ToTexture();Color accent=TeamColors.Of(team);
+        for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+        {
+            float u=(x+.5f)/n,v=(y+.5f)/n;var fg=pixels[y*n+x];float a=alpha.GetPixelBilinear(u,v).a;
+            if(transparent){pixels[y*n+x]=new Color(fg.r,fg.g,fg.b,a);continue;}
+            float glow=Mathf.Exp(-((u-.5f)*(u-.5f)*5+(v-.6f)*(v-.6f)*3));
+            Color background=Color.Lerp(new Color(.025f,.04f,.065f),Color.Lerp(new Color(.09f,.14f,.19f),accent,.13f),glow);
+            var rune=details.GetPixelBilinear(u,v);background=Color.Lerp(background,rune,rune.a);
+            pixels[y*n+x]=Color.Lerp(background,new Color(fg.r,fg.g,fg.b,1),a);pixels[y*n+x].a=1;
+        }
+        Object.DestroyImmediate(details);
         var result=new Texture2D(n,n,TextureFormat.RGBA32,false);result.SetPixels(pixels);result.Apply();return result;
     }
 
@@ -198,7 +214,7 @@ public static class IconArtBuilder
                             var p = new Vector2((x + (sx + 0.5f) / SS) / n, (y + (sy + 0.5f) / SS) / n);
                             if (dist(p) <= 0f) a += 1f;
                         }
-                    a /= SS * SS;
+                    a = a / (SS * SS) * c.a;
                     if (a <= 0f) continue;
                     var d = px[y * n + x];
                     float oa = a + d.a * (1f - a);

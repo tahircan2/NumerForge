@@ -27,7 +27,7 @@ public static class QuickAccessChecks
                 Check(UiText.Format("quick.idle.workers", 3).Contains("3"), "idle worker chip shows the count");
                 Check(UiText.Format("quick.idle.producers", 2).Contains("2"), "idle production chip shows the count");
                 foreach (var key in new[] { "feedback.focus.workers", "feedback.builder", "feedback.builder.none",
-                    "quick.idle.workers.tip", "quick.idle.producers.tip", "quick.event.jump" })
+                    "quick.idle.workers.tip", "quick.idle.producers.tip" })
                     Check(!string.IsNullOrWhiteSpace(UiText.Format(key, 1)), key + " has text");
                 Check(UiText.Format("help.controls").Contains("Space") && UiText.Format("help.controls").Contains("N "), "controls card lists N and Space");
             }

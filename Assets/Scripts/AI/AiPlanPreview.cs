@@ -100,7 +100,9 @@ public sealed class AiPlanPreview : MonoBehaviour
         if(tile==ActionData.NoTile && !GameActionValidator.TryResolveZoneTile(action.targetZone,out tile))return false;
         var grid=GridManager.Instance;
         if(!CoordinateUtility.IsInBounds(tile,grid.gridSizeX,grid.gridSizeY))return false;
-        position=CoordinateUtility.GridToWorld(tile,grid.gridSizeX,grid.gridSizeY,grid.nodeRadius*2);return true;
+        position=CoordinateUtility.GridToWorld(tile,grid.gridSizeX,grid.gridSizeY,grid.nodeRadius*2);
+        // A named zone must not reveal the generated position of an undiscovered landmark.
+        return action.targetTile!=ActionData.NoTile || VisibilityService.IsPositionExplored(team,position);
     }
 
     public sealed class Projection

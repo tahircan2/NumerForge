@@ -317,11 +317,11 @@ public class Phase2DemoSceneSetup : MonoBehaviour
 
         // right group (built from the right edge): AI button, scoreboard, network, weather
         float rx = 14f;
-        var aiTab = UiTheme.Button(top, "AICommander_Tab", new Vector2(1f, 1f), new Vector2(1f, 1f), "AI Commander [F5]", UiTheme.Arcane,
+        var aiTab = UiTheme.Button(top, "AICommander_Tab", new Vector2(1f, 1f), new Vector2(1f, 1f), "AI Commander", UiTheme.Arcane,
             () => AiCommanderPanel.Instance?.TogglePanel(), UiTheme.SizeBody);
         UiTheme.At((RectTransform)aiTab.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-rx, -8f), new Vector2(190f, 52f));
         rx += 190f + gap;
-        var board = UiTheme.Button(top, "Scoreboard_TopBtn", new Vector2(1f, 1f), new Vector2(1f, 1f), "Tablo [TAB]", UiTheme.ButtonWood, () =>
+        var board = UiTheme.Button(top, "Scoreboard_TopBtn", new Vector2(1f, 1f), new Vector2(1f, 1f), "Tablo", UiTheme.ButtonWood, () =>
         {
             if (MatchScoreboardUI.Instance != null) MatchScoreboardUI.Instance.ToggleScoreboard();
         }, UiTheme.SizeBody);

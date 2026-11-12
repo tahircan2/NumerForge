@@ -109,22 +109,6 @@ public static class UnitMotion
     /// <summary>Repeats a one-swing track <paramref name="swings"/> times per clip.</summary>
     static Func<float, Spec> Repeat(Func<float, Spec> one, int swings) => u => one(Mathf.Repeat(u * swings, 1f));
 
-    // Mining: strike at 0.133 of each swing, held low, raised overhead by 0.6, then dropping onto the next strike.
-    static Func<float, Spec> MineSwing = Track(
-        (0.00f, Sw(new Vector3(0.10f, 0.02f, 0.30f), new Vector3(0f, 0.15f, 0.99f))),
-        (0.13f, Sw(new Vector3(0.08f, -0.22f, 0.24f), new Vector3(0f, -0.48f, 0.88f))),
-        (0.30f, Sw(new Vector3(0.08f, -0.20f, 0.24f), new Vector3(0f, -0.50f, 0.87f))),
-        (0.62f, Sw(new Vector3(0.10f, 0.24f, 0.14f), new Vector3(0f, 0.60f, -0.80f))),
-        (1.00f, Sw(new Vector3(0.10f, 0.02f, 0.30f), new Vector3(0f, 0.15f, 0.99f))));
-
-    // Felling: a diagonal chop, contact at 0.275.
-    static Func<float, Spec> ChopSwing = Track(
-        (0.00f, Sw(new Vector3(0.10f, 0.12f, 0.26f), new Vector3(0f, 0.55f, 0.83f), 32f)),
-        (0.28f, Sw(new Vector3(0.04f, -0.14f, 0.32f), new Vector3(0f, -0.35f, 0.94f), 32f)),
-        (0.42f, Sw(new Vector3(0.04f, -0.12f, 0.30f), new Vector3(0f, -0.28f, 0.96f), 32f)),
-        (0.80f, Sw(new Vector3(0.14f, 0.26f, 0.08f), new Vector3(0f, 0.70f, -0.70f), 32f)),
-        (1.00f, Sw(new Vector3(0.10f, 0.12f, 0.26f), new Vector3(0f, 0.55f, 0.83f), 32f)));
-
     // Building: one hand drives the mallet, the other steadies the board.
     static Func<float, Spec> HammerSwing = Track(
         (0.00f, Sw(new Vector3(0.16f, 0.02f, 0.30f), new Vector3(0f, 0.10f, 0.99f))),
@@ -145,17 +129,52 @@ public static class UnitMotion
             One("ST_Worker_Idle", KK("Idle_A"), true, R(), null),
             March(u, R(), null, KK("Idle_A"), With(Gait.Walk, Gait.Arm.Swing, Gait.Arm.Swing, 16f, 40f)),
             Run_(u, R(), null, KK("Idle_A"), With(Gait.Run, Gait.Arm.Swing, Gait.Arm.Swing, -1f, 30f)),
-            // Work loops run brisker than KayKit's: about one tool contact per gather tick (game_constants gatherIntervalSeconds).
-            new Take { name = "ST_Worker_Chop", source = KK("Chopping"), loop = true, right = Held(Axe, ChopSwing), twoHandY = -0.14f, elbowOut = 0.6f, contacts = Contacts("Chopping"), timeScale = 0.7f },
-            new Take { name = "ST_Worker_Mine", source = KK("Pickaxing"), loop = true, right = Held(Axe, Repeat(MineSwing, 2)), twoHandY = -0.14f, elbowOut = 0.6f, contacts = Contacts("Pickaxing"), timeScale = 0.52f },
+
             new Take { name = "ST_Worker_Build", source = KK("Hammering"), loop = true, right = Held(Axe, Repeat(HammerSwing, 2)), left = new Hand { grip = new Grip(), stance = Hold(BoardHand), curl = Relaxed }, elbowOut = 0.6f, contacts = Contacts("Hammering"), timeScale = 0.68f },
             One("ST_Worker_AttackIdle", KK("Melee_Unarmed_Idle"), true, R(), null),
             One("ST_Worker_Strike", KK("Melee_1H_Attack_Chop"), false, R(), null, StrikeImpact("Melee_1H_Attack_Chop")),
             One("ST_Worker_Hit", KK("Hit_A"), false, R(), null),
             One("ST_Worker_Die", KK("Death_A"), false, R(), null),
         });
+        BakeWorkerTools();
         BakeWorkerGather();
         return "worker baked";
+    }
+
+    // Keep the source swing synchronized with the spine, knees and weight shift; fit only the off-hand grip.
+    public static string BakeWorkerTools()
+    {
+        foreach(var pair in new[]{("Chop","Chopping"),("Mine","Pickaxing")})
+        {
+            using var kay=new KayKit();var source=KK(pair.Item2);
+            Spec GripPose(Rig rig,float u)
+            {
+                var pose=new HumanPose();kay.Pose(source,u*source.length,ref pose);
+                var slot=kay.Slot(false);var (origin,frame)=Frame(rig);
+                var handRotation=slot.rotation*Quaternion.Inverse(Slot(false));
+                var palm=rig.Bone(HumanBodyBones.RightHand).position+handRotation*Axe.palm;
+                var inverse=Quaternion.Inverse(frame);
+                return new Spec(inverse*(palm-origin),inverse*slot.up,inverse*slot.forward);
+            }
+            void Offhand(Rig rig,float u)
+            {
+                var main=rig.Bone(HumanBodyBones.RightHand);var other=rig.Bone(HumanBodyBones.LeftHand);
+                var (position,rotation)=Place(Axe,false);
+                var target=main.TransformPoint(position)+main.rotation*rotation*(new Vector3(0,-.04f,0)*Axe.scale);
+                var palm=new Vector3(Axe.palm.x,Axe.palm.y,-Axe.palm.z);
+                // Respect the avatar's wrist limits while closing the support hand on the shaft.
+                for(int i=0;i<8;i++)
+                {
+                    var pose=new HumanPose();rig.handler.GetHumanPose(ref pose);rig.handler.SetHumanPose(ref pose);
+                    SolveArm(rig,true,target-other.rotation*palm,other.rotation,1);
+                }
+            }
+            bool mine=pair.Item1=="Mine";
+            Bake(new Take{name="ST_Worker_"+pair.Item1,source=source,loop=true,
+                right=new Hand{grip=Axe,live=GripPose},left=mine?Held(Axe):null,
+                post=mine?Offhand:null,tuck=0,contacts=Contacts(pair.Item2)});
+        }
+        return "worker chop/mine full-body baked";
     }
 
     // Keep the downloaded full-body harvest, including hips and knees; no tool-hand IK over the bare-handed motion.
