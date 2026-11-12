@@ -265,6 +265,7 @@ public class HudOverlay : MonoBehaviour
         tip.gameObject.SetActive(false);
 
         BuildQuickChips(canvas);
+        gameObject.AddComponent<CommandPalette>().Build(canvas);
         BuildProductionStrip(canvas);
         BuildQueueCards(canvas);
 
