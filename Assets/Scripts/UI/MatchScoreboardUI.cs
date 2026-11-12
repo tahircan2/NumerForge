@@ -2,12 +2,14 @@ using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 /// <summary>
 /// MatchScoreboardUI: Real-time in-game match scoreboard and telemetry table ("Oyun İçi Tablo").
 /// Toggleable anytime via the [TAB] key or HUD button.
 /// Displays:
-/// - Player 1 vs Player 2 live comparative metrics (Age, Pop, Food, Wood, Gold, Essence, Army Size, Total Score).
+/// - One card per player (age, population and resources as bars, army, score); the opponent's card stays "?".
 /// - Weather conditions and army movement/range modifiers.
 /// - Obelisk essence rate and arithmetic status.
 /// Dynamic values derived directly from PlayerEconomy, WeatherManager, and authoritative gameState (Rule 21).
@@ -17,8 +19,7 @@ public class MatchScoreboardUI : MonoBehaviour
     public static MatchScoreboardUI Instance { get; private set; }
 
     private GameObject tablePanel;
-    private TextMeshProUGUI titleText;
-    private TextMeshProUGUI[] p1Cells, p2Cells;
+    private Card p1Card, p2Card;
     private TextMeshProUGUI weatherDetailsText;
     private TextMeshProUGUI matchTimeText;
     private float nextRefresh;
@@ -67,63 +68,91 @@ public class MatchScoreboardUI : MonoBehaviour
         }
     }
 
-    private static readonly string[] Columns = { "OYUNCU", "ÇAĞ", "NÜFUS", "YİYECEK", "ODUN", "ALTIN", "ESANS", "ORDU", "PUAN" };
-    private static readonly float[] ColEdges = { 0f, 0.24f, 0.34f, 0.45f, 0.56f, 0.66f, 0.76f, 0.86f, 0.93f, 1f };
+    private static readonly string[] Rows = { "score.population", "score.food", "score.wood", "score.gold", "score.essence" };
+
+    private sealed class Card
+    {
+        public TextMeshProUGUI name, age, footer;
+        public TextMeshProUGUI[] values = new TextMeshProUGUI[Rows.Length];
+        public Slider[] bars = new Slider[Rows.Length];
+    }
 
     private void BuildScoreboardTable(GameObject canvasObj)
     {
-        tablePanel = UiTheme.Panel(canvasObj, "MatchScoreboard_Table", new Vector2(0.20f, 0.22f), new Vector2(0.80f, 0.88f)).gameObject;
+        tablePanel = UiTheme.Panel(canvasObj, "MatchScoreboard_Table", new Vector2(0.20f, 0.27f), new Vector2(0.80f, 0.875f)).gameObject;
 
-        titleText = UiTheme.Text(tablePanel, "TitleText", new Vector2(0f, 0.88f), new Vector2(0.68f, 0.98f), new Vector2(28f, 0f), Vector2.zero,
-            24f, UiTheme.GoldText, "NUMERFORGE — MAÇ TABLOSU", TextAlignmentOptions.MidlineLeft, true);
+        UiTheme.Text(tablePanel, "TitleText", new Vector2(0f, 0.88f), new Vector2(0.68f, 0.98f), new Vector2(28f, 0f), Vector2.zero,
+            24f, UiTheme.GoldText, UiText.Format("score.title"), TextAlignmentOptions.MidlineLeft, true);
         matchTimeText = UiTheme.Text(tablePanel, "TimeText", new Vector2(0.68f, 0.88f), new Vector2(0.92f, 0.98f), Vector2.zero, Vector2.zero,
-            18f, UiTheme.Ivory, "Süre: 00:00", TextAlignmentOptions.MidlineRight);
+            18f, UiTheme.Ivory, "", TextAlignmentOptions.MidlineRight);
         UiTheme.Button(tablePanel, "CloseBtn", new Vector2(0.93f, 0.90f), new Vector2(0.98f, 0.97f), "X", UiTheme.Reject, ToggleScoreboard, 16f);
 
-        var bar = UiTheme.Panel(tablePanel, "ColumnsBar", new Vector2(0.02f, 0.77f), new Vector2(0.98f, 0.86f), UiTheme.WoodDark, true, false);
-        BuildCells(bar.gameObject, 15f, UiTheme.Gold, Columns);
-        p1Cells = BuildRow("Player1_Row", 0.61f, 0.74f, new Color(0.08f, 0.16f, 0.28f, 0.95f), new Color(0.6f, 0.85f, 1f));
-        p2Cells = BuildRow("Player2_Row", 0.46f, 0.59f, new Color(0.28f, 0.10f, 0.10f, 0.95f), new Color(1f, 0.65f, 0.65f));
+        p1Card = BuildCard("Player1_Card", 0.02f, 0.49f, new Color(0.08f, 0.16f, 0.28f, 0.95f), new Color(0.6f, 0.85f, 1f), UiTheme.ArcaneGlow);
+        p2Card = BuildCard("Player2_Card", 0.51f, 0.98f, new Color(0.28f, 0.10f, 0.10f, 0.95f), new Color(1f, 0.65f, 0.65f), new Color(0.92f, 0.38f, 0.34f));
 
-        var card = UiTheme.Panel(tablePanel, "TelemetryCard", new Vector2(0.02f, 0.10f), new Vector2(0.98f, 0.42f), UiTheme.WoodDark, true, false);
-        weatherDetailsText = UiTheme.Text(card.gameObject, "TelemetryDetails", Vector2.zero, Vector2.one, new Vector2(20f, 10f), new Vector2(-20f, -10f),
+        var info = UiTheme.Panel(tablePanel, "TelemetryCard", new Vector2(0.02f, 0.03f), new Vector2(0.98f, 0.22f), UiTheme.WoodDark, true, false);
+        weatherDetailsText = UiTheme.Text(info.gameObject, "TelemetryDetails", Vector2.zero, Vector2.one, new Vector2(20f, 6f), new Vector2(-64f, -6f),
             16f, UiTheme.Ivory, "");
         weatherDetailsText.textWrappingMode = TextWrappingModes.Normal;
-
-        UiTheme.Text(tablePanel, "FooterHint", new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.08f), Vector2.zero, Vector2.zero, 13f,
-            UiTheme.Muted, "CSE-377 NumerForge", TextAlignmentOptions.Center);
+        var help = UiTheme.Button(info.gameObject, "MightHelp", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), "i", UiTheme.ButtonWood, null, 16f);
+        UiTheme.At((RectTransform)help.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(36f, 36f));
+        var trigger = help.gameObject.AddComponent<EventTrigger>();
+        var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+        enter.callback.AddListener(_ => HudOverlay.ShowTip(MightTip()));
+        var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+        exit.callback.AddListener(_ => HudOverlay.HideTip());
+        trigger.triggers.Add(enter); trigger.triggers.Add(exit);
     }
 
-    private TextMeshProUGUI[] BuildRow(string name, float y0, float y1, Color plate, Color text)
+    private Card BuildCard(string name, float x0, float x1, Color plate, Color text, Color barFill)
     {
-        var row = UiTheme.Panel(tablePanel, name, new Vector2(0.02f, y0), new Vector2(0.98f, y1), plate, true, false);
-        return BuildCells(row.gameObject, 17f, text, null);
+        var go = UiTheme.Panel(tablePanel, name, new Vector2(x0, 0.25f), new Vector2(x1, 0.86f), plate, true, false).gameObject;
+        var c = new Card
+        {
+            name = UiTheme.Text(go, "Name", new Vector2(0f, 0.85f), new Vector2(0.65f, 0.98f), new Vector2(16f, 0f), Vector2.zero, 20f, text, "", TextAlignmentOptions.MidlineLeft, true),
+            age = UiTheme.Text(go, "Age", new Vector2(0.65f, 0.85f), new Vector2(1f, 0.98f), Vector2.zero, new Vector2(-16f, 0f), 17f, UiTheme.GoldText, "", TextAlignmentOptions.MidlineRight),
+            footer = UiTheme.Text(go, "Footer", new Vector2(0f, 0.03f), new Vector2(1f, 0.16f), new Vector2(16f, 0f), new Vector2(-16f, 0f), 17f, UiTheme.Ivory, "", TextAlignmentOptions.Center),
+        };
+        const float top = 0.82f, step = 0.13f;
+        for (int i = 0; i < Rows.Length; i++)
+        {
+            float y1 = top - i * step, y0 = y1 - step + 0.025f;
+            UiTheme.Text(go, "Label" + i, new Vector2(0f, y0), new Vector2(0.30f, y1), new Vector2(16f, 0f), Vector2.zero, 15f, UiTheme.Muted, UiText.Format(Rows[i]), TextAlignmentOptions.MidlineLeft);
+            c.bars[i] = UiTheme.Bar(go, "Bar" + i, new Vector2(0.31f, y0 + 0.025f), new Vector2(0.76f, y1 - 0.025f), barFill, out _);
+            c.values[i] = UiTheme.Text(go, "Value" + i, new Vector2(0.77f, y0), new Vector2(1f, y1), Vector2.zero, new Vector2(-16f, 0f), 16f, text, "", TextAlignmentOptions.MidlineRight);
+        }
+        return c;
     }
 
-    private static TextMeshProUGUI[] BuildCells(GameObject row, float size, Color color, string[] labels)
-    {
-        var cells = new TextMeshProUGUI[Columns.Length];
-        for (int i = 0; i < cells.Length; i++)
-            cells[i] = UiTheme.Text(row, "Cell" + i, new Vector2(ColEdges[i], 0f), new Vector2(ColEdges[i + 1], 1f),
-                new Vector2(i == 0 ? 14f : 0f, 0f), Vector2.zero, size, color, labels != null ? labels[i] : "",
-                i == 0 ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Center);
-        return cells;
-    }
+    private static string AgeName(TeamEconomyData eco) =>
+        UiText.Format(eco == null || eco.currentAge <= 1 ? "score.age.i" : eco.currentAge == 2 ? "score.age.ii" : "score.age.iii");
 
-    private static void SetRow(TextMeshProUGUI[] cells, string label, string age, string[] values)
+    private static void Fill(Card c, string team, string localTeam, TeamEconomyData eco, int military)
     {
-        cells[0].text = label;
-        cells[1].text = age;
-        for (int i = 0; i < values.Length; i++) cells[i + 2].text = values[i];
+        bool own = team == localTeam;
+        string side = UiText.Format(team == "Player1" ? "score.blue" : "score.red");
+        string who = own ? "score.you" : "score.foe";
+        c.name.text = UiText.Format(who, side);
+        c.age.text = AgeName(eco);
+        if (!own || eco == null)
+        {
+            for (int i = 0; i < Rows.Length; i++) { c.values[i].text = "?"; c.bars[i].value = 0f; }
+            c.footer.text = UiText.Format("score.summary", "?", "?");
+            return;
+        }
+        int[] res = { eco.food, eco.wood, eco.gold, eco.numberEssence };
+        float peak = Mathf.Max(1, Mathf.Max(res));
+        c.values[0].text = $"{eco.currentPopulation}/{eco.maxPopulation}";
+        c.bars[0].value = eco.maxPopulation > 0 ? (float)eco.currentPopulation / eco.maxPopulation : 0f;
+        for (int i = 0; i < res.Length; i++) { c.values[i + 1].text = res[i].ToString(); c.bars[i + 1].value = res[i] / peak; }
+        int score = (eco.food + eco.wood + eco.gold + eco.numberEssence * 2) / 2 + military * 150;
+        c.footer.text = UiText.Format("score.summary", military, score);
     }
 
     private void RefreshTableData()
     {
-        // 1. Elapsed Time
         float elapsed = RTSNetworkManager.MatchElapsed;
-        int mins = Mathf.FloorToInt(elapsed / 60f);
-        int secs = Mathf.FloorToInt(elapsed % 60f);
-        if (matchTimeText != null) matchTimeText.text = UiText.Format("match.time",mins,secs);
+        if (matchTimeText != null) matchTimeText.text = UiText.Format("match.time", Mathf.FloorToInt(elapsed / 60f), Mathf.FloorToInt(elapsed % 60f));
 
         int p1Military = 0, p2Military = 0;
         foreach (var u in FogOfWarManager.RegisteredUnits)
@@ -133,46 +162,19 @@ public class MatchScoreboardUI : MonoBehaviour
             else if (u.teamId == "Player2") p2Military++;
         }
 
-        // 3. Player 1 & Player 2 Economy metrics
-        TeamEconomyData p1Eco = (PlayerEconomy.Instance != null) ? PlayerEconomy.Instance.GetEconomy("Player1") : null;
-        int p1Food = p1Eco != null ? p1Eco.food : 200;
-        int p1Wood = p1Eco != null ? p1Eco.wood : 200;
-        int p1Gold = p1Eco != null ? p1Eco.gold : 100;
-        int p1Ess = p1Eco != null ? p1Eco.numberEssence : 0;
-        string p1Age = p1Eco != null ? (p1Eco.currentAge == 1 ? "Çağ I" : (p1Eco.currentAge == 2 ? "Çağ II" : "Çağ III")) : "Çağ I";
-        int p1Score = (p1Food + p1Wood + p1Gold + p1Ess * 2) / 2 + (p1Military * 150);
-
-        TeamEconomyData p2Eco = (PlayerEconomy.Instance != null) ? PlayerEconomy.Instance.GetEconomy("Player2") : null;
-        int p2Food = p2Eco != null ? p2Eco.food : 200;
-        int p2Wood = p2Eco != null ? p2Eco.wood : 200;
-        int p2Gold = p2Eco != null ? p2Eco.gold : 100;
-        int p2Ess = p2Eco != null ? p2Eco.numberEssence : 0;
-        string p2Age = p2Eco != null ? (p2Eco.currentAge == 1 ? "Çağ I" : (p2Eco.currentAge == 2 ? "Çağ II" : "Çağ III")) : "Çağ I";
-        int p2Score = (p2Food + p2Wood + p2Gold + p2Ess * 2) / 2 + (p2Military * 150);
-
-        int p1Pop = p1Eco != null ? p1Eco.currentPopulation : 0;
-        int p2Pop = p2Eco != null ? p2Eco.currentPopulation : 0;
-        int p1MaxPop = p1Eco != null ? p1Eco.maxPopulation : 20;
-        int p2MaxPop = p2Eco != null ? p2Eco.maxPopulation : 20;
-
+        var economy = PlayerEconomy.Instance;
         string localTeam = SelectionManager.Instance != null ? SelectionManager.Instance.playerTeam : "Player1";
+        Fill(p1Card, "Player1", localTeam, economy != null ? economy.GetEconomy("Player1") : null, p1Military);
+        Fill(p2Card, "Player2", localTeam, economy != null ? economy.GetEconomy("Player2") : null, p2Military);
 
-        var hidden = new[] { "?/?", "?", "?", "?", "?", "?", "?" };
-        SetRow(p1Cells, "Oyuncu 1 (Mavi)", p1Age, localTeam != "Player1" ? hidden :
-            new[] { $"{p1Pop}/{p1MaxPop}", $"{p1Food}", $"{p1Wood}", $"{p1Gold}", $"{p1Ess}", $"{p1Military}", $"{p1Score}" });
-        SetRow(p2Cells, "Oyuncu 2 (Kırmızı)", p2Age, localTeam != "Player2" ? hidden :
-            new[] { $"{p2Pop}/{p2MaxPop}", $"{p2Food}", $"{p2Wood}", $"{p2Gold}", $"{p2Ess}", $"{p2Military}", $"{p2Score}" });
-
-        // 4. Weather & Arithmetic Status
         if (weatherDetailsText != null)
-        {
-            string weatherStr = (WeatherManager.Instance != null) ? WeatherManager.Instance.GetWeatherDisplayBadge() : "Açık (1.0x)";
-            weatherDetailsText.text = TelemetryExplanation(weatherStr);
-        }
+            weatherDetailsText.text = TelemetryExplanation(WeatherManager.Instance != null ? WeatherManager.Instance.GetWeatherDisplayBadge() : "-");
     }
 
     public static string TelemetryExplanation(string weather) => UiText.Format("score.telemetry",weather,
-        GameData.Constants.obeliskEssenceIntervalSeconds,GameData.Constants.obeliskEssenceAmount,
+        GameData.Constants.obeliskEssenceIntervalSeconds,GameData.Constants.obeliskEssenceAmount);
+
+    public static string MightTip() => UiText.Format("score.might.tip",
         GameData.ValueMultiplier(0),GameData.ValueMultiplier(2),GameData.ValueMultiplier(5),GameData.ValueMultiplier(10));
 
 }

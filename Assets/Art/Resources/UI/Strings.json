@@ -1415,8 +1415,8 @@
     },
     {
       "key": "score.telemetry",
-      "en": "Weather: {0}\nCentral Obelisk: +{2} Essence per worker every {1:0.#} seconds\nMight → damage: 0={3:0.##}x, 2={4:0.##}x, 5={5:0.##}x, 10={6:0.##}x",
-      "tr": "Hava: {0}\nMerkez Dikilitaşı: işçi başına {1:0.#} saniyede +{2} Esans\nKudret → hasar: 0={3:0.##}x, 2={4:0.##}x, 5={5:0.##}x, 10={6:0.##}x",
+      "en": "Weather: {0}\nCentral Obelisk: +{2} Essence per worker every {1:0.#} seconds",
+      "tr": "Hava: {0}\nMerkez Dikilitaşı: işçi başına {1:0.#} saniyede +{2} Esans",
       "keyed": true
     },
     {
@@ -3978,6 +3978,12 @@
     {"key": "plan.effect.unknown", "en": "Might unknown; no exact outcome shown.", "tr": "Kudret bilinmiyor; kesin sonuç gösterilmiyor."},
     {"key": "plan.effect.conditional", "en": "Outcome conditional: earlier effects, area or readiness may change.", "tr": "Sonuç koşula bağlı: önceki etki, alan veya uygunluk değişebilir."},
     {"key": "plan.effect.approach", "en": "Approach required; Might on arrival is uncertain.", "tr": "Önce yaklaşma gerekiyor; varıştaki Kudret kesin değil."},
+    {"key": "score.might.tip", "en": "Might → damage\n0 → {0:0.##}x · 2 → {1:0.##}x · 5 → {2:0.##}x · 10 → {3:0.##}x", "tr": "Kudret → hasar\n0 → {0:0.##}x · 2 → {1:0.##}x · 5 → {2:0.##}x · 10 → {3:0.##}x", "keyed": true},
+    {"key": "score.you", "en": "You ({0})", "tr": "Sen ({0})", "keyed": true},
+    {"key": "score.foe", "en": "Opponent ({0})", "tr": "Rakip ({0})", "keyed": true},
+    {"key": "score.blue", "en": "Blue", "tr": "Mavi", "keyed": true},
+    {"key": "score.red", "en": "Red", "tr": "Kırmızı", "keyed": true},
+    {"key": "score.summary", "en": "Army {0} · Score {1}", "tr": "Ordu {0} · Puan {1}", "keyed": true},
     {"key": "plan.effect.value", "en": "Immediate Might: {0} → {1}", "tr": "Anlık Kudret: {0} → {1}"}
   ]
 }

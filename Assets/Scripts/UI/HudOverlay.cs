@@ -265,6 +265,7 @@ public class HudOverlay : MonoBehaviour
         float h = t.GetPreferredValues(text, TipWidth - 2f * TipPad - 4f, 0f).y;
         Instance.tip.sizeDelta = new Vector2(TipWidth, Mathf.Max(48f, h + 2f * TipPad));
         Instance.tip.gameObject.SetActive(true);
+        Instance.tip.SetAsLastSibling();
     }
 
     public static void HideTip() { if (Instance != null && Instance.tip != null) Instance.tip.gameObject.SetActive(false); }
