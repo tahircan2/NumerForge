@@ -13,13 +13,15 @@ public class NfButton : Button
     private TMP_Text label;
     private Color labelRest;
     private bool labelLit;
+    /// <summary>Menus that are driven from the keyboard set this so the focused button reads as lit.</summary>
+    public bool litWhenSelected;
 
     public void Bind(Image frameImage, TMP_Text labelText) { frame = frameImage; label = labelText; }
 
     protected override void DoStateTransition(SelectionState state, bool instant)
     {
         base.DoStateTransition(state, instant);
-        bool lit = state == SelectionState.Highlighted;
+        bool lit = state == SelectionState.Highlighted || (litWhenSelected && state == SelectionState.Selected);
         if (lit && !instant && IsInteractable() && !labelLit) AudioService.PlayUi("click", 0.09f, 1.9f); // hover tick
         if (frame != null)
         {

@@ -12,12 +12,17 @@ using UnityEngine.UI;
 public class EscMenuUI : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
+    /// <summary>Frame in which the menu closed; Enter that pressed a menu button must not also open the command palette.</summary>
+    public static int ClosedFrame { get; private set; } = -1;
 
     private GameObject panel, settings, confirm, help;
     private TMPro.TMP_Text helpText;
     private TMPro.TMP_Text confirmText;
     private UnityEngine.Events.UnityAction confirmed;
-    private Button surrenderBtn;
+    private Button surrenderBtn, yesBtn, noBtn;
+    private readonly System.Collections.Generic.List<Button> menuButtons = new System.Collections.Generic.List<Button>();
+    private int focus;
+    private GameObject askedFrom;
     private bool leaving;
 
     private static string LocalTeam =>
@@ -53,7 +58,7 @@ public class EscMenuUI : MonoBehaviour
             return;
         }
         if (leaving || !(Keyboard.current?.escapeKey.wasPressedThisFrame == true || Input.GetKeyDown(KeyCode.Escape))) return;
-        if (confirm.activeSelf) { confirm.SetActive(false); return; }
+        if (confirm.activeSelf) { CloseConfirm(true); return; }
         if (help.activeSelf) { help.SetActive(false); return; }
         if (settings.activeSelf) { settings.SetActive(false); return; }
         if (!IsOpen && NotificationCenter.IsOpen)
@@ -75,10 +80,12 @@ public class EscMenuUI : MonoBehaviour
     private void SetOpen(bool open)
     {
         IsOpen = open;
+        if (!open) ClosedFrame = Time.frameCount;
         panel.SetActive(open);
-        if (!open) { settings.SetActive(false); confirm.SetActive(false); help.SetActive(false); }
+        if (!open) { settings.SetActive(false); help.SetActive(false); if (confirm.activeSelf) CloseConfirm(false); }
         surrenderBtn.interactable = MatchLive;
         if (IsSolo) Time.timeScale = open ? 0f : 1f;
+        if (open) FocusMenu(0);
     }
 
     private void Surrender()
@@ -143,11 +150,11 @@ public class EscMenuUI : MonoBehaviour
         layout.childControlHeight = true;
         layout.childControlWidth = true;
 
-        AddButton(col.gameObject, "Devam Et", UiTheme.Approve, () => SetOpen(false));
+        AddButton(col.gameObject, "Devam Et", UiTheme.ButtonWood, () => SetOpen(false));
         AddButton(col.gameObject, "Ayarlar", UiTheme.ButtonWood, () => settings.SetActive(true));
         AddButton(col.gameObject, "Kontroller", UiTheme.ButtonWood, () => { helpText.text = UiText.Format("help.controls"); help.SetActive(true); });
-        surrenderBtn = AddButton(col.gameObject, "Teslim Ol", UiTheme.ButtonWood, () => Ask("Teslim olmak istiyor musun?", Surrender));
-        AddButton(col.gameObject, "Lobiye Dön", UiTheme.Arcane, () => Ask("Lobiye dönülsün mü?", () => Leave(false)));
+        surrenderBtn = AddButton(col.gameObject, "Teslim Ol", UiTheme.Reject, () => Ask("Teslim olmak istiyor musun?", Surrender));
+        AddButton(col.gameObject, "Lobiye Dön", UiTheme.Reject, () => Ask("Lobiye dönülsün mü?", () => Leave(false)));
         AddButton(col.gameObject, "Oyundan Çık", UiTheme.Reject, () => Ask("Oyundan çıkılsın mı?", () => Leave(true)));
 
         settings = SettingsPanel.Build(panel);
@@ -160,7 +167,10 @@ public class EscMenuUI : MonoBehaviour
     {
         confirmText.text = message;
         confirmed = onYes;
+        askedFrom = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
+        SetMenuInteractable(false); // arrow keys stay inside the dialog
         confirm.SetActive(true);
+        Select(noBtn); // the safe answer is the default
     }
 
     // Every control in one card, so a new player never has to guess a key.
@@ -191,17 +201,40 @@ public class EscMenuUI : MonoBehaviour
         var box = UiTheme.Panel(confirm, "Box", new Vector2(0.36f, 0.40f), new Vector2(0.64f, 0.60f)).gameObject;
         confirmText = UiTheme.Text(box, "Message", new Vector2(0f, 0.45f), Vector2.one, new Vector2(20f, 0f), new Vector2(-20f, -16f),
             UiTheme.SizeHud, UiTheme.Ivory, "", TextAlignmentOptions.Center);
-        UiTheme.Button(box, "YesBtn", new Vector2(0.08f, 0.12f), new Vector2(0.47f, 0.42f), "Evet", UiTheme.Reject,
-            () => { confirm.SetActive(false); confirmed?.Invoke(); }, UiTheme.SizeHud);
-        UiTheme.Button(box, "NoBtn", new Vector2(0.53f, 0.12f), new Vector2(0.92f, 0.42f), "Hayır", UiTheme.ButtonWood,
-            () => confirm.SetActive(false), UiTheme.SizeHud);
+        yesBtn = UiTheme.Button(box, "YesBtn", new Vector2(0.08f, 0.12f), new Vector2(0.47f, 0.42f), "Evet", UiTheme.Reject,
+            () => { CloseConfirm(false); confirmed?.Invoke(); }, UiTheme.SizeHud);
+        noBtn = UiTheme.Button(box, "NoBtn", new Vector2(0.53f, 0.12f), new Vector2(0.92f, 0.42f), "Hayır", UiTheme.ButtonWood,
+            () => CloseConfirm(true), UiTheme.SizeHud);
+        ((NfButton)yesBtn).litWhenSelected = ((NfButton)noBtn).litWhenSelected = true;
         confirm.SetActive(false);
     }
 
-    private static Button AddButton(GameObject parent, string label, Color color, UnityEngine.Events.UnityAction onClick)
+    private Button AddButton(GameObject parent, string label, Color color, UnityEngine.Events.UnityAction onClick)
     {
         var b = UiTheme.Button(parent, label + "Btn", Vector2.zero, Vector2.one, label, color, onClick, 24f);
         b.gameObject.AddComponent<LayoutElement>().minHeight = 50f;
+        ((NfButton)b).litWhenSelected = true;
+        menuButtons.Add(b);
         return b;
+    }
+
+    private void SetMenuInteractable(bool on)
+    {
+        foreach (var b in menuButtons) b.interactable = on && (b != surrenderBtn || MatchLive);
+    }
+
+    private void CloseConfirm(bool refocus)
+    {
+        confirm.SetActive(false);
+        SetMenuInteractable(true);
+        if (refocus) UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(askedFrom);
+    }
+
+    private static void Select(Button b) => UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(b != null ? b.gameObject : null);
+
+    private void FocusMenu(int index)
+    {
+        focus = index;
+        Select(menuButtons[focus]);
     }
 }

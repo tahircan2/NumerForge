@@ -72,7 +72,7 @@ public class CommandPalette : MonoBehaviour
         if (kb == null || field == null) return;
         if (!field.gameObject.activeSelf)
         {
-            if ((kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) && !SelectionManager.IsTypingInField && !EscMenuUI.IsOpen)
+            if ((kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) && !SelectionManager.IsTypingInField && !EscMenuUI.IsOpen && EscMenuUI.ClosedFrame != Time.frameCount)
             {
                 field.text = "";
                 field.gameObject.SetActive(true);
