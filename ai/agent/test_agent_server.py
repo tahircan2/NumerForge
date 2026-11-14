@@ -389,6 +389,27 @@ def test_typed_plan_and_memory():
     print("Typed plan + conversation memory passed! ✅")
 
 
+def test_confirmation_after_suggestion_becomes_plan():
+    """"evet" after a suggestion: a text-only reply is sent back once, so the agreed order arrives as a plan."""
+    import agent_runner
+    assert agent_runner.confirmation("evet") and agent_runner.confirmation("Tamam, yap!") and agent_runner.confirmation("aynen olsun")
+    assert agent_runner.confirmation("yes go ahead") and not agent_runner.confirmation("okçu olsun")
+    calls = []
+    def reply_for(prompts):
+        calls.append(prompts[-1])
+        if prompts[-1] != "evet":
+            return {"kind": "answer", "message": "2 Mızrakçı eğitelim mi?"}
+        if len(prompts) == 1 or calls.count("evet") == 1:
+            return {"kind": "clarify", "message": "2 Mızrakçı tamam."}
+        return {"kind": "plan", "message": "2 Mızrakçı eğit.", "plan": _plan(2)}
+    def body(url, svc):
+        assert svc.ask("ne yapayım", "Player1", "c1")["kind"] == "answer"
+        trace = svc.ask("evet", "Player1", "c1")
+        assert trace["kind"] == "plan" and trace["action_plan"]["actions"][0]["count"] == 2, trace
+        assert svc.ask("evet", "Player1")["kind"] == "clarify"  # no earlier turn: nothing to confirm
+    _with_bridge_and_gateway(lambda: _scripted_service(reply_for), body)
+
+
 def _plan(count):
     return {"summary": "s", "confidence": 0.4,
             "actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": count, "reason": "defence"}]}
