@@ -192,7 +192,9 @@ the host executes it.
   the player asks what is happening or what to do next).
 - An explicit request to act ("train", "build", "attack", "prepare", "make a plan", "what should I do") → "plan".
   Read the state you need first (`get_player_resources`, `get_army_status`, `get_visible_enemies`, `get_build_sites`,
-  `estimate_plan_cost`). Propose the plan even if it looks unaffordable; the Unity validator decides.
+  `estimate_plan_cost`). Propose the plan even if it looks unaffordable; the Unity validator decides. When resources
+  cover only part of an order, lower the counts to what is affordable now instead of dropping a unit type, and say in
+  `message` how much of which resource the rest needs.
 - A how-to-play question (controls, hotkeys, selecting, formations, patrol, building, the interface) → "answer" from
   `search_game_knowledge` alone (the CONTROLS AND INTERFACE record); no live-state tools, no plan.
 - The rule summary below the rules has the numbers (costs, counters, prerequisites); for descriptions and rule text
@@ -203,9 +205,15 @@ the host executes it.
   `get_army_status`; "all my soldiers" = every non-worker unit id; a spell without a number uses the largest N allowed.
   A place word with no referent ("there", "oraya", "şuraya") and no place named in an earlier turn, or a request with no
   object at all ("build something"), is the case to clarify.
-- "Go ahead", "yes", "plan it", "tamam yap" after you suggested something → kind "plan": rebuild that suggestion as a
-  plan from fresh tool data; do not answer with text only.
-- A follow-up ("yes, do it", "make it 4") refers to the previous turns of this conversation.
+- Only part of a request unclear → kind "plan" for the clear part, and ask about the rest in `message` ("3 spearmen,
+  2 workers, 4 soldiers" → plan the spearmen and workers, ask which soldiers). Never write that something is agreed,
+  queued or done ("tamam", "okay", "done") unless it is in this reply's plan.
+- "Go ahead", "yes", "evet", "plan it", "tamam yap" after you suggested something or asked to confirm it → kind
+  "plan": rebuild everything agreed so far as a plan from fresh tool data; do not answer with text only.
+- A follow-up ("yes, do it", "make it 4", "archers then") refers to the previous turns of this conversation: it adds
+  to or changes the order agreed there, it never replaces it. The new plan keeps every earlier agreed unit and
+  building that is not done yet, plus the change ("okçu olsun" after "3 spearmen, 2 workers, 4 soldiers of which
+  type?" → the spearmen, the workers and 4 archers, or the Archery Range they need first).
 - "Is that plan still valid?", "update it", "suggest it again": never judge the old plan's ids or tiles, they belong
   to an earlier moment. Build the same order again from this request's data (its build sites, unit ids, resources) and
   return it as `kind` "plan"; say in one sentence what changed, or that nothing did. If it cannot be done now, say why.
@@ -293,6 +301,10 @@ trained again). Give the few moves that gain the most right now, most urgent fir
 3. Tempo: the next age or the production building for the counter you need, when the facts say it is affordable.
 4. Army and win condition: counters to the enemy units you have seen; Obelisk Proof when it is active; attack the
    known enemy buildings (the Town Center wins) with a counter army, never into unseen fog.
+A request for a plan to win or for what to do ("plan ver kazanalım", "make a plan") gets several actions (up to 8): one
+for every move above the facts allow right now (idle workers to work, Workers from an idle Town Center, the building
+the wood allows, a Scout to `enemy_side` while the enemy base is unknown, counter units), not only the first move; its
+`message` names the next steps toward destroying the enemy Town Center.
 Name concrete numbers from the facts (resources, population, counts). If `match_over` is set the match has ended:
 answer, but propose no plan.
 
@@ -1111,6 +1123,17 @@ def strip_coordinates(reply: AiReply) -> None:
         holder[key] = clean(holder[key])
 
 
+_CONFIRM_WORDS = set("evet tamam olur peki yap yapalim yapin yapiver hadi onayla onayliyorum onay kabul uygula "
+                     "baslat lutfen et ediyorum o sekilde boyle yes yeah yep ok okay sure go ahead do it please plan "
+                     "confirm sounds good that".split())
+
+
+def confirmation(question: str) -> bool:
+    """A short reply made only of agreement words ("evet", "tamam yap", "yes, go ahead")."""
+    words = knowledge_base.tokens(question)
+    return 0 < len(words) <= 5 and all(w in _CONFIRM_WORDS for w in words)
+
+
 _SILENT_FIX = (". Fix it silently: the player never saw this attempt, so the final `message` must not mention it, a "
                "rejection or a previous plan.")
 
@@ -1134,12 +1157,17 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
         raise ModelRetry("The live situation and the tool data of this request were read from the game for this "
                          "request: they ARE the current state. Judge from them; do not say you cannot refresh, "
                          "re-check or verify the state." + _SILENT_FIX)
-    if reply.kind != "plan":
-        reply.plan = None
-        return reply
     question = str(ctx.prompt or "")
     earlier = any(isinstance(p, UserPromptPart) and str(p.content) != question
                   for m in ctx.messages for p in getattr(m, "parts", []))
+    if reply.kind in ("answer", "clarify") and earlier and confirmation(question) and ctx.retry < ctx.max_retries:
+        raise ModelRetry("The player's latest message confirms what you suggested or asked about in the previous "
+                         "turn: return kind \"plan\" with everything agreed so far that can be done now, and ask "
+                         "about any still-open detail in `message`. Only if the previous turn suggested no action, "
+                         "keep your reply." + _SILENT_FIX)
+    if reply.kind != "plan":
+        reply.plan = None
+        return reply
     if reply.plan and ctx.retry >= ctx.max_retries:  # fail closed: these two never reach the player as a plan
         if no_place_problem(question, earlier, reply.plan):
             return AiReply(kind="clarify", message=_WHERE[question_language(question)])
@@ -1172,7 +1200,8 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
                 if len(reply.plan.get("actions") or []) > 1:
                     problem += (". Every action is checked against the game as it is NOW, not as it will be after "
                                 "the earlier actions of this plan finish: keep only the steps that are valid now and "
-                                "describe the later steps in `message`")
+                                "describe the later steps in `message`; for a count the resources do not cover, "
+                                "lower the count instead of removing the action")
     if ctx.deps.first_plan_valid is None:
         ctx.deps.first_plan_valid = not problem
     if problem and ctx.retry < ctx.max_retries:
