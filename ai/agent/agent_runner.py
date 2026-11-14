@@ -1123,7 +1123,7 @@ def strip_coordinates(reply: AiReply) -> None:
         holder[key] = clean(holder[key])
 
 
-_CONFIRM_WORDS = set("evet tamam olur peki yap yapalim yapin yapiver hadi onayla onayliyorum onay kabul uygula "
+_CONFIRM_WORDS = set("evet tamam olur olsun aynen peki yap yapalim yapin yapiver hadi onayla onayliyorum onay kabul uygula "
                      "baslat lutfen et ediyorum o sekilde boyle yes yeah yep ok okay sure go ahead do it please plan "
                      "confirm sounds good that".split())
 

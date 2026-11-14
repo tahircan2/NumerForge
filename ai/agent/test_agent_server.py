@@ -392,7 +392,7 @@ def test_typed_plan_and_memory():
 def test_confirmation_after_suggestion_becomes_plan():
     """"evet" after a suggestion: a text-only reply is sent back once, so the agreed order arrives as a plan."""
     import agent_runner
-    assert agent_runner.confirmation("evet") and agent_runner.confirmation("Tamam, yap!")
+    assert agent_runner.confirmation("evet") and agent_runner.confirmation("Tamam, yap!") and agent_runner.confirmation("aynen olsun")
     assert agent_runner.confirmation("yes go ahead") and not agent_runner.confirmation("okçu olsun")
     calls = []
     def reply_for(prompts):
