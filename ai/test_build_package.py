@@ -47,6 +47,14 @@ def test_manifest_tracks_runtime_source_changes(monkeypatch, tmp_path):
     assert after["sources"][0]["sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
 
 
+def test_notices_cover_bundled_libraries(tmp_path):
+    from build_package import SECRET, write_notices
+    write_notices(tmp_path)
+    text = (tmp_path / "THIRD_PARTY_NOTICES.txt").read_text(encoding="utf-8")
+    assert "Python Software Foundation" in text and "\npydantic " in text and "Permission is hereby granted" in text
+    assert not SECRET.search(text.encode())
+
+
 if __name__ == "__main__":
     test_manifest()
     print("Package manifest check passed")
