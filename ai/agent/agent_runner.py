@@ -39,8 +39,8 @@ from pydantic import BaseModel, Field, WithJsonSchema
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.profiles.openai import openai_model_profile
-from pydantic_ai.messages import (ModelRequest, ModelResponse, PartStartEvent, ToolCallPart, ToolReturnPart,
-                                  UserPromptPart)
+from pydantic_ai.messages import (ModelRequest, ModelResponse, PartStartEvent, SystemPromptPart, ToolCallPart,
+                                  ToolReturnPart, UserPromptPart)
 from pydantic_ai.usage import UsageLimits
 from model_budget import BudgetError, BudgetModel, Ledger
 
@@ -832,7 +832,14 @@ _REFRESH_EXCUSE = re.compile(
     r"(not|n['’]t)\s+been\s+(refreshed|re-?checked|re-?read|updated)|"
     r"last[- ]known\s+(state|situation|status|data)|(en\s+)?son\s+bilinen\s+(durum|veri|bilgi)|"
     r"(değerleri|durumu)\s+doğrulayam|canlı\s+olarak[^.]{0,30}doğrulanm|"
-    r"(güncel|canlı|mevcut)\s+(durumu|veriyi|verileri)[^.]{0,30}(yenileyem|okuyam|doğrulayam|erişem|kontrol edem)",
+    r"(güncel|canlı|mevcut)\s+(durumu|veriyi|verileri)[^.]{0,30}(yenileyem|okuyam|doğrulayam|erişem|kontrol edem)|"
+    # AI-CONTEXT-FIX: "I can't verify your current worker count", "no current army data", "güncel verim olmadığından"
+    r"can(?:no|['’])t\s+(?:reliably\s+)?(?:verify|confirm|tell)[^.]{0,60}\b(current|newer|right now)\b|"
+    r"\bno\s+(?:current|newer|fresh|live)\b[^.]{0,40}\b(data|information|details|state)\b|"
+    r"without\s+(?:a\s+)?(?:current|fresh|live)\b[^.]{0,40}\b(data|details|information|read)\b|"
+    r"\b(earlier|previous|last)\s+(snapshot|report)\b|"
+    r"(güncel|canlı|mevcut|şu anki)\s[^.]{0,40}(bilgi|veri)\w*\s+(olmadan|olmadığı|yok\b|mevcut değil|bulunmuyor)|"
+    r"doğrulayacak\s+(güncel\s+)?(veri|bilgi)|(bilgilerden|verilerden)\s+doğrulayam|son\s+rapor",
     re.IGNORECASE)
 
 
@@ -971,6 +978,20 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
     for t, beaters in facts["counters"].items():
         lines.append(f"- Seen enemy {t}: countered by {', '.join(beaters)}.")
     return "## Situation facts (computed by the game; exact)\n" + "\n".join(lines)
+
+
+_WIN_REQUEST = re.compile(r"\bkazan\w*|\bwin\b|\bne yapmal|\bwhat should i do|\bwhat do i do next", re.IGNORECASE)
+
+
+def win_plan_problem(question: str, plan: dict) -> Optional[str]:
+    """AI-CONTEXT-FIX: "plan ver kazanalım" came back as one action twice in live play (Build Wall; 5 Spearmen with
+    2200 food idle) although the rules ask for every move the facts allow."""
+    if not _WIN_REQUEST.search(question) or len(plan.get("actions") or []) >= 2:
+        return None
+    return ("A request for a plan to win or for what to do gets several actions (up to 8): add every other move the "
+            "situation facts allow right now (idle workers to work, Workers from an idle Town Center, the building the "
+            "wood allows, a Scout toward the enemy side while its base is unknown, counter units), not only the first "
+            "move. Keep one action only if the facts allow nothing else" + _SILENT_FIX)
 
 
 def redundant_problem(question: str, plan: dict, brief: Any) -> Optional[str]:
@@ -1184,7 +1205,8 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
             problem = (no_place_problem(question, earlier, reply.plan)
                        or idle_only_problem(question, reply.plan, _own_units(ctx))
                        or gather_problem(str(ctx.prompt or ""), reply.plan, ctx.deps.brief, _own_workers(ctx))
-                       or redundant_problem(_asked(ctx), reply.plan, ctx.deps.brief) or "")
+                       or redundant_problem(_asked(ctx), reply.plan, ctx.deps.brief)
+                       or (ctx.retry < ctx.max_retries and win_plan_problem(question, reply.plan)) or "")
         # Asked once (the player may have meant the working unit) and never on the last try, which must be validated.
         if not problem and not ctx.deps.busy_warned and ctx.retry < ctx.max_retries:
             problem = busy_unit_problem(reply.plan, _own_units(ctx)) or ""
@@ -1287,13 +1309,35 @@ def _last_turns(messages: list, turns: int) -> list:
 _OLD_READING = "(removed: read at an earlier moment of the match; use the live situation of the current request)"
 
 
+# AI-CONTEXT-FIX: with earlier turns between the instructions and the question, the model often took the fresh brief
+# for an old snapshot ("I can't verify your current worker count"): 3/5 with a real 8-turn history, 0/5 with this note
+# placed right before the question (gpt-6-luna, 2026-11-16). It goes to the model each turn, never into the memory.
+_HISTORY_NOTE = ("Earlier turns of this chat are conversation context only: every game number in them was true at an "
+                 "earlier moment. The live situation and tool results in your instructions were read just now, after "
+                 "the player's latest message: they are the current state. Answer from them as current facts; never "
+                 "say current data is missing, unavailable or unverifiable. Reply in the language of the player's "
+                 "latest message, whatever language the earlier turns used.")
+
+
+def _with_history_note(history: list) -> list:
+    return [*history, ModelRequest(parts=[SystemPromptPart(content=_HISTORY_NOTE)])] if history else history
+
+
 def _forget_readings(messages: list) -> list:
     """Game data read by a tool is true only for the request that read it. Kept in the chat memory, a later request
     took it for the newest reading and answered from it instead of from its own fresh brief (flowing match,
     2026-11-12: "last known 690 food" while the brief said 870). The questions, answers and plans stay."""
-    return [replace(m, parts=[replace(p, content=_OLD_READING) if isinstance(p, ToolReturnPart)
-                              and p.tool_name not in ("final_result", "search_game_knowledge") else p for p in m.parts])
-            if isinstance(m, ModelRequest) else m for m in messages]
+    kept = []
+    for m in messages:
+        if isinstance(m, ModelRequest):
+            parts = [replace(p, content=_OLD_READING) if isinstance(p, ToolReturnPart)
+                     and p.tool_name not in ("final_result", "search_game_knowledge") else p for p in m.parts
+                     if not (isinstance(p, SystemPromptPart) and p.content == _HISTORY_NOTE)]
+            if not parts:
+                continue
+            m = replace(m, parts=parts)
+        kept.append(m)
+    return kept
 
 
 def _mcp_launch() -> dict:
@@ -1368,7 +1412,8 @@ class AgentService:
             deps.brief = {"error": str(e)}
         deps.tool_trace.append({"tool": "get_situation_brief", "ms": round((time.perf_counter() - start) * 1000),
                                 "auto": True})
-        run = dict(deps=deps, message_history=history, usage_limits=UsageLimits(request_limit=MAX_AGENT_STEPS))
+        run = dict(deps=deps, message_history=_with_history_note(history),
+                   usage_limits=UsageLimits(request_limit=MAX_AGENT_STEPS))
         result, route, spent = None, "tools", None
         brief_ok = "error" not in (deps.brief if isinstance(deps.brief, dict) else {"error": 1})
         quick = DIRECT_ANSWERS and brief_ok and (direct_question(query) or direct_order(query)

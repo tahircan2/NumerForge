@@ -1857,6 +1857,96 @@
       "keyed": true
     },
     {
+      "key": "reason.code.UNKNOWN_ACTION",
+      "en": "{0}",
+      "tr": "Bilinmeyen eylem.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.INVALID_COUNT",
+      "en": "{0}",
+      "tr": "Geçersiz sayı.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.INSUFFICIENT_RESOURCES",
+      "en": "{0}",
+      "tr": "Kaynak yetersiz.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.REQUIRED_BUILDING_MISSING",
+      "en": "{0}",
+      "tr": "Gereken bina yok.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.POPULATION_CAP_EXCEEDED",
+      "en": "{0}",
+      "tr": "Nüfus sınırı aşılıyor.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.TECHNOLOGY_LOCKED",
+      "en": "{0}",
+      "tr": "Teknoloji ya da çağ kilitli.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.TARGET_NOT_FOUND",
+      "en": "{0}",
+      "tr": "Hedef ya da uygun birim bulunamadı.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.TARGET_NOT_VISIBLE",
+      "en": "{0}",
+      "tr": "Hedef görünmüyor.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.TARGET_NOT_OWNED",
+      "en": "{0}",
+      "tr": "Hedef senin değil.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.COOLDOWN_ACTIVE",
+      "en": "{0}",
+      "tr": "Bekleme süresi dolmadı.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.INVALID_OPERATION_PARAMETER",
+      "en": "{0}",
+      "tr": "Geçersiz işlem değeri.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.STALE_PLAN",
+      "en": "{0}",
+      "tr": "Plan eskidi; durum değişti.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.NOT_AUTHORIZED",
+      "en": "{0}",
+      "tr": "Bu plan için yetkin yok.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.INVALID_BUILD_LOCATION",
+      "en": "{0}",
+      "tr": "İnşa yeri geçersiz.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.TARGET_OUT_OF_RANGE",
+      "en": "{0}",
+      "tr": "Hedef menzil dışında.",
+      "keyed": true
+    },
+    {
       "key": "reason.essence",
       "en": "Needs {0} Essence",
       "tr": "{0} Esans gerekir",
