@@ -1311,3 +1311,18 @@ def test_win_request_with_one_action_goes_back_once():
     assert agent_runner.win_plan_problem("What should I do now?", one)
     assert agent_runner.win_plan_problem("plan ver kazanalım", two) is None
     assert agent_runner.win_plan_problem("5 mızrakçı üret", one) is None
+
+
+def test_shortfall_amount_in_message_is_computed_by_the_game():
+    import agent_runner
+    brief = {"economy": {"food": 500, "wood": 200, "gold": 100, "current_population": 3, "max_population": 10}}
+    plan = {"actions": [{"action_type": "BUILD", "building_type": "ArcheryRange"},
+                        {"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 2}]}
+    check = lambda m: agent_runner.shortfall_problem(m, plan, brief)
+    assert check("Okçuluk Alanı bitince 5 Okçu için 100 Altın daha gerekir.") is None  # 200 - 100 now
+    assert check("Bu plandan sonra 5 Okçu için 140 Altın daha gerekir.") is None  # 200 - (100 - 40)
+    assert "200 gold" in check("Okçuluk Alanı bitince 5 Okçu için 120 Altın daha gerekir.")
+    assert check("You need 60 more gold for 5 archers.") and check("You need 100 more gold for 5 archers.") is None
+    assert check("Kışla için 50 Odun eksik.")  # 150 wood after this plan leaves 50: 100 short
+    assert check("Biraz daha, 50 altın eksik.") is None  # nothing named: nothing to check against
+    assert agent_runner.shortfall_problem("5 Okçu için 120 Altın daha gerekir.", None, {}) is None
