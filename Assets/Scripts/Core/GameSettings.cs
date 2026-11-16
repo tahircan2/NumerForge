@@ -73,6 +73,27 @@ public static class GameSettings
     public static bool IsCommandKey(Key key) { LoadCommandKeys(); return System.Array.IndexOf(commandKeys, key) >= 0; }
     public static string CommandKeyLabel(Key key) => key == Key.Space ? "SP" : key.ToString();
 
+    // Shortcuts outside the command grid: the attack alert (F2; Shift+it cycles military buildings) and the army
+    // select (Ctrl+A). Each keeps its own kind of key, so it can never collide with a command letter.
+    public static Key AlertKey { get { var k = (Key)Int("key.alert", (int)Key.F2); return AllowedAlertKey(k) ? k : Key.F2; } }
+    public static Key ArmyKey { get { var k = (Key)Int("key.army", (int)Key.A); return k >= Key.A && k <= Key.Z ? k : Key.A; } }
+    private static bool AllowedAlertKey(Key k) => k == Key.F2 || (k >= Key.F6 && k <= Key.F12); // F1, F3–F5 have their own jobs
+
+    /// <summary>Slot 0 binds the attack alert (F2, F6–F12), slot 1 the army select letter used with Ctrl.</summary>
+    public static bool TryBindShortcut(int slot, Key key, out string reason)
+    {
+        reason = null;
+        if (slot == 0 ? !AllowedAlertKey(key) : key < Key.A || key > Key.Z)
+        {
+            reason = UiText.Format(slot == 0 ? "keys.alert.invalid" : "keys.army.invalid");
+            return false;
+        }
+        PlayerPrefs.SetInt(slot == 0 ? "set.key.alert" : "set.key.army", (int)key);
+        CommandBindingRevision++;
+        Apply();
+        return true;
+    }
+
     public static bool TryBindCommand(Key original, Key key, out string reason)
     {
         reason = null;
@@ -99,6 +120,8 @@ public static class GameSettings
     public static void ResetCommandKeys()
     {
         commandKeys = (Key[])CommandDefaults.Clone();
+        PlayerPrefs.DeleteKey("set.key.alert");
+        PlayerPrefs.DeleteKey("set.key.army");
         SaveCommandKeys();
     }
 

@@ -79,14 +79,18 @@ public class Pathfinding : MonoBehaviour
     }
 
     private readonly Queue<PathRequest> requestQueue = new Queue<PathRequest>();
+    // NAV-05: a march's shared route goes ahead of unit paths, so a group starts walking together instead of first
+    // fanning out along its members' own routes.
+    private readonly Queue<PathRequest> priorityQueue = new Queue<PathRequest>();
     private readonly Dictionary<string, PathRequest> pendingByRequester = new Dictionary<string, PathRequest>();
-    public int QueueDepth => requestQueue.Count;
+    public int QueueDepth => requestQueue.Count + priorityQueue.Count;
     // One queue serves every unit path. A 50-unit group order cost ~76 ms of A* in one frame, so searches stop once
     // this frame's time budget is spent (always at least one, so the queue keeps moving) or the count cap is hit.
     public int maxPathsPerFrame = 32;
     public float frameBudgetMs = 2f;
 
-    public PathRequest RequestPath(string requesterId, Vector3 startPos, Vector3 targetPos, System.Action<List<Vector3>> callback)
+    public PathRequest RequestPath(string requesterId, Vector3 startPos, Vector3 targetPos, System.Action<List<Vector3>> callback,
+        bool priority = false)
     {
         if (string.IsNullOrEmpty(requesterId)) requesterId = System.Guid.NewGuid().ToString();
 
@@ -102,7 +106,7 @@ public class Pathfinding : MonoBehaviour
         string reqId = "REQ_" + System.Guid.NewGuid().ToString().Substring(0, 8);
         var req = new PathRequest(reqId, requesterId, startPos, targetPos, currentRev, callback);
         pendingByRequester[requesterId] = req;
-        requestQueue.Enqueue(req);
+        (priority ? priorityQueue : requestQueue).Enqueue(req);
         return req;
     }
 
@@ -127,10 +131,10 @@ public class Pathfinding : MonoBehaviour
         long budgetTicks = float.IsPositiveInfinity(budgetMs) ? long.MaxValue
             : (long)(budgetMs * System.Diagnostics.Stopwatch.Frequency / 1000.0);
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        while (requestQueue.Count > 0 && processed < maxCount
+        while (QueueDepth > 0 && processed < maxCount
             && (processed == 0 || System.Diagnostics.Stopwatch.GetTimestamp() - start < budgetTicks))
         {
-            var req = requestQueue.Dequeue();
+            var req = priorityQueue.Count > 0 ? priorityQueue.Dequeue() : requestQueue.Dequeue();
             if (req.isCancelled)
             {
                 if (pendingByRequester.TryGetValue(req.requesterId, out var active) && active == req)

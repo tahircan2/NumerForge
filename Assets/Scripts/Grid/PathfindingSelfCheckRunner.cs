@@ -191,7 +191,7 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
     }
 
     /// <summary>NAV-03: a march on an L-shaped route keeps every slot walkable and 1.6 m apart through the turn, walks
-    /// at the slowest member's speed, stops for a lagging member (3 s at most), survives a death and arrives. Members are placed
+    /// at the slowest member's speed (eased while wheeling), slows for a straggler, stops for a lagging block (3 s at most), survives a death and arrives. Members are placed
     /// on their slots by hand (edit mode does not tick). Needs the scene's GridManager.</summary>
     [ContextMenu("Run March Check")]
     public static bool RunMarchCheck()
@@ -247,6 +247,7 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
             var march = FormationMarch.ForRoute(plan, route, Vector3.right, speed.Value);
             bool calm = WeatherManager.Instance == null;
             bool walkable = true, spread = true, paced = true;
+            int fullPace = 0;
             march.Advance(0f);
             for (int step = 0; step < 400 && !march.Arrived; step++)
             {
@@ -263,22 +264,30 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
                 }
                 spread &= minGap > 1.5f;
                 march.Advance(0.1f);
-                paced &= march.Arrived || (calm ? Mathf.Approximately(march.Pace, 2f) : march.Pace > 0f && march.Pace <= 2f);
+                // NAV-05: full slowest-member pace on the straight, eased (never stopped) while the block wheels.
+                paced &= march.Arrived || march.Pace > 0f && march.Pace <= 2f + 1e-4f;
+                if (calm && Mathf.Approximately(march.Pace, 2f)) fullPace++;
 
                 if (step == 30)
                 {
+                    // NAV-05: one straggler 5 m back slows the anchor without stopping it.
+                    group[5].transform.position += Vector3.left * 5f;
+                    march.Advance(0.1f);
+                    paced &= march.Pace > 0f && march.Pace <= 0.65f * 2f;
+                    // Three of twelve that far back (the block) stop it, for 3 s at most.
                     float before = march.Progress;
-                    group[5].transform.position += Vector3.left * 5f; // trails its slot by 5 m: the anchor waits
+                    foreach (int k in new[] { 4, 5, 6 }) group[k].transform.position = march.SlotOf(group[k]) + Vector3.left * 5f;
                     march.Advance(0.1f);
                     paced &= march.Pace == 0f && march.Progress == before;
-                    for (int k = 0; k < 40; k++) march.Advance(0.1f); // a wedged member is waited for 3 s, no longer
+                    for (int k = 0; k < 40; k++) march.Advance(0.1f);
                     paced &= march.Pace > 0f && march.Progress > before;
-                    group[5].transform.position = march.SlotOf(group[5]);
+                    foreach (int k in new[] { 4, 5, 6 }) group[k].transform.position = march.SlotOf(group[k]);
                     group[7].currentHealth = 0;
                     march.Advance(0.1f);
                     paced &= march.Count == 11 && !march.Contains(group[7]);
                 }
             }
+            paced &= !calm || fullPace >= 20;
             ok = walkable && spread && paced && march.Arrived && march.Count == 11;
             if (!ok) Debug.LogError($"[MarchCheck] walkable {walkable}, spread {spread}, paced {paced}, arrived {march.Arrived} ({march.Progress:F1}/{march.Length:F1}), members {march.Count}");
         }
@@ -423,11 +432,12 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
         {
             var line = SelectionManager.PlanFormation(Make(UnitType.Spearman, Mathf.Min(30, Mathf.FloorToInt(2f * half / 1.6f)), Vector3.zero), FormationType.Line,
                 new Vector3(half - 1f, 0f, 0f), Vector3.forward);
-            line.Sort((a, b) => a.pos.x.CompareTo(b.pos.x));
+            // Line is wide and shallow (several ranks): inside the map, and 1.6 m apart along every rank.
+            line.Sort((a, b) => a.pos.z != b.pos.z ? a.pos.z.CompareTo(b.pos.z) : a.pos.x.CompareTo(b.pos.x));
             for (int i = 0; i < line.Count; i++)
             {
                 ok &= Mathf.Abs(line[i].pos.x) <= half + 0.01f;
-                if (i > 0) ok &= Mathf.Abs(line[i].pos.x - line[i - 1].pos.x - 1.6f) < 0.01f;
+                if (i > 0 && Mathf.Abs(line[i].pos.z - line[i - 1].pos.z) < 0.01f) ok &= Mathf.Abs(line[i].pos.x - line[i - 1].pos.x - 1.6f) < 0.01f;
             }
             if (!ok) Debug.LogError("[FormationCheck] Line at the map edge left the map or lost its spacing");
 

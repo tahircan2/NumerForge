@@ -64,6 +64,7 @@ public class Unit : MonoBehaviour
     {
         if (garrisonedIn != buildingId) OrderRevision++;
         garrisonedIn = buildingId;
+        holdSlot = null;
         bool hidden = IsGarrisoned;
         if (at.HasValue) transform.position = at.Value;
         // Fog owns renderer state: leaving a garrison out of the local player's sight must not draw a hidden enemy.
@@ -126,6 +127,8 @@ public class Unit : MonoBehaviour
         currentPath = null;
         formationMoveSpeed = null;
         march = null;
+        holdSlot = null;
+        returningToSlot = false;
         attackTarget = null;
         attackTargetBuilding = null;
         leashOrigin = null;
@@ -203,9 +206,18 @@ public class Unit : MonoBehaviour
     private const float CrowdArriveRadius = 2.5f;
     private float sidestepUntil;
     private float sidestepSign = 1f;
+    // NAV-05: the formation slot a group order left this unit on. An idle unit shoved off it (a comrade walking
+    // through, a short fight) walks back, so a formation keeps its shape at rest.
+    private Vector3? holdSlot;
+    private float nextHoldCheck, returnUntil;
+    private bool returningToSlot;
+    private int holdReturns;                     // walks back without settling; a slot it cannot keep is given up
+    private const float HoldDrift = 0.7f, HoldGiveUp = 8f;
+    private const float AvoidHorizon = 0.9f;     // seconds ahead a walking unit sees a collision course coming
+    private const float MaxPushSpeed = 4f;       // m/s a crowd may shove a unit sideways
 
     /// <summary>Idle friendly units step aside for traffic instead of blocking it.</summary>
-    private bool YieldsToTraffic => state == UnitState.Idle && !holdGround;
+    private bool YieldsToTraffic => (state == UnitState.Idle || returningToSlot) && !holdGround; // a unit stepping back to its slot shoves no one
 
     protected static int CurrentNavigationRevision()
     {
@@ -326,6 +338,8 @@ public class Unit : MonoBehaviour
         // RunStateMachine (not Update) for its Gathering/Carrying/Constructing states so it always
         // gets both without duplicating (or skipping) either.
         ApplyCollisionAvoidance();
+        // Gathering, building or carrying ends the formation stand; a fight (auto-engage) does not.
+        if (holdSlot.HasValue && state != UnitState.Idle && state != UnitState.Moving && state != UnitState.Attacking) holdSlot = null;
         // Path still queued: no state logic may run (and replace the order) until it is planned.
         if (pendingMove.HasValue) { UpdateGroundAndBridgeHeight(); return; }
         RunStateMachine();
@@ -346,6 +360,9 @@ public class Unit : MonoBehaviour
 
         switch (state)
         {
+            case UnitState.Idle:
+                ReturnToHoldSlot();
+                break;
             case UnitState.Moving:
                 UpdateMovement();
                 break;
@@ -357,13 +374,12 @@ public class Unit : MonoBehaviour
 
     /// <summary>
     /// Dynamic 3D Ground & Bridge Height Tracking.
-    /// Smoothly snaps unit vertical position to terrain surface and arched bridge decks, and
-    /// pulls the unit back onto the deck if separation/collision pushes have shoved it sideways
-    /// off a bridge. Runs every frame regardless of state, so it catches drift from any source.
+    /// Smoothly snaps unit vertical position to terrain surface and arched bridge decks. The grid alone keeps a
+    /// unit on the deck (NAV-05). Runs every frame regardless of state, so it catches drift from any source.
     /// </summary>
     protected virtual void UpdateGroundAndBridgeHeight()
     {
-        Vector3 clampedXZ = BridgeCrossing.ClampToNearestBridge(ClampToMap(transform.position));
+        Vector3 clampedXZ = ClampToMap(transform.position);
         bool onBridge = BridgeCrossing.TryGetBridgeSurfaceY(clampedXZ, out float bridgeY);
         float targetY = onBridge ? bridgeY : MapVisualBuilder.GetTerrainHeightAtWorld(clampedXZ);
 
@@ -686,6 +702,8 @@ public class Unit : MonoBehaviour
         var regUnits = FogOfWarManager.RegisteredUnits;
         if (regUnits != null && regUnits.Count > 0)
         {
+            // NAV-05: an overlap resolves over a few frames (at most MaxPushSpeed), never in one visible pop.
+            Vector3 unitPush = Vector3.zero;
             foreach (var otherUnit in GatherNearbyUnits(transform.position))
             {
                 if (otherUnit == null || otherUnit == this || otherUnit.IsDead) continue;
@@ -701,9 +719,10 @@ public class Unit : MonoBehaviour
                         pushDir = new Vector3(UnityEngine.Random.Range(-0.5f, 0.5f), 0, UnityEngine.Random.Range(-0.5f, 0.5f));
                     }
 
-                    transform.position += pushDir.normalized * ((minSafeDist - d) * PushShare(otherUnit));
+                    unitPush += pushDir.normalized * ((minSafeDist - d) * PushShare(otherUnit));
                 }
             }
+            transform.position += Vector3.ClampMagnitude(unitPush, MaxPushSpeed * Time.deltaTime);
         }
         else
         {
@@ -763,7 +782,7 @@ public class Unit : MonoBehaviour
     {
         // A client replica never simulates (host position/state arrive by snapshot), so it never searches a path.
         if (IsDead || IsGarrisoned || !CombatSystem.IsAuthority) return;
-        if (changeState) { OrderRevision++; attackMoveTarget = null; leashOrigin = null; march = null; }
+        if (changeState) { OrderRevision++; attackMoveTarget = null; leashOrigin = null; march = null; holdSlot = null; returningToSlot = false; holdReturns = 0; }
         PlanPath(targetPos, changeState, resetStuck: true);
     }
 
@@ -852,8 +871,10 @@ public class Unit : MonoBehaviour
     protected virtual void UpdateMovement()
     {
         if (IsMarching && MarchStep()) return;
+        if (returningToSlot && Time.time > returnUntil) { StopWalking(); return; } // close enough: never an endless shuffle
         if (currentPath == null || currentPathIndex >= currentPath.Count)
         {
+            returningToSlot = false;
             if (state == UnitState.Moving)
             {
                 state = UnitState.Idle;
@@ -935,7 +956,8 @@ public class Unit : MonoBehaviour
 
         // A plain move stops cleanly if a resting comrade already stands on its target spot. Gather, carry,
         // attack and build approaches share this path but end by their own range checks, so they walk on.
-        if (isFinalWaypoint && state == UnitState.Moving && distToWaypoint <= 1.2f)
+        // A formation member walks on: its slot is its own, and a comrade resting there steps back to its own slot.
+        if (isFinalWaypoint && state == UnitState.Moving && distToWaypoint <= 1.2f && !formationMoveSpeed.HasValue && !holdSlot.HasValue)
         {
             bool occupied = false;
             if (FogOfWarManager.RegisteredUnits != null)
@@ -989,18 +1011,42 @@ public class Unit : MonoBehaviour
             if (!march.Contains(this)) { march = null; return false; }
             return currentPath == null || currentPathIndex >= currentPath.Count;
         }
-        if (final)
-        {
-            march = null;
-            PlanPath(target, changeState: false, resetStuck: true);
-            return true;
-        }
         if (Time.time >= nextMarchLineCheck)
         {
             nextMarchLineCheck = Time.time + 0.25f;
             marchLineClear = Pathfinding.Instance != null && Pathfinding.Instance.HasClearLine(transform.position, target);
+            // NAV-05: no straight line to the slot: the member's spot on the route itself is the reachable stand-in.
+            marchTrail = !marchLineClear && !final ? march.TrailOf(this) : (Vector3?)null;
+            if (marchTrail.HasValue && !Pathfinding.Instance.HasClearLine(transform.position, marchTrail.Value)) marchTrail = null;
         }
-        if (!marchLineClear)
+        if (final)
+        {
+            // The block arrived facing the ordered way, so the last step is a short straight walk into the slot.
+            // The walk in gets the time its distance needs plus slack; blocked or jostled past that, the own path
+            // (with its stuck handling) finishes it.
+            if (marchFinalSince < 0f) marchFinalSince = Time.time + 3f + 1.5f * FlatDistance(transform.position, target) / Mathf.Max(0.5f, moveSpeed);
+            if (!marchLineClear || Time.time > marchFinalSince)
+            {
+                march = null;
+                PlanPath(target, changeState: false, resetStuck: true);
+                return true;
+            }
+            target.y = transform.position.y;
+            float left = FlatDistance(transform.position, target);
+            if (left <= 0.3f)
+            {
+                march = null;
+                holdSlot = target;
+                currentPath = null;
+                velocity = Vector3.zero;
+                state = UnitState.Idle;
+                formationMoveSpeed = null;
+                return true;
+            }
+            SteerToward(target, moveSpeed, Mathf.Min(moveSpeed * WeatherSpeed, Mathf.Max(0.5f, left * ArriveSlowdown)));
+            return true;
+        }
+        if (!marchLineClear && !marchTrail.HasValue)
         {
             if (currentPath == null || Time.time >= nextMarchRepath)
             {
@@ -1010,6 +1056,7 @@ public class Unit : MonoBehaviour
             return currentPath == null;
         }
         currentPath = null;
+        if (!marchLineClear) target = marchTrail.Value;
         target.y = transform.position.y;
         float dist = FlatDistance(transform.position, target);
         // Keeps pace with the slot and closes the gap, never above its own (weather) speed.
@@ -1017,8 +1064,58 @@ public class Unit : MonoBehaviour
         return true;
     }
 
+    /// <summary>NAV-05: a group order enlisted this unit in a march; its own pending path is dropped (the shared route
+    /// leads) and it stands until the route comes.</summary>
+    public void JoinMarch(FormationMarch m)
+    {
+        CancelPathRequest();
+        marchFinalSince = -1f;
+        currentPath = null;
+        holdSlot = null;
+        march = m;
+    }
+
+    /// <summary>The march found no shared route: walk the own path to the final slot instead.</summary>
+    public void MarchReleased(Vector3 finalSlot)
+    {
+        march = null;
+        if (state == UnitState.Moving) PlanPath(finalSlot, changeState: false, resetStuck: true);
+    }
+
+    private void ReturnToHoldSlot()
+    {
+        if (!holdSlot.HasValue || Time.time < nextHoldCheck) return;
+        nextHoldCheck = Time.time + 0.5f;
+        Vector3 slot = holdSlot.Value;
+        float off = FlatDistance(transform.position, slot);
+        if (off < HoldDrift) { holdReturns = 0; return; }
+        // Chased far away, or shoved off again and again (a crowd that wants the spot): it stands where it is now.
+        if (off > HoldGiveUp || holdReturns >= 4) { holdSlot = null; holdReturns = 0; return; }
+        // A resting unit already on the spot keeps it. If that one stands off its own slot (two members settled in
+        // each other's places), they swap: it now holds where it stands and this one takes its old slot, so a chain
+        // of misplaced members untangles instead of each waiting on the next forever.
+        Unit occupant = null;
+        foreach (var other in GatherNearbyUnits(slot))
+            if (other != null && other != this && !other.IsDead && !other.IsWalking && FlatDistance(other.transform.position, slot) < 0.6f) { occupant = other; break; }
+        if (occupant != null)
+        {
+            if (occupant.teamId != teamId || !occupant.holdSlot.HasValue || FlatDistance(occupant.transform.position, occupant.holdSlot.Value) < HoldDrift) return;
+            (holdSlot, occupant.holdSlot) = (occupant.holdSlot, slot);
+            occupant.holdReturns = 0;
+            slot = holdSlot.Value;
+            off = FlatDistance(transform.position, slot);
+            if (off < HoldDrift) { holdReturns = 0; return; }
+        }
+        holdReturns++;
+        returningToSlot = true;
+        returnUntil = Time.time + 2f + off / Mathf.Max(0.5f, moveSpeed);
+        PlanPath(slot, changeState: true, resetStuck: true);
+    }
+
     private float nextMarchLineCheck, nextMarchRepath;
     private bool marchLineClear;
+    private Vector3? marchTrail;
+    private float marchFinalSince = -1f;
 
     private void SteerToward(Vector3 targetNodePos, float baseSpeed, float actualSpeed)
     {
@@ -1041,34 +1138,42 @@ public class Unit : MonoBehaviour
                     float weight = (comfortDist - d) / comfortDist;
                     separation += away.normalized * weight;
                 }
+                // NAV-05: anticipation. A walking unit on a collision course within AvoidHorizon is passed early to
+                // the side, instead of being met head-on and shoved: crowds crossing each other flow round.
+                if (moveDir != Vector3.zero && Time.frameCount - other.lastSteerFrame <= 2 && other.velocity.sqrMagnitude > 0.04f && (march == null || other.march != march))
+                {
+                    Vector3 rp = other.transform.position - transform.position;
+                    Vector3 rv = other.velocity - moveDir * actualSpeed;
+                    rp.y = rv.y = 0f;
+                    float rv2 = rv.sqrMagnitude;
+                    if (rv2 < 1e-4f) continue;
+                    float t = -Vector3.Dot(rp, rv) / rv2;
+                    if (t <= 0f || t > AvoidHorizon) continue;
+                    Vector3 miss = rp + rv * t;
+                    float missDist = miss.magnitude;
+                    if (missDist >= UnitSeparation) continue;
+                    Vector3 dodge = missDist > 0.05f ? -miss / missDist : Vector3.Cross(Vector3.up, moveDir) * sidestepSign;
+                    separation += dodge * ((1f - t / AvoidHorizon) * (1f - missDist / UnitSeparation));
+                }
             }
         }
 
-        // On a narrow bridge deck, a sideways separation push would shove units toward the rails
-        // (and, once clamped, into each other's way) instead of letting them pass. Restrict the
-        // push to the bridge's own lengthwise axis there, so units too wide to fit side by side
-        // naturally fall in line and cross single-file instead of squeezing onto the railings.
-        bool onBridge = BridgeCrossing.TryGetBridgeSpanAxis(transform.position, out Vector3 bridgeAxis);
-        if (onBridge) separation = Vector3.Project(separation, bridgeAxis);
-
         // A push straight against the walking direction used to cancel it, leaving a near-zero vector that
-        // normalized into a random full-speed twitch. Its backward part now only slows the unit, and off a
-        // bridge it becomes a sideways slip (right-hand rule when dead ahead), so units flow around each other.
+        // normalized into a random full-speed twitch. Its backward part now only slows the unit, and
+        // it becomes a sideways slip (right-hand rule when dead ahead), so units flow around each other.
         float brake = 1f;
         float back = Vector3.Dot(separation, moveDir);
         if (back < 0f)
         {
             separation -= moveDir * back;
             brake = 1f - Mathf.Clamp01(-back) * 0.6f;
-            if (!onBridge)
-            {
-                Vector3 side = separation.sqrMagnitude > 1e-4f ? separation.normalized : Vector3.Cross(Vector3.up, moveDir) * sidestepSign;
-                separation += side * -back;
-            }
+            Vector3 side = separation.sqrMagnitude > 1e-4f ? separation.normalized : Vector3.Cross(Vector3.up, moveDir) * sidestepSign;
+            separation += side * -back;
         }
-        if (!onBridge && Time.time < sidestepUntil) separation += Vector3.Cross(Vector3.up, moveDir) * (sidestepSign * 0.8f);
+        if (Time.time < sidestepUntil) separation += Vector3.Cross(Vector3.up, moveDir) * (sidestepSign * 0.8f);
 
-        Vector3 steer = moveDir + separation * 1.2f + BridgeCrossing.InwardPush(transform.position) * 1.8f;
+        // On a bridge the grid's deck edge (water) stops a sideways step like any other blocked tile (below).
+        Vector3 steer = moveDir + separation * 1.2f;
         // Turning round on the spot (a fresh order behind the unit) starts slowly while the body comes about.
         Vector3 forward = transform.forward;
         forward.y = 0f;
@@ -1111,9 +1216,13 @@ public class Unit : MonoBehaviour
     {
         currentPath = null;
         velocity = Vector3.zero;
+        returningToSlot = false;
         if (IsMarching) return; // NAV-03: the march, not the end of a catch-up path, ends this walk
         if (state == UnitState.Moving)
         {
+            // A group order's slot becomes the spot this unit holds (and walks back to when shoved off).
+            // Stopped short (crowd, stuck): still its slot, so it walks back once the crowd settles (ReturnToHoldSlot).
+            if (formationMoveSpeed.HasValue && FlatDistance(transform.position, lastPathTargetPos) <= HoldGiveUp) holdSlot = lastPathTargetPos;
             state = UnitState.Idle;
             formationMoveSpeed = null;
         }
@@ -1174,6 +1283,7 @@ public class Unit : MonoBehaviour
         attackMoveTarget = null;
         leashOrigin = null;
         march = null;
+        holdSlot = null;
         formationMoveSpeed = null; // the chase runs at this unit's own speed, not the group's slowest
         attackTarget = target;
         state = UnitState.Attacking;
@@ -1190,10 +1300,12 @@ public class Unit : MonoBehaviour
     {
         var resumeTo = attackMoveTarget;
         var marchTo = march;
+        var standAt = holdSlot;
         Vector3 origin = leashOrigin ?? transform.position;
         Attack(target);
         attackMoveTarget = resumeTo;
         march = marchTo;
+        holdSlot = standAt;
         if (attackTarget != target) return;
         leashOrigin = origin;
         if (!holdGround) return;
@@ -1213,6 +1325,7 @@ public class Unit : MonoBehaviour
         attackMoveTarget = null;
         leashOrigin = null;
         march = null;
+        holdSlot = null;
         formationMoveSpeed = null;
         attackTargetBuilding = target;
         attackTargetBuildingPos = target.transform.position;

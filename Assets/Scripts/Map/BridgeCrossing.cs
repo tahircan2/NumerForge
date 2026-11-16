@@ -5,6 +5,9 @@ using UnityEngine;
 /// BridgeCrossing — Manages arched bridge deck traversal.
 /// Evaluates a smooth parabolic arch y(t) = 4 * H * t * (1 - t)
 /// matching the 3D bridge asset's own measured curvature (see MapVisualBuilder.BuildBridges).
+/// NAV-05: only the deck height lives here. Where a unit may walk is the grid's alone (deck tiles walkable, water
+/// not): paths keep clearance from the edge and every step and push is grid-checked, so nothing pulls, clamps or
+/// teleports units onto the deck any more.
 /// </summary>
 public class BridgeCrossing : MonoBehaviour
 {
@@ -21,12 +24,12 @@ public class BridgeCrossing : MonoBehaviour
     // model's overhang. Set dynamically to one map cell by MapVisualBuilder.BuildBridges.
     public float approachMargin = 1.0f;
 
-    // Keeps a walking unit's center this far inside the rails so it doesn't clip through them.
-    private const float DeckEdgeBuffer = 0.8f;
-
     // How far off-axis (in world units, beyond halfWidth) a position can be and still count as
     // "near this bridge" at all. Broad-phase only — see TryProjectOntoSpan.
     private const float LateralDetectionLimit = 2.5f;
+    // halfWidth = deck tiles' half-width + this visual overhang (MapVisualBuilder.BuildBridges).
+    private const float DeckOverhang = 0.6f;
+    private const float DeckFade = 1f;
 
     private void OnEnable()
     {
@@ -96,8 +99,18 @@ public class BridgeCrossing : MonoBehaviour
     {
         surfaceY = 0f;
         if (!TryProjectOntoSpan(worldPos, out float proj, out float marginT, out float lateralDist, out _)) return false;
-        if (lateralDist > halfWidth) return false;
+        // NAV-05: one continuous surface. Full deck height across the deck tiles, easing into the real ground over
+        // DeckFade beside them, so bank ground next to a ramp neither takes the deck's height nor steps off it.
+        float deckHalf = halfWidth - DeckOverhang;
+        float onDeck = 1f - Mathf.InverseLerp(deckHalf, deckHalf + DeckFade, lateralDist);
+        if (onDeck <= 0f) return false;
+        if (!DeckHeight(worldPos, proj, marginT, out float deckY)) return false;
+        surfaceY = onDeck >= 1f ? deckY : Mathf.Lerp(MapVisualBuilder.GetTerrainHeightAtWorld(worldPos), deckY, onDeck);
+        return true;
+    }
 
+    private bool DeckHeight(Vector3 worldPos, float proj, float marginT, out float surfaceY)
+    {
         if (proj < 0f || proj > 1f)
         {
             float outsideAmount = proj < 0f ? -proj : proj - 1f;
@@ -112,63 +125,6 @@ public class BridgeCrossing : MonoBehaviour
         // Parabolic arch formula: y(t) = 4 * H * t * (1 - t)
         float archHeight = 4f * maxArchHeight * proj * (1f - proj);
         surfaceY = baseline + archHeight;
-        return true;
-    }
-
-    /// <summary>
-    /// If worldPos has drifted past the deck's usable half-width (e.g. from unit separation
-    /// pushes), returns a corrected position pulled back onto the deck. False if already inside.
-    /// </summary>
-    public bool TryClampLateral(Vector3 worldPos, out Vector3 clampedPos)
-    {
-        clampedPos = worldPos;
-        if (!TryProjectOntoSpan(worldPos, out float rawProj, out _, out float lateralDist, out Vector3 closestOnSpanFlat)) return false;
-
-        // M8: only pull a position sideways onto the deck axis while it is actually ON the deck
-        // (0 <= t <= 1). Without this, a unit merely standing on the riverbank within the bridge's
-        // approach-margin corridor — never intending to cross — could get yanked up to 2.5m toward
-        // the deck's centerline just for sharing its longitudinal range.
-        if (rawProj < 0f || rawProj > 1f) return false;
-
-        float maxLateral = Mathf.Max(0.1f, halfWidth - DeckEdgeBuffer);
-        if (lateralDist <= maxLateral) return false;
-
-        Vector3 flat = new Vector3(worldPos.x, 0f, worldPos.z);
-        Vector3 dir = (flat - closestOnSpanFlat).normalized;
-        Vector3 clampedFlat = closestOnSpanFlat + dir * maxLateral;
-        clampedPos = new Vector3(clampedFlat.x, worldPos.y, clampedFlat.z);
-        return true;
-    }
-
-    /// <summary>Sideways push toward the deck centreline, growing as a unit nears either rail (0 within the middle third).</summary>
-    public static Vector3 InwardPush(Vector3 worldPos)
-    {
-        for (int i = 0; i < activeBridges.Count; i++)
-        {
-            var b = activeBridges[i];
-            if (b == null || !b.TryProjectOntoSpan(worldPos, out float raw, out _, out float lateral, out Vector3 onSpan) || raw < 0f || raw > 1f) continue;
-            Vector3 flat = new Vector3(worldPos.x, 0f, worldPos.z);
-            float k = Mathf.Clamp01((lateral - b.halfWidth * 0.3f) / (b.halfWidth * 0.5f));
-            return lateral > 0.01f ? (onSpan - flat).normalized * k : Vector3.zero;
-        }
-        return Vector3.zero;
-    }
-
-    /// <summary>
-    /// If worldPos is on this bridge's walkable deck, returns its lengthwise (south-north) axis so
-    /// callers can restrict sideways forces (e.g. unit-vs-unit separation) to only push along the
-    /// bridge instead of toward the rails — narrow decks then naturally queue units single-file
-    /// instead of squeezing them side by side into the railings.
-    /// </summary>
-    public bool TryGetSpanAxis(Vector3 worldPos, out Vector3 axis)
-    {
-        axis = Vector3.forward;
-        if (!TryProjectOntoSpan(worldPos, out _, out _, out float lateralDist, out _)) return false;
-        if (lateralDist > halfWidth) return false;
-
-        Vector3 span = northPos - southPos;
-        span.y = 0f;
-        axis = span.normalized;
         return true;
     }
 
@@ -188,35 +144,4 @@ public class BridgeCrossing : MonoBehaviour
         return false;
     }
 
-    /// <summary>
-    /// Global helper: pulls worldPos back onto whichever active bridge's deck it has drifted off
-    /// the side of. Returns worldPos unchanged if it isn't on any bridge or is already within bounds.
-    /// </summary>
-    public static Vector3 ClampToNearestBridge(Vector3 worldPos)
-    {
-        for (int i = 0; i < activeBridges.Count; i++)
-        {
-            if (activeBridges[i] != null && activeBridges[i].TryClampLateral(worldPos, out Vector3 clamped))
-            {
-                return clamped;
-            }
-        }
-        return worldPos;
-    }
-
-    /// <summary>
-    /// Global helper: the walkable-deck span axis at worldPos, if any active bridge claims it.
-    /// </summary>
-    public static bool TryGetBridgeSpanAxis(Vector3 worldPos, out Vector3 axis)
-    {
-        for (int i = 0; i < activeBridges.Count; i++)
-        {
-            if (activeBridges[i] != null && activeBridges[i].TryGetSpanAxis(worldPos, out axis))
-            {
-                return true;
-            }
-        }
-        axis = Vector3.forward;
-        return false;
-    }
 }

@@ -110,9 +110,11 @@ public class HudOverlay : MonoBehaviour
     private float nextQuickRefresh;
     private const int CardCount = 6;
     private RectTransform cardRow;
-    private readonly Button[] cards = new Button[CardCount];
-    private readonly TMP_Text[] cardLabels = new TMP_Text[CardCount];
-    private readonly Building[] cardBuildings = new Building[CardCount];
+    // Not readonly: a script reload in Play Mode restores only writable fields, and a fresh empty array here threw
+    // a NullReferenceException every refresh while the rebuilt-looking cards stayed on screen.
+    private Button[] cards = new Button[CardCount];
+    private TMP_Text[] cardLabels = new TMP_Text[CardCount];
+    private Building[] cardBuildings = new Building[CardCount];
     private readonly List<TMP_Text> altLabels = new();
 
     private int shownMinimapSize = -1;
@@ -344,7 +346,7 @@ public class HudOverlay : MonoBehaviour
         toasts.Add((plate.gameObject, Time.unscaledTime + ToastSeconds));
     }
 
-    // F2 jumps the camera to the most recent attack, even after its arrow has faded.
+    // F2 (rebindable) jumps the camera to the most recent attack, even after its arrow has faded.
     private Vector3? lastAlertPos;
     // Space jumps to the latest located event: an attack or a located toast (building finished).
     private Vector3? lastEventPos;
@@ -358,7 +360,7 @@ public class HudOverlay : MonoBehaviour
             string badge = MatchModifiers.Active ? UiText.Format("hud.hypotheses", MatchModifiers.Badge()) : "";
             if (badge != shownBadge) { shownBadge = badge; hypothesisLabel.text = badge; }
         }
-        if (lastAlertPos.HasValue && CanLocate(lastAlertPos.Value) && Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame
+        if (lastAlertPos.HasValue && CanLocate(lastAlertPos.Value) && Keyboard.current != null && Keyboard.current[GameSettings.AlertKey].wasPressedThisFrame
             && !Keyboard.current.shiftKey.isPressed && !Keyboard.current.ctrlKey.isPressed && !Keyboard.current.altKey.isPressed
             && !EscMenuUI.IsOpen && !SelectionManager.IsTypingInField && RTSCameraController.Instance != null)
             RTSCameraController.Instance.FocusOnPosition(lastAlertPos.Value, true);
