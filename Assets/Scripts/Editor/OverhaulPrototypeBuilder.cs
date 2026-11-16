@@ -6,7 +6,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// OV-01 art direction A prototype (tasks/active/OV-01-art-prototype.md): Polytope Spearman on Mixamo clips and a
+/// OV-01 art direction A prototype (docs/archive/tasks/OV-01-art-prototype.md): Polytope Spearman on Mixamo clips and a
 /// Blender-modified KayKit house, next to today's PF_UNIT_Spearman / PF_BLD_House, in one scene, with screenshots.
 /// Not used by the game; nothing here touches Resources/ or GameData.
 /// </summary>

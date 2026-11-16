@@ -5,7 +5,7 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// OV-02 unit art (art direction A, tasks/active/OV-02-unit-art.md): Polytope Modular Armors on a Humanoid avatar,
+/// OV-02 unit art (art direction A, docs/archive/tasks/OV-02-unit-art.md): Polytope Modular Armors on a Humanoid avatar,
 /// animated by Mixamo clips (UnitAnimatorBuilder). Each unit keeps its pre-overhaul body height (owner, 2026-10-14).
 /// Weapons sit on Humanoid bones; team colour is the Polytope cloth/coat-of-arms mask, set by TeamColors.Apply.
 /// V4: Cavalry rides a Quaternius Farm Animals horse ("Mount"). Siege and the Adept staff are own Blender work

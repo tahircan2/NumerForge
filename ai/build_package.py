@@ -38,9 +38,32 @@ def write_manifest(folder=OUT):
         json.dumps({"version": 2, "files": entries, "sources": [_file_entry(p, AI) for p in source_files()]}, indent=2), encoding="utf-8")
 
 
+LICENSE_FILE = re.compile(r"(LICEN[CS]E|COPYING|NOTICE|AUTHORS)", re.I)
+
+
+def write_notices(folder=OUT):
+    """MIT/BSD/Apache libraries bundled by PyInstaller require their notices in the distribution."""
+    from importlib.metadata import distributions
+    parts = ["NumerForge AI service — third-party notices\n\nPython runtime — Python Software Foundation License, "
+             "https://docs.python.org/3/license.html\n"]
+    for dist in sorted(distributions(), key=lambda d: d.metadata["Name"].lower()):
+        meta = dist.metadata
+        license_name = meta.get("License-Expression") or (meta.get("License") or "").split("\n")[0] or ", ".join(
+            c.split(" :: ")[-1] for c in meta.get_all("Classifier") or [] if c.startswith("License ::")) or "see project"
+        parts.append(f"\n{'=' * 78}\n{meta['Name']} {dist.version} — {license_name}\n{meta.get('Home-page') or ''}\n")
+        for file in dist.files or []:
+            if LICENSE_FILE.search(file.name) and file.suffix.lower() in {"", ".txt", ".md", ".rst"}:
+                path = file.locate()
+                text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else None
+                if text:
+                    parts.append(f"\n--- {file.name} ---\n{text.strip()}\n")
+    (folder / "THIRD_PARTY_NOTICES.txt").write_text("".join(parts), encoding="utf-8")
+
+
 def main():
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "numerforge-ai.spec"],
                    cwd=AI, check=True)
+    write_notices()
     leaks = [p for p in OUT.rglob("*") if p.is_file() and (p.name.startswith(".env") or
              (p.suffix in {".json", ".md", ".txt", ".cfg", ".ini"} and SECRET.search(p.read_bytes())))]
     if leaks:

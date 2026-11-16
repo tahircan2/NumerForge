@@ -356,7 +356,9 @@ public class LobbyNetworkUI : MonoBehaviour
         var body = Resources.Load<TextAsset>("UI/Credits");
         var text = UiTheme.Text(credits, "Text", Vector2.zero, Vector2.one, new Vector2(30f, 50f), new Vector2(-30f, -30f),
             15f, UiTheme.Ivory, body != null ? body.text : "", TextAlignmentOptions.TopLeft);
-        text.enableAutoSizing = false;
+        text.enableAutoSizing = true;
+        text.fontSizeMin = 9f;
+        text.fontSizeMax = 15f;
         text.textWrappingMode = TextWrappingModes.Normal;
         text.overflowMode = TextOverflowModes.Overflow;
         var closeCredits = credits;

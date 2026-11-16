@@ -12,7 +12,7 @@ HUD'daki çan native UI geometrisidir; yeni resim/font/paket yok. Okunmamış ro
 
 ## Araştırma / kapsam
 
-[Görevdeki kaynak/karar kaydı](../../../tasks/active/CP15-10A-plan-notifications.md). Factorio'nun uyarıdan konuma gitme ilkesi ve Carbon'ın geçici/kalıcı bildirimi ayırması kullanıldı; NumerForge gruplama/saklama politikası bizim çıkarımımız. Otomatik çözüm/işlem optimizasyonu, otomatik onay, yeni ekonomi/mod/replay/servis yok.10B/10C'nin eski seçimi tarihsel tutulup sahibin güncel kapsam kararı belgelendi.
+[Görevdeki kaynak/karar kaydı](../../../docs/archive/tasks/CP15-10A-plan-notifications.md). Factorio'nun uyarıdan konuma gitme ilkesi ve Carbon'ın geçici/kalıcı bildirimi ayırması kullanıldı; NumerForge gruplama/saklama politikası bizim çıkarımımız. Otomatik çözüm/işlem optimizasyonu, otomatik onay, yeni ekonomi/mod/replay/servis yok.10B/10C'nin eski seçimi tarihsel tutulup sahibin güncel kapsam kararı belgelendi.
 
 ## Doğrulama durumu
 
