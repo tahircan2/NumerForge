@@ -917,7 +917,7 @@ public class AiCommanderPanel : MonoBehaviour
         }
 
         bool executed = AiRequestRouter.DecidePlan(_currentPlayerId, planToExecute.plan_id, true, out string failReason, out string report);
-        HudOverlay.Toast(executed ? UiText.Translate("Plan approved") : UiText.Format("ai.rejected",Plain(failReason)));
+        HudOverlay.Toast(executed ? UiText.Translate("Plan approved") : UiText.Format("ai.rejected",Plain(UiText.Reason(failReason))));
         if (!executed) SetState("Hazır"); // a plan the host rejected on approval was not approved
         LogDecision(executed ? "APPROVE" : "REJECT_VALIDATION_FAILED", planToExecute, executed);
         ShowPlanResult(planToExecute, executed, string.IsNullOrEmpty(report) ? failReason : report);
@@ -1000,7 +1000,7 @@ public class AiCommanderPanel : MonoBehaviour
         string[] entries = ParseReport(message, plan.actions?.Count ?? 0);
         if (entries == null)
         {
-            AddChat(ok ? (GameSettings.Language == 0 ? "Host yanıtı alındı; eylem ayrıntıları doğrulanamadı." : "Host reply received; action details could not be confirmed.") : UiText.Format("ai.result.rejected",Plain(message)),
+            AddChat(ok ? (GameSettings.Language == 0 ? "Host yanıtı alındı; eylem ayrıntıları doğrulanamadı." : "Host reply received; action details could not be confirmed.") : UiText.Format("ai.result.rejected",Plain(UiText.Reason(message))),
                 ok ? UiTheme.Ivory : new Color(1f, 0.55f, 0.5f));
             if (ok && plan.actions != null)
                 for (int i = 0; i < plan.actions.Count; i++) WatchOutcome(plan.plan_id, i, plan.actions[i]);

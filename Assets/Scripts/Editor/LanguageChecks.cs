@@ -46,6 +46,7 @@ public static class LanguageChecks
             Check(unknownBadge.Contains("Kudret") && unknownBadge.Contains("?") && !unknownBadge.Contains("Value"),"Unknown overhead Might is named without a hidden number");
             Check(UiText.Reason("needs 17 essence")=="17 Esans gerekir","Cost gate preserves live amount");
             Check(UiText.Reason("out of range (12)")=="Menzil dışında (12)","Range gate preserves live range");
+            Check(UiText.Reason("[INSUFFICIENT_RESOURCES: Insufficient resources for 2x Worker. Needed: 50F each, Have: (0F, 0W, 0G)] [INSUFFICIENT_RESOURCES: Insufficient resources for 1x Scout.]")=="Kaynak yetersiz.","Validator rejection reads in Turkish, once");
             Check(UiText.Reason("must target a enemy unit")=="düşman birimi hedeflenmeli","Target gate translates canonical target");
             Check(UiText.Format("op.caster",2,3,"a19f")=="Usta 2/3\na19f","Caster identity remains readable");
             Check(UiText.Reason("Barracks requires Age 2 (current: Age 1).")=="Kışla için Çağ 2 gerekir (şimdi: Çağ 1).","Construction age gate preserves both live ages");

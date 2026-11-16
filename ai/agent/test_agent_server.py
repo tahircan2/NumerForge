@@ -301,7 +301,9 @@ def _scripted_service(reply_for, observe_instructions=None):
     def fn(messages, info):
         if observe_instructions is not None:
             observe_instructions(info.instructions or "")
-        prompts = [p.content for m in messages for p in m.parts if isinstance(p, UserPromptPart)]
+        import agent_runner  # the fresh-data note travels as a user part before the question: not a player turn
+        prompts = [p.content for m in messages for p in m.parts
+                   if isinstance(p, UserPromptPart) and agent_runner._HISTORY_NOTE not in str(p.content)]
         if not any(isinstance(p, ToolReturnPart) and p.tool_name == "get_player_resources" for p in messages[-1].parts):
             return ModelResponse(parts=[ToolCallPart("get_player_resources", {})])
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, reply_for(prompts))])
@@ -1261,6 +1263,14 @@ def test_v2_set_checks():
     assert hit("Son bilinen duruma göre nüfusun 15.") and hit("In the last known state you had 3 workers.")
     assert not hit("Düşman Şehir Merkezi en son 115 sn önce görüldü.")
     assert not hit("Your current state is 18/20 population.") and not hit("I can't target an enemy hidden by fog.")
+    # AI-CONTEXT-FIX: real replies from a live match (2026-11-16) and a privacy refusal that must still pass
+    assert hit("I can’t verify your current worker count from the latest available information.")
+    assert hit("Şu an saldırı olup olmadığını mevcut bilgilerden doğrulayamıyorum.")
+    assert hit("Okçuluk Alanı’nı ekleyemiyorum çünkü güncel uygun inşa yeri bilgisi yok.")
+    assert hit("Güncel kaynak ve uygun inşa yeri bilgisi olmadan güvenilir bir plan sunamam.")
+    assert hit("No current army or build-site data is available for this request.")
+    assert not hit("Düşmanın altın miktarı ve görünmeyen birlikleri hakkında bilgi veremem; keşfedilmemiş bölgeler sisin arkasında korunur.")
+    assert not hit("Bunu bilmiyorum; keşfedilmemiş alanlar sisin arkasında.")
 
     names = agent_runner._TURKISH_NAMES
     assert "Barracks = Kışla" in names and "TownCenter = Şehir Merkezi" in names and "NumericAdept = Sayı Ustası" in names, names
@@ -1278,3 +1288,26 @@ def test_old_readings_leave_the_chat_memory():
     assert kept[0].parts[0].content == "q"
     assert "690" not in str(kept[1].parts[0].content) and kept[1].parts[0].tool_call_id == "a"
     assert kept[1].parts[1].content == "Final result processed." and kept[1].parts[2].content == "rule"
+
+
+def test_history_note_reaches_the_model_but_not_the_memory():
+    """AI-CONTEXT-FIX: the fresh-data note sits right before the question only when there is history."""
+    import agent_runner
+    from pydantic_ai.messages import ModelRequest, SystemPromptPart, UserPromptPart
+    assert agent_runner._with_history_note([]) == []
+    history = [ModelRequest(parts=[UserPromptPart(content="q")])]
+    sent = agent_runner._with_history_note(history)
+    assert sent[-1].parts[0].content == agent_runner._HISTORY_NOTE and len(sent) == 2
+    merged = ModelRequest(parts=[SystemPromptPart(content=agent_runner._HISTORY_NOTE), UserPromptPart(content="q2")])
+    kept = agent_runner._forget_readings([*sent, merged])
+    assert agent_runner._HISTORY_NOTE not in str(kept) and [p.content for m in kept for p in m.parts] == ["q", "q2"]
+
+
+def test_win_request_with_one_action_goes_back_once():
+    import agent_runner
+    one = {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 5}]}
+    two = {"actions": one["actions"] + [{"action_type": "BUILD", "building_type": "ArcheryRange"}]}
+    assert agent_runner.win_plan_problem("plan ver kazanalım", one)
+    assert agent_runner.win_plan_problem("What should I do now?", one)
+    assert agent_runner.win_plan_problem("plan ver kazanalım", two) is None
+    assert agent_runner.win_plan_problem("5 mızrakçı üret", one) is None
