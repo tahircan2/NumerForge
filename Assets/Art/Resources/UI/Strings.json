@@ -683,6 +683,29 @@
       "tr": "Hazır"
     },
     {
+      "key": "ai.err.timeout",
+      "en": "The AI did not answer within {0} s.",
+      "tr": "AI {0} sn içinde cevap vermedi.",
+      "keyed": true
+    },
+    {
+      "key": "ai.err.unreachable",
+      "en": "The AI service is not running. Try again in a moment.",
+      "tr": "AI servisi çalışmıyor. Birazdan tekrar dene.",
+      "keyed": true
+    },
+    {
+      "key": "ai.err.unreadable",
+      "en": "The AI reply could not be read ({0}).",
+      "tr": "AI cevabı okunamadı ({0}).",
+      "keyed": true
+    },
+    {
+      "key": "ai.match.over",
+      "en": "Match over.",
+      "tr": "Maç bitti."
+    },
+    {
       "key": "op.add",
       "en": "Add",
       "tr": "Topla",
@@ -1848,6 +1871,36 @@
       "key": "command.unload",
       "en": "Unload\n({0} inside)",
       "tr": "Garnizonu boşalt\n({0} içeride)",
+      "keyed": true
+    },
+    {
+      "key": "plan.step.train",
+      "en": "Train {0} {1}",
+      "tr": "{0} {1} üret",
+      "keyed": true
+    },
+    {
+      "key": "plan.step.move",
+      "en": "Move group to {0}",
+      "tr": "Grubu {0} bölgesine gönder",
+      "keyed": true
+    },
+    {
+      "key": "plan.step.build",
+      "en": "Build {0}",
+      "tr": "{0} inşa et",
+      "keyed": true
+    },
+    {
+      "key": "plan.step.research",
+      "en": "Research {0}",
+      "tr": "{0} araştır",
+      "keyed": true
+    },
+    {
+      "key": "plan.step.cast",
+      "en": "Cast {0} on {1}",
+      "tr": "{1} hedefine {0} uygula",
       "keyed": true
     },
     {

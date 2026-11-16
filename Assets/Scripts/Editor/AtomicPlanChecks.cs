@@ -195,7 +195,7 @@ public static class AtomicPlanChecks
             Check(ghosts.Count == 0 && ghost == null && fog.KnownStock("Player1", node) == 0,
                 "Revisiting the depleted site removes the remembered model and exposes zero stock");
             show.Invoke(hud, new object[] { node, false });
-            Check(label.text == "—", "Visible depleted resource clears the remembered selection");
+            Check(label.text == "", "Visible depleted resource clears the remembered selection"); // HUD-POLISH-H6: empty card has no filler
         }
         finally { UnityEngine.Object.DestroyImmediate(hudObject); UnityEngine.Object.DestroyImmediate(source); UnityEngine.Object.DestroyImmediate(go); field.SetValue(null, old); }
     }

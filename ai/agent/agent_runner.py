@@ -994,6 +994,72 @@ def win_plan_problem(question: str, plan: dict) -> Optional[str]:
             "move. Keep one action only if the facts allow nothing else" + _SILENT_FIX)
 
 
+_RES_NAMES = {"food": ("yiyecek", "food"), "wood": ("odun", "wood"), "gold": ("altın", "altin", "gold")}
+_RES = "|".join(n for names in _RES_NAMES.values() for n in names)
+_STATED_SHORT = re.compile(rf"(\d+)\s*({_RES})\s+(?:daha|eksik|short|missing)\b|(\d+)\s+more\s+({_RES})\b"
+                           rf"|\b(?:short|missing|lacking)\s+(?:by\s+)?(\d+)\s*({_RES})\b", re.IGNORECASE)
+
+
+def _res_key(word: str) -> str:
+    return next(k for k, names in _RES_NAMES.items() if word.lower() in names)
+
+
+def _named_costs(sentence: str) -> list[tuple[str, dict]]:
+    """(name, total cost) of every unit (times the count right before it) and building a sentence names."""
+    words, found = knowledge_base.tokens(sentence), []
+    for i, w in enumerate(words):
+        u = _unit_at(w)
+        if u:
+            n = int(words[i - 1]) if i and words[i - 1].isdigit() else 1
+            found.append((f"{n} {u['name']}", {k: v * n for k, v in u["cost"].items()}))
+    for name, b in _BUILDINGS.items():
+        for alias in [name] + b.get("aliases", []):
+            parts = knowledge_base.tokens(alias)
+            if any(words[i:i + len(parts)] == parts for i in range(len(words))):
+                found.append((name, dict(b.get("cost") or {})))
+                break
+    return found
+
+
+def shortfall_problem(message: str, plan: Optional[dict], brief: Any) -> Optional[str]:
+    """AI-PLAYER-POLISH: a reply said how much gold was missing and got the arithmetic wrong (the plan was right).
+    Every "N <resource> more / eksik" the message states must match what the game computes for the things named in
+    that sentence: against the resources now, or what is left after this plan's own actions."""
+    eco = _part(brief, "economy") if isinstance(brief, dict) else {}
+    if not eco:
+        return None
+    spent = {}
+    for a in (plan or {}).get("actions") or []:
+        cost = (_UNIT_BY_NAME.get(a.get("unit_type")) or {}).get("cost") if a.get("action_type") == "TRAIN_UNIT" \
+            else (_BUILDINGS.get(a.get("building_type")) or {}).get("cost") if a.get("action_type") == "BUILD" else None
+        n = int(a.get("count") or 1) if a.get("action_type") == "TRAIN_UNIT" else 1
+        for k, v in (cost or {}).items():
+            spent[k] = spent.get(k, 0) + v * n
+    nxt = situation_facts(brief).get("next_age") or {}
+    for sentence in re.split(r"[.!?\n]+", message):
+        named = _named_costs(sentence)
+        for m in _STATED_SHORT.finditer(sentence):
+            amount, word = next((m.group(i), m.group(i + 1)) for i in (1, 3, 5) if m.group(i))
+            res = _res_key(word)
+            have = int(eco.get(res, 0))
+            groups = named + ([("all of these", {res: sum(c.get(res, 0) for _, c in named)})] if len(named) > 1 else [])
+            right = {}
+            for what, cost in groups:
+                for base in (have, have - spent.get(res, 0)):
+                    if cost.get(res, 0) > base:
+                        right.setdefault(cost[res] - base, what)
+            if nxt.get("missing_resources", {}).get(res):
+                right.setdefault(nxt["missing_resources"][res], f"Age {nxt.get('key')}")
+            if not named or int(amount) in right:
+                continue
+            table = "; ".join(f"{what}: {cost.get(res, 0)} {res}" for what, cost in groups)
+            return (f"`message` says {amount} {word} more is needed, which is wrong. The game computes: {table}; the "
+                    f"player has {have} {res} now" + (f", {have - spent.get(res, 0)} after this plan's actions"
+                                                         if spent.get(res) else "")
+                    + ". Write the exact missing amount from these numbers, or leave the amount out")
+    return None
+
+
 def redundant_problem(question: str, plan: dict, brief: Any) -> Optional[str]:
     """Why a plan spends on what the facts say is not needed (a House with population to spare, a second Scout), or
     None. A question that names the thing itself is the player's choice."""
@@ -1178,6 +1244,10 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
         raise ModelRetry("The live situation and the tool data of this request were read from the game for this "
                          "request: they ARE the current state. Judge from them; do not say you cannot refresh, "
                          "re-check or verify the state." + _SILENT_FIX)
+    short = ctx.retry < ctx.max_retries and shortfall_problem(
+        reply.message, reply.plan if reply.kind == "plan" else None, ctx.deps.brief)
+    if short:
+        raise ModelRetry(short + _SILENT_FIX)
     question = str(ctx.prompt or "")
     earlier = any(isinstance(p, UserPromptPart) and str(p.content) != question
                   for m in ctx.messages for p in getattr(m, "parts", []))
@@ -1206,7 +1276,8 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
                        or idle_only_problem(question, reply.plan, _own_units(ctx))
                        or gather_problem(str(ctx.prompt or ""), reply.plan, ctx.deps.brief, _own_workers(ctx))
                        or redundant_problem(_asked(ctx), reply.plan, ctx.deps.brief)
-                       or (ctx.retry < ctx.max_retries and win_plan_problem(question, reply.plan)) or "")
+                       or (ctx.retry < ctx.max_retries and win_plan_problem(question, reply.plan))
+                       or "")
         # Asked once (the player may have meant the working unit) and never on the last try, which must be validated.
         if not problem and not ctx.deps.busy_warned and ctx.retry < ctx.max_retries:
             problem = busy_unit_problem(reply.plan, _own_units(ctx)) or ""

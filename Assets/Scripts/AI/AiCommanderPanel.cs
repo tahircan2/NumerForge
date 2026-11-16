@@ -61,10 +61,10 @@ public class AiCommanderPanel : MonoBehaviour
     [SerializeField] private Button retryButton;
 
     // ── Runtime state ─────────────────────────────────────────────────────
-    private ActionPlanData _pendingPlan;  // Section 64.1: single pending plan
+    [NonSerialized] private ActionPlanData _pendingPlan;  // Section 64.1: single pending plan
     private int _layoutState = -1;  // RefreshLayout: what is on screen now (plan shown, approvable, retry)
     private float _planShownAt, _nextAgeTick;  // real time: a waiting plan shows its age, the host still revalidates on approval
-    private ActionPlanData _shownPlan;    // last plan on screen, approvable or not (Why / Fix read it)
+    [NonSerialized] private ActionPlanData _shownPlan;    // last plan on screen, approvable or not (Why / Fix read it)
     private readonly List<(TMP_Text label, ActionData action, string prefix, string suffix)> costRows = new();
     private readonly HashSet<(Unit, string)> previewCasts = new();
     private float nextCostRefresh;
@@ -605,6 +605,8 @@ public class AiCommanderPanel : MonoBehaviour
             if (_pendingPlan != null) SetState("Hazır"); // not "Plan waiting" for a plan that is gone
             _pendingPlan = null;
             FinishPendingApprovals();
+            if (_shownPlan != null) ShowMessage(UiText.Translate("Maç bitti."), "", retry: false); // the card of an ended match goes
+            if (retryButton != null) retryButton.gameObject.SetActive(false);
             if (approveButton != null) approveButton.interactable = false;
             if (askButton != null) askButton.interactable = false;
         }
@@ -765,7 +767,7 @@ public class AiCommanderPanel : MonoBehaviour
                     string prefix = $"{mark}<b>{Plain(action?.description)}</b>\n<color=#E8C77A>";
                     string suffix = "</color>";
                     if (check != null && !check.valid)
-                        suffix += $"\n<color=#FF9A8E>{Plain(check.code)}: {Plain(check.message)}</color>";
+                        suffix += $"\n<color=#FF9A8E>{Plain(UiText.Reason($"[{check.code}: {check.message}]"))}</color>";
 
                     var tmpLabel = item.GetComponentInChildren<TMP_Text>();
                     var image = item.GetComponent<Image>();
@@ -793,7 +795,7 @@ public class AiCommanderPanel : MonoBehaviour
     }
 
     private int shownLanguage=-1;
-    private AgentGatewayResponse shownVerdict;
+    [NonSerialized] private AgentGatewayResponse shownVerdict;
 
     private static void SetText(TMP_Text tmp, string text)
     {
@@ -1516,11 +1518,11 @@ public class ActionData
         if (string.IsNullOrEmpty(targetUnitId)) targetUnitId = target_unit_id;
         if (string.IsNullOrEmpty(description))
         {
-            if (actionType == "TRAIN_UNIT") description = $"Train {count} {unitType}";
-            else if (actionType == "MOVE_GROUP") description = $"Move group to {targetZone}";
-            else if (actionType == "BUILD") description = $"Build {buildingType}";
-            else if (actionType == "RESEARCH") description = $"Research {technologyId}";
-            else if (actionType == "CAST_OPERATION") description = $"Cast {operationType} on {targetUnitId}";
+            if (actionType == "TRAIN_UNIT") description = UiText.Format("plan.step.train", count, UiText.Translate(unitType));
+            else if (actionType == "MOVE_GROUP") description = UiText.Format("plan.step.move", UiText.Translate(targetZone));
+            else if (actionType == "BUILD") description = UiText.Format("plan.step.build", UiText.Translate(buildingType));
+            else if (actionType == "RESEARCH") description = UiText.Format("plan.step.research", UiText.Translate(technologyId));
+            else if (actionType == "CAST_OPERATION") description = UiText.Format("plan.step.cast", UiText.Translate(operationType), targetUnitId);
         }
     }
 }

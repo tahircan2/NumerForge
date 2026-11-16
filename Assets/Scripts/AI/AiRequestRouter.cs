@@ -537,11 +537,14 @@ public class AiRequestRouter : MonoBehaviour
             cancel.downloadHandler = new DownloadHandlerBuffer();
             cancel.SetRequestHeader("Content-Type", "application/json");
             cancel.timeout = 5;
+            float cancelAt = Time.realtimeSinceStartup;
             yield return cancel.SendWebRequest();
-            // If the service cannot acknowledge cancellation, do not overlap its remaining request budget.
+            // If the service cannot acknowledge cancellation, do not overlap its remaining request budget. A refused
+            // connection means no service is running anything: the player sees the error now, not after 60 s.
             bool confirmed = CancellationConfirmed(cancel);
+            bool gone = cancel.result == UnityWebRequest.Result.ConnectionError && Time.realtimeSinceStartup - cancelAt < cancel.timeout - 1f;
             reply.reset_conversation = !confirmed;
-            if (!confirmed && Time.realtimeSinceStartup - sentAt < GatewayTimeoutSeconds)
+            if (!confirmed && !gone && Time.realtimeSinceStartup - sentAt < GatewayTimeoutSeconds)
                 yield return new WaitForSecondsRealtime(GatewayTimeoutSeconds - (Time.realtimeSinceStartup - sentAt));
         }
         cancelled |= cancelledRequests.Remove(q.req_id);
@@ -603,11 +606,9 @@ public class AiRequestRouter : MonoBehaviour
                 string message = GatewayErrorMessage(req.downloadHandler.text);
                 return $"AI server error ({req.responseCode}): {(string.IsNullOrEmpty(message) ? req.error : message)}";
             case UnityWebRequest.Result.ConnectionError:
-                return elapsed >= req.timeout - 1f
-                    ? $"The AI did not answer within {req.timeout} s."
-                    : $"AI server unreachable on the host ({req.error}). Is the agent server running?";
+                return elapsed >= req.timeout - 1f ? UiText.Format("ai.err.timeout", req.timeout) : UiText.Format("ai.err.unreachable");
             default:
-                return $"The AI reply could not be read ({req.error}).";
+                return UiText.Format("ai.err.unreadable", req.error);
         }
     }
 
