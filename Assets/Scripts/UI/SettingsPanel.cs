@@ -184,12 +184,12 @@ public static class SettingsPanel
     {
         var row = UiTheme.Rect(list.gameObject, label, Vector2.zero, Vector2.one);
         bool described = Descriptions.TryGetValue(label, out string desc);
-        row.gameObject.AddComponent<LayoutElement>().minHeight = described ? 56f : 36f;
-        UiTheme.Text(row.gameObject, "Label", new Vector2(0f, described ? 0.45f : 0f), new Vector2(0.4f, 1f), Vector2.zero, Vector2.zero, UiTheme.SizeBody,
+        row.gameObject.AddComponent<LayoutElement>().minHeight = described ? 76f : 36f;
+        UiTheme.Text(row.gameObject, "Label", new Vector2(0f, described ? 0.62f : 0f), new Vector2(0.4f, 1f), Vector2.zero, Vector2.zero, UiTheme.SizeBody,
             UiTheme.Ivory, label);
         if (described)
         {
-            var d = UiTheme.Text(row.gameObject, "Desc", Vector2.zero, new Vector2(0.41f, 0.5f), Vector2.zero, Vector2.zero, 12f, UiTheme.Muted, desc);
+            var d = UiTheme.Text(row.gameObject, "Desc", Vector2.zero, new Vector2(0.41f, 0.62f), Vector2.zero, Vector2.zero, 12f, UiTheme.Muted, desc);
             d.textWrappingMode = TextWrappingModes.Normal;
             d.enableAutoSizing = false;
         }

@@ -44,13 +44,22 @@ public class HudOverlay : MonoBehaviour
     // Quick access (2026-11-12): idle workers and idle production, one click away under the ribbon.
     private Button idleWorkerChip, idleProducerChip;
     private TMP_Text idleWorkerLabel, idleProducerLabel;
-    private int shownIdleWorkers = -1, shownIdleProducers = -1;
+    private int shownIdleWorkers = -1, shownIdleProducers = -1, shownLanguage = -1;
     private float idleWorkerClickAt = -1f;
+    private HudRibbonLayout ribbon;
 
     public static void SetQuickCounts(int idleWorkers, int idleProducers)
     {
         var o = Instance;
         if (o == null || o.idleWorkerChip == null) return;
+        if (o.shownLanguage != GameSettings.Language) { o.shownLanguage = GameSettings.Language; o.shownIdleWorkers = o.shownIdleProducers = -1; }
+        // The compact (two-row) ribbon is 52 units taller; keep the chips below it like the toasts.
+        if (o.ribbon == null) o.ribbon = FindAnyObjectByType<HudRibbonLayout>();
+        var row = (RectTransform)o.idleWorkerChip.transform.parent;
+        float y = o.ribbon != null && o.ribbon.Compact ? -152f : -100f;
+        if (row.anchoredPosition.y != y) row.anchoredPosition = new Vector2(row.anchoredPosition.x, y);
+        if (o.stripRow != null && o.stripRow.anchoredPosition.y != y - 40f) o.stripRow.anchoredPosition = new Vector2(o.stripRow.anchoredPosition.x, y - 40f);
+        if (o.cardRow != null && o.cardRow.anchoredPosition.y != y - 80f) o.cardRow.anchoredPosition = new Vector2(o.cardRow.anchoredPosition.x, y - 80f);
         if (idleWorkers != o.shownIdleWorkers)
         {
             o.shownIdleWorkers = idleWorkers;

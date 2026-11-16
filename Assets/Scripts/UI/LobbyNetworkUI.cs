@@ -354,7 +354,7 @@ public class LobbyNetworkUI : MonoBehaviour
         credits = UiTheme.Panel(root, "Credits", new Vector2(0.25f, 0.1f), new Vector2(0.75f, 0.9f), UiTheme.WoodDark).gameObject;
         credits.SetActive(false);
         var body = Resources.Load<TextAsset>("UI/Credits");
-        var text = UiTheme.Text(credits, "Text", Vector2.zero, Vector2.one, new Vector2(30f, 50f), new Vector2(-30f, -30f),
+        var text = UiTheme.Text(credits, "Text", Vector2.zero, Vector2.one, new Vector2(30f, 72f), new Vector2(-30f, -30f),
             15f, UiTheme.Ivory, body != null ? body.text : "", TextAlignmentOptions.TopLeft);
         text.enableAutoSizing = true;
         text.fontSizeMin = 9f;
