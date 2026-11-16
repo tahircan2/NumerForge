@@ -918,6 +918,7 @@ public class AiCommanderPanel : MonoBehaviour
 
         bool executed = AiRequestRouter.DecidePlan(_currentPlayerId, planToExecute.plan_id, true, out string failReason, out string report);
         HudOverlay.Toast(executed ? UiText.Translate("Plan approved") : UiText.Format("ai.rejected",Plain(failReason)));
+        if (!executed) SetState("Hazır"); // a plan the host rejected on approval was not approved
         LogDecision(executed ? "APPROVE" : "REJECT_VALIDATION_FAILED", planToExecute, executed);
         ShowPlanResult(planToExecute, executed, string.IsNullOrEmpty(report) ? failReason : report);
         if (executed) OnPlanApproved?.Invoke(planToExecute);
