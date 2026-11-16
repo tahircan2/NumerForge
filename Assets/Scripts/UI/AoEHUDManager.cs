@@ -1013,10 +1013,8 @@ public class AoEHUDManager : MonoBehaviour
             SetStatus(UiText.Format("building.progress",b.ConstructionProgress*100f));
         else if (b is Academy acad && acad.CurrentResearch != null)
             SetStatus(UiText.Format("building.research",UiText.Translate(acad.CurrentResearch.name),acad.ResearchProgress*100f,acad.ResearchQueueCount));
-        else if (b.IsTraining)
-            SetStatus(QueueText(b));
         else
-            SetStatus("");
+            SetStatus(""); // the training queue already shows on the info line above
 
         if (selectionChanged)
         {
