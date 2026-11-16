@@ -55,6 +55,11 @@ public class EscMenuUI : MonoBehaviour
             if (IsOpen) SetOpen(false);
             return;
         }
+        // Input System's Submit is Enter only; the pause menu also presses the focused button on Space (C10).
+        if (IsOpen && !leaving && Keyboard.current?.spaceKey.wasPressedThisFrame == true
+            && UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject?.GetComponent<Button>() is Button pressed
+            && pressed.IsInteractable())
+            pressed.onClick.Invoke();
         if (leaving || !(Keyboard.current?.escapeKey.wasPressedThisFrame == true || Input.GetKeyDown(KeyCode.Escape))) return;
         if (confirm.activeSelf) { CloseConfirm(true); return; }
         if (help.activeSelf) { help.SetActive(false); return; }
