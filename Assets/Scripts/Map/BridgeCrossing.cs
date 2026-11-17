@@ -78,8 +78,7 @@ public class BridgeCrossing : MonoBehaviour
         // parallel (e.g. both roughly north-south, offset in X) can have overlapping Z ranges even
         // though they sit many meters apart in X. Without this a position merely sharing this
         // bridge's longitudinal range — regardless of how far sideways it actually is — would still
-        // "match" the corridor (observed: a unit near the center bridge got teleported onto the east
-        // bridge's railing by TryClampLateral).
+        // "match" the corridor and take the wrong bridge's deck height.
         if (lateralDist > halfWidth + LateralDetectionLimit) return false;
 
         return true;
