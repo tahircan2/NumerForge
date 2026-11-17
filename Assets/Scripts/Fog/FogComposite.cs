@@ -34,7 +34,7 @@ public class FogComposite : MonoBehaviour
 
     private static bool Linear => QualitySettings.activeColorSpace == ColorSpace.Linear;
     // Display-space luminance ratio vs. visible (GameSettings.FogExplored) as a buffer-space gain.
-    private static float ExploredGain => Linear ? Mathf.Pow(GameSettings.FogExplored, 2.2f) : GameSettings.FogExplored;
+    public static float ExploredGain => Linear ? Mathf.Pow(GameSettings.FogExplored, 2.2f) : GameSettings.FogExplored;
 
     public static void ApplyLook(Material m)
     {
@@ -45,13 +45,23 @@ public class FogComposite : MonoBehaviour
     }
 
     /// <summary>CPU twin of the shader's explored grade for an sRGB colour (minimap), so both views share one tone.</summary>
-    public static Color32 GradeExplored(Color32 srgb)
+    public static Color32 GradeExplored(Color32 srgb) => GradeExplored(srgb, ExploredGain);
+
+    // Lookup tables replace per-channel Pow: the minimap grades every terrain pixel at match start (G4).
+    private static readonly float[] ToLinear = BuildToLinear();
+    private static readonly byte[] ToSrgb = BuildToSrgb();
+    private static float[] BuildToLinear() { var t = new float[256]; for (int i = 0; i < 256; i++) t[i] = Mathf.GammaToLinearSpace(i / 255f); return t; }
+    private static byte[] BuildToSrgb() { var t = new byte[4096]; for (int i = 0; i < 4096; i++) t[i] = (byte)Mathf.RoundToInt(Mathf.LinearToGammaSpace(i / 4095f) * 255f); return t; }
+
+    /// <param name="gain">ExploredGain read once by the caller; it reads PlayerPrefs, too slow per pixel.</param>
+    public static Color32 GradeExplored(Color32 srgb, float gain)
     {
-        Color c = Linear ? ((Color)srgb).linear : (Color)srgb;
-        float l = 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
-        c = Color.Lerp(c, new Color(l, l, l), ExploredDesaturation) * ExploredGain;
-        c.a = 1f;
-        return Linear ? c.gamma : c;
+        bool linear = Linear;
+        float r = linear ? ToLinear[srgb.r] : srgb.r / 255f, g = linear ? ToLinear[srgb.g] : srgb.g / 255f, b = linear ? ToLinear[srgb.b] : srgb.b / 255f;
+        float l = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+        r = (r + (l - r) * ExploredDesaturation) * gain; g = (g + (l - g) * ExploredDesaturation) * gain; b = (b + (l - b) * ExploredDesaturation) * gain;
+        return linear ? new Color32(ToSrgb[(int)(Mathf.Clamp01(r) * 4095f + .5f)], ToSrgb[(int)(Mathf.Clamp01(g) * 4095f + .5f)], ToSrgb[(int)(Mathf.Clamp01(b) * 4095f + .5f)], 255)
+                      : new Color32((byte)(Mathf.Clamp01(r) * 255f + .5f), (byte)(Mathf.Clamp01(g) * 255f + .5f), (byte)(Mathf.Clamp01(b) * 255f + .5f), 255);
     }
 
     private void Restyle() { if (mat != null) ApplyLook(mat); }

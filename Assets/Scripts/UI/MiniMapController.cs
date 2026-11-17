@@ -173,7 +173,8 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         {
             exploredGrade = GameSettings.FogExplored;
             exploredPixels ??= new Color32[terrainPixels.Length];
-            for (int i = 0; i < terrainPixels.Length; i++) exploredPixels[i] = FogComposite.GradeExplored(terrainPixels[i]);
+            float gain = FogComposite.ExploredGain;
+            for (int i = 0; i < terrainPixels.Length; i++) exploredPixels[i] = FogComposite.GradeExplored(terrainPixels[i], gain);
         }
         Color32 exploredFlat = FogComposite.GradeExplored(VisibleColor);
 
