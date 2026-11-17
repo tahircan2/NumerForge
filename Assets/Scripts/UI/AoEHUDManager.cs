@@ -98,14 +98,14 @@ public class AoEHUDManager : MonoBehaviour
             }
         }
 
-        if (b is TownCenter townCenter && townCenter.GarrisonCount > 0)
+        if (b is GarrisonBuilding townCenter && townCenter.GarrisonCount > 0)
         {
             CreateGridButton(UiText.Format("command.unload",townCenter.GarrisonCount), "🏠", () =>
             {
                 bool ok = NetworkedActionRequest.Instance != null
                     ? NetworkedActionRequest.Instance.RequestUnloadAuthoritative(townCenter.teamId, townCenter.buildingId)
                     : townCenter.Unload() > 0;
-                ShowStatusMessage(ok ? "🏠 Units leave the Town Center." : "❌ Nothing to unload.");
+                ShowStatusMessage(ok ? $"🏠 Units leave the {townCenter.buildingType}." : "❌ Nothing to unload.");
             });
         }
 
@@ -1001,7 +1001,7 @@ public class AoEHUDManager : MonoBehaviour
             shownQueueCount = b.QueueCount;
             lastSelectedTarget = null; // "Cancel Last" appears/disappears and its count stays current
         }
-        if (b is TownCenter tc && tc.GarrisonCount != shownGarrisonCount)
+        if (b is GarrisonBuilding tc && tc.GarrisonCount != shownGarrisonCount)
         {
             shownGarrisonCount = tc.GarrisonCount;
             lastSelectedTarget = null; // Refresh Unload when host replication changes the garrison.

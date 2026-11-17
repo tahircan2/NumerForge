@@ -7,6 +7,7 @@ using UnityEngine.EventSystems;
 /// Handles real-time RTS building placement mode.
 /// Displays a grid-snapped ghost building that turns green when placement is valid
 /// and red when obstructed or out of bounds. Left-click places, Right-click/ESC cancels.
+/// Walls: press, drag and release lays a straight line of segments (one worker builds them in order).
 /// </summary>
 public class BuildingPlacementManager : MonoBehaviour
 {
@@ -30,6 +31,8 @@ public class BuildingPlacementManager : MonoBehaviour
     private Material invalidMaterial;
     private Renderer[] ghostRenderers;
     private bool ghostTintValid;
+    private Vector3? wallDragStart;
+    private readonly List<GameObject> wallPads = new List<GameObject>();
 
     private void Awake()
     {
@@ -98,12 +101,16 @@ public class BuildingPlacementManager : MonoBehaviour
 
         if (AoEHUDManager.Instance != null)
         {
-            AoEHUDManager.Instance.ShowStatusMessage($"Left-click to place {type}. Right-click or ESC to cancel.");
+            AoEHUDManager.Instance.ShowStatusMessage(type == BuildingType.Wall
+                ? "Click, or drag to lay a line of Wall. Right-click or ESC to finish."
+                : $"Left-click to place {type}. Right-click or ESC to cancel.");
         }
     }
 
     public void CancelPlacement()
     {
+        wallDragStart = null;
+        ClearWallPads();
         if (ghostObj != null)
         {
             Destroy(ghostObj);
@@ -149,6 +156,12 @@ public class BuildingPlacementManager : MonoBehaviour
             bool isValid = CheckPlacementValidity(snappedPos);
             if (isValid != ghostTintValid) { SetGhostTint(isValid); if (!isValid) BuildingFeedbackTween.PreviewInvalid(ghostObj.transform); }
 
+            if (activeBuildingType == BuildingType.Wall)
+            {
+                UpdateWallDrag(snappedPos);
+                return;
+            }
+
             // Place on left click
             if (Mouse.current.leftButton.wasPressedThisFrame)
             {
@@ -168,6 +181,93 @@ public class BuildingPlacementManager : MonoBehaviour
                 }
             }
         }
+    }
+
+    private void UpdateWallDrag(Vector3 cursor)
+    {
+        if (Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+            wallDragStart = cursor;
+        }
+        if (wallDragStart == null) return;
+
+        var line = WallLine(wallDragStart.Value, cursor);
+        ShowWallPads(line);
+        if (!Mouse.current.leftButton.wasReleasedThisFrame) return;
+
+        wallDragStart = null;
+        ClearWallPads();
+        PlaceWallLine(line);
+    }
+
+    /// <summary>Wall tile centres from <paramref name="from"/> to <paramref name="to"/>: a straight run along the longer axis.</summary>
+    private static List<Vector3> WallLine(Vector3 from, Vector3 to)
+    {
+        float cell = GridManager.Instance != null ? GridManager.Instance.nodeRadius * 2f : 1f;
+        Vector3 d = to - from;
+        int n = Mathf.RoundToInt(Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.z)) / cell);
+        var tiles = new List<Vector3>(n + 1);
+        for (int i = 0; i <= n; i++)
+        {
+            Vector3 p = SnapToFootprint(BuildingType.Wall, n == 0 ? from : Vector3.Lerp(from, to, (float)i / n));
+            if (tiles.Count == 0 || (tiles[tiles.Count - 1] - p).sqrMagnitude > 0.01f) tiles.Add(p);
+        }
+        return tiles;
+    }
+
+    private void ShowWallPads(List<Vector3> line)
+    {
+        float cell = GridManager.Instance != null ? GridManager.Instance.nodeRadius * 2f : 1f;
+        while (wallPads.Count < line.Count)
+        {
+            var pad = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(pad.GetComponent<Collider>());
+            pad.transform.localScale = new Vector3(cell * 0.9f, 0.1f, cell * 0.9f);
+            wallPads.Add(pad);
+        }
+        for (int i = 0; i < wallPads.Count; i++)
+        {
+            bool on = i < line.Count;
+            wallPads[i].SetActive(on);
+            if (!on) continue;
+            Vector3 p = line[i];
+            p.y = MapVisualBuilder.GetTerrainHeightAtWorld(p) + 0.05f;
+            wallPads[i].transform.position = p;
+            wallPads[i].GetComponent<Renderer>().sharedMaterial = IsPlacementLocationValid(BuildingType.Wall, line[i], activeWorker.teamId, out _) ? validMaterial : invalidMaterial;
+        }
+    }
+
+    private void ClearWallPads()
+    {
+        foreach (var pad in wallPads) if (pad != null) Destroy(pad);
+        wallPads.Clear();
+    }
+
+    private void PlaceWallLine(List<Vector3> line)
+    {
+        WorkerUnit worker = activeWorker;
+        if (worker == null || worker.IsDead) { CancelPlacement(); return; }
+        bool client = RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority;
+        var cost = GameData.GetBuilding(BuildingType.Wall).cost;
+        var eco = PlayerEconomy.Instance.GetEconomy(worker.teamId);
+        int placed = 0, wood = eco.wood;
+        foreach (var tile in line)
+        {
+            Vector3 pos = tile;
+            pos.y = MapVisualBuilder.GetTerrainHeightAtWorld(pos);
+            if (wood < cost.wood || !IsPlacementLocationValid(BuildingType.Wall, pos, worker.teamId, out _)) continue;
+            bool ok = client
+                ? NetworkedActionRequest.Instance != null && NetworkedActionRequest.Instance.RequestBuildAuthoritative(worker.teamId, worker.unitId, BuildingType.Wall, pos)
+                : worker.CommandBuildBuilding(BuildingType.Wall, pos);
+            if (!ok) continue;
+            placed++;
+            wood -= cost.wood; // a client's economy updates only when the host replies
+        }
+        if (AoEHUDManager.Instance != null)
+            AoEHUDManager.Instance.ShowStatusMessage(placed > 0
+                ? $"🏗️ {placed} wall segment(s) queued. Drag again for more; right-click or ESC to finish."
+                : "❌ Cannot build here! Location is occupied, obstructed, or out of bounds.");
     }
 
     private void SetGhostTint(bool valid)

@@ -1,7 +1,8 @@
 using UnityEngine;
 
-/// <summary>Watchtower — fires arrows at the nearest enemy in range (buildings.json arrow*). Host-only combat; no garrison.</summary>
-public class Tower : Building
+/// <summary>Watchtower — fires arrows at the nearest enemy in range (buildings.json arrow*) and shelters a few own units,
+/// each adding an arrow per volley (see GarrisonBuilding). Host-only combat.</summary>
+public class Tower : GarrisonBuilding
 {
     private float nextVolley;
 
@@ -14,11 +15,10 @@ public class Tower : Building
     protected override void Update()
     {
         base.Update();
-        if (IsDestroyed || IsUnderConstruction || !CombatSystem.IsAuthority || GameVictoryManager.Instance?.IsGameEnded == true) return;
+        if (!HostActive) return;
         nextVolley -= Time.deltaTime;
         if (nextVolley > 0f) return;
-        var def = GameData.GetBuilding(BuildingType.Tower);
-        nextVolley = def.arrowIntervalSeconds;
-        FireArrows(def, 1, 5f);
+        nextVolley = Def.arrowIntervalSeconds;
+        FireArrows(Def, VolleyArrows, 5f);
     }
 }

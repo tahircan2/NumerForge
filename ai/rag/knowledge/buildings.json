@@ -280,9 +280,9 @@
     "arrowDamage": 10,
     "arrowRange": 10,
     "arrowIntervalSeconds": 2.0,
-    "arrowsPerGarrisoned": 0,
-    "garrisonCapacity": 0,
-    "description": "Defensive Watchtower. Fires 1 arrow (10 damage minus armor, range 10) every 2 s at the nearest enemy unit and sees far. Cannot shelter units. Available from Age II. Requires Town Center."
+    "arrowsPerGarrisoned": 1,
+    "garrisonCapacity": 3,
+    "description": "Defensive Watchtower. Fires 1 arrow (10 damage minus armor, range 10) every 2 s at the nearest enemy unit and sees far. Shelters up to 3 own non-Siege units (Ctrl + right-click), each adding 1 arrow per volley; Unload lets them out. Available from Age II. Requires Town Center."
   },
   {
     "id": "building_wall_v1",

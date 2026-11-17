@@ -3783,8 +3783,8 @@
     },
     {
       "key": "desc.Tower",
-      "en": "Defensive Watchtower. Fires 1 arrow (10 damage minus armor, range 10) every 2 s at the nearest enemy unit and sees far. Cannot shelter units. Available from Age II. Requires Town Center.",
-      "tr": "Savunma kulesi. En yakın düşman birime 2 sn'de bir ok atar (10 hasar eksi zırh, menzil 10) ve uzağı görür. Birim barındırmaz. Çağ II'den itibaren. Ana Kale gerekir.",
+      "en": "Defensive Watchtower. Fires 1 arrow (10 damage minus armor, range 10) every 2 s at the nearest enemy unit and sees far. Shelters up to 3 own non-Siege units (Ctrl + right-click), each adding 1 arrow per volley; Unload lets them out. Available from Age II. Requires Town Center.",
+      "tr": "Savunma kulesi. En yakın düşman birime 2 sn'de bir ok atar (10 hasar eksi zırh, menzil 10) ve uzağı görür. En fazla 3 kendi birimini (kuşatma hariç, Ctrl + sağ tık) barındırır; her biri atışa 1 ok ekler, Boşalt ile çıkarlar. Çağ II'den itibaren. Ana Kale gerekir.",
       "keyed": true
     },
     {

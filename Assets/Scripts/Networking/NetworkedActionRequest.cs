@@ -650,9 +650,9 @@ public class NetworkedActionRequest : MonoBehaviour
     public bool ExecuteHostGarrisonValidation(string requestingPlayerId, string unitId, string buildingId)
     {
         if (RejectEndedMatch()) return false;
-        var tc = FindBuildingByName(buildingId) as TownCenter;
+        var tc = FindBuildingByName(buildingId) as GarrisonBuilding;
         Unit unit = FindUnitById(unitId);
-        if (tc == null || unit == null || tc.teamId != requestingPlayerId || unit.teamId != requestingPlayerId) { HostRejectReason = "unit or Town Center not found"; return false; }
+        if (tc == null || unit == null || tc.teamId != requestingPlayerId || unit.teamId != requestingPlayerId) { HostRejectReason = "unit or shelter (Town Center/Tower) not found"; return false; }
         if (!tc.CommandGarrison(unit)) { HostRejectReason = "cannot garrison (full, Siege, or under construction)"; return false; }
         return true;
     }
@@ -660,8 +660,8 @@ public class NetworkedActionRequest : MonoBehaviour
     public bool ExecuteHostUnloadValidation(string requestingPlayerId, string buildingId)
     {
         if (RejectEndedMatch()) return false;
-        var tc = FindBuildingByName(buildingId) as TownCenter;
-        if (tc == null || tc.teamId != requestingPlayerId) { HostRejectReason = "Town Center not found"; return false; }
+        var tc = FindBuildingByName(buildingId) as GarrisonBuilding;
+        if (tc == null || tc.teamId != requestingPlayerId) { HostRejectReason = "shelter (Town Center/Tower) not found"; return false; }
         tc.Unload();
         return true;
     }
