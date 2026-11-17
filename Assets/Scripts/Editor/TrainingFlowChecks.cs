@@ -67,7 +67,7 @@ public static class TrainingFlowChecks
                 Check(GameSettings.TryBindCommand(UnityEngine.InputSystem.Key.R, UnityEngine.InputSystem.Key.N, out _), "Practice command must be rebindable.");
                 foreach (int lang in new[] { 0, 1 })
                 {
-                    PlayerPrefs.SetInt("set.language", lang);
+                    PlayerPrefs.SetInt("set.language", lang); GameSettings.ReloadPrefs();
                     typeof(TrainingFlow).GetMethod("Refresh", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(flow, null);
                     var text = (TMPro.TMP_Text)typeof(TrainingFlow).GetField("instructions", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(flow);
                     Check(text.text.Contains("N =") && text.text.Contains(lang == 0 ? "N tuşuna" : "Press N"), "Practice must show the live remapped ADD shortcut.");
@@ -81,7 +81,7 @@ public static class TrainingFlowChecks
             {
                 for (int i = 0; i < bindings.Length; i++) GameSettings.TryBindCommand(GameSettings.CommandDefaults[i], bindings[i], out _);
                 for (int i = 0; i < bindingPrefs.Length; i++) if (!bindingPrefs[i]) PlayerPrefs.DeleteKey("set.key." + GameSettings.CommandDefaults[i]);
-                if (languageExisted) PlayerPrefs.SetInt("set.language", language); else PlayerPrefs.DeleteKey("set.language");
+                if (languageExisted) PlayerPrefs.SetInt("set.language", language); else PlayerPrefs.DeleteKey("set.language"); GameSettings.ReloadPrefs();
                 UiTheme.RefreshLanguage();
                 PlayerPrefs.Save();
             }

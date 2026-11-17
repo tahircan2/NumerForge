@@ -177,6 +177,15 @@ public class VisualBenchmark : MonoBehaviour
         counters.Add(new Metric(ProfilerCategory.Memory, "Gfx Used Memory", "MiB", 1d / (1024 * 1024)));
         int startUnits = FogOfWarManager.RegisteredUnits.Count;
         float started = Time.realtimeSinceStartup, nextMove = started; int pass = 0;
+        // Development builds only: a short Profiler capture for script-level attribution (release has no script markers).
+        string profileLog = Debug.isDebugBuild ? Arg("-bench-profile", "") : "";
+        if (profileLog != "")
+        {
+            UnityEngine.Profiling.Profiler.maxUsedMemory = 256 * 1024 * 1024;
+            UnityEngine.Profiling.Profiler.logFile = profileLog;
+            UnityEngine.Profiling.Profiler.enableBinaryLog = true;
+            UnityEngine.Profiling.Profiler.enabled = true;
+        }
         sampling = true;
         Debug.Log("[VisualBench] sampling " + count + " units; disabled=" + disabled);
         while (Time.realtimeSinceStartup - started < seconds)
@@ -193,6 +202,7 @@ public class VisualBenchmark : MonoBehaviour
             yield return null;
         }
         sampling = false;
+        if (profileLog != "") { UnityEngine.Profiling.Profiler.enabled = false; UnityEngine.Profiling.Profiler.logFile = ""; }
         Debug.Log("[VisualBench] sampling finished; awaiting rendered capture");
         float duration = Time.realtimeSinceStartup - started;
         string shot = Path.ChangeExtension(output, ".png");

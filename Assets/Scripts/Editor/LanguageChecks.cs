@@ -118,6 +118,7 @@ public static class LanguageChecks
         finally
         {
             if(existed) PlayerPrefs.SetInt("set.language",old); else PlayerPrefs.DeleteKey("set.language");
+            GameSettings.ReloadPrefs();
             EditorSceneManager.CloseScene(scene,true); SceneManager.SetActiveScene(previous); UiTheme.RefreshLanguage();
         }
     }

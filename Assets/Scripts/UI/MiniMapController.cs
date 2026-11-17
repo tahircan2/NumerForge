@@ -29,6 +29,7 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
     // 10 Hz mini-map radar update ticker
     private const float MiniMapInterval = 0.1f;
     private float updateTimer = 0f;
+    private FogState[] tileFog;
 
     private static readonly Color32 VisibleColor = new Color32(61, 56, 43, 255);
     private static readonly Color32 UnchartedColor = new Color32(13, 24, 41, 255);
@@ -85,6 +86,7 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         texW = Mathf.RoundToInt(w * scale); texH = Mathf.RoundToInt(h * scale);
         mapTexture = new Texture2D(texW, texH, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
         mapPixels = new Color32[texW * texH];
+        tileFog = new FogState[w * h];
         terrainPixels = exploredPixels = null;
         bakedRoot = null;
         if (miniMapImage != null) miniMapImage.texture = mapTexture;
@@ -93,8 +95,10 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
     // One top-down orthographic render of the ground, river and bridges per generated map; fog only darkens it afterwards.
     private void BakeTerrain()
     {
+        // A destroyed root compares null, so a regenerated map is still re-baked; Find scans the whole scene, so not per frame.
+        if (bakedRoot != null || mapTexture == null) return;
         var root = GameObject.Find("MapVisuals");
-        if (root == null || root == bakedRoot || mapTexture == null) return;
+        if (root == null) return;
         bakedRoot = root;
 
         const int layer = 31;
@@ -173,13 +177,17 @@ public class MiniMapController : MonoBehaviour, IPointerDownHandler, IDragHandle
         }
         Color32 exploredFlat = FogComposite.GradeExplored(VisibleColor);
 
-        // 1. Supersampled terrain never bypasses the player's fog tile.
+        // 1. Supersampled terrain never bypasses the player's fog tile. One fog query per tile, not per pixel.
+        if (fog != null)
+            for (int ty = 0; ty < gridH; ty++)
+                for (int tx = 0; tx < gridW; tx++)
+                    tileFog[ty * gridW + tx] = fog.GetTileState(localTeam, tx, ty);
         for (int y = 0; y < texH; y++)
         {
-            int row = y * texW;
+            int row = y * texW, tileRow = y * gridH / texH * gridW;
             for (int x = 0; x < texW; x++)
             {
-                FogState fs = fog != null ? fog.GetTileState(localTeam, x * gridW / texW, y * gridH / texH) : FogState.Visible;
+                FogState fs = fog != null ? tileFog[tileRow + x * gridW / texW] : FogState.Visible;
                 mapPixels[row + x] = fs switch
                 {
                     FogState.Unexplored => UnchartedColor,
