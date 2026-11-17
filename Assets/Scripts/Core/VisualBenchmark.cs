@@ -22,7 +22,9 @@ public class VisualBenchmark : MonoBehaviour
         public uint seed;
         public float seconds, uiScale, firstFiveSecondsMaxMs;
         public bool isEditor, focused, frameTimingEnabled, screenshotCaptured;
-        public int unfocusedSamples;
+        public int unfocusedSamples, gcCollections;
+        public string map, bots, qualityCycle;
+        public double totalMemStartMb, totalMemEndMb; // release players report no Gfx memory; sample VRAM externally (nvidia-smi)
         public Vector3 cameraPosition, cameraRotation;
         public Distribution[] metrics;
     }
@@ -87,6 +89,7 @@ public class VisualBenchmark : MonoBehaviour
         var args = Environment.GetCommandLineArgs(); int index = Array.IndexOf(args, key);
         return index >= 0 && index + 1 < args.Length ? args[index + 1] : fallback;
     }
+    private static bool Has(string key) => Array.IndexOf(Environment.GetCommandLineArgs(), key) >= 0;
     private static int Number(string key, int fallback, int min, int max) =>
         int.TryParse(Arg(key, ""), out int value) ? Mathf.Clamp(value, min, max) : fallback;
     private void Update()
@@ -108,7 +111,13 @@ public class VisualBenchmark : MonoBehaviour
             yield return null;
         }
         yield return null;
-        int count = Number("-bench-units", 42, 2, 200), seconds = Number("-bench-seconds", 60, 10, 600);
+        int count = Number("-bench-units", 42, 2, 200), seconds = Number("-bench-seconds", 60, 10, 3600);
+        bool match = Has("-bench-match"); // real match: rule-based bot vs bot, no spawned army or scripted moves
+        string mapArg = Arg("-bench-map", "small");
+        var preset = mapArg switch { "small" => MapPresetId.Small_1v1, "medium" => MapPresetId.Medium_2v2, "large" => MapPresetId.Large_4v4,
+            _ => throw new ArgumentException("Unknown diagnostic -bench-map") };
+        string botLevel = Arg("-bench-bot", "Hard");
+        int qualityCycle = Number("-bench-quality-cycle", 0, 0, 600);
         uint seed = (uint)Number("-bench-seed", 1001, 1, int.MaxValue);
         QualitySettings.SetQualityLevel(Number("-bench-quality", 5, 0, QualitySettings.names.Length - 1), true);
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-bench-cascades") >= 0)
@@ -127,10 +136,12 @@ public class VisualBenchmark : MonoBehaviour
             case "none": post.antialiasingMode = UnityEngine.Rendering.PostProcessing.PostProcessLayer.Antialiasing.None; break;
             default: throw new ArgumentException("Unknown diagnostic -bench-aa mode");
         }
-        LobbyNetworkUI.SelectedPresetId = MapPresetId.Small_1v1; LobbyNetworkUI.SelectedSeed = seed;
-        var net = RTSNetworkManager.Instance; net.ConfigureSolo();
+        LobbyNetworkUI.SelectedPresetId = preset; LobbyNetworkUI.SelectedSeed = seed;
+        var net = RTSNetworkManager.Instance;
+        if (match) net.botDifficulty = botLevel;
+        net.ConfigureSolo();
         UnityEngine.Random.InitState(unchecked((int)seed)); // Opt-in diagnostic: identical cosmetic scatter, not just map topology.
-        net.StartSoloMatch(false);
+        net.StartSoloMatch(match);
         StartCoroutine(TrackFirstSeconds());
         if (net.lobbyState != NetworkLobbyState.InGame) { Debug.LogError("[VisualBench] FAIL match start"); Application.Quit(1); yield break; }
         yield return null;
@@ -138,14 +149,19 @@ public class VisualBenchmark : MonoBehaviour
         Vector3 centre = home.transform.position + Vector3.back * 12;
         var types = new[] { UnitType.Spearman, UnitType.Archer, UnitType.Cavalry, UnitType.NumericAdept, UnitType.Siege };
         // Diagnostic population uses the same native factory as NetBench; this is not earned army/economy acceptance.
-        int toSpawn = Mathf.Max(0, count - FogOfWarManager.RegisteredUnits.Count);
+        if (match)
+        {
+            var p1 = new GameObject("SoloBotController (Player1)").AddComponent<SoloBotController>();
+            p1.Team = "Player1"; p1.DifficultyOverride = botLevel;
+        }
+        int toSpawn = match ? 0 : Mathf.Max(0, count - FogOfWarManager.RegisteredUnits.Count);
         for (int i = 0; i < toSpawn; i++)
         {
             var unit = Unit.Create(types[i % types.Length], "Player1", centre + new Vector3(i % 12 - 6, 0, i / 12 - 4) * 1.5f);
             unit.unitId = "VisualBench_" + i; unit.holdGround = true; army.Add(unit);
         }
         yield return null;
-        SelectionManager.Instance.SelectUnits(army.Take(5));
+        if (army.Count > 0) SelectionManager.Instance.SelectUnits(army.Take(5));
         SelectionManager.Instance.enabled = false; // Diagnostic view/selection must not change with desktop input.
         string disabled = Arg("-bench-disable", "");
         foreach (string feature in disabled.Split(','))
@@ -197,7 +213,8 @@ public class VisualBenchmark : MonoBehaviour
         counters.Add(new Metric(ProfilerCategory.Memory, "GC Allocated In Frame", "bytes", 1));
         counters.Add(new Metric(ProfilerCategory.Memory, "Total Used Memory", "MiB", 1d / (1024 * 1024)));
         counters.Add(new Metric(ProfilerCategory.Memory, "Gfx Used Memory", "MiB", 1d / (1024 * 1024)));
-        int startUnits = FogOfWarManager.RegisteredUnits.Count;
+        int startUnits = FogOfWarManager.RegisteredUnits.Count, gcStart = GC.CollectionCount(0), nextTier = 0;
+        float nextSwitch = Time.realtimeSinceStartup + qualityCycle;
         float started = Time.realtimeSinceStartup, nextMove = started; int pass = 0;
         // Development builds only: a short Profiler capture for script-level attribution (release has no script markers).
         string profileLog = Debug.isDebugBuild ? Arg("-bench-profile", "") : "";
@@ -213,7 +230,15 @@ public class VisualBenchmark : MonoBehaviour
         while (Time.realtimeSinceStartup - started < seconds)
         {
             if (pan) benchCamera.transform.position = cameraStart + Vector3.right * (20f * Mathf.Sin((Time.realtimeSinceStartup - started) * 0.8f));
-            if (Time.realtimeSinceStartup >= nextMove)
+            if (qualityCycle > 0 && Time.realtimeSinceStartup >= nextSwitch)
+            {
+                // Same calls as GameSettings.Apply's quality branch, without writing player preferences.
+                nextSwitch += qualityCycle; nextTier = (nextTier + 1) % QualitySettings.names.Length;
+                QualitySettings.SetQualityLevel(nextTier, true); QualitySettings.vSyncCount = 0;
+                foreach (var q in FindObjectsByType<QualityAntiAliasing>(FindObjectsInactive.Include)) q.Apply();
+                Debug.Log("[VisualBench] quality -> " + QualitySettings.names[nextTier]);
+            }
+            if (!match && Time.realtimeSinceStartup >= nextMove)
             {
                 nextMove = Time.realtimeSinceStartup + 5; pass++;
                 foreach (var unit in army)
@@ -230,19 +255,23 @@ public class VisualBenchmark : MonoBehaviour
         string shot = Path.ChangeExtension(output, ".png");
         yield return new WaitForEndOfFrame();
         bool captured = Capture(shot);
+        var used = counters.First(x => x.name == "Total Used Memory").values;
+        double totalStart = used.Count > 0 ? used[0] : -1, totalEnd = used.Count > 0 ? used[used.Count - 1] : -1;
         var metrics = new List<Distribution> { Summarize("unscaled frame interval", "ms", frames) };
         metrics.AddRange(counters.Select(x => Summarize(x.name, x.unit, x.values)));
         var report = new Report { utc = DateTime.UtcNow.ToString("o"), unity = Application.unityVersion, version = Application.version,
             ssot = GameData.ContentFingerprint, cpu = SystemInfo.processorType, gpu = SystemInfo.graphicsDeviceName,
             api = SystemInfo.graphicsDeviceType.ToString(), os = SystemInfo.operatingSystem,
-            quality = QualitySettings.names[QualitySettings.GetQualityLevel()], postAa = post.antialiasingMode.ToString(), workload = "Small " + (pan ? "panning" : "fixed") + " camera native mixed army, movement every 5s; no bot/combat; disabled=" + disabled, screenshot = shot,
+            quality = QualitySettings.names[QualitySettings.GetQualityLevel()], postAa = post.antialiasingMode.ToString(), workload = match ? mapArg + " " + (pan ? "panning" : "fixed") + " camera, " + botLevel + " bot vs " + botLevel + " bot real match; disabled=" + disabled
+                : "Small " + (pan ? "panning" : "fixed") + " camera native mixed army, movement every 5s; no bot/combat; disabled=" + disabled, screenshot = shot,
             width = Screen.width, height = Screen.height, ramMb = SystemInfo.systemMemorySize, graphicsCapacityMb = SystemInfo.graphicsMemorySize,
             requestedUnits = count, startUnits = startUnits, endUnits = FogOfWarManager.RegisteredUnits.Count, seed = seed,
             frameCap = Application.targetFrameRate, vsync = QualitySettings.vSyncCount, msaa = QualitySettings.antiAliasing, shadowCascades = QualitySettings.shadowCascades,
             seconds = duration, uiScale = GameSettings.UiScale, firstFiveSecondsMaxMs = firstFiveMax, cameraPosition = Camera.main.transform.position,
             isEditor = Application.isEditor, focused = Application.isFocused, frameTimingEnabled = FrameTimingManager.IsFeatureEnabled(),
             screenshotCaptured = captured,
-            unfocusedSamples = unfocusedSamples,
+            unfocusedSamples = unfocusedSamples, gcCollections = GC.CollectionCount(0) - gcStart, map = mapArg, bots = match ? botLevel : "",
+            qualityCycle = qualityCycle > 0 ? qualityCycle + " s" : "", totalMemStartMb = totalStart, totalMemEndMb = totalEnd,
             cameraRotation = Camera.main.transform.eulerAngles, metrics = metrics.ToArray() };
         File.WriteAllText(output, JsonUtility.ToJson(report, true));
         Debug.Log("[VisualBench] complete " + output);
