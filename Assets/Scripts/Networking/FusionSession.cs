@@ -160,6 +160,7 @@ public class FusionSession : MonoBehaviour
                 GameMode = asHost ? GameMode.Host : GameMode.Client,
                 SessionName = sessionName,
                 PlayerCount = 2,
+                ConnectionToken = Encoding.UTF8.GetBytes(Application.version),
             });
             var result = await starting;
             starting = null;
@@ -184,6 +185,10 @@ public class FusionSession : MonoBehaviour
             }
             if (asHost) { Debug.LogError($"[FusionSession] StartGame failed: {result.ShutdownReason} {result.ErrorMessage}"); SetLink(taken ? Link.RoomTaken : Link.Failed, sessionName); return; }
             if (result.ShutdownReason == ShutdownReason.GameIsFull) { SetLink(Link.Failed, "Oda dolu"); return; }
+            // Refused (other build version or a match in progress): retrying cannot help a join from the menu. A rejoin
+            // after a match (patience 0) keeps waiting for the host's next lobby.
+            if (result.ShutdownReason == ShutdownReason.ConnectionRefused && patience > 0f)
+            { SetLink(Link.Failed, UiText.Format("network.refused", Application.version)); return; }
             Debug.LogWarning($"[FusionSession] Room '{sessionName}' not joinable yet ({result.ShutdownReason}); retrying.");
             if (patience > 0f && Time.realtimeSinceStartup >= giveUp) { SetLink(Link.RoomNotFound, sessionName); return; }
             await System.Threading.Tasks.Task.Delay(2000);
@@ -235,10 +240,16 @@ public class FusionSession : MonoBehaviour
     }
 
     // A running match has no seat to (re)join: the map, fog and state were never sent to a newcomer.
+    // Builds must match exactly (bundleVersion; bump it when the protocol, data or map generation changes).
+    public static bool VersionAccepted(byte[] token, string hostVersion) =>
+        token != null && token.Length > 0 && Encoding.UTF8.GetString(token) == hostVersion;
+
     private static void OnConnectRequest(NetworkRunner runner, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token)
     {
-        if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame) return;
-        Debug.LogWarning($"[FusionSession] Refused connect from {request.RemoteAddress}: match in progress.");
+        bool inGame = RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame;
+        if (!inGame && VersionAccepted(token, Application.version)) return;
+        Debug.LogWarning($"[FusionSession] Refused connect from {request.RemoteAddress}: " +
+                         (inGame ? "match in progress." : $"version mismatch (host {Application.version})."));
         request.Refuse();
     }
 
@@ -438,10 +449,21 @@ public class FusionSession : MonoBehaviour
     // The client builds nothing from its own lobby values: it regenerates the host's config and must reach its hash.
     private static void ApplyHostMap(NetworkRunner runner, string json)
     {
-        MatchMapConfig config = JsonUtility.FromJson<MatchMapConfig>(json);
-        var ack = MapNetworkHandshake.ProcessHostConfigOnClient(TeamOf(runner, runner.LocalPlayer), config, out MapRuntimeContext context);
-        if (ack.isReady && MapLifecycleManager.Instance != null) MapLifecycleManager.Instance.ApplyMap(context);
-        else if (ack.isReady) ack = new MapReadyAckPayload(ack.playerId, ack.mapHash, false, "NO_MAP_LIFECYCLE");
+        MatchMapConfig config = null;
+        MapReadyAckPayload ack;
+        // Any failure still answers, so the host aborts with a reason instead of waiting for the ack timeout.
+        try
+        {
+            config = JsonUtility.FromJson<MatchMapConfig>(json);
+            ack = MapNetworkHandshake.ProcessHostConfigOnClient(TeamOf(runner, runner.LocalPlayer), config, out MapRuntimeContext context);
+            if (ack.isReady && MapLifecycleManager.Instance != null) MapLifecycleManager.Instance.ApplyMap(context);
+            else if (ack.isReady) ack = new MapReadyAckPayload(ack.playerId, ack.mapHash, false, "NO_MAP_LIFECYCLE");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogException(e);
+            ack = new MapReadyAckPayload(TeamOf(runner, runner.LocalPlayer), "", false, "CLIENT_EXCEPTION: " + e.Message);
+        }
         Debug.Log($"[FusionSession] Host map seed {config?.seed}: {(ack.isReady ? "applied" : "FAILED " + ack.clientError)}");
         string error = ack.clientError ?? "";
         FusionCommands.Rpc_MapAck(runner, ack.isReady, ack.mapHash ?? "", error.Length > 150 ? error.Substring(0, 150) : error);
@@ -619,6 +641,21 @@ public class FusionCommands : SimulationBehaviour
         if (runner == null || !runner.IsServer) return;
         Rpc_LobbyState(runner, net.isHostReady, net.isClientReady, net.countdownTimer,
             net.lobbyState == NetworkLobbyState.InGame, (int)LobbyNetworkUI.SelectedPresetId, LobbyNetworkUI.SelectedSeed, DebugCheatManager.CheatsAvailable, MatchModifiers.Mask);
+    }
+
+    public static void SendLobbyNotice(string reason)
+    {
+        NetworkRunner runner = LiveRunner();
+        if (runner == null || !runner.IsServer) return;
+        Rpc_LobbyNotice(runner, reason.Length > 150 ? reason.Substring(0, 150) : reason);
+    }
+
+    // The next lobby push (0.25 s) refreshes the client's lobby UI, which shows the notice.
+    [Rpc(TickAligned = false)]
+    private static void Rpc_LobbyNotice(NetworkRunner runner, string reason)
+    {
+        if (!FusionSession.IsCurrentRunner(runner) || runner.IsServer || RTSNetworkManager.Instance == null) return;
+        RTSNetworkManager.Instance.lobbyNotice = reason;
     }
 
     [Rpc(TickAligned = false)]

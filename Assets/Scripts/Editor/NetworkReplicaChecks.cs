@@ -143,6 +143,28 @@ public static class NetworkReplicaChecks
             sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0);
             Check((Vector3)velocity.GetValue(track) == Vector3.zero && FogOfWarManager.RegisteredUnits.Count == 1,
                 "Duplicate timestamp must remain finite and must not duplicate units before Start.");
+            // Photon phase 1: a throwing section must not stop the rest; its warning is rate limited.
+            var warned = new Dictionary<string, float>();
+            var shouldWarn = typeof(ClientNetworkSync).GetMethod("ShouldWarn", BindingFlags.NonPublic | BindingFlags.Static);
+            bool Warn(string n, float t) => (bool)shouldWarn.Invoke(null, new object[] { warned, n, t });
+            Check(Warn("a", 0f) && !Warn("a", 4.9f) && Warn("a", 5f) && Warn("b", 5.1f), "Section warning is first per section, then at most every 5 s.");
+            var seam = typeof(ClientNetworkSync).GetField("beforeSection", BindingFlags.Instance | BindingFlags.NonPublic);
+            seam.SetValue(sync, (Action<string>)(s => { if (s == "outcomes") throw new InvalidOperationException("injected"); }));
+            worker.hp = 21; academy.hp = 60; snapshot.simulation_time += 0.1;
+            sync.ApplyHostSnapshot(JsonUtility.ToJson(snapshot), 0);
+            seam.SetValue(sync, null);
+            Check(unit.currentHealth == 21 && building.currentHealth == 60, "A throwing early section must not stop units and buildings from applying.");
+            Check(!RTSNetworkManager.MapHandshakeTimedOut(100f, 100f + RTSNetworkManager.MapHandshakeTimeoutSeconds - 0.1f)
+                && RTSNetworkManager.MapHandshakeTimedOut(100f, 100f + RTSNetworkManager.MapHandshakeTimeoutSeconds),
+                "The host gives up on a missing map ack after the timeout, not before.");
+            Check(!MapNetworkHandshake.VerifyClientAck(new MapReadyAckPayload("Player2", "", false, "CLIENT_EXCEPTION: x"), "hash", out string ackReason)
+                && ackReason == "CLIENT_EXCEPTION: x", "A failed client map apply reaches the host as an abort reason.");
+            Check(FusionSession.VersionAccepted(System.Text.Encoding.UTF8.GetBytes("1.0"), "1.0")
+                && !FusionSession.VersionAccepted(System.Text.Encoding.UTF8.GetBytes("1.1"), "1.0")
+                && !FusionSession.VersionAccepted(null, "1.0") && !FusionSession.VersionAccepted(new byte[0], "1.0"),
+                "Joins need the host's exact build version; a missing token is refused.");
+            Check(!string.IsNullOrEmpty(UiText.Format("network.refused", "1.0")) && !string.IsNullOrEmpty(UiText.Format("lobby.start_failed", "X")),
+                "Refusal and start-failure texts exist.");
             var session = go.AddComponent<FusionSession>();
             var pending = (Dictionary<Fusion.PlayerRef, (int sequence, float sentAt)>)typeof(FusionSession)
                 .GetField("awaitingAck", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(session);
@@ -192,7 +214,7 @@ public static class NetworkReplicaChecks
             Check(ownDead.Exists(u => u.unit_id == worker.unit_id && u.team_id == "Player2" && u.hp == 0)
                 && !hiddenDead.Exists(u => u.unit_id == worker.unit_id), "Death notifications must preserve owner and never cross into a hidden enemy view.");
             ((IDictionary)typeof(UnityLiveStateBridge).GetField("recentlyDeadUnits", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null)).Clear();
-            Debug.Log("[NetworkReplicaChecks] PASS: replica state, host-time velocity, ACK recovery, RPC pacing, selected-building authority and hidden deaths.");
+            Debug.Log("[NetworkReplicaChecks] PASS: replica state, host-time velocity, ACK recovery, RPC pacing, selected-building authority, hidden deaths, section isolation, map-ack timeout and version gate.");
         }
         finally
         {
