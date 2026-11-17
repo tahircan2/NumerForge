@@ -95,7 +95,7 @@ public static class SettingsPanel
         Cycle(list, refresher, "Kenar yumuşatma", () => GameSettings.AaNames[GameSettings.Aa],
             d => GameSettings.Aa = Wrap(GameSettings.Aa + d, GameSettings.AaNames.Length));
         Cycle(list, refresher, "Dikey senkron", () => GameSettings.VSync ? "Açık" : "Kapalı", _ => GameSettings.VSync = !GameSettings.VSync);
-        Cycle(list, refresher, "Kare sınırı", () => GameSettings.FrameCap == 0 ? "Sınırsız" : GameSettings.FrameCap + " FPS",
+        Cycle(list, refresher, "Kare sınırı", () => GameSettings.VSync ? "Dikey senkronla" : GameSettings.FrameCap == 0 ? $"Otomatik ({GameSettings.AutoFrameCap} FPS)" : GameSettings.FrameCap + " FPS",
             d => GameSettings.FrameCap = GameSettings.FrameCaps[Wrap(Array.IndexOf(GameSettings.FrameCaps, GameSettings.FrameCap) + d,
                 GameSettings.FrameCaps.Length)]);
         Slide(list, refresher, "Arayüz ölçeği", 0.8f, 1.25f, () => GameSettings.UiScale, v => GameSettings.UiScale = v,
