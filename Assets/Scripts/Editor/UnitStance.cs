@@ -320,6 +320,36 @@ public static class UnitStance
         return res;
     }
 
+    /// <summary>Ankle-to-toe vertical drop of a foot lying flat: the pitch a planted sole keeps.</summary>
+    static float SoleDrop(Rig r, bool left)
+    {
+        var toes = r.Bone(left ? HumanBodyBones.LeftToes : HumanBodyBones.RightToes);
+        return toes == null ? 0f : toes.position.y - r.Bone(left ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot).position.y;
+    }
+
+    /// <summary>Soft foot plant for work takes: sway around the loop-average spot is squeezed (tanh) to <paramref name="sway"/> metres,
+    /// the ankle never sinks below the clip's own ground and may only lift a little, and the sole is eased toward flat. Keeping a
+    /// small natural shift (rather than a hard pin) stops the legs reading as frozen; the world position stays with the host.</summary>
+    static void SoftPlant(Rig r, Vector3 anchorL, Vector3 anchorR, float groundL, float groundR, float soleL, float soleR, float sway)
+    {
+        var tr = r.go.transform; float lift = sway * 1.25f;
+        foreach (bool left in new[] { true, false })
+        {
+            var foot = r.Bone(left ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
+            var p = tr.InverseTransformPoint(foot.position); var a = left ? anchorL : anchorR; float g = left ? groundL : groundR;
+            var d = new Vector2(p.x - a.x, p.z - a.z); float m = d.magnitude;
+            if (m > 1e-5f) d = d / m * sway * (float)System.Math.Tanh(m / sway);
+            float h = p.y - g; h = h <= 0f ? 0f : lift * (float)System.Math.Tanh(h / lift);
+            SolveLeg(r, left, tr.TransformPoint(new Vector3(a.x + d.x, g + h, a.z + d.y)), 1f);
+            var toes = r.Bone(left ? HumanBodyBones.LeftToes : HumanBodyBones.RightToes);
+            if (toes == null) continue;
+            Vector3 v = toes.position - foot.position, flat = new Vector3(v.x, 0f, v.z);
+            if (flat.sqrMagnitude < 1e-6f) continue;
+            flat = flat.normalized * flat.magnitude + Vector3.up * (left ? soleL : soleR);
+            foot.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(v, flat), 0.6f) * foot.rotation;
+        }
+    }
+
     /// <summary>Two-bone leg IK: hip → knee → ankle onto <paramref name="anklePos"/>, the knee kept in the plane it bends in,
     /// the foot's orientation kept.</summary>
     static void SolveLeg(Rig r, bool left, Vector3 anklePos, float w)
@@ -460,6 +490,7 @@ public static class UnitStance
         public float tuck = KayKitTuck;           // KayKit arms only: how far a low arm is drawn in to the body
         public Action<Rig, float> post;           // last touch on the pose before fingers (normalized time)
         public Gait gait;                         // procedural legs, pelvis, spine and free arms (UnitGait); length = its cycle
+        public float plantSway;                   // > 0: feet stay near their loop-average spot; this much (m) of natural weight shift is kept
     }
 
     static readonly string[] ArmMuscles = { "Shoulder", "Arm ", "Forearm", "Hand Down-Up", "Hand In-Out" };
@@ -513,6 +544,22 @@ public static class UnitStance
         using (var rig = new Rig())
         {
             k.bow?.Attach(rig);
+            Vector3 anchorL = default, anchorR = default; float groundL = float.MaxValue, groundR = float.MaxValue, soleL = 0f, soleR = 0f;
+            if (k.plantSway > 0f)
+            {
+                int counted = 0;
+                for (int f = 0; f < n - 1; f++)
+                {
+                    float uu = f / (float)(n - 1);
+                    SamplePose(rig, k.source, cyclic ? ((uu + dA) % 1f) * k.source.length : Mathf.Min(uu * T / k.timeScale, k.source.length), ref kay);
+                    var tr = rig.go.transform;
+                    var lf = tr.InverseTransformPoint(rig.Bone(HumanBodyBones.LeftFoot).position); var rf = tr.InverseTransformPoint(rig.Bone(HumanBodyBones.RightFoot).position);
+                    anchorL += lf; anchorR += rf; counted++;
+                    if (lf.y < groundL) { groundL = lf.y; soleL = SoleDrop(rig, true); }
+                    if (rf.y < groundR) { groundR = rf.y; soleR = SoleDrop(rig, false); }
+                }
+                anchorL /= counted; anchorR /= counted;
+            }
             for (int f = 0; f < n; f++)
             {
                 float u = f / (float)(n - 1);
@@ -550,6 +597,7 @@ public static class UnitStance
                 }
                 if (!float.IsNaN(k.twoHandY))
                     SecondHand(rig, (k.mainLeft ? k.left : k.right).grip, k.mainLeft, k.twoHandY, k.twoHandW?.Invoke(u) ?? 1f);
+                if (k.plantSway > 0f) SoftPlant(rig, anchorL, anchorR, groundL, groundR, soleL, soleR, k.plantSway);
                 k.post?.Invoke(rig, u);
 
                 rig.handler.GetHumanPose(ref pose);
