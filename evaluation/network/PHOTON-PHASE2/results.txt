@@ -115,3 +115,6 @@
 ### kcd-client
 ### third-join
 <color=#144078>[Fusion]</color> StartGame Failed: [StartGameResult: Ok:False, ShutdownReason: GameIsFull, ErrorMessage=Game full (ErrorCode:
+### menu-join (Editor Play Mode client, patience 12 s, host -netversion 9.9)
+FusionSession.State | StateDetail = Failed | host bağlantıyı reddetti: farklı oyun sürümü veya süren bir maç (senin sürümün 1.0)
+### menu-join room full: menu path maps ShutdownReason.GameIsFull to "Oda dolu" (FusionSession.cs); not run from the menu, CLI third join above shows GameIsFull
