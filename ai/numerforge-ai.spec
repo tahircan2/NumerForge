@@ -11,7 +11,8 @@ a = Analysis(
           + collect_data_files("genai_prices"),
     hiddenimports=["agent_server", "server"] + collect_submodules("pydantic_ai.models")
                   + collect_submodules("pydantic_ai.providers"),
-    excludes=["pytest", "tkinter"],
+    # zoneinfo's hook asks for tzdata on Windows; nothing here resolves IANA zone names, so it stays out.
+    excludes=["pytest", "tkinter", "tzdata"],
 )
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="numerforge-ai", console=True)

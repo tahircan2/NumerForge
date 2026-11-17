@@ -398,12 +398,13 @@ def run_server():
     # Windows SO_REUSEADDR lets a second server bind a port that is in use; a stale instance must fail this one loudly.
     http.server.ThreadingHTTPServer.allow_reuse_address = os.name != "nt"
     server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), AgentGatewayHandler)
-    logger.info(f"🌐 AI Agent Gateway Server running at http://127.0.0.1:{PORT}/")
     try:  # AI-SPEED-03: the first question should not wait for the MCP server process to start
         import agent_runner
         agent_runner.get_service().warm()
     except Exception as e:  # no key or budget yet: the first question opens it as before
         logger.info(f"Warm-up skipped: {type(e).__name__}")
+    # AiServiceHost polls /health only after this line: it names the port this process actually holds.
+    logger.info(f"🌐 AI Agent Gateway Server running at http://127.0.0.1:{server.server_address[1]}/")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

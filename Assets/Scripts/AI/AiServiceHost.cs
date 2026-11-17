@@ -42,6 +42,7 @@ public class AiServiceHost : MonoBehaviour
     private string healthUrl;
     private string selftestUrl;
     private int port;
+    private volatile bool bound; // Set from our service's own output once it holds the port (output thread).
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -113,6 +114,10 @@ public class AiServiceHost : MonoBehaviour
         int generation = healthGeneration;
         polling = true;
         nextPoll = Time.unscaledTime + (Current == State.Ready || Current == State.External ? PollSeconds : 1f);
+        // Until our service reports the port it bound, any answer there is someone else's, and a closed port only
+        // waits out the timeout (Windows retries a refused localhost connect: Curl 28/7).
+        if (Owned && !bound) { polling = false; if (Current != State.Starting) Set(State.Starting, ""); yield break; }
+        if (!Owned && TryBindPort()) { polling = false; Launch(); yield break; }
         Health health = null;
         using (var req = UnityWebRequest.Get(healthUrl))
         {
@@ -139,7 +144,7 @@ public class AiServiceHost : MonoBehaviour
         Launch();
     }
 
-    private bool CanBindPort()
+    private bool TryBindPort()
     {
         try
         {
@@ -149,12 +154,15 @@ public class AiServiceHost : MonoBehaviour
             probe.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, port));
             return true;
         }
-        catch (System.Net.Sockets.SocketException)
-        {
-            Debug.LogWarning($"[AiServiceHost] AI port unavailable: {port}; external listener left untouched.");
-            Set(State.Failed, "AI bağlantı noktası kullanımda veya erişilemiyor");
-            return false;
-        }
+        catch (System.Net.Sockets.SocketException) { return false; }
+    }
+
+    private bool CanBindPort()
+    {
+        if (TryBindPort()) return true;
+        Debug.LogWarning($"[AiServiceHost] AI port unavailable: {port}; external listener left untouched.");
+        Set(State.Failed, "AI bağlantı noktası kullanımda veya erişilemiyor");
+        return false;
     }
 
     private void Launch()
@@ -177,6 +185,7 @@ public class AiServiceHost : MonoBehaviour
         if (AiSettings.Model.Length > 0) psi.EnvironmentVariables["OPENAI_MODEL"] = AiSettings.Model;
 
         OpenLog();
+        bound = false;
         try
         {
             process = new Process { StartInfo = psi };
@@ -326,6 +335,9 @@ public class AiServiceHost : MonoBehaviour
     private void WriteLog(string line)
     {
         if (line == null) return;
+        // agent_server.run_server logs the address it actually bound; another process taking the port in the gap after
+        // CanBindPort makes ours exit instead (no SO_REUSEADDR on Windows).
+        if (line.Contains($"Gateway Server running at http://127.0.0.1:{port}/")) bound = true;
         lock (logLock) { try { log?.WriteLine(line); } catch (Exception) { } }
     }
 
