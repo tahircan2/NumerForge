@@ -78,7 +78,7 @@ public static class ArtReadabilityChecks
             {
                 foreach (float setting in new[] { GameSettings.FogExploredMin, .52f, GameSettings.FogExploredMax })
                 {
-                    PlayerPrefs.SetFloat(exploredPref, setting);
+                    PlayerPrefs.SetFloat(exploredPref, setting); GameSettings.ReloadPrefs();
                     FogComposite.ApplyLook(mat);
                     foreach (Color scene in new[] { grass, road })
                     {
@@ -99,7 +99,7 @@ public static class ArtReadabilityChecks
             }
             finally
             {
-                if (hadPref) PlayerPrefs.SetFloat(exploredPref, savedPref); else PlayerPrefs.DeleteKey(exploredPref);
+                if (hadPref) PlayerPrefs.SetFloat(exploredPref, savedPref); else PlayerPrefs.DeleteKey(exploredPref); GameSettings.ReloadPrefs();
                 FogComposite.ApplyLook(mat);
             }
             Color a = Shade(grass, Color.white), b = Shade(Color.white * 4, Color.white);
