@@ -22,6 +22,18 @@ public class FusionSession : MonoBehaviour
     private float statMaxGap, statLastSnapshot = -1f, statWindowStart = -1f;
     private int statFrames;
     public static int ClientStallFrames, ClientMovingFrames;
+    // Development-only fault seams for the two-instance network test: -netversion X fakes another build version,
+    // -netmapfault noack|throw makes the client skip or fail the map ack.
+    private static string DevArg(string flag)
+    {
+        string[] args = System.Environment.GetCommandLineArgs();
+        int i = System.Array.IndexOf(args, flag);
+        return Debug.isDebugBuild && i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    }
+    // Lazy: Debug.isDebugBuild cannot run in a MonoBehaviour's static initializer.
+    private static string buildVersion;
+    internal static string BuildVersion => buildVersion ??= DevArg("-netversion") ?? Application.version;
+    private static string MapFault => DevArg("-netmapfault");
     public static readonly bool DiagnosticsEnabled = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-netstats") >= 0;
 
     private void CountSnapshot(int bytes, int rawBytes)
@@ -160,7 +172,7 @@ public class FusionSession : MonoBehaviour
                 GameMode = asHost ? GameMode.Host : GameMode.Client,
                 SessionName = sessionName,
                 PlayerCount = 2,
-                ConnectionToken = Encoding.UTF8.GetBytes(Application.version),
+                ConnectionToken = Encoding.UTF8.GetBytes(BuildVersion),
             });
             var result = await starting;
             starting = null;
@@ -188,7 +200,7 @@ public class FusionSession : MonoBehaviour
             // Refused (other build version or a match in progress): retrying cannot help a join from the menu. A rejoin
             // after a match (patience 0) keeps waiting for the host's next lobby.
             if (result.ShutdownReason == ShutdownReason.ConnectionRefused && patience > 0f)
-            { SetLink(Link.Failed, UiText.Format("network.refused", Application.version)); return; }
+            { SetLink(Link.Failed, UiText.Format("network.refused", BuildVersion)); return; }
             Debug.LogWarning($"[FusionSession] Room '{sessionName}' not joinable yet ({result.ShutdownReason}); retrying.");
             if (patience > 0f && Time.realtimeSinceStartup >= giveUp) { SetLink(Link.RoomNotFound, sessionName); return; }
             await System.Threading.Tasks.Task.Delay(2000);
@@ -247,9 +259,9 @@ public class FusionSession : MonoBehaviour
     private static void OnConnectRequest(NetworkRunner runner, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token)
     {
         bool inGame = RTSNetworkManager.Instance != null && RTSNetworkManager.Instance.lobbyState == NetworkLobbyState.InGame;
-        if (!inGame && VersionAccepted(token, Application.version)) return;
+        if (!inGame && VersionAccepted(token, BuildVersion)) return;
         Debug.LogWarning($"[FusionSession] Refused connect from {request.RemoteAddress}: " +
-                         (inGame ? "match in progress." : $"version mismatch (host {Application.version})."));
+                         (inGame ? "match in progress." : $"version mismatch (host {BuildVersion})."));
         request.Refuse();
     }
 
@@ -455,6 +467,8 @@ public class FusionSession : MonoBehaviour
         try
         {
             config = JsonUtility.FromJson<MatchMapConfig>(json);
+            if (MapFault == "throw") throw new System.InvalidOperationException("netmapfault");
+            if (MapFault == "noack") { Debug.LogWarning("[FusionSession] netmapfault: map ack withheld"); return; }
             ack = MapNetworkHandshake.ProcessHostConfigOnClient(TeamOf(runner, runner.LocalPlayer), config, out MapRuntimeContext context);
             if (ack.isReady && MapLifecycleManager.Instance != null) MapLifecycleManager.Instance.ApplyMap(context);
             else if (ack.isReady) ack = new MapReadyAckPayload(ack.playerId, ack.mapHash, false, "NO_MAP_LIFECYCLE");

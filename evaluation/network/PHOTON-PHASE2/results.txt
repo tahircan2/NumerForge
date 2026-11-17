@@ -1,0 +1,120 @@
+### host
+[NetParity] PASS match start
+[NetParity] PASS client surrender on host
+[NetParity] PASS host lobby return
+[NetParity] PASS host second match
+[NetParity] COMPLETE host
+### client
+[NetParity] PASS match start
+[NetParity] PASS fixture replication
+[NetParity] PASS rally
+[NetParity] PASS selected training
+[NetParity] PASS cancel/refund
+[NetParity] PASS training completion/spawn
+[NetParity] PASS garrison
+[NetParity] PASS unload
+[NetParity] PASS formation move
+[NetParity] PASS stop
+[NetParity] PASS hold
+[NetParity] PASS release
+[NetParity] PASS attack-move
+[NetParity] PASS attack
+[NetParity] PASS stop attack
+[NetParity] PASS attack building/damage
+[NetParity] PASS stop building attack
+[NetParity] PASS gather/cargo
+[NetParity] PASS dropoff/resources
+[NetParity] PASS stop gathering
+[NetParity] PASS construction start
+[NetParity] PASS help build
+[NetParity] PASS construction completion/type
+[NetParity] PASS research/worker upgrades
+[NetParity] PASS Age II
+[NetParity] PASS weather transition
+[NetParity] PASS Age III
+[NetParity] PASS ADD/value/essence/cooldown
+[NetParity] PASS MEASURE/reveal
+[NetParity] PASS SUBTRACT/value
+[NetParity] PASS MULTIPLY/value
+[NetParity] PASS DIVIDE/value
+[NetParity] PASS POWER/value
+[NetParity] PASS DERIVATIVE/value
+[NetParity] PASS weather forecast
+[NetParity] PASS obelisk harvest/essence
+[NetParity] PASS stop obelisk harvest
+[NetParity] PASS surrender/victory
+[NetParity] PASS client lobby return
+[NetParity] PASS second match/reset
+[NetParity] PASS host disconnect -> client wins
+[NetParity] COMPLETE client
+### netaioutcome-host
+[NetParity] PASS match start
+[NetParity] PASS distinct completion, cancellation and producer loss outcomes
+[NetParity] PASS replayed approval leaves outcome count unchanged
+[NetParity] PASS cancellation site starts
+[NetParity] PASS destruction site starts
+[NetParity] PASS destruction site registered
+[NetParity] PASS separate site cancellation and destruction
+### netaioutcome-client
+[NetParity] PASS match start
+[NetParity] PASS remote plan decision sent
+[NetParity] PASS loss fixture queued
+[NetParity] PASS training cancellation replicated
+[NetParity] PASS producer loss replicated
+[NetParity] PASS distinct completion, cancellation and producer loss outcomes
+[NetParity] PASS duplicate decision sent
+[NetParity] PASS replayed approval leaves outcome count unchanged
+[NetParity] PASS separate site cancellation and destruction
+### netailateapproval-host
+[NetParity] PASS match start
+[NetParity] PASS each approval action completed once
+[NetParity] PASS client finished approval check
+### netailateapproval-client
+[NetParity] PASS match start
+[NetParity] PASS late approval test has AI panel
+[NetParity] PASS real timeout before reply
+[NetParity] PASS late host reply accepted once
+[NetParity] PASS panel reports worker completion
+### netaiapprovaldisconnect-host
+[NetParity] PASS match start
+[NetParity] PASS host received approval before disconnect
+### netaiapprovaldisconnect-client
+[NetParity] PASS match start
+[NetParity] PASS disconnect test has AI panel
+[NetParity] PASS host disconnect ended the match
+[NetParity] PASS disconnect shows one unconfirmed approval
+[NetParity] PASS approval timeout does not duplicate the notice
+### version-host
+      1 [FusionSession] Refused connect from [NetAddress: IsValid: True, ActorId: -1, NativeAddress: [Address Ip=192.168.1.23 Port=59830], IsIPv6: F
+      1 [FusionSession] Refused connect from [NetAddress: IsValid: True, ActorId: -1, NativeAddress: [Address Ip=192.168.1.23 Port=59835], IsIPv6: F
+      1 [FusionSession] Refused connect from [NetAddress: IsValid: True, ActorId: -1, NativeAddress: [Address Ip=192.168.1.23 Port=59840], IsIPv6: F
+      1 [FusionSession] Refused connect from [NetAddress: IsValid: True, ActorId: -1, NativeAddress: [Address Ip=192.168.1.23 Port=59845], IsIPv6: F
+      1 [FusionSession] Refused connect from [NetAddress: IsValid: True, ActorId: -1, NativeAddress: [Address Ip=192.168.1.23 Port=59850], IsIPv6: F
+      1 [FusionSession] Refused connect from [NetAddress: IsValid: True, ActorId: -1, NativeAddress: [Address Ip=192.168.1.23 Port=59855], IsIPv6: F
+### version-client
+### throw-host
+      8 [RTSNetworkManager] Match start aborted: CLIENT_EXCEPTION: netmapfault
+### throw-client
+### noack-host
+      2 [RTSNetworkManager] Match start aborted: MAP_ACK_TIMEOUT
+### noack-client
+      3 [FusionSession] netmapfault: map ack withheld
+### kmatchc-host
+      1 [GameVictoryManager] 🏆 GAME OVER — Winner: Player1 (opponent left)
+      1 [RTSNetworkManager] Client map verified (c9c84fa0...).
+      1 [RTSNetworkManager] Player left session: Player2
+### kmatchc-client
+### kmatchh-host
+      1 [RTSNetworkManager] Client map verified (c9c84fa0...).
+### kmatchh-client
+      1 [FusionSession] Host connection lost during match: Timeout
+      1 [GameVictoryManager] 🏆 GAME OVER — Winner: Player2 (opponent left)
+### kcd-host
+      1 [RTSNetworkManager] Player left session: Player2
+      1 [RTSNetworkManager] ⚠️ Ready cancelled by one of the players.
+### kcd-client
+### third-join
+<color=#144078>[Fusion]</color> StartGame Failed: [StartGameResult: Ok:False, ShutdownReason: GameIsFull, ErrorMessage=Game full (ErrorCode:
+### menu-join (Editor Play Mode client, patience 12 s, host -netversion 9.9)
+FusionSession.State | StateDetail = Failed | host bağlantıyı reddetti: farklı oyun sürümü veya süren bir maç (senin sürümün 1.0)
+### menu-join room full: menu path maps ShutdownReason.GameIsFull to "Oda dolu" (FusionSession.cs); not run from the menu, CLI third join above shows GameIsFull
