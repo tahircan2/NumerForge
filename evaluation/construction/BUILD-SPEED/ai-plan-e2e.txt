@@ -1,0 +1,15 @@
+8 train: executed=True report=Q 
+46 PASS train receipts=Completed,Completed,Completed states=Idle,Idle,Idle worstFromRally=1,2m
+46 build House: executed=True report=S 
+74 PASS build House state=Completed hp=250/250 seconds=28
+74 build Wall: executed=True report=S 
+81 PASS build Wall state=Completed hp=220/220 seconds=7
+81 build GatheringCamp: executed=True report=S 
+114 PASS build GatheringCamp state=Completed hp=300/300 seconds=33
+115 move: executed=True report=S 
+125 PASS move seconds=11 states=Idle maxDist=6,9m meanDist=3,4m
+125 research tech_wheelbarrow_v1: executed=True report=S 
+150 PASS research tech=tech_wheelbarrow_v1 seconds=25
+151 cast ADD: executed=True report=S 
+151 PASS cast ADD value 2->3
+151 DONE pass=7 fail=0
