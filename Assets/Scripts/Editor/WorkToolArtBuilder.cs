@@ -99,10 +99,11 @@ public static class WorkToolArtBuilder
         var b = new Builder();
         b.Frustum(0, new Vector3(0f, 0.10f, 0f), new Vector3(0f, -0.36f, 0f), new Vector2(0.015f, 0.015f), new Vector2(0.019f, 0.019f), 8, Vector3.forward);
         Vector3 head = new Vector3(0f, -0.31f, 0f);
-        // A squared mallet head, faces slightly flared toward the striking ends.
-        b.Frustum(1, head + Vector3.left * 0.085f, head + Vector3.right * 0.085f, new Vector2(0.048f, 0.052f), new Vector2(0.048f, 0.052f), 4, Vector3.forward);
-        b.Frustum(1, head + Vector3.right * 0.085f, head + Vector3.right * 0.1f, new Vector2(0.048f, 0.052f), new Vector2(0.056f, 0.06f), 4, Vector3.forward);
-        b.Frustum(1, head + Vector3.left * 0.085f, head + Vector3.left * 0.1f, new Vector2(0.048f, 0.052f), new Vector2(0.056f, 0.06f), 4, Vector3.forward);
+        // A squared mallet head, faces slightly flared toward the striking ends. The head's axis runs along Z, across the swing
+        // plane of HammerSwing, so a face lands flat on the board and the head stands upright at the strike.
+        b.Frustum(1, head + Vector3.back * 0.085f, head + Vector3.forward * 0.085f, new Vector2(0.048f, 0.052f), new Vector2(0.048f, 0.052f), 4, Vector3.right);
+        b.Frustum(1, head + Vector3.forward * 0.085f, head + Vector3.forward * 0.1f, new Vector2(0.048f, 0.052f), new Vector2(0.056f, 0.06f), 4, Vector3.right);
+        b.Frustum(1, head + Vector3.back * 0.085f, head + Vector3.back * 0.1f, new Vector2(0.048f, 0.052f), new Vector2(0.056f, 0.06f), 4, Vector3.right);
         return b.Build("Tool_Hammer");
     }
 

@@ -111,11 +111,11 @@ public static class UnitMotion
 
     // Building: one hand drives the mallet, the other steadies the board.
     static Func<float, Spec> HammerSwing = Track(
-        (0.00f, Sw(new Vector3(0.16f, 0.02f, 0.30f), new Vector3(0f, 0.10f, 0.99f))),
-        (0.18f, Sw(new Vector3(0.12f, -0.18f, 0.42f), new Vector3(0f, -0.55f, 0.83f))),
-        (0.34f, Sw(new Vector3(0.12f, -0.16f, 0.42f), new Vector3(0f, -0.50f, 0.86f))),
-        (0.64f, Sw(new Vector3(0.18f, 0.20f, 0.16f), new Vector3(0f, 0.65f, -0.75f))),
-        (1.00f, Sw(new Vector3(0.16f, 0.02f, 0.30f), new Vector3(0f, 0.10f, 0.99f))));
+        (0.00f, Sw(new Vector3(0.16f, 0.04f, 0.30f), new Vector3(0f, 0.62f, 0.78f))),
+        (0.18f, Sw(new Vector3(0.12f, -0.20f, 0.42f), new Vector3(0f, -0.88f, 0.47f))),
+        (0.34f, Sw(new Vector3(0.12f, -0.18f, 0.42f), new Vector3(0f, -0.80f, 0.60f))),
+        (0.64f, Sw(new Vector3(0.18f, 0.30f, 0.10f), new Vector3(0f, 0.92f, -0.38f))),
+        (1.00f, Sw(new Vector3(0.16f, 0.04f, 0.30f), new Vector3(0f, 0.62f, 0.78f))));
     static readonly Spec BoardHand = K(-0.12f, -0.24f, 0.46f, 0.9f, 0f, 0.3f, 0f, 1f, 0f);
 
     // ---- Worker: axe in the right hand, pack on the back --------------------------------------------------------------------
@@ -130,7 +130,7 @@ public static class UnitMotion
             March(u, R(), null, KK("Idle_A"), With(Gait.Walk, Gait.Arm.Swing, Gait.Arm.Swing, 16f, 40f)),
             Run_(u, R(), null, KK("Idle_A"), With(Gait.Run, Gait.Arm.Swing, Gait.Arm.Swing, -1f, 30f)),
 
-            new Take { name = "ST_Worker_Build", source = KK("Hammering"), loop = true, right = Held(Axe, Repeat(HammerSwing, 2)), left = new Hand { grip = new Grip(), stance = Hold(BoardHand), curl = Relaxed }, elbowOut = 0.6f, contacts = Contacts("Hammering"), timeScale = 0.68f },
+            new Take { name = "ST_Worker_Build", source = KK("Hammering"), loop = true, right = Held(Axe, Repeat(HammerSwing, 2)), left = new Hand { grip = new Grip(), stance = Hold(BoardHand), curl = Relaxed }, elbowOut = 0.6f, contacts = Contacts("Hammering"), timeScale = 0.68f, plantSway = 0.02f },
             One("ST_Worker_AttackIdle", KK("Melee_Unarmed_Idle"), true, R(), null),
             One("ST_Worker_Strike", KK("Melee_1H_Attack_Chop"), false, R(), null, StrikeImpact("Melee_1H_Attack_Chop")),
             One("ST_Worker_Hit", KK("Hit_A"), false, R(), null),
@@ -172,7 +172,7 @@ public static class UnitMotion
             bool mine=pair.Item1=="Mine";
             Bake(new Take{name="ST_Worker_"+pair.Item1,source=source,loop=true,
                 right=new Hand{grip=Axe,live=GripPose},left=mine?Held(Axe):null,
-                post=mine?Offhand:null,tuck=0,contacts=Contacts(pair.Item2)});
+                post=mine?Offhand:null,tuck=0,contacts=Contacts(pair.Item2),plantSway=0.02f});
         }
         return "worker chop/mine full-body baked";
     }
