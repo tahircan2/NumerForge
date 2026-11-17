@@ -1,0 +1,23 @@
+NVIDIA-G3 — default quality tier, per-tier polish, AA check
+Hardware: i5-11400H + RTX 3050 Ti Laptop (3962 MB), D3D11, 1920x1080 windowed, -fps 200, vsync 0.
+Workload: -visualbench -bench-units 200 -bench-seconds 15 -bench-seed 1001 (fixed camera). Old = Builds/G1 (master 31cc8c85 era), new = Builds/G3.
+Note: the owner's stored prefs (set.quality 5, set.aa 5 = TAA) leaked into the old benchmark AA; old runs below pass -bench-aa explicitly.
+The new benchmark's "auto" uses the tier's AA, not the stored choice.
+
+Frame interval p50 / p95, GPU p50 (ms)
+tier        old (AA)                  new (AA)
+Very Low    12.1 / 15.4 / 9.9 (none)  10.9 / 13.8 / 8.7 (none, no bloom/AO)
+Low         -                         11.3 / 14.3 / 10.2 (FXAA, hard shadows, no AO)
+Medium      14.9 / 17.9 / 14.5 (SMAA) 14.4 / 17.3 / 14.0 (SMAA, soft shadows, no AO)
+High        15.2 / 18.3 / 14.8 (SMAA) 14.6-15.1 / 17.3-17.5 / 14.3-15.0 (SMAA, 2048 shadows)
+Very High   -                         15.1-15.6 / 17.6 / 15.0-15.5 (SMAA, 4 cascades)
+Ultra       14.9-15.2 / 17.5-17.7 / 14.8-15.0 (TAA)   15.3-15.4 / 17.4-17.9 / 15.2-15.4 (SMAA, 4096 shadows, skinWeights 4)
+High/Very High/Ultra are within noise of each other at 200 units: the cost is elsewhere (units, fog, silhouettes), not AA/AO/shadows.
+
+AA modes at High (same scene): none 14.9/17.8, FXAA 15.0/17.8, SMAA 15.5/18.8, TAA 15.1/17.9, MSAA 4x 17.5/18.7 (GPU +2.9 ms).
+aa_compare.jpg: none shows stair-stepped spears; FXAA softens everything; SMAA and MSAA clean; TAA soft. All five modes take effect.
+
+Play mode (Editor, MainScene) through GameSettings: Aa Otomatik -> q0 None, q1 FXAA, q2-q5 SMAA; AO override off below High, bloom off on Very Low only;
+Aa=MSAA 4x -> QualitySettings.antiAliasing 4 and PPv2 AA None; Aa=TAA -> TAA. Label "Otomatik (SMAA)" etc. No console errors.
+First-run default: DefaultQuality on this GPU (3962 MB) = 3 (High). Skinned meshes: 194, max bones/vertex 4 -> skinWeights 4 is lossless.
+Images: tiers.jpg (q0-q5), shadow_compare.jpg (old Ultra vs q1/q2/q3/q5), aa_compare.jpg.

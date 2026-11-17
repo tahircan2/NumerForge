@@ -92,7 +92,7 @@ public static class SettingsPanel
             d => GameSettings.WindowMode = Wrap(GameSettings.WindowMode + d, GameSettings.ModeNames.Length));
         Cycle(list, refresher, "Kalite", () => QualitySettings.names[GameSettings.Quality],
             d => GameSettings.Quality = Wrap(GameSettings.Quality + d, QualitySettings.names.Length));
-        Cycle(list, refresher, "Kenar yumuşatma", () => GameSettings.AaNames[GameSettings.Aa],
+        Cycle(list, refresher, "Kenar yumuşatma", () => GameSettings.AaLabel,
             d => GameSettings.Aa = Wrap(GameSettings.Aa + d, GameSettings.AaNames.Length));
         Cycle(list, refresher, "Dikey senkron", () => GameSettings.VSync ? "Açık" : "Kapalı", _ => GameSettings.VSync = !GameSettings.VSync);
         Cycle(list, refresher, "Kare sınırı", () => GameSettings.VSync ? "Dikey senkronla" : GameSettings.FrameCap == 0 ? $"Otomatik ({GameSettings.AutoFrameCap} FPS)" : GameSettings.FrameCap + " FPS",

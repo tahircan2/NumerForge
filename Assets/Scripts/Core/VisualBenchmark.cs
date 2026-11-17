@@ -100,7 +100,10 @@ public class VisualBenchmark : MonoBehaviour
         var post = Camera.main.GetComponent<UnityEngine.Rendering.PostProcessing.PostProcessLayer>();
         switch (Arg("-bench-aa", "auto"))
         {
-            case "auto": break;
+            // auto = the tier's own AA, never the player's stored choice, so captures stay comparable across machines.
+            case "auto": post.antialiasingMode = GameSettings.TierAa(QualitySettings.GetQualityLevel()); break;
+            case "fxaa": post.antialiasingMode = UnityEngine.Rendering.PostProcessing.PostProcessLayer.Antialiasing.FastApproximateAntialiasing; break;
+            case "msaa": QualitySettings.antiAliasing = 4; post.antialiasingMode = UnityEngine.Rendering.PostProcessing.PostProcessLayer.Antialiasing.None; break;
             case "smaa": post.antialiasingMode = UnityEngine.Rendering.PostProcessing.PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing; break;
             case "taa": post.antialiasingMode = UnityEngine.Rendering.PostProcessing.PostProcessLayer.Antialiasing.TemporalAntialiasing; break;
             case "none": post.antialiasingMode = UnityEngine.Rendering.PostProcessing.PostProcessLayer.Antialiasing.None; break;
