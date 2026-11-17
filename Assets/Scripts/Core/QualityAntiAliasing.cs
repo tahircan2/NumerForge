@@ -4,13 +4,25 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.PostProcessing;
 
 /// <summary>
-/// Picks the post-processing AA for the current quality level. MSAA (QualitySettings.antiAliasing, set per tier)
-/// and a PPv2 AA mode never run together, so any tier with MSAA gets None here.
+/// Per-quality post-processing: picks the AA mode and switches the costly PP_Global effects off on low tiers.
+/// MSAA (QualitySettings.antiAliasing) and a PPv2 AA mode never run together, so MSAA gets None here.
 /// </summary>
 [RequireComponent(typeof(PostProcessLayer))]
 public class QualityAntiAliasing : MonoBehaviour
 {
+    // G3: ambient occlusion from High up, bloom from Low up; below that the override volume turns them off.
+    private const int MinAoTier = 3, MinBloomTier = 1;
+
+    private PostProcessVolume tierVolume;
+    private AmbientOcclusion aoOff;
+    private Bloom bloomOff;
+
     private void OnEnable() => Apply();
+
+    private void OnDestroy()
+    {
+        if (tierVolume != null) RuntimeUtilities.DestroyVolume(tierVolume, true, true);
+    }
 
     public void Apply()
     {
@@ -18,16 +30,30 @@ public class QualityAntiAliasing : MonoBehaviour
         int level = QualitySettings.GetQualityLevel();
         var previous = layer.antialiasingMode;
         layer.antialiasingMode = QualitySettings.antiAliasing > 0 ? PostProcessLayer.Antialiasing.None
-            : GameSettings.PostAa() ?? level switch
-        {
-            1 => PostProcessLayer.Antialiasing.FastApproximateAntialiasing,
-            2 or 3 => PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing, // P01: High dropped MSAA 4x (-4 ms GPU at 200 units)
-            5 => PostProcessLayer.Antialiasing.TemporalAntialiasing,
-            _ => PostProcessLayer.Antialiasing.None,
-        };
+            : GameSettings.PostAa() ?? GameSettings.TierAa(level);
+        layer.subpixelMorphologicalAntialiasing.quality = level >= 3
+            ? SubpixelMorphologicalAntialiasing.Quality.High : SubpixelMorphologicalAntialiasing.Quality.Medium;
+        ApplyTierEffects(layer, level);
         if (isActiveAndEnabled && previous == PostProcessLayer.Antialiasing.TemporalAntialiasing &&
             layer.antialiasingMode != previous)
             StartCoroutine(ClearStaleMotionVectors(layer));
+    }
+
+    private void ApplyTierEffects(PostProcessLayer layer, int level)
+    {
+        if (tierVolume == null)
+        {
+            aoOff = ScriptableObject.CreateInstance<AmbientOcclusion>();
+            aoOff.enabled.Override(false);
+            bloomOff = ScriptableObject.CreateInstance<Bloom>();
+            bloomOff.enabled.Override(false);
+            // Lowest set bit of the layer's volume mask, so the camera sees it; above PP_Global and the weather grade.
+            int mask = layer.volumeLayer.value, bit = 0;
+            while (mask > 1 && (mask & 1) == 0) { mask >>= 1; bit++; }
+            tierVolume = PostProcessManager.instance.QuickVolume(bit, 100f, aoOff, bloomOff);
+        }
+        aoOff.enabled.overrideState = level < MinAoTier;
+        bloomOff.enabled.overrideState = level < MinBloomTier;
     }
 
     private IEnumerator ClearStaleMotionVectors(PostProcessLayer layer)

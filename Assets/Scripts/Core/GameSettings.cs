@@ -44,7 +44,7 @@ public static class GameSettings
     private static void Store(string k, int v) { PlayerPrefs.SetInt("set." + k, v); Apply(); }
     private static void Store(string k, float v) { PlayerPrefs.SetFloat("set." + k, v); Apply(); }
 
-    public static int Quality { get => Mathf.Clamp(Int("quality", bootQuality ??= QualitySettings.GetQualityLevel()), 0, QualitySettings.names.Length - 1); set => Store("quality", value); }
+    public static int Quality { get => Mathf.Clamp(Int("quality", bootQuality ??= DefaultQuality), 0, QualitySettings.names.Length - 1); set => Store("quality", value); }
     public static int Aa { get => Mathf.Clamp(Int("aa", 0), 0, AaNames.Length - 1); set => Store("aa", value); }
     public static bool VSync { get => Int("vsync", (bootVsync ??= QualitySettings.vSyncCount > 0) ? 1 : 0) == 1; set => Store("vsync", value ? 1 : 0); }
     public static int FrameCap { get => Int("fps", 0); set => Store("fps", value); }
@@ -178,7 +178,7 @@ public static class GameSettings
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
     {
-        bootQuality ??= QualitySettings.GetQualityLevel();
+        bootQuality ??= DefaultQuality;
         bootVsync ??= QualitySettings.vSyncCount > 0;
         Apply();
         Application.focusChanged += _ => ApplyFrameRate();
@@ -248,6 +248,32 @@ public static class GameSettings
             mixer.SetFloat(p, v <= 0.0001f ? -80f : baseDb + 20f * Mathf.Log10(v));
         }
     }
+
+    // G3: first run picks the tier by video memory (a 4 GB laptop GPU lands on High, never Ultra); the player's choice
+    // is stored after that. Integrated GPUs report little dedicated memory and land on Low.
+    private static int DefaultQuality
+    {
+        get
+        {
+            int mb = SystemInfo.graphicsMemorySize;
+            return Mathf.Min(mb >= 7000 ? 4 : mb >= 3500 ? 3 : mb >= 1800 ? 2 : 1, QualitySettings.names.Length - 1);
+        }
+    }
+
+    // The tier's own AA when the player leaves it on Otomatik. SMAA from Medium up: TAA smears small moving units.
+    public static PostProcessLayer.Antialiasing TierAa(int level) => level switch
+    {
+        0 => PostProcessLayer.Antialiasing.None,
+        1 => PostProcessLayer.Antialiasing.FastApproximateAntialiasing,
+        _ => PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing,
+    };
+
+    public static string AaLabel => Aa != 0 ? AaNames[Aa] : "Otomatik (" + TierAa(Quality) switch
+    {
+        PostProcessLayer.Antialiasing.FastApproximateAntialiasing => "FXAA",
+        PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing => "SMAA",
+        _ => "Kapalı",
+    } + ")";
 
     /// <summary>PPv2 AA mode for the current settings (used by <see cref="QualityAntiAliasing"/>).</summary>
     public static PostProcessLayer.Antialiasing? PostAa() => Aa switch
