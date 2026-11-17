@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
-/// <summary>OV-04 farm rules that need no scene: data, renewable yield, worker slots, ownership.</summary>
+/// <summary>OV-04 farm rules that need no scene: data, legacy renewable yield, re-sowable field, worker slots, ownership.</summary>
 public static class FarmChecks
 {
     [MenuItem("Tools/CSE377/Checks/Farm")]
@@ -12,7 +12,7 @@ public static class FarmChecks
         void Check(bool ok, string what) { if (!ok) failures.Add(what); }
 
         var def = GameData.GetBuilding(BuildingType.Farm);
-        Check(def.name == "Farm" && def.renewableFood && def.maxGatherers == 2 && Mathf.Approximately(def.gatherYield, 0.75f) && def.cost.wood == 60, "buildings.json Farm data");
+        Check(def.name == "Farm" && !def.renewableFood && def.foodCapacity == 300 && def.reseedWood == 30 && Mathf.Approximately(def.reseedSeconds, 8f) && def.maxGatherers == 2 && Mathf.Approximately(def.gatherYield, 0.75f) && def.cost.wood == 60, "buildings.json Farm data");
 
         var go = new GameObject("FarmCheck");
         var node = go.AddComponent<ResourceNode>();
@@ -21,6 +21,21 @@ public static class FarmChecks
         for (int i = 0; i < 400; i++) total += node.Gather(2);
         Check(!node.IsDepleted && total == 600, $"renewable farm yields 75% forever (got {total}, want 600)");
         Check(node.UsableBy("Player1") && !node.UsableBy("Player2"), "farm is worked only by its owner");
+
+        var fieldGo = new GameObject("FieldCheck");
+        var sown = fieldGo.AddComponent<ResourceNode>();
+        sown.ownerTeam = "Player1"; sown.gatherYield = 1f; sown.maxAmount = sown.amountRemaining = 5; sown.reseedWood = def.reseedWood; sown.reseedSeconds = def.reseedSeconds;
+        Check(sown.Gather(4) == 4 && sown.Gather(4) == 1 && sown.amountRemaining == 0 && !sown.IsDepleted && fieldGo.activeSelf,
+            "a field empties but stays a node (never deactivated)");
+        if (PlayerEconomy.Instance == null) Check(sown.Gather(4) == 0 && sown.sowEnd == 0f, "an empty field without an economy is not re-sown");
+        if (Time.time > 0.01f)
+        {
+            sown.sowEnd = Time.time + 1f;
+            Check(sown.Gather(4) == 0, "a field yields nothing while sowing");
+            sown.sowEnd = Time.time * 0.5f;
+            Check(sown.Gather(4) == 4 && sown.amountRemaining == 1 && sown.sowEnd == 0f, "a sown field refills to its capacity");
+        }
+        Object.DestroyImmediate(fieldGo);
 
         var workers = new WorkerUnit[3];
         for (int i = 0; i < 3; i++) workers[i] = new GameObject("W" + i).AddComponent<WorkerUnit>();
@@ -39,8 +54,8 @@ public static class FarmChecks
         if (a != null)
         try
         {
-            Check(a is Farm fa && fa.Field != null && fa.Field.resourceType == ResourceType.Food && fa.Field.renewable && fa.Field.ownerTeam == "Player1" && fa.Field.maxGatherers == 2,
-                "a finished Farm carries its renewable field");
+            Check(a is Farm fa && fa.Field != null && fa.Field.resourceType == ResourceType.Food && fa.Field.IsField && fa.Field.amountRemaining == 300 && fa.Field.ownerTeam == "Player1" && fa.Field.maxGatherers == 2,
+                "a finished Farm carries its re-sowable field");
             Check(a.name != b.name && a.name.Contains("Farm"), "every farm field has its own node name (gather orders find nodes by name)");
             Check(b is Farm fb && !fb.Field.UsableBy("Player1"), "an enemy farm is not workable by the other team");
         }

@@ -13,12 +13,15 @@ public class ResourceNode : MonoBehaviour
     public string ownerTeam;           // null = wild node anyone may work; set = only that team's workers
     public int maxGatherers;           // 0 = unlimited
     public float gatherYield = 1f;     // share of the requested amount that is delivered (fractions carry over)
+    public int reseedWood;             // farm field: wood the owner pays to re-sow it once empty
+    public float reseedSeconds;        // > 0 marks a re-sowable farm field (never deactivated, refilled after sowing)
 
     private float carry;
     private readonly Dictionary<WorkerUnit, float> occupants = new Dictionary<WorkerUnit, float>();
     private const float OccupancyHold = 0.75f;   // a worker that has not touched the node for this long has left it
 
-    public bool IsDepleted => !renewable && amountRemaining <= 0;
+    public bool IsField => reseedSeconds > 0f;
+    public bool IsDepleted => !renewable && !IsField && amountRemaining <= 0;
     [System.NonSerialized] public float sowEnd;   // host: Time.time the sowing under way finishes (0 = none)
     public float SowingSecondsLeft => Mathf.Max(0f, sowEnd - Time.time);
 
@@ -50,11 +53,15 @@ public class ResourceNode : MonoBehaviour
     {
         if (IsDepleted) return 0;
 
-        if (renewable)
+        if (IsField && amountRemaining <= 0 && !Sow()) return 0;
+        if (renewable || IsField)
         {
             carry += amountRequested * gatherYield;
             int whole = Mathf.FloorToInt(carry);
             carry -= whole;
+            if (renewable) return whole;
+            whole = Mathf.Min(whole, amountRemaining);
+            amountRemaining -= whole;
             return whole;
         }
 
@@ -68,6 +75,22 @@ public class ResourceNode : MonoBehaviour
         }
 
         return gathered;
+    }
+
+    // Host: the worker on an empty field re-sows it as soon as the owner can pay; it yields again after reseedSeconds.
+    private bool Sow()
+    {
+        if (sowEnd > 0f)
+        {
+            if (Time.time < sowEnd) return false;
+            sowEnd = 0f;
+            amountRemaining = maxAmount;
+            return true;
+        }
+        var eco = PlayerEconomy.Instance;
+        if (eco == null || !eco.DeductResources(new ResourceCost { wood = reseedWood }, 0, ownerTeam)) return false;
+        sowEnd = Time.time + reseedSeconds;
+        return false;
     }
 
     private void OnDepleted()

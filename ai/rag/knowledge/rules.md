@@ -318,13 +318,15 @@ to change (WEATHER_SHIFT). Alerts use only what the player can see; `get_recent_
 ---
 
 ## FARMS, TOWERS AND WALLS
-<!-- aliases: çiftlik, tarla, kule, sur, çit, duvar, gözetleme kulesi, savunma, farm, tower, watchtower, wall, palisade, renewable food, defense -->
+<!-- aliases: çiftlik, tarla, kule, sur, çit, duvar, gözetleme kulesi, savunma, farm, tower, watchtower, wall, palisade, food field, re-sow, reseed, ekim, defense -->
 
-- **Farm** (60 wood, Age I, needs Town Center): renewable food that never runs out. Up to 2 own Workers gather from one
-  Farm at 75% of the normal gather rate; deliver to the Town Center or a Gathering Camp. Wild bushes and animals run out,
+- **Farm** (60 wood, Age I, needs Town Center): a field of 300 food. Up to 2 own Workers gather from one Farm at 75% of
+  the normal gather rate; deliver to the Town Center or a Gathering Camp. An empty Farm is re-sown by the Worker on it for
+  30 wood (8 s) and fills again; with no wood it stays empty, so keep some wood income. Wild bushes and animals run out,
   so build Farms once wild food near the base is gone. Only the owner can work a Farm; enemies can attack it.
 - **Tower** (100 wood + 50 gold, Age II, needs Town Center): fires 1 arrow every 2 s (10 damage minus armor, range 10) at
-  the nearest enemy and sees 10 tiles. It shelters nobody. Put it a few tiles in front of the Town Center, on the side the
+  the nearest enemy and sees 10 tiles. Up to 3 own non-Siege units can shelter inside (Ctrl + right-click), each adding
+  1 arrow per volley; they leave with Unload or when the Tower falls. Put it a few tiles in front of the Town Center, on the side the
   enemy comes from; it does not replace an army.
 - **Wall** (8 wood per segment, Age I): one tile of palisade that blocks movement for everyone. Place segments side by
   side; enemies must break the line, so back it with Towers and Archers. There is no gate: leave a gap to get out.

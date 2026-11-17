@@ -73,7 +73,10 @@ public static class GameData
         public string[] produces;
         public bool isStartingBuilding;
         public int populationBonus;
-        public bool renewableFood;     // a farm: its food never runs out
+        public bool renewableFood;     // legacy farm rule: its food never runs out
+        public int foodCapacity;       // a farm field's food per sowing
+        public int reseedWood;         // wood to re-sow an empty farm field
+        public float reseedSeconds;    // sowing time before the field yields again
         public int maxGatherers;       // workers that can work one farm at once
         public float gatherYield = 1f; // share of the normal gather amount a farm delivers
         public int arrowDamage;

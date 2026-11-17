@@ -168,7 +168,7 @@ public class SoloBotController : MonoBehaviour
         AssignIdleWorkers(tc, eco);
 
         if (eco.maxPopulation - eco.currentPopulation <= 3 && Count(BuildingType.House) < difficulty.maxHouses && !AnySiteUnderConstruction(BuildingType.House)) TryBuild(BuildingType.House, tc);
-        // Wild food gone: farm it instead (renewable). One farm per ~3 workers, capped by the level. Not before minute 4 with a
+        // Wild food gone: farm it instead (re-sown fields). One farm per ~3 workers, capped by the level. Not before minute 4 with a
         // seven-worker economy: an unexplored base also reads as "no food nodes", and an early farm cost Hard 4 of 5 matches against Normal.
         if (difficulty.maxFarms > 0 && RTSNetworkManager.MatchElapsed > 240f && CountWorkers() >= 7 && NearestNode(Team, tc.transform.position, ResourceType.Food) == null && Count(BuildingType.Farm) < Mathf.Min(difficulty.maxFarms, Mathf.Max(2, (CountWorkers() + 2) / 3))
             && !AnySiteUnderConstruction(BuildingType.Farm)) TryBuild(BuildingType.Farm, tc);

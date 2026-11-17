@@ -851,7 +851,7 @@ public class SelectionManager : MonoBehaviour
                                 }
                                 worker.CommandDropOff();
                             }
-                            else if (targetBuilding is TownCenter shelter && u != null && u.unitType != UnitType.Siege
+                            else if (targetBuilding is GarrisonBuilding shelter && u != null && u.unitType != UnitType.Siege
                                 && Keyboard.current != null && Keyboard.current.ctrlKey.isPressed) // plain right-click just walks up; Ctrl shelters
                             {
                                 if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)

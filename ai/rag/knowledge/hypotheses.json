@@ -14,7 +14,7 @@
     "aliases": ["Scarcity", "Kıtlık", "Kıtlık Önermesi"],
     "production": 1.0, "gather": 1.0, "vision": 1.0, "unitSpeed": 1.0, "unitHp": 1.0, "nodeAmount": 0.6,
     "startFood": 0, "startWood": 0, "startGold": 0,
-    "description": "Match modifier for both players: every wild resource node holds 40% less. Farms (renewable food) and expansion become important early.",
+    "description": "Match modifier for both players: every wild resource node holds 40% less. Farms (re-sowable food fields) and expansion become important early.",
     "descriptionTr": "Her iki oyuncu için: bütün yabani kaynak düğümleri %40 az içerir. Tarla (bitmeyen yiyecek) ve genişleme erken önem kazanır."
   },
   {

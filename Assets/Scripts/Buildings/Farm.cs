@@ -1,4 +1,4 @@
-/// <summary>Farm — a finished farm is a renewable food node owned by its team (buildings.json renewableFood / maxGatherers / gatherYield).</summary>
+/// <summary>Farm — a finished farm is a food field owned by its team; empty, it is re-sown for wood (buildings.json foodCapacity / reseed* / maxGatherers / gatherYield).</summary>
 public class Farm : Building
 {
     public ResourceNode Field { get; private set; }
@@ -15,5 +15,8 @@ public class Farm : Building
         Field.ownerTeam = teamId;
         Field.maxGatherers = def.maxGatherers;
         Field.gatherYield = def.gatherYield;
+        Field.maxAmount = Field.amountRemaining = def.foodCapacity;
+        Field.reseedWood = def.reseedWood;
+        Field.reseedSeconds = def.reseedSeconds;
     }
 }
