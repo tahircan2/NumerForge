@@ -3128,6 +3128,18 @@
       "keyed": true
     },
     {
+      "key": "network.refused",
+      "en": "the host refused the connection: different game version or a match in progress (your version {0})",
+      "tr": "host bağlantıyı reddetti: farklı oyun sürümü veya süren bir maç (senin sürümün {0})",
+      "keyed": true
+    },
+    {
+      "key": "lobby.start_failed",
+      "en": "The match could not start ({0}). Get ready again to retry.",
+      "tr": "Maç başlatılamadı ({0}). Yeniden denemek için tekrar hazır olun.",
+      "keyed": true
+    },
+    {
       "key": "network.full",
       "en": "Room '{0}' is full • opponent connected.",
       "tr": "'{0}' odası dolu • rakip bağlandı.",

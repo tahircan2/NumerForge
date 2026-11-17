@@ -729,7 +729,9 @@ public class LobbyNetworkUI : MonoBehaviour
             foreach(var lesson in new[]{TrainingFlow.Lesson.Economy,TrainingFlow.Lesson.Operations,TrainingFlow.Lesson.Proof})
                 trainingChoices.transform.Find("Training_"+lesson).GetComponentInChildren<TextMeshProUGUI>().text=UiText.Format("training.entry",(int)lesson,UiText.Format("training.name."+lesson));
         }
-        if(lobbyFooter!=null) lobbyFooter.text=soloSetup ? "Choose difficulty and map • Start match / Enter" : "İki oyuncu da hazır verdiğinde oyun başlar.";
+        string notice=RTSNetworkManager.Instance!=null ? RTSNetworkManager.Instance.lobbyNotice : null;
+        if(lobbyFooter!=null) lobbyFooter.text=soloSetup ? "Choose difficulty and map • Start match / Enter"
+            : !string.IsNullOrEmpty(notice) ? UiText.Format("lobby.start_failed",notice) : "İki oyuncu da hazır verdiğinde oyun başlar.";
 
         // Dynamic Map Preset Buttons & Telemetry
         bool canHostChangeMap = isHost;
