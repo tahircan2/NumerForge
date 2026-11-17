@@ -550,7 +550,9 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
     }
 
     /// <summary>F2 acceptance test (2.3 "Performans"): 256x256 grid, 1000 random queries, average
-    /// under 1ms, max under 8ms, zero GC per search. Compiled through Unity's normal pipeline (not
+    /// under 1ms, max under 8ms, zero GC per search. Queries join two walkable tiles of the same connected
+    /// region, as at runtime: Pathfinding substitutes blocked and cross-region targets before searching, so a
+    /// raw random target (20% blocked, often sealed off) only measured full-grid exhaustion (raw* in the summary). Compiled through Unity's normal pipeline (not
     /// the MCP execute_code CodeDom path, which is dramatically slower and not representative).</summary>
     [ContextMenu("Run A* Perf Check")]
     public static string RunPerfCheck()
@@ -576,13 +578,44 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
             AStarCore.FindPath(buf, size, size, 1, 1, size - 2, size - 2, IsWalkable, CostMult, size * size, tilePath);
         }
 
+        // 4-connected regions: with corner cutting forbidden that is exactly A*'s 8-neighbour reachability.
+        var region = new int[size * size];
+        System.Array.Fill(region, -1);
+        var flood = new Queue<int>();
+        for (int i = 0, id = 0; i < region.Length; i++, id++)
+        {
+            if (region[i] >= 0 || !walkable[i % size, i / size]) continue;
+            region[i] = id; flood.Enqueue(i);
+            while (flood.Count > 0)
+            {
+                int c = flood.Dequeue(), cx = c % size, cy = c / size;
+                for (int d = 0; d < 4; d++)
+                {
+                    int nx = cx + (d == 0 ? 1 : d == 1 ? -1 : 0), ny = cy + (d == 2 ? 1 : d == 3 ? -1 : 0);
+                    if (IsWalkable(nx, ny) && region[ny * size + nx] < 0) { region[ny * size + nx] = id; flood.Enqueue(ny * size + nx); }
+                }
+            }
+        }
+
+        double rawTotal = 0, rawMax = 0;
+        for (int i = 0; i < 200; i++)
+        {
+            tilePath.Clear();
+            var raw = System.Diagnostics.Stopwatch.StartNew();
+            AStarCore.FindPath(buf, size, size, rng.Next(size), rng.Next(size), rng.Next(size), rng.Next(size), IsWalkable, CostMult, size * size, tilePath);
+            double ms = raw.Elapsed.TotalMilliseconds;
+            rawTotal += ms; rawMax = System.Math.Max(rawMax, ms);
+        }
+
         long before = System.GC.GetTotalMemory(true);
         const int queries = 1000;
         double totalMs = 0, maxMs = 0;
         for (int i = 0; i < queries; i++)
         {
-            int sx = rng.Next(size), sy = rng.Next(size);
-            int tx = rng.Next(size), ty = rng.Next(size);
+            var s = RandomWalkableTile(rng, size, walkable);
+            Vector2Int t;
+            do t = RandomWalkableTile(rng, size, walkable); while (region[t.y * size + t.x] != region[s.y * size + s.x]);
+            int sx = s.x, sy = s.y, tx = t.x, ty = t.y;
             tilePath.Clear();
             var sw = System.Diagnostics.Stopwatch.StartNew();
             AStarCore.FindPath(buf, size, size, sx, sy, tx, ty, IsWalkable, CostMult, size * size, tilePath);
@@ -593,7 +626,7 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
         }
         long after = System.GC.GetTotalMemory(false);
 
-        string summary = $"buildMs={buildSw.Elapsed.TotalMilliseconds:F2} avgMs={totalMs / queries:F4} maxMs={maxMs:F4} allocDeltaBytes={after - before}";
+        string summary = $"buildMs={buildSw.Elapsed.TotalMilliseconds:F2} avgMs={totalMs / queries:F4} maxMs={maxMs:F4} allocDeltaBytes={after - before} rawAvgMs={rawTotal / 200:F4} rawMaxMs={rawMax:F4}";
         Debug.Log($"<b><color=#00FFAA>[PathfindingSelfCheckRunner]</color> Perf check: {summary}</b>");
         return summary;
     }
