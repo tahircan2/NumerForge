@@ -187,10 +187,22 @@ public static class GameSettings
     // Unfocused (alt-tab) the match keeps running for the network, but an uncapped game would starve the desktop.
     private const int BackgroundFps = 30;
 
+    // One pacing control at a time: vSync on paces to the display (no cap on top, it adds latency); vSync off caps just
+    // under the refresh rate so a laptop GPU does not run flat out and G-Sync stays inside its range.
+    public static int AutoFrameCap
+    {
+        get
+        {
+            int hz = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
+            return hz >= 33 ? hz - 3 : 60;
+        }
+    }
+
     private static void ApplyFrameRate()
     {
-        QualitySettings.vSyncCount = VSync && LaunchFps == 0 && Application.isFocused ? 1 : 0;
-        int fps = LaunchFps > 0 ? LaunchFps : FrameCap > 0 ? FrameCap : -1;
+        bool vsync = VSync && LaunchFps == 0 && Application.isFocused;
+        QualitySettings.vSyncCount = vsync ? 1 : 0;
+        int fps = LaunchFps > 0 ? LaunchFps : vsync ? -1 : FrameCap > 0 ? FrameCap : AutoFrameCap;
         Application.targetFrameRate = Application.isFocused || LaunchFps > 0 ? fps : fps > 0 ? Mathf.Min(fps, BackgroundFps) : BackgroundFps;
     }
 
