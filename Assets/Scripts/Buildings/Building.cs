@@ -15,11 +15,10 @@ public class Building : MonoBehaviour
     public bool IsUnderConstruction;
     [NonSerialized] public AiRequestRouter.ConstructionReceipt constructionReceipt;
 
-    /// <summary>Construction-site progress lives on the site, not a worker, so helpers stack and the
-    /// site outlives any single builder. Cancel/refund happens only when the last worker leaves.</summary>
-    /// <summary>Share of the build done (0..1). Workers add seconds / current build time, so a production-speed
-    /// change alters the rate from now on, never the work already done (it used to finish or roll back a site).</summary>
+    /// <summary>Share of the build done (0..1), kept on the site so helpers stack and it outlives any builder. Workers add
+    /// seconds / current build time: a production-speed change alters the rate from now on, never the work already done.</summary>
     public float ConstructionProgress;
+    /// <summary>Cancel/refund happens only when the last worker leaves.</summary>
     public int ConstructionWorkers;
 
     // Each grid stamp/clear bumps NavigationRevision and makes moving units re-check their paths, so a
