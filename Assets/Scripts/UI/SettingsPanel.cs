@@ -8,12 +8,31 @@ using UnityEngine.UI;
 /// <summary>Settings screen (R2-03) over <see cref="GameSettings"/>; the lobby and the ESC menu each host one.</summary>
 public static class SettingsPanel
 {
+    // Display settings are a draft until Uygula: a resolution or mode change can leave the player on a screen they cannot
+    // read, so nothing reaches the screen by itself. Closing the panel drops the draft.
+    private sealed class DisplayDraft
+    {
+        public Vector2Int Res;
+        public int Mode, Quality, Aa, Cap;
+        public bool VSync;
+        public void Load()
+        {
+            Res = GameSettings.Resolution; Mode = GameSettings.WindowMode; Quality = GameSettings.Quality;
+            Aa = GameSettings.Aa; VSync = GameSettings.VSync; Cap = GameSettings.FrameCap;
+        }
+        public bool Dirty => Res != GameSettings.Resolution || Mode != GameSettings.WindowMode || Quality != GameSettings.Quality ||
+                             Aa != GameSettings.Aa || VSync != GameSettings.VSync || Cap != GameSettings.FrameCap;
+        public void Commit() => GameSettings.SetDisplay(Res, Mode, Quality, Aa, VSync, Cap);
+    }
+
     private sealed class Refresher : MonoBehaviour
     {
         public readonly List<Action> Rows = new List<Action>();
-        private void OnEnable() { GameSettings.Changed += Refresh; Refresh(); }
+        public readonly DisplayDraft Draft = new DisplayDraft();
+        private void OnEnable() { Draft.Load(); GameSettings.Changed += Refresh; Refresh(); }
+        public void Reload() { Draft.Load(); Refresh(); }
         private void OnDisable() => GameSettings.Changed -= Refresh;
-        private void Refresh() { foreach (var r in Rows) r(); }
+        public void Refresh() { foreach (var r in Rows) r(); }
     }
 
     private sealed class Release : MonoBehaviour, IPointerUpHandler
@@ -77,27 +96,24 @@ public static class SettingsPanel
         scroll.verticalScrollbar=bar; scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHide;
 
         var resolutions = GameSettings.Resolutions();
+        var draft = refresher.Draft;
         Cycle(list, refresher, "Dil / Language",()=>GameSettings.Language==0?"Türkçe":"English",
             d=>GameSettings.Language=Wrap(GameSettings.Language+d,2));
-        Cycle(list, refresher, "Çözünürlük", () =>
+        Cycle(list, refresher, "Çözünürlük", () => draft.Res.x + " × " + draft.Res.y, d =>
         {
-            var r = GameSettings.Resolution;
-            return r.x + " × " + r.y;
-        }, d =>
-        {
-            int i = Mathf.Max(0, resolutions.IndexOf(GameSettings.Resolution));
-            GameSettings.Resolution = resolutions[Wrap(i + d, resolutions.Count)];
+            int i = Mathf.Max(0, resolutions.IndexOf(draft.Res));
+            draft.Res = resolutions[Wrap(i + d, resolutions.Count)];
         });
-        Cycle(list, refresher, "Pencere modu", () => GameSettings.ModeNames[GameSettings.WindowMode],
-            d => GameSettings.WindowMode = Wrap(GameSettings.WindowMode + d, GameSettings.ModeNames.Length));
-        Cycle(list, refresher, "Kalite", () => QualitySettings.names[GameSettings.Quality],
-            d => GameSettings.Quality = Wrap(GameSettings.Quality + d, QualitySettings.names.Length));
-        Cycle(list, refresher, "Kenar yumuşatma", () => GameSettings.AaLabel,
-            d => GameSettings.Aa = Wrap(GameSettings.Aa + d, GameSettings.AaNames.Length));
-        Cycle(list, refresher, "Dikey senkron", () => GameSettings.VSync ? "Açık" : "Kapalı", _ => GameSettings.VSync = !GameSettings.VSync);
-        Cycle(list, refresher, "Kare sınırı", () => GameSettings.VSync ? "Dikey senkronla" : GameSettings.FrameCap == 0 ? $"Otomatik ({GameSettings.AutoFrameCap} FPS)" : GameSettings.FrameCap + " FPS",
-            d => GameSettings.FrameCap = GameSettings.FrameCaps[Wrap(Array.IndexOf(GameSettings.FrameCaps, GameSettings.FrameCap) + d,
-                GameSettings.FrameCaps.Length)]);
+        Cycle(list, refresher, "Pencere modu", () => GameSettings.ModeNames[draft.Mode],
+            d => draft.Mode = Wrap(draft.Mode + d, GameSettings.ModeNames.Length));
+        Cycle(list, refresher, "Kalite", () => QualitySettings.names[draft.Quality],
+            d => draft.Quality = Wrap(draft.Quality + d, QualitySettings.names.Length));
+        Cycle(list, refresher, "Kenar yumuşatma", () => GameSettings.AaLabelFor(draft.Aa, draft.Quality),
+            d => draft.Aa = Wrap(draft.Aa + d, GameSettings.AaNames.Length));
+        Cycle(list, refresher, "Dikey senkron", () => draft.VSync ? "Açık" : "Kapalı", _ => draft.VSync = !draft.VSync);
+        Cycle(list, refresher, "Kare sınırı", () => draft.VSync ? "Dikey senkronla" : draft.Cap == 0 ? $"Otomatik ({GameSettings.AutoFrameCap} FPS)" : draft.Cap + " FPS",
+            d => draft.Cap = GameSettings.FrameCaps[Wrap(Array.IndexOf(GameSettings.FrameCaps, draft.Cap) + d, GameSettings.FrameCaps.Length)]);
+        ApplyRow(list, refresher);
         Slide(list, refresher, "Arayüz ölçeği", 0.8f, 1.25f, () => GameSettings.UiScale, v => GameSettings.UiScale = v,
             v => Mathf.RoundToInt(v * 100f) + "%", true);
 
@@ -144,7 +160,7 @@ public static class SettingsPanel
         rt.sizeDelta = new Vector2(220f, 46f);
         rt.anchoredPosition = new Vector2(110f, 18f);
         var reset = UiTheme.Button(root, "ResetDefaults", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), "Varsayılana dön", UiTheme.ButtonWood,
-            GameSettings.ResetDefaults, UiTheme.SizeBody);
+            () => { GameSettings.ResetDefaults(); refresher.Reload(); }, UiTheme.SizeBody);
         var rr = (RectTransform)reset.transform;
         rr.pivot = new Vector2(0.5f, 0f);
         rr.sizeDelta = new Vector2(240f, 46f);
@@ -202,9 +218,27 @@ public static class SettingsPanel
         var value = UiTheme.Text(row, "Value", new Vector2(0.52f, 0f), new Vector2(0.9f, 1f), Vector2.zero, Vector2.zero,
             UiTheme.SizeBody, UiTheme.GoldText, "", TextAlignmentOptions.Center);
         Action refresh = () => value.text = get();
-        UiTheme.Button(row, "Prev", new Vector2(0.43f, 0.08f), new Vector2(0.51f, 0.92f), "<", UiTheme.ButtonWood, () => { step(-1); refresh(); }, UiTheme.SizeBody);
-        UiTheme.Button(row, "Next", new Vector2(0.91f, 0.08f), new Vector2(0.99f, 0.92f), ">", UiTheme.ButtonWood, () => { step(1); refresh(); }, UiTheme.SizeBody);
+        UiTheme.Button(row, "Prev", new Vector2(0.43f, 0.08f), new Vector2(0.51f, 0.92f), "<", UiTheme.ButtonWood, () => { step(-1); r.Refresh(); }, UiTheme.SizeBody);
+        UiTheme.Button(row, "Next", new Vector2(0.91f, 0.08f), new Vector2(0.99f, 0.92f), ">", UiTheme.ButtonWood, () => { step(1); r.Refresh(); }, UiTheme.SizeBody);
         r.Rows.Add(refresh);
+    }
+
+    // Uygula / Geri al for the display draft; both stay disabled until a display row changed.
+    private static void ApplyRow(RectTransform list, Refresher r)
+    {
+        var row = UiTheme.Rect(list.gameObject, "ApplyDisplay", Vector2.zero, Vector2.one);
+        row.gameObject.AddComponent<LayoutElement>().minHeight = 48f;
+        var note = UiTheme.Text(row.gameObject, "Note", Vector2.zero, new Vector2(0.42f, 1f), Vector2.zero, Vector2.zero, 13f, UiTheme.Muted, "");
+        var apply = UiTheme.Button(row.gameObject, "Apply", new Vector2(0.71f, 0.08f), new Vector2(0.99f, 0.92f), "Uygula", UiTheme.Gold,
+            () => { r.Draft.Commit(); r.Reload(); }, UiTheme.SizeBody);
+        var revert = UiTheme.Button(row.gameObject, "Revert", new Vector2(0.43f, 0.08f), new Vector2(0.70f, 0.92f), "Geri al", UiTheme.ButtonWood,
+            r.Reload, UiTheme.SizeBody);
+        r.Rows.Add(() =>
+        {
+            bool dirty = r.Draft.Dirty;
+            apply.interactable = revert.interactable = dirty;
+            note.text = dirty ? "Görüntü ayarları değişti; Uygula'ya bas." : "";
+        });
     }
 
     private static void Slide(RectTransform list, Refresher r, string label, float min, float max, Func<float> get, Action<float> set,

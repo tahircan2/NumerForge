@@ -166,6 +166,19 @@ public static class GameSettings
         set { PlayerPrefs.SetInt("set.resH", value.y); Store("resW", value.x); }
     }
 
+    /// <summary>Stores every display setting at once and applies them in one pass (the settings panel's Uygula).</summary>
+    public static void SetDisplay(Vector2Int res, int mode, int quality, int aa, bool vsync, int cap)
+    {
+        PlayerPrefs.SetInt("set.resW", res.x);
+        PlayerPrefs.SetInt("set.resH", res.y);
+        PlayerPrefs.SetInt("set.mode", mode);
+        PlayerPrefs.SetInt("set.quality", quality);
+        PlayerPrefs.SetInt("set.aa", aa);
+        PlayerPrefs.SetInt("set.vsync", vsync ? 1 : 0);
+        PlayerPrefs.SetInt("set.fps", cap);
+        Apply();
+    }
+
     public static List<Vector2Int> Resolutions()
     {
         var list = Screen.resolutions.Select(r => new Vector2Int(r.width, r.height)).Distinct().ToList();
@@ -268,7 +281,8 @@ public static class GameSettings
         _ => PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing,
     };
 
-    public static string AaLabel => Aa != 0 ? AaNames[Aa] : "Otomatik (" + TierAa(Quality) switch
+    public static string AaLabel => AaLabelFor(Aa, Quality);
+    public static string AaLabelFor(int aa, int quality) => aa != 0 ? AaNames[aa] : "Otomatik (" + TierAa(quality) switch
     {
         PostProcessLayer.Antialiasing.FastApproximateAntialiasing => "FXAA",
         PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing => "SMAA",
