@@ -59,6 +59,7 @@ public class SoloBotController : MonoBehaviour
     public int LlmDirectives { get; private set; }
     public int LlmFallbacks { get; private set; }
     public int ScoutOrders { get; private set; }
+    public int ScoutsTrained { get; private set; }
     public float FirstScoutSeconds { get; private set; } = -1;
     public int ProofGroupDecisions { get; private set; }
     public int ProofAdjustments { get; private set; }
@@ -133,6 +134,7 @@ public class SoloBotController : MonoBehaviour
         lastScoutAt = -1f;
         PostureHistory.Clear();
         AttackCount = LlmDirectives = LlmFallbacks = 0;
+        ScoutsTrained = 0;
         ScoutOrders = ProofGroupDecisions = ProofAdjustments = OperationAttempts = OperationSuccesses = 0;
         FirstScoutSeconds = -1;
         llmFailing = false;
@@ -970,7 +972,7 @@ public class SoloBotController : MonoBehaviour
     }
 
     // AR-Q15: a Scout unit revisits the enemy base every rescoutSeconds while home is safe; one is trained when none
-    // is alive (after the worker goal, so food goes to the economy first).
+    // is alive (after the Age I worker target, so food goes to the economy first).
     private void Rescout(TownCenter tc, int threatCount)
     {
         if (difficulty.rescoutSeconds <= 0f || threatCount > 0 || Time.time < nextRescout || GridManager.Instance == null) return;
@@ -980,13 +982,17 @@ public class SoloBotController : MonoBehaviour
         if (scout == null)
         {
             // A Scout in training is not on the field yet; wait before checking again so a second is not queued.
-            if (!economyFirst && TryTrain(UnitType.Scout, 1)) nextRescout = Time.time + 30f;
+            if (ScoutAffordable(economyFirst, CountWorkers(), difficulty.workerTarget) && TryTrain(UnitType.Scout, 1)) { nextRescout = Time.time + 30f; ScoutsTrained++; }
             return;
         }
         if (!TryPlan("Rescout", new ActionData { actionType = "MOVE_GROUP", unitIds = new List<string> { scout.unitId }, targetTile = EnemyBase(tc, GridManager.Instance) })) return;
         nextRescout = Time.time + difficulty.rescoutSeconds;
         RecordScout();
     }
+
+    // The worker goal grows with population (WorkerBase), so economyFirst stays true most of a Hard match; the Age I
+    // worker target is enough economy to spare 60 food for the one Scout.
+    public static bool ScoutAffordable(bool economyFirst, int workers, int workerTarget) => !economyFirst || workers >= workerTarget;
 
     /// <summary>The enemy Town Center this team last saw, else the mirrored start guess.</summary>
     private Vector2Int EnemyBase(TownCenter tc, GridManager gm)

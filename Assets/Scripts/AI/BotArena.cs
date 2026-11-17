@@ -24,7 +24,7 @@ public class BotArena : MonoBehaviour
         public string team, difficulty;
         public float observedSeconds, workerSeconds, idleWorkerSeconds, foodDepletedSeconds, populationCappedSeconds, noMilitaryAffordableSeconds;
         public float firstCombatSeconds = -1, firstWaveSeconds = -1, longestWaveGapSeconds, firstScoutSeconds = -1;
-        public int samples, waves, scoutOrders, proofGroupDecisions, proofAdjustments, proofs, operationAttempts, operationSuccesses, llmDirectives, llmFallbacks, investments, finalAge;
+        public int samples, waves, scoutOrders, scoutsTrained, proofGroupDecisions, proofAdjustments, proofs, operationAttempts, operationSuccesses, llmDirectives, llmFallbacks, investments, finalAge;
         private float lastWaveAt;
         public void Sample(float elapsed, float duration, int workers, int idle, bool foodDepleted, bool capped, bool noAffordable, bool combat, int waveCount)
         {
@@ -76,6 +76,7 @@ public class BotArena : MonoBehaviour
         LobbyNetworkUI.SelectedSeed = seed;
 #if UNITY_EDITOR
         MatchModifiers.Set(UnityEditor.SessionState.GetInt("arena.hypotheses", 0)); // a domain reload on entering Play clears statics
+        LobbyNetworkUI.SelectedPresetId = (MapPresetId)UnityEditor.SessionState.GetInt("arena.preset", (int)MapPresetId.Small_1v1);
 #endif
         net.ConfigureSolo();
         net.StartSoloMatch(withBot: true);
@@ -97,6 +98,8 @@ public class BotArena : MonoBehaviour
         float sampledAt = 0;
         while (!(victory != null && victory.IsGameEnded) && RTSNetworkManager.MatchElapsed < maxMinutes * 60f)
         {
+            // Owner rule: arena runs are not frame-time benchmarks and stay at or under 60 FPS; GameSettings re-applies its cap on focus changes.
+            if (Application.targetFrameRate <= 0 || Application.targetFrameRate > 60) Application.targetFrameRate = 60;
             victory = victory != null ? victory : GameVictoryManager.Instance;
             // AR-Q11: a pending model call costs the game time it would at 1× play, not timeScale× more.
             Time.timeScale = p1.LlmPending || p2.LlmPending ? 1f : timeScale;
@@ -164,7 +167,7 @@ public class BotArena : MonoBehaviour
 
     private static void CopyBotMetrics(TeamMetrics metrics, SoloBotController bot, string difficulty, int proofs)
     {
-        metrics.difficulty = difficulty; metrics.firstScoutSeconds = bot.FirstScoutSeconds; metrics.scoutOrders = bot.ScoutOrders;
+        metrics.difficulty = difficulty; metrics.firstScoutSeconds = bot.FirstScoutSeconds; metrics.scoutOrders = bot.ScoutOrders; metrics.scoutsTrained = bot.ScoutsTrained;
         metrics.proofGroupDecisions = bot.ProofGroupDecisions; metrics.proofAdjustments = bot.ProofAdjustments; metrics.proofs = proofs;
         metrics.operationAttempts = bot.OperationAttempts; metrics.operationSuccesses = bot.OperationSuccesses;
         metrics.llmDirectives = bot.LlmDirectives; metrics.llmFallbacks = bot.LlmFallbacks;
