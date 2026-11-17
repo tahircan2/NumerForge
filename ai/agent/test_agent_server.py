@@ -833,8 +833,13 @@ def test_adviser_facts_block_redundant_house_and_scout():
     from types import SimpleNamespace
     no_scout = {**brief, "army": {"worker": 1, "activity": {}}, "in_production": {}}
     assert "has not trained one yet" in agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=no_scout)))
-    no_scout["army"]["scouts_lost"] = 2
-    assert "2 Scout(s) were lost" in agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=no_scout)))
+    no_scout["army"]["units_lost"] = {"Scout": 2, "Spearman": 3}
+    no_scout["buildings"] = {**no_scout["buildings"], "House": {"count": 0, "under_construction": 0, "queued": 0, "lost": 1}}
+    unknown = {**no_scout, "in_production": {"error": "bridge down"}}
+    assert "has not trained" not in agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=unknown)))
+    text = agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=no_scout)))
+    assert "2 Scout(s) were lost" in text and "3 Spearman" in text and "1 House" in text, text
+    assert "House" not in agent_runner.situation_facts(no_scout)["missing_buildings_for"] if "missing_buildings_for" in agent_runner.situation_facts(no_scout) else True
     assert "already has a Scout" in agent_runner.redundant_problem("bir ev kur ve keşif yap", plan, brief)
     assert agent_runner.redundant_problem("ev kur ve keşifçi eğit", plan, brief) is None  # the player asked for both
     brief["economy"]["current_population"] = 16

@@ -1,0 +1,383 @@
+{
+ "ai-tools": {
+  "findings": [
+   {
+    "file": "ai/agent/agent_runner.py",
+    "line": 970,
+    "severity": "bug",
+    "problem": "The \"has not trained one yet\" line is built from scouts, scouts_lost and in_production alone. _part() returns {} when the brief section is an error dict, and the brief sets in_production to {error: ...} when the snapshot fails. army can also be an error dict. Then a Scout that is owned or queued reads as 0, and the text tells the model the player never trained one. The same applies when the /army fetch fails.",
+    "fix": "In situation_facts, set facts['scouts'] = None when army or in_production is an error dict or missing. In _facts_instructions, emit the \"has not trained one yet\" line only when scouts is not None. Otherwise emit nothing or \"Scout status unknown\".",
+    "test": "Add a brief with in_production={'error':'x'} and army.scout=0. Assert the facts text lacks \"has not trained one yet\". Also test army={'error':..}."
+   },
+   {
+    "file": "Assets/Scripts/Core/MatchStats.cs",
+    "line": 62,
+    "severity": "risk",
+    "problem": "scoutsLost counts only deaths that reach Unit.TakeDamage (Unit.cs:1502). Any other removal path (Destroy, weather, sacrifice or despawn) is not counted, so the facts line can say no Scout was ever lost. Recording is also gated by CanRecord (MatchStats.cs:29: IsAuthority and the game not ended). A non-authority client sees 0. MatchStats.Tick (line 71) resets Current when elapsed goes backwards. Loading a snapshot at line 123 replaces it.",
+    "fix": "Keep the single counter. Reword the \"no Scout, none lost\" line to \"no Scout owned, queued or recorded as lost\". Or move the UnitDied call into the shared Die() path if other kill paths exist. In multiplayer, confirm the bridge only runs on the authority.",
+    "test": "Edit-mode check: UnitDied for Scout twice gives scoutsLost==2. Then a Tick with a smaller elapsed resets it to 0."
+   },
+   {
+    "file": "ai/mcp-server/tools/live_state_tools.py",
+    "line": 145,
+    "severity": "risk",
+    "problem": "The unit keys tuple is hard-coded, and the Unity side repeats the list in LiveArmyCountsDto (UnityLiveStateBridge.cs:1059-1068) and the switch in CalculateArmyCounts (line 920). A new UnitType would be silently dropped from get_army_status and the brief, while the unit list and activity would still show it. All 7 current UnitType values are covered: Worker, Spearman, Archer, Cavalry, Siege, NumericAdept, Scout. Lost counts exist only for Scout.",
+    "fix": "Derive the keys from the unit names in the knowledge base. Alternatively, build counts from the units list in get_army_status, which already carries unit_type. Keep the DTO fields for compatibility.",
+    "test": "Pytest: a bridge payload whose units list contains an extra type 'Hero' should appear in counts. Or assert that the keys equal the set of unit names from units.json."
+   },
+   {
+    "file": "Assets/Scripts/Core/MatchStats.cs",
+    "line": 52,
+    "severity": "bug",
+    "problem": "Buildings lost are tracked only as a total (buildingsLost[], called from Building.cs:375) and are not sent over the bridge. The brief's buildings map skips is_destroyed entries (live_state_tools.py ~line 600). A destroyed Barracks, Stable, Tower or other building leaves no trace. The agent then sees a missing building. facts['needs_building'] says \"X needs Barracks\" and the model may add \"you never built it\". This is the same bug as the Scout case, for the other 11 building types (everything except Scout, which is handled).",
+    "fix": "Add int[] per-type lost counts keyed by BuildingType (reuse the BuildingLost call site and pass b.buildingType). Expose them as buildings_lost {type: n} on the snapshot or /army, pass them through the brief, and add a facts line \"Barracks was destroyed earlier\" where relevant. Smaller option: add a prompt rule that a missing building may have been destroyed, so never say it was never built.",
+    "test": "Unity edit check: BuildingLost(team, BarracksType) twice gives a count of 2. Python test: brief buildings_lost={'Barracks':1} with no Barracks produces a facts line that does not say 'never built'."
+   },
+   {
+    "file": "Assets/Scripts/Core/MatchStats.cs",
+    "line": 57,
+    "severity": "risk",
+    "problem": "Only Worker (workersLost) and Scout (scoutsLost) have per-type loss counters. Spearman, Archer, Cavalry, Siege and NumericAdept are not tracked, but get_army_status shows 0 for them. facts has no claim about those units now. Still, any agent text saying 'you never trained X' could not be backed by data.",
+    "fix": "Replace scoutsLost with a small per-type array indexed by UnitType (lost[team][type]). Send it as units_lost {type: n}. Keep scouts_lost as an alias until the agent code moves over.",
+    "test": "Same shape as the Scout test, parameterised over all 7 UnitType values."
+   },
+   {
+    "file": "Assets/Scripts/Networking/UnityLiveStateBridge.cs",
+    "line": 706,
+    "severity": "improvement",
+    "problem": "Enemy units have no last-seen record. /enemies returns only units visible now (lines 706-713, IsEnemyVisible), with no seen_at and no ghosts, unlike enemy buildings, which have seen_s_ago via ghosts at lines 788-857. This is fog-safe, so no leak. But the model has no data for 'enemy army seen 30 s ago at X'. The prompt covers it correctly (agent_runner.py:267-268: 'an enemy army not in them is unknown, not absent').",
+    "fix": "No change needed for safety. Optionally add a seen_s_ago ghost list for enemy units, mirroring lastSeenBuildings. Only do that if gameplay needs it.",
+    "test": "None needed. Confirm that a unit leaving vision disappears from /enemies and the brief."
+   },
+   {
+    "file": "ai/agent/agent_runner.py",
+    "line": 973,
+    "severity": "risk",
+    "problem": "The line \"Never say the enemy or these buildings were not scouted or not seen\" is a hard claim. Last-seen ghosts are removed once the tile is seen again and the building is gone (Bridge:850). The 'gone' branch then drops the record, but a building destroyed while out of sight stays a ghost until re-seen. The text correctly says to treat it as last seen, so there is no leak. If the list is empty, the line \"No enemy building has been seen yet\" (line 975) is also wrong when all seen ones were destroyed.",
+    "fix": "Word the empty case as \"No enemy building is currently known\". Or leave it as is, since it is only slightly overstated.",
+    "test": "Facts test with enemy_buildings=[] asserts the wording."
+   }
+  ],
+  "plan": [
+   {
+    "title": "Fix the false 'never trained' claim for Scouts when data is missing",
+    "steps": [
+     "In situation_facts, set scouts to None when army or in_production is an error dict or missing",
+     "In _facts_instructions, skip the \"has not trained one yet\" line when scouts is None",
+     "Reword the no-Scout line to say 'owned, queued or recorded as lost'"
+    ],
+    "acceptance": [
+     "Pytest: error brief gives no 'has not trained' text",
+     "Existing scout and base_stale tests still pass"
+    ]
+   },
+   {
+    "title": "Track losses for every building and unit type",
+    "steps": [
+     "Replace MatchStats scoutsLost and buildingsLost-only with per-type loss arrays indexed by UnitType and BuildingType; keep the totals",
+     "Change BuildingLost to take the BuildingType (Building.cs:375, AtomicPlanChecks.cs:817)",
+     "Expose units_lost and buildings_lost from the bridge (LiveArmyCountsDto) and pass them through get_army_status and the brief",
+     "Add one facts line per lost type, and a prompt rule that a missing building may have been destroyed"
+    ],
+    "acceptance": [
+     "Edit-mode check: loss counts per type are right and reset on a new match",
+     "Python tests for each of the 7 unit types and 12 building types derive keys from the knowledge files",
+     "scouts_lost stays as an alias so the existing tests pass"
+    ]
+   },
+   {
+    "title": "Remove hard-coded type lists",
+    "steps": [
+     "Derive get_army_status keys from the knowledge base unit names, or build counts from the units list",
+     "Add a pytest that compares the Python keys to UnitType and BuildingType names"
+    ],
+    "acceptance": [
+     "A new enum value fails the test instead of being dropped silently"
+    ]
+   }
+  ],
+  "facts": [
+   "UnitType has 7 values: Worker, Spearman, Archer, Cavalry, Siege, NumericAdept, Scout. BuildingType has 12 values: TownCenter, Barracks, ArcheryRange, Stable, SiegeWorkshop, Observatory, Academy, House, GatheringCamp, Farm, Tower, Wall (GameEnums.cs:22-47).",
+   "get_army_status keys tuple is hard-coded (live_state_tools.py:145) and covers all 7 unit types. LiveArmyCountsDto and the CalculateArmyCounts switch (UnityLiveStateBridge.cs:920-930) are also hard-coded.",
+   "Own units have counts, state and a unit list. In-production units come from queue_units on own buildings (UnityLiveStateBridge.cs:~825), counted by unit name per type.",
+   "get_build_sites iterates Enum.GetValues(BuildingType) and skips isStartingBuilding (Bridge:~505). The Python side filters by _BUILDING_COSTS from the knowledge base, so no type list is hard-coded there.",
+   "Enemy buildings go through the last-seen ghost dictionary (Bridge:788-857). Not visible gives visible=false plus seen_at, and the Python side turns it into seen_s_ago (live_state_tools.py:504-513). Never-seen buildings are not sent. No hidden enemy info leaks.",
+   "Enemy units have no last-seen time. /enemies sends only currently visible units, fog-filtered via VisibilityService.IsEnemyVisible.",
+   "MatchStats loss counters: workersLost and scoutsLost (per unit type, MatchStats.cs:62 and 20) and buildingsLost (a total only, MatchStats.cs:52). Only scoutsLost goes over the bridge (Bridge:934, agent_runner.py:915, 966).",
+   "Unit deaths are recorded only in Unit.TakeDamage (Unit.cs:1502), gated by CanRecord (authority and game not ended, MatchStats.cs:29). MatchStats.Current resets when elapsed goes backwards (MatchStats.cs:71).",
+   "The brief's buildings map excludes is_destroyed entries, so destroyed own buildings leave no trace in agent data except in the buildingsLost total, which is not exposed.",
+   "_part() in agent_runner.py:897 returns {} for error sections, so situation_facts reads missing data as zero. That drives the 'has not trained one yet' claim at line 970."
+  ]
+ },
+ "nvidia": {
+  "facts": [
+   "GPUs: NVIDIA GeForce RTX 3050 Ti Laptop (driver 32.0.16.2124) + Intel UHD Graphics (31.0.101.5333): Optimus laptop.",
+   "Builds/NumerForge.exe contains both NvOptimusEnablement and AmdPowerXpressRequestHighPerformance exports (grep -c = 1 each); UnityPlayer.dll has 0. Unity exports them from the exe, so the discrete GPU is chosen. Player.log shows D3D12 FL12.2 on the RTX 3050 Ti.",
+   "Graphics APIs are not pinned: ProjectSettings.asset:348 m_BuildTargetGraphicsAPIs: [] and no m_AutoGraphicsAPIs override, so Unity 6 auto order applies. Player.log (AppData/LocalLow/DefaultCompany/CSE377-RTS) selected Direct3D 12 and logged IDXGISwapChain::GetFrameStatistics broken, falling back to CPU timestamps (line 37). m_BuildTargetGraphicsJobs: [] (line 346).",
+   "ProjectSettings.asset: m_ActiveColorSpace 1 (Linear, :49), defaultScreen 1920x1080 (:44-45), runInBackground 1 (:90), useFlipModelSwapchain 1 (:103), gpuSkinning 1 (:107), fullscreenMode 1 = FullScreenWindow (:116), allowFullscreenSwitch 1, resizableWindow 1, useHDRDisplay 0.",
+   "QualitySettings.asset tiers: Very Low, Low, Medium, High, Very High, Ultra (0-5). Standalone default = 5 Ultra (:341). MSAA is 0 in every tier; AA comes from PPv2 (FXAA tier 1, SMAA tiers 2-3, TAA tier 5). vSync: tiers 0,1,4,5 = 0; tiers 2,3 = 1 (Medium, High). shadowDistance 15/20/60/100/100/150, lodBias 0.3/0.4/0.7/1/1.5/2, texture mip limit 1 only on Very Low, skinWeights 1/2/2/2/4/255 (Ultra = unlimited).",
+   "GameSettings.cs:190-195 ApplyFrameRate: vSyncCount=1 only when VSync pref && no -fps launch arg && focused; targetFrameRate = launch fps, else FrameCap, else -1; unfocused is capped to 30 fps. :216 resolution/mode applied via Screen.SetResolution unless -screen-width is on the command line; WindowMode 1 maps to ExclusiveFullScreen, 2 Windowed, default FullScreenWindow. GameManager.cs:26 forces runInBackground and forces 1280x720 windowed when !HasDisplay.",
+   "BuildScript.cs:37 forces FullScreenWindow at build time. VisualBenchmark.cs:98 forces vSyncCount=0 and uses the launch frame cap. VisualBenchmark args are at :64-181 (-visualbench, -bench-units/-seconds/-quality/-seed/-cascades/-aa/-disable/-pan/-gallery/-profile/-output). PERF-200 doc line 23 gives the measurement command: <exe> -visualbench -bench-units 200 -bench-seconds 20 -bench-quality 3 -bench-seed 1001 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -fps 200 -bench-output <abs.json>.",
+   "No shader warmup exists: grep for ShaderVariantCollection, WarmUp, Shader.WarmupAllShaders in Assets/Scripts returned nothing, and no .shadervariants asset check was completed (the find command errored). Only Shader/Graphics code found is FogOfWarManager.cs:268 (isSupported check). DLSS is not available on Built-in RP (note only). The project uses Photon Fusion 2.1.3 (scripting defines, ProjectSettings.asset:647).",
+   "RTSCameraController.cs:84-93 adjusts QualitySettings.shadowDistance at runtime relative to the tier's value."
+  ],
+  "findings": [
+   {
+    "file": "ProjectSettings/ProjectSettings.asset",
+    "line": 348,
+    "severity": "risk",
+    "problem": "Graphics API list is auto/empty. Unity 6 picked D3D12 (Player.log), and the log shows the DXGI frame statistics warning (Player.log:37). DX12 on a hybrid Intel+NVIDIA laptop is a stability and frame-pacing risk, and gives no gain for a Built-in RP game with many draw calls.",
+    "fix": "Set Windows Graphics APIs explicitly with Direct3D11 first and disable Auto Graphics API for Windows. Keep D3D12 only as an optional -force-d3d12 test. Then compare p95 with -visualbench on D3D11 against D3D12.",
+    "test": "Run the PERF-200 command on both APIs (D3D11 default and -force-d3d12) and read the graphics= field in the benchmark JSON or NetworkBenchmark log."
+   },
+   {
+    "file": "Assets/Scripts/Core/GameSettings.cs",
+    "line": 192,
+    "severity": "risk",
+    "problem": "vSync is the only pacing control. The default Ultra tier has vSyncCount 0 and FrameCap defaults to uncapped (-1) on a laptop, so the game runs at 100 percent GPU and heats the 3050 Ti. With G-Sync, an uncapped game with vSync off tears or runs above the VRR range, and vSync together with FrameCap can produce an extra frame of latency.",
+    "fix": "Choose one policy: with vSync off, default FrameCap to a value just under refresh (for example 3 below the monitor Hz via Screen.currentResolution.refreshRateRatio), and with vSync on, ignore FrameCap (targetFrameRate = -1). Keep the 30 fps unfocused cap.",
+    "test": "Check Application.targetFrameRate and QualitySettings.vSyncCount at runtime for 4 combinations of VSync and FrameCap, and watch power and temperature in the benchmark run."
+   },
+   {
+    "file": "ProjectSettings/QualitySettings.asset",
+    "line": 341,
+    "severity": "improvement",
+    "problem": "The Standalone default tier is 5 (Ultra): unlimited skin weights (skinWeights 255, :286), TAA, 150 m shadow distance, lodBias 2. Weak laptop GPUs (RTX 3050 Ti 4 GB) start on the most expensive tier. vSync is also 0 on Ultra and Very High, but 1 on Medium and High, so the tier switch silently changes pacing.",
+    "fix": "Make the default tier High (3) or choose it at first run from SystemInfo.graphicsMemorySize and the benchmark. Make vSyncCount consistent (0 everywhere, since GameSettings.ApplyFrameRate overrides it anyway). Set skinWeights 4 on Ultra.",
+    "test": "-visualbench -bench-quality 3 and -bench-quality 5 at 200 units; compare p95 frame and GPU ms."
+   },
+   {
+    "file": "Assets/Scripts/Core/GameSettings.cs",
+    "line": 216,
+    "severity": "improvement",
+    "problem": "WindowMode 1 selects ExclusiveFullScreen, which on Optimus with D3D12/flip model can cause long alt-tab black screens and re-creation of the swap chain. Alt-tab is common here (multiplayer test with two instances, runInBackground).",
+    "fix": "Keep FullScreenWindow as the default (already the case) and label the exclusive option as experimental, or remove it. Test alt-tab with the 30 fps background cap in each mode.",
+    "test": "Manual: switch between the 3 modes and alt-tab 5 times in each; check that resolution and targetFrameRate restore."
+   },
+   {
+    "file": "Assets/Scripts",
+    "line": 0,
+    "severity": "improvement",
+    "problem": "No shader warmup (no ShaderVariantCollection or WarmupAllShaders in Assets/Scripts). First-use shader compiles (fog, silhouette pass, post-processing TAA/SMAA, unit materials) stall on the first frames of a match, and more on D3D12.",
+    "fix": "Record a ShaderVariantCollection from a benchmark/match run, add it to Graphics Always Included/Preloaded Shaders, and call WarmUp() during the loading screen (or Shader.WarmupAllShaders at boot). Check the first 5 s frame time before and after.",
+    "test": "-visualbench with a cold shader cache (clear %LOCALAPPDATA%Low/NVIDIA cache or Unity's D3DSCache) before and after; compare max frame time and p99 in the first 5 s."
+   },
+   {
+    "file": "ProjectSettings/ProjectSettings.asset",
+    "line": 346,
+    "severity": "improvement",
+    "problem": "Graphics Jobs is not set in the build (m_BuildTargetGraphicsJobs empty, gpu thread mode in the log is kGfxThreadingModeSplitJobs). Native graphics jobs on Windows has had driver-specific crash and stutter reports; the current default works but is unverified for the NVIDIA driver version 32.0.16.2124.",
+    "fix": "Leave the setting unchanged but record the A/B result: build once with Graphics Jobs on and off and compare p95 in -visualbench. Do not enable it without that measurement.",
+    "test": "Two builds, same PERF-200 command, same seed; compare p95 and crash-free runs over 5 runs."
+   },
+   {
+    "file": "Assets/Scripts/Core/QualityAntiAliasing.cs",
+    "line": 25,
+    "severity": "improvement",
+    "problem": "TAA (Ultra only) with PPv2 requires motion vectors and is a known source of ghosting with the custom silhouette/fog passes. DLSS, DLAA and NVIDIA Reflex are not available on Built-in RP, so image quality relies on SMAA/TAA only.",
+    "fix": "Keep SMAA as the default for tiers 3-5 and TAA as opt-in via GameSettings.Aa; note DLSS as out of scope.",
+    "test": "Capture -bench-gallery at -bench-aa smaa and taa and compare ghosting while panning (-bench-pan)."
+   }
+  ],
+  "plan": [
+   {
+    "title": "G1: Pin Windows graphics API to D3D11 and compare with D3D12",
+    "steps": [
+     "In ProjectSettings > Player > Windows, disable Auto Graphics API and set Direct3D11 first (D3D12 second, Vulkan removed).",
+     "Build Builds/ with BuildScript and run the PERF-200 command twice: default (D3D11) and -force-d3d12, 5 runs each (same -bench-seed 1001).",
+     "Read the graphics type from the Player.log and benchmark JSON; keep the faster and more stable API."
+    ],
+    "acceptance": [
+     "Player.log shows Direct3D 11 on the NVIDIA GPU by default.",
+     "p95 frame time on D3D11 is not worse than D3D12 by more than 5 percent over 5 runs.",
+     "No GetFrameStatistics warning in the Player.log of the default build."
+    ]
+   },
+   {
+    "title": "G2: Frame cap and vSync policy for laptops/G-Sync",
+    "steps": [
+     "In GameSettings.ApplyFrameRate: vSync on means targetFrameRate -1; vSync off and FrameCap 0 means a default cap of refresh rate minus 3.",
+     "Make vSyncCount equal in all tiers in QualitySettings.asset (0).",
+     "Verify with the settings panel: toggle VSync and FrameCap in all 4 combinations; check Application.targetFrameRate in the log."
+    ],
+    "acceptance": [
+     "No combination leaves vSync on and a frame cap active together.",
+     "With vSync off, the default build does not exceed the refresh rate and GPU use drops on the 3050 Ti (watch via nvidia-smi).",
+     "-visualbench output is unchanged (it forces vsync 0 and uses -fps)."
+    ]
+   },
+   {
+    "title": "G3: Default quality tier and Ultra costs",
+    "steps": [
+     "Change the Standalone default in QualitySettings.asset:341 to High (3), or pick the tier at first run from SystemInfo.graphicsMemorySize.",
+     "Set skinWeights to 4 on Ultra (:286).",
+     "Run -bench-quality 3 and 5 at 200 units and record p95 and GPU ms in the PERF notes."
+    ],
+    "acceptance": [
+     "First-run default is High on the RTX 3050 Ti.",
+     "Ultra skinWeights 4 shows no visual difference in the unit gallery (-bench-gallery) and does not increase p95."
+    ]
+   },
+   {
+    "title": "G4: Shader warmup",
+    "steps": [
+     "Record a ShaderVariantCollection (Graphics settings > Save to asset) after a benchmark and a short match.",
+     "Add it to Preloaded Shaders, and call WarmUp() on the loading screen.",
+     "Measure the first 5 s max frame time with a cold shader cache, before and after."
+    ],
+    "acceptance": [
+     "Max frame time in the first 5 s of a match drops (target below 50 ms).",
+     "Loading time increases by less than 3 s."
+    ]
+   },
+   {
+    "title": "G5: Fullscreen mode and alt-tab, AA review, Graphics Jobs A/B",
+    "steps": [
+     "Test the 3 window modes with alt-tab on the Optimus laptop; mark exclusive as experimental if it misbehaves.",
+     "Compare SMAA and TAA with -bench-aa and -bench-pan screenshots; keep SMAA default for tiers 3-5.",
+     "Build once with Graphics Jobs on and compare p95 and stability over 5 runs; keep it off unless clearly better."
+    ],
+    "acceptance": [
+     "Alt-tab restores resolution and frame cap in every window mode.",
+     "Chosen AA default has no visible ghosting in the pan capture.",
+     "Graphics Jobs setting is recorded in PENDING_VERIFICATION with the measured result."
+    ]
+   }
+  ]
+ },
+ "photon": {
+  "findings": [
+   {
+    "file": "Assets/Scripts/Networking/RTSNetworkManager.cs",
+    "line": 157,
+    "severity": "bug",
+    "problem": "Map handshake has no timeout. After BeginMapHandshake sets pendingMapHash (l.319) the countdown only ticks when pendingMapHash==null (l.157), and only OnClientMapAck (l.328) or a ready-cancel/leave clears it. If the client throws or hangs in FusionSession.ApplyHostMap (no try/catch, ack never sent) or the ack RPC is lost, the host stays in StartingCountdown forever.",
+    "fix": "Record time when the map is sent; in Update, if pendingMapHash!=null and over 15 s elapsed, call AbortToLobby(\"client map ack timeout\"). Wrap ApplyHostMap in try/catch and always send Rpc_MapAck(false, error) on exception.",
+    "test": "Force an exception in ProcessHostConfigOnClient on the client or kill the client after countdown start without leaving: host returns to lobby within about 15 s."
+   },
+   {
+    "file": "Assets/Photon/Fusion/Resources/PhotonAppSettings.asset",
+    "line": 22,
+    "severity": "risk",
+    "problem": "AppVersion is empty and FusionSession.OnConnectRequest (FusionSession.cs:238) refuses only during InGame; no build-version token is sent or checked. Different builds can join one room and desync (different knowledge JSON, snapshot DTO, map generator), failing only at the map-hash step. FixedRegion is hard-coded to eu.",
+    "fix": "Pass Encoding.UTF8.GetBytes(Application.version) as ConnectionToken in Begin() and compare in OnConnectRequest, request.Refuse() plus a Link.Failed version message on mismatch (Application.version already shown at LobbyNetworkUI.cs:556).",
+    "test": "Build with version 0.1 hosts, build with 0.2 joins: refused with visible message; same version joins."
+   },
+   {
+    "file": "Assets/Scripts/Networking/ClientNetworkSync.cs",
+    "line": 358,
+    "severity": "risk",
+    "problem": "ApplyHostSnapshot wraps everything (outcomes, vision, economy, weather, nodes, units, buildings) in one try/catch that only logs a warning. An exception in an early section (bad enum cast for queue_head, unknown tech) silently skips all later sections for that snapshot and, if deterministic, every following snapshot, and logs at 10 Hz.",
+    "fix": "Per-section try/catch (at least units and buildings separate) and rate-limit the warning (first plus every 5 s).",
+    "test": "Inject an invalid queue_head or research key on the client: units and buildings still update, one warning per 5 s."
+   },
+   {
+    "file": "Assets/Scripts/Networking/UnityLiveStateBridge.cs",
+    "line": 816,
+    "severity": "risk",
+    "problem": "Host sends own-farm data (field_food, field_sowing_seconds, field_slots_free, l.816-820, DTO l.1023-1025) but ClientNetworkSync never applies them (only Editor/FarmChecks.cs:93 reads them). Garrison (ClientNetworkSync.cs:389), carry (l.409), construction/queue/research (l.301-312) are applied.",
+    "fix": "In the building loop, when found is Farm with Field and bDto.field_food>=0, set the field values (add Host* fields like Academy.HostResearch) and make the farm HUD read them on clients; confirm the HUD gap in a two-instance run first.",
+    "test": "Client builds a Farm and assigns a worker: client HUD shows sowing countdown then food equal to host values within 1 s."
+   },
+   {
+    "file": "Assets/Scripts/Networking/ClientNetworkSync.cs",
+    "line": 141,
+    "severity": "improvement",
+    "problem": "Client economy and research are written to hard-coded \"Player2\" while other lines use RTSNetworkManager.localPlayerId. Consistent today (only remote seat is Player2, FusionSession.cs:57).",
+    "fix": "Use one constant or localPlayerId throughout ApplyHostSnapshot.",
+    "test": "Existing NetworkReplicaChecks suffice."
+   },
+   {
+    "file": "Assets/Scripts/Networking/FusionSession.cs",
+    "line": 238,
+    "severity": "risk",
+    "problem": "No mid-match reconnect: OnConnectRequest refuses every join while InGame, client HostLost (l.250-266) and host RegisterPlayerLeave (RTSNetworkManager.cs:495) call OpponentLeft, so a short network drop forfeits the match.",
+    "fix": "Document as intended, or add a 10-15 s grace timer on host then accept same-seat rejoin with MapKey resend and full snapshot. Minimum: clear end-screen message and verify ConnectionTimeout in NetworkProjectConfig.fusion.",
+    "test": "Unplug client for 5 s and 40 s: both ends reach a defined end screen, no NRE."
+   },
+   {
+    "file": "Assets/Scripts/Networking/FusionSession.cs",
+    "line": 346,
+    "severity": "improvement",
+    "problem": "Snapshots are full gzip JSON at most every 0.1 s, one outstanding per peer, 2 s ack expiry; a lost ack stalls state up to 2 s; no delta encoding; bridge comment says a 200-unit refresh allocates about 1 MB. OK for LAN, risky over internet or weak laptops.",
+    "fix": "Keep; read the existing [NetStats] line (DiagnosticsEnabled) in the long test and only if avg size is over about 30 KB or max gap over 500 ms add change detection for resource nodes and vision cells.",
+    "test": "10-minute match with 150+ units per side, record KB/s, max gap, stall percent."
+   },
+   {
+    "file": "Assets/Scripts/Networking/FusionSession.cs",
+    "line": 361,
+    "severity": "improvement",
+    "problem": "Fog filtering verified: PushSnapshots selects JSON by TeamOf(connection), the Player2 view uses VisibilityService.FilterFor (UnityLiveStateBridge.cs:421), enemies only if not garrisoned and IsEnemyVisible (l.706-713). Unverified: whether resource_nodes in the DTO are limited to explored tiles; client-side fog is cosmetic since the host grid is just sent.",
+    "fix": "Check BuildResponseDto resource_nodes for Unexplored filtering (l.515-561 do it for other lists); add if missing.",
+    "test": "Dump client snap.resource_nodes at t=0 and compare with nodes in explored tiles."
+   },
+   {
+    "file": "Assets/Scripts/Networking/NetworkedActionRequest.cs",
+    "line": 779,
+    "severity": "improvement",
+    "problem": "Host validation verified: OnCommand forces team from connection, replay guard by request_id (reset at RTSNetworkManager.cs:390), 16 KB cap, ownership checks (l.374, 655, 664, 673, 681, 689, 700, 713), ended-match rejection (l.771). Gap: no per-peer command rate limit, unit_ids size bounded only by 16 KB.",
+    "fix": "Optional: cap about 30 commands per second per peer and 200 unit_ids.",
+    "test": "Client script sending 1000 MOVE per second: host frame time stays in budget."
+   }
+  ],
+  "plan": [
+   {
+    "title": "Phase 1: static fixes (no Play Mode)",
+    "steps": [
+     "Add 15 s map-ack timeout in RTSNetworkManager.Update and try/catch with failing Rpc_MapAck in FusionSession.ApplyHostMap.",
+     "Send Application.version as ConnectionToken in Begin() and verify in OnConnectRequest; show version message.",
+     "Split ApplyHostSnapshot into per-section try/catch with rate-limited warning.",
+     "Apply farm field_* values on the client replica after confirming the HUD gap in Phase 2.",
+     "Run Tools/CSE377/Checks/Network Replicas and add one assert each for timeout and version rejection."
+    ],
+    "acceptance": [
+     "Network Replicas check prints PASS.",
+     "Host leaves StartingCountdown within about 15 s when the client never acks.",
+     "Mismatched Application.version is refused with a visible message."
+    ]
+   },
+   {
+    "title": "Phase 2: two instances on one PC (no paid AI)",
+    "steps": [
+     "Run a Development player plus the Editor (or a second Editor from a worktree); do not configure or use the paid AI key; for the AI panel use the existing flags -netparity, -netaioutcome, -netailateapproval, -netaiapprovaldisconnect.",
+     "Host room test1, client joins, both ready, 3 s countdown, log shows 'Client map verified'.",
+     "Client trains a Worker, builds House/Farm/Barracks, researches, garrisons in Town Center, sets rally, cancels train, demolishes; check construction progress, queue, research, farm food/sowing, garrison on the client HUD against host values.",
+     "Fog: client scouts; host-only enemies must be absent from the client; own unit death replicates once.",
+     "AI panel on client: approve and reject a plan through the fixture flags, Rpc_Result message shown, replayed approval ignored.",
+     "End states: client Surrender, host destroys client Town Center, return to lobby both sides, rematch starts clean (no old outcomes).",
+     "Fault injection: kill client mid-countdown, mid-match; kill host mid-match; third join during InGame refused; mismatched version refused."
+    ],
+    "acceptance": [
+     "Every client action shows the effect within 1 s or a 'Host rejected' reason.",
+     "No NullReferenceException or 'Error applying snapshot' in either Editor/Player log.",
+     "Both sides reach the correct end screen in every fault case; rematch works."
+    ]
+   },
+   {
+    "title": "Phase 3: two PCs (no paid AI)",
+    "steps": [
+     "Same Development build and Application.version on both PCs; allow outbound UDP to Photon; both on eu region.",
+     "Repeat Phase 2 script for 10 minutes with 100+ units per side; record [NetStats] on both (DiagnosticsEnabled).",
+     "Throttle PC2 to 150 ms RTT and 2 percent loss for 2 minutes, then unplug 5 s and 40 s, record behavior.",
+     "Grep both Player.log files for NullReferenceException, 'Error applying snapshot', 'Host vision grid rejected', 'rejected'."
+    ],
+    "acceptance": [
+     "10-minute match with no exceptions and max snapshot gap under 500 ms at rtt under 100 ms.",
+     "Ack recovery within 2 s under loss; commands still answered by Rpc_Result.",
+     "Client never sees enemies outside its fog; unplug results documented."
+    ]
+   }
+  ],
+  "facts": [
+   "Fusion 2 host-authoritative: host = Player1, one remote client = Player2, identity from connection (FusionSession.TeamOf l.57), PlayerCount = 2.",
+   "Replication is a custom pipeline, not Fusion state: host sends gzip JSON snapshots with SendReliableDataToPlayer (key kind 1), one outstanding per peer, client acks with kind 7, ack expiry 2 s, refresh at most every 0.1 s (UnityLiveStateBridge.cs:34,171), early refresh min 0.05 s after ack.",
+   "Commands: client to host on ReliableKey(8) as ActionRequestPayload JSON, max 16384 B, replay guard by request_id, host answers with Rpc_Result (message cut to 200 chars). AI keys: plan decision 2, map 3, AI query 4 (max 4096 B), reply 5, progress 6.",
+   "PhotonAppSettings.asset: AppVersion empty, UseNameServer 1, FixedRegion eu. No ConnectionToken or version check; OnConnectRequest refuses only when lobbyState==InGame.",
+   "No mid-match reconnect by design; client HostLost and host RegisterPlayerLeave both call GameVictoryManager.OpponentLeft.",
+   "Existing checks: Editor menu Tools/CSE377/Checks/Network Replicas (Editor/NetworkReplicaChecks.cs, single process: replica state, host-time velocity, ACK recovery, RPC pacing, selected-building authority, hidden deaths). Two-process runtime checks in Assets/Scripts/Networking/NetworkCommandChecks.cs (not under Editor) via flags -netparity, -netaioutcome, -netailateapproval, -netaimissingapproval, -netaiapprovaldisconnect, -netleave, -netshots, -aigatewayoutage, -aipanelfollowup, Debug builds only.",
+   "Client applies construction progress, queue count/head/seconds, rally, Academy research queue and progress, garrison, carry amounts, weather, obelisk proof, match winner/surrender and stats; farm field_* is not applied.",
+   "Client surrender goes through SURRENDER in ExecuteOnHost (InGame only); match end replicates via match_winner/match_surrender in the snapshot; rematch via Rpc_RequestLobby (after game end only) and Rpc_ReturnToLobby.",
+   "LobbyNetworkUI.cs (1369 lines) was not reviewed in depth in this pass; line numbers above are from sed/grep output, with some FusionCommands lines approximate."
+  ]
+ }
+}

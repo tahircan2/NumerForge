@@ -911,8 +911,13 @@ def situation_facts(brief: Any) -> dict:
     coming = min(_POP_CEILING, cap + _HOUSE_BONUS * int(buildings.get("House", {}).get("under_construction", 0)))
     facts = {"population": f"{pop}/{cap}", "free_population": cap - pop,
              "house_needed": coming < _POP_CEILING and coming - pop <= _HOUSE_BONUS,
-             "scouts": int(army.get("scout", 0)) + int(queued.get("Scout", 0)),
-             "scouts_lost": int(army.get("scouts_lost", 0)),
+             # None = army or production data unavailable: then nothing may be claimed about Scouts.
+             "scouts": (int(army.get("scout", 0)) + int(queued.get("Scout", 0))
+                        if army and isinstance(brief.get("in_production"), dict) and "error" not in brief["in_production"] else None),
+             "scouts_lost": int((army.get("units_lost") or {}).get("Scout", 0)),
+             # Lost earlier this match, per type: these existed, so the player did train/build them.
+             "lost_units": {t: int(n) for t, n in (army.get("units_lost") or {}).items() if int(n) > 0},
+             "lost_buildings": {t: int(e["lost"]) for t, e in buildings.items() if isinstance(e, dict) and int(e.get("lost", 0)) > 0},
              "workers": int(army.get("worker", 0)) + int(queued.get("Worker", 0))}
     work = (army.get("activity") or {}).get("Worker") or {}
     facts["idle_workers"] = int(work.get("IDLE", 0))
@@ -922,7 +927,7 @@ def situation_facts(brief: Any) -> dict:
             res = state.split("_", 1)[1].title()
             gatherers[res] = gatherers.get(res, 0) + n
     facts["gatherers"] = gatherers
-    facts["town_center_idle"] = "TownCenter" in buildings and not buildings["TownCenter"].get("queued")
+    facts["town_center_idle"] = buildings.get("TownCenter", {}).get("count", 0) > 0 and not buildings["TownCenter"].get("queued")
     nxt = _AGES.get(int(_part(brief, "technology").get("current_age") or eco.get("current_age") or 1) + 1)
     if nxt:
         missing = {k: v - int(eco.get(k, 0)) for k, v in nxt["cost"].items() if v > int(eco.get(k, 0))}
@@ -960,7 +965,9 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
     lines = [f"- Population {facts['population']} ({facts['free_population']} free): " + (
         f"a House (+{_HOUSE_BONUS}) is needed soon." if facts["house_needed"] else
         "NO House needed now; do not suggest or plan one unless the player asks.")]
-    if facts["scouts"]:
+    if facts["scouts"] is None:
+        pass
+    elif facts["scouts"]:
         lines.append(f"- The player already has {facts['scouts']} Scout(s), owned or in production: never train "
                      "another; to explore, MOVE_GROUP the existing Scout.")
     elif facts.get("scouts_lost"):
@@ -968,6 +975,10 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
                      "scout; never say they have not. Train a new one only if exploring is still needed.")
     else:
         lines.append("- No Scout owned, in production or lost this match: the player has not trained one yet.")
+    if facts.get("lost_units") or facts.get("lost_buildings"):
+        lost = ", ".join(f"{n} {t}" for t, n in {**facts.get("lost_units", {}), **facts.get("lost_buildings", {})}.items())
+        lines.append(f"- Lost earlier this match: {lost}. The player did train/build these: never say they never had "
+                     "them; replace one only if it is still needed.")
     if facts["enemy_buildings"]:
         lines.append("- Enemy buildings the player has already found: " + ", ".join(facts["enemy_buildings"])
                      + ". Never say the enemy or these buildings were not scouted or not seen.")

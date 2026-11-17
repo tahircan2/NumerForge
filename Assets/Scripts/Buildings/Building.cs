@@ -372,7 +372,7 @@ public class Building : MonoBehaviour
     {
         constructionReceipt?.Finish(AiRequestRouter.ConstructionState.Destroyed);
         Debug.Log($"[Building] 💥 {buildingType} ({teamId}) has been DESTROYED!");
-        MatchStats.BuildingLost(teamId);
+        MatchStats.BuildingLost(teamId, buildingType);
 
         // Refund every unit still waiting in the queue — their cost was paid at TrainUnit time
         // and the building can no longer produce them.
