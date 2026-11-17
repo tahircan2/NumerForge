@@ -1,0 +1,18 @@
+NVIDIA-G4 first-5-second frame times (index:ms; index 0 = first frame after map generation)
+RTX 3050 Ti Laptop, D3D11, High (q3), 1920x1080 windowed, -fps 200, seed 1001, driver shader cache NOT cleared.
+
+Real match start (-bench-units 0):
+  G4A baseline           0:224 1:71 2:64 3:63 | 0:139 1:69 2:61 3:61
+  G4B + preloaded SVC    0:136 1:70 2:60 3:28 | 0:140 1:71 2:62 3:62     -> no effect, reverted
+  G4C minimap LUT fix    0:173 1:33 2:29 | 0:98 1:70 2:25 | 0:88 1:38 2:32
+
+200-unit bench spawn (-bench-units 200, artificial: 200 units created in frame 0):
+  G4A                    0:500 1:66 2:135 | 0:404 1:125 2:79 | 0:421 1:164 2:36
+  G4B + SVC              0:490 1:209 2:143 | 0:375 1:189 2:75 | 0:431 1:205 2:46
+  G4C                    0:324 1:62 2:117 | 0:307 1:134 2:82 | 0:336 1:171 2:88
+
+Profiler (development build, match start frame 154 ms):
+  MiniMapController.LateUpdate 61 ms  - explored-grade pass: per pixel PlayerPrefs read + 6x Pow  -> fixed (LUT, gain read once; 300k px 113 -> 14 ms, max diff 1/255)
+  AiServiceHost.Poll 24 ms            - Process.Start of the AI service; in a real session it launches in the lobby, not at match start
+  Frames 1-3 (~60 ms) were GPU/present waits (DXGI.WaitOnSwapChain), CPU idle; not shader compiles (SVC preload changed nothing)
+Verdict: shader warmup rejected (no measurable gain). Target <50 ms not met for frame 0 (88-173 ms); later frames now <=38 ms in 5/6 frames.

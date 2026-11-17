@@ -20,7 +20,7 @@ public class VisualBenchmark : MonoBehaviour
         public string utc, unity, version, ssot, cpu, gpu, api, os, quality, postAa, workload, screenshot;
         public int width, height, ramMb, graphicsCapacityMb, requestedUnits, startUnits, endUnits, frameCap, vsync, msaa, shadowCascades;
         public uint seed;
-        public float seconds, uiScale;
+        public float seconds, uiScale, firstFiveSecondsMaxMs;
         public bool isEditor, focused, frameTimingEnabled, screenshotCaptured;
         public int unfocusedSamples;
         public Vector3 cameraPosition, cameraRotation;
@@ -55,6 +55,24 @@ public class VisualBenchmark : MonoBehaviour
     private readonly List<Metric> counters = new List<Metric>();
     private readonly List<Unit> army = new List<Unit>();
     private bool sampling, galleryFailed;
+    private float firstFiveMax; // G4: worst frame in the first 5 s after match start (first-use shader/asset hitches)
+
+    private IEnumerator TrackFirstSeconds()
+    {
+        // The frame that started the match carries map generation; it is skipped. The next one (army spawn and the first
+        // render of the map) counts, since first-use shader loads land there.
+        yield return null; yield return null;
+        float end = Time.realtimeSinceStartup + 5f;
+        var log = new System.Text.StringBuilder();
+        for (int frame = 0; Time.realtimeSinceStartup < end; frame++)
+        {
+            float ms = Time.unscaledDeltaTime * 1000f;
+            firstFiveMax = Mathf.Max(firstFiveMax, ms);
+            if (frame < 8 || ms > 33f) log.Append(frame).Append(':').Append(Mathf.RoundToInt(ms)).Append(' ');
+            yield return null;
+        }
+        Debug.Log("[VisualBench] first 5 s frames (index:ms, first 8 and >33 ms): " + log);
+    }
     private int unfocusedSamples;
     private string output;
 
@@ -113,6 +131,7 @@ public class VisualBenchmark : MonoBehaviour
         var net = RTSNetworkManager.Instance; net.ConfigureSolo();
         UnityEngine.Random.InitState(unchecked((int)seed)); // Opt-in diagnostic: identical cosmetic scatter, not just map topology.
         net.StartSoloMatch(false);
+        StartCoroutine(TrackFirstSeconds());
         if (net.lobbyState != NetworkLobbyState.InGame) { Debug.LogError("[VisualBench] FAIL match start"); Application.Quit(1); yield break; }
         yield return null;
         var home = FogOfWarManager.RegisteredBuildings.OfType<TownCenter>().First(x => x.teamId == "Player1");
@@ -220,7 +239,7 @@ public class VisualBenchmark : MonoBehaviour
             width = Screen.width, height = Screen.height, ramMb = SystemInfo.systemMemorySize, graphicsCapacityMb = SystemInfo.graphicsMemorySize,
             requestedUnits = count, startUnits = startUnits, endUnits = FogOfWarManager.RegisteredUnits.Count, seed = seed,
             frameCap = Application.targetFrameRate, vsync = QualitySettings.vSyncCount, msaa = QualitySettings.antiAliasing, shadowCascades = QualitySettings.shadowCascades,
-            seconds = duration, uiScale = GameSettings.UiScale, cameraPosition = Camera.main.transform.position,
+            seconds = duration, uiScale = GameSettings.UiScale, firstFiveSecondsMaxMs = firstFiveMax, cameraPosition = Camera.main.transform.position,
             isEditor = Application.isEditor, focused = Application.isFocused, frameTimingEnabled = FrameTimingManager.IsFeatureEnabled(),
             screenshotCaptured = captured,
             unfocusedSamples = unfocusedSamples,
