@@ -222,7 +222,10 @@ public static class AStarCore
                 // Lazy step: the parent was assumed visible when s was queued; verify it now, and if the
                 // straight segment is blocked, re-attach s to its cheapest already-closed grid neighbour.
                 int p = buf.parent[s];
-                if (!ClearLine(p % width + 0.5f, p / width + 0.5f, sx + 0.5f, sy + 0.5f, clearance, isWalkable))
+                int pdx = p % width - sx, pdy = p / width - sy;
+                // A grid-neighbour parent was already checked as a legal 8-neighbour step when queued.
+                bool adjacent = pdx >= -1 && pdx <= 1 && pdy >= -1 && pdy <= 1;
+                if (!adjacent && !ClearLine(p % width + 0.5f, p / width + 0.5f, sx + 0.5f, sy + 0.5f, clearance, isWalkable))
                 {
                     int bestG = int.MaxValue, bestP = p;
                     for (int i = 0; i < 8; i++)
