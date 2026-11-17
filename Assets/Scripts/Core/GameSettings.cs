@@ -25,8 +25,21 @@ public static class GameSettings
 
     public static event System.Action Changed;
 
-    private static int Int(string k, int d) => PlayerPrefs.GetInt("set." + k, d);
-    private static float Flt(string k, float d) => PlayerPrefs.GetFloat("set." + k, d);
+    // A PlayerPrefs read is a registry read on Windows (~8 µs) and per-unit HUD reads settings every frame. Every write in
+    // this class ends in Apply(), which drops the cache; code that writes PlayerPrefs directly calls ReloadPrefs().
+    private static readonly Dictionary<string, int?> intPrefs = new Dictionary<string, int?>();
+    private static readonly Dictionary<string, float?> floatPrefs = new Dictionary<string, float?>();
+    public static void ReloadPrefs() { intPrefs.Clear(); floatPrefs.Clear(); }
+    private static int Int(string k, int d)
+    {
+        if (!intPrefs.TryGetValue(k, out var v)) { string key = "set." + k; intPrefs[k] = v = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key, d) : (int?)null; }
+        return v ?? d;
+    }
+    private static float Flt(string k, float d)
+    {
+        if (!floatPrefs.TryGetValue(k, out var v)) { string key = "set." + k; floatPrefs[k] = v = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetFloat(key, d) : (float?)null; }
+        return v ?? d;
+    }
 
     private static void Store(string k, int v) { PlayerPrefs.SetInt("set." + k, v); Apply(); }
     private static void Store(string k, float v) { PlayerPrefs.SetFloat("set." + k, v); Apply(); }
@@ -183,6 +196,7 @@ public static class GameSettings
 
     public static void Apply()
     {
+        ReloadPrefs();
         if (Quality != lastQuality || Aa != lastAa)
         {
             lastQuality = Quality;

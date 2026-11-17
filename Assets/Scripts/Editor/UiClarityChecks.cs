@@ -75,7 +75,7 @@ public static class UiClarityChecks
         finally
         {
             if (hadLanguage) PlayerPrefs.SetInt("set.language", language); else PlayerPrefs.DeleteKey("set.language");
-            if (hadMotion) PlayerPrefs.SetInt("set.reduceMotion", motion); else PlayerPrefs.DeleteKey("set.reduceMotion");
+            if (hadMotion) PlayerPrefs.SetInt("set.reduceMotion", motion); else PlayerPrefs.DeleteKey("set.reduceMotion"); GameSettings.ReloadPrefs();
             EditorSceneManager.OpenScene(previous, OpenSceneMode.Single); GameSettings.Apply(); UiTheme.RefreshLanguage();
         }
     }
@@ -190,7 +190,7 @@ public static class UiClarityChecks
         finally
         {
             InputSystem.RemoveDevice(keyboard); if (previousKeyboard != null) previousKeyboard.MakeCurrent();
-            if (hadMotion) PlayerPrefs.SetInt("set.reduceMotion",motion); else PlayerPrefs.DeleteKey("set.reduceMotion");
+            if (hadMotion) PlayerPrefs.SetInt("set.reduceMotion",motion); else PlayerPrefs.DeleteKey("set.reduceMotion"); GameSettings.ReloadPrefs();
         }
     }
 
