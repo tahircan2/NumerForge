@@ -30,6 +30,8 @@ public static class BotTempoChecks
         var copy = JsonUtility.FromJson<BotArena.MatchMetrics>(JsonUtility.ToJson(row));
         Check(copy.reason == "timeout" && copy.winner == "Player1" && copy.runId == "test" && copy.player1.idleWorkerSeconds == 5,
             "Time-cap tiebreak identity remains distinct from victory in native JSON output.");
+        Check(SoloBotController.ScoutAffordable(true, 9, 9) && !SoloBotController.ScoutAffordable(true, 8, 9),
+            "Hard trains its Scout once the Age I worker target stands, though the population-scaled goal is unmet.");
         CheckRepairs();
         CheckBuilderPick();
         CheckSiteId();
