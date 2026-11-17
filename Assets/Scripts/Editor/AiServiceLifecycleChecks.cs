@@ -108,6 +108,14 @@ public static class AiServiceLifecycleChecks
                     { UseShellExecute = false, CreateNoWindow = true });
                 using var observer = System.Diagnostics.Process.GetProcessById(child.Id);
                 Field("process", child);
+                Field("bound", false);
+                Set(AiServiceHost.State.NotReady);
+                var bootPoll = (IEnumerator)type.GetMethod("Poll", Private).Invoke(host, null);
+                Require(!bootPoll.MoveNext() && host.Current == AiServiceHost.State.Starting,
+                        "Health polled before the owned service reported its bound port");
+                type.GetMethod("WriteLog", Private).Invoke(host, new object[] {
+                    $"[INFO] AI Agent Gateway Server running at http://127.0.0.1:{Get("port")}/" });
+                Require((bool)Get("bound"), "Bound-port line not recognised");
                 Set(AiServiceHost.State.Ready);
                 net.isHost = false;
                 Update();
@@ -115,7 +123,7 @@ public static class AiServiceLifecycleChecks
                         "Host-to-client did not stop its owned fixture child");
                 Require(!host.Restart(), "Client restarted after stopping owned process");
             }
-            Debug.Log("[AiServiceLifecycleChecks] PASS: stale/short/stable readiness; late failed/backoff/client polls; client restart denied; Windows owned fixture stopped on role change. No model.");
+            Debug.Log("[AiServiceLifecycleChecks] PASS: stale/short/stable readiness; no poll before bound port; late failed/backoff/client polls; client restart denied; Windows owned fixture stopped on role change. No model.");
         }
         finally
         {
