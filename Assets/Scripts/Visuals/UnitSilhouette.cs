@@ -108,7 +108,7 @@ public class UnitSilhouette : MonoBehaviour
         int sub = SubMeshes(r);
         r.GetSharedMaterials(slots);
         int n = slots.Count;
-        if (sub == 0) return false;
+        if (sub == 0 || n == 0) return false;
         if (slots[n - 1] == stencilMat) return true;
         if (sub == n && n > 1 && slots[n - 1] != null && slots[n - 1].shader == maskShader) slots[n - 1] = stencilMat;
         else if (sub == 1 && n == 1) slots.Add(stencilMat);
