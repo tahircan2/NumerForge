@@ -393,16 +393,16 @@ public class WorkerUnit : Unit
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
 
         float duration = GameData.GetBuilding(site.buildingType).buildTime / GameData.ProductionSpeed;
-        int hpBefore = Mathf.RoundToInt(site.maxHealth * Mathf.Clamp01(site.ConstructionWork / duration));
-        site.ConstructionWork += Time.deltaTime;
-        float progress = Mathf.Clamp01(site.ConstructionWork / duration);
+        int hpBefore = Mathf.RoundToInt(site.maxHealth * site.ConstructionProgress);
+        site.ConstructionProgress = Mathf.Min(1f, site.ConstructionProgress + Time.deltaTime / Mathf.Max(0.01f, duration));
+        float progress = site.ConstructionProgress;
 
         // HP grows by this tick's share only, so damage the site has taken stays taken instead of being
         // overwritten by progress. BuildingStageView shows the progress.
         int hpAfter = Mathf.RoundToInt(site.maxHealth * progress);
         site.currentHealth = Mathf.Min(site.maxHealth, site.currentHealth + hpAfter - hpBefore);
 
-        if (site.ConstructionWork >= duration)
+        if (progress >= 1f)
         {
             CompleteBuilding();
         }

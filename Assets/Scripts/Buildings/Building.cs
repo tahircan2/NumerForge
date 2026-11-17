@@ -15,9 +15,10 @@ public class Building : MonoBehaviour
     public bool IsUnderConstruction;
     [NonSerialized] public AiRequestRouter.ConstructionReceipt constructionReceipt;
 
-    /// <summary>Construction-site progress lives on the site, not a worker, so helpers stack and the
-    /// site outlives any single builder. Cancel/refund happens only when the last worker leaves.</summary>
-    public float ConstructionWork;
+    /// <summary>Share of the build done (0..1), kept on the site so helpers stack and it outlives any builder. Workers add
+    /// seconds / current build time: a production-speed change alters the rate from now on, never the work already done.</summary>
+    public float ConstructionProgress;
+    /// <summary>Cancel/refund happens only when the last worker leaves.</summary>
     public int ConstructionWorkers;
 
     // Each grid stamp/clear bumps NavigationRevision and makes moving units re-check their paths, so a
@@ -54,7 +55,6 @@ public class Building : MonoBehaviour
     public int QueueCount => HostQueueCount >= 0 ? HostQueueCount : (buildQueue != null ? buildQueue.Count : 0);
     /// <summary>Host: every unit in the production queue, head first (empty on a network client).</summary>
     public UnitType[] QueuedUnits => Array.ConvertAll(buildQueue.ToArray(), order => order.type);
-    public float ConstructionProgress => Mathf.Clamp01(ConstructionWork / Mathf.Max(0.01f, GameData.GetBuilding(buildingType).buildTime / GameData.ProductionSpeed));
     public event Action<Building> OnBuildingDestroyed;
 
     // Stats are applied in Awake so a building is never "destroyed" (HP 0) between AddComponent and Start.
