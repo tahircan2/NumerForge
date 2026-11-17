@@ -3805,8 +3805,8 @@
     },
     {
       "key": "desc.Farm",
-      "en": "Renewable food: a finished Farm never runs out. Up to 2 own Workers gather from it at 75% of the normal gather rate; deliver to the Town Center or a Gathering Camp. Only its owner can work it; enemies can attack it. Available from Age I. Requires Town Center.",
-      "tr": "Yenilenebilir yiyecek: biten Çiftlik hiç tükenmez. En fazla 2 kendi işçin normal toplama hızının %75'iyle yiyecek toplar; Ana Kale'ye veya Toplama Kampı'na teslim eder. Yalnız sahibi çalışabilir, düşman saldırabilir. Çağ I'den itibaren. Ana Kale gerekir.",
+      "en": "Food field: a finished Farm holds 300 food. Up to 2 own Workers gather from it at 75% of the normal gather rate; deliver to the Town Center or a Gathering Camp. When it is empty, the Worker on it re-sows it for 30 wood (8 s) and it fills again; without wood it stays empty. Only its owner can work it; enemies can attack it. Available from Age I. Requires Town Center.",
+      "tr": "Yiyecek tarlası: biten Çiftlik 300 yiyecek taşır. En fazla 2 kendi işçin normal toplama hızının %75'iyle yiyecek toplar; Ana Kale'ye veya Toplama Kampı'na teslim eder. Boşalınca üzerindeki işçi 30 odunla yeniden eker (8 sn) ve tarla dolar; odun yoksa boş kalır. Yalnız sahibi çalışabilir, düşman saldırabilir. Çağ I'den itibaren. Ana Kale gerekir.",
       "keyed": true
     },
     {

@@ -254,11 +254,13 @@
     "minAge": 1,
     "prerequisites": ["TownCenter"],
     "produces": [],
-    "renewableFood": true,
+    "foodCapacity": 300,
+    "reseedWood": 30,
+    "reseedSeconds": 8,
     "maxGatherers": 2,
     "gatherYield": 0.75,
-    "specialEffects": ["RenewableFood"],
-    "description": "Renewable food: a finished Farm never runs out. Up to 2 own Workers gather from it at 75% of the normal gather rate; deliver to the Town Center or a Gathering Camp. Only its owner can work it; enemies can attack it. Available from Age I. Requires Town Center."
+    "specialEffects": ["ReseedableField"],
+    "description": "Food field: a finished Farm holds 300 food. Up to 2 own Workers gather from it at 75% of the normal gather rate; deliver to the Town Center or a Gathering Camp. When it is empty, the Worker on it re-sows it for 30 wood (8 s) and it fills again; without wood it stays empty. Only its owner can work it; enemies can attack it. Available from Age I. Requires Town Center."
   },
   {
     "id": "building_tower_v1",

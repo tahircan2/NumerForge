@@ -628,7 +628,7 @@ public class WorkerUnit : Unit
                 carriedResourceType = targetResource.resourceType; // Explicitly sync carried resource type
                 int got = targetResource.Gather(Mathf.Min(c.gatherAmountPerTick, CarryCapacity - carriedAmount));
                 carriedAmount += got;
-                if (targetResource.renewable && got > 0) MatchStats.FarmGathered(teamId, got);
+                if ((targetResource.renewable || targetResource.IsField) && got > 0) MatchStats.FarmGathered(teamId, got);
 
                 if (carriedAmount >= CarryCapacity)
                 {
