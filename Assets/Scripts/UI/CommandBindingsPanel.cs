@@ -14,10 +14,11 @@ public class CommandBindingsPanel : MonoBehaviour
     public static bool IsCapturing => IsOpen && active.capture >= 0;
     private int capture = -1;
     private TMP_Text hint;
-    private readonly TMP_Text[] keys = new TMP_Text[GameSettings.CommandDefaults.Length];
+    private readonly TMP_Text[] keys = new TMP_Text[Labels.Length];
+    private static int Grid => GameSettings.CommandDefaults.Length; // slots past the grid: alert, then army select
     private static readonly string[] Labels = { "Durdur", "Saldır", "Konumu koru", "Topla / Kaynak", "Çıkar / Dikilitaş", "Ölç / Yük bırak",
         "Çarp / Kışla", "Böl / Okçuluk", "Kare / Ahır", "Sıfırla / Kuşatma", "Gözlemevi", "Akademi", "Ev", "Toplama kampı",
-        "Hat düzeni", "Kutu düzeni", "Savaş düzeni", "Kanat düzeni" };
+        "Hat düzeni", "Kutu düzeni", "Savaş düzeni", "Kanat düzeni", "Son saldırıya git", "Tüm ordu (Ctrl+)" };
 
     public static GameObject Build(GameObject parent)
     {
@@ -47,7 +48,7 @@ public class CommandBindingsPanel : MonoBehaviour
             "Komut kısayolları",TextAlignmentOptions.Center,true);
         control.hint = UiTheme.Text(panel,"Hint",new Vector2(0,.78f),new Vector2(1,.89f),new Vector2(24,0),new Vector2(-24,0),16,
             UiTheme.Ivory,"Komut seç, yeni tuşa bas. Kullanılan tuşlar yer değiştirir; Esc iptal eder.",TextAlignmentOptions.Center);
-        for(int i=0;i<GameSettings.CommandDefaults.Length;i++)
+        for(int i=0;i<Labels.Length;i++)
         {
             int slot=i; int col=i%3; int row=i/3;
             var btn=UiTheme.Button(panel,"Slot_"+i,new Vector2(.04f+col*.31f,.68f-row*.088f),new Vector2(.34f+col*.31f,.76f-row*.088f),
@@ -70,7 +71,8 @@ public class CommandBindingsPanel : MonoBehaviour
     }
     private void Refresh()
     {
-        for(int i=0;i<keys.Length;i++) if(keys[i]!=null) keys[i].text=capture==i?"…":GameSettings.CommandKeyLabel(GameSettings.CommandKey(GameSettings.CommandDefaults[i]));
+        for(int i=0;i<keys.Length;i++) if(keys[i]!=null) keys[i].text=capture==i?"…":i<Grid?GameSettings.CommandKeyLabel(GameSettings.CommandKey(GameSettings.CommandDefaults[i]))
+            :i==Grid?GameSettings.AlertKey.ToString():"Ctrl+"+GameSettings.ArmyKey;
     }
     private void Update()
     {
@@ -86,7 +88,10 @@ public class CommandBindingsPanel : MonoBehaviour
         foreach(var key in keyboard.allKeys)
         {
             if(!key.wasPressedThisFrame) continue;
-            if(!GameSettings.TryBindCommand(GameSettings.CommandDefaults[capture],key.keyCode,out string why)) { hint.text=why; return; }
+            if(key.keyCode==Key.LeftCtrl||key.keyCode==Key.RightCtrl) continue; // Ctrl alone is the army select's modifier
+            bool bound=capture<Grid?GameSettings.TryBindCommand(GameSettings.CommandDefaults[capture],key.keyCode,out string why)
+                :GameSettings.TryBindShortcut(capture-Grid,key.keyCode,out why);
+            if(!bound) { hint.text=why; return; }
             capture=-1; hint.text="Tuşlar kaydedildi. Yeni etiketler komut panelinde görünür."; Refresh(); return;
         }
     }

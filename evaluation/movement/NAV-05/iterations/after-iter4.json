@@ -1,0 +1,60 @@
+{
+    "utc": "2026-11-16T22:29:56.2866821Z",
+    "label": "after",
+    "legs": [
+        {
+            "name": "straight",
+            "members": 24,
+            "marchMembers": 24,
+            "seconds": 47.332923889160156,
+            "meanSlotErr": 0.8977214097976685,
+            "p90SlotErr": 2.8723368644714355,
+            "fullPaceShare": 0.09668508172035217,
+            "anchorStops": 1,
+            "arriveMeanErr": 1.2278451919555664,
+            "arriveMaxErr": 5.757826328277588,
+            "heldMeanErr": 1.2278451919555664,
+            "heldMaxErr": 5.757826328277588,
+            "minGap": 0.07612283527851105,
+            "notIdle": 0,
+            "midDump": "Spe Moving inMarch=True toSlot=0,1 clear=True | Arc Moving inMarch=True toSlot=0,4 clear=True | Spe Moving inMarch=True toSlot=0,2 clear=True | Arc Moving inMarch=True toSlot=0,4 clear=True | Cav Moving inMarch=True toSlot=0,0 clear=True | Spe Moving inMarch=True toSlot=0,2 clear=True | Spe Moving inMarch=True toSlot=0,7 clear=True | Arc Moving inMarch=True toSlot=0,2 clear=True | Spe Moving inMarch=True toSlot=0,0 clear=True | Arc Moving inMarch=True toSlot=0,1 clear=True | Cav Moving inMarch=True toSlot=0,0 clear=True | Spe Moving inMarch=True toSlot=0,8 clear=True | Spe Moving inMarch=True toSlot=0,1 clear=True | Arc Moving inMarch=True toSlot=0,0 clear=True | Spe Moving inMarch=True toSlot=0,3 clear=True | Arc Moving inMarch=True toSlot=0,0 clear=True | Cav Moving inMarch=True toSlot=0,1 clear=True | Spe Moving inMarch=True toSlot=0,8 clear=True | Spe Moving inMarch=True toSlot=0,0 clear=True | Arc Moving inMarch=True toSlot=0,0 clear=True | Spe Moving inMarch=True toSlot=0,3 clear=True | Arc Moving inMarch=True toSlot=0,1 clear=True | Cav Moving inMarch=True toSlot=0,1 clear=True | Spe Moving inMarch=True toSlot=0,6 clear=True || pace 3,00 col 4",
+            "endDump": "Spe Idle toPlan=5,8 hold=- | Arc Moving toPlan=4,2 hold=0,0 | Spe Idle toPlan=0,5 hold=0,0 | Arc Idle toPlan=2,1 hold=- | Cav Idle toPlan=0,2 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=1,0 hold=0,0 | Spe Idle toPlan=0,6 hold=0,0 | Arc Idle toPlan=0,9 hold=0,0 | Cav Idle toPlan=0,4 hold=0,0 | Spe Idle toPlan=0,5 hold=0,0 | Spe Idle toPlan=4,7 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Cav Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,4 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,2 hold=0,0 | Arc Idle toPlan=1,5 hold=- | Cav Idle toPlan=3,2 hold=- | Spe Idle toPlan=0,6 hold=0,0"
+        },
+        {
+            "name": "rightAngle",
+            "members": 24,
+            "marchMembers": 24,
+            "seconds": 42.34592819213867,
+            "meanSlotErr": 1.4687830209732056,
+            "p90SlotErr": 3.595677614212036,
+            "fullPaceShare": 0.0,
+            "anchorStops": 0,
+            "arriveMeanErr": 1.5588997602462769,
+            "arriveMaxErr": 20.250272750854492,
+            "heldMeanErr": 1.5589001178741455,
+            "heldMaxErr": 20.250272750854492,
+            "minGap": 0.0649046003818512,
+            "notIdle": 0,
+            "midDump": "Spe Moving inMarch=True toSlot=0,2 clear=True | Arc Moving inMarch=True toSlot=0,0 clear=True | Spe Moving inMarch=True toSlot=0,0 clear=True | Arc Moving inMarch=True toSlot=0,0 clear=True | Cav Moving inMarch=True toSlot=0,0 clear=True | Spe Moving inMarch=True toSlot=0,3 clear=True | Spe Moving inMarch=True toSlot=1,7 clear=True | Arc Moving inMarch=True toSlot=0,0 clear=True | Spe Moving inMarch=True toSlot=0,3 clear=True | Arc Moving inMarch=True toSlot=0,0 clear=True | Cav Moving inMarch=True toSlot=0,1 clear=True | Spe Moving inMarch=True toSlot=2,0 clear=False | Spe Moving inMarch=True toSlot=2,3 clear=False | Arc Moving inMarch=True toSlot=0,5 clear=True | Spe Moving inMarch=True toSlot=2,7 clear=True | Arc Moving inMarch=True toSlot=0,8 clear=True | Cav Moving inMarch=True toSlot=3,8 clear=False | Spe Moving inMarch=True toSlot=2,4 clear=False | Spe Moving inMarch=True toSlot=0,8 clear=True | Arc Moving inMarch=True toSlot=2,4 clear=True | Spe Moving inMarch=True toSlot=1,4 clear=True | Arc Moving inMarch=True toSlot=3,7 clear=True | Cav Moving inMarch=True toSlot=0,0 clear=True | Spe Moving inMarch=True toSlot=1,0 clear=True || pace 1,80 col 3",
+            "endDump": "Spe Idle toPlan=3,5 hold=- | Arc Moving toPlan=2,8 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=20,3 hold=- | Cav Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Cav Idle toPlan=1,5 hold=- | Spe Idle toPlan=3,1 hold=- | Spe Idle toPlan=0,6 hold=0,0 | Arc Idle toPlan=0,5 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Cav Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Cav Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0"
+        },
+        {
+            "name": "roundTownCentre",
+            "members": 24,
+            "marchMembers": 23,
+            "seconds": 38.59235382080078,
+            "meanSlotErr": 0.3456960618495941,
+            "p90SlotErr": 1.4642488956451416,
+            "fullPaceShare": 0.0,
+            "anchorStops": 0,
+            "arriveMeanErr": 0.3147870600223541,
+            "arriveMaxErr": 0.6217398047447205,
+            "heldMeanErr": 0.3147870600223541,
+            "heldMaxErr": 0.6217398047447205,
+            "minGap": 0.09137535095214844,
+            "notIdle": 0,
+            "midDump": "Spe Moving inMarch=True toSlot=1,4 clear=True | Arc Moving inMarch=True toSlot=0,0 clear=True | Spe Moving inMarch=True toSlot=0,0 clear=True | Arc Moving inMarch=False toSlot=-1,0 clear=False | Cav Moving inMarch=True toSlot=0,0 clear=True | Spe Moving inMarch=True toSlot=0,3 clear=False | Spe Moving inMarch=True toSlot=0,0 clear=True | Arc Moving inMarch=True toSlot=1,4 clear=False | Spe Moving inMarch=True toSlot=0,7 clear=True | Arc Moving inMarch=True toSlot=1,8 clear=False | Cav Moving inMarch=True toSlot=0,0 clear=True | Spe Moving inMarch=True toSlot=0,7 clear=True | Spe Moving inMarch=True toSlot=1,0 clear=False | Arc Moving inMarch=True toSlot=0,0 clear=True | Spe Moving inMarch=True toSlot=0,0 clear=True | Arc Moving inMarch=True toSlot=0,4 clear=False | Cav Moving inMarch=True toSlot=0,3 clear=True | Spe Moving inMarch=True toSlot=0,2 clear=True | Spe Moving inMarch=True toSlot=2,8 clear=True | Arc Moving inMarch=True toSlot=0,0 clear=True | Spe Moving inMarch=True toSlot=0,8 clear=False | Arc Moving inMarch=True toSlot=0,0 clear=True | Cav Moving inMarch=True toSlot=1,4 clear=True | Spe Moving inMarch=True toSlot=0,0 clear=True || pace 2,27 col 2",
+            "endDump": "Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Cav Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=0,2 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Cav Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Cav Idle toPlan=0,6 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,4 hold=0,0 | Arc Idle toPlan=0,3 hold=0,0 | Cav Idle toPlan=0,3 hold=0,0 | Spe Idle toPlan=0,3 hold=0,0"
+        }
+    ]
+}

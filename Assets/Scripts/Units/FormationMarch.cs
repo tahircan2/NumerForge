@@ -9,6 +9,9 @@ using UnityEngine;
 /// their own short paths to the final (unique, claimed) slots.
 /// NAV-04: where the route narrows below the layout's width the block files into a column that fits, and opens again
 /// once its tail is through; an opposing friendly column gives way at the narrow stretch for a bounded time.
+/// NAV-05: members stand while the shared route (served first) is planned, the anchor holds until the block has formed,
+/// cruises a little under the slowest member's speed while anyone trails so the laggard really catches up, wheels at a
+/// rate its outer file can walk, and turns to the ordered facing before it arrives, so the final slots need no reshuffle.
 /// </summary>
 public sealed class FormationMarch
 {
@@ -21,8 +24,14 @@ public sealed class FormationMarch
     private const float Sample = 1f;                 // metres between corridor-width samples along the route
     private const float NarrowLookahead = 12f;       // a narrow stretch this far ahead of the head starts the column
     private const float MaxYield = 12f;              // seconds a march gives way to an opposing friendly column
+    private const float CruiseLag = 1f;              // every member this close to its slot: the march walks at full pace
+    private const float StragglerPace = 0.6f;        // pace share with one member MaxLag behind: it closes in at 40% of the pace, nobody stops
+    private const float Formed = 1.2f;               // the block has formed once every member is this close to its slot
+    private const float MaxForm = 3f;                // seconds the anchor waits for the block to form before it sets off
+    private const float WheelShare = 0.7f;           // the outer file sweeps at most this share of the march speed while wheeling
 
     private static readonly List<FormationMarch> active = new List<FormationMarch>();
+    private static readonly List<float> lags = new List<float>();
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => active.Clear();
 
@@ -36,7 +45,9 @@ public sealed class FormationMarch
     private List<Vector3> route;
     private float[] along;
     private float progress, headingSpan = TangentSpan, held;
-    private Vector3 forward = Vector3.forward;
+    private Vector3 forward = Vector3.forward, finalForward = Vector3.forward;
+    private float extent, formTime;                  // extent: metres from the anchor to the farthest slot
+    private bool formed;
     private int tickFrame = -1;
     private string team;
     private int files, navRevision;
@@ -67,13 +78,21 @@ public sealed class FormationMarch
         from /= plan.Count;
         to /= plan.Count;
         Vector3 start = SelectionManager.AdjustTargetForObstacles(from, SelectionManager.WalkableRegionAt(to));
+        // NAV-05: anyone within the layout's own size of the start joins: a wide line turning 90° has its old wings
+        // as far out as the new line is wide.
+        float layout = 0f;
+        foreach (var (_, slot) in plan) layout = Mathf.Max(layout, Flat(slot - to));
         var march = new FormationMarch(groupSpeed.Value);
+        // Same walkable region, not a clear line: a member behind a house walks round to its slot (MarchStep), while
+        // one across the river stays out (DetachedLag keeps any far one from holding the march back).
+        int region = SelectionManager.WalkableRegionAt(start);
         march.Enlist(plan, to, facing.sqrMagnitude > 0.001f ? facing : to - from, (u, slot) =>
-            Flat(u.transform.position - start) <= JoinRadius + Flat(slot - to) && Pathfinding.Instance.HasClearLine(u.transform.position, start));
+            Flat(u.transform.position - start) <= JoinRadius + layout && (region < 0 || SelectionManager.WalkableRegionAt(u.transform.position) == region));
         if (march.members.Count < 2) return null;
-        foreach (var u in march.members) u.march = march;
+        // Members drop their own path requests and stand until the shared route, served ahead of them, arrives.
+        foreach (var u in march.members) u.JoinMarch(march);
         active.Add(march);
-        Pathfinding.Instance.RequestPath(march.id, start, to, march.OnRoute);
+        Pathfinding.Instance.RequestPath(march.id, start, to, march.OnRoute, priority: true);
         return march;
     }
 
@@ -84,7 +103,7 @@ public sealed class FormationMarch
         foreach (var (_, slot) in plan) to += slot;
         var march = new FormationMarch(groupSpeed);
         march.Enlist(plan, to / plan.Count, facing, (_, _) => true);
-        foreach (var u in march.members) u.march = march;
+        foreach (var u in march.members) u.JoinMarch(march);
         active.Add(march);
         march.OnRoute(route);
         return march;
@@ -104,12 +123,14 @@ public sealed class FormationMarch
             var o = new Vector2(Vector3.Dot(d, right), -Vector3.Dot(d, fwd));
             offsets[u] = o;
             headingSpan = Mathf.Max(headingSpan, Mathf.Abs(o.y) + TangentSpan);
+            extent = Mathf.Max(extent, o.magnitude);
             fileSet.Add(Mathf.RoundToInt(o.x * 10f));
             front = Mathf.Min(front, o.y);
             back = Mathf.Max(back, o.y);
             members.Add(u);
         }
         files = fileSet.Count;
+        forward = finalForward = fwd;
         if (members.Count > 0) team = members[0].teamId;
     }
 
@@ -122,8 +143,8 @@ public sealed class FormationMarch
         }
         else if (path == null || path.Count == 0)
         {
-            // No shared route: every member keeps walking the own path it was ordered on.
-            foreach (var u in members) if (u != null && u.march == this) u.march = null;
+            // No shared route: every member walks its own path to its final slot.
+            foreach (var u in members) if (u != null && u.march == this) u.MarchReleased(finalSlots[u]);
             members.Clear();
             return;
         }
@@ -205,17 +226,34 @@ public sealed class FormationMarch
             inNarrow |= t <= head;
         }
         if (c >= files) { ColumnFiles = 0; return; }
-        if (c == ColumnFiles) return;
-        // Rank by rank, left to right; the head stands where the front rank was.
-        var order = new List<Unit>(members);
-        order.Sort((a, b) =>
+        // NAV-05: the column only ever narrows; it opens straight back to the full layout once that fits again.
+        // Re-widening to every in-between width reshuffled the whole block each time the ground widened a little.
+        if (ColumnFiles > 0 && c >= ColumnFiles) return;
+        // Each file folds inward into the column file nearest its own side, ranks queueing behind: members keep
+        // their left-right order and mostly step sideways instead of crossing the block.
+        var xs = new List<float>();
+        foreach (var m in members) if (!xs.Exists(x => Mathf.Abs(x - offsets[m].x) < 0.05f)) xs.Add(offsets[m].x);
+        xs.Sort();
+        var lanes = new List<Unit>[c];
+        for (int i = 0; i < c; i++) lanes[i] = new List<Unit>();
+        foreach (var m in members)
         {
-            int k = offsets[a].y.CompareTo(offsets[b].y);
-            return k != 0 ? k : offsets[a].x.CompareTo(offsets[b].x);
-        });
-        for (int s = 0; s < order.Count; s++)
-            columnOffsets[order[s]] = new Vector2((s % c - (c - 1) * 0.5f) * Spacing, front + s / c * Spacing);
-        columnBack = front + (order.Count - 1) / c * Spacing;
+            int f = xs.FindIndex(x => Mathf.Abs(x - offsets[m].x) < 0.05f);
+            lanes[xs.Count <= 1 ? 0 : Mathf.RoundToInt(f * (c - 1f) / (xs.Count - 1))].Add(m);
+        }
+        int deepest = 0;
+        for (int i = 0; i < c; i++)
+        {
+            lanes[i].Sort((a, b) =>
+            {
+                int k = offsets[a].y.CompareTo(offsets[b].y);
+                return k != 0 ? k : offsets[a].x.CompareTo(offsets[b].x);
+            });
+            for (int k = 0; k < lanes[i].Count; k++)
+                columnOffsets[lanes[i][k]] = new Vector2((i - (c - 1) * 0.5f) * Spacing, front + k * Spacing);
+            deepest = Mathf.Max(deepest, lanes[i].Count - 1);
+        }
+        columnBack = front + deepest * Spacing;
         ColumnFiles = c;
     }
 
@@ -275,24 +313,36 @@ public sealed class FormationMarch
         Yielding = yield && yielded <= MaxYield;
 
         // Only members walking in the march hold it back; a fighting or far-shoved one catches up at its own speed.
-        float lag = 0f;
+        // The block (85th percentile) decides whether the anchor waits; a single straggler only trims the pace to
+        // CatchUp, steadily, instead of stopping everyone and starting the stop-and-go again.
+        lags.Clear();
         foreach (var m in members)
         {
             if (!m.IsMarching || !slots.TryGetValue(m, out Vector3 slot)) continue;
             float d = Flat(m.transform.position - slot);
-            if (d < DetachedLag) lag = Mathf.Max(lag, d);
+            if (d < DetachedLag) lags.Add(d);
         }
+        lags.Sort();
+        float worst = lags.Count > 0 ? lags[lags.Count - 1] : 0f;
+        float lag = lags.Count > 0 ? lags[(int)((lags.Count - 1) * 0.85f)] : 0f;
         float weather = WeatherManager.Instance != null ? WeatherManager.Instance.GetSpeedMultiplier(PointAt(progress)) : 1f;
+        // The block forms before it sets off (MaxForm at most; slots exist only after the first tick).
+        if (!formed && slots.Count > 0)
+        {
+            formTime += dt;
+            formed = lag <= Formed || formTime >= MaxForm + 1.5f * extent / Mathf.Max(0.5f, speed); // a wide line needs longer to form
+        }
         // A member wedged against an obstacle must not freeze the whole march: after MaxHold the anchor moves on and
-        // the straggler follows on its own path.
+        // the straggler follows on its own path. While anyone trails, the anchor cruises under the slowest member's
+        // speed, else that member could never close its gap and the block would stretch and snap back forever.
         held = lag >= MaxLag ? held + dt : lag < FreeLag ? 0f : held;
-        float wait = held > MaxHold ? 1f : Mathf.Clamp01((MaxLag - lag) / (MaxLag - FreeLag));
-        Pace = Arrived || repathing || Yielding ? 0f : speed * weather * wait;
+        // In a column (bridge, gap) members queue by nature; the march then only eases off a little for a straggler.
+        float wait = Mathf.Lerp(1f, ColumnFiles > 0 ? 0.8f : StragglerPace, Mathf.InverseLerp(CruiseLag, MaxLag, worst));
+        if (lag > FreeLag && held <= MaxHold) wait *= Mathf.Clamp01((MaxLag - lag) / (MaxLag - FreeLag));
+        float turn = Wheel(dt);
+        Pace = Arrived || repathing || Yielding || !formed ? 0f : speed * weather * wait * turn;
         progress = Mathf.Min(Length, progress + Pace * dt);
         Vector3 anchor = PointAt(progress);
-        Vector3 heading = PointAt(progress + headingSpan) - PointAt(progress - headingSpan);
-        heading.y = 0f;
-        if (heading.sqrMagnitude > 1e-4f) forward = heading.normalized;
         Vector3 right = Vector3.Cross(Vector3.up, forward);
         foreach (var m in members)
         {
@@ -302,6 +352,31 @@ public sealed class FormationMarch
             slots[m] = OpenLine(anchor, slot) ? slot : TrailSlot(o);
         }
     }
+
+    /// <summary>Turns the block toward the route ahead (the ordered facing on the last stretch) no faster than its outer
+    /// file can walk; returns the pace share left while a big turn is still under way.</summary>
+    private float Wheel(float dt)
+    {
+        Vector3 heading = Length - progress <= extent + 3f ? finalForward
+            : PointAt(progress + headingSpan) - PointAt(progress - headingSpan);
+        heading.y = 0f;
+        if (heading.sqrMagnitude < 1e-4f) return 1f;
+        heading.Normalize();
+        float angle = Vector3.Angle(forward, heading);
+        // First tick: the block forms already facing its way; two or three units have nothing to wheel.
+        if (slots.Count == 0 || extent < 2f) { forward = heading; return 1f; }
+        float maxDeg = Mathf.Rad2Deg * speed * WheelShare / extent * dt;
+        forward = Vector3.RotateTowards(forward, heading, Mathf.Deg2Rad * maxDeg, 0f);
+        forward.y = 0f;
+        forward.Normalize();
+        // The anchor eases off while the block still has a big turn to make, so the turn happens near the corner.
+        return Mathf.Lerp(1f, 0.35f, Mathf.InverseLerp(15f, 75f, angle));
+    }
+
+    /// <summary>The point on the route a member's rank trails the anchor by, its file pulled in to walkable ground:
+    /// a reachable stand-in while the straight line to its own slot is blocked.</summary>
+    public Vector3 TrailOf(Unit u) =>
+        route == null || !offsets.TryGetValue(u, out Vector2 o) ? u.transform.position : TrailSlot(ColumnFiles > 0 && columnOffsets.TryGetValue(u, out var c) ? c : o);
 
     private static bool OpenLine(Vector3 a, Vector3 b)
     {

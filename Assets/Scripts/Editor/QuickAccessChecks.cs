@@ -41,7 +41,9 @@ public static class QuickAccessChecks
                 Check(AoEHUDManager.Matchups(UnitType.Siege).Contains(UiText.Translate("Buildings")) && (l == 1 || !AoEHUDManager.Matchups(UnitType.Siege).Contains("Buildings")),
                     "Siege target is translated");
                 Check(l == 0 || UiText.Translate("Hold") != "Hold", "the worker's Hold button is translated");
-                Check(UiText.Format("help.controls").Contains("Space") && UiText.Format("help.controls").Contains("N ") && UiText.Format("help.controls").Contains("M "), "controls card lists N, M and Space");
+                string help = UiText.Format("help.controls", GameSettings.AlertKey, GameSettings.ArmyKey);
+                Check(help.Contains("Space") && help.Contains("N ") && help.Contains("M ") && help.Contains("Shift+" + GameSettings.AlertKey) && help.Contains("Ctrl+" + GameSettings.ArmyKey),
+                    "controls card lists N, M, Space and the bound alert / army keys");
             }
         }
         finally { GameSettings.Language = language; }

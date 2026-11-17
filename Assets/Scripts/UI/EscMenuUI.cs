@@ -154,7 +154,7 @@ public class EscMenuUI : MonoBehaviour
 
         AddButton(col.gameObject, "Devam Et", UiTheme.ButtonWood, () => SetOpen(false));
         AddButton(col.gameObject, "Ayarlar", UiTheme.ButtonWood, () => settings.SetActive(true));
-        AddButton(col.gameObject, "Kontroller", UiTheme.ButtonWood, () => { helpText.text = UiText.Format("help.controls"); help.SetActive(true); });
+        AddButton(col.gameObject, "Kontroller", UiTheme.ButtonWood, () => { helpText.text = UiText.Format("help.controls", GameSettings.AlertKey, GameSettings.ArmyKey); help.SetActive(true); });
         surrenderBtn = AddButton(col.gameObject, "Teslim Ol", UiTheme.Reject, () => Ask("Teslim olmak istiyor musun?", Surrender));
         AddButton(col.gameObject, "Lobiye Dön", UiTheme.Reject, () => Ask("Lobiye dönülsün mü?", () => Leave(false)));
         AddButton(col.gameObject, "Oyundan Çık", UiTheme.Reject, () => Ask("Oyundan çıkılsın mı?", () => Leave(true)));

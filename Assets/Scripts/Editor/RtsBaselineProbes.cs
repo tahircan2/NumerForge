@@ -113,7 +113,7 @@ public static class RtsBaselineProbes
             var plan = SelectionManager.PlanFormation(army, f, anchor, Vector3.forward);
             var ai = plan.Select(p => CoordinateUtility.WorldToGrid(SelectionManager.AdjustTargetForObstacles(p.pos, region), gx, gy, cell)).ToList();
             var claimed = new HashSet<Vector2Int>();
-            var manual = plan.Select(p => CoordinateUtility.WorldToGrid((Vector3)claim.Invoke(null, new object[] { p.pos, claimed, region }), gx, gy, cell)).ToList();
+            var manual = plan.Select(p => CoordinateUtility.WorldToGrid((Vector3)claim.Invoke(null, new object[] { p.pos, claimed, region, null }), gx, gy, cell)).ToList();
             r.slots.Add(new Slots { formation = f.ToString(), anchor = anchorName, units = plan.Count,
                 aiDuplicateTiles = ai.Count - ai.Distinct().Count(), manualDuplicateTiles = manual.Count - manual.Distinct().Count() });
         }

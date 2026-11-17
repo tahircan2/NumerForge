@@ -1,0 +1,54 @@
+{
+    "utc": "2026-11-16T21:57:29.9719008Z",
+    "label": "before",
+    "legs": [
+        {
+            "name": "straight",
+            "members": 24,
+            "marchMembers": 24,
+            "seconds": 34.21083068847656,
+            "meanSlotErr": 5.390660285949707,
+            "p90SlotErr": 10.943220138549805,
+            "fullPaceShare": 0.7966919541358948,
+            "anchorStops": 1,
+            "arriveMeanErr": 1.8698583841323853,
+            "arriveMaxErr": 5.896027565002441,
+            "heldMeanErr": 1.870072364807129,
+            "heldMaxErr": 5.897305011749268,
+            "minGap": 0.12816989421844482,
+            "notIdle": 0
+        },
+        {
+            "name": "rightAngle",
+            "members": 24,
+            "marchMembers": 17,
+            "seconds": 38.19799041748047,
+            "meanSlotErr": 3.961164951324463,
+            "p90SlotErr": 10.671567916870117,
+            "fullPaceShare": 0.4029339849948883,
+            "anchorStops": 3,
+            "arriveMeanErr": 2.5187439918518066,
+            "arriveMaxErr": 27.605714797973633,
+            "heldMeanErr": 2.5187437534332275,
+            "heldMaxErr": 27.605714797973633,
+            "minGap": 0.01932239532470703,
+            "notIdle": 0
+        },
+        {
+            "name": "roundTownCentre",
+            "members": 24,
+            "marchMembers": 19,
+            "seconds": 39.899688720703125,
+            "meanSlotErr": 2.211219549179077,
+            "p90SlotErr": 6.744769096374512,
+            "fullPaceShare": 0.338412880897522,
+            "anchorStops": 6,
+            "arriveMeanErr": 0.5896746516227722,
+            "arriveMaxErr": 1.6493405103683472,
+            "heldMeanErr": 0.5897465944290161,
+            "heldMaxErr": 1.6493405103683472,
+            "minGap": 0.003589630126953125,
+            "notIdle": 0
+        }
+    ]
+}

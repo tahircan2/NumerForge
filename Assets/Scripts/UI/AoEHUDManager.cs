@@ -429,7 +429,7 @@ public class AoEHUDManager : MonoBehaviour
     {
         var kb = Keyboard.current;
         if (kb == null || kb.ctrlKey.isPressed || kb.altKey.isPressed
-            || (kb.shiftKey.isPressed && !kb.f2Key.wasPressedThisFrame)) return;
+            || (kb.shiftKey.isPressed && !kb[GameSettings.AlertKey].wasPressedThisFrame)) return;
         string localTeam = (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam))
             ? SelectionManager.Instance.playerTeam
             : "Player1";
@@ -459,8 +459,8 @@ public class AoEHUDManager : MonoBehaviour
                 ShowStatusMessage("❌ No Town Center found!");
             }
         }
-        // Plain F2 belongs to the last attack alert.
-        else if (kb.f2Key.wasPressedThisFrame && kb.shiftKey.isPressed)
+        // Plain F2 (the alert key) belongs to the last attack alert.
+        else if (kb[GameSettings.AlertKey].wasPressedThisFrame && kb.shiftKey.isPressed)
         {
             Building[] allBuildings = FindObjectsByType<Building>(FindObjectsInactive.Exclude);
             List<Building> militaryList = new List<Building>();
@@ -488,7 +488,7 @@ public class AoEHUDManager : MonoBehaviour
                 if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(targetBuilding.transform.position, true);
 
                 string bName = targetBuilding.GetType().Name;
-                ShowStatusMessage(UiText.Format("feedback.focus.building",UiText.Translate(bName),lastMilitaryBuildingIndex+1,militaryList.Count));
+                ShowStatusMessage(UiText.Format("feedback.focus.building",UiText.Translate(bName),lastMilitaryBuildingIndex+1,militaryList.Count,GameSettings.AlertKey));
             }
         }
         // F3: Cycle Idle Workers
@@ -607,7 +607,7 @@ public class AoEHUDManager : MonoBehaviour
         lastIdleProducerIndex = (lastIdleProducerIndex + 1) % idle.Count;
         Focus(idle[lastIdleProducerIndex].gameObject);
         ShowStatusMessage(UiText.Format("feedback.focus.building", UiText.Translate(idle[lastIdleProducerIndex].GetType().Name),
-            lastIdleProducerIndex + 1, idle.Count));
+            lastIdleProducerIndex + 1, idle.Count, GameSettings.AlertKey));
     }
 
     /// <summary>Build from anywhere: selects the idle worker nearest the camera (any worker when none is idle), so the
