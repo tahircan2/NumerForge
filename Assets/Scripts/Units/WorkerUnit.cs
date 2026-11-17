@@ -116,7 +116,7 @@ public class WorkerUnit : Unit
             toolRenderer = axe.GetComponent<MeshRenderer>();
             if (toolFilter == null || toolRenderer == null) { shownTool = want; return; }
             axeMesh = toolFilter.sharedMesh;
-            axeMaterials = toolRenderer.sharedMaterials;
+            axeMaterials = UnitSilhouette.WithoutMask(toolRenderer.sharedMaterials);
         }
         if (pickMesh == null)
         {
@@ -129,6 +129,7 @@ public class WorkerUnit : Unit
         // No mesh = nothing drawn; the fog of war owns Renderer.enabled and would switch the prop back on.
         toolFilter.sharedMesh = want == 2 ? null : !custom ? axeMesh : want == 1 ? pickMesh : hammerMesh;
         toolRenderer.sharedMaterials = custom ? toolMaterials : axeMaterials;
+        UnitSilhouette.MarkDirty(this);
     }
 
     // Chips, sparks and the hit sound come when the tool meets the tree, rock or wall in the animation ("Contact" markers
@@ -191,6 +192,7 @@ public class WorkerUnit : Unit
             Transform pack = FindChildRecursive(transform, "OV_pack");
             carryVisualObj = Instantiate(prefab, pack != null ? pack : transform, false);
             carryVisualObj.name = "Worker_CarryBasket";
+            UnitSilhouette.MarkDirty(this);
             if (pack != null)
             {
                 carryVisualObj.transform.localScale = prefab.transform.localScale / pack.lossyScale.x;
