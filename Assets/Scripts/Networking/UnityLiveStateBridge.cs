@@ -466,10 +466,11 @@ public class UnityLiveStateBridge : MonoBehaviour
             cachedEventsP2 = ProactiveAlertService.Instance.ToJson("Player2");
         }
 
-        // Placement scans are far heavier than the 10 Hz snapshot and change only with buildings/fog.
-        if (Time.time - lastBuildSitesUpdateTime >= BuildSitesUpdateInterval)
+        // Placement scans are far heavier than the 10 Hz snapshot and change only with buildings/fog. Unscaled time:
+        // a paused match (timeScale 0) still answers with the current buildings and resources.
+        if (Time.unscaledTime - lastBuildSitesUpdateTime >= BuildSitesUpdateInterval)
         {
-            lastBuildSitesUpdateTime = Time.time;
+            lastBuildSitesUpdateTime = Time.unscaledTime;
             cachedBuildSitesP1 = JsonUtility.ToJson(BuildSitesFor("Player1"));
             cachedBuildSitesP2 = JsonUtility.ToJson(BuildSitesFor("Player2"));
         }
@@ -507,6 +508,7 @@ public class UnityLiveStateBridge : MonoBehaviour
             var site = new BuildSiteDto { building_type = type.ToString(), tiles = new List<BuildTileDto>() };
             site.can_start = BuildingPlacementManager.CanStartBuilding(type, teamId, out string reason);
             site.reason = reason ?? "";
+            if (type == BuildingType.GatheringCamp) AddCampTiles(site, teamId, def.footprintTiles, w, h, cell);
 
             foreach (var tile in BuildingPlacementManager.ValidTilesAround(type, teamId, origin, MaxBuildSiteRadius))
             {
@@ -518,6 +520,50 @@ public class UnityLiveStateBridge : MonoBehaviour
             dto.build_sites.Add(site);
         }
         return dto;
+    }
+
+    // ponytail: nearest explored node per resource that no drop-off already serves; a cluster-size score if camps land on lone trees.
+    private const float CampMinDropDistance = 10f;
+    private const int CampSearchRadius = 4;
+
+    /// <summary>A Gathering Camp belongs beside the resource it serves: per resource type, the free tile next to the
+    /// nearest explored node that is not already near a Town Center or camp, marked with what it is near.</summary>
+    private static void AddCampTiles(BuildSiteDto site, string teamId, int footprint, int w, int h, float cell)
+    {
+        var fog = FogOfWarManager.Instance;
+        var drops = new List<Vector3>();
+        Vector3 home = Vector3.zero;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b == null || b.IsDestroyed || b.teamId != teamId) continue;
+            if (b.buildingType == BuildingType.TownCenter) home = b.transform.position;
+            if (b.buildingType == BuildingType.TownCenter || b.buildingType == BuildingType.GatheringCamp) drops.Add(b.transform.position);
+        }
+        var nodes = UnityEngine.Object.FindObjectsByType<ResourceNode>();
+        foreach (var type in new[] { ResourceType.Wood, ResourceType.Gold, ResourceType.Food })
+        {
+            ResourceNode best = null;
+            float bestDist = float.MaxValue;
+            foreach (var n in nodes)
+            {
+                if (n == null || n.IsDepleted || n.resourceType != type || !n.UsableBy(teamId)) continue;
+                Vector3 p = n.transform.position;
+                if (fog != null && fog.GetTileStateAtWorldPos(teamId, p) == FogState.Unexplored) continue;
+                bool served = false;
+                foreach (var d in drops) if (Vector3.Distance(d, p) < CampMinDropDistance) { served = true; break; }
+                float dist = Vector3.Distance(home, p);
+                if (!served && dist < bestDist) { best = n; bestDist = dist; }
+            }
+            if (best == null) continue;
+            foreach (var tile in BuildingPlacementManager.ValidTilesAround(BuildingType.GatheringCamp, teamId,
+                         CoordinateUtility.WorldToGrid(best.transform.position, w, h, cell), CampSearchRadius))
+            {
+                if (fog != null && fog.GetTileStateAtWorldPos(teamId, CoordinateUtility.GridToWorld(tile, w, h, cell)) == FogState.Unexplored) continue;
+                if (OverlapsListedSite(site.tiles, tile, footprint)) continue;
+                site.tiles.Add(new BuildTileDto { x = tile.x, y = tile.y, near = type.ToString() });
+                break;
+            }
+        }
     }
 
     // Spread the suggestions out: two listed tiles for one type never describe overlapping footprints.
@@ -861,7 +907,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         return new LiveArmyDto
         {
             worker = c.worker, spearman = c.spearman, archer = c.archer, cavalry = c.cavalry,
-            siege = c.siege, numeric_adept = c.numeric_adept, scout = c.scout, units = resp.own_army
+            siege = c.siege, numeric_adept = c.numeric_adept, scout = c.scout, scouts_lost = c.scouts_lost, units = resp.own_army
         };
     }
 
@@ -883,6 +929,9 @@ public class UnityLiveStateBridge : MonoBehaviour
                 case UnitType.Scout:        counts.scout++; break;
             }
         }
+        // Lost earlier this match: a player with no Scout now may still have scouted.
+        int team = playerId == "Player2" ? 1 : playerId == "Player1" ? 0 : -1;
+        if (team >= 0) counts.scouts_lost = MatchStats.Current.scoutsLost[team];
         return counts;
     }
 
@@ -1016,6 +1065,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int siege;
         public int numeric_adept;
         public int scout;
+        public int scouts_lost;
     }
 
     [Serializable]
@@ -1112,6 +1162,7 @@ public class UnityLiveStateBridge : MonoBehaviour
     {
         public int x;
         public int y;
+        public string near;   // Gathering Camp only: the resource type this tile sits beside
     }
 
     [Serializable]

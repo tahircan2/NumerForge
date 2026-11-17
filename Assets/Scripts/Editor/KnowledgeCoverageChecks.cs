@@ -31,12 +31,15 @@ public static class KnowledgeCoverageChecks
         var half = KnowledgeCoverage.Unknowns(south, size, size, zones, KnowledgeCoverage.EnemyBase.Remembered, true);
         Check(half.Count == 2 && half[0].key == "ai.unknown.base_stale" && half[1].key == "ai.unknown.zone"
             && (string)half[1].args[0] == "North" && (int)half[1].args[1] == 0, "A remembered base and only the unexplored zone.");
+        var dated = KnowledgeCoverage.Unknowns(all, size, size, zones, KnowledgeCoverage.EnemyBase.Remembered, true, 200.7f);
+        Check(dated.Count == 1 && dated[0].key == "ai.unknown.base_seen" && (int)dated[0].args[0] == 3 && (int)dated[0].args[1] == 20,
+            "A base out of sight says how long ago it was seen (3 min 20 s).");
         Check(Keys(all, zones, KnowledgeCoverage.EnemyBase.Visible, true).Length == 0, "Full sight has no unknowns.");
         Check(Keys(all, null, KnowledgeCoverage.EnemyBase.Visible, false).SequenceEqual(new[] { "ai.unknown.no_enemy" }),
             "No zones on the map is not an error.");
 
         foreach (var key in new[] { "ai.coverage", "ai.unknowns", "ai.unknown.base_never", "ai.unknown.base_stale",
-                                    "ai.unknown.no_enemy", "ai.unknown.zone", "ai.place.resource", "ai.place.enemy",
+                                    "ai.unknown.base_seen", "ai.unknown.no_enemy", "ai.unknown.zone", "ai.place.resource", "ai.place.enemy",
                                     "ai.place.open", "ai.cost.move" })
             Check(!string.IsNullOrEmpty(UiText.Format(key, "x", 1)), "Catalog has " + key + ".");
         Check(!UiText.Format("ai.unknown.base_never").Contains("Town Center") && !UiText.Format("ai.unknown.base_never").Contains("Kent"),

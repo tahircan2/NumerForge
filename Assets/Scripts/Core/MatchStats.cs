@@ -17,7 +17,7 @@ public class MatchStats
 
     // Coach and achievements (host-recorded, so they ride the same snapshot JSON). Interleaved P1,P2 per 10 s sample unless noted.
     public List<int> workerSamples = new List<int>(), idleWorkerSamples = new List<int>(), bankSamples = new List<int>();
-    public int[] popBlockedSeconds = new int[2], workersLost = new int[2], buildingsLost = new int[2], farmFood = new int[2], opsMask = new int[2];
+    public int[] popBlockedSeconds = new int[2], workersLost = new int[2], scoutsLost = new int[2], buildingsLost = new int[2], farmFood = new int[2], opsMask = new int[2];
     public float[] ageIiAt = { -1f, -1f }, ageIiiAt = { -1f, -1f }; // match seconds, -1 = never
     public int hypothesisMask;
 
@@ -54,11 +54,12 @@ public class MatchStats
 
     public static readonly string[] OperationNames = { "ADD", "SUBTRACT", "MULTIPLY", "DIVIDE", "DERIVATIVE", "POWER", "MEASURE" };
 
-    public static void UnitDied(string team, string killerTeam, bool worker = false)
+    public static void UnitDied(string team, string killerTeam, UnitType type)
     {
         if (!CanRecord) return;
         int i = Idx(team), k = Idx(killerTeam);
-        if (i >= 0 && worker) Current.workersLost[i]++;
+        if (i >= 0 && type == UnitType.Worker) Current.workersLost[i]++;
+        if (i >= 0 && type == UnitType.Scout) Current.scoutsLost[i]++;
         if (i >= 0) Current.lost[i]++;
         if (k >= 0 && k != i) Current.kills[k]++;
     }

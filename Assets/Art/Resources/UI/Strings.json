@@ -2799,6 +2799,12 @@
       "keyed": true
     },
     {
+      "key": "ai.unknown.base_seen",
+      "en": "enemy building last seen {0} min {1} s ago",
+      "tr": "düşman binası en son {0} dk {1} sn önce görüldü",
+      "keyed": true
+    },
+    {
       "key": "ai.unknown.no_enemy",
       "en": "no enemy unit in sight now",
       "tr": "şu an görünen düşman birimi yok",

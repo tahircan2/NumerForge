@@ -36,10 +36,15 @@ public static class KnowledgeCoverage
 
     /// <summary>Catalog keys and arguments of the unknowns, most important first, at most <see cref="MaxUnknowns"/>.</summary>
     public static List<(string key, object[] args)> Unknowns(Func<int, int, bool> explored, int sizeX, int sizeY,
-        IEnumerable<Zone> zones, EnemyBase enemyBase, bool enemyUnitVisible)
+        IEnumerable<Zone> zones, EnemyBase enemyBase, bool enemyUnitVisible, float baseSeenSecondsAgo = -1f)
     {
         var lines = new List<(string, object[])>();
         if (enemyBase == EnemyBase.NeverSeen) lines.Add(("ai.unknown.base_never", new object[0]));
+        else if (enemyBase == EnemyBase.Remembered && baseSeenSecondsAgo >= 0f)
+        {
+            int s = Mathf.FloorToInt(baseSeenSecondsAgo);
+            lines.Add(("ai.unknown.base_seen", new object[] { s / 60, s % 60 }));
+        }
         else if (enemyBase == EnemyBase.Remembered) lines.Add(("ai.unknown.base_stale", new object[0]));
         if (!enemyUnitVisible) lines.Add(("ai.unknown.no_enemy", new object[0]));
         var barely = new List<(int percent, string id)>();
@@ -73,8 +78,12 @@ public static class KnowledgeCoverage
             if (u != null && !u.IsGarrisoned && !Same(u.teamId, team) && VisibilityService.IsEnemyVisible(team, u.transform.position))
             { enemyUnit = true; break; }
         var enemyBase = EnemyBase.NeverSeen;
-        foreach (var _ in fog.LastSeenBuildings(team).Values)
+        float lastSeen = float.MinValue;
+        foreach (var seen in fog.LastSeenBuildings(team).Values)
+        {
             enemyBase = EnemyBase.Remembered; // any enemy building counts: a scouted Tower is not "never seen"
+            lastSeen = Mathf.Max(lastSeen, seen.seenAt);
+        }
         foreach (var b in FogOfWarManager.RegisteredBuildings)
             if (b != null && !b.IsDestroyed && !string.IsNullOrEmpty(b.teamId) && !Same(b.teamId, team)
                 && VisibilityService.IsBuildingVisible(team, b))
@@ -82,7 +91,8 @@ public static class KnowledgeCoverage
 
         int whole = ExploredPercent(explored, fog.SizeX, fog.SizeY, new RectInt(0, 0, fog.SizeX, fog.SizeY));
         var parts = new List<string>();
-        foreach (var (key, args) in Unknowns(explored, fog.SizeX, fog.SizeY, zones, enemyBase, enemyUnit))
+        float seenAgo = enemyBase == EnemyBase.Remembered ? Time.time - lastSeen : -1f;
+        foreach (var (key, args) in Unknowns(explored, fog.SizeX, fog.SizeY, zones, enemyBase, enemyUnit, seenAgo))
         {
             if (key == "ai.unknown.zone") args[0] = UiText.Translate((string)args[0]);  // zone id -> its name
             parts.Add(UiText.Format(key, args));

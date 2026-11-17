@@ -228,7 +228,8 @@ the host executes it.
   Use it whenever the player wants new units to do something ("train 2 workers for wood" → target a Wood tile from
   `resource_sites`; "train spearmen and attack" → target the enemy). Units still in training have no id yet.
 - BUILD: `building_type` and `target_tile` {x, y}: a grid tile from `get_build_sites` for that building type, never
-  world coordinates, never invented. The nearest free worker builds it.
+  world coordinates, never invented. The nearest free worker builds it. A GatheringCamp tile with `near` sits beside
+  that resource (Wood/Gold/Food): pick the one the player asked for.
 - MOVE_GROUP: `unit_ids` from `get_army_status`, and `target_zone` or a `target_tile`. The target decides the order:
   - Workers on a tile from the brief's `resource_sites` GATHER that resource (they walk to it, gather and carry it
     home by themselves); on an own building under construction they help build it; anywhere else they only walk.
@@ -401,15 +402,28 @@ def _turkish_name(record: dict) -> Optional[str]:
     return next((a for a in aliases if any(ch in a for ch in _TURKISH_LETTERS)), aliases[0] if aliases else None)
 
 
-_TURKISH_NAMES = ", ".join(f"{r['data']['name']} = {_turkish_name(r['data'])}" for r in knowledge_base.records()
-                           if r["type"] in ("unit", "building") and _turkish_name(r["data"]))
+def _ui_strings() -> dict:
+    """The game's own UI text (Strings.json): next to the module in the packaged service, else in the Unity project."""
+    here = Path(__file__).resolve().parent
+    for path in (here / "Strings.json", here.parents[1] / "Assets" / "Art" / "Resources" / "UI" / "Strings.json"):
+        if path.exists():
+            return {e["key"]: e for e in json.loads(path.read_text(encoding="utf-8"))["entries"]}
+    return {}
+
+
+# Terms that are not units or buildings: the Turkish word is whatever the game shows the player.
+_GAME_TERMS = {"Obelisk": "obelisk.name", "Seal": "training.name.Proof", "Number Essence": "resource.essence",
+               "Food": "resource.food", "Wood": "resource.wood", "Gold": "resource.gold"}
+_UI = _ui_strings()
+_TURKISH_NAMES = ", ".join([f"{r['data']['name']} = {_turkish_name(r['data'])}" for r in knowledge_base.records()
+                            if r["type"] in ("unit", "building") and _turkish_name(r["data"])]
+                           + [f"{term} = {_UI[key]['tr']}" for term, key in _GAME_TERMS.items() if key in _UI])
 
 
 def _language_instructions(ctx: RunContext[Deps]) -> str:
     lang = question_language(str(ctx.prompt or ""))
     names = ("\nUse the game's Turkish names in `message`, `summary` and `description`, never the English identifier: "
-             + _TURKISH_NAMES + ", Obelisk = Dikilitaş, Seal = Mühür, Number Essence = Sayı Esansı, Food = Yiyecek, "
-             "Wood = Odun, Gold = Altın. Identifiers in the plan data stay as they are.") if lang == "Turkish" else ""
+             + _TURKISH_NAMES + ". Identifiers in the plan data stay as they are.") if lang == "Turkish" else ""
     return f"## Reply language\nThe latest question is in {lang}: write `message` in {lang}.{names}"
 
 
@@ -898,6 +912,7 @@ def situation_facts(brief: Any) -> dict:
     facts = {"population": f"{pop}/{cap}", "free_population": cap - pop,
              "house_needed": coming < _POP_CEILING and coming - pop <= _HOUSE_BONUS,
              "scouts": int(army.get("scout", 0)) + int(queued.get("Scout", 0)),
+             "scouts_lost": int(army.get("scouts_lost", 0)),
              "workers": int(army.get("worker", 0)) + int(queued.get("Worker", 0))}
     work = (army.get("activity") or {}).get("Worker") or {}
     facts["idle_workers"] = int(work.get("IDLE", 0))
@@ -948,9 +963,11 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
     if facts["scouts"]:
         lines.append(f"- The player already has {facts['scouts']} Scout(s), owned or in production: never train "
                      "another; to explore, MOVE_GROUP the existing Scout.")
+    elif facts.get("scouts_lost"):
+        lines.append(f"- No Scout now: {facts['scouts_lost']} Scout(s) were lost earlier this match, so the player did "
+                     "scout; never say they have not. Train a new one only if exploring is still needed.")
     else:
-        lines.append("- No Scout owned or in production now. Whether one was trained earlier and lost is not in the "
-                     "data: never say the player has not scouted.")
+        lines.append("- No Scout owned, in production or lost this match: the player has not trained one yet.")
     if facts["enemy_buildings"]:
         lines.append("- Enemy buildings the player has already found: " + ", ".join(facts["enemy_buildings"])
                      + ". Never say the enemy or these buildings were not scouted or not seen.")
