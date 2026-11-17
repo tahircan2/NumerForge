@@ -151,30 +151,33 @@ public class UiEntrance : MonoBehaviour
     private CanvasGroup group;
     private RectTransform rt;
     private Vector2 rest;
-    private bool haveRest;
+    private bool animating;
 
     private void OnEnable()
     {
         if (group == null) { group = GetComponent<CanvasGroup>(); if (group == null) group = gameObject.AddComponent<CanvasGroup>(); }
         rt = (RectTransform)transform;
-        if (!haveRest) { rest = rt.anchoredPosition; haveRest = true; }
+        // Read on every enable: a rest cached at creation snapped re-laid-out menu items back onto one spot.
+        rest = rt.anchoredPosition;
         Tween.StopAll(onTarget: this);
         if (GameSettings.ReducedMotion) { group.alpha = 1f; rt.anchoredPosition = rest; return; }
         group.alpha = 0f;
         rt.anchoredPosition = rest + from;
         var settings = PrimeTweenDefaults.Ui(duration, Ease.OutCubic);
         settings.startDelay = delay;
+        animating = true;
         Tween.Custom(this, new TweenSettings<float>(0f, 1f, settings), (e, k) =>
         {
             e.group.alpha = k;
             e.rt.anchoredPosition = e.rest + e.from * (1f - k);
-        });
+        }).OnComplete(this, e => e.animating = false);
     }
 
     private void OnDisable()
     {
         Tween.StopAll(onTarget: this);
         if (group != null) group.alpha = 1f;
-        if (rt != null && haveRest) rt.anchoredPosition = rest;
+        if (rt != null && animating) rt.anchoredPosition = rest;
+        animating = false;
     }
 }

@@ -476,6 +476,11 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         latestRt.anchorMin = latestRt.anchorMax = new Vector2(1f, 0f);
         latestRt.pivot = new Vector2(1f, 0f);
         latestRt.anchoredPosition = new Vector2(-8f, 6f);
+        Button clearBtn = UiTheme.GlyphButton(chatCard, "Clear_Chat", "x", UiTheme.Muted, 18f, plate: false,
+            () => AiCommanderPanel.Instance?.ClearChat());
+        var clearRt = (RectTransform)clearBtn.transform;
+        clearRt.anchorMin = clearRt.anchorMax = clearRt.pivot = Vector2.one;
+        clearRt.anchoredPosition = new Vector2(-6f, -6f);
         RectTransform viewport = UiTheme.Rect(chatCard, "Viewport", Vector2.zero, Vector2.one, new Vector2(8, 6), new Vector2(-8, -6));
         viewport.gameObject.AddComponent<RectMask2D>();
         RectTransform chatContent = UiTheme.Rect(viewport.gameObject, "Content", new Vector2(0f, 1f), new Vector2(1f, 1f));

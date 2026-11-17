@@ -1,6 +1,6 @@
 # G03 — native crowd rendering repair, 2026-10-07
 
-Latest evidence supersedes the historical checkpoints below. Implementation validation passed with release limitations; this does **not** close the graphics budget or full release acceptance. PR #276 contains this scope. Implementation handoff: `tasks/active/G03-measured-hotspots-audio.md`. Independent acceptance remains open in PENDING_VERIFICATION.
+Latest evidence supersedes the historical checkpoints below. Implementation validation passed with release limitations; this does **not** close the graphics budget or full release acceptance. PR #276 contains this scope. Implementation handoff: `docs/archive/tasks/G03-measured-hotspots-audio.md`. Independent acceptance remains open in PENDING_VERIFICATION.
 
 ## Retained changes and evidence
 

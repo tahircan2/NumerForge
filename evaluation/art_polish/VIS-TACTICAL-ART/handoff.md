@@ -1,6 +1,6 @@
 # VIS-TACTICAL-ART — Görsel cila teslimi
 
-2026-11-12. Sahip isteğiyle planlandı ve uygulandı; plan `tasks/active/VIS-TACTICAL-ART.md`. Taban master `2264f3db`; `codex/tactical-map-art-polish` dalı. Bu, minimap/portre/kıyafet işinin yerel teslimidir; genel12/13/faz kabulü değildir.
+2026-11-12. Sahip isteğiyle planlandı ve uygulandı; plan `docs/archive/tasks/VIS-TACTICAL-ART.md`. Taban master `2264f3db`; `codex/tactical-map-art-polish` dalı. Bu, minimap/portre/kıyafet işinin yerel teslimidir; genel12/13/faz kabulü değildir.
 
 ## Sonuç
 

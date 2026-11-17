@@ -354,9 +354,11 @@ public class LobbyNetworkUI : MonoBehaviour
         credits = UiTheme.Panel(root, "Credits", new Vector2(0.25f, 0.1f), new Vector2(0.75f, 0.9f), UiTheme.WoodDark).gameObject;
         credits.SetActive(false);
         var body = Resources.Load<TextAsset>("UI/Credits");
-        var text = UiTheme.Text(credits, "Text", Vector2.zero, Vector2.one, new Vector2(30f, 50f), new Vector2(-30f, -30f),
+        var text = UiTheme.Text(credits, "Text", Vector2.zero, Vector2.one, new Vector2(30f, 72f), new Vector2(-30f, -30f),
             15f, UiTheme.Ivory, body != null ? body.text : "", TextAlignmentOptions.TopLeft);
-        text.enableAutoSizing = false;
+        text.enableAutoSizing = true;
+        text.fontSizeMin = 9f;
+        text.fontSizeMax = 15f;
         text.textWrappingMode = TextWrappingModes.Normal;
         text.overflowMode = TextOverflowModes.Overflow;
         var closeCredits = credits;
@@ -660,8 +662,8 @@ public class LobbyNetworkUI : MonoBehaviour
     {
         if(show) soloSetup=false;
         menuDone = !show;
-        if (menuRoot != null) menuRoot.SetActive(show);
         if (show) RefreshMenuEntries();
+        if (menuRoot != null) menuRoot.SetActive(show);
         if (show && connectRoot != null) connectRoot.SetActive(false);
         if (backBtn != null) backBtn.gameObject.SetActive(!show && !(connectRoot != null && connectRoot.activeSelf));
         SyncScreens();
@@ -727,7 +729,9 @@ public class LobbyNetworkUI : MonoBehaviour
             foreach(var lesson in new[]{TrainingFlow.Lesson.Economy,TrainingFlow.Lesson.Operations,TrainingFlow.Lesson.Proof})
                 trainingChoices.transform.Find("Training_"+lesson).GetComponentInChildren<TextMeshProUGUI>().text=UiText.Format("training.entry",(int)lesson,UiText.Format("training.name."+lesson));
         }
-        if(lobbyFooter!=null) lobbyFooter.text=soloSetup ? "Choose difficulty and map • Start match / Enter" : "İki oyuncu da hazır verdiğinde oyun başlar.";
+        string notice=RTSNetworkManager.Instance!=null ? RTSNetworkManager.Instance.lobbyNotice : null;
+        if(lobbyFooter!=null) lobbyFooter.text=soloSetup ? "Choose difficulty and map • Start match / Enter"
+            : !string.IsNullOrEmpty(notice) ? UiText.Format("lobby.start_failed",notice) : "İki oyuncu da hazır verdiğinde oyun başlar.";
 
         // Dynamic Map Preset Buttons & Telemetry
         bool canHostChangeMap = isHost;

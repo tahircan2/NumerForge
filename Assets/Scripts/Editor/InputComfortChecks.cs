@@ -36,7 +36,7 @@ public static class InputComfortChecks
             Check(GameSettings.TryBindCommand(Key.R,Key.Space,out _) && GameSettings.CommandKeyLabel(Key.Space)=="SP","Compact Space binding");
             cache.SetValue(null,null);
             Check(GameSettings.CommandKey(Key.R)==Key.Space,"Saved binding reload");
-            PlayerPrefs.SetInt("set.key.R",(int)Key.W); cache.SetValue(null,null);
+            PlayerPrefs.SetInt("set.key.R",(int)Key.W); GameSettings.ReloadPrefs(); cache.SetValue(null,null);
             Check(GameSettings.CommandKey(Key.R)==Key.R,"Corrupt preferences fall back to valid defaults");
             GameSettings.ResetCommandKeys();
 

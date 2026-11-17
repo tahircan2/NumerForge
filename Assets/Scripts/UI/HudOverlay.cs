@@ -44,13 +44,22 @@ public class HudOverlay : MonoBehaviour
     // Quick access (2026-11-12): idle workers and idle production, one click away under the ribbon.
     private Button idleWorkerChip, idleProducerChip;
     private TMP_Text idleWorkerLabel, idleProducerLabel;
-    private int shownIdleWorkers = -1, shownIdleProducers = -1;
+    private int shownIdleWorkers = -1, shownIdleProducers = -1, shownLanguage = -1;
     private float idleWorkerClickAt = -1f;
+    private HudRibbonLayout ribbon;
 
     public static void SetQuickCounts(int idleWorkers, int idleProducers)
     {
         var o = Instance;
         if (o == null || o.idleWorkerChip == null) return;
+        if (o.shownLanguage != GameSettings.Language) { o.shownLanguage = GameSettings.Language; o.shownIdleWorkers = o.shownIdleProducers = -1; }
+        // The compact (two-row) ribbon is 52 units taller; keep the chips below it like the toasts.
+        if (o.ribbon == null) o.ribbon = FindAnyObjectByType<HudRibbonLayout>();
+        var row = (RectTransform)o.idleWorkerChip.transform.parent;
+        float y = o.ribbon != null && o.ribbon.Compact ? -152f : -100f;
+        if (row.anchoredPosition.y != y) row.anchoredPosition = new Vector2(row.anchoredPosition.x, y);
+        if (o.stripRow != null && o.stripRow.anchoredPosition.y != y - 40f) o.stripRow.anchoredPosition = new Vector2(o.stripRow.anchoredPosition.x, y - 40f);
+        if (o.cardRow != null && o.cardRow.anchoredPosition.y != y - 80f) o.cardRow.anchoredPosition = new Vector2(o.cardRow.anchoredPosition.x, y - 80f);
         if (idleWorkers != o.shownIdleWorkers)
         {
             o.shownIdleWorkers = idleWorkers;
@@ -101,9 +110,11 @@ public class HudOverlay : MonoBehaviour
     private float nextQuickRefresh;
     private const int CardCount = 6;
     private RectTransform cardRow;
-    private readonly Button[] cards = new Button[CardCount];
-    private readonly TMP_Text[] cardLabels = new TMP_Text[CardCount];
-    private readonly Building[] cardBuildings = new Building[CardCount];
+    // Not readonly: a script reload in Play Mode restores only writable fields, and a fresh empty array here threw
+    // a NullReferenceException every refresh while the rebuilt-looking cards stayed on screen.
+    private Button[] cards = new Button[CardCount];
+    private TMP_Text[] cardLabels = new TMP_Text[CardCount];
+    private Building[] cardBuildings = new Building[CardCount];
     private readonly List<TMP_Text> altLabels = new();
 
     private int shownMinimapSize = -1;
@@ -265,6 +276,7 @@ public class HudOverlay : MonoBehaviour
         float h = t.GetPreferredValues(text, TipWidth - 2f * TipPad - 4f, 0f).y;
         Instance.tip.sizeDelta = new Vector2(TipWidth, Mathf.Max(48f, h + 2f * TipPad));
         Instance.tip.gameObject.SetActive(true);
+        Instance.tip.SetAsLastSibling();
     }
 
     public static void HideTip() { if (Instance != null && Instance.tip != null) Instance.tip.gameObject.SetActive(false); }
@@ -296,7 +308,6 @@ public class HudOverlay : MonoBehaviour
         tip.gameObject.SetActive(false);
 
         BuildQuickChips(canvas);
-        gameObject.AddComponent<CommandPalette>().Build(canvas);
         BuildProductionStrip(canvas);
         BuildQueueCards(canvas);
 
@@ -335,7 +346,7 @@ public class HudOverlay : MonoBehaviour
         toasts.Add((plate.gameObject, Time.unscaledTime + ToastSeconds));
     }
 
-    // F2 jumps the camera to the most recent attack, even after its arrow has faded.
+    // F2 (rebindable) jumps the camera to the most recent attack, even after its arrow has faded.
     private Vector3? lastAlertPos;
     // Space jumps to the latest located event: an attack or a located toast (building finished).
     private Vector3? lastEventPos;
@@ -349,7 +360,7 @@ public class HudOverlay : MonoBehaviour
             string badge = MatchModifiers.Active ? UiText.Format("hud.hypotheses", MatchModifiers.Badge()) : "";
             if (badge != shownBadge) { shownBadge = badge; hypothesisLabel.text = badge; }
         }
-        if (lastAlertPos.HasValue && CanLocate(lastAlertPos.Value) && Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame
+        if (lastAlertPos.HasValue && CanLocate(lastAlertPos.Value) && Keyboard.current != null && Keyboard.current[GameSettings.AlertKey].wasPressedThisFrame
             && !Keyboard.current.shiftKey.isPressed && !Keyboard.current.ctrlKey.isPressed && !Keyboard.current.altKey.isPressed
             && !EscMenuUI.IsOpen && !SelectionManager.IsTypingInField && RTSCameraController.Instance != null)
             RTSCameraController.Instance.FocusOnPosition(lastAlertPos.Value, true);

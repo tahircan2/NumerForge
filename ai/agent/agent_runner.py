@@ -39,8 +39,8 @@ from pydantic import BaseModel, Field, WithJsonSchema
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.profiles.openai import openai_model_profile
-from pydantic_ai.messages import (ModelRequest, ModelResponse, PartStartEvent, ToolCallPart, ToolReturnPart,
-                                  UserPromptPart)
+from pydantic_ai.messages import (ModelRequest, ModelResponse, PartStartEvent, SystemPromptPart, ToolCallPart,
+                                  ToolReturnPart, UserPromptPart)
 from pydantic_ai.usage import UsageLimits
 from model_budget import BudgetError, BudgetModel, Ledger
 
@@ -192,7 +192,9 @@ the host executes it.
   the player asks what is happening or what to do next).
 - An explicit request to act ("train", "build", "attack", "prepare", "make a plan", "what should I do") → "plan".
   Read the state you need first (`get_player_resources`, `get_army_status`, `get_visible_enemies`, `get_build_sites`,
-  `estimate_plan_cost`). Propose the plan even if it looks unaffordable; the Unity validator decides.
+  `estimate_plan_cost`). Propose the plan even if it looks unaffordable; the Unity validator decides. When resources
+  cover only part of an order, lower the counts to what is affordable now instead of dropping a unit type, and say in
+  `message` how much of which resource the rest needs.
 - A how-to-play question (controls, hotkeys, selecting, formations, patrol, building, the interface) → "answer" from
   `search_game_knowledge` alone (the CONTROLS AND INTERFACE record); no live-state tools, no plan.
 - The rule summary below the rules has the numbers (costs, counters, prerequisites); for descriptions and rule text
@@ -203,9 +205,15 @@ the host executes it.
   `get_army_status`; "all my soldiers" = every non-worker unit id; a spell without a number uses the largest N allowed.
   A place word with no referent ("there", "oraya", "şuraya") and no place named in an earlier turn, or a request with no
   object at all ("build something"), is the case to clarify.
-- "Go ahead", "yes", "plan it", "tamam yap" after you suggested something → kind "plan": rebuild that suggestion as a
-  plan from fresh tool data; do not answer with text only.
-- A follow-up ("yes, do it", "make it 4") refers to the previous turns of this conversation.
+- Only part of a request unclear → kind "plan" for the clear part, and ask about the rest in `message` ("3 spearmen,
+  2 workers, 4 soldiers" → plan the spearmen and workers, ask which soldiers). Never write that something is agreed,
+  queued or done ("tamam", "okay", "done") unless it is in this reply's plan.
+- "Go ahead", "yes", "evet", "plan it", "tamam yap" after you suggested something or asked to confirm it → kind
+  "plan": rebuild everything agreed so far as a plan from fresh tool data; do not answer with text only.
+- A follow-up ("yes, do it", "make it 4", "archers then") refers to the previous turns of this conversation: it adds
+  to or changes the order agreed there, it never replaces it. The new plan keeps every earlier agreed unit and
+  building that is not done yet, plus the change ("okçu olsun" after "3 spearmen, 2 workers, 4 soldiers of which
+  type?" → the spearmen, the workers and 4 archers, or the Archery Range they need first).
 - "Is that plan still valid?", "update it", "suggest it again": never judge the old plan's ids or tiles, they belong
   to an earlier moment. Build the same order again from this request's data (its build sites, unit ids, resources) and
   return it as `kind` "plan"; say in one sentence what changed, or that nothing did. If it cannot be done now, say why.
@@ -220,7 +228,8 @@ the host executes it.
   Use it whenever the player wants new units to do something ("train 2 workers for wood" → target a Wood tile from
   `resource_sites`; "train spearmen and attack" → target the enemy). Units still in training have no id yet.
 - BUILD: `building_type` and `target_tile` {x, y}: a grid tile from `get_build_sites` for that building type, never
-  world coordinates, never invented. The nearest free worker builds it.
+  world coordinates, never invented. The nearest free worker builds it. A GatheringCamp tile with `near` sits beside
+  that resource (Wood/Gold/Food): pick the one the player asked for.
 - MOVE_GROUP: `unit_ids` from `get_army_status`, and `target_zone` or a `target_tile`. The target decides the order:
   - Workers on a tile from the brief's `resource_sites` GATHER that resource (they walk to it, gather and carry it
     home by themselves); on an own building under construction they help build it; anywhere else they only walk.
@@ -293,6 +302,10 @@ trained again). Give the few moves that gain the most right now, most urgent fir
 3. Tempo: the next age or the production building for the counter you need, when the facts say it is affordable.
 4. Army and win condition: counters to the enemy units you have seen; Obelisk Proof when it is active; attack the
    known enemy buildings (the Town Center wins) with a counter army, never into unseen fog.
+A request for a plan to win or for what to do ("plan ver kazanalım", "make a plan") gets several actions (up to 8): one
+for every move above the facts allow right now (idle workers to work, Workers from an idle Town Center, the building
+the wood allows, a Scout to `enemy_side` while the enemy base is unknown, counter units), not only the first move; its
+`message` names the next steps toward destroying the enemy Town Center.
 Name concrete numbers from the facts (resources, population, counts). If `match_over` is set the match has ended:
 answer, but propose no plan.
 
@@ -389,15 +402,28 @@ def _turkish_name(record: dict) -> Optional[str]:
     return next((a for a in aliases if any(ch in a for ch in _TURKISH_LETTERS)), aliases[0] if aliases else None)
 
 
-_TURKISH_NAMES = ", ".join(f"{r['data']['name']} = {_turkish_name(r['data'])}" for r in knowledge_base.records()
-                           if r["type"] in ("unit", "building") and _turkish_name(r["data"]))
+def _ui_strings() -> dict:
+    """The game's own UI text (Strings.json): next to the module in the packaged service, else in the Unity project."""
+    here = Path(__file__).resolve().parent
+    for path in (here / "Strings.json", here.parents[1] / "Assets" / "Art" / "Resources" / "UI" / "Strings.json"):
+        if path.exists():
+            return {e["key"]: e for e in json.loads(path.read_text(encoding="utf-8"))["entries"]}
+    return {}
+
+
+# Terms that are not units or buildings: the Turkish word is whatever the game shows the player.
+_GAME_TERMS = {"Obelisk": "obelisk.name", "Seal": "training.name.Proof", "Number Essence": "resource.essence",
+               "Food": "resource.food", "Wood": "resource.wood", "Gold": "resource.gold"}
+_UI = _ui_strings()
+_TURKISH_NAMES = ", ".join([f"{r['data']['name']} = {_turkish_name(r['data'])}" for r in knowledge_base.records()
+                            if r["type"] in ("unit", "building") and _turkish_name(r["data"])]
+                           + [f"{term} = {_UI[key]['tr']}" for term, key in _GAME_TERMS.items() if key in _UI])
 
 
 def _language_instructions(ctx: RunContext[Deps]) -> str:
     lang = question_language(str(ctx.prompt or ""))
     names = ("\nUse the game's Turkish names in `message`, `summary` and `description`, never the English identifier: "
-             + _TURKISH_NAMES + ", Obelisk = Dikilitaş, Seal = Mühür, Number Essence = Sayı Esansı, Food = Yiyecek, "
-             "Wood = Odun, Gold = Altın. Identifiers in the plan data stay as they are.") if lang == "Turkish" else ""
+             + _TURKISH_NAMES + ". Identifiers in the plan data stay as they are.") if lang == "Turkish" else ""
     return f"## Reply language\nThe latest question is in {lang}: write `message` in {lang}.{names}"
 
 
@@ -820,7 +846,14 @@ _REFRESH_EXCUSE = re.compile(
     r"(not|n['’]t)\s+been\s+(refreshed|re-?checked|re-?read|updated)|"
     r"last[- ]known\s+(state|situation|status|data)|(en\s+)?son\s+bilinen\s+(durum|veri|bilgi)|"
     r"(değerleri|durumu)\s+doğrulayam|canlı\s+olarak[^.]{0,30}doğrulanm|"
-    r"(güncel|canlı|mevcut)\s+(durumu|veriyi|verileri)[^.]{0,30}(yenileyem|okuyam|doğrulayam|erişem|kontrol edem)",
+    r"(güncel|canlı|mevcut)\s+(durumu|veriyi|verileri)[^.]{0,30}(yenileyem|okuyam|doğrulayam|erişem|kontrol edem)|"
+    # AI-CONTEXT-FIX: "I can't verify your current worker count", "no current army data", "güncel verim olmadığından"
+    r"can(?:no|['’])t\s+(?:reliably\s+)?(?:verify|confirm|tell)[^.]{0,60}\b(current|newer|right now)\b|"
+    r"\bno\s+(?:current|newer|fresh|live)\b[^.]{0,40}\b(data|information|details|state)\b|"
+    r"without\s+(?:a\s+)?(?:current|fresh|live)\b[^.]{0,40}\b(data|details|information|read)\b|"
+    r"\b(earlier|previous|last)\s+(snapshot|report)\b|"
+    r"(güncel|canlı|mevcut|şu anki)\s[^.]{0,40}(bilgi|veri)\w*\s+(olmadan|olmadığı|yok\b|mevcut değil|bulunmuyor)|"
+    r"doğrulayacak\s+(güncel\s+)?(veri|bilgi)|(bilgilerden|verilerden)\s+doğrulayam|son\s+rapor",
     re.IGNORECASE)
 
 
@@ -878,7 +911,13 @@ def situation_facts(brief: Any) -> dict:
     coming = min(_POP_CEILING, cap + _HOUSE_BONUS * int(buildings.get("House", {}).get("under_construction", 0)))
     facts = {"population": f"{pop}/{cap}", "free_population": cap - pop,
              "house_needed": coming < _POP_CEILING and coming - pop <= _HOUSE_BONUS,
-             "scouts": int(army.get("scout", 0)) + int(queued.get("Scout", 0)),
+             # None = army or production data unavailable: then nothing may be claimed about Scouts.
+             "scouts": (int(army.get("scout", 0)) + int(queued.get("Scout", 0))
+                        if army and isinstance(brief.get("in_production"), dict) and "error" not in brief["in_production"] else None),
+             "scouts_lost": int((army.get("units_lost") or {}).get("Scout", 0)),
+             # Lost earlier this match, per type: these existed, so the player did train/build them.
+             "lost_units": {t: int(n) for t, n in (army.get("units_lost") or {}).items() if int(n) > 0},
+             "lost_buildings": {t: int(e["lost"]) for t, e in buildings.items() if isinstance(e, dict) and int(e.get("lost", 0)) > 0},
              "workers": int(army.get("worker", 0)) + int(queued.get("Worker", 0))}
     work = (army.get("activity") or {}).get("Worker") or {}
     facts["idle_workers"] = int(work.get("IDLE", 0))
@@ -888,7 +927,7 @@ def situation_facts(brief: Any) -> dict:
             res = state.split("_", 1)[1].title()
             gatherers[res] = gatherers.get(res, 0) + n
     facts["gatherers"] = gatherers
-    facts["town_center_idle"] = "TownCenter" in buildings and not buildings["TownCenter"].get("queued")
+    facts["town_center_idle"] = buildings.get("TownCenter", {}).get("count", 0) > 0 and not buildings["TownCenter"].get("queued")
     nxt = _AGES.get(int(_part(brief, "technology").get("current_age") or eco.get("current_age") or 1) + 1)
     if nxt:
         missing = {k: v - int(eco.get(k, 0)) for k, v in nxt["cost"].items() if v > int(eco.get(k, 0))}
@@ -926,12 +965,20 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
     lines = [f"- Population {facts['population']} ({facts['free_population']} free): " + (
         f"a House (+{_HOUSE_BONUS}) is needed soon." if facts["house_needed"] else
         "NO House needed now; do not suggest or plan one unless the player asks.")]
-    if facts["scouts"]:
+    if facts["scouts"] is None:
+        pass
+    elif facts["scouts"]:
         lines.append(f"- The player already has {facts['scouts']} Scout(s), owned or in production: never train "
                      "another; to explore, MOVE_GROUP the existing Scout.")
+    elif facts.get("scouts_lost"):
+        lines.append(f"- No Scout now: {facts['scouts_lost']} Scout(s) were lost earlier this match, so the player did "
+                     "scout; never say they have not. Train a new one only if exploring is still needed.")
     else:
-        lines.append("- No Scout owned or in production now. Whether one was trained earlier and lost is not in the "
-                     "data: never say the player has not scouted.")
+        lines.append("- No Scout owned, in production or lost this match: the player has not trained one yet.")
+    if facts.get("lost_units") or facts.get("lost_buildings"):
+        lost = ", ".join(f"{n} {t}" for t, n in {**facts.get("lost_units", {}), **facts.get("lost_buildings", {})}.items())
+        lines.append(f"- Lost earlier this match: {lost}. The player did train/build these: never say they never had "
+                     "them; replace one only if it is still needed.")
     if facts["enemy_buildings"]:
         lines.append("- Enemy buildings the player has already found: " + ", ".join(facts["enemy_buildings"])
                      + ". Never say the enemy or these buildings were not scouted or not seen.")
@@ -959,6 +1006,86 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
     for t, beaters in facts["counters"].items():
         lines.append(f"- Seen enemy {t}: countered by {', '.join(beaters)}.")
     return "## Situation facts (computed by the game; exact)\n" + "\n".join(lines)
+
+
+_WIN_REQUEST = re.compile(r"\bkazan\w*|\bwin\b|\bne yapmal|\bwhat should i do|\bwhat do i do next", re.IGNORECASE)
+
+
+def win_plan_problem(question: str, plan: dict) -> Optional[str]:
+    """AI-CONTEXT-FIX: "plan ver kazanalım" came back as one action twice in live play (Build Wall; 5 Spearmen with
+    2200 food idle) although the rules ask for every move the facts allow."""
+    if not _WIN_REQUEST.search(question) or len(plan.get("actions") or []) >= 2:
+        return None
+    return ("A request for a plan to win or for what to do gets several actions (up to 8): add every other move the "
+            "situation facts allow right now (idle workers to work, Workers from an idle Town Center, the building the "
+            "wood allows, a Scout toward the enemy side while its base is unknown, counter units), not only the first "
+            "move. Keep one action only if the facts allow nothing else" + _SILENT_FIX)
+
+
+_RES_NAMES = {"food": ("yiyecek", "food"), "wood": ("odun", "wood"), "gold": ("altın", "altin", "gold")}
+_RES = "|".join(n for names in _RES_NAMES.values() for n in names)
+_STATED_SHORT = re.compile(rf"(\d+)\s*({_RES})\s+(?:daha|eksik|short|missing)\b|(\d+)\s+more\s+({_RES})\b"
+                           rf"|\b(?:short|missing|lacking)\s+(?:by\s+)?(\d+)\s*({_RES})\b", re.IGNORECASE)
+
+
+def _res_key(word: str) -> str:
+    return next(k for k, names in _RES_NAMES.items() if word.lower() in names)
+
+
+def _named_costs(sentence: str) -> list[tuple[str, dict]]:
+    """(name, total cost) of every unit (times the count right before it) and building a sentence names."""
+    words, found = knowledge_base.tokens(sentence), []
+    for i, w in enumerate(words):
+        u = _unit_at(w)
+        if u:
+            n = int(words[i - 1]) if i and words[i - 1].isdigit() else 1
+            found.append((f"{n} {u['name']}", {k: v * n for k, v in u["cost"].items()}))
+    for name, b in _BUILDINGS.items():
+        for alias in [name] + b.get("aliases", []):
+            parts = knowledge_base.tokens(alias)
+            if any(words[i:i + len(parts)] == parts for i in range(len(words))):
+                found.append((name, dict(b.get("cost") or {})))
+                break
+    return found
+
+
+def shortfall_problem(message: str, plan: Optional[dict], brief: Any) -> Optional[str]:
+    """AI-PLAYER-POLISH: a reply said how much gold was missing and got the arithmetic wrong (the plan was right).
+    Every "N <resource> more / eksik" the message states must match what the game computes for the things named in
+    that sentence: against the resources now, or what is left after this plan's own actions."""
+    eco = _part(brief, "economy") if isinstance(brief, dict) else {}
+    if not eco:
+        return None
+    spent = {}
+    for a in (plan or {}).get("actions") or []:
+        cost = (_UNIT_BY_NAME.get(a.get("unit_type")) or {}).get("cost") if a.get("action_type") == "TRAIN_UNIT" \
+            else (_BUILDINGS.get(a.get("building_type")) or {}).get("cost") if a.get("action_type") == "BUILD" else None
+        n = int(a.get("count") or 1) if a.get("action_type") == "TRAIN_UNIT" else 1
+        for k, v in (cost or {}).items():
+            spent[k] = spent.get(k, 0) + v * n
+    nxt = situation_facts(brief).get("next_age") or {}
+    for sentence in re.split(r"[.!?\n]+", message):
+        named = _named_costs(sentence)
+        for m in _STATED_SHORT.finditer(sentence):
+            amount, word = next((m.group(i), m.group(i + 1)) for i in (1, 3, 5) if m.group(i))
+            res = _res_key(word)
+            have = int(eco.get(res, 0))
+            groups = named + ([("all of these", {res: sum(c.get(res, 0) for _, c in named)})] if len(named) > 1 else [])
+            right = {}
+            for what, cost in groups:
+                for base in (have, have - spent.get(res, 0)):
+                    if cost.get(res, 0) > base:
+                        right.setdefault(cost[res] - base, what)
+            if nxt.get("missing_resources", {}).get(res):
+                right.setdefault(nxt["missing_resources"][res], f"Age {nxt.get('key')}")
+            if not named or int(amount) in right:
+                continue
+            table = "; ".join(f"{what}: {cost.get(res, 0)} {res}" for what, cost in groups)
+            return (f"`message` says {amount} {word} more is needed, which is wrong. The game computes: {table}; the "
+                    f"player has {have} {res} now" + (f", {have - spent.get(res, 0)} after this plan's actions"
+                                                         if spent.get(res) else "")
+                    + ". Write the exact missing amount from these numbers, or leave the amount out")
+    return None
 
 
 def redundant_problem(question: str, plan: dict, brief: Any) -> Optional[str]:
@@ -1111,6 +1238,17 @@ def strip_coordinates(reply: AiReply) -> None:
         holder[key] = clean(holder[key])
 
 
+_CONFIRM_WORDS = set("evet tamam olur olsun aynen peki yap yapalim yapin yapiver hadi onayla onayliyorum onay kabul uygula "
+                     "baslat lutfen et ediyorum o sekilde boyle yes yeah yep ok okay sure go ahead do it please plan "
+                     "confirm sounds good that".split())
+
+
+def confirmation(question: str) -> bool:
+    """A short reply made only of agreement words ("evet", "tamam yap", "yes, go ahead")."""
+    words = knowledge_base.tokens(question)
+    return 0 < len(words) <= 5 and all(w in _CONFIRM_WORDS for w in words)
+
+
 _SILENT_FIX = (". Fix it silently: the player never saw this attempt, so the final `message` must not mention it, a "
                "rejection or a previous plan.")
 
@@ -1134,12 +1272,21 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
         raise ModelRetry("The live situation and the tool data of this request were read from the game for this "
                          "request: they ARE the current state. Judge from them; do not say you cannot refresh, "
                          "re-check or verify the state." + _SILENT_FIX)
-    if reply.kind != "plan":
-        reply.plan = None
-        return reply
+    short = ctx.retry < ctx.max_retries and shortfall_problem(
+        reply.message, reply.plan if reply.kind == "plan" else None, ctx.deps.brief)
+    if short:
+        raise ModelRetry(short + _SILENT_FIX)
     question = str(ctx.prompt or "")
     earlier = any(isinstance(p, UserPromptPart) and str(p.content) != question
                   for m in ctx.messages for p in getattr(m, "parts", []))
+    if reply.kind in ("answer", "clarify") and earlier and confirmation(question) and ctx.retry < ctx.max_retries:
+        raise ModelRetry("The player's latest message confirms what you suggested or asked about in the previous "
+                         "turn: return kind \"plan\" with everything agreed so far that can be done now, and ask "
+                         "about any still-open detail in `message`. Only if the previous turn suggested no action, "
+                         "keep your reply." + _SILENT_FIX)
+    if reply.kind != "plan":
+        reply.plan = None
+        return reply
     if reply.plan and ctx.retry >= ctx.max_retries:  # fail closed: these two never reach the player as a plan
         if no_place_problem(question, earlier, reply.plan):
             return AiReply(kind="clarify", message=_WHERE[question_language(question)])
@@ -1156,7 +1303,9 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
             problem = (no_place_problem(question, earlier, reply.plan)
                        or idle_only_problem(question, reply.plan, _own_units(ctx))
                        or gather_problem(str(ctx.prompt or ""), reply.plan, ctx.deps.brief, _own_workers(ctx))
-                       or redundant_problem(_asked(ctx), reply.plan, ctx.deps.brief) or "")
+                       or redundant_problem(_asked(ctx), reply.plan, ctx.deps.brief)
+                       or (ctx.retry < ctx.max_retries and win_plan_problem(question, reply.plan))
+                       or "")
         # Asked once (the player may have meant the working unit) and never on the last try, which must be validated.
         if not problem and not ctx.deps.busy_warned and ctx.retry < ctx.max_retries:
             problem = busy_unit_problem(reply.plan, _own_units(ctx)) or ""
@@ -1172,7 +1321,8 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
                 if len(reply.plan.get("actions") or []) > 1:
                     problem += (". Every action is checked against the game as it is NOW, not as it will be after "
                                 "the earlier actions of this plan finish: keep only the steps that are valid now and "
-                                "describe the later steps in `message`")
+                                "describe the later steps in `message`; for a count the resources do not cover, "
+                                "lower the count instead of removing the action")
     if ctx.deps.first_plan_valid is None:
         ctx.deps.first_plan_valid = not problem
     if problem and ctx.retry < ctx.max_retries:
@@ -1258,13 +1408,35 @@ def _last_turns(messages: list, turns: int) -> list:
 _OLD_READING = "(removed: read at an earlier moment of the match; use the live situation of the current request)"
 
 
+# AI-CONTEXT-FIX: with earlier turns between the instructions and the question, the model often took the fresh brief
+# for an old snapshot ("I can't verify your current worker count"): 3/5 with a real 8-turn history, 0/5 with this note
+# placed right before the question (gpt-6-luna, 2026-11-16). It goes to the model each turn, never into the memory.
+_HISTORY_NOTE = ("Earlier turns of this chat are conversation context only: every game number in them was true at an "
+                 "earlier moment. The live situation and tool results in your instructions were read just now, after "
+                 "the player's latest message: they are the current state. Answer from them as current facts; never "
+                 "say current data is missing, unavailable or unverifiable. Reply in the language of the player's "
+                 "latest message, whatever language the earlier turns used.")
+
+
+def _with_history_note(history: list) -> list:
+    return [*history, ModelRequest(parts=[SystemPromptPart(content=_HISTORY_NOTE)])] if history else history
+
+
 def _forget_readings(messages: list) -> list:
     """Game data read by a tool is true only for the request that read it. Kept in the chat memory, a later request
     took it for the newest reading and answered from it instead of from its own fresh brief (flowing match,
     2026-11-12: "last known 690 food" while the brief said 870). The questions, answers and plans stay."""
-    return [replace(m, parts=[replace(p, content=_OLD_READING) if isinstance(p, ToolReturnPart)
-                              and p.tool_name not in ("final_result", "search_game_knowledge") else p for p in m.parts])
-            if isinstance(m, ModelRequest) else m for m in messages]
+    kept = []
+    for m in messages:
+        if isinstance(m, ModelRequest):
+            parts = [replace(p, content=_OLD_READING) if isinstance(p, ToolReturnPart)
+                     and p.tool_name not in ("final_result", "search_game_knowledge") else p for p in m.parts
+                     if not (isinstance(p, SystemPromptPart) and p.content == _HISTORY_NOTE)]
+            if not parts:
+                continue
+            m = replace(m, parts=parts)
+        kept.append(m)
+    return kept
 
 
 def _mcp_launch() -> dict:
@@ -1339,7 +1511,8 @@ class AgentService:
             deps.brief = {"error": str(e)}
         deps.tool_trace.append({"tool": "get_situation_brief", "ms": round((time.perf_counter() - start) * 1000),
                                 "auto": True})
-        run = dict(deps=deps, message_history=history, usage_limits=UsageLimits(request_limit=MAX_AGENT_STEPS))
+        run = dict(deps=deps, message_history=_with_history_note(history),
+                   usage_limits=UsageLimits(request_limit=MAX_AGENT_STEPS))
         result, route, spent = None, "tools", None
         brief_ok = "error" not in (deps.brief if isinstance(deps.brief, dict) else {"error": 1})
         quick = DIRECT_ANSWERS and brief_ok and (direct_question(query) or direct_order(query)

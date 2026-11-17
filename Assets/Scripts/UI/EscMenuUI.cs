@@ -12,8 +12,6 @@ using UnityEngine.UI;
 public class EscMenuUI : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
-    /// <summary>Frame in which the menu closed; Enter that pressed a menu button must not also open the command palette.</summary>
-    public static int ClosedFrame { get; private set; } = -1;
 
     private GameObject panel, settings, confirm, help;
     private TMPro.TMP_Text helpText;
@@ -57,6 +55,11 @@ public class EscMenuUI : MonoBehaviour
             if (IsOpen) SetOpen(false);
             return;
         }
+        // Input System's Submit is Enter only; the pause menu also presses the focused button on Space (C10).
+        if (IsOpen && !leaving && Keyboard.current?.spaceKey.wasPressedThisFrame == true
+            && UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject?.GetComponent<Button>() is Button pressed
+            && pressed.IsInteractable())
+            pressed.onClick.Invoke();
         if (leaving || !(Keyboard.current?.escapeKey.wasPressedThisFrame == true || Input.GetKeyDown(KeyCode.Escape))) return;
         if (confirm.activeSelf) { CloseConfirm(true); return; }
         if (help.activeSelf) { help.SetActive(false); return; }
@@ -80,7 +83,6 @@ public class EscMenuUI : MonoBehaviour
     private void SetOpen(bool open)
     {
         IsOpen = open;
-        if (!open) ClosedFrame = Time.frameCount;
         panel.SetActive(open);
         if (!open) { settings.SetActive(false); help.SetActive(false); if (confirm.activeSelf) CloseConfirm(false); }
         surrenderBtn.interactable = MatchLive;
@@ -152,7 +154,7 @@ public class EscMenuUI : MonoBehaviour
 
         AddButton(col.gameObject, "Devam Et", UiTheme.ButtonWood, () => SetOpen(false));
         AddButton(col.gameObject, "Ayarlar", UiTheme.ButtonWood, () => settings.SetActive(true));
-        AddButton(col.gameObject, "Kontroller", UiTheme.ButtonWood, () => { helpText.text = UiText.Format("help.controls"); help.SetActive(true); });
+        AddButton(col.gameObject, "Kontroller", UiTheme.ButtonWood, () => { helpText.text = UiText.Format("help.controls", GameSettings.AlertKey, GameSettings.ArmyKey); help.SetActive(true); });
         surrenderBtn = AddButton(col.gameObject, "Teslim Ol", UiTheme.Reject, () => Ask("Teslim olmak istiyor musun?", Surrender));
         AddButton(col.gameObject, "Lobiye Dön", UiTheme.Reject, () => Ask("Lobiye dönülsün mü?", () => Leave(false)));
         AddButton(col.gameObject, "Oyundan Çık", UiTheme.Reject, () => Ask("Oyundan çıkılsın mı?", () => Leave(true)));

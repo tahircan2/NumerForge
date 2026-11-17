@@ -151,46 +151,6 @@ public class AoEHUDManager : MonoBehaviour
         }
     }
 
-    /// <summary>Palette: select a builder (if none is selected) and start placing the building.</summary>
-    public void PaletteBuild(BuildingType type)
-    {
-        var sm = SelectionManager.Instance;
-        if (sm == null) return;
-        SelectBuilder();
-        WorkerUnit worker = null;
-        foreach (var u in sm.SelectedUnits) if (u is WorkerUnit w && !u.IsDead) { worker = w; break; }
-        if (worker == null || BuildingPlacementManager.Instance == null) return;
-        if (!BuildingPlacementManager.CanStartBuilding(type, worker.teamId, out string why)) { FlashShortfall(why); ShowStatusMessage(why); return; }
-        BuildingPlacementManager.Instance.StartPlacement(type, worker);
-    }
-
-    /// <summary>Palette: every idle worker walks to the nearest open node of that resource (a farm counts as food).</summary>
-    public void SendIdleWorkersTo(ResourceType type)
-    {
-        var nodes = new List<ResourceNode>();
-        foreach (var n in FindObjectsByType<ResourceNode>())
-            if (n.resourceType == type && !n.IsDepleted && n.UsableBy(LocalTeam) && !n.IsFull) nodes.Add(n);
-        int sent = 0;
-        foreach (var u in FogOfWarManager.RegisteredUnits)
-        {
-            if (!IsIdleWorker(u, LocalTeam) || !(u is WorkerUnit w)) continue;
-            ResourceNode best = null;
-            float bestD = float.MaxValue;
-            foreach (var n in nodes)
-            {
-                float d = (n.transform.position - w.transform.position).sqrMagnitude;
-                if (d < bestD) { bestD = d; best = n; }
-            }
-            if (best == null) break;
-            if (NetworkedActionRequest.Instance != null && RTSNetworkManager.Instance != null && !RTSNetworkManager.Instance.IsHostAuthority)
-                NetworkedActionRequest.Instance.RequestGatherAuthoritative(LocalTeam, !string.IsNullOrEmpty(w.unitId) ? w.unitId : w.name, best.name);
-            w.CommandGather(best);
-            sent++;
-        }
-        ShowStatusMessage(sent > 0 ? UiText.Format("feedback.palette.gather", sent, UiText.Translate(type.ToString())) : UiText.Format("feedback.palette.none"));
-    }
-
-    // The command panel only exists while something in it can be pressed.
     private void UpdateCommandPanelVisibility()
     {
         if (commandGridContainer == null || commandGridContainer.parent == null || commandGridContainer.parent.parent == null) return;
@@ -208,11 +168,6 @@ public class AoEHUDManager : MonoBehaviour
             ? NetworkedActionRequest.Instance.RequestCancelTrainAuthoritative(b.teamId, b.buildingId)
             : b.CancelLastQueuedUnit();
         ShowStatusMessage(ok ? "❌ Cancelled last queued unit, refunded." : "❌ Nothing to cancel.");
-    }
-
-    public void ResearchByKey(string key)
-    {
-        foreach (var t in GameData.Technologies) if (t.key == key) { ResearchFromHud(t); return; }
     }
 
     private void ResearchFromHud(GameData.TechDef tech)
@@ -474,7 +429,7 @@ public class AoEHUDManager : MonoBehaviour
     {
         var kb = Keyboard.current;
         if (kb == null || kb.ctrlKey.isPressed || kb.altKey.isPressed
-            || (kb.shiftKey.isPressed && !kb.f2Key.wasPressedThisFrame)) return;
+            || (kb.shiftKey.isPressed && !kb[GameSettings.AlertKey].wasPressedThisFrame)) return;
         string localTeam = (SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam))
             ? SelectionManager.Instance.playerTeam
             : "Player1";
@@ -504,8 +459,8 @@ public class AoEHUDManager : MonoBehaviour
                 ShowStatusMessage("❌ No Town Center found!");
             }
         }
-        // Plain F2 belongs to the last attack alert.
-        else if (kb.f2Key.wasPressedThisFrame && kb.shiftKey.isPressed)
+        // Plain F2 (the alert key) belongs to the last attack alert.
+        else if (kb[GameSettings.AlertKey].wasPressedThisFrame && kb.shiftKey.isPressed)
         {
             Building[] allBuildings = FindObjectsByType<Building>(FindObjectsInactive.Exclude);
             List<Building> militaryList = new List<Building>();
@@ -533,7 +488,7 @@ public class AoEHUDManager : MonoBehaviour
                 if (RTSCameraController.Instance != null) RTSCameraController.Instance.FocusOnPosition(targetBuilding.transform.position, true);
 
                 string bName = targetBuilding.GetType().Name;
-                ShowStatusMessage(UiText.Format("feedback.focus.building",UiText.Translate(bName),lastMilitaryBuildingIndex+1,militaryList.Count));
+                ShowStatusMessage(UiText.Format("feedback.focus.building",UiText.Translate(bName),lastMilitaryBuildingIndex+1,militaryList.Count,GameSettings.AlertKey));
             }
         }
         // F3: Cycle Idle Workers
@@ -652,7 +607,7 @@ public class AoEHUDManager : MonoBehaviour
         lastIdleProducerIndex = (lastIdleProducerIndex + 1) % idle.Count;
         Focus(idle[lastIdleProducerIndex].gameObject);
         ShowStatusMessage(UiText.Format("feedback.focus.building", UiText.Translate(idle[lastIdleProducerIndex].GetType().Name),
-            lastIdleProducerIndex + 1, idle.Count));
+            lastIdleProducerIndex + 1, idle.Count, GameSettings.AlertKey));
     }
 
     /// <summary>Build from anywhere: selects the idle worker nearest the camera (any worker when none is idle), so the
@@ -1058,10 +1013,8 @@ public class AoEHUDManager : MonoBehaviour
             SetStatus(UiText.Format("building.progress",b.ConstructionProgress*100f));
         else if (b is Academy acad && acad.CurrentResearch != null)
             SetStatus(UiText.Format("building.research",UiText.Translate(acad.CurrentResearch.name),acad.ResearchProgress*100f,acad.ResearchQueueCount));
-        else if (b.IsTraining)
-            SetStatus(QueueText(b));
         else
-            SetStatus("");
+            SetStatus(""); // the training queue already shows on the info line above
 
         if (selectionChanged)
         {

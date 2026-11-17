@@ -619,6 +619,7 @@ public class FogOfWarManager : MonoBehaviour
         public BuildingType type;
         public Vector3 position;
         public GameObject ghost;
+        public float seenAt;   // Time.time of the last frame the team saw it
     }
     private readonly System.Collections.Generic.Dictionary<string, LastSeenBuilding> lastSeenP1 = new System.Collections.Generic.Dictionary<string, LastSeenBuilding>();
     private readonly System.Collections.Generic.Dictionary<string, LastSeenBuilding> lastSeenP2 = new System.Collections.Generic.Dictionary<string, LastSeenBuilding>();
@@ -637,6 +638,7 @@ public class FogOfWarManager : MonoBehaviour
             s.building = b;
             s.type = b.buildingType;
             s.position = b.transform.position;
+            s.seenAt = Time.time;
         }
 
         foreach (var kv in seen)

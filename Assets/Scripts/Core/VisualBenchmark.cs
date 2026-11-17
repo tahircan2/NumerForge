@@ -100,7 +100,10 @@ public class VisualBenchmark : MonoBehaviour
         var post = Camera.main.GetComponent<UnityEngine.Rendering.PostProcessing.PostProcessLayer>();
         switch (Arg("-bench-aa", "auto"))
         {
-            case "auto": break;
+            // auto = the tier's own AA, never the player's stored choice, so captures stay comparable across machines.
+            case "auto": post.antialiasingMode = GameSettings.TierAa(QualitySettings.GetQualityLevel()); break;
+            case "fxaa": post.antialiasingMode = UnityEngine.Rendering.PostProcessing.PostProcessLayer.Antialiasing.FastApproximateAntialiasing; break;
+            case "msaa": QualitySettings.antiAliasing = 4; post.antialiasingMode = UnityEngine.Rendering.PostProcessing.PostProcessLayer.Antialiasing.None; break;
             case "smaa": post.antialiasingMode = UnityEngine.Rendering.PostProcessing.PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing; break;
             case "taa": post.antialiasingMode = UnityEngine.Rendering.PostProcessing.PostProcessLayer.Antialiasing.TemporalAntialiasing; break;
             case "none": post.antialiasingMode = UnityEngine.Rendering.PostProcessing.PostProcessLayer.Antialiasing.None; break;
@@ -177,6 +180,15 @@ public class VisualBenchmark : MonoBehaviour
         counters.Add(new Metric(ProfilerCategory.Memory, "Gfx Used Memory", "MiB", 1d / (1024 * 1024)));
         int startUnits = FogOfWarManager.RegisteredUnits.Count;
         float started = Time.realtimeSinceStartup, nextMove = started; int pass = 0;
+        // Development builds only: a short Profiler capture for script-level attribution (release has no script markers).
+        string profileLog = Debug.isDebugBuild ? Arg("-bench-profile", "") : "";
+        if (profileLog != "")
+        {
+            UnityEngine.Profiling.Profiler.maxUsedMemory = 256 * 1024 * 1024;
+            UnityEngine.Profiling.Profiler.logFile = profileLog;
+            UnityEngine.Profiling.Profiler.enableBinaryLog = true;
+            UnityEngine.Profiling.Profiler.enabled = true;
+        }
         sampling = true;
         Debug.Log("[VisualBench] sampling " + count + " units; disabled=" + disabled);
         while (Time.realtimeSinceStartup - started < seconds)
@@ -193,6 +205,7 @@ public class VisualBenchmark : MonoBehaviour
             yield return null;
         }
         sampling = false;
+        if (profileLog != "") { UnityEngine.Profiling.Profiler.enabled = false; UnityEngine.Profiling.Profiler.logFile = ""; }
         Debug.Log("[VisualBench] sampling finished; awaiting rendered capture");
         float duration = Time.realtimeSinceStartup - started;
         string shot = Path.ChangeExtension(output, ".png");

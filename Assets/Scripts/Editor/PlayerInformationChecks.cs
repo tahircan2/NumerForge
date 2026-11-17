@@ -199,15 +199,16 @@ public static class PlayerInformationChecks
             {
                 foreach(int language in new[]{0,1})
                 {
-                    PlayerPrefs.SetInt("set.language",language);
+                    PlayerPrefs.SetInt("set.language",language); GameSettings.ReloadPrefs();
                     string explanation = MatchScoreboardUI.TelemetryExplanation("test");
                     var culture=System.Globalization.CultureInfo.InvariantCulture;
-                    Check(explanation.Contains(UiText.Format("unit.might")) && explanation.Contains("5="+GameData.ValueMultiplier(5).ToString("0.##",culture)+"x")
+                    string might = MatchScoreboardUI.MightTip();
+                    Check(might.Contains(UiText.Format("unit.might")) && might.Contains("5 → "+GameData.ValueMultiplier(5).ToString("0.##",culture)+"x")
                         && explanation.Contains("+"+GameData.Constants.obeliskEssenceAmount)
                         && explanation.Contains(GameData.Constants.obeliskEssenceIntervalSeconds.ToString("0.#",culture)), "Bilingual SSOT teaching values");
                 }
             }
-            finally { if(languageExisted) PlayerPrefs.SetInt("set.language",oldLanguage); else PlayerPrefs.DeleteKey("set.language"); }
+            finally { if(languageExisted) PlayerPrefs.SetInt("set.language",oldLanguage); else PlayerPrefs.DeleteKey("set.language"); GameSettings.ReloadPrefs(); }
             // Exercise the real panel reformat path: language changes must never approve or replace its pending plan.
             var flags=BindingFlags.Instance|BindingFlags.NonPublic;
             var motionField=typeof(UiMotion).GetField("instance",BindingFlags.Static|BindingFlags.NonPublic);
@@ -234,7 +235,7 @@ public static class PlayerInformationChecks
                 scroll.verticalNormalizedPosition=0;
                 // Runtime destroys old rows at frame end; drain this isolated Editor fixture explicitly before reformat.
                 foreach(Transform child in rect.Cast<Transform>().ToArray()) UnityEngine.Object.DestroyImmediate(child.gameObject);
-                PlayerPrefs.SetInt("set.language",1-GameSettings.Language);
+                PlayerPrefs.SetInt("set.language",1-GameSettings.Language); GameSettings.ReloadPrefs();
                 typeof(AiCommanderPanel).GetMethod("Update",flags).Invoke(panel,null);
                 UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(rect); refresh.Invoke(panel,null);
                 Check(ReferenceEquals(typeof(AiCommanderPanel).GetField("_pendingPlan",flags).GetValue(panel),plan),"Language reformat preserves pending approval identity");
@@ -243,7 +244,7 @@ public static class PlayerInformationChecks
                 Check(card.text.Contains(GameSettings.Language==0?"sunucu yeniden kontrol eder":"host rechecks"),"Existing approval card follows language");
                 Check(card.GetComponentInParent<UnityEngine.UI.LayoutElement>().preferredHeight>56,"Narrow card expands to show full authoritative warning (width="+card.rectTransform.rect.width+", preferred="+card.GetComponentInParent<UnityEngine.UI.LayoutElement>().preferredHeight+")");
             }
-            finally { motionField.SetValue(null,previousMotion); if(languageExisted) PlayerPrefs.SetInt("set.language",oldLanguage); else PlayerPrefs.DeleteKey("set.language"); }
+            finally { motionField.SetValue(null,previousMotion); if(languageExisted) PlayerPrefs.SetInt("set.language",oldLanguage); else PlayerPrefs.DeleteKey("set.language"); GameSettings.ReloadPrefs(); }
             UnityEngine.Debug.Log("[PlayerInformationChecks] PASS");
         }
         finally

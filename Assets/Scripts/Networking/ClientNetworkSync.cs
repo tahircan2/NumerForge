@@ -61,6 +61,31 @@ public class ClientNetworkSync : MonoBehaviour
     private const float SmoothTime = 0.09f;
     private readonly Dictionary<string, float> clientSpawnedTimes = new Dictionary<string, float>();
 
+    // One failing snapshot section (bad enum, unknown key, null name) must not skip the others; warn first, then every 5 s.
+    private const float SectionWarnInterval = 5f;
+    private readonly Dictionary<string, float> sectionWarnedAt = new Dictionary<string, float>();
+    private Action<string> beforeSection; // test seam (NetworkReplicaChecks), null in play
+    private static string LocalId => RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.localPlayerId : "Player2";
+
+    private static bool ShouldWarn(Dictionary<string, float> last, string name, float now)
+    {
+        if (last.TryGetValue(name, out float t) && now - t < SectionWarnInterval) return false;
+        last[name] = now;
+        return true;
+    }
+
+    private void Warn(string name, Exception ex)
+    {
+        if (ShouldWarn(sectionWarnedAt, name, Time.realtimeSinceStartup))
+            Debug.LogWarning($"[ClientNetworkSync] Snapshot section '{name}' failed: {ex.Message}");
+    }
+
+    private void Section(string name, Action apply)
+    {
+        try { beforeSection?.Invoke(name); apply(); }
+        catch (Exception ex) { Warn(name, ex); }
+    }
+
     private void Awake()
     {
         if (instance != null && instance != this)
@@ -133,22 +158,28 @@ public class ClientNetworkSync : MonoBehaviour
         isConnectedToHost = true;
         currentPingMs = pingMs;
         lastPacketReceivedTime = Time.time;
-        try
+        UnityLiveStateBridge.LiveStateResponse snap;
+        try { snap = JsonUtility.FromJson<UnityLiveStateBridge.LiveStateResponse>(json); }
+        catch (Exception ex) { Warn("parse", ex); return; }
+        if (snap == null) return;
+        string me = LocalId;
+        // Same order as before: fog first, units before buildings (garrison refers to building ids).
+        Section("outcomes", () => ApplyOutcomes(snap, me));
+
+        // Fog first: units and buildings below are drawn against the host's grid, never a local guess.
+        Section("vision", () =>
         {
-            var snap = JsonUtility.FromJson<UnityLiveStateBridge.LiveStateResponse>(json);
-            if (snap == null) return;
-            ApplyOutcomes(snap, RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.localPlayerId : "Player2");
-
-            // Fog first: units and buildings below are drawn against the host's grid, never a local guess.
             if (snap.vision != null && FogOfWarManager.Instance != null
-                && !FogOfWarManager.Instance.ApplyHostVision(RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.localPlayerId : "Player2",
-                    snap.vision.width, snap.vision.height, snap.vision.map_hash, snap.vision.cells))
+                && !FogOfWarManager.Instance.ApplyHostVision(me, snap.vision.width, snap.vision.height, snap.vision.map_hash, snap.vision.cells))
                 Debug.LogWarning("[ClientNetworkSync] Host vision grid rejected (size/map/data mismatch).");
+        });
 
+        Section("economy", () =>
+        {
             // 1. Sync Economy & Resources
             if (snap.resources != null && PlayerEconomy.Instance != null)
             {
-                var eco = PlayerEconomy.Instance.GetEconomy("Player2");
+                var eco = PlayerEconomy.Instance.GetEconomy(me);
                 if (eco != null)
                 {
                     eco.food = snap.resources.food;
@@ -165,29 +196,36 @@ public class ClientNetworkSync : MonoBehaviour
                         foreach (string key in snap.technologies.researched)
                         {
                             var tech = GameData.FindTechnology(key);
-                            if (tech != null) PlayerEconomy.Instance.CompleteResearch(tech, "Player2");
+                            if (tech != null) PlayerEconomy.Instance.CompleteResearch(tech, me);
                         }
                     }
 
                     PlayerEconomy.Instance.NotifyResourcesChanged();
                 }
             }
+        });
 
-            // 2. Sync Weather
+        // 2. Sync Weather
+        Section("weather", () =>
+        {
             if (snap.weather != null && WeatherManager.Instance != null)
-            {
                 WeatherManager.Instance.SyncFromHost(snap.weather.current_weather, snap.weather.remaining_seconds, snap.weather.next_weather, snap.weather.after_next_weather);
-            }
+        });
 
-            ObeliskProofManager.Instance?.ApplyHost(snap.proof_active, snap.proof_target, snap.proof_remaining, snap.proofs_p1, snap.proofs_p2);
+        Section("proof", () => ObeliskProofManager.Instance?.ApplyHost(snap.proof_active, snap.proof_target, snap.proof_remaining, snap.proofs_p1, snap.proofs_p2));
 
+        Section("victory", () =>
+        {
             if (!string.IsNullOrEmpty(snap.match_winner) && GameVictoryManager.Instance != null)
             {
                 if (!GameVictoryManager.Instance.IsGameEnded) MatchStats.Apply(snap.match_stats);
                 GameVictoryManager.Instance.ApplyHostResult(snap.match_winner, snap.match_surrender, snap.match_proof);
             }
+        });
 
-            // 3. Sync Resource Nodes
+        // 3. Sync Resource Nodes
+        Section("nodes", () =>
+        {
             if (snap.resource_nodes != null)
             {
                 var nodesByName = new Dictionary<string, ResourceNode>();
@@ -195,7 +233,7 @@ public class ClientNetworkSync : MonoBehaviour
                     if (n != null) nodesByName.TryAdd(n.name, n);
                 foreach (var nDto in snap.resource_nodes)
                 {
-                    if (!nodesByName.TryGetValue(nDto.node_name, out var n)) continue;
+                    if (string.IsNullOrEmpty(nDto.node_name) || !nodesByName.TryGetValue(nDto.node_name, out var n)) continue;
                     n.amountRemaining = nDto.amount_remaining;
                     n.maxAmount = nDto.max_amount;
                     if (nDto.is_depleted && n.gameObject.activeSelf)
@@ -204,8 +242,11 @@ public class ClientNetworkSync : MonoBehaviour
                     }
                 }
             }
+        });
 
-            // 4. Sync Units. An empty list is authoritative too: every stale client unit must go.
+        // 4. Sync Units. An empty list is authoritative too: every stale client unit must go.
+        Section("units", () =>
+        {
             if (snap.all_units != null)
             {
                 HashSet<string> activeHostUnitIds = new HashSet<string>();
@@ -218,16 +259,22 @@ public class ClientNetworkSync : MonoBehaviour
                 }
                 foreach (var uDto in snap.all_units)
                 {
+                    if (string.IsNullOrEmpty(uDto.unit_id)) continue;
                     if (uDto.hp > 0) activeHostUnitIds.Add(uDto.unit_id);
-                    string team = !string.IsNullOrEmpty(uDto.team_id)
-                        ? uDto.team_id
-                        : (uDto.unit_id.StartsWith("Player1") ? "Player1" : (uDto.unit_id.StartsWith("Player2") ? "Player2" : "Unknown"));
-                    SyncUnitState(uDto, new Vector3(uDto.pos_x, uDto.pos_y, uDto.pos_z), team, unitsById, snap.simulation_time);
+                    // One bad unit must not freeze the rest; it stays in the active set so cleanup keeps it.
+                    try
+                    {
+                        string team = !string.IsNullOrEmpty(uDto.team_id)
+                            ? uDto.team_id
+                            : (uDto.unit_id.StartsWith("Player1") ? "Player1" : (uDto.unit_id.StartsWith("Player2") ? "Player2" : "Unknown"));
+                        SyncUnitState(uDto, new Vector3(uDto.pos_x, uDto.pos_y, uDto.pos_z), team, unitsById, snap.simulation_time);
+                    }
+                    catch (Exception ex) { Warn("unit", ex); }
                 }
 
                 // Clean up units that died on Host and are no longer in activeHostUnitIds
                 var allClientUnits = new List<Unit>(FogOfWarManager.RegisteredUnits);
-                string localTeam = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.localPlayerId : "Player2";
+                string localTeam = me;
                 foreach (var cu in allClientUnits)
                 {
                     if (cu == null || cu.IsDead) continue;
@@ -247,8 +294,11 @@ public class ClientNetworkSync : MonoBehaviour
                     }
                 }
             }
+        });
 
-            // 6. Sync Buildings (HP, destruction, dynamic spawning)
+        // 6. Sync Buildings (HP, destruction, dynamic spawning)
+        Section("buildings", () =>
+        {
             if (snap.buildings != null)
             {
                 var allBuildings = new List<Building>(FogOfWarManager.RegisteredBuildings);
@@ -263,84 +313,12 @@ public class ClientNetworkSync : MonoBehaviour
                     {
                         activeHostBuildingIds.Add(bDto.building_id);
                     }
-
-                    // F3.8: match by the host-assigned buildingId, not the "{team}_{type}" GameObject
-                    // name — identical buildings of the same type/team share that name, so name
-                    // matching (and any fuzzy fallback on it) can silently target the wrong building.
-                    Building found = null;
-                    Vector3 dtoPos = new Vector3(bDto.pos_x, bDto.pos_y, bDto.pos_z);
-
-                    foreach (var b in allBuildings)
-                    {
-                        if (b != null && !string.IsNullOrEmpty(bDto.building_id) && b.buildingId == bDto.building_id)
-                        {
-                            found = b;
-                            break;
-                        }
-                    }
-                    if (found == null)
-                    {
-                        foreach (var b in allBuildings)
-                        {
-                            if (CanAdoptBuilding(b, bDto) && !hostBuildingIds.Contains(b.buildingId ?? ""))
-                            {
-                                found = b;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (found == null && !bDto.is_destroyed && bDto.hp > 0)
-                    {
-                        found = SpawnClientReplicatedBuilding(bDto.building_id, bDto.building_name, bDto.building_type, bDto.team_id, dtoPos, bDto.hp, bDto.max_hp, bDto.is_under_construction);
-                        allBuildings.Add(found);
-                    }
-
-                    // A construction replica is a plain Building. Completion must instantiate its real behaviour.
-                    if (found != null && found.IsUnderConstruction && !bDto.is_under_construction && !bDto.is_destroyed && bDto.hp > 0)
-                    {
-                        found.ObstacleCleared = true; // Keep the shared footprint blocked for its replacement.
-                        FogOfWarManager.UnregisterBuilding(found);
-                        allBuildings.Remove(found);
-                        found.gameObject.SetActive(false);
-                        if (Application.isPlaying) Destroy(found.gameObject);
-                        else DestroyImmediate(found.gameObject);
-                        found = SpawnClientReplicatedBuilding(bDto.building_id, bDto.building_name, bDto.building_type, bDto.team_id, dtoPos, bDto.hp, bDto.max_hp, false);
-                        allBuildings.Add(found);
-                    }
-
-                    if (found != null)
-                    {
-                        // A position match carries a locally made id; commands only reach the host under the host's id.
-                        if (!string.IsNullOrEmpty(bDto.building_id)) found.buildingId = bDto.building_id;
-                        // IsDestroyed reads currentHealth: destroy before copying a 0 hp in.
-                        if ((bDto.is_destroyed || bDto.hp <= 0) && !found.IsDestroyed)
-                        {
-                            found.TakeDamage(99999);
-                        }
-                        else if (!found.IsDestroyed)
-                        {
-                            found.currentHealth = bDto.hp;
-                            found.maxHealth = bDto.max_hp;
-                            found.IsUnderConstruction = bDto.is_under_construction;
-                            found.ConstructionWork = bDto.construction_progress * GameData.GetBuilding(found.buildingType).buildTime / GameData.ProductionSpeed;
-                            found.HostQueueCount = bDto.queue_count;
-                            found.HasRallyPoint = bDto.has_rally;
-                            found.RallyPoint = bDto.rally;
-                            found.HostTrainEndsAt = bDto.queue_seconds >= 0f ? Time.time + bDto.queue_seconds : -1f;
-                            found.HostTrainingUnit = bDto.queue_head >= 0 ? (UnitType)bDto.queue_head : (UnitType?)null;
-                            if (found is Academy academy)
-                            {
-                                academy.HostResearchQueueCount = bDto.research_queue_count;
-                                academy.HostResearch = string.IsNullOrEmpty(bDto.research) ? null : GameData.FindTechnology(bDto.research);
-                                academy.HostResearchProgress = bDto.research_progress;
-                            }
-                        }
-                    }
+                    try { ApplyBuildingDto(bDto, allBuildings, hostBuildingIds); }
+                    catch (Exception ex) { Warn("building", ex); }
                 }
 
                 // Destroy any client ghost building missing from active host buildings
-                string localBuildingTeam = RTSNetworkManager.Instance != null ? RTSNetworkManager.Instance.localPlayerId : "Player2";
+                string localBuildingTeam = me;
                 foreach (var cb in allBuildings)
                 {
                     if (cb == null || cb.IsDestroyed) continue;
@@ -354,10 +332,83 @@ public class ClientNetworkSync : MonoBehaviour
                     }
                 }
             }
-        }
-        catch (Exception ex)
+        });
+    }
+
+    private void ApplyBuildingDto(UnityLiveStateBridge.LiveBuildingDto bDto, List<Building> allBuildings, HashSet<string> hostBuildingIds)
+    {
+        // F3.8: match by the host-assigned buildingId, not the "{team}_{type}" GameObject
+        // name — identical buildings of the same type/team share that name, so name
+        // matching (and any fuzzy fallback on it) can silently target the wrong building.
+        Building found = null;
+        Vector3 dtoPos = new Vector3(bDto.pos_x, bDto.pos_y, bDto.pos_z);
+
+        foreach (var b in allBuildings)
         {
-            Debug.LogWarning($"[ClientNetworkSync] Error applying snapshot: {ex.Message}");
+            if (b != null && !string.IsNullOrEmpty(bDto.building_id) && b.buildingId == bDto.building_id)
+            {
+                found = b;
+                break;
+            }
+        }
+        if (found == null)
+        {
+            foreach (var b in allBuildings)
+            {
+                if (CanAdoptBuilding(b, bDto) && !hostBuildingIds.Contains(b.buildingId ?? ""))
+                {
+                    found = b;
+                    break;
+                }
+            }
+        }
+
+        if (found == null && !bDto.is_destroyed && bDto.hp > 0)
+        {
+            found = SpawnClientReplicatedBuilding(bDto.building_id, bDto.building_name, bDto.building_type, bDto.team_id, dtoPos, bDto.hp, bDto.max_hp, bDto.is_under_construction);
+            allBuildings.Add(found);
+        }
+
+        // A construction replica is a plain Building. Completion must instantiate its real behaviour.
+        if (found != null && found.IsUnderConstruction && !bDto.is_under_construction && !bDto.is_destroyed && bDto.hp > 0)
+        {
+            found.ObstacleCleared = true; // Keep the shared footprint blocked for its replacement.
+            FogOfWarManager.UnregisterBuilding(found);
+            allBuildings.Remove(found);
+            found.gameObject.SetActive(false);
+            if (Application.isPlaying) Destroy(found.gameObject);
+            else DestroyImmediate(found.gameObject);
+            found = SpawnClientReplicatedBuilding(bDto.building_id, bDto.building_name, bDto.building_type, bDto.team_id, dtoPos, bDto.hp, bDto.max_hp, false);
+            allBuildings.Add(found);
+        }
+
+        if (found != null)
+        {
+            // A position match carries a locally made id; commands only reach the host under the host's id.
+            if (!string.IsNullOrEmpty(bDto.building_id)) found.buildingId = bDto.building_id;
+            // IsDestroyed reads currentHealth: destroy before copying a 0 hp in.
+            if ((bDto.is_destroyed || bDto.hp <= 0) && !found.IsDestroyed)
+            {
+                found.TakeDamage(99999);
+            }
+            else if (!found.IsDestroyed)
+            {
+                found.currentHealth = bDto.hp;
+                found.maxHealth = bDto.max_hp;
+                found.IsUnderConstruction = bDto.is_under_construction;
+                found.ConstructionProgress = bDto.construction_progress;
+                found.HostQueueCount = bDto.queue_count;
+                found.HasRallyPoint = bDto.has_rally;
+                found.RallyPoint = bDto.rally;
+                found.HostTrainEndsAt = bDto.queue_seconds >= 0f ? Time.time + bDto.queue_seconds : -1f;
+                found.HostTrainingUnit = bDto.queue_head >= 0 ? (UnitType)bDto.queue_head : (UnitType?)null;
+                if (found is Academy academy)
+                {
+                    academy.HostResearchQueueCount = bDto.research_queue_count;
+                    academy.HostResearch = string.IsNullOrEmpty(bDto.research) ? null : GameData.FindTechnology(bDto.research);
+                    academy.HostResearchProgress = bDto.research_progress;
+                }
+            }
         }
     }
 

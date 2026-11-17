@@ -195,7 +195,7 @@ public static class AtomicPlanChecks
             Check(ghosts.Count == 0 && ghost == null && fog.KnownStock("Player1", node) == 0,
                 "Revisiting the depleted site removes the remembered model and exposes zero stock");
             show.Invoke(hud, new object[] { node, false });
-            Check(label.text == "—", "Visible depleted resource clears the remembered selection");
+            Check(label.text == "", "Visible depleted resource clears the remembered selection"); // HUD-POLISH-H6: empty card has no filler
         }
         finally { UnityEngine.Object.DestroyImmediate(hudObject); UnityEngine.Object.DestroyImmediate(source); UnityEngine.Object.DestroyImmediate(go); field.SetValue(null, old); }
     }
@@ -434,6 +434,17 @@ public static class AtomicPlanChecks
             Check(receipt.State == AiRequestRouter.ConstructionState.Started, "Unrelated completed House cannot finish this site.");
             var helper = Worker("receipt-helper");
             Check(helper.CommandHelpBuild(site), "Helper joins existing site.");
+            float oldSpeed = GameData.DevProductionSpeed;
+            try
+            {
+                site.ConstructionProgress = 0.25f;
+                GameData.DevProductionSpeed = 5f;
+                helper.transform.position = site.transform.position + Vector3.right * (Building.FootprintBounds(site.buildingType, Vector3.zero).extents.x + 0.5f);
+                typeof(WorkerUnit).GetMethod("UpdateConstruction", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(helper, null);
+                Check(site.IsUnderConstruction && site.ConstructionProgress > 0.25f && site.ConstructionProgress < 0.5f,
+                    "A production-speed change mid-build changes the rate, not the work already done.");
+            }
+            finally { GameData.DevProductionSpeed = oldSpeed; }
             builder.CancelConstruction();
             Check(receipt.State == AiRequestRouter.ConstructionState.Started && site.ConstructionWorkers == 1, "One worker leaving does not cancel the helper's construction.");
             site.currentHealth = site.maxHealth - 7;
@@ -803,8 +814,8 @@ public static class AtomicPlanChecks
                 string finalStats = MatchStats.ToJson();
                 MatchStats.Gathered("Player1", 100);
                 MatchStats.FarmGathered("Player1", 100);
-                MatchStats.BuildingLost("Player1");
-                MatchStats.UnitDied("Player1", "Player2", true);
+                MatchStats.BuildingLost("Player1", BuildingType.House);
+                MatchStats.UnitDied("Player1", "Player2", UnitType.Worker);
                 foreach (string operation in MatchStats.OperationNames) MatchStats.OperationCast("Player1", operation);
                 MatchStats.Tick(60f);
                 Check(MatchStats.ToJson() == finalStats, "Final host statistics remain frozen after match end.");

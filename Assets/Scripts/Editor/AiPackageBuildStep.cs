@@ -48,6 +48,8 @@ public sealed class AiPackageBuildStep : IPreprocessBuildWithReport, IPostproces
             if (!expected.Contains(Path.GetFullPath(file))) File.Delete(Inside(target, Path.GetRelativePath(target, file)));
         ValidatePackage(target, true);
         Debug.Log($"[AiPackageBuildStep] Verified {manifest.files.Count} AI package files at {target}.");
+        // MIT/OFL/CC BY notices must ship next to the executable.
+        File.Copy(Path.GetFullPath("THIRD_PARTY_NOTICES.txt"), Path.Combine(root, "THIRD_PARTY_NOTICES.txt"), true);
     }
 
     public static Manifest ValidatePackage(string folder, bool checkCurrentSources)

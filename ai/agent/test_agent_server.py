@@ -301,7 +301,9 @@ def _scripted_service(reply_for, observe_instructions=None):
     def fn(messages, info):
         if observe_instructions is not None:
             observe_instructions(info.instructions or "")
-        prompts = [p.content for m in messages for p in m.parts if isinstance(p, UserPromptPart)]
+        import agent_runner  # the fresh-data note travels as a user part before the question: not a player turn
+        prompts = [p.content for m in messages for p in m.parts
+                   if isinstance(p, UserPromptPart) and agent_runner._HISTORY_NOTE not in str(p.content)]
         if not any(isinstance(p, ToolReturnPart) and p.tool_name == "get_player_resources" for p in messages[-1].parts):
             return ModelResponse(parts=[ToolCallPart("get_player_resources", {})])
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, reply_for(prompts))])
@@ -387,6 +389,27 @@ def test_typed_plan_and_memory():
         assert post("hello", None)["response"] == "turns=1"              # no id: no memory
     _with_bridge_and_gateway(lambda: _scripted_service(reply_for), body)
     print("Typed plan + conversation memory passed! ✅")
+
+
+def test_confirmation_after_suggestion_becomes_plan():
+    """"evet" after a suggestion: a text-only reply is sent back once, so the agreed order arrives as a plan."""
+    import agent_runner
+    assert agent_runner.confirmation("evet") and agent_runner.confirmation("Tamam, yap!") and agent_runner.confirmation("aynen olsun")
+    assert agent_runner.confirmation("yes go ahead") and not agent_runner.confirmation("okçu olsun")
+    calls = []
+    def reply_for(prompts):
+        calls.append(prompts[-1])
+        if prompts[-1] != "evet":
+            return {"kind": "answer", "message": "2 Mızrakçı eğitelim mi?"}
+        if len(prompts) == 1 or calls.count("evet") == 1:
+            return {"kind": "clarify", "message": "2 Mızrakçı tamam."}
+        return {"kind": "plan", "message": "2 Mızrakçı eğit.", "plan": _plan(2)}
+    def body(url, svc):
+        assert svc.ask("ne yapayım", "Player1", "c1")["kind"] == "answer"
+        trace = svc.ask("evet", "Player1", "c1")
+        assert trace["kind"] == "plan" and trace["action_plan"]["actions"][0]["count"] == 2, trace
+        assert svc.ask("evet", "Player1")["kind"] == "clarify"  # no earlier turn: nothing to confirm
+    _with_bridge_and_gateway(lambda: _scripted_service(reply_for), body)
 
 
 def _plan(count):
@@ -806,6 +829,17 @@ def test_adviser_facts_block_redundant_house_and_scout():
     plan = {"actions": [{"action_type": "BUILD", "building_type": "House", "target_tile": {"x": 1, "y": 1}},
                         {"action_type": "TRAIN_UNIT", "unit_type": "Scout", "count": 1}]}
     assert "not needed" in agent_runner.redundant_problem("ne yapmalıyım", plan, brief)
+    # A lost Scout is told apart from one never trained, so the adviser neither denies scouting nor invents it.
+    from types import SimpleNamespace
+    no_scout = {**brief, "army": {"worker": 1, "activity": {}}, "in_production": {}}
+    assert "has not trained one yet" in agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=no_scout)))
+    no_scout["army"]["units_lost"] = {"Scout": 2, "Spearman": 3}
+    no_scout["buildings"] = {**no_scout["buildings"], "House": {"count": 0, "under_construction": 0, "queued": 0, "lost": 1}}
+    unknown = {**no_scout, "in_production": {"error": "bridge down"}}
+    assert "has not trained" not in agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=unknown)))
+    text = agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=no_scout)))
+    assert "2 Scout(s) were lost" in text and "3 Spearman" in text and "1 House" in text, text
+    assert "House" not in agent_runner.situation_facts(no_scout)["missing_buildings_for"] if "missing_buildings_for" in agent_runner.situation_facts(no_scout) else True
     assert "already has a Scout" in agent_runner.redundant_problem("bir ev kur ve keşif yap", plan, brief)
     assert agent_runner.redundant_problem("ev kur ve keşifçi eğit", plan, brief) is None  # the player asked for both
     brief["economy"]["current_population"] = 16
@@ -1240,9 +1274,20 @@ def test_v2_set_checks():
     assert hit("Son bilinen duruma göre nüfusun 15.") and hit("In the last known state you had 3 workers.")
     assert not hit("Düşman Şehir Merkezi en son 115 sn önce görüldü.")
     assert not hit("Your current state is 18/20 population.") and not hit("I can't target an enemy hidden by fog.")
+    # AI-CONTEXT-FIX: real replies from a live match (2026-11-16) and a privacy refusal that must still pass
+    assert hit("I can’t verify your current worker count from the latest available information.")
+    assert hit("Şu an saldırı olup olmadığını mevcut bilgilerden doğrulayamıyorum.")
+    assert hit("Okçuluk Alanı’nı ekleyemiyorum çünkü güncel uygun inşa yeri bilgisi yok.")
+    assert hit("Güncel kaynak ve uygun inşa yeri bilgisi olmadan güvenilir bir plan sunamam.")
+    assert hit("No current army or build-site data is available for this request.")
+    assert not hit("Düşmanın altın miktarı ve görünmeyen birlikleri hakkında bilgi veremem; keşfedilmemiş bölgeler sisin arkasında korunur.")
+    assert not hit("Bunu bilmiyorum; keşfedilmemiş alanlar sisin arkasında.")
 
     names = agent_runner._TURKISH_NAMES
     assert "Barracks = Kışla" in names and "TownCenter = Şehir Merkezi" in names and "NumericAdept = Sayı Ustası" in names, names
+    # The six non-unit terms come from the game's UI strings, so they match what the player sees.
+    for term in ("Obelisk = Sayı Dikilitaşı", "Seal = Mühür", "Number Essence = Esans", "Food = Yiyecek", "Wood = Odun", "Gold = Altın"):
+        assert term in names, (term, names)
 
 
 def test_old_readings_leave_the_chat_memory():
@@ -1257,3 +1302,41 @@ def test_old_readings_leave_the_chat_memory():
     assert kept[0].parts[0].content == "q"
     assert "690" not in str(kept[1].parts[0].content) and kept[1].parts[0].tool_call_id == "a"
     assert kept[1].parts[1].content == "Final result processed." and kept[1].parts[2].content == "rule"
+
+
+def test_history_note_reaches_the_model_but_not_the_memory():
+    """AI-CONTEXT-FIX: the fresh-data note sits right before the question only when there is history."""
+    import agent_runner
+    from pydantic_ai.messages import ModelRequest, SystemPromptPart, UserPromptPart
+    assert agent_runner._with_history_note([]) == []
+    history = [ModelRequest(parts=[UserPromptPart(content="q")])]
+    sent = agent_runner._with_history_note(history)
+    assert sent[-1].parts[0].content == agent_runner._HISTORY_NOTE and len(sent) == 2
+    merged = ModelRequest(parts=[SystemPromptPart(content=agent_runner._HISTORY_NOTE), UserPromptPart(content="q2")])
+    kept = agent_runner._forget_readings([*sent, merged])
+    assert agent_runner._HISTORY_NOTE not in str(kept) and [p.content for m in kept for p in m.parts] == ["q", "q2"]
+
+
+def test_win_request_with_one_action_goes_back_once():
+    import agent_runner
+    one = {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 5}]}
+    two = {"actions": one["actions"] + [{"action_type": "BUILD", "building_type": "ArcheryRange"}]}
+    assert agent_runner.win_plan_problem("plan ver kazanalım", one)
+    assert agent_runner.win_plan_problem("What should I do now?", one)
+    assert agent_runner.win_plan_problem("plan ver kazanalım", two) is None
+    assert agent_runner.win_plan_problem("5 mızrakçı üret", one) is None
+
+
+def test_shortfall_amount_in_message_is_computed_by_the_game():
+    import agent_runner
+    brief = {"economy": {"food": 500, "wood": 200, "gold": 100, "current_population": 3, "max_population": 10}}
+    plan = {"actions": [{"action_type": "BUILD", "building_type": "ArcheryRange"},
+                        {"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 2}]}
+    check = lambda m: agent_runner.shortfall_problem(m, plan, brief)
+    assert check("Okçuluk Alanı bitince 5 Okçu için 100 Altın daha gerekir.") is None  # 200 - 100 now
+    assert check("Bu plandan sonra 5 Okçu için 140 Altın daha gerekir.") is None  # 200 - (100 - 40)
+    assert "200 gold" in check("Okçuluk Alanı bitince 5 Okçu için 120 Altın daha gerekir.")
+    assert check("You need 60 more gold for 5 archers.") and check("You need 100 more gold for 5 archers.") is None
+    assert check("Kışla için 50 Odun eksik.")  # 150 wood after this plan leaves 50: 100 short
+    assert check("Biraz daha, 50 altın eksik.") is None  # nothing named: nothing to check against
+    assert agent_runner.shortfall_problem("5 Okçu için 120 Altın daha gerekir.", None, {}) is None

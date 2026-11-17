@@ -116,7 +116,7 @@ public class WorkerUnit : Unit
             toolRenderer = axe.GetComponent<MeshRenderer>();
             if (toolFilter == null || toolRenderer == null) { shownTool = want; return; }
             axeMesh = toolFilter.sharedMesh;
-            axeMaterials = toolRenderer.sharedMaterials;
+            axeMaterials = UnitSilhouette.WithoutMask(toolRenderer.sharedMaterials);
         }
         if (pickMesh == null)
         {
@@ -129,6 +129,7 @@ public class WorkerUnit : Unit
         // No mesh = nothing drawn; the fog of war owns Renderer.enabled and would switch the prop back on.
         toolFilter.sharedMesh = want == 2 ? null : !custom ? axeMesh : want == 1 ? pickMesh : hammerMesh;
         toolRenderer.sharedMaterials = custom ? toolMaterials : axeMaterials;
+        UnitSilhouette.MarkDirty(this);
     }
 
     // Chips, sparks and the hit sound come when the tool meets the tree, rock or wall in the animation ("Contact" markers
@@ -191,6 +192,7 @@ public class WorkerUnit : Unit
             Transform pack = FindChildRecursive(transform, "OV_pack");
             carryVisualObj = Instantiate(prefab, pack != null ? pack : transform, false);
             carryVisualObj.name = "Worker_CarryBasket";
+            UnitSilhouette.MarkDirty(this);
             if (pack != null)
             {
                 carryVisualObj.transform.localScale = prefab.transform.localScale / pack.lossyScale.x;
@@ -391,16 +393,16 @@ public class WorkerUnit : Unit
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
 
         float duration = GameData.GetBuilding(site.buildingType).buildTime / GameData.ProductionSpeed;
-        int hpBefore = Mathf.RoundToInt(site.maxHealth * Mathf.Clamp01(site.ConstructionWork / duration));
-        site.ConstructionWork += Time.deltaTime;
-        float progress = Mathf.Clamp01(site.ConstructionWork / duration);
+        int hpBefore = Mathf.RoundToInt(site.maxHealth * site.ConstructionProgress);
+        site.ConstructionProgress = Mathf.Min(1f, site.ConstructionProgress + Time.deltaTime / Mathf.Max(0.01f, duration));
+        float progress = site.ConstructionProgress;
 
         // HP grows by this tick's share only, so damage the site has taken stays taken instead of being
         // overwritten by progress. BuildingStageView shows the progress.
         int hpAfter = Mathf.RoundToInt(site.maxHealth * progress);
         site.currentHealth = Mathf.Min(site.maxHealth, site.currentHealth + hpAfter - hpBefore);
 
-        if (site.ConstructionWork >= duration)
+        if (progress >= 1f)
         {
             CompleteBuilding();
         }

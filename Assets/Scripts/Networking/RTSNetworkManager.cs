@@ -54,6 +54,12 @@ public class RTSNetworkManager : MonoBehaviour
     private float matchStartTime;
     // Host: hash of the map sent to the client; the match starts only on a matching ack.
     private string pendingMapHash;
+    // A client that never acks (crashed, hung, lost packet) must not hold the host in the countdown forever.
+    public const float MapHandshakeTimeoutSeconds = 30f;
+    private float mapSentAt;
+    // Why the last match start was aborted; shown in the lobby footer on both sides until the next countdown.
+    public string lobbyNotice;
+    public static bool MapHandshakeTimedOut(float sentAt, float now) => now - sentAt >= MapHandshakeTimeoutSeconds;
 
     // Offline scenes have no lobby, so the match runs from scene load.
     public static float MatchElapsed
@@ -163,6 +169,9 @@ public class RTSNetworkManager : MonoBehaviour
                 BeginMapHandshake();
             }
         }
+        if (isHost && lobbyState == NetworkLobbyState.StartingCountdown && pendingMapHash != null
+            && MapHandshakeTimedOut(mapSentAt, Time.unscaledTime))
+            AbortToLobby("MAP_ACK_TIMEOUT");
 
         if (isHost && !offline && lobbyState != NetworkLobbyState.InGame && Time.unscaledTime >= nextLobbyPush)
         {
@@ -285,6 +294,7 @@ public class RTSNetworkManager : MonoBehaviour
             {
                 lobbyState = NetworkLobbyState.StartingCountdown;
                 countdownTimer = 3f;
+                lobbyNotice = null;
                 Debug.Log("[RTSNetworkManager] ⏱️ Both players READY! Starting 3-second match countdown...");
                 OnLobbyStateChanged?.Invoke();
             }
@@ -317,6 +327,7 @@ public class RTSNetworkManager : MonoBehaviour
             return;
         }
         pendingMapHash = config.mapHash;
+        mapSentAt = Time.unscaledTime;
         if (FusionSession.Instance == null || !FusionSession.Instance.SendMapConfig(JsonUtility.ToJson(config)))
         {
             AbortToLobby("no Fusion session to send the map");
@@ -345,6 +356,8 @@ public class RTSNetworkManager : MonoBehaviour
     {
         Debug.LogError($"[RTSNetworkManager] Match start aborted: {reason}");
         pendingMapHash = null;
+        lobbyNotice = reason;
+        if (isHost && !offline) FusionCommands.SendLobbyNotice(reason);
         isHostReady = false;
         isClientReady = false;
         soloBot = false;
@@ -407,6 +420,7 @@ public class RTSNetworkManager : MonoBehaviour
         }
         else if (!matchStarted && countdown > 0f && hostReady && clientReady)
         {
+            if (lobbyState != NetworkLobbyState.StartingCountdown) lobbyNotice = null;
             lobbyState = NetworkLobbyState.StartingCountdown;
         }
         else if (!matchStarted)

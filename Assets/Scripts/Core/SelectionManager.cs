@@ -278,11 +278,11 @@ public class SelectionManager : MonoBehaviour
         SelectionVersion++;
     }
 
-    /// <summary>Ctrl+A selects every living soldier of the player (workers stay out of the group).</summary>
+    /// <summary>Ctrl+A (rebindable letter) selects every living soldier of the player (workers stay out of the group).</summary>
     private void HandleSelectArmy()
     {
         var kb = Keyboard.current;
-        if (kb == null || !kb.ctrlKey.isPressed || !kb.aKey.wasPressedThisFrame) return;
+        if (kb == null || !kb.ctrlKey.isPressed || !kb[GameSettings.ArmyKey].wasPressedThisFrame) return;
         var army = new List<Unit>();
         foreach (var u in FindObjectsByType<Unit>())
             if (u != null && !u.IsDead && u.teamId == playerTeam && !(u is WorkerUnit)) army.Add(u);
@@ -985,9 +985,10 @@ public class SelectionManager : MonoBehaviour
         facing.y = 0;
 
         var claimedTiles = new HashSet<Vector2Int>();
+        var claimedAt = new List<Vector3>(units.Count);
         int region = WalkableRegionAt(anchor);
         var plan = PlanFormation(live, formation, anchor, facing, files);
-        for (int i = 0; i < plan.Count; i++) plan[i] = (plan[i].unit, ClaimUniqueWalkableTile(plan[i].pos, claimedTiles, region));
+        for (int i = 0; i < plan.Count; i++) plan[i] = (plan[i].unit, ClaimUniqueWalkableTile(plan[i].pos, claimedTiles, region, claimedAt));
         return plan;
     }
 
@@ -1026,7 +1027,19 @@ public class SelectionManager : MonoBehaviour
         return node != null ? node.region : -1;
     }
 
-    private static Vector3 ClaimUniqueWalkableTile(Vector3 desiredPos, HashSet<Vector2Int> claimedTiles, int requiredRegion = -1)
+    // NAV-05: two units cannot stand closer than their separation, so a slot pushed off an obstacle onto a tile next
+    // to another slot (1 m apart) was one that member could never reach: it shoved, gave up and stood out of place.
+    private const float MinSlotGap = 1.25f;
+
+    private static bool Spaced(Vector3 p, List<Vector3> claimedAt)
+    {
+        if (claimedAt == null) return true;
+        foreach (var c in claimedAt)
+            if (new Vector2(p.x - c.x, p.z - c.z).sqrMagnitude < MinSlotGap * MinSlotGap) return false;
+        return true;
+    }
+
+    private static Vector3 ClaimUniqueWalkableTile(Vector3 desiredPos, HashSet<Vector2Int> claimedTiles, int requiredRegion = -1, List<Vector3> claimedAt = null)
     {
         Vector3 adjusted = AdjustTargetForObstacles(desiredPos, requiredRegion);
         if (GridManager.Instance == null) return adjusted;
@@ -1038,8 +1051,9 @@ public class SelectionManager : MonoBehaviour
         Node direct = GridManager.Instance.GetNode(tile.x, tile.y);
         // The exact slot, not its tile centre: snapping 1.6 m slots to a 1 m grid bent Line and Box
         // formations into uneven, stair-stepped rows whenever the move was not axis-aligned.
-        if (direct != null && direct.isWalkable && (requiredRegion < 0 || direct.region == requiredRegion) && claimedTiles.Add(tile))
+        if (direct != null && direct.isWalkable && (requiredRegion < 0 || direct.region == requiredRegion) && Spaced(adjusted, claimedAt) && claimedTiles.Add(tile))
         {
+            claimedAt?.Add(adjusted);
             return adjusted;
         }
 
@@ -1053,7 +1067,11 @@ public class SelectionManager : MonoBehaviour
                     Vector2Int candidate = new Vector2Int(tile.x + dx, tile.y + dy);
                     Node n = GridManager.Instance.GetNode(candidate.x, candidate.y);
                     if (n == null || !n.isWalkable || (requiredRegion >= 0 && n.region != requiredRegion)) continue;
-                    if (claimedTiles.Add(candidate)) return n.worldPosition;
+                    if (!claimedTiles.Contains(candidate) && Spaced(n.worldPosition, claimedAt) && claimedTiles.Add(candidate))
+                    {
+                        claimedAt?.Add(n.worldPosition);
+                        return n.worldPosition;
+                    }
                 }
             }
         }

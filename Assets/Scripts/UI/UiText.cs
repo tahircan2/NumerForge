@@ -73,6 +73,21 @@ public static class UiText
     public static string Reason(string source)
     {
         if(string.IsNullOrEmpty(source)) return source;
+        // GameActionValidator codes ("[INSUFFICIENT_RESOURCES: Insufficient resources for ...] [...]"): a Turkish player
+        // reads each short Turkish reason once; English keeps the validator's detail.
+        if(source.StartsWith("[",StringComparison.Ordinal))
+        {
+            var found=System.Text.RegularExpressions.Regex.Matches(source,@"\[([A-Z_]{3,})\]?:\s*([^\[\]]*)\]?");
+            var parts=new List<string>();
+            foreach(System.Text.RegularExpressions.Match m in found)
+            {
+                string key="reason.code."+m.Groups[1].Value;
+                if(Optional(key)==null) return source;
+                string text=Format(key,m.Groups[2].Value.Trim());
+                if(!parts.Contains(text)) parts.Add(text);
+            }
+            if(parts.Count>0) return string.Join(" ",parts);
+        }
         if(source.StartsWith("requires Age ",StringComparison.Ordinal)) return Format("reason.age",source.Substring("requires Age ".Length));
         if(source.Length>=14 && source.StartsWith("needs ",StringComparison.Ordinal) && source.EndsWith(" essence",StringComparison.Ordinal))
             return Format("reason.essence",source.Substring(6,source.Length-6-8));

@@ -434,6 +434,28 @@
       "tr": "{0}: yeni tuşa bas (Esc: vazgeç)."
     },
     {
+      "key": "keys.slot.alert",
+      "en": "Go to last attack",
+      "tr": "Son saldırıya git"
+    },
+    {
+      "key": "keys.slot.army",
+      "en": "Whole army (Ctrl+)",
+      "tr": "Tüm ordu (Ctrl+)"
+    },
+    {
+      "key": "keys.alert.invalid",
+      "en": "Pick F2 or F6–F12 (F1 and F3–F5 have their own jobs).",
+      "tr": "F2 ya da F6–F12 seç (F1 ve F3–F5'in kendi işleri var).",
+      "keyed": true
+    },
+    {
+      "key": "keys.army.invalid",
+      "en": "Pick a letter; it is used together with Ctrl.",
+      "tr": "Bir harf seç; Ctrl ile birlikte kullanılır.",
+      "keyed": true
+    },
+    {
       "key": "ui.real.time.strategy.upper",
       "en": "REAL-TIME STRATEGY",
       "tr": "GERÇEK ZAMANLI STRATEJİ"
@@ -530,8 +552,8 @@
     },
     {
       "key": "loading.tip.4",
-      "en": "Space jumps to the latest event; Enter opens the command palette.",
-      "tr": "Space son olaya gider; Enter komut paletini açar.",
+      "en": "Space jumps to the latest event.",
+      "tr": "Space son olaya gider.",
       "keyed": true
     },
     {
@@ -681,6 +703,29 @@
       "key": "ui.ready",
       "en": "Ready",
       "tr": "Hazır"
+    },
+    {
+      "key": "ai.err.timeout",
+      "en": "The AI did not answer within {0} s.",
+      "tr": "AI {0} sn içinde cevap vermedi.",
+      "keyed": true
+    },
+    {
+      "key": "ai.err.unreachable",
+      "en": "The AI service is not running. Try again in a moment.",
+      "tr": "AI servisi çalışmıyor. Birazdan tekrar dene.",
+      "keyed": true
+    },
+    {
+      "key": "ai.err.unreadable",
+      "en": "The AI reply could not be read ({0}).",
+      "tr": "AI cevabı okunamadı ({0}).",
+      "keyed": true
+    },
+    {
+      "key": "ai.match.over",
+      "en": "Match over.",
+      "tr": "Maç bitti."
     },
     {
       "key": "op.add",
@@ -1415,8 +1460,8 @@
     },
     {
       "key": "score.telemetry",
-      "en": "Weather: {0}\nCentral Obelisk: +{2} Essence per worker every {1:0.#} seconds\nMight → damage: 0={3:0.##}x, 2={4:0.##}x, 5={5:0.##}x, 10={6:0.##}x",
-      "tr": "Hava: {0}\nMerkez Dikilitaşı: işçi başına {1:0.#} saniyede +{2} Esans\nKudret → hasar: 0={3:0.##}x, 2={4:0.##}x, 5={5:0.##}x, 10={6:0.##}x",
+      "en": "Weather: {0}\nCentral Obelisk: +{2} Essence per worker every {1:0.#} seconds",
+      "tr": "Hava: {0}\nMerkez Dikilitaşı: işçi başına {1:0.#} saniyede +{2} Esans",
       "keyed": true
     },
     {
@@ -1851,9 +1896,129 @@
       "keyed": true
     },
     {
+      "key": "plan.step.train",
+      "en": "Train {0} {1}",
+      "tr": "{0} {1} üret",
+      "keyed": true
+    },
+    {
+      "key": "plan.step.move",
+      "en": "Move group to {0}",
+      "tr": "Grubu {0} bölgesine gönder",
+      "keyed": true
+    },
+    {
+      "key": "plan.step.build",
+      "en": "Build {0}",
+      "tr": "{0} inşa et",
+      "keyed": true
+    },
+    {
+      "key": "plan.step.research",
+      "en": "Research {0}",
+      "tr": "{0} araştır",
+      "keyed": true
+    },
+    {
+      "key": "plan.step.cast",
+      "en": "Cast {0} on {1}",
+      "tr": "{1} hedefine {0} uygula",
+      "keyed": true
+    },
+    {
       "key": "reason.age",
       "en": "Requires Age {0}",
       "tr": "Çağ {0} gerekir",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.UNKNOWN_ACTION",
+      "en": "{0}",
+      "tr": "Bilinmeyen eylem.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.INVALID_COUNT",
+      "en": "{0}",
+      "tr": "Geçersiz sayı.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.INSUFFICIENT_RESOURCES",
+      "en": "{0}",
+      "tr": "Kaynak yetersiz.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.REQUIRED_BUILDING_MISSING",
+      "en": "{0}",
+      "tr": "Gereken bina yok.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.POPULATION_CAP_EXCEEDED",
+      "en": "{0}",
+      "tr": "Nüfus sınırı aşılıyor.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.TECHNOLOGY_LOCKED",
+      "en": "{0}",
+      "tr": "Teknoloji ya da çağ kilitli.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.TARGET_NOT_FOUND",
+      "en": "{0}",
+      "tr": "Hedef ya da uygun birim bulunamadı.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.TARGET_NOT_VISIBLE",
+      "en": "{0}",
+      "tr": "Hedef görünmüyor.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.TARGET_NOT_OWNED",
+      "en": "{0}",
+      "tr": "Hedef senin değil.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.COOLDOWN_ACTIVE",
+      "en": "{0}",
+      "tr": "Bekleme süresi dolmadı.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.INVALID_OPERATION_PARAMETER",
+      "en": "{0}",
+      "tr": "Geçersiz işlem değeri.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.STALE_PLAN",
+      "en": "{0}",
+      "tr": "Plan eskidi; durum değişti.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.NOT_AUTHORIZED",
+      "en": "{0}",
+      "tr": "Bu plan için yetkin yok.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.INVALID_BUILD_LOCATION",
+      "en": "{0}",
+      "tr": "İnşa yeri geçersiz.",
+      "keyed": true
+    },
+    {
+      "key": "reason.code.TARGET_OUT_OF_RANGE",
+      "en": "{0}",
+      "tr": "Hedef menzil dışında.",
       "keyed": true
     },
     {
@@ -2142,8 +2307,8 @@
     },
     {
       "key": "feedback.focus.building",
-      "en": "Focused {0} ({1}/{2}) [Shift+F2]",
-      "tr": "{0} odaklandı ({1}/{2}) [Shift+F2]",
+      "en": "Focused {0} ({1}/{2}) [Shift+{3}]",
+      "tr": "{0} odaklandı ({1}/{2}) [Shift+{3}]",
       "keyed": true
     },
     {
@@ -2582,8 +2747,8 @@
     },
     {
       "key": "help.controls",
-      "en": "Select: left-click or drag · double-click picks the same type · Ctrl+1..9 stores a group, 1..9 recalls it\n\nMove: right-click · Shift + right-click for waypoints · tap A then left-click to attack-move · A + Shift + left-click patrols\n\nStop / Attack / Hold: Z / X / C · Formations: L Line, B Box, K Battle, F Flank\n\nCamera: WASD · wheel zooms · Q/E rotate · Home resets · F4 map centre\n\nF1 Town Center · F2 last attack · Shift+F2 military buildings · F3 idle worker · N builder · M production strip (Shift = 5) · Space last event · Enter command palette · Hold Alt: health and queue labels · Ctrl+A whole army · F5 AI Commander · TAB scoreboard · ESC pause",
-      "tr": "Seçim: sol tık veya sürükle · aynı türü seçmek için çift tık · Ctrl+1..9 grup kaydet, 1..9 çağır\n\nHareket: sağ tık · Shift + sağ tık yol noktaları · A'ya dokun + sol tık: saldırarak ilerle · A + Shift + sol tık: devriye\n\nDurdur / Saldır / Koru: Z / X / C · Düzenler: L Hat, B Kutu, K Savaş, F Kanat\n\nKamera: WASD · tekerlek yakınlaştır · Q/E döndür · Home sıfırla · F4 haritanın ortasına\n\nF1 Ana Kale · F2 son saldırı · Shift+F2 askerî binalar · F3 boştaki işçi · N inşaatçı · M üretim şeridi (Shift = 5) · Space son olay · Enter komut paleti · Alt basılı: can ve sıra etiketleri · Ctrl+A tüm ordu · F5 AI Komutan · TAB maç tablosu · ESC duraklat",
+      "en": "Select: left-click or drag · double-click picks the same type · Ctrl+1..9 stores a group, 1..9 recalls it\n\nMove: right-click · Shift + right-click for waypoints · tap A then left-click to attack-move · A + Shift + left-click patrols\n\nStop / Attack / Hold: Z / X / C · Formations: L Line, B Box, K Battle, F Flank\n\nCamera: WASD · wheel zooms · Q/E rotate · Home resets · F4 map centre\n\nF1 Town Center · {0} last attack · Shift+{0} military buildings · F3 idle worker · N builder · M production strip (Shift = 5) · Space last event · Hold Alt: health and queue labels · Ctrl+{1} whole army · F5 AI Commander · TAB scoreboard · ESC pause",
+      "tr": "Seçim: sol tık veya sürükle · aynı türü seçmek için çift tık · Ctrl+1..9 grup kaydet, 1..9 çağır\n\nHareket: sağ tık · Shift + sağ tık yol noktaları · A'ya dokun + sol tık: saldırarak ilerle · A + Shift + sol tık: devriye\n\nDurdur / Saldır / Koru: Z / X / C · Düzenler: L Hat, B Kutu, K Savaş, F Kanat\n\nKamera: WASD · tekerlek yakınlaştır · Q/E döndür · Home sıfırla · F4 haritanın ortasına\n\nF1 Ana Kale · {0} son saldırı · Shift+{0} askerî binalar · F3 boştaki işçi · N inşaatçı · M üretim şeridi (Shift = 5) · Space son olay · Alt basılı: can ve sıra etiketleri · Ctrl+{1} tüm ordu · F5 AI Komutan · TAB maç tablosu · ESC duraklat",
       "keyed": true
     },
     {
@@ -2631,6 +2796,12 @@
       "key": "ai.unknown.base_stale",
       "en": "no enemy building in sight now",
       "tr": "şu an görünen düşman binası yok",
+      "keyed": true
+    },
+    {
+      "key": "ai.unknown.base_seen",
+      "en": "enemy building last seen {0} min {1} s ago",
+      "tr": "düşman binası en son {0} dk {1} sn önce görüldü",
       "keyed": true
     },
     {
@@ -2954,6 +3125,18 @@
       "key": "network.failed",
       "en": "Connection failed: {0}",
       "tr": "Bağlantı kurulamadı: {0}",
+      "keyed": true
+    },
+    {
+      "key": "network.refused",
+      "en": "the host refused the connection: different game version or a match in progress (your version {0})",
+      "tr": "host bağlantıyı reddetti: farklı oyun sürümü veya süren bir maç (senin sürümün {0})",
+      "keyed": true
+    },
+    {
+      "key": "lobby.start_failed",
+      "en": "The match could not start ({0}). Get ready again to retry.",
+      "tr": "Maç başlatılamadı ({0}). Yeniden denemek için tekrar hazır olun.",
       "keyed": true
     },
     {
@@ -3861,8 +4044,8 @@
     },
     {
       "key": "minimap.legend",
-      "en": "TACTICAL MAP\nBlue dots: your troops. Red spearheads: enemy troops in sight. Rooftops and towers: buildings. Faded outlines: last known buildings; current state unknown. Trees, wheat and ore: discovered resources. Spirals: Essence. Gold outline: camera view.\nClick or drag to move the camera.",
-      "tr": "TAKTİK HARİTA\nMavi noktalar: dost birlikler. Kırmızı mızrak uçları: görüşteki düşman birlikleri. Çatılar ve kuleler: binalar. Soluk çizgiler: son bilinen binalar; güncel durum bilinmiyor. Ağaç, başak ve cevher: keşfedilmiş kaynaklar. Sarmallar: Esans. Altın çizgi: kameranın görüşü.\nKamerayı taşımak için tıkla veya sürükle."
+      "en": "TACTICAL MAP\nBlue dots: your troops. Red spearheads (orange on the colour-blind map): enemy troops in sight. Rooftops and towers: buildings. Faded outlines: last known buildings; current state unknown. Trees, wheat and ore: discovered resources. Spirals: Essence. Gold outline: camera view.\nClick or drag to move the camera.",
+      "tr": "TAKTİK HARİTA\nMavi noktalar: dost birlikler. Kırmızı mızrak uçları (renk körü haritasında turuncu): görüşteki düşman birlikleri. Çatılar ve kuleler: binalar. Soluk çizgiler: son bilinen binalar; güncel durum bilinmiyor. Ağaç, başak ve cevher: keşfedilmiş kaynaklar. Sarmallar: Esans. Altın çizgi: kameranın görüşü.\nKamerayı taşımak için tıkla veya sürükle."
     },
     {
       "key": "group.workers.might",
@@ -3903,9 +4086,6 @@
     {"key": "feedback.quick.train", "en": "{1} × {0} queued", "tr": "{1} × {0} sıraya alındı", "keyed": true},
     {"key": "feedback.quick.none", "en": "No building can train {0} now", "tr": "Şu an hiçbir bina {0} üretemiyor", "keyed": true},
     {"key": "quick.cards.tip", "en": "Click: go to the building. Right-click: cancel its last queued unit.", "tr": "Tıkla: binaya git. Sağ tık: sıradaki son birimi iptal et.", "keyed": true},
-    {"key": "palette.hint", "en": "Enter a command: 3 spear · barracks · wood", "tr": "Komut yaz: 3 mız · kış · odun", "keyed": true},
-    {"key": "feedback.palette.gather", "en": "{0} idle workers sent to {1}", "tr": "{0} boştaki işçi {1} toplamaya gitti", "keyed": true},
-    {"key": "feedback.palette.none", "en": "No idle worker or no open node for that resource", "tr": "Boştaki işçi ya da açık kaynak yok", "keyed": true},
     {"key": "ai.badge.latency", "en": "AI reply: {0:0.0}s", "tr": "AI yanıtı: {0:0.0} sn", "keyed": true},
     {"key": "set.c8.a6655bcb", "en": "Display", "tr": "Görüntü"},
     {"key": "set.c8.057b5a21", "en": "Sound", "tr": "Ses"},
@@ -3933,7 +4113,12 @@
     {"key": "set.c8.8962e932", "en": "Reduces weather and fog effects.", "tr": "Hava ve sis efektlerini azaltır."},
     {"key": "set.c8.5ae617b1", "en": "Turns off lightning and sudden flashes.", "tr": "Şimşek ve ani parlamaları kapatır."},
     {"key": "set.c8.85229bca", "en": "Brightness of areas seen before but not visible now.", "tr": "Görülmüş ama şu an görünmeyen alanların parlaklığı."},
-    {"key": "set.reset.defaults", "en": "Reset to defaults", "tr": "Varsayılana dön", "keyed": true},
+    {"key": "set.c9.colorblind", "en": "Colour-blind map", "tr": "Renk körü haritası"},
+    {"key": "set.c9.colorblind.desc", "en": "Enemies show orange on the minimap.", "tr": "Mini haritada düşman turuncu görünür."},
+    {"key": "set.reset.defaults", "en": "Reset to defaults", "tr": "Varsayılana dön"},
+    {"key": "set.atmosphere", "en": "Atmosphere", "tr": "Atmosfer"},
+    {"key": "set.atmosphere.reduced", "en": "Reduced", "tr": "Azaltılmış"},
+    {"key": "set.fog.explored", "en": "Explored fog brightness", "tr": "Keşfedilmiş sis aydınlığı"},
     {"key": "quick.idle.producers.tip", "en": "Click: next building with an empty training queue.", "tr": "Tıkla: üretim sırası boş olan sıradaki bina.", "keyed": true},
     {"key": "unit.good", "en": "Good against: {0}", "tr": "İyi: {0}", "keyed": true},
     {"key": "unit.weak", "en": "Weak against: {0}", "tr": "Zayıf: {0}", "keyed": true},
@@ -3978,6 +4163,12 @@
     {"key": "plan.effect.unknown", "en": "Might unknown; no exact outcome shown.", "tr": "Kudret bilinmiyor; kesin sonuç gösterilmiyor."},
     {"key": "plan.effect.conditional", "en": "Outcome conditional: earlier effects, area or readiness may change.", "tr": "Sonuç koşula bağlı: önceki etki, alan veya uygunluk değişebilir."},
     {"key": "plan.effect.approach", "en": "Approach required; Might on arrival is uncertain.", "tr": "Önce yaklaşma gerekiyor; varıştaki Kudret kesin değil."},
+    {"key": "score.might.tip", "en": "Might → damage\n0 → {0:0.##}x · 2 → {1:0.##}x · 5 → {2:0.##}x · 10 → {3:0.##}x", "tr": "Kudret → hasar\n0 → {0:0.##}x · 2 → {1:0.##}x · 5 → {2:0.##}x · 10 → {3:0.##}x", "keyed": true},
+    {"key": "score.you", "en": "You ({0})", "tr": "Sen ({0})", "keyed": true},
+    {"key": "score.foe", "en": "Opponent ({0})", "tr": "Rakip ({0})", "keyed": true},
+    {"key": "score.blue", "en": "Blue", "tr": "Mavi", "keyed": true},
+    {"key": "score.red", "en": "Red", "tr": "Kırmızı", "keyed": true},
+    {"key": "score.summary", "en": "Army {0} · Score {1}", "tr": "Ordu {0} · Puan {1}", "keyed": true},
     {"key": "plan.effect.value", "en": "Immediate Might: {0} → {1}", "tr": "Anlık Kudret: {0} → {1}"}
   ]
 }

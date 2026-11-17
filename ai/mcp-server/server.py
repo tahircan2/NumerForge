@@ -88,6 +88,7 @@ class ArmyStatus(BaseModel):
     numeric_adept: int
     scout: int = 0
     worker: int
+    units_lost: dict[str, int] = {}  # per unit type, lost earlier this match (not in the counts)
     units: list[OwnUnit]
     source: str
 
@@ -149,11 +150,15 @@ class PlanCost(BaseModel):
     errors: list[str]
 
 
+class BuildTile(Tile):
+    near: Optional[str] = None  # Gathering Camp: the resource (Wood/Gold/Food) this tile sits beside
+
+
 class BuildSite(BaseModel):
     building_type: str
     can_start: bool
     reason: str
-    tiles: list[Tile]
+    tiles: list[BuildTile]
 
 
 class BuildSites(BaseModel):

@@ -69,6 +69,6 @@ public static class HudRevisionChecks
             }
             return "PASS both teams: undiscovered landmark/history/Space/Locate, click-time recheck, later discovery and minute timestamps ("+cases+")";
         }
-        finally {selectedField.SetValue(center,oldGroup);GameSettings.ReducedMotion=reducedMotion;if(!hadMotion)PlayerPrefs.DeleteKey("set.reduceMotion");selection.playerTeam=originalTeam;lastEvent.SetValue(overlay,oldEvent);camera.transform.position=originalCamera;}
+        finally {selectedField.SetValue(center,oldGroup);GameSettings.ReducedMotion=reducedMotion;if(!hadMotion)PlayerPrefs.DeleteKey("set.reduceMotion");GameSettings.ReloadPrefs();selection.playerTeam=originalTeam;lastEvent.SetValue(overlay,oldEvent);camera.transform.position=originalCamera;}
     }
 }

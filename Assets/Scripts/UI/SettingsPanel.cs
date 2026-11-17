@@ -92,10 +92,10 @@ public static class SettingsPanel
             d => GameSettings.WindowMode = Wrap(GameSettings.WindowMode + d, GameSettings.ModeNames.Length));
         Cycle(list, refresher, "Kalite", () => QualitySettings.names[GameSettings.Quality],
             d => GameSettings.Quality = Wrap(GameSettings.Quality + d, QualitySettings.names.Length));
-        Cycle(list, refresher, "Kenar yumuşatma", () => GameSettings.AaNames[GameSettings.Aa],
+        Cycle(list, refresher, "Kenar yumuşatma", () => GameSettings.AaLabel,
             d => GameSettings.Aa = Wrap(GameSettings.Aa + d, GameSettings.AaNames.Length));
         Cycle(list, refresher, "Dikey senkron", () => GameSettings.VSync ? "Açık" : "Kapalı", _ => GameSettings.VSync = !GameSettings.VSync);
-        Cycle(list, refresher, "Kare sınırı", () => GameSettings.FrameCap == 0 ? "Sınırsız" : GameSettings.FrameCap + " FPS",
+        Cycle(list, refresher, "Kare sınırı", () => GameSettings.VSync ? "Dikey senkronla" : GameSettings.FrameCap == 0 ? $"Otomatik ({GameSettings.AutoFrameCap} FPS)" : GameSettings.FrameCap + " FPS",
             d => GameSettings.FrameCap = GameSettings.FrameCaps[Wrap(Array.IndexOf(GameSettings.FrameCaps, GameSettings.FrameCap) + d,
                 GameSettings.FrameCaps.Length)]);
         Slide(list, refresher, "Arayüz ölçeği", 0.8f, 1.25f, () => GameSettings.UiScale, v => GameSettings.UiScale = v,
@@ -125,6 +125,7 @@ public static class SettingsPanel
             () => GameSettings.FogExplored, v => GameSettings.FogExplored = v, v => Mathf.RoundToInt(v * 100f) + "%", false);
         Cycle(list, refresher, "Atmosfer", () => GameSettings.ReducedAtmosphere ? "Azaltılmış" : "Normal",
             _ => GameSettings.ReducedAtmosphere = !GameSettings.ReducedAtmosphere);
+        Cycle(list, refresher, "Renk körü haritası", () => GameSettings.ColorblindMap ? "Açık" : "Kapalı", _ => GameSettings.ColorblindMap = !GameSettings.ColorblindMap);
         Cycle(list, refresher, "Parlamayı azalt", () => GameSettings.ReducedFlashes ? "Açık" : "Kapalı", _ => GameSettings.ReducedFlashes = !GameSettings.ReducedFlashes);
 
         list = pages[4];
@@ -175,6 +176,7 @@ public static class SettingsPanel
         { "Hareketi azalt", "Sayı sıçraması, titreme ve sarsıntı gibi hareketleri kapatır." },
         { "Atmosfer", "Hava ve sis efektlerini azaltır." },
         { "Parlamayı azalt", "Şimşek ve ani parlamaları kapatır." },
+        { "Renk körü haritası", "Mini haritada düşman turuncu görünür." },
         { "Keşfedilmiş sis aydınlığı", "Görülmüş ama şu an görünmeyen alanların parlaklığı." },
     };
 
@@ -182,12 +184,12 @@ public static class SettingsPanel
     {
         var row = UiTheme.Rect(list.gameObject, label, Vector2.zero, Vector2.one);
         bool described = Descriptions.TryGetValue(label, out string desc);
-        row.gameObject.AddComponent<LayoutElement>().minHeight = described ? 56f : 36f;
-        UiTheme.Text(row.gameObject, "Label", new Vector2(0f, described ? 0.45f : 0f), new Vector2(0.4f, 1f), Vector2.zero, Vector2.zero, UiTheme.SizeBody,
+        row.gameObject.AddComponent<LayoutElement>().minHeight = described ? 76f : 36f;
+        UiTheme.Text(row.gameObject, "Label", new Vector2(0f, described ? 0.62f : 0f), new Vector2(0.4f, 1f), Vector2.zero, Vector2.zero, UiTheme.SizeBody,
             UiTheme.Ivory, label);
         if (described)
         {
-            var d = UiTheme.Text(row.gameObject, "Desc", Vector2.zero, new Vector2(0.41f, 0.5f), Vector2.zero, Vector2.zero, 12f, UiTheme.Muted, desc);
+            var d = UiTheme.Text(row.gameObject, "Desc", Vector2.zero, new Vector2(0.41f, 0.62f), Vector2.zero, Vector2.zero, 12f, UiTheme.Muted, desc);
             d.textWrappingMode = TextWrappingModes.Normal;
             d.enableAutoSizing = false;
         }
