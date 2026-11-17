@@ -249,7 +249,6 @@ public static class GameSettings
         }
     }
 
-    /// <summary>PPv2 AA mode for the current settings (used by <see cref="QualityAntiAliasing"/>).</summary>
     // G3: first run picks the tier by video memory (a 4 GB laptop GPU lands on High, never Ultra); the player's choice
     // is stored after that. Integrated GPUs report little dedicated memory and land on Low.
     private static int DefaultQuality
@@ -276,6 +275,7 @@ public static class GameSettings
         _ => "Kapalı",
     } + ")";
 
+    /// <summary>PPv2 AA mode for the current settings (used by <see cref="QualityAntiAliasing"/>).</summary>
     public static PostProcessLayer.Antialiasing? PostAa() => Aa switch
     {
         0 => null,
