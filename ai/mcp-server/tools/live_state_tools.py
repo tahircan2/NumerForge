@@ -144,7 +144,8 @@ def get_army_status(session_id: str) -> dict:
         if live_data and isinstance(live_data, dict) and "spearman" in live_data:
             keys = ("spearman", "archer", "cavalry", "siege", "numeric_adept", "scout", "worker")
             counts = {k: int(live_data.get(k, 0)) for k in keys}
-            counts["scouts_lost"] = int(live_data.get("scouts_lost", 0))  # earlier this match; not in the unit total
+            # Lost earlier this match, per unit type (not in the counts above): "lost" is not "never trained".
+            counts["units_lost"] = {e["type"]: int(e.get("count", 0)) for e in live_data.get("units_lost") or [] if e.get("type")}
             counts["units"] = [{
                 "unit_id": u.get("unit_id", ""),
                 "unit_type": u.get("unit_type", ""),
@@ -613,6 +614,10 @@ def get_situation_brief(session_id: str, conversation_id: str | None = None) -> 
                 in_production[unit] = in_production.get(unit, 0) + 1
             if b.get("research"):
                 entry["researching"] = b["research"]
+        # Destroyed earlier this match, per type: the player did build these.
+        for e in (snapshot or {}).get("buildings_lost") or []:
+            if e.get("type"):
+                buildings.setdefault(e["type"], {"count": 0, "under_construction": 0, "queued": 0})["lost"] = int(e.get("count", 0))
         health = _fetch_from_bridge("health")
         snap = snapshot or {}
         # Bridge already limits enemy buildings to visible or last seen; tile is a valid MOVE_GROUP target (= attack it).

@@ -88,6 +88,7 @@ class ArmyStatus(BaseModel):
     numeric_adept: int
     scout: int = 0
     worker: int
+    units_lost: dict[str, int] = {}  # per unit type, lost earlier this match (not in the counts)
     units: list[OwnUnit]
     source: str
 

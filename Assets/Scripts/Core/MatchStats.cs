@@ -17,8 +17,11 @@ public class MatchStats
 
     // Coach and achievements (host-recorded, so they ride the same snapshot JSON). Interleaved P1,P2 per 10 s sample unless noted.
     public List<int> workerSamples = new List<int>(), idleWorkerSamples = new List<int>(), bankSamples = new List<int>();
-    public int[] popBlockedSeconds = new int[2], workersLost = new int[2], scoutsLost = new int[2], buildingsLost = new int[2], farmFood = new int[2], opsMask = new int[2];
+    public int[] popBlockedSeconds = new int[2], workersLost = new int[2], buildingsLost = new int[2], farmFood = new int[2], opsMask = new int[2];
     public float[] ageIiAt = { -1f, -1f }, ageIiiAt = { -1f, -1f }; // match seconds, -1 = never
+    // Losses per type (index = team * type count + type) so the AI can tell "lost earlier" from "never had".
+    public int[] unitLosses = new int[2 * Enum.GetValues(typeof(UnitType)).Length];
+    public int[] buildingLosses = new int[2 * Enum.GetValues(typeof(BuildingType)).Length];
     public int hypothesisMask;
 
     public static MatchStats Current { get; private set; } = new MatchStats();
@@ -46,10 +49,20 @@ public class MatchStats
         if (i >= 0 && bit >= 0 && CanRecord) Current.opsMask[i] |= 1 << bit;
     }
 
-    public static void BuildingLost(string team)
+    public static void BuildingLost(string team, BuildingType type)
     {
         int i = Idx(team);
-        if (i >= 0 && CanRecord) Current.buildingsLost[i]++;
+        if (i < 0 || !CanRecord) return;
+        Current.buildingsLost[i]++;
+        Current.buildingLosses[i * (Current.buildingLosses.Length / 2) + (int)type]++;
+    }
+
+    public static int UnitsLost(string team, UnitType type) => Lost(Current.unitLosses, Idx(team), (int)type);
+    public static int BuildingsLost(string team, BuildingType type) => Lost(Current.buildingLosses, Idx(team), (int)type);
+    private static int Lost(int[] losses, int team, int type)
+    {
+        int per = losses != null ? losses.Length / 2 : 0;
+        return team >= 0 && type < per ? losses[team * per + type] : 0;
     }
 
     public static readonly string[] OperationNames = { "ADD", "SUBTRACT", "MULTIPLY", "DIVIDE", "DERIVATIVE", "POWER", "MEASURE" };
@@ -59,7 +72,7 @@ public class MatchStats
         if (!CanRecord) return;
         int i = Idx(team), k = Idx(killerTeam);
         if (i >= 0 && type == UnitType.Worker) Current.workersLost[i]++;
-        if (i >= 0 && type == UnitType.Scout) Current.scoutsLost[i]++;
+        if (i >= 0) Current.unitLosses[i * (Current.unitLosses.Length / 2) + (int)type]++;
         if (i >= 0) Current.lost[i]++;
         if (k >= 0 && k != i) Current.kills[k]++;
     }

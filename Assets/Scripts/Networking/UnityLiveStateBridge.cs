@@ -550,8 +550,8 @@ public class UnityLiveStateBridge : MonoBehaviour
                 Vector3 p = n.transform.position;
                 if (fog != null && fog.GetTileStateAtWorldPos(teamId, p) == FogState.Unexplored) continue;
                 bool served = false;
-                foreach (var d in drops) if (Vector3.Distance(d, p) < CampMinDropDistance) { served = true; break; }
-                float dist = Vector3.Distance(home, p);
+                foreach (var d in drops) if (Flat(d, p) < CampMinDropDistance) { served = true; break; }
+                float dist = Flat(home, p);
                 if (!served && dist < bestDist) { best = n; bestDist = dist; }
             }
             if (best == null) continue;
@@ -565,6 +565,8 @@ public class UnityLiveStateBridge : MonoBehaviour
             }
         }
     }
+
+    private static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
 
     // Spread the suggestions out: two listed tiles for one type never describe overlapping footprints.
     private static bool OverlapsListedSite(List<BuildTileDto> listed, Vector2Int tile, int footprint)
@@ -611,6 +613,7 @@ public class UnityLiveStateBridge : MonoBehaviour
                 current_age = snap.currentAge
             },
             army_counts = CalculateArmyCounts(playerId),
+            buildings_lost = BuildingLosses(playerId),
             own_army = new List<LiveUnitDto>(),
             visible_enemies = new List<LiveVisibleEnemyDto>(),
             all_units = BuildAllLiveUnitDtos(playerId),
@@ -907,8 +910,17 @@ public class UnityLiveStateBridge : MonoBehaviour
         return new LiveArmyDto
         {
             worker = c.worker, spearman = c.spearman, archer = c.archer, cavalry = c.cavalry,
-            siege = c.siege, numeric_adept = c.numeric_adept, scout = c.scout, scouts_lost = c.scouts_lost, units = resp.own_army
+            siege = c.siege, numeric_adept = c.numeric_adept, scout = c.scout, units_lost = c.units_lost, units = resp.own_army
         };
+    }
+
+    // Own buildings destroyed this match (sites included), per type: "lost" is not "never built".
+    private static List<TypeCountDto> BuildingLosses(string playerId)
+    {
+        var list = new List<TypeCountDto>();
+        foreach (BuildingType t in Enum.GetValues(typeof(BuildingType)))
+            if (MatchStats.BuildingsLost(playerId, t) is int n && n > 0) list.Add(new TypeCountDto { type = t.ToString(), count = n });
+        return list;
     }
 
     private LiveArmyCountsDto CalculateArmyCounts(string playerId)
@@ -929,9 +941,10 @@ public class UnityLiveStateBridge : MonoBehaviour
                 case UnitType.Scout:        counts.scout++; break;
             }
         }
-        // Lost earlier this match: a player with no Scout now may still have scouted.
-        int team = playerId == "Player2" ? 1 : playerId == "Player1" ? 0 : -1;
-        if (team >= 0) counts.scouts_lost = MatchStats.Current.scoutsLost[team];
+        // Lost earlier this match: a type the player has none of now may still have been trained.
+        counts.units_lost = new List<TypeCountDto>();
+        foreach (UnitType t in Enum.GetValues(typeof(UnitType)))
+            if (MatchStats.UnitsLost(playerId, t) is int n && n > 0) counts.units_lost.Add(new TypeCountDto { type = t.ToString(), count = n });
         return counts;
     }
 
@@ -965,6 +978,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public List<AiPlanDecision> plan_decisions;
         public LiveResourcesDto resources;
         public LiveArmyCountsDto army_counts;
+        public List<TypeCountDto> buildings_lost;
         public List<LiveUnitDto> own_army;
         public List<LiveVisibleEnemyDto> visible_enemies;
         public List<LiveUnitDto> all_units;
@@ -1065,7 +1079,14 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int siege;
         public int numeric_adept;
         public int scout;
-        public int scouts_lost;
+        public List<TypeCountDto> units_lost;   // types with at least one loss this match
+    }
+
+    [Serializable]
+    public class TypeCountDto
+    {
+        public string type;
+        public int count;
     }
 
     [Serializable]

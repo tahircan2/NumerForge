@@ -814,7 +814,7 @@ public static class AtomicPlanChecks
                 string finalStats = MatchStats.ToJson();
                 MatchStats.Gathered("Player1", 100);
                 MatchStats.FarmGathered("Player1", 100);
-                MatchStats.BuildingLost("Player1");
+                MatchStats.BuildingLost("Player1", BuildingType.House);
                 MatchStats.UnitDied("Player1", "Player2", UnitType.Worker);
                 foreach (string operation in MatchStats.OperationNames) MatchStats.OperationCast("Player1", operation);
                 MatchStats.Tick(60f);
