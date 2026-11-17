@@ -42,7 +42,7 @@
       "workerTarget": 9,
       "maxHouses": 8,
       "maxFarms": 3,
-      "maxTowers": 0,
+      "maxTowers": 1,
       "waveSize": 7,
       "waveCooldownSeconds": 50,
       "counterComposition": true,

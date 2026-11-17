@@ -17,7 +17,7 @@ public static class DefenseChecks
         var wall = GameData.GetBuilding(BuildingType.Wall);
         Check(wall.name == "Wall" && wall.minAge == 1 && wall.footprintTiles == 1 && wall.cost.wood == 8 && wall.hp == 220, "buildings.json Wall data");
         foreach (var d in GameData.BotProfiles.difficulties)
-            Check(d.maxTowers == 0, $"maxTowers of {d.name}");
+            Check(d.maxTowers == (d.name == "Hard" ? 1 : 0), $"maxTowers of {d.name} (Hard builds one tower since 2026-11-18)");
 
         if (Application.isPlaying)
         {
