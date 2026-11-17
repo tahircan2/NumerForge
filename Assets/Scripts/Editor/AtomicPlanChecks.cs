@@ -815,7 +815,7 @@ public static class AtomicPlanChecks
                 MatchStats.Gathered("Player1", 100);
                 MatchStats.FarmGathered("Player1", 100);
                 MatchStats.BuildingLost("Player1");
-                MatchStats.UnitDied("Player1", "Player2", true);
+                MatchStats.UnitDied("Player1", "Player2", UnitType.Worker);
                 foreach (string operation in MatchStats.OperationNames) MatchStats.OperationCast("Player1", operation);
                 MatchStats.Tick(60f);
                 Check(MatchStats.ToJson() == finalStats, "Final host statistics remain frozen after match end.");

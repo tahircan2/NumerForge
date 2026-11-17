@@ -829,6 +829,12 @@ def test_adviser_facts_block_redundant_house_and_scout():
     plan = {"actions": [{"action_type": "BUILD", "building_type": "House", "target_tile": {"x": 1, "y": 1}},
                         {"action_type": "TRAIN_UNIT", "unit_type": "Scout", "count": 1}]}
     assert "not needed" in agent_runner.redundant_problem("ne yapmalıyım", plan, brief)
+    # A lost Scout is told apart from one never trained, so the adviser neither denies scouting nor invents it.
+    from types import SimpleNamespace
+    no_scout = {**brief, "army": {"worker": 1, "activity": {}}, "in_production": {}}
+    assert "has not trained one yet" in agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=no_scout)))
+    no_scout["army"]["scouts_lost"] = 2
+    assert "2 Scout(s) were lost" in agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=no_scout)))
     assert "already has a Scout" in agent_runner.redundant_problem("bir ev kur ve keşif yap", plan, brief)
     assert agent_runner.redundant_problem("ev kur ve keşifçi eğit", plan, brief) is None  # the player asked for both
     brief["economy"]["current_population"] = 16
@@ -1274,6 +1280,9 @@ def test_v2_set_checks():
 
     names = agent_runner._TURKISH_NAMES
     assert "Barracks = Kışla" in names and "TownCenter = Şehir Merkezi" in names and "NumericAdept = Sayı Ustası" in names, names
+    # The six non-unit terms come from the game's UI strings, so they match what the player sees.
+    for term in ("Obelisk = Sayı Dikilitaşı", "Seal = Mühür", "Number Essence = Esans", "Food = Yiyecek", "Wood = Odun", "Gold = Altın"):
+        assert term in names, (term, names)
 
 
 def test_old_readings_leave_the_chat_memory():

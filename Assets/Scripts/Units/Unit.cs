@@ -1499,7 +1499,7 @@ public class Unit : MonoBehaviour
         if (currentHealth <= 0)
         {
             currentHealth = 0;
-            MatchStats.UnitDied(teamId, lastAttackerTeam, unitType == UnitType.Worker);
+            MatchStats.UnitDied(teamId, lastAttackerTeam, unitType);
             Die();
             return;
         }

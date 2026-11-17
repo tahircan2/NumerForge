@@ -144,6 +144,7 @@ def get_army_status(session_id: str) -> dict:
         if live_data and isinstance(live_data, dict) and "spearman" in live_data:
             keys = ("spearman", "archer", "cavalry", "siege", "numeric_adept", "scout", "worker")
             counts = {k: int(live_data.get(k, 0)) for k in keys}
+            counts["scouts_lost"] = int(live_data.get("scouts_lost", 0))  # earlier this match; not in the unit total
             counts["units"] = [{
                 "unit_id": u.get("unit_id", ""),
                 "unit_type": u.get("unit_type", ""),
@@ -445,7 +446,7 @@ def get_build_sites(session_id: str, building_type: Optional[str] = None) -> dic
                 btype = s.get("building_type")
                 if btype not in _BUILDING_COSTS or (building_type and btype != building_type):
                     continue
-                tiles = [{"x": int(t.get("x", 0)), "y": int(t.get("y", 0))}
+                tiles = [{"x": int(t.get("x", 0)), "y": int(t.get("y", 0)), **({"near": t["near"]} if t.get("near") else {})}
                          for t in (s.get("tiles") or [])[:MAX_TILES_PER_TYPE]]
                 sites.append({
                     "building_type": btype,
