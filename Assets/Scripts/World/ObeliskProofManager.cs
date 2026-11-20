@@ -110,6 +110,25 @@ public class ObeliskProofManager : MonoBehaviour
         return true;
     }
 
+    /// <summary>Host cheat: open a proof event now (normal target/scoring rules).</summary>
+    public bool CheatStartEvent()
+    {
+        if (!CombatSystem.IsAuthority || Active || FindObelisk() == null) return false;
+        started = true;
+        StartEvent();
+        return true;
+    }
+
+    /// <summary>Host cheat: award one proof; reaching proofsToWin ends the match as usual.</summary>
+    public bool CheatScore(string team)
+    {
+        if (!CombatSystem.IsAuthority || FindObelisk() == null) return false;
+        started = true;
+        if (!Active) StartEvent();
+        Score(team);
+        return true;
+    }
+
     private void Score(string team)
     {
         if (team == "Player1") ProofsP1++; else ProofsP2++;
