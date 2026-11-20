@@ -1,18 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 
 /// <summary>
-/// DebugCheatManager — Runtime Cheat Console for CSE-377 RTS.
-/// Master Spec Section 8, 13, 26, 27, 29, 32:
-/// - Full unit spawning (Worker, Spearman, Archer, Cavalry, Siege, Numeric Adept)
-/// - Full building spawning (Barracks, ArcheryRange, Stable, SiegeWorkshop, Observatory, Academy)
-/// - Technology research cheats (technologies.json)
-/// - Mathematical Value and Operation cheats (ADD, SUB, MUL, DIV, POW, DERIV, MEASURE)
-/// - Environmental Weather & Fog-of-War controls
-/// Toggle with F1. The host edits its own state; a client sends each cheat to the host over Fusion (team from the connection).
+/// Development cheat menu (F1 or the key left of 1). Host and client draw the same window; every button becomes a
+/// (cmd, arg) command. The host runs it directly, a client sends it to the host, which applies it to the sending
+/// connection's team. Available only when the host enables "Hileler" in the lobby.
 /// </summary>
 public class DebugCheatManager : MonoBehaviour
 {
@@ -21,982 +16,306 @@ public class DebugCheatManager : MonoBehaviour
     /// <summary>Lobby setting "Hileler açık": the host toggles it, both players see it; off by default so a release ships without cheats.</summary>
     public static bool CheatsAvailable { get; set; }
 
+    public static string LastCheatMessage { get; private set; } = "";
+    public static string LastClientMessage = "";
+
+    /// <summary>True while the mouse is over the open menu, so world clicks do not fall through the IMGUI window.</summary>
+    public static bool BlocksPointer
+    {
+        get
+        {
+            if (Instance == null || !Instance.isOpen || !CheatsAvailable || Mouse.current == null) return false;
+            Vector2 m = Mouse.current.position.ReadValue();
+            float s = GuiScale;
+            return Instance.windowRect.Contains(new Vector2(m.x / s, (Screen.height - m.y) / s));
+        }
+    }
+
     [Header("State")]
-    public bool isOpen = false;
+    public bool isOpen;
 
-    private Rect windowRect = new Rect(25, 40, 600, 520);
-    private int selectedTab = 0;
-    private readonly string[] tabNames = new string[] { "💰 Eco/Tech", "⚔️ Selection/Math", "👥 Units", "🏗️ Buildings", "🗺️ Vision/Weather", "🏆 Victory" };
+    private Rect windowRect = new Rect(24, 64, 760, 600);
+    private Vector2 scroll;
+    private int tab;
+    private bool forEnemy;
+    private int spawnCount = 1;
+    private string localStatus = "";
 
-    private string statusMessage = "Press F1 to toggle. Ready.";
+    private static readonly float[] Speeds = { 1f, 5f, 10f };
+    private static readonly int[] ValuePresets = { 0, 2, 3, 4, 5, 10 };
+    private static readonly string[] CastOps = { "ADD", "SUBTRACT", "MULTIPLY", "DIVIDE", "POWER", "DERIVATIVE", "MEASURE" };
 
-    // Team Selectors
-    private string selectedEconomyTeam = "Player1";
-    private string spawnTeam = "Player1";
+    private static float GuiScale => Mathf.Clamp(Screen.height / 1080f, 0.75f, 2f);
+    private static bool En => GameSettings.Language == 1;
+    private static string L(string tr, string en) => En ? en : tr;
+    private static string LocalTeam => SelectionManager.Instance != null && !string.IsNullOrEmpty(SelectionManager.Instance.playerTeam)
+        ? SelectionManager.Instance.playerTeam : "Player1";
+    private static string Opponent(string team) => team == "Player1" ? "Player2" : "Player1";
+    private static bool IsAuthority => CombatSystem.IsAuthority;
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
-        {
-            Destroy(gameObject);
-            return;
-        }
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
     }
 
     private void Update()
     {
         if (!CheatsAvailable) { isOpen = false; return; }
-        if (Keyboard.current != null && !SelectionManager.IsTypingInField && Keyboard.current.f1Key.wasPressedThisFrame)
-        {
-            isOpen = !isOpen;
-        }
+        var kb = Keyboard.current;
+        if (kb == null || SelectionManager.IsTypingInField) return;
+        if (kb.f1Key.wasPressedThisFrame || kb.backquoteKey.wasPressedThisFrame) isOpen = !isOpen;
     }
 
+    // ==========================================
+    // Window
+    // ==========================================
     private void OnGUI()
     {
         if (!isOpen || !CheatsAvailable) return;
-
-        // A client replica cannot be edited locally (instant desync): its window sends commands to the host instead.
-        bool isAuthority = RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority;
-        if (isAuthority) windowRect = GUI.Window(8888, windowRect, DrawCheatWindow, "🛠️ RTS CHEAT & DEBUG CONSOLE (CSE-377)");
-        else windowRect = GUI.Window(8888, windowRect, DrawClientCheatWindow, "🛠️ Hile Menüsü (host uygular) — F1");
+        EnsureStyles();
+        float s = GuiScale;
+        GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1f));
+        windowRect = GUI.Window(8888, windowRect, DrawWindow, L("HİLE MENÜSÜ", "CHEAT MENU"), sWindow);
+        windowRect.x = Mathf.Clamp(windowRect.x, 0, Screen.width / s - windowRect.width);
+        windowRect.y = Mathf.Clamp(windowRect.y, 0, Screen.height / s - windowRect.height);
+        GUI.matrix = Matrix4x4.identity;
     }
 
-    private Vector2 scrollPosition = Vector2.zero;
-
-    private void DrawCheatWindow(int windowId)
+    private void DrawWindow(int id)
     {
-        GUILayout.Space(4);
+        string team = LocalTeam;
+        GUILayout.Label(IsAuthority
+            ? L($"{TeamColors.PlayerLabel(team)} takımı • host olarak doğrudan uygulanır", $"Team {TeamColors.PlayerLabel(team)} • applied directly as host")
+            : L($"{TeamColors.PlayerLabel(team)} takımı • komutlar host'a gider", $"Team {TeamColors.PlayerLabel(team)} • commands go to the host"), sMuted);
 
-        GUI.color = Color.yellow;
-        GUILayout.Label($"[STATUS]: {statusMessage}");
-        GUI.color = Color.white;
+        string[] tabs = { L("Ekonomi", "Economy"), L("Birimler", "Units"), L("Binalar", "Buildings"), L("Seçim", "Selection"), L("Harita & Maç", "Map & Match") };
+        int prev = tab;
+        tab = GUILayout.Toolbar(tab, tabs, sTab, GUILayout.Height(32));
+        if (tab != prev) scroll = Vector2.zero;
 
-        GUILayout.Space(4);
-        int prevTab = selectedTab;
-        selectedTab = GUILayout.Toolbar(selectedTab, tabNames, GUILayout.Height(28));
-        if (selectedTab != prevTab)
+        scroll = GUILayout.BeginScrollView(scroll, GUILayout.ExpandHeight(true));
+        switch (tab)
         {
-            scrollPosition = Vector2.zero;
+            case 0: DrawEconomy(team); break;
+            case 1: DrawUnits(); break;
+            case 2: DrawBuildings(); break;
+            case 3: DrawSelection(); break;
+            case 4: DrawMapMatch(); break;
         }
-        GUILayout.Space(6);
-
-        scrollPosition = GUILayout.BeginScrollView(scrollPosition, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-
-        switch (selectedTab)
-        {
-            case 0: DrawEconomyTechTab(); break;
-            case 1: DrawSelectionMathTab(); break;
-            case 2: DrawSpawnUnitsTab(); break;
-            case 3: DrawSpawnBuildingsTab(); break;
-            case 4: DrawVisionWeatherTab(); break;
-            case 5: DrawGameStateTab(); break;
-        }
-
         GUILayout.EndScrollView();
 
-        GUILayout.Space(4);
-        if (GUILayout.Button("Close Window (F1)", GUILayout.Height(24)))
-        {
-            isOpen = false;
-        }
+        GUILayout.BeginHorizontal(sStatusBar);
+        string status = IsAuthority ? localStatus : LastClientMessage;
+        GUILayout.Label(string.IsNullOrEmpty(status) ? L("Hazır.", "Ready.") : status, sStatus, GUILayout.ExpandWidth(true));
+        if (GUILayout.Button(L("Kapat  (F1 / `)", "Close  (F1 / `)"), sButton, GUILayout.Width(150), GUILayout.Height(26))) isOpen = false;
+        GUILayout.EndHorizontal();
 
-        GUI.DragWindow(new Rect(0, 0, 10000, 30));
+        GUI.DragWindow(new Rect(0, 0, 10000, 28));
     }
 
-    private void SetStatus(string msg)
+    private void DrawEconomy(string team)
     {
-        statusMessage = msg;
-        Debug.Log($"[CheatConsole] {msg}");
-    }
+        var eco = PlayerEconomy.Instance != null ? PlayerEconomy.Instance.GetEconomy(team) : null;
+        if (eco != null)
+            GUILayout.Label(L($"Yemek {eco.food}   Odun {eco.wood}   Altın {eco.gold}   Öz {eco.numberEssence}   Nüfus {eco.currentPopulation}/{eco.maxPopulation}   Çağ {eco.currentAge}",
+                              $"Food {eco.food}   Wood {eco.wood}   Gold {eco.gold}   Essence {eco.numberEssence}   Pop {eco.currentPopulation}/{eco.maxPopulation}   Age {eco.currentAge}"), sInfo);
 
-    private GUIStyle scrollButtonStyle;
-    private GUIStyle scrollLabelStyle;
+        Section(L("Kaynaklar", "Resources"));
+        Row(4,
+            (L("+500 hepsi", "+500 all"), () => Send("res", "all")),
+            (L("+100 yemek", "+100 food"), () => Send("res", "food")),
+            (L("+100 odun", "+100 wood"), () => Send("res", "wood")),
+            (L("+100 altın", "+100 gold"), () => Send("res", "gold")),
+            (L("+50 öz", "+50 essence"), () => Send("res", "essence")),
+            (L("+10 nüfus", "+10 population"), () => Send("pop")),
+            (L("Kaynakları sıfırla", "Zero resources"), () => Send("res", "zero")));
 
-    /// <summary>
-    /// AutoScrollButton: When mouse hovers over a button whose text exceeds the button's visible width,
-    /// the text smoothly scrolls horizontally (marquee) so the user can read the entire text without truncation.
-    /// </summary>
-    private bool AutoScrollButton(string text, params GUILayoutOption[] options)
-    {
-        if (scrollButtonStyle == null)
-        {
-            scrollButtonStyle = new GUIStyle(GUI.skin.button)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                clipping = TextClipping.Clip
-            };
-        }
-        if (scrollLabelStyle == null)
-        {
-            scrollLabelStyle = new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleLeft,
-                fontSize = 11,
-                fontStyle = FontStyle.Normal,
-                clipping = TextClipping.Clip
-            };
-            scrollLabelStyle.normal.textColor = Color.white;
-        }
+        Section(L($"Üretim hızı (eğitim / inşa / araştırma): x{GameData.DevProductionSpeed:0}", $"Production speed (train / build / research): x{GameData.DevProductionSpeed:0}"));
+        var speeds = new List<(string, Action)>();
+        foreach (float sp in Speeds) { float v = sp; speeds.Add(($"x{v:0}", () => Send("speed", v.ToString(CultureInfo.InvariantCulture)))); }
+        Row(3, speeds.ToArray());
 
-        GUIContent content = new GUIContent(text);
-        float textWidth = GUI.skin.button.CalcSize(content).x;
-        Rect r = GUILayoutUtility.GetRect(content, scrollButtonStyle, options);
-
-        Vector2 mousePos = Event.current.mousePosition;
-        bool isHovered = r.Contains(mousePos);
-
-        // Draw the native button background and detect click
-        bool clicked = GUI.Button(r, GUIContent.none, scrollButtonStyle);
-
-        float visibleWidth = Mathf.Max(10f, r.width - 10f);
-        GUI.BeginGroup(new Rect(r.x + 5f, r.y, visibleWidth, r.height));
-
-        if (isHovered && textWidth > visibleWidth)
-        {
-            // Single-direction continuous marquee ticker (strictly one-way scroll with seamless wrapping copy)
-            float totalSpan = textWidth + 30f;
-            float scrollOffset = (Time.realtimeSinceStartup * 45f) % totalSpan;
-            GUI.Label(new Rect(-scrollOffset, 0, textWidth + 10f, r.height), text, scrollLabelStyle);
-            if (scrollOffset > (totalSpan - visibleWidth))
-            {
-                GUI.Label(new Rect(-scrollOffset + totalSpan, 0, textWidth + 10f, r.height), text, scrollLabelStyle);
-            }
-        }
-        else
-        {
-            if (textWidth <= visibleWidth)
-            {
-                float centerX = (visibleWidth - textWidth) * 0.5f;
-                GUI.Label(new Rect(centerX, 0, textWidth, r.height), text, scrollLabelStyle);
-            }
-            else
-            {
-                GUI.Label(new Rect(0, 0, textWidth, r.height), text, scrollLabelStyle);
-            }
-        }
-
-        GUI.EndGroup();
-        return clicked;
-    }
-
-    // ==========================================
-    // TAB 0: ECONOMY & TECHNOLOGIES
-    // ==========================================
-    private void DrawEconomyTechTab()
-    {
-        GUILayout.Label("<b>Select Team to Modify:</b>");
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Toggle(selectedEconomyTeam == "Player1", "Player 1 (Blue)")) selectedEconomyTeam = "Player1";
-        if (GUILayout.Toggle(selectedEconomyTeam == "Player2", "Player 2 (Red)")) selectedEconomyTeam = "Player2";
-        GUILayout.EndHorizontal();
-
-        if (PlayerEconomy.Instance != null)
-        {
-            var eco = PlayerEconomy.Instance.GetEconomy(selectedEconomyTeam);
-            GUILayout.Label($"Current: 🥩{eco.food} | 🪵{eco.wood} | 🪙{eco.gold} | ⚛️{eco.numberEssence} | 👥{eco.currentPopulation}/{eco.maxPopulation} | Age: {eco.currentAge}");
-            GUILayout.Label($"Researched: {(eco.researched.Count > 0 ? string.Join(", ", eco.researched) : "—")}");
-        }
-
-        GUILayout.Space(6);
-        GUILayout.Label($"<b>Demo production speed (training / construction / research): x{GameData.DevProductionSpeed:0}</b>");
-        GUILayout.BeginHorizontal();
-        foreach (float speed in new[] { 1f, 5f, 10f })
-        {
-            if (GUILayout.Button($"x{speed:0}"))
-            {
-                GameData.DevProductionSpeed = speed;
-                SetStatus($"Demo production speed set to x{speed:0} (applies to newly started timers)");
-            }
-        }
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(6);
-        GUILayout.Label("<b>Quick Add Resources:</b>");
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("+500 All")) AddResources(selectedEconomyTeam, 500, 500, 500, 100);
-        if (GUILayout.Button("+100 Food")) AddResources(selectedEconomyTeam, 100, 0, 0, 0);
-        if (GUILayout.Button("+100 Wood")) AddResources(selectedEconomyTeam, 0, 100, 0, 0);
-        if (GUILayout.Button("+100 Gold")) AddResources(selectedEconomyTeam, 0, 0, 100, 0);
-        if (GUILayout.Button("+50 Essence")) AddResources(selectedEconomyTeam, 0, 0, 0, 50);
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(4);
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Zero Resources"))
-        {
-            if (PlayerEconomy.Instance != null)
-            {
-                var eco = PlayerEconomy.Instance.GetEconomy(selectedEconomyTeam);
-                eco.food = 0; eco.wood = 0; eco.gold = 0; eco.numberEssence = 0;
-                PlayerEconomy.Instance.NotifyResourcesChanged();
-                SetStatus($"Zeroed all resources for {selectedEconomyTeam}");
-            }
-        }
-        if (GUILayout.Button("+10 Max Population"))
-        {
-            if (PlayerEconomy.Instance != null)
-            {
-                var eco = PlayerEconomy.Instance.GetEconomy(selectedEconomyTeam);
-                eco.maxPopulation += 10;
-                PlayerEconomy.Instance.NotifyResourcesChanged();
-                SetStatus($"Increased max pop by 10 for {selectedEconomyTeam}");
-            }
-        }
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(6);
-        GUILayout.Label("<b>Ages & Technologies (free, instant — technologies.json):</b>");
-        GUILayout.BeginHorizontal();
+        Section(L("Çağlar ve teknolojiler (anında, bedava)", "Ages and technologies (instant, free)"));
+        var techs = new List<(string, Action)>();
         foreach (var tech in GameData.Technologies)
         {
-            if (tech.IsAge && tech.age <= 1) continue; // Age I is the starting age
-            if (AutoScrollButton(tech.IsAge ? $"{tech.key} (Pop {tech.populationCap})" : tech.key)) CheatResearch(tech);
+            if (tech.IsAge && tech.age <= 1) continue;
+            string key = tech.key;
+            bool done = eco != null && eco.researched.Contains(key);
+            techs.Add(((done ? "✓ " : "") + UiText.Translate(tech.name), () => Send("tech", key)));
         }
-        GUILayout.EndHorizontal();
-        if (AutoScrollButton("Unlock All"))
-        {
-            foreach (var tech in GameData.Technologies)
-                if (!tech.IsAge || tech.age > 1) CheatResearch(tech);
-        }
+        Row(3, techs.ToArray());
+        Row(1, (L("Tüm çağ ve teknolojileri aç", "Unlock every age and technology"), () => Send("unlock_all")));
     }
 
-    private void CheatResearch(GameData.TechDef tech, string team = null)
+    private void DrawUnits()
     {
-        team ??= selectedEconomyTeam;
-        // An age implies every earlier age, so the researched list stays consistent with currentAge.
-        if (tech.IsAge)
+        TargetAndCount(true);
+        Section(L("Birim üret (units.json değerleri)", "Spawn units (units.json stats)"));
+        var items = new List<(string, Action)>();
+        foreach (UnitType type in Enum.GetValues(typeof(UnitType)))
         {
-            foreach (var t in GameData.Technologies)
-                if (t.IsAge && t.age > 1 && t.age < tech.age) PlayerEconomy.Instance.CompleteResearch(t, team);
+            var d = GameData.GetUnit(type);
+            string arg = $"{type}*{spawnCount}";
+            items.Add(($"{UiText.Translate(d.name)}\n<size=11>{d.hp} HP • {d.baseDamage} ATK • V{d.baseValue}</size>", () => Send(Scoped("unit"), arg)));
         }
-        PlayerEconomy.Instance.CompleteResearch(tech, team);
-        SetStatus($"Researched {tech.name} for {team}");
+        Row(3, 46f, items.ToArray());
+        GUILayout.Label(L("Birimler Town Center'ın yanında doğar.", "Units appear next to the Town Center."), sMuted);
     }
 
-    private void AddResources(string team, int f, int w, int g, int ess)
+    private void DrawBuildings()
     {
-        if (PlayerEconomy.Instance != null)
+        TargetAndCount(false);
+        Section(L("Anında bina (Town Center yakınındaki ilk boş yer)", "Instant building (first free site near the Town Center)"));
+        var items = new List<(string, Action)>();
+        foreach (BuildingType type in Enum.GetValues(typeof(BuildingType)))
         {
-            var eco = PlayerEconomy.Instance.GetEconomy(team);
-            eco.food += f;
-            eco.wood += w;
-            eco.gold += g;
-            eco.numberEssence = Mathf.Min(GameData.Constants.essenceStorageCap, eco.numberEssence + ess);
-            PlayerEconomy.Instance.NotifyResourcesChanged();
-            SetStatus($"Added +{f}F, +{w}W, +{g}G, +{ess}Ess to {team}");
+            if (type == BuildingType.TownCenter) continue;
+            var d = GameData.GetBuilding(type);
+            string arg = type.ToString();
+            items.Add(($"{UiText.Translate(d.name)}\n<size=11>{d.hp} HP</size>", () => Send(Scoped("building"), arg)));
         }
+        Row(3, 46f, items.ToArray());
     }
 
-    // ==========================================
-    // TAB 1: SELECTION & VALUE / OPERATIONS
-    // ==========================================
-    private void DrawSelectionMathTab()
+    private void DrawSelection()
     {
-        if (SelectionManager.Instance == null)
-        {
-            GUILayout.Label("SelectionManager not found in scene.");
-            return;
-        }
-
-        var units = SelectionManager.Instance.SelectedUnits;
-        var building = SelectionManager.Instance.SelectedBuilding;
+        var sel = SelectionManager.Instance;
+        var units = sel != null ? sel.SelectedUnits : null;
+        var building = sel != null ? sel.SelectedBuilding : null;
 
         if (units != null && units.Count > 0)
         {
             var u = units[0];
-            GUILayout.Label($"<b>Selected Unit:</b> {u.name} (Team: {u.teamId}, Type: {u.unitType})");
-            GUILayout.Label($"HP: {u.currentHealth}/{u.maxHealth} | ATK: {u.attackDamage} | ARM: {u.armor} | SPD: {u.moveSpeed:F1} | RNG: {u.attackRange:F1}");
-            GUILayout.Label($"<b>Arithmetic Value:</b> {u.unitValue} | Multiplier: {GameData.ValueMultiplier(u.unitValue):F2}x | Revealed: {u.isValueRevealed}");
+            GUILayout.Label($"{UiText.Translate(GameData.GetUnit(u.unitType).name)} ×{units.Count}   HP {u.currentHealth}/{u.maxHealth}   ATK {u.attackDamage}   " +
+                            L($"Değer {u.unitValue} ({GameData.ValueMultiplier(u.unitValue):0.00}x)", $"Value {u.unitValue} ({GameData.ValueMultiplier(u.unitValue):0.00}x)"), sInfo);
 
-            GUILayout.Space(6);
-            GUILayout.Label("<b>Health Cheats:</b>");
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Heal 100%"))
+            Section(L("Can", "Health"));
+            Row(3, (L("Tam can", "Full health"), () => SendSel("heal", units)),
+                   (L("Can = 1", "Health = 1"), () => SendSel("hp1", units)),
+                   (L("Öldür", "Kill"), () => SendSel("kill", units)));
+
+            Section(L("Değer", "Value"));
+            var presets = new List<(string, Action)>();
+            foreach (int v in ValuePresets) { int n = v; presets.Add(($"V = {n}  ({GameData.ValueMultiplier(n):0.##}x)", () => SendSel("set", units, n))); }
+            Row(3, presets.ToArray());
+            Row(3, (L("Değer +1", "Value +1"), () => SendSel("inc", units)),
+                   (L("Değer −1", "Value −1"), () => SendSel("dec", units)),
+                   (L("Değeri göster", "Reveal value"), () => SendSel("reveal", units)));
+
+            Section(L("Operasyon (en yakın Sayısal Adept'in, kurallar geçerli)", "Operation (nearest own Numeric Adept, rules apply)"));
+            var ops = new List<(string, Action)>();
+            foreach (string op in CastOps)
             {
-                foreach (var sel in units) if (sel != null) sel.currentHealth = sel.maxHealth;
-                SetStatus($"Healed {units.Count} unit(s) to 100% HP");
+                string o = op;
+                int n = o == "ADD" || o == "SUBTRACT" || o == "MULTIPLY" || o == "DIVIDE" || o == "POWER" ? 2 : 0;
+                ops.Add((n > 0 ? $"{o} {n}" : o, () => SendSel("cast." + o, units, n)));
             }
-            if (GUILayout.Button("Set HP to 1"))
-            {
-                foreach (var sel in units) if (sel != null) sel.currentHealth = 1;
-                SetStatus($"Set {units.Count} unit(s) HP to 1");
-            }
-            if (GUILayout.Button("Kill Selected"))
-            {
-                foreach (var sel in units) if (sel != null) sel.TakeDamage(9999);
-                SetStatus($"Killed {units.Count} unit(s)");
-            }
-            GUILayout.EndHorizontal();
-
-            GUILayout.Space(6);
-            GUILayout.Label("<b>Direct Value Presets (Section 27 Math):</b>");
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("V = 0 (0.5x)")) { foreach (var sel in units) if (sel != null) sel.SetValue(0); SetStatus("Set Value = 0 (0.5x Dmg)"); }
-            if (GUILayout.Button("V = 2 (1.0x)")) { foreach (var sel in units) if (sel != null) sel.SetValue(2); SetStatus("Set Value = 2 (1.0x Dmg)"); }
-            if (GUILayout.Button("V = 3 (1.25x)")) { foreach (var sel in units) if (sel != null) sel.SetValue(3); SetStatus("Set Value = 3 (1.25x Dmg)"); }
-            if (GUILayout.Button("V = 4 (1.5x)")) { foreach (var sel in units) if (sel != null) sel.SetValue(4); SetStatus("Set Value = 4 (1.5x Dmg)"); }
-            if (GUILayout.Button("V = 5 (1.75x)")) { foreach (var sel in units) if (sel != null) sel.SetValue(5); SetStatus("Set Value = 5 (1.75x Dmg)"); }
-            if (GUILayout.Button("V = 10 (3.0x)")) { foreach (var sel in units) if (sel != null) sel.SetValue(10); SetStatus("Set Value = 10 (3.0x Dmg)"); }
-            GUILayout.EndHorizontal();
-
-            GUILayout.Space(4);
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Val +1")) { foreach (var sel in units) if (sel != null) sel.ModifyValue(1); SetStatus("Incremented Value"); }
-            if (GUILayout.Button("Val -1")) { foreach (var sel in units) if (sel != null) sel.ModifyValue(-1); SetStatus("Decremented Value"); }
-            if (GUILayout.Button("Reveal Value [MEASURE]")) { foreach (var sel in units) if (sel != null) sel.isValueRevealed = true; SetStatus("Revealed value on selected unit"); }
-            GUILayout.EndHorizontal();
-
-            GUILayout.Space(6);
-            GUILayout.Label("<b>Test Cast Operations (Section 29):</b>");
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("ADD (+2)")) CheatCast(units, "ADD", 2);
-            if (GUILayout.Button("SUBTRACT (-2)")) CheatCast(units, "SUBTRACT", 2);
-            if (GUILayout.Button("MULTIPLY (x2)")) CheatCast(units, "MULTIPLY", 2);
-            if (GUILayout.Button("DIVIDE (/2)")) CheatCast(units, "DIVIDE", 2);
-            if (GUILayout.Button("POWER (^2)")) CheatCast(units, "POWER", 2);
-            if (GUILayout.Button("DERIVATIVE (=0)")) CheatCast(units, "DERIVATIVE", 0);
-            if (GUILayout.Button("MEASURE")) CheatCast(units, "MEASURE", 0);
-            GUILayout.EndHorizontal();
+            Row(4, ops.ToArray());
         }
         else if (building != null)
         {
-            GUILayout.Label($"<b>Selected Building:</b> {building.name} (Team: {building.teamId}, Type: {building.buildingType})");
-            GUILayout.Label($"HP: {building.currentHealth}/{building.maxHealth} | Armor: {building.armor} | Queue: {building.QueueCount}");
-
-            GUILayout.Space(6);
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Heal Building (100%)"))
-            {
-                building.currentHealth = building.maxHealth;
-                SetStatus($"Healed {building.name} to 100%");
-            }
-            if (GUILayout.Button("Set HP to 1"))
-            {
-                building.currentHealth = 1;
-                SetStatus($"Set {building.name} HP to 1");
-            }
-            if (GUILayout.Button("Destroy Building"))
-            {
-                building.TakeDamage(999999);
-                SetStatus($"Destroyed {building.name}");
-            }
-            GUILayout.EndHorizontal();
+            GUILayout.Label($"{UiText.Translate(GameData.GetBuilding(building.buildingType).name)}   HP {building.currentHealth}/{building.maxHealth}", sInfo);
+            Section(L("Bina", "Building"));
+            string bid = building.buildingId;
+            Row(3, (L("Tam can", "Full health"), () => Send("bsel.heal", bid)),
+                   (L("Can = 1", "Health = 1"), () => Send("bsel.hp1", bid)),
+                   (L("Yık", "Destroy"), () => Send("bsel.kill", bid)));
         }
-        else
-        {
-            GUILayout.Label("<i>No unit or building selected. Left-click an entity in the scene first.</i>");
-        }
+        else GUILayout.Label(L("Önce sahnede bir birim veya bina seç.", "Select a unit or building in the scene first."), sMuted);
+    }
 
-        GUILayout.Space(10);
-        GUILayout.Space(10);
-        GUILayout.Label("<b>AI Commander Plan Propose & HITL Approval (Phase 3 Step 3.2):</b>");
+    private void DrawMapMatch()
+    {
+        Section(L("Görüş", "Vision"));
+        var fog = FogOfWarManager.Instance;
+        Row(2,
+            (fog != null && fog.revealAllMap ? L("Sis: AÇIK HARİTA (kapat)", "Fog: MAP REVEALED (restore)") : L("Sis: normal (haritayı aç)", "Fog: normal (reveal map)"), () =>
+            {
+                if (fog == null) return;
+                fog.revealAllMap = !fog.revealAllMap;
+                SetStatus(fog.revealAllMap ? L("Harita açıldı (yalnız bu ekranda).", "Map revealed (this screen only).") : L("Sis geri geldi.", "Fog restored."));
+            }),
+            (L("Tüm birim değerlerini göster", "Reveal every unit value"), () => { RevealValues(); Send("reveal_values"); }));
+
+        Section(L("Hava", "Weather"));
+        Row(4,
+            (L("Açık", "Clear"), () => Send("weather", nameof(WeatherType.Clear))),
+            (L("Yağmur", "Rain"), () => Send("weather", nameof(WeatherType.Rain))),
+            (L("Fırtına", "Storm"), () => Send("weather", nameof(WeatherType.Storm))),
+            (L("Sıcak dalga", "Heatwave"), () => Send("weather", nameof(WeatherType.Heatwave))));
+
+        Section(L("Obelisk ispatları", "Obelisk proofs"));
+        var proof = ObeliskProofManager.Instance;
+        if (proof != null) GUILayout.Label(proof.HudLine(LocalTeam), sMuted);
+        Row(2,
+            (L("İspat olayını şimdi başlat", "Start a proof event now"), () => Send("proof_start")),
+            (L("Bana bir ispat yaz", "Score one proof for me"), () => Send("proof_score")));
+
+        Section(L("Savaş ve maç sonu", "Combat and match end"));
+        Row(3,
+            (L("Birimlerimi iyileştir", "Heal my units"), () => Send("heal_all")),
+            (L("Zafer (rakip TC yıkılır)", "Victory (enemy TC falls)"), () => Send("win")),
+            (L("Yenilgi (kendi TC'm yıkılır)", "Defeat (own TC falls)"), () => Send("lose")));
+    }
+
+    private void TargetAndCount(bool withCount)
+    {
         GUILayout.BeginHorizontal();
-        if (AutoScrollButton("⚡ Plan: DERIVATIVE (enemy -> 0)"))
+        GUILayout.Label(L("Hedef takım:", "Target team:"), sInfo, GUILayout.Width(110));
+        if (GUILayout.Toggle(!forEnemy, L(" Ben", " Me"), sToggle, GUILayout.Width(90))) forEnemy = false;
+        if (GUILayout.Toggle(forEnemy, L(" Rakip", " Opponent"), sToggle, GUILayout.Width(110))) forEnemy = true;
+        if (withCount)
         {
-            ProposeAiPlan("DERIVATIVE", 0, FindCheatTargetId(enemy: true), "Cast DERIVATIVE on a hostile military unit (Value -> 0, damage 0.5x)");
+            GUILayout.Space(24);
+            GUILayout.Label(L("Adet:", "Count:"), sInfo, GUILayout.Width(52));
+            foreach (int n in new[] { 1, 5, 10 })
+                if (GUILayout.Toggle(spawnCount == n, $" {n}", sToggle, GUILayout.Width(52))) spawnCount = n;
         }
-        if (AutoScrollButton("⚡ Plan: SUBTRACT (-3)"))
-        {
-            ProposeAiPlan("SUBTRACT", 3, FindCheatTargetId(enemy: true), "Cast SUBTRACT (-3) on a hostile military unit");
-        }
-        if (AutoScrollButton("⚡ Plan: ADD (+2)"))
-        {
-            ProposeAiPlan("ADD", 2, FindCheatTargetId(enemy: false), "Cast ADD (+2) on a friendly military unit");
-        }
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(4);
-        GUILayout.BeginHorizontal();
-        if (AutoScrollButton("⚡ Plan: TRAIN Worker"))
-        {
-            ProposeAiTrainPlan("Worker", 1, "Train 1 Worker unit at TownCenter & expand economy");
-        }
-        if (AutoScrollButton("⚡ Plan: TRAIN Spearman"))
-        {
-            ProposeAiTrainPlan("Spearman", 1, "Train 1 Spearman at Barracks for defense");
-        }
-        if (AutoScrollButton("⚡ Toggle AI Panel"))
-        {
-            var panel = FindAnyObjectByType<AiCommanderPanel>();
-            if (panel != null)
-            {
-                panel.gameObject.SetActive(!panel.gameObject.activeSelf);
-            }
-        }
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(6);
-        GUILayout.Label("<b>AI Commander BUILD & RESEARCH Plans (Phase 3 Step 3.3):</b>");
-        GUILayout.BeginHorizontal();
-        if (AutoScrollButton("⚡ Plan: BUILD ArcheryRange (-4, -6)"))
-        {
-            ProposeAiBuildPlan("ArcheryRange", new Vector2Int(-4, -6), "Construct ArcheryRange at (-4, -6) to unlock archery units");
-        }
-        if (AutoScrollButton("⚡ Plan: BUILD Barracks (-4, -4)"))
-        {
-            ProposeAiBuildPlan("Barracks", new Vector2Int(-4, -4), "Construct Barracks at (-4, -4) to produce infantry");
-        }
-        if (AutoScrollButton("⚡ Plan: BUILD Stable (-4, -8)"))
-        {
-            ProposeAiBuildPlan("Stable", new Vector2Int(-4, -8), "Construct Stable at (-4, -8) to unlock cavalry units");
-        }
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(4);
-        GUILayout.BeginHorizontal();
-        foreach (string key in new[] { "AgeII", "Wheelbarrow", "IronSpears", "Forging" })
-        {
-            var tech = GameData.FindTechnology(key);
-            if (AutoScrollButton($"⚡ Plan: RESEARCH {tech.key}"))
-            {
-                ProposeAiResearchPlan(tech.key, $"Research {tech.name}");
-            }
-        }
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(6);
-        GUILayout.Label("<b>AI Commander MOVE_GROUP Formations (Phase 3 Step 3.4):</b>");
-        GUILayout.BeginHorizontal();
-        if (AutoScrollButton("⚡ Plan: MOVE_GROUP (Troops -> Center)"))
-        {
-            ProposeAiMoveGroupPlan(new Vector2Int(0, 0), "Advance battalion to secure Center Obelisk at (0, 0) in formation.");
-        }
-        if (AutoScrollButton("⚡ Plan: MOVE_GROUP (Tactical Retreat)"))
-        {
-            ProposeAiMoveGroupPlan(new Vector2Int(-6, -6), "Tactical retreat: Fall back to home base in formation.");
-        }
-        if (AutoScrollButton("🎖️ Cycle: Line / Box / Battle / Flank"))
-        {
-            if (SelectionManager.Instance != null)
-            {
-                SelectionManager.Instance.SetFormation(SelectionManager.Instance.currentFormation switch
-                {
-                    FormationType.Line => FormationType.Box,
-                    FormationType.Box => FormationType.Battle,
-                    FormationType.Battle => FormationType.Flank,
-                    _ => FormationType.Line
-                });
-                SetStatus($"Formation toggled to: {SelectionManager.Instance.currentFormation}");
-            }
-        }
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(4);
-        GUILayout.BeginHorizontal();
-        if (AutoScrollButton("⚡ Execute Now: MOVE_GROUP (Center)"))
-        {
-            ExecuteNowMoveGroup(new Vector2Int(0, 0));
-        }
-        if (AutoScrollButton("⚡ Execute Now: MOVE_GROUP (Retreat)"))
-        {
-            ExecuteNowMoveGroup(new Vector2Int(-6, -6));
-        }
-        var pendingPlanPanel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
-        if (pendingPlanPanel != null && pendingPlanPanel.PendingPlan != null)
-        {
-            GUI.color = Color.green;
-            if (AutoScrollButton("✅ Approve & Execute Pending Plan"))
-            {
-                pendingPlanPanel.OnApproveClicked();
-                SetStatus("Approved and executed pending AI plan!");
-            }
-            GUI.color = Color.white;
-        }
+        GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
     }
 
-    // Caster = nearest Adept of the economy team selected in this menu; all operation rules still apply.
-    private void CheatCast(IEnumerable<Unit> targets, string op, int n)
-    {
-        string last = "no target";
-        foreach (var t in targets)
-        {
-            if (t == null) continue;
-            var caster = OperationService.NearestAdept(selectedEconomyTeam, t.transform.position, op);
-            last = OperationService.TryCast(caster, op, t, n, out string reason) ? $"Value {t.unitValue}" : reason;
-        }
-        SetStatus($"Cast {op}: {last}");
-    }
-
-    private string FindCheatTargetId(bool enemy)
-    {
-        foreach (var u in FogOfWarManager.RegisteredUnits)
-        {
-            if (u == null || u.IsDead || u.unitType == UnitType.Worker) continue;
-            if ((u.teamId != selectedEconomyTeam) == enemy) return u.unitId;
-        }
-        return null;
-    }
-
-    private void ProposeAiPlan(string opType, int opVal, string targetId, string desc)
-    {
-        if (string.IsNullOrEmpty(targetId))
-        {
-            SetStatus($"No {(opType == "ADD" ? "friendly" : "enemy")} military unit on the map to target.");
-            return;
-        }
-        var panel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
-        if (panel == null)
-        {
-            SetStatus("AiCommanderPanel not found in scene!");
-            return;
-        }
-
-        var plan = new ActionPlanData
-        {
-            summary = $"Execute strategic operation: {opType} on target {targetId}.",
-            confidence = 0.95f,
-            snapshotVersion = 1,
-            actions = new List<ActionData>
-            {
-                new ActionData
-                {
-                    actionType = "CAST_OPERATION",
-                    operationType = opType,
-                    operationValue = opVal,
-                    targetUnitId = targetId,
-                    description = desc
-                }
-            }
-        };
-
-        panel.ShowPlan(plan, selectedEconomyTeam);
-        SetStatus($"Proposed AI Plan: {opType} on {targetId}");
-    }
-
-    private void ProposeAiTrainPlan(string unitType, int count, string desc)
-    {
-        var panel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
-        if (panel == null)
-        {
-            SetStatus("AiCommanderPanel not found in scene!");
-            return;
-        }
-
-        var plan = new ActionPlanData
-        {
-            summary = $"Reinforce army: {count}x {unitType}.",
-            confidence = 0.92f,
-            snapshotVersion = 1,
-            actions = new List<ActionData>
-            {
-                new ActionData
-                {
-                    actionType = "TRAIN_UNIT",
-                    unitType = unitType,
-                    count = count,
-                    description = desc
-                }
-            }
-        };
-
-        panel.ShowPlan(plan, selectedEconomyTeam);
-        SetStatus($"Proposed AI Plan: TRAIN {count}x {unitType}");
-    }
-
-    // Cheat buttons name world X/Z; an ActionPlan target_tile is a grid tile.
-    private static Vector2Int WorldXZToTile(Vector2Int worldXZ)
-    {
-        var gm = GridManager.Instance;
-        var world = new Vector3(worldXZ.x, 0f, worldXZ.y);
-        return gm != null
-            ? CoordinateUtility.WorldToGrid(world, gm.gridSizeX, gm.gridSizeY, gm.nodeRadius * 2f)
-            : CoordinateUtility.WorldToGrid(world, 112, 112);
-    }
-
-    private void ProposeAiBuildPlan(string buildingType, Vector2Int worldXZ, string desc)
-    {
-        Vector2Int targetTile = WorldXZToTile(worldXZ);
-        var panel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
-        if (panel == null)
-        {
-            SetStatus("AiCommanderPanel not found in scene!");
-            return;
-        }
-
-        var plan = new ActionPlanData
-        {
-            summary = $"Construct {buildingType} at position ({targetTile.x}, {targetTile.y}).",
-            confidence = 0.94f,
-            snapshotVersion = 1,
-            actions = new List<ActionData>
-            {
-                new ActionData
-                {
-                    actionType = "BUILD",
-                    buildingType = buildingType,
-                    targetTile = targetTile,
-                    description = desc
-                }
-            }
-        };
-
-        panel.ShowPlan(plan, selectedEconomyTeam);
-        SetStatus($"Proposed AI Plan: BUILD {buildingType} at ({targetTile.x}, {targetTile.y})");
-    }
-
-    private void ProposeAiResearchPlan(string techId, string desc)
-    {
-        var panel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
-        if (panel == null)
-        {
-            SetStatus("AiCommanderPanel not found in scene!");
-            return;
-        }
-
-        var plan = new ActionPlanData
-        {
-            summary = $"Advance technology: Research {techId}.",
-            confidence = 0.96f,
-            snapshotVersion = 1,
-            actions = new List<ActionData>
-            {
-                new ActionData
-                {
-                    actionType = "RESEARCH",
-                    technologyId = techId,
-                    description = desc
-                }
-            }
-        };
-
-        panel.ShowPlan(plan, selectedEconomyTeam);
-        SetStatus($"Proposed AI Plan: RESEARCH {techId}");
-    }
-
-    private void ProposeAiMoveGroupPlan(Vector2Int worldXZ, string desc)
-    {
-        Vector2Int targetTile = WorldXZToTile(worldXZ);
-        var panel = AiCommanderPanel.Instance ?? FindAnyObjectByType<AiCommanderPanel>(FindObjectsInactive.Include);
-        if (panel == null)
-        {
-            SetStatus("AiCommanderPanel not found in scene!");
-            return;
-        }
-
-        List<string> unitIds = new List<string>();
-        Unit[] units = FindObjectsByType<Unit>();
-        foreach (var u in units)
-        {
-            if (u != null && u.teamId == selectedEconomyTeam && !u.IsDead)
-            {
-                unitIds.Add(!string.IsNullOrEmpty(u.unitId) ? u.unitId : u.name);
-            }
-        }
-
-        if (unitIds.Count == 0)
-        {
-            SetStatus($"No units found for {selectedEconomyTeam} to move!");
-            return;
-        }
-
-        var plan = new ActionPlanData
-        {
-            summary = $"Maneuver battalion: Advance {unitIds.Count} units to ({targetTile.x}, {targetTile.y}) in formation.",
-            confidence = 0.93f,
-            snapshotVersion = 1,
-            actions = new List<ActionData>
-            {
-                new ActionData
-                {
-                    actionType = "MOVE_GROUP",
-                    unitIds = unitIds,
-                    targetTile = targetTile,
-                    description = desc
-                }
-            }
-        };
-
-        panel.ShowPlan(plan, selectedEconomyTeam);
-        SetStatus($"Proposed AI Plan: MOVE_GROUP ({unitIds.Count} units) to ({targetTile.x}, {targetTile.y})");
-    }
-
-    private void ExecuteNowMoveGroup(Vector2Int targetTile)
-    {
-        Unit[] units = FindObjectsByType<Unit>();
-        List<Unit> teamUnits = new List<Unit>();
-        float groupSpeed = float.MaxValue;
-
-        foreach (var u in units)
-        {
-            if (u != null && u.teamId == selectedEconomyTeam && !u.IsDead)
-            {
-                teamUnits.Add(u);
-                if (u.moveSpeed < groupSpeed) groupSpeed = u.moveSpeed;
-            }
-        }
-
-        if (teamUnits.Count == 0)
-        {
-            SetStatus($"No units found for {selectedEconomyTeam} to move!");
-            return;
-        }
-
-        Vector3 targetPos = new Vector3(targetTile.x, 0, targetTile.y);
-        FormationType formation = (SelectionManager.Instance != null)
-            ? SelectionManager.Instance.currentFormation
-            : FormationType.Line;
-
-        Vector3 avgPos = Vector3.zero;
-        foreach (var u in teamUnits) avgPos += u.transform.position;
-        avgPos /= teamUnits.Count;
-
-        Vector3 moveDir = targetPos - avgPos;
-        moveDir.y = 0;
-        if (moveDir.sqrMagnitude > 0.001f) moveDir.Normalize();
-        else moveDir = Vector3.forward;
-
-        foreach (var (u, unitTarget) in SelectionManager.PlanFormation(teamUnits, formation, targetPos, moveDir))
-        {
-            u.formationMoveSpeed = groupSpeed;
-            if (u is WorkerUnit worker) worker.PlayerMoveCommand(unitTarget);
-            else u.MoveTo(unitTarget);
-        }
-
-        if (WorldClickFeedback.Instance != null)
-        {
-            WorldClickFeedback.Instance.PlayMovePing(targetPos, false);
-        }
-        SetStatus($"Dispatched {teamUnits.Count} units to ({targetTile.x}, {targetTile.y}) in {formation} formation!");
-    }
+    private string Scoped(string cmd) => forEnemy ? "foe." + cmd : cmd;
 
     // ==========================================
-    // TAB 2: INSTANT UNIT SPAWNING
+    // Command routing
     // ==========================================
-    private void DrawSpawnUnitsTab()
+    private void Send(string cmd, string arg = "")
     {
-        GUILayout.Label("<b>Spawn For Team:</b>");
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Toggle(spawnTeam == "Player1", "Player 1 (Blue)")) spawnTeam = "Player1";
-        if (GUILayout.Toggle(spawnTeam == "Player2", "Player 2 (Red)")) spawnTeam = "Player2";
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(6);
-        GUILayout.Label("<b>Instant Unit Creation (stats from units.json):</b>");
-        GUILayout.BeginHorizontal();
-        int column = 0;
-        foreach (UnitType type in Enum.GetValues(typeof(UnitType)))
+        if (IsAuthority)
         {
-            var d = GameData.GetUnit(type);
-            if (GUILayout.Button($"{type}\n({d.hp}HP, {d.baseDamage}Atk, V:{d.baseValue})")) SpawnUnit(spawnTeam, type);
-            if (++column % 3 == 0) { GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }
+            ExecuteForTeam(cmd, arg, LocalTeam, out string msg);
+            SetStatus(msg);
         }
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(8);
-        GUILayout.Label("<i>Units spawn near team's Town Center or near camera center.</i>");
+        else if (!FusionCommands.SendCheat(cmd, arg)) LastClientMessage = L("Host'a bağlı değilsin.", "Not connected to the host.");
+        else LastClientMessage = L("Host'a gönderildi…", "Sent to the host…");
     }
 
-    private void SpawnUnit(string team, UnitType type)
+    private void SendSel(string op, IReadOnlyList<Unit> units, int n = 0)
     {
-        Unit unit = Unit.Create(type, team, FindSpawnLocation(team));
-        SetStatus($"Spawned {type} for {team} at {unit.transform.position:F1}");
+        foreach (var u in new List<Unit>(units))
+            if (u != null && !string.IsNullOrEmpty(u.unitId)) Send("sel." + op, $"{u.unitId}:{n}");
     }
 
-    // ==========================================
-    // TAB 3: INSTANT BUILDING SPAWNING
-    // ==========================================
-    private void DrawSpawnBuildingsTab()
+    private void SetStatus(string msg)
     {
-        GUILayout.Label("<b>Spawn Building For Team:</b>");
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Toggle(spawnTeam == "Player1", "Player 1 (Blue)")) spawnTeam = "Player1";
-        if (GUILayout.Toggle(spawnTeam == "Player2", "Player 2 (Red)")) spawnTeam = "Player2";
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(6);
-        GUILayout.Label("<b>Instant Building Construction:</b>");
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Barracks\n(Infantry)")) SpawnBuilding(spawnTeam, BuildingType.Barracks);
-        if (GUILayout.Button("Archery Range\n(Archers)")) SpawnBuilding(spawnTeam, BuildingType.ArcheryRange);
-        if (GUILayout.Button("Academy\n(Tech & Math)")) SpawnBuilding(spawnTeam, BuildingType.Academy);
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(4);
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Stable\n(Cavalry - Age II)")) SpawnBuilding(spawnTeam, BuildingType.Stable);
-        if (GUILayout.Button("Siege Workshop\n(Siege - Age II)")) SpawnBuilding(spawnTeam, BuildingType.SiegeWorkshop);
-        if (GUILayout.Button("Observatory\n(Numeric Adept)")) SpawnBuilding(spawnTeam, BuildingType.Observatory);
-        GUILayout.EndHorizontal();
-
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("House\n(+5 pop cap)")) SpawnBuilding(spawnTeam, BuildingType.House);
-        if (GUILayout.Button("Gathering Camp\n(drop-off)")) SpawnBuilding(spawnTeam, BuildingType.GatheringCamp);
-        GUILayout.EndHorizontal();
+        localStatus = msg;
+        Debug.Log($"[CheatConsole] {msg}");
     }
 
-    private bool SpawnBuilding(string team, BuildingType type)
+    private static void RevealValues()
     {
-        var gm = GridManager.Instance;
-        if (gm == null) return false;
-        int w = gm.gridSizeX, h = gm.gridSizeY;
-        float cell = gm.nodeRadius * 2f;
-        Vector2Int near = CoordinateUtility.WorldToGrid(FindSpawnLocation(team), w, h, cell);
-        Vector2Int? found = null;
-        foreach (var t in BuildingPlacementManager.ValidTilesAround(type, team, near, 30)) { found = t; break; }
-        if (found == null)
-        {
-            SetStatus($"No free {type} site near {team}'s base.");
-            return false;
-        }
-        Vector3 spawnPos = BuildingPlacementManager.SnapToFootprint(type, CoordinateUtility.GridToWorld(found.Value, w, h, cell));
-        spawnPos.y = MapVisualBuilder.GetTerrainHeightAtWorld(spawnPos);
-
-        Building b = Building.Create(type, team, spawnPos);
-        b.name = $"{team}_{type}_CheatSpawned";
-        GridManager.Instance?.StampBuildingObstacle(b);
-        SetStatus($"Spawned {type} for {team} at {spawnPos}");
-        return true;
+        foreach (var u in FogOfWarManager.RegisteredUnits) if (u != null) u.isValueRevealed = true;
     }
 
-    private Vector3 FindSpawnLocation(string team)
-    {
-        TownCenter[] tcs = FindObjectsByType<TownCenter>();
-        foreach (var tc in tcs)
-        {
-            if (tc != null && tc.teamId == team && !tc.IsDestroyed)
-            {
-                return tc.transform.position + new Vector3(UnityEngine.Random.Range(-4f, 4f), 0, UnityEngine.Random.Range(-4f, 4f));
-            }
-        }
-
-        Camera cam = Camera.main;
-        if (cam != null)
-        {
-            Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0));
-            Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
-            if (groundPlane.Raycast(ray, out float enter))
-            {
-                return ray.GetPoint(enter) + new Vector3(UnityEngine.Random.Range(-2f, 2f), 0, UnityEngine.Random.Range(-2f, 2f));
-            }
-        }
-        return Vector3.zero;
-    }
-
-    // ==========================================
-    // TAB 4: VISION & ENVIRONMENTAL WEATHER
-    // ==========================================
-    private void DrawVisionWeatherTab()
-    {
-        GUILayout.Label("<b>Fog of War & Vision:</b>");
-        if (FogOfWarManager.Instance != null)
-        {
-            bool cur = FogOfWarManager.Instance.revealAllMap;
-            if (GUILayout.Button(cur ? "🗺️ Fog of War: REVEALED (Click to Enable Fog)" : "🗺️ Fog of War: NORMAL (Click to Reveal All Map)"))
-            {
-                FogOfWarManager.Instance.revealAllMap = !cur;
-                SetStatus($"Fog of War revealAllMap: {FogOfWarManager.Instance.revealAllMap}");
-            }
-        }
-
-        GUILayout.Space(6);
-        GUILayout.Label("<b>Perspective Switch:</b>");
-        if (GUILayout.Button("🔄 Switch Player Perspective (Player 1 <-> Player 2) [Hotkey: F2]"))
-        {
-            if (SelectionManager.Instance != null)
-            {
-                SelectionManager.Instance.playerTeam = (SelectionManager.Instance.playerTeam == "Player1") ? "Player2" : "Player1";
-                SelectionManager.Instance.DeselectAll();
-                if (FogOfWarManager.Instance != null) FogOfWarManager.Instance.localPlayerTeam = SelectionManager.Instance.playerTeam;
-                if (PlayerEconomy.Instance != null) PlayerEconomy.Instance.NotifyResourcesChanged();
-                SetStatus($"Switched perspective to {SelectionManager.Instance.playerTeam}");
-            }
-        }
-
-        GUILayout.Space(6);
-        GUILayout.Label("<b>Value Visibility Cheats (Master Spec Section 26):</b>");
-        if (GUILayout.Button("👁️ Reveal All Enemy Values (MEASURE All on Map)"))
-        {
-            Unit[] allUnits = FindObjectsByType<Unit>();
-            int count = 0;
-            foreach (var u in allUnits)
-            {
-                if (u != null) { u.isValueRevealed = true; count++; }
-            }
-            SetStatus($"Revealed Value badges on {count} units on field!");
-        }
-
-        GUILayout.Space(6);
-        GUILayout.Label("<b>Environmental Weather Control:</b>");
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("☀️ Clear")) SetWeather(WeatherType.Clear);
-        if (GUILayout.Button("🌧️ Rain")) SetWeather(WeatherType.Rain);
-        if (GUILayout.Button("⛈️ Storm")) SetWeather(WeatherType.Storm);
-        if (GUILayout.Button("🔥 Heatwave")) SetWeather(WeatherType.Heatwave);
-        GUILayout.EndHorizontal();
-    }
-
-    private void SetWeather(WeatherType type)
-    {
-        if (WeatherManager.Instance != null)
-        {
-            WeatherManager.Instance.SetWeather(type);
-            SetStatus($"Forced environmental weather to: {type}");
-        }
-    }
-
-    // ==========================================
-    // TAB 5: GAME STATE & VICTORY / DEFEAT
-    // ==========================================
-    private void DrawGameStateTab()
-    {
-        GUILayout.Label("<b>Instant Victory / Defeat Testing:</b>");
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("🏆 Destroy Enemy TownCenter (Trigger Victory)"))
-        {
-            TriggerTownCenterDestruction(isEnemy: true);
-        }
-        if (GUILayout.Button("💀 Destroy Own TownCenter (Trigger Defeat)"))
-        {
-            TriggerTownCenterDestruction(isEnemy: false);
-        }
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(8);
-        GUILayout.Label("<b>Scene Control:</b>");
-        if (GUILayout.Button("🔄 Reload Current Scene"))
-        {
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-            SetStatus("Reloading scene...");
-        }
-    }
-
-    private void TriggerTownCenterDestruction(bool isEnemy)
-    {
-        string localTeam = (SelectionManager.Instance != null) ? SelectionManager.Instance.playerTeam : "Player1";
-        string targetTeam = isEnemy ? ((localTeam == "Player1") ? "Player2" : "Player1") : localTeam;
-
-        TownCenter[] tcs = FindObjectsByType<TownCenter>();
-        bool found = false;
-        foreach (var tc in tcs)
-        {
-            if (tc != null && tc.teamId == targetTeam && !tc.IsDestroyed)
-            {
-                tc.TakeDamage(999999);
-                found = true;
-                SetStatus($"Destroyed {targetTeam} TownCenter -> Victory condition will trigger!");
-                break;
-            }
-        }
-        if (!found)
-        {
-            SetStatus($"Could not find active TownCenter for {targetTeam}");
-        }
-    }
-
-    // ==========================================
-    // CLIENT CHEATS: host-side executor and the client's request window
-    // ==========================================
-    public static string LastCheatMessage { get; private set; } = "";
-    public static string LastClientMessage = "";
-
-    // Host only. `team` comes from the sending connection, never from the request body.
+    /// <summary>Host only. `team` comes from the sending connection (or the local host player), never from the request body.</summary>
     public bool ExecuteForTeam(string cmd, string arg, string team, out string message)
     {
-        bool ok = RunCheat(cmd, arg, team, out message);
+        bool ok = RunCheat(cmd ?? "", arg ?? "", team, out message);
         LastCheatMessage = message;
+        Debug.Log($"[CheatConsole] {team} {cmd} {arg}: {(ok ? "OK" : "FAIL")} {message}");
         return ok;
     }
 
@@ -1004,10 +323,28 @@ public class DebugCheatManager : MonoBehaviour
     {
         message = "ok";
         if (!CheatsAvailable || !CombatSystem.IsAuthority || (team != "Player1" && team != "Player2")) { message = "cheats unavailable"; return false; }
+        if (cmd.StartsWith("foe.", StringComparison.Ordinal)) { cmd = cmd.Substring(4); team = Opponent(team); }
         var eco = PlayerEconomy.Instance;
         switch (cmd)
         {
-            case "resources":
+            case "res":
+                switch (arg)
+                {
+                    case "all": AddResources(team, 500, 500, 500, 100); message = "+500 food/wood/gold, +100 essence"; return true;
+                    case "food": AddResources(team, 100, 0, 0, 0); message = "+100 food"; return true;
+                    case "wood": AddResources(team, 0, 100, 0, 0); message = "+100 wood"; return true;
+                    case "gold": AddResources(team, 0, 0, 100, 0); message = "+100 gold"; return true;
+                    case "essence": AddResources(team, 0, 0, 0, 50); message = "+50 essence"; return true;
+                    case "zero":
+                        var e = eco.GetEconomy(team);
+                        e.food = e.wood = e.gold = e.numberEssence = 0;
+                        eco.NotifyResourcesChanged();
+                        message = "Resources zeroed";
+                        return true;
+                }
+                message = $"unknown resource '{arg}'";
+                return false;
+            case "resources": // older clients
                 AddResources(team, 500, 500, 500, 100);
                 message = "+500 food/wood/gold, +100 essence";
                 return true;
@@ -1015,6 +352,12 @@ public class DebugCheatManager : MonoBehaviour
                 eco.GetEconomy(team).maxPopulation += 10;
                 eco.NotifyResourcesChanged();
                 message = "+10 max population";
+                return true;
+            case "speed":
+                if (!float.TryParse(arg, NumberStyles.Float, CultureInfo.InvariantCulture, out float speed) || Array.IndexOf(Speeds, speed) < 0)
+                { message = "speed must be 1, 5 or 10"; return false; }
+                GameData.DevProductionSpeed = speed;
+                message = $"Production speed x{speed:0}";
                 return true;
             case "tech":
             {
@@ -1030,25 +373,28 @@ public class DebugCheatManager : MonoBehaviour
                 message = "All ages and technologies unlocked";
                 return true;
             case "unit":
-                if (!Enum.TryParse(arg, out UnitType unitType)) { message = $"unknown unit '{arg}'"; return false; }
-                SpawnUnit(team, unitType);
-                message = $"Spawned {unitType}";
+            {
+                string[] parts = arg.Split('*');
+                int count = 1;
+                if (!Enum.TryParse(parts[0], out UnitType unitType) || (parts.Length > 1 && (!int.TryParse(parts[1], out count) || count < 1 || count > 10)))
+                { message = $"unknown unit '{arg}'"; return false; }
+                for (int i = 0; i < count; i++) Unit.Create(unitType, team, FindSpawnLocation(team));
+                message = $"Spawned {count}× {unitType} for {TeamColors.PlayerLabel(team)}";
                 return true;
+            }
             case "building":
-                if (!Enum.TryParse(arg, out BuildingType buildingType)) { message = $"unknown building '{arg}'"; return false; }
+                if (!Enum.TryParse(arg, out BuildingType buildingType) || buildingType == BuildingType.TownCenter) { message = $"unknown building '{arg}'"; return false; }
                 bool placed = SpawnBuilding(team, buildingType);
-                message = placed ? $"Spawned {buildingType}" : $"No free {buildingType} site near your base";
+                message = placed ? $"Spawned {buildingType} for {TeamColors.PlayerLabel(team)}" : $"No free {buildingType} site near the base";
                 return placed;
             case "weather":
-                if (!Enum.TryParse(arg, out WeatherType weather)) { message = $"unknown weather '{arg}'"; return false; }
-                SetWeather(weather);
+                if (!Enum.TryParse(arg, out WeatherType weather) || WeatherManager.Instance == null) { message = $"unknown weather '{arg}'"; return false; }
+                WeatherManager.Instance.SetWeather(weather);
                 message = $"Weather: {weather}";
                 return true;
-            case "speed":
-                if (!float.TryParse(arg, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float speed) || (speed != 1f && speed != 5f && speed != 10f))
-                { message = "speed must be 1, 5 or 10"; return false; }
-                GameData.DevProductionSpeed = speed;
-                message = $"Production speed x{speed:0}";
+            case "reveal_values":
+                RevealValues();
+                message = "All unit values revealed";
                 return true;
             case "heal_all":
                 int healed = 0;
@@ -1057,74 +403,198 @@ public class DebugCheatManager : MonoBehaviour
                 message = $"Healed {healed} units";
                 return true;
             case "win":
+            case "lose":
+            {
+                string target = cmd == "win" ? Opponent(team) : team;
                 foreach (var tc in FindObjectsByType<TownCenter>())
-                    if (tc != null && tc.teamId != team && !tc.IsDestroyed) { tc.TakeDamage(999999); message = "Enemy Town Center destroyed"; return true; }
-                message = "no enemy Town Center";
+                    if (tc != null && tc.teamId == target && !tc.IsDestroyed) { tc.TakeDamage(999999); message = $"{TeamColors.PlayerLabel(target)} Town Center destroyed"; return true; }
+                message = "no Town Center found";
                 return false;
-            default:
-                message = $"unknown cheat '{cmd}'";
-                return false;
+            }
+            case "proof_start":
+                if (ObeliskProofManager.Instance == null || !ObeliskProofManager.Instance.CheatStartEvent()) { message = "no Obelisk event possible now"; return false; }
+                message = "Obelisk proof event started";
+                return true;
+            case "proof_score":
+                if (ObeliskProofManager.Instance == null || !ObeliskProofManager.Instance.CheatScore(team)) { message = "no Obelisk on this map"; return false; }
+                message = $"Proof scored for {TeamColors.PlayerLabel(team)}";
+                return true;
+        }
+        if (cmd.StartsWith("sel.", StringComparison.Ordinal)) return RunUnitCheat(cmd.Substring(4), arg, team, out message);
+        if (cmd.StartsWith("bsel.", StringComparison.Ordinal)) return RunBuildingCheat(cmd.Substring(5), arg, out message);
+        message = $"unknown cheat '{cmd}'";
+        return false;
+    }
+
+    private static bool RunUnitCheat(string op, string arg, string team, out string message)
+    {
+        int colon = arg.LastIndexOf(':');
+        string id = colon >= 0 ? arg.Substring(0, colon) : arg;
+        int.TryParse(colon >= 0 ? arg.Substring(colon + 1) : "0", out int n);
+        Unit unit = null;
+        foreach (var u in FogOfWarManager.RegisteredUnits) if (u != null && u.unitId == id) { unit = u; break; }
+        if (unit == null || unit.IsDead) { message = "unit not found"; return false; }
+        switch (op)
+        {
+            case "heal": unit.currentHealth = unit.maxHealth; message = "Healed"; return true;
+            case "hp1": unit.currentHealth = 1; message = "Health set to 1"; return true;
+            case "kill": unit.TakeDamage(999999); message = "Killed"; return true;
+            case "set": unit.SetValue(n); message = $"Value = {unit.unitValue}"; return true;
+            case "inc": unit.ModifyValue(1); message = $"Value = {unit.unitValue}"; return true;
+            case "dec": unit.ModifyValue(-1); message = $"Value = {unit.unitValue}"; return true;
+            case "reveal": unit.isValueRevealed = true; message = "Value revealed"; return true;
+        }
+        if (op.StartsWith("cast.", StringComparison.Ordinal))
+        {
+            string castOp = op.Substring(5);
+            if (Array.IndexOf(CastOps, castOp) < 0) { message = $"unknown operation '{castOp}'"; return false; }
+            var caster = OperationService.NearestAdept(team, unit.transform.position, castOp);
+            bool ok = OperationService.TryCast(caster, castOp, unit, n, out string reason);
+            message = ok ? $"{castOp}: value {unit.unitValue}" : $"{castOp}: {reason}";
+            return ok;
+        }
+        message = $"unknown unit cheat '{op}'";
+        return false;
+    }
+
+    private static bool RunBuildingCheat(string op, string id, out string message)
+    {
+        Building building = null;
+        foreach (var b in FogOfWarManager.RegisteredBuildings) if (b != null && b.buildingId == id) { building = b; break; }
+        if (building == null || building.IsDestroyed) { message = "building not found"; return false; }
+        switch (op)
+        {
+            case "heal": building.currentHealth = building.maxHealth; message = "Building repaired"; return true;
+            case "hp1": building.currentHealth = 1; message = "Building health set to 1"; return true;
+            case "kill": building.TakeDamage(999999); message = "Building destroyed"; return true;
+        }
+        message = $"unknown building cheat '{op}'";
+        return false;
+    }
+
+    private static void CheatResearch(GameData.TechDef tech, string team)
+    {
+        // An age implies every earlier age, so the researched list stays consistent with currentAge.
+        if (tech.IsAge)
+            foreach (var t in GameData.Technologies)
+                if (t.IsAge && t.age > 1 && t.age < tech.age) PlayerEconomy.Instance.CompleteResearch(t, team);
+        PlayerEconomy.Instance.CompleteResearch(tech, team);
+    }
+
+    private static void AddResources(string team, int f, int w, int g, int ess)
+    {
+        var eco = PlayerEconomy.Instance.GetEconomy(team);
+        eco.food += f;
+        eco.wood += w;
+        eco.gold += g;
+        eco.numberEssence = Mathf.Min(GameData.Constants.essenceStorageCap, eco.numberEssence + ess);
+        PlayerEconomy.Instance.NotifyResourcesChanged();
+    }
+
+    private static bool SpawnBuilding(string team, BuildingType type)
+    {
+        var gm = GridManager.Instance;
+        if (gm == null) return false;
+        int w = gm.gridSizeX, h = gm.gridSizeY;
+        float cell = gm.nodeRadius * 2f;
+        Vector2Int near = CoordinateUtility.WorldToGrid(FindSpawnLocation(team), w, h, cell);
+        Vector2Int? found = null;
+        foreach (var t in BuildingPlacementManager.ValidTilesAround(type, team, near, 30)) { found = t; break; }
+        if (found == null) return false;
+        Vector3 pos = BuildingPlacementManager.SnapToFootprint(type, CoordinateUtility.GridToWorld(found.Value, w, h, cell));
+        pos.y = MapVisualBuilder.GetTerrainHeightAtWorld(pos);
+        Building b = Building.Create(type, team, pos);
+        b.name = $"{team}_{type}_CheatSpawned";
+        gm.StampBuildingObstacle(b);
+        return true;
+    }
+
+    private static Vector3 FindSpawnLocation(string team)
+    {
+        foreach (var tc in FindObjectsByType<TownCenter>())
+            if (tc != null && tc.teamId == team && !tc.IsDestroyed)
+                return tc.transform.position + new Vector3(UnityEngine.Random.Range(-4f, 4f), 0, UnityEngine.Random.Range(-4f, 4f));
+        Camera cam = Camera.main;
+        if (cam != null && new Plane(Vector3.up, Vector3.zero).Raycast(cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0)), out float enter))
+            return cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0)).GetPoint(enter);
+        return Vector3.zero;
+    }
+
+    // ==========================================
+    // Layout helpers and styles
+    // ==========================================
+    private void Section(string title)
+    {
+        GUILayout.Space(8);
+        GUILayout.Label(title, sSection);
+    }
+
+    private void Row(int columns, params (string label, Action act)[] items) => Row(columns, 30f, items);
+
+    private void Row(int columns, float height, params (string label, Action act)[] items)
+    {
+        float colW = (windowRect.width - 52f) / columns - 6f; // window padding + scrollbar, minus button margins
+        for (int i = 0; i < items.Length; i += columns)
+        {
+            GUILayout.BeginHorizontal();
+            for (int c = 0; c < columns; c++)
+            {
+                if (i + c < items.Length)
+                {
+                    if (GUILayout.Button(items[i + c].label, sButton, GUILayout.Height(height), GUILayout.Width(colW))) items[i + c].act();
+                }
+            }
+            GUILayout.EndHorizontal();
         }
     }
 
-    private void DrawClientCheatWindow(int windowId)
+    private static GUIStyle sWindow, sTab, sSection, sButton, sToggle, sInfo, sMuted, sStatus, sStatusBar;
+
+    private static Texture2D Solid(Color c)
     {
-        GUILayout.Space(4);
-        GUI.color = Color.yellow;
-        GUILayout.Label(string.IsNullOrEmpty(LastClientMessage) ? "Komutlar host'a gider ve senin takımına uygulanır." : LastClientMessage);
-        GUI.color = Color.white;
-        scrollPosition = GUILayout.BeginScrollView(scrollPosition, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-
-        GUILayout.Label("<b>Ekonomi</b>");
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("+500 Kaynak")) SendCheat("resources");
-        if (GUILayout.Button("+10 Nüfus")) SendCheat("pop");
-        if (GUILayout.Button("Tüm Çağlar/Teknolojiler")) SendCheat("unlock_all");
-        GUILayout.EndHorizontal();
-        GUILayout.BeginHorizontal();
-        foreach (float speed in new[] { 1f, 5f, 10f })
-            if (GUILayout.Button($"Üretim x{speed:0}")) SendCheat("speed", speed.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        GUILayout.EndHorizontal();
-
-        GUILayout.Label("<b>Birim üret</b>");
-        GUILayout.BeginHorizontal();
-        int column = 0;
-        foreach (UnitType type in Enum.GetValues(typeof(UnitType)))
-        {
-            if (GUILayout.Button(type.ToString())) SendCheat("unit", type.ToString());
-            if (++column % 3 == 0) { GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }
-        }
-        GUILayout.EndHorizontal();
-
-        GUILayout.Label("<b>Bina kur</b>");
-        GUILayout.BeginHorizontal();
-        column = 0;
-        foreach (BuildingType type in new[] { BuildingType.Barracks, BuildingType.ArcheryRange, BuildingType.Academy, BuildingType.Stable, BuildingType.SiegeWorkshop, BuildingType.Observatory, BuildingType.House, BuildingType.GatheringCamp })
-        {
-            if (GUILayout.Button(type.ToString())) SendCheat("building", type.ToString());
-            if (++column % 3 == 0) { GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }
-        }
-        GUILayout.EndHorizontal();
-
-        GUILayout.Label("<b>Hava</b>");
-        GUILayout.BeginHorizontal();
-        foreach (WeatherType weather in new[] { WeatherType.Clear, WeatherType.Rain, WeatherType.Storm, WeatherType.Heatwave })
-            if (GUILayout.Button(weather.ToString())) SendCheat("weather", weather.ToString());
-        GUILayout.EndHorizontal();
-
-        GUILayout.Label("<b>Savaş</b>");
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Tüm Birimleri İyileştir")) SendCheat("heal_all");
-        if (GUILayout.Button("Rakip Town Center'ı Yık (Zafer)")) SendCheat("win");
-        GUILayout.EndHorizontal();
-
-        GUILayout.EndScrollView();
-        if (GUILayout.Button("Kapat (F1)", GUILayout.Height(24))) isOpen = false;
-        GUI.DragWindow(new Rect(0, 0, 10000, 30));
+        var t = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
+        t.SetPixel(0, 0, c);
+        t.Apply();
+        return t;
     }
 
-    private static void SendCheat(string cmd, string arg = "")
+    private static void EnsureStyles()
     {
-        if (!FusionCommands.SendCheat(cmd, arg)) LastClientMessage = "Host'a bağlı değilsin.";
+        if (sWindow != null && sWindow.normal.background != null) return;
+        var gold = new Color(0.95f, 0.78f, 0.38f);
+        var text = new Color(0.93f, 0.9f, 0.84f);
+        var muted = new Color(0.68f, 0.64f, 0.58f);
+
+        sWindow = new GUIStyle(GUI.skin.window) { fontSize = 16, fontStyle = FontStyle.Bold, padding = new RectOffset(14, 14, 34, 12), alignment = TextAnchor.UpperCenter };
+        sWindow.normal.background = sWindow.onNormal.background = Solid(new Color(0.11f, 0.1f, 0.09f, 0.97f));
+        sWindow.normal.textColor = sWindow.onNormal.textColor = gold;
+
+        sTab = new GUIStyle(GUI.skin.button) { fontSize = 14, fontStyle = FontStyle.Bold };
+        sTab.normal.background = Solid(new Color(0.2f, 0.18f, 0.15f));
+        sTab.hover.background = Solid(new Color(0.28f, 0.25f, 0.2f));
+        sTab.onNormal.background = sTab.onHover.background = sTab.active.background = sTab.onActive.background = Solid(new Color(0.55f, 0.42f, 0.18f));
+        sTab.normal.textColor = sTab.hover.textColor = muted;
+        sTab.onNormal.textColor = sTab.onHover.textColor = sTab.active.textColor = Color.white;
+
+        sSection = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, margin = new RectOffset(2, 2, 4, 4) };
+        sSection.normal.textColor = gold;
+
+        sButton = new GUIStyle(GUI.skin.button) { fontSize = 13, wordWrap = true, richText = true, alignment = TextAnchor.MiddleCenter, margin = new RectOffset(3, 3, 3, 3) };
+        sButton.normal.background = Solid(new Color(0.24f, 0.21f, 0.17f));
+        sButton.hover.background = Solid(new Color(0.34f, 0.29f, 0.22f));
+        sButton.active.background = Solid(new Color(0.55f, 0.42f, 0.18f));
+        sButton.normal.textColor = sButton.hover.textColor = sButton.active.textColor = text;
+
+        sToggle = new GUIStyle(GUI.skin.toggle) { fontSize = 13 };
+        sToggle.normal.textColor = sToggle.onNormal.textColor = sToggle.hover.textColor = sToggle.onHover.textColor = text;
+
+        sInfo = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true, richText = true };
+        sInfo.normal.textColor = text;
+        sMuted = new GUIStyle(sInfo) { fontStyle = FontStyle.Italic };
+        sMuted.normal.textColor = muted;
+        sStatus = new GUIStyle(sInfo) { alignment = TextAnchor.MiddleLeft };
+        sStatus.normal.textColor = gold;
+        sStatusBar = new GUIStyle { padding = new RectOffset(8, 4, 4, 4), margin = new RectOffset(0, 0, 8, 0) };
+        sStatusBar.normal.background = Solid(new Color(0.07f, 0.065f, 0.06f));
     }
 }

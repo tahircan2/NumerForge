@@ -121,7 +121,7 @@ public class SelectionManager : MonoBehaviour
             return true;
         }
         if (!Mouse.current.leftButton.wasReleasedThisFrame) return true;
-        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return true;
+        if (DebugCheatManager.BlocksPointer || (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())) return true;
 
         attackMoveArmed = false;
         Ray ray = Camera.main.ScreenPointToRay(Mouse.current.position.ReadValue());
@@ -208,7 +208,7 @@ public class SelectionManager : MonoBehaviour
         }
 
         // Prevent world raycasts and drag box when clicking over UI
-        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+        if (DebugCheatManager.BlocksPointer || (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()))
         {
             if (Mouse.current.leftButton.wasReleasedThisFrame)
             {
@@ -687,7 +687,7 @@ public class SelectionManager : MonoBehaviour
         if (BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing) return;
         if (AoEHUDManager.OperationTargeting) return;
 
-        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+        if (DebugCheatManager.BlocksPointer || (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()))
         {
             return;
         }

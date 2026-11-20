@@ -215,7 +215,7 @@ public class RTSCameraController : MonoBehaviour
         // 1. Mouse down: initiate potential drag if not over UI
         if ((rightPressedThisFrame && canRightDrag) || middlePressedThisFrame)
         {
-            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+            if (DebugCheatManager.BlocksPointer || (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()))
             {
                 isTrackingDrag = false;
                 IsDraggingMap = false;
@@ -331,7 +331,7 @@ public class RTSCameraController : MonoBehaviour
     private void HandleZoom()
     {
         if (Mouse.current == null) return;
-        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+        if (DebugCheatManager.BlocksPointer || (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())) return;
 
         // Windows reports 120 per wheel notch, other platforms ~1: one notch = one zoom step either way.
         float scrollY = Mouse.current.scroll.ReadValue().y;

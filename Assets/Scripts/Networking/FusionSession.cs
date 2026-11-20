@@ -625,7 +625,7 @@ public class FusionCommands : SimulationBehaviour
     [Rpc(TickAligned = false)]
     private static void Rpc_Cheat(NetworkRunner runner, string cmd, string arg, RpcInfo info = default)
     {
-        if (!FusionSession.IsCurrentRunner(runner) || !runner.IsServer || info.Source == runner.LocalPlayer || cmd.Length > 32 || arg.Length > 32) return;
+        if (!FusionSession.IsCurrentRunner(runner) || !runner.IsServer || info.Source == runner.LocalPlayer || cmd.Length > 32 || arg.Length > 64) return;
         string team = FusionSession.TeamOf(runner, info.Source);
         string msg = "cheats disabled";
         bool ok = DebugCheatManager.Instance != null && DebugCheatManager.Instance.ExecuteForTeam(cmd, arg, team, out msg);

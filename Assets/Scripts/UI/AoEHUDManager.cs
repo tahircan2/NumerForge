@@ -435,7 +435,7 @@ public class AoEHUDManager : MonoBehaviour
             : "Player1";
 
         // F1: Select and Focus Town Center
-        if (kb.f1Key.wasPressedThisFrame)
+        if (kb.f1Key.wasPressedThisFrame && !DebugCheatManager.CheatsAvailable) // with cheats on, F1 opens the cheat menu
         {
             TownCenter[] tcs = FindObjectsByType<TownCenter>(FindObjectsInactive.Exclude);
             TownCenter myTC = null;
