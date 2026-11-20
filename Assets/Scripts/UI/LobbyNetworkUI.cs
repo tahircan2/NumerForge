@@ -300,9 +300,9 @@ public class LobbyNetworkUI : MonoBehaviour
         cheatsBtn = CreateButton(lobbyPanel, "CheatsBtn", new Vector2(285, -262), new Vector2(200, 48), UiTheme.ButtonWood, () => OnToggleCheats());
         cheatsBtnText = cheatsBtn.GetComponentInChildren<TextMeshProUGUI>();
 
-        if (Debug.isDebugBuild)
+        if (Debug.isDebugBuild) // right of the AI status line; release builds show only the status
         {
-            fogToggleBtn = CreateButton(lobbyPanel, "FogToggleBtn", new Vector2(-250, -312), new Vector2(330, 34), UiTheme.ButtonWood, () => OnToggleFog());
+            fogToggleBtn = CreateButton(lobbyPanel, "FogToggleBtn", new Vector2(250, -312), new Vector2(330, 34), UiTheme.ButtonWood, () => OnToggleFog());
             fogToggleBtnText = fogToggleBtn.GetComponentInChildren<TextMeshProUGUI>();
             fogToggleBtnText.text = "Savaş Sisi: NORMAL";
         }
@@ -329,17 +329,19 @@ public class LobbyNetworkUI : MonoBehaviour
         }
     }
 
-    // V12: emblem above the lobby card, main menu, credits card, and the loading screen (last child, covers the lobby).
+    // V12: corner emblem, main menu, credits card, and the loading screen (last child, covers the lobby).
     private void BuildBranding(GameObject root)
     {
         var logo = UiTheme.Icon("Logo");
-        var top = UiTheme.Rect(root, "Logo", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
-        topLogo = top.gameObject;
-        top.pivot = new Vector2(0.5f, 1f);
-        top.sizeDelta = new Vector2(120f, 120f);
-        top.anchoredPosition = new Vector2(0f, -8f);
+        var halo = UiTheme.Light(root, "EmblemHalo", Vector2.one, Vector2.one, new Color(0.35f, 0.62f, 1f, 0.28f));
+        UiTheme.At(halo.rectTransform, Vector2.one, new Vector2(0.5f, 0.5f), new Vector2(-136f, -120f), new Vector2(300f, 300f));
+        halo.raycastTarget = false;
+        halo.gameObject.AddComponent<UiBreath>().period = 6f;
+        var top = UiTheme.Rect(root, "Logo", Vector2.one, Vector2.one);
+        UiTheme.At(top, Vector2.one, Vector2.one, new Vector2(-48f, -32f), new Vector2(176f, 176f));
         var topImg = top.gameObject.AddComponent<Image>();
         topImg.sprite = logo;
+        topImg.preserveAspect = true;
         topImg.raycastTarget = false;
 
         backBtn = UiTheme.Button(root, "BackBtn", new Vector2(0f, 1f), new Vector2(0f, 1f), "‹ Ana Menü", UiTheme.ButtonWood,
@@ -347,9 +349,9 @@ public class LobbyNetworkUI : MonoBehaviour
         Place(backBtn, new Vector2(0f, 1f), new Vector2(200f, 44f), new Vector2(24f, -24f));
 
         GameObject credits = null, settings = null;
-        BuildMainMenu(root, logo, () => credits.SetActive(true), () => settings.SetActive(true));
+        BuildMainMenu(root, () => credits.SetActive(true), () => settings.SetActive(true));
 
-        BuildConnectScreen(root, logo);
+        BuildConnectScreen(root);
 
         credits = UiTheme.Panel(root, "Credits", new Vector2(0.25f, 0.1f), new Vector2(0.75f, 0.9f), UiTheme.WoodDark).gameObject;
         credits.SetActive(false);
@@ -443,7 +445,6 @@ public class LobbyNetworkUI : MonoBehaviour
         Tween.Custom(group, new TweenSettings<float>(1f, 0f, settings), (g, a) => g.alpha = a).OnComplete(Finish);
     }
     private Image leftShade, lobbyShade;
-    private GameObject topLogo;
 
     // One live backdrop under every screen (menu, create/join, lobby): hero render with slow zoom + mouse parallax, grade
     // shades, light shafts, a rune seal over the landscape and drifting embers.
@@ -498,40 +499,28 @@ public class LobbyNetworkUI : MonoBehaviour
     {
         bool front = (menuRoot != null && menuRoot.activeSelf) || (connectRoot != null && connectRoot.activeSelf);
         if (lobbyPanel != null) lobbyPanel.SetActive(!front);
-        if (topLogo != null) topLogo.SetActive(!front);
         if (backBtn != null) backBtn.gameObject.SetActive(!front);
         if (leftShade != null) leftShade.enabled = front;
         if (lobbyShade != null) lobbyShade.enabled = !front;
     }
 
-    // Left column (emblem, title, glass menu entries) over the live hero backdrop.
-    private void BuildMainMenu(GameObject root, Sprite logo, Action openCredits, Action openSettings)
+    // Logo, tagline and glass menu entries in the left column; the emblem is the shared corner one (BuildBranding).
+    private void BuildMainMenu(GameObject root, Action openCredits, Action openSettings)
     {
         menuRoot = UiTheme.Rect(root, "MainMenu", Vector2.zero, Vector2.one).gameObject;
 
-        var emblem = UiTheme.Rect(menuRoot, "Emblem", Vector2.up, Vector2.up);
-        UiTheme.At(emblem, Vector2.up, Vector2.up, new Vector2(150f, -44f), new Vector2(236f, 236f));
-        var emblemImg = emblem.gameObject.AddComponent<Image>();
-        emblemImg.sprite = logo;
-        emblemImg.preserveAspect = true;
-        emblemImg.raycastTarget = false;
-        var halo = UiTheme.Light(menuRoot, "EmblemHalo", Vector2.up, Vector2.up, new Color(0.35f, 0.62f, 1f, 0.28f));
-        UiTheme.At(halo.rectTransform, Vector2.up, Vector2.up, new Vector2(78f, 28f), new Vector2(380f, 380f));
-        halo.transform.SetSiblingIndex(emblem.GetSiblingIndex());
-        halo.gameObject.AddComponent<UiBreath>().period = 6f;
-
         var title = UiTheme.Rect(menuRoot, "Title", Vector2.up, Vector2.up);
-        UiTheme.At(title, Vector2.up, Vector2.up, new Vector2(128f, -262f), new Vector2(780f, 175f));
+        UiTheme.At(title, Vector2.up, Vector2.up, new Vector2(MenuX, -48f), new Vector2(700f, 157f));
         var titleImg = title.gameObject.AddComponent<Image>();
         titleImg.sprite = Resources.Load<Sprite>("UI/NF_Logo");
         titleImg.preserveAspect = true;
         titleImg.raycastTarget = false;
         var tagline = UiTheme.Text(menuRoot, "Tagline", Vector2.up, Vector2.up, Vector2.zero, Vector2.zero, UiTheme.SizeBody, UiTheme.Muted,
             "GERÇEK ZAMANLI STRATEJİ", TextAlignmentOptions.MidlineLeft);
-        UiTheme.At(tagline.rectTransform, Vector2.up, Vector2.up, new Vector2(150f, -414f), new Vector2(640f, 34f));
+        UiTheme.At(tagline.rectTransform, Vector2.up, Vector2.up, new Vector2(MenuX + 8f, -218f), new Vector2(640f, 34f));
         UiTheme.Spaced(tagline, 18f);
         var rule = UiTheme.Divider(menuRoot, "Rule", Vector2.up, Vector2.up);
-        UiTheme.At(rule.rectTransform, Vector2.up, Vector2.up, new Vector2(140f, -456f), new Vector2(520f, 22f));
+        UiTheme.At(rule.rectTransform, Vector2.up, Vector2.up, new Vector2(MenuX, -260f), new Vector2(520f, 22f));
 
         var items = new (string label, Action act)[]
         {
@@ -544,7 +533,7 @@ public class LobbyNetworkUI : MonoBehaviour
             ("ÇIKIŞ", QuitGame),
         };
         var menuItems = UiTheme.Rect(menuRoot, "MenuItems", Vector2.up, Vector2.up);
-        UiTheme.At(menuItems, Vector2.up, Vector2.up, new Vector2(140f, -496f), new Vector2(560f, 444f));
+        UiTheme.At(menuItems, Vector2.up, Vector2.up, new Vector2(MenuX, MenuTop), new Vector2(560f, 444f));
         for (int i = 0; i < items.Length; i++)
         {
             var b = UiTheme.MenuItem(menuItems.gameObject, "Menu_" + i, Vector2.up, Vector2.up, items[i].label,
@@ -556,11 +545,11 @@ public class LobbyNetworkUI : MonoBehaviour
 
         var ver = UiTheme.Text(menuRoot, "Version", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, UiTheme.SizeSmall,
             UiTheme.Muted * 0.85f, "NumerForge  ·  v" + Application.version, TextAlignmentOptions.MidlineLeft);
-        UiTheme.At(ver.rectTransform, Vector2.zero, Vector2.zero, new Vector2(144f, 36f), new Vector2(260f, 30f));
+        UiTheme.At(ver.rectTransform, Vector2.zero, Vector2.zero, new Vector2(MenuX + 4f, 36f), new Vector2(260f, 30f));
         // Credits leave the main column so seven large entries still fit the 864-unit compact height.
         var credits = UiTheme.Text(menuRoot, "CreditsLink", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, UiTheme.SizeSmall,
             UiTheme.GoldText, "Emeği geçenler", TextAlignmentOptions.MidlineLeft, true);
-        UiTheme.At(credits.rectTransform, Vector2.zero, Vector2.zero, new Vector2(410f, 36f), new Vector2(240f, 30f));
+        UiTheme.At(credits.rectTransform, Vector2.zero, Vector2.zero, new Vector2(MenuX + 270f, 36f), new Vector2(240f, 30f));
         credits.raycastTarget = true;
         var creditsButton = credits.gameObject.AddComponent<NfButton>();
         creditsButton.Bind(null, credits);
@@ -578,6 +567,7 @@ public class LobbyNetworkUI : MonoBehaviour
         UiTheme.At(profileText.rectTransform, Vector2.right, Vector2.right, new Vector2(-48f, 36f), new Vector2(560f, 30f));
     }
 
+    private const float MenuX = 120f, MenuTop = -320f;
     private GameObject continueItem;
     private TextMeshProUGUI profileText;
     private int profileLanguage = -1;
@@ -588,11 +578,10 @@ public class LobbyNetworkUI : MonoBehaviour
         if (continueItem == null) return;
         continueItem.SetActive(PlayerPrefs.HasKey(LastPresetKey));
         var items = continueItem.transform.parent;
-        float top = menuHeight >= 1080f || menuHeight < 1f ? -496f : -290f;
         int n = 0;
         for (int i = 0; i < items.childCount; i++) if (items.GetChild(i).gameObject.activeSelf) n++;
-        // Fill the space between the header and the version line, never more than the original 76-unit rhythm.
-        float step = Mathf.Min(76f, (Mathf.Max(menuHeight, 864f) + top - 78f - 64f) / Mathf.Max(1, n - 1));
+        // Fill the space between the header and the version line, at most an 84-unit rhythm.
+        float step = Mathf.Min(84f, (Mathf.Max(menuHeight, 864f) + MenuTop - 78f - 64f) / Mathf.Max(1, n - 1));
         int row = 0;
         for (int i = 0; i < items.childCount; i++)
         {
@@ -644,19 +633,6 @@ public class LobbyNetworkUI : MonoBehaviour
         float height = menu.rect.height;
         if (height < 1f || Mathf.Abs(height - menuHeight) < .1f) return;
         menuHeight = height;
-        bool compact = height < 1080f; // seven 64-unit entries need the full 1080 below the tall header
-        // Keep the original logo beside the compact header while preserving the menu targets.
-        var emblem=(RectTransform)menu.Find("Emblem");
-        emblem.gameObject.SetActive(true);
-        UiTheme.At(emblem,compact?Vector2.one:Vector2.up,compact?Vector2.one:Vector2.up,
-            compact?new Vector2(-80,-32):new Vector2(150,-44),new Vector2(236,236));
-        var halo=(RectTransform)menu.Find("EmblemHalo");halo.gameObject.SetActive(true);
-        UiTheme.At(halo,compact?Vector2.one:Vector2.up,compact?Vector2.one:Vector2.up,
-            compact?new Vector2(-8,40):new Vector2(78,28),new Vector2(380,380));
-        ((RectTransform)menu.Find("Title")).anchoredPosition = new Vector2(144f, compact ? -48f : -270f);
-        ((RectTransform)menu.Find("Tagline")).anchoredPosition = new Vector2(150f, compact ? -208f : -414f);
-        ((RectTransform)menu.Find("Rule")).anchoredPosition = new Vector2(140f, compact ? -250f : -456f);
-        ((RectTransform)menu.Find("MenuItems")).anchoredPosition = new Vector2(140f, compact ? -290f : -496f);
         RefreshMenuEntries();
     }
 
@@ -994,52 +970,45 @@ public class LobbyNetworkUI : MonoBehaviour
     private static bool CodeValid(string code) => code.Length >= 3 && code.Length <= 24 && System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-Z0-9_-]+$");
 
     // Create/join screen: the same live backdrop with one glass card on the left holding the form.
-    private void BuildConnectScreen(GameObject root, Sprite logo)
+    private void BuildConnectScreen(GameObject root)
     {
         connectRoot = UiTheme.Rect(root, "ConnectScreen", Vector2.zero, Vector2.one).gameObject;
 
         var card = UiTheme.Panel(connectRoot, "Card", Vector2.up, Vector2.up).rectTransform;
-        UiTheme.At(card, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(120f, 0f), new Vector2(760f, 820f));
+        UiTheme.At(card, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(120f, 0f), new Vector2(760f, 724f));
         card.gameObject.AddComponent<UiEntrance>().from = new Vector2(-50f, 0f);
         var cg = card.gameObject;
 
-        var emblem = UiTheme.Rect(cg, "Emblem", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
-        UiTheme.At(emblem, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(150f, 150f));
-        var emblemImg = emblem.gameObject.AddComponent<Image>();
-        emblemImg.sprite = logo;
-        emblemImg.preserveAspect = true;
-        emblemImg.raycastTarget = false;
-
-        connectTitle = UiTheme.Text(cg, "Title", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(40f, -236f), new Vector2(-40f, -150f),
+        connectTitle = UiTheme.Text(cg, "Title", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(40f, -140f), new Vector2(-40f, -54f),
             64f, UiTheme.GoldText, "", TextAlignmentOptions.Center, true);
         UiTheme.Spaced(connectTitle, 8f);
         var cardRule = UiTheme.Divider(cg, "Rule", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
-        UiTheme.At(cardRule.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -250f), new Vector2(520f, 22f));
+        UiTheme.At(cardRule.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -154f), new Vector2(520f, 22f));
 
-        connectHint = UiTheme.Text(cg, "Hint", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(60f, -380f), new Vector2(-60f, -280f),
+        connectHint = UiTheme.Text(cg, "Hint", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(60f, -284f), new Vector2(-60f, -184f),
             UiTheme.SizeBody, UiTheme.Muted, "", TextAlignmentOptions.Top);
         connectHint.textWrappingMode = TextWrappingModes.Normal;
         connectHint.enableAutoSizing = false;
 
-        var codeLabel = UiTheme.Text(cg, "CodeLabel", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(70f, -430f), new Vector2(-70f, -396f),
+        var codeLabel = UiTheme.Text(cg, "CodeLabel", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(70f, -334f), new Vector2(-70f, -300f),
             UiTheme.SizeBody, UiTheme.GoldText, "ODA KODU", TextAlignmentOptions.MidlineLeft);
         UiTheme.Spaced(codeLabel, 10f);
         connectCodeInput = UiTheme.Input(cg, "CodeInput", new Vector2(0f, 1f), new Vector2(1f, 1f), "örn. K7M2Q", 34f);
         var inRt = (RectTransform)connectCodeInput.transform;
-        inRt.offsetMin = new Vector2(70f, -520f); inRt.offsetMax = new Vector2(-250f, -440f);
+        inRt.offsetMin = new Vector2(70f, -424f); inRt.offsetMax = new Vector2(-250f, -344f);
         connectCodeInput.characterLimit = 24;
         connectCodeInput.onValidateInput = (_, __, ch) => char.IsLetterOrDigit(ch) || ch == '-' || ch == '_' ? char.ToUpperInvariant(ch) : '\0';
         connectCodeInput.onSubmit.AddListener(_ => OnConnectGo());
         newCodeBtn = UiTheme.Button(cg, "NewCodeBtn", new Vector2(1f, 1f), new Vector2(1f, 1f), "Yeni Kod", UiTheme.ButtonWood,
             () => connectCodeInput.text = RandomCode(), UiTheme.SizeBody);
-        UiTheme.At((RectTransform)newCodeBtn.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-70f, -440f), new Vector2(160f, 80f));
+        UiTheme.At((RectTransform)newCodeBtn.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-70f, -344f), new Vector2(160f, 80f));
 
         connectGoBtn = UiTheme.Button(cg, "GoBtn", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), "", UiTheme.ButtonBronze, OnConnectGo, 30f);
-        UiTheme.At((RectTransform)connectGoBtn.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -560f), new Vector2(620f, 92f));
+        UiTheme.At((RectTransform)connectGoBtn.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -464f), new Vector2(620f, 92f));
         connectGoLabel = connectGoBtn.GetComponentInChildren<TextMeshProUGUI>();
         UiTheme.Spaced(connectGoLabel, 8f);
 
-        connectStatus = UiTheme.Text(cg, "Status", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(70f, -730f), new Vector2(-70f, -680f),
+        connectStatus = UiTheme.Text(cg, "Status", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(70f, -634f), new Vector2(-70f, -584f),
             UiTheme.SizeBody, UiTheme.Muted, "", TextAlignmentOptions.Top);
         connectStatus.textWrappingMode = TextWrappingModes.Normal;
         connectStatus.enableAutoSizing = false;
