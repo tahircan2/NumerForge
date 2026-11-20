@@ -176,6 +176,22 @@ public class UnityLiveStateBridge : MonoBehaviour
         }
     }
 
+    /// <summary>Lobby return: pause and drop the last match's views. The bridge is never destroyed mid-session, because
+    /// Mono keeps the port after Close and a recreated bridge could not bind it (the next match had no live data).</summary>
+    public void ResetForLobby()
+    {
+        serving = false;
+        lastSeenBuildings.Clear();
+        recentlyDeadUnits.Clear();
+        cachedSnapshotP1 = cachedSnapshotP2 = cachedResourcesP1 = cachedResourcesP2 = cachedArmyP1 = cachedArmyP2 = "{}";
+        cachedTechP1 = cachedTechP2 = cachedWeatherP1 = cachedWeatherP2 = "{}";
+        cachedEnemiesP1 = cachedEnemiesP2 = "[]";
+        cachedEventsP1 = cachedEventsP2 = "{\"events\":[]}";
+        cachedBuildSitesP1 = cachedBuildSitesP2 = "{\"build_sites\":[]}";
+        lastSnapshotUpdateTime = 0f;
+        lastBuildSitesUpdateTime = -999f;
+    }
+
     private void OnDestroy()
     {
         UnityEngine.SceneManagement.SceneManager.sceneLoaded -= ForgetLastSeen;

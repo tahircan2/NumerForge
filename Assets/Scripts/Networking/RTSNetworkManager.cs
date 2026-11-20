@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -371,6 +371,7 @@ public class RTSNetworkManager : MonoBehaviour
         lobbyState = NetworkLobbyState.InGame;
         matchStartTime = Time.time;
         Debug.Log("[RTSNetworkManager] 🚀 MATCH STARTED! Authoritative gameplay is live.");
+        if (isHost && UnityLiveStateBridge.Instance != null) UnityLiveStateBridge.Instance.StartBridgeServer(); // also after a lobby reload
         if (isHost && !offline) FusionCommands.SendLobbyState(this);
         OnLobbyStateChanged?.Invoke();
         OnMatchStarted?.Invoke();
@@ -389,12 +390,11 @@ public class RTSNetworkManager : MonoBehaviour
         StartCoroutine(ReloadLobbyScene(told ? 0.5f : 0f));
     }
 
-    // DontDestroyOnLoad session objects would carry the old match into the lobby (the bridge also kept the host port,
-    // so a reloaded host became a client); the scene setup recreates them.
+    // DontDestroyOnLoad session objects would carry the old match into the lobby; the scene setup recreates them.
+    // The AI bridge is reset instead: it keeps its port, which a recreated bridge could not bind again.
     public static IEnumerator ReloadLobbyScene(float delay = 0f)
     {
-        // First: a reloading client polls /lobby_status, and the old match must not answer "match started".
-        if (UnityLiveStateBridge.Instance != null) Destroy(UnityLiveStateBridge.Instance.gameObject);
+        if (UnityLiveStateBridge.Instance != null) UnityLiveStateBridge.Instance.ResetForLobby();
         if (delay > 0f) yield return new WaitForSecondsRealtime(delay);
         if (ClientNetworkSync.Instance != null) Destroy(ClientNetworkSync.Instance.gameObject);
         if (NetworkedActionRequest.Instance != null) Destroy(NetworkedActionRequest.Instance.gameObject);
