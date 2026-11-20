@@ -520,10 +520,12 @@ public class LobbyNetworkUI : MonoBehaviour
         halo.transform.SetSiblingIndex(emblem.GetSiblingIndex());
         halo.gameObject.AddComponent<UiBreath>().period = 6f;
 
-        var title = UiTheme.Text(menuRoot, "Title", Vector2.up, Vector2.up, Vector2.zero, Vector2.zero, 88f, UiTheme.GoldText,
-            "NUMERFORGE", TextAlignmentOptions.MidlineLeft, true);
-        UiTheme.At(title.rectTransform, Vector2.up, Vector2.up, new Vector2(144f, -270f), new Vector2(940f, 150f));
-        UiTheme.Spaced(title, 8f);
+        var title = UiTheme.Rect(menuRoot, "Title", Vector2.up, Vector2.up);
+        UiTheme.At(title, Vector2.up, Vector2.up, new Vector2(128f, -262f), new Vector2(780f, 175f));
+        var titleImg = title.gameObject.AddComponent<Image>();
+        titleImg.sprite = Resources.Load<Sprite>("UI/NF_Logo");
+        titleImg.preserveAspect = true;
+        titleImg.raycastTarget = false;
         var tagline = UiTheme.Text(menuRoot, "Tagline", Vector2.up, Vector2.up, Vector2.zero, Vector2.zero, UiTheme.SizeBody, UiTheme.Muted,
             "GERÇEK ZAMANLI STRATEJİ", TextAlignmentOptions.MidlineLeft);
         UiTheme.At(tagline.rectTransform, Vector2.up, Vector2.up, new Vector2(150f, -414f), new Vector2(640f, 34f));

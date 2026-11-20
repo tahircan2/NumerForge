@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.TextCore.LowLevel;
 
 /// <summary>
-/// V10 TMP fonts: UI_Font_Body (Noto Sans SemiBold) and UI_Font_Heading (Cinzel Bold, falls back to body). Static
+/// V10 TMP fonts: UI_Font_Body (Spectral SemiBold) and UI_Font_Heading (Cinzel, regular instance of the variable font; headings get TMP bold; falls back to body). Static
 /// atlases so play mode never rewrites them; the charset is ASCII, Latin-1, Turkish and common punctuation.
 /// <see cref="UiTheme"/> drops any other glyph (emoji, arrows) before TMP renders it.
 /// </summary>
@@ -24,8 +24,8 @@ public static class UiArtBuilder
             Debug.Log("[UiArtBuilder] Imported TMP Essential Resources; run the menu item again once the import finishes.");
             return;
         }
-        var body = Make("Assets/Art/UI/Fonts/NotoSans-SemiBold.ttf", "UI_Font_Body", 2048);
-        var heading = Make("Assets/Art/UI/Fonts/Cinzel-Bold.ttf", "UI_Font_Heading", 1024);
+        var body = Make("Assets/Art/UI/Fonts/Spectral-SemiBold.ttf", "UI_Font_Body", 2048);
+        var heading = Make("Assets/Art/UI/Fonts/Cinzel-Variable.ttf", "UI_Font_Heading", 2048);
         heading.fallbackFontAssetTable = new List<TMP_FontAsset> { body };
         EditorUtility.SetDirty(heading);
         AssetDatabase.SaveAssets();
@@ -60,7 +60,7 @@ public static class UiArtBuilder
         var sb = new StringBuilder();
         for (char c = ' '; c <= '~'; c++) sb.Append(c);
         for (char c = ' '; c <= 'ÿ'; c++) sb.Append(c);
-        sb.Append("ĞğİıŞş–—‘’“”•…‰−"); // Noto Sans has no arrows or ≤≥√; those are filtered at runtime
+        sb.Append("ĞğİıŞş–—‘’“”•…‰−"); // the body font has no arrows or ≤≥√; those are filtered at runtime
 
         return sb.ToString();
     }
