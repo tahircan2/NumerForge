@@ -866,7 +866,8 @@ public class LobbyNetworkUI : MonoBehaviour
 
         if (cheatsBtn != null)
         {
-            cheatsBtn.gameObject.SetActive(!soloSetup);
+            cheatsBtn.gameObject.SetActive(true);
+            Place(cheatsBtn,new Vector2(0.5f,0.5f),soloSetup?new Vector2(240,34):new Vector2(200,48),soloSetup?new Vector2(0,-312):new Vector2(285,-262));
             bool cheatsOn = DebugCheatManager.CheatsAvailable;
             cheatsBtnText.text = cheatsOn ? "🛠️ Hileler: AÇIK" : "🛠️ Hileler: KAPALI";
             cheatsBtn.image.color = cheatsOn ? new Color(0.65f, 0.3f, 0.2f) : new Color(0.3f, 0.3f, 0.35f);
