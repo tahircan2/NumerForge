@@ -201,6 +201,7 @@ public class Unit : MonoBehaviour
     private int lastSteerFrame = -1;
     private const float AccelerationPerSpeed = 5f; // full speed in 0.2 s; a 90° turn bends over ~0.3 s
     private const float ArriveSlowdown = 3f;       // speed cap = distance × this on the last leg, so no overshoot
+    private const float CatchUp = 1.18f;           // a group member behind its place closes up this much faster
     private const float MaxTurnDegPerSec = 480f;   // body turn-rate cap: an about-face takes ~0.4 s, never a snap
     // A stuck plain move this close to its goal has arrived: the crowd already holds the spot.
     private const float CrowdArriveRadius = 2.5f;
@@ -993,7 +994,9 @@ public class Unit : MonoBehaviour
             isFinalWaypoint = (currentPathIndex == currentPath.Count - 1);
         }
 
-        float baseSpeed = formationMoveSpeed.HasValue ? formationMoveSpeed.Value : moveSpeed;
+        // A plain group mover on its own path is off its place (outside the march, detouring, finishing late): it
+        // catches up instead of crawling at the group's pace. Attack-move groups keep the shared pace.
+        float baseSpeed = formationMoveSpeed.HasValue ? formationMoveSpeed.Value * (attackMoveTarget == null ? CatchUp : 1f) : moveSpeed;
         float actualSpeed = baseSpeed * WeatherSpeed;
         if (isFinalWaypoint) actualSpeed = Mathf.Min(actualSpeed, Mathf.Max(0.5f, distToWaypoint * ArriveSlowdown));
         SteerToward(targetNodePos, baseSpeed, actualSpeed);
@@ -1043,7 +1046,7 @@ public class Unit : MonoBehaviour
                 formationMoveSpeed = null;
                 return true;
             }
-            SteerToward(target, moveSpeed, Mathf.Min(moveSpeed * WeatherSpeed, Mathf.Max(0.5f, left * ArriveSlowdown)));
+            SteerToward(target, moveSpeed, Mathf.Min(moveSpeed * WeatherSpeed * CatchUp, Mathf.Max(0.5f, left * ArriveSlowdown)));
             return true;
         }
         if (!marchLineClear && !marchTrail.HasValue)
@@ -1059,8 +1062,8 @@ public class Unit : MonoBehaviour
         if (!marchLineClear) target = marchTrail.Value;
         target.y = transform.position.y;
         float dist = FlatDistance(transform.position, target);
-        // Keeps pace with the slot and closes the gap, never above its own (weather) speed.
-        SteerToward(target, moveSpeed, Mathf.Min(moveSpeed * WeatherSpeed, march.Pace + dist * ArriveSlowdown));
+        // Keeps pace with the slot; behind it, closes the gap at up to CatchUp × its own (weather) speed.
+        SteerToward(target, moveSpeed, Mathf.Min(moveSpeed * WeatherSpeed * CatchUp, march.Pace + dist * ArriveSlowdown));
         return true;
     }
 

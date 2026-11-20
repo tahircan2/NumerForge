@@ -48,10 +48,10 @@ public sealed class FormationMarch
     public static FormationMarch Begin(List<(Unit unit, Vector3 pos)> plan, float? groupSpeed)
     {
         if (plan.Count < 2 || !groupSpeed.HasValue || Pathfinding.Instance == null) return null;
-        Vector3 from = Vector3.zero, to = Vector3.zero;
-        foreach (var (u, slot) in plan) { from += u.transform.position; to += slot; }
-        from /= plan.Count;
+        Vector3 to = Vector3.zero;
+        foreach (var (_, slot) in plan) to += slot;
         to /= plan.Count;
+        Vector3 from = SelectionManager.MedianOf(plan.ConvertAll(e => e.unit.transform.position));
         Vector3 start = SelectionManager.AdjustTargetForObstacles(from, SelectionManager.WalkableRegionAt(to));
         float layout = 0f;
         foreach (var (_, slot) in plan) layout = Mathf.Max(layout, Flat(slot - to));

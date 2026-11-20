@@ -165,19 +165,9 @@ public class SelectionManager : MonoBehaviour
         if (selectedUnits == null || selectedUnits.Count <= 1 || currentFormation == FormationType.None)
             return;
 
-        Vector3 groupCenter = Vector3.zero;
-        int activeCount = 0;
-        foreach (var u in selectedUnits)
-        {
-            if (u != null && !u.IsDead)
-            {
-                groupCenter += u.transform.position;
-                activeCount++;
-            }
-        }
-
-        if (activeCount <= 1) return;
-        groupCenter /= activeCount;
+        var live = selectedUnits.FindAll(u => u != null && !u.IsDead);
+        if (live.Count <= 1) return;
+        Vector3 groupCenter = MedianOf(live.ConvertAll(u => u.transform.position));
 
         // Facing direction: use camera forward projected on XZ plane or forward
         Vector3 facingDir = Vector3.forward;
@@ -973,15 +963,11 @@ public class SelectionManager : MonoBehaviour
     {
         var live = units.FindAll(u => u != null && !u.IsDead);
         groupSpeed = null;
-        Vector3 centre = Vector3.zero;
         foreach (var u in live)
-        {
-            centre += u.transform.position;
             if (live.Count > 1) groupSpeed = Mathf.Min(groupSpeed ?? float.MaxValue, u.moveSpeed);
-        }
         // Box when None so several units never share one coordinate.
         if (live.Count > 1 && formation == FormationType.None) formation = FormationType.Box;
-        if (live.Count > 0 && facing.sqrMagnitude <= 0.001f) facing = anchor - centre / live.Count;
+        if (live.Count > 0 && facing.sqrMagnitude <= 0.001f) facing = anchor - MedianOf(live.ConvertAll(u => u.transform.position));
         facing.y = 0;
 
         var claimedTiles = new HashSet<Vector2Int>();
@@ -1180,6 +1166,21 @@ public class SelectionManager : MonoBehaviour
         return cells;
     }
 
+    /// <summary>Per-axis median: a unit left far off does not drag a group's centre or facing as the mean does.</summary>
+    public static Vector3 MedianOf(List<Vector3> points)
+    {
+        var r = Vector3.zero;
+        if (points.Count == 0) return r;
+        for (int axis = 0; axis < 3; axis++)
+        {
+            var v = points.ConvertAll(p => p[axis]);
+            v.Sort();
+            int mid = v.Count / 2;
+            r[axis] = v.Count % 2 == 1 ? v[mid] : (v[mid - 1] + v[mid]) * 0.5f;
+        }
+        return r;
+    }
+
     /// <summary>GROUP-MOVE: slot index of each unit for the least total straight-line walk (Hungarian, O(n³)). A
     /// minimum-length matching never has two crossing walks (uncrossing a pair always shortens it). Measured in the
     /// group's own frame (centroid onto centroid): the march carries every member with its anchor, so these are the
@@ -1188,9 +1189,8 @@ public class SelectionManager : MonoBehaviour
     public static int[] AssignSlots(List<Unit> units, List<Vector3> slots)
     {
         int n = units.Count;
-        Vector3 shift = Vector3.zero;
-        for (int i = 0; i < n; i++) shift += slots[i] - units[i].transform.position;
-        shift /= n;
+        // Median on both sides: a block that only moves still shifts exactly, a lone straggler does not tilt the frame.
+        Vector3 shift = MedianOf(slots) - MedianOf(units.ConvertAll(u => u.transform.position));
         var cost = new double[n, n];
         for (int i = 0; i < n; i++)
         {
