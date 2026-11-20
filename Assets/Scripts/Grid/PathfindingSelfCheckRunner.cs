@@ -504,6 +504,17 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
             if (!kept) Debug.LogError("[FormationCheck] a translated block reshuffled its slots");
             ok &= kept;
 
+            // GROUP-MOVE-FIRST-ORDER: one unit far off does not tilt the facing (median centre): Box ranks stay level.
+            var stray = Make(UnitType.Spearman, 13, Vector3.zero);
+            for (int i = 0; i < 12; i++) stray[i].transform.position = new Vector3(i < 6 ? i - 5f : i - 6f, 0f, -10f); // -5..0, 0..5
+            stray[12].transform.position = new Vector3(15f, 0f, -10f); // the mean would tilt the facing ~3°
+            var levelPlan = SelectionManager.PlanGroupMove(stray, FormationType.Box, new Vector3(0f, 0f, 10f), Vector3.zero, out _);
+            var levels = new HashSet<float>();
+            foreach (var e in levelPlan) levels.Add(Mathf.Round(e.pos.z * 10f));
+            bool level = levelPlan.Count == 13 && levels.Count <= 5;
+            if (!level) Debug.LogError($"[FormationCheck] a lone unit tilted the facing: {levels.Count} rank depths");
+            ok &= level;
+
             // NAV-01: every group size and formation claims distinct walkable tiles in the anchor's region, also in a
             // crowded map corner, and moves at the slowest member's speed.
             var mixed = new[] { UnitType.Spearman, UnitType.Archer, UnitType.Cavalry, UnitType.Siege, UnitType.Worker };
