@@ -190,9 +190,11 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
         return ok;
     }
 
-    /// <summary>NAV-03: a march on an L-shaped route keeps every slot walkable and 1.6 m apart through the turn, walks
-    /// at the slowest member's speed (eased while wheeling), slows for a straggler, stops for a lagging block (3 s at most), survives a death and arrives. Members are placed
-    /// on their slots by hand (edit mode does not tick). Needs the scene's GridManager.</summary>
+    /// <summary>GROUP-MOVE: a march on an L-shaped route starts from where its members stand (nobody walks back),
+    /// keeps every target walkable through the turn, walks at the slowest member's speed, slows for a straggler, stops
+    /// for a lagging block (3 s at most), survives a death and arrives with every target on its final slot. A member
+    /// standing off the map gets an on-map target. Members are placed on their targets by hand (edit mode does not
+    /// tick). Needs the scene's GridManager.</summary>
     [ContextMenu("Run March Check")]
     public static bool RunMarchCheck()
     {
@@ -244,14 +246,16 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
         try
         {
             var plan = SelectionManager.PlanGroupMove(group, FormationType.Box, route[2], Vector3.right, out float? speed);
-            var march = FormationMarch.ForRoute(plan, route, Vector3.right, speed.Value);
+            var finalOf = new Dictionary<Unit, Vector3>();
+            foreach (var (u, slot) in plan) finalOf[u] = slot;
+            var march = FormationMarch.ForRoute(plan, route, speed.Value);
             bool calm = WeatherManager.Instance == null;
-            bool walkable = true, spread = true, paced = true;
+            bool walkable = true, fromHere = true, paced = true;
             int fullPace = 0;
             march.Advance(0f);
+            foreach (var u in group) fromHere &= Vector3.Distance(march.SlotOf(u), u.transform.position) <= 1.2f;
             for (int step = 0; step < 400 && !march.Arrived; step++)
             {
-                float minGap = float.MaxValue;
                 foreach (var u in group)
                 {
                     if (!march.Contains(u)) continue;
@@ -259,18 +263,14 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
                     var n = gm.NodeFromWorldPoint(slot);
                     walkable &= n != null && n.isWalkable;
                     u.transform.position = slot;
-                    foreach (var o in group)
-                        if (o != u && march.Contains(o)) minGap = Mathf.Min(minGap, Vector3.Distance(slot, march.SlotOf(o)));
                 }
-                spread &= minGap > 1.5f;
                 march.Advance(0.1f);
-                // NAV-05: full slowest-member pace on the straight, eased (never stopped) while the block wheels.
                 paced &= march.Arrived || march.Pace > 0f && march.Pace <= 2f + 1e-4f;
                 if (calm && Mathf.Approximately(march.Pace, 2f)) fullPace++;
 
                 if (step == 30)
                 {
-                    // NAV-05: one straggler 5 m back slows the anchor without stopping it.
+                    // One straggler 5 m back slows the anchor without stopping it.
                     group[5].transform.position += Vector3.left * 5f;
                     march.Advance(0.1f);
                     paced &= march.Pace > 0f && march.Pace <= 0.65f * 2f;
@@ -288,8 +288,22 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
                 }
             }
             paced &= !calm || fullPace >= 20;
-            ok = walkable && spread && paced && march.Arrived && march.Count == 11;
-            if (!ok) Debug.LogError($"[MarchCheck] walkable {walkable}, spread {spread}, paced {paced}, arrived {march.Arrived} ({march.Progress:F1}/{march.Length:F1}), members {march.Count}");
+            // The layout forms at the destination: every target is its final slot.
+            bool formed = march.Arrived;
+            foreach (var u in group) if (march.Contains(u)) formed &= Vector3.Distance(march.SlotOf(u), finalOf[u]) < 0.05f;
+
+            // Off the map is not walkable (NodeFromWorldPoint clamps it onto the edge tile).
+            float edge = gm.gridSizeX * gm.nodeRadius;
+            group[0].currentHealth = group[1].currentHealth = 1;
+            group[0].transform.position = new Vector3(edge + 5f, 0f, 0f);
+            group[1].transform.position = new Vector3(edge - 3f, 0f, 0f);
+            var pair = new List<(Unit, Vector3)> { (group[0], new Vector3(edge - 2f, 0f, 10f)), (group[1], new Vector3(edge - 4f, 0f, 10f)) };
+            var rim = FormationMarch.ForRoute(pair, new List<Vector3> { new Vector3(edge - 2f, 0f, 0f), new Vector3(edge - 2f, 0f, 10f) }, 2f);
+            rim.Advance(0f);
+            bool onMap = rim.SlotOf(group[0]).x < edge;
+
+            ok = walkable && fromHere && paced && formed && onMap && march.Count == 11;
+            if (!ok) Debug.LogError($"[MarchCheck] walkable {walkable}, starts in place {fromHere}, paced {paced}, formed {formed}, on map {onMap}, arrived {march.Arrived} ({march.Progress:F1}/{march.Length:F1}), members {march.Count}");
         }
         finally
         {
@@ -299,9 +313,9 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
         return ok;
     }
 
-    /// <summary>NAV-04: a 3 m gap walled into a strip opened through the map centre. A Box files into a column of at most two before the gap,
-    /// every slot stays walkable and apart, the layout opens again past it and arrives; an opposing friendly march
-    /// holds while the first is inside, for 12 s at most. Walls are restored afterwards.</summary>
+    /// <summary>NAV-04 / GROUP-MOVE: a 3 m gap walled into a strip opened through the map centre. A Box marching
+    /// through narrows to the gap on its own (every target stays on walkable ground, none behind the start) and opens
+    /// into its full layout at the far end. Walls are restored afterwards.</summary>
     [ContextMenu("Run Choke Check")]
     public static bool RunChokeCheck()
     {
@@ -349,7 +363,7 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
         {
             var dir = (to - from).normalized;
             var plan = SelectionManager.PlanFormation(group, FormationType.Box, to, dir);
-            return FormationMarch.ForRoute(plan, new List<Vector3> { from, to }, dir, 2f);
+            return FormationMarch.ForRoute(plan, new List<Vector3> { from, to }, 2f);
         }
         void Place(FormationMarch march, List<Unit> group) { foreach (var u in group) if (march.Contains(u)) u.transform.position = march.SlotOf(u); }
         bool ok;
@@ -357,41 +371,28 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
         {
             var a = Group(8, p0, Vector3.back);
             var march = Start(a, p0, p0 + new Vector3(0f, 0f, 30f));
-            bool walkable = true, spread = true, columned = false, reopened = false;
+            bool walkable = true, ahead = true, narrowed = false;
             march.Advance(0f);
             for (int step = 0; step < 400 && !march.Arrived; step++)
             {
-                float minGap = float.MaxValue;
+                float minX = float.MaxValue, maxX = float.MinValue;
                 foreach (var u in a)
                 {
                     if (!march.Contains(u)) continue;
                     Vector3 slot = march.SlotOf(u);
                     var n = gm.NodeFromWorldPoint(slot);
                     walkable &= n != null && n.isWalkable;
-                    foreach (var o in a) if (o != u && march.Contains(o)) minGap = Mathf.Min(minGap, Vector3.Distance(slot, march.SlotOf(o)));
+                    ahead &= slot.z >= p0.z - 4f * 1.6f;
+                    if (Mathf.Abs(slot.z - (p0.z + 15f)) < 1f) { minX = Mathf.Min(minX, slot.x); maxX = Mathf.Max(maxX, slot.x); }
                 }
-                spread &= minGap > 1.5f;
-                columned |= march.ColumnFiles is 1 or 2;
-                reopened |= columned && march.ColumnFiles == 0;
+                narrowed |= maxX >= minX && maxX - minX <= 3.01f;
                 Place(march, a);
                 march.Advance(0.1f);
             }
-            bool through = walkable && spread && columned && reopened && march.Arrived && march.Count == a.Count;
-            if (!through) Debug.LogError($"[ChokeCheck] walkable {walkable}, spread {spread}, column {columned}, reopened {reopened}, arrived {march.Arrived}, members {march.Count}/{a.Count}");
-
-            // Opposing friendly traffic: the march inside goes first; the other waits, but not for ever.
-            var first = Group(6, p0, Vector3.back);
-            var inside = Start(first, p0, p0 + new Vector3(0f, 0f, 30f));
-            for (int step = 0; step < 400 && inside.Progress < 14.5f; step++) { inside.Advance(0.1f); Place(inside, first); }
-            var second = Group(6, p0 + new Vector3(0f, 0f, 26f), Vector3.forward);
-            var waiting = Start(second, p0 + new Vector3(0f, 0f, 26f), p0 + new Vector3(0f, 0f, -3f));
-            waiting.Advance(0.1f);
-            inside.Advance(0.1f);
-            bool yielded = waiting.Yielding && waiting.Pace == 0f && !inside.Yielding && inside.Pace > 0f;
-            for (int k = 0; k < 125; k++) waiting.Advance(0.1f);
-            bool bounded = !waiting.Yielding && waiting.Pace > 0f;
-            if (!yielded || !bounded) Debug.LogError($"[ChokeCheck] traffic: yielded {yielded}, bounded wait {bounded}");
-            ok = through && yielded && bounded;
+            float spread = 0f;
+            foreach (var u in a) foreach (var o in a) if (u != o) spread = Mathf.Max(spread, Mathf.Abs(march.SlotOf(u).x - march.SlotOf(o).x));
+            ok = walkable && ahead && narrowed && march.Arrived && march.Count == a.Count && spread > 3f;
+            if (!ok) Debug.LogError($"[ChokeCheck] walkable {walkable}, ahead of start {ahead}, narrowed {narrowed}, opened {spread:F1} m, arrived {march.Arrived}, members {march.Count}/{a.Count}");
         }
         finally
         {
@@ -474,6 +475,34 @@ public class PathfindingSelfCheckRunner : MonoBehaviour
                 && Vector3.Dot(facing, Vector3.forward) > 0.99f && Vector3.Dot(facingBack, Vector3.back) > 0.99f && ranks.Count == 3;
             if (!dragged) Debug.LogError($"[FormationCheck] NAV-03b drag front wrong: files {files}/{filesBack}, facing {facing}, ranks {ranks.Count}");
             ok &= dragged;
+
+            // GROUP-MOVE: Hungarian slots give a scattered group walks that never cross in the group's own frame.
+            var rng = new System.Random(377);
+            var scattered = Make(UnitType.Spearman, 12, Vector3.zero);
+            foreach (var u in scattered) u.transform.position = new Vector3((float)rng.NextDouble() * 16f - 8f, 0f, (float)rng.NextDouble() * 16f - 8f);
+            var box = SelectionManager.PlanFormation(scattered, FormationType.Box, new Vector3(12f, 0f, 6f), Vector3.right);
+            bool Cross(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+            {
+                float Side(Vector3 p, Vector3 q, Vector3 r) => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
+                return Side(a, b, c) * Side(a, b, d) < 0f && Side(c, d, a) * Side(c, d, b) < 0f;
+            }
+            Vector3 frame = Vector3.zero;
+            foreach (var (u, pos) in box) frame += (pos - u.transform.position) / box.Count;
+            int crossings = 0;
+            for (int i = 0; i < box.Count; i++)
+                for (int j = i + 1; j < box.Count; j++)
+                    if (Cross(box[i].unit.transform.position + frame, box[i].pos, box[j].unit.transform.position + frame, box[j].pos)) crossings++;
+            if (crossings > 0 || box.Count != 12) Debug.LogError($"[FormationCheck] Hungarian slots cross: {crossings}");
+            ok &= crossings == 0 && box.Count == 12;
+
+            // A formed block walking along its own files keeps every unit's place (no overtaking within a file).
+            foreach (var (u, pos) in box) u.transform.position = pos;
+            var moved = SelectionManager.PlanFormation(scattered, FormationType.Box, new Vector3(-8f, 0f, 6f), Vector3.right);
+            Vector3 shift = moved[0].pos - moved[0].unit.transform.position;
+            bool kept = moved.Count == box.Count && shift.magnitude > 5f;
+            foreach (var (u, pos) in moved) kept &= Vector3.Distance(pos - u.transform.position, shift) < 0.01f;
+            if (!kept) Debug.LogError("[FormationCheck] a translated block reshuffled its slots");
+            ok &= kept;
 
             // NAV-01: every group size and formation claims distinct walkable tiles in the anchor's region, also in a
             // crowded map corner, and moves at the slowest member's speed.

@@ -1232,6 +1232,8 @@ public class Unit : MonoBehaviour
     {
         var gm = GridManager.Instance;
         if (gm == null) return true;
+        // Off the map is blocked: NodeFromWorldPoint clamps the point onto the edge tile.
+        if (!CoordinateUtility.IsInBounds(CoordinateUtility.WorldToGrid(p, gm.gridSizeX, gm.gridSizeY, gm.nodeRadius * 2f), gm.gridSizeX, gm.gridSizeY)) return false;
         Node n = gm.NodeFromWorldPoint(p);
         return n != null && n.isWalkable;
     }
