@@ -207,6 +207,7 @@ public static class GameData
         public float obeliskEssenceIntervalSeconds;
         public int productionQueueLimit;
         public float demolishRefundRatio;
+        public float enemyUnitMemorySeconds; // how long a player (and their AI adviser) remembers an enemy unit seen in fog
         public int populationCeiling;
         public float weatherDurationMinSeconds;
         public float weatherDurationMaxSeconds;

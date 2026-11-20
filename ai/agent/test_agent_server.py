@@ -812,6 +812,33 @@ def test_gather_request_needs_a_known_node():
     scout = {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Scout", "count": 1}]}
     agent_runner.send_idle_scouts("altın topla", scout, zones)
     assert scout["actions"][0]["target_zone"] == "SouthMine"
+    explored = {"explore_zones": {"home": ["SouthMine"]}}  # SouthForest already explored
+    scout = {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Scout", "count": 1}]}
+    agent_runner.send_idle_scouts("odun topla", scout, explored)
+    assert scout["actions"][0]["target_zone"] == "SouthMine"
+
+
+def test_adviser_knows_seen_enemies_and_skips_needless_scout():
+    """Owner report 2026-11-20: enemy Town Center and units seen, yet the adviser said "train a Scout"."""
+    from types import SimpleNamespace
+    import agent_runner
+    brief = {"economy": {"current_population": 3, "max_population": 20, "food": 500, "wood": 200, "gold": 100},
+             "army": {"worker": 1, "activity": {}}, "in_production": {},
+             "buildings": {"TownCenter": {"count": 1, "under_construction": 0, "queued": 1}},
+             "technology": {"current_age": 1}, "visible_enemies": {"count": 0, "by_type": {}},
+             "enemy_buildings": [{"building_type": "TownCenter", "visibility": "last_seen", "seen_s_ago": 31}],
+             "enemy_base_known": True,
+             "enemies_seen_earlier": {"Archer": {"count": 6, "seen_s_ago": 40, "zones": ["NorthForest"]}},
+             "explore_zones": {"home": [], "center": [], "enemy_side": []}}
+    text = agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=brief)))
+    assert "enemy base is known" in text and "6 Archer (last seen 40 s ago, near NorthForest)" in text, text
+    assert "already explored" in text
+    assert agent_runner.situation_facts(brief)["counters"]["Archer"]
+    plan = {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Scout", "count": 1}]}
+    assert "already explored" in agent_runner.redundant_problem("ne yapmalıyım", plan, brief)
+    assert agent_runner.redundant_problem("keşifçi eğit", plan, brief) is None  # the player asked for it
+    brief["explore_zones"]["center"] = ["CentralCenter"]
+    assert agent_runner.redundant_problem("ne yapmalıyım", plan, brief) is None
 
 
 def test_adviser_facts_block_redundant_house_and_scout():
