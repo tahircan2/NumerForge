@@ -481,6 +481,11 @@
       "tr": "AYARLAR"
     },
     {
+      "key": "ui.settings.display.dirty",
+      "en": "Display settings changed; press Apply.",
+      "tr": "Görüntü ayarları değişti; Uygula'ya bas."
+    },
+    {
       "key": "ui.credits.upper",
       "en": "CREDITS",
       "tr": "EMEĞİ GEÇENLER"

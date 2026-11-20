@@ -1,84 +1,115 @@
 {
-    "commit": "e5822df34e44472d1fe03f00e5de629b2c9390e1",
+    "commit": "195c7d4638b408c1882265f7044b4b5c59355304",
     "unityVersion": "6000.6.0f1",
-    "gameDataFingerprint": "SSOT_SHA256_v1:07963163ff94815cbb8c1c91c62b1652b16720f314ae08517efeec956e3a5a91",
-    "aiPackageManifestSha256": "a0937ad593784b36c494fab75741d0ac3b4f1073b25eaf88f9fee75d60feb6bf",
-    "utc": "2026-10-30T00:08:27.6829062Z",
+    "gameDataFingerprint": "SSOT_SHA256_v1:a234b7544f9e1236c6a2c1941d25289fd122d5ac0ed0120e4d77544b95b85c2c",
+    "aiPackageManifestSha256": "f50628d644e22ed5bda216f8e5af45bf799f1d758a31439631e65388d793b8d5",
+    "utc": "2026-11-20T16:09:36.1413673Z",
+    "scope": "Edit Mode only. Excludes live Photon, real model responses and visual acceptance.",
     "workingTreeDirty": true,
     "compileClean": true,
     "passed": true,
-    "aiPackageFiles": 222,
+    "aiPackageFiles": 226,
     "checks": [
         {
             "name": "GameDataCompatibility",
             "passed": true,
-            "ms": 39,
+            "ms": 53,
             "error": ""
         },
         {
             "name": "PlanApproval",
             "passed": true,
-            "ms": 6,
+            "ms": 48,
             "error": ""
         },
         {
             "name": "AtomicPlan",
             "passed": true,
-            "ms": 15,
+            "ms": 311,
             "error": ""
         },
         {
             "name": "NetworkReplica",
             "passed": true,
-            "ms": 27,
+            "ms": 40,
             "error": ""
         },
         {
             "name": "SoloEntry",
             "passed": true,
-            "ms": 8,
+            "ms": 11,
             "error": ""
         },
         {
             "name": "Language",
             "passed": true,
-            "ms": 100,
+            "ms": 4817,
             "error": ""
         },
         {
             "name": "Modules",
             "passed": true,
-            "ms": 7,
+            "ms": 278,
+            "error": ""
+        },
+        {
+            "name": "Farm",
+            "passed": true,
+            "ms": 17,
+            "error": ""
+        },
+        {
+            "name": "PlayerInformation",
+            "passed": true,
+            "ms": 113,
+            "error": ""
+        },
+        {
+            "name": "BotTempo",
+            "passed": true,
+            "ms": 35,
+            "error": ""
+        },
+        {
+            "name": "ObjectiveBot",
+            "passed": true,
+            "ms": 17,
             "error": ""
         },
         {
             "name": "MapFairness",
             "passed": true,
-            "ms": 369,
+            "ms": 483,
             "error": ""
         },
         {
             "name": "AiPackage",
             "passed": true,
-            "ms": 649,
+            "ms": 856,
+            "error": ""
+        },
+        {
+            "name": "AiServiceLifecycle",
+            "passed": true,
+            "ms": 212,
             "error": ""
         },
         {
             "name": "Pathfinding",
             "passed": true,
-            "ms": 20,
+            "ms": 29,
             "error": ""
         },
         {
             "name": "MapCore",
             "passed": true,
-            "ms": 5,
+            "ms": 12,
             "error": ""
         },
         {
             "name": "MapAiSecurity",
             "passed": true,
-            "ms": 173,
+            "ms": 154,
             "error": ""
         }
     ]
