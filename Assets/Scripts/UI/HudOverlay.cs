@@ -145,7 +145,9 @@ public class HudOverlay : MonoBehaviour
         var sm = SelectionManager.Instance;
         var hud = AoEHUDManager.Instance;
         if (sm == null || hud == null || stripRow == null) return;
-        bool alt = Keyboard.current != null && Keyboard.current.altKey.isPressed && !SelectionManager.IsTypingInField;
+        // Alt+Tab: no labels while switching windows or after focus is gone.
+        bool alt = Application.isFocused && Keyboard.current != null && Keyboard.current.altKey.isPressed
+            && !Keyboard.current.tabKey.isPressed && !SelectionManager.IsTypingInField;
         if (Time.unscaledTime < nextQuickRefresh && !alt) return;
         nextQuickRefresh = Time.unscaledTime + 0.25f;
         string team = sm.playerTeam;

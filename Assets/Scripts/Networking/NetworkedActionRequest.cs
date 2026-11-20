@@ -379,7 +379,7 @@ public class NetworkedActionRequest : MonoBehaviour
         if (units.Count == 0) return false;
         var plan = SelectionManager.PlanGroupMove(units, formation, anchor, facing, out float? speed, Mathf.Clamp(frontFiles, 0, units.Count));
         foreach (var (u, slot) in plan) OrderMove(u, slot, attackMove, speed);
-        FormationMarch.Begin(plan, facing, speed);
+        FormationMarch.Begin(plan, speed);
         return true;
     }
 

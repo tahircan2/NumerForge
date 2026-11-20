@@ -1328,7 +1328,7 @@ public class AiCommanderPanel : MonoBehaviour
                     // A plain move would arrive and stand idle: workers gather/help build, soldiers attack what is there.
                     var slots = SelectionManager.PlanGroupMove(movers, formation, targetPos, Vector3.zero, out float? speed);
                     foreach (var (u, slot) in slots) NetworkedActionRequest.OrderAt(u, slot, targetPos, speed);
-                    FormationMarch.Begin(slots, Vector3.zero, speed); // only the plain movers march; gatherers/attackers stay out
+                    FormationMarch.Begin(slots, speed); // only the plain movers march; gatherers/attackers stay out
                     ok = true;
                     if (feedback != null) feedback.PlayMovePing(targetPos, false);
                     Debug.Log($"[AiCommander Execute] MOVE_GROUP: {movers.Count} units to {targetPos} in {formation} formation.");

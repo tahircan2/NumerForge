@@ -1084,8 +1084,9 @@ public class SelectionManager : MonoBehaviour
     /// <summary>
     /// World slot of every live unit for a group move to anchor facing moveDir (Section 22). Battle and Flank rank
     /// units by role (units.json counters): cavalry and spears take the contact ranks, ranged units stand right
-    /// behind them inside their 4-6 m reach, slow siege and workers at the rear. Slots go to the unit already on
-    /// that side of the group so paths do not cross, then the whole layout slides inside the map.
+    /// behind them inside their 4-6 m reach, slow siege and workers at the rear. The whole layout slides inside the
+    /// map, then each role's units take its slots by the least total walk (GROUP-MOVE: Hungarian), so no two paths
+    /// cross and a group sent back the way it came keeps its left-right order.
     /// </summary>
     /// <param name="files">NAV-03b front width from a right-drag; 0 keeps each layout's own width.</param>
     public static List<(Unit unit, Vector3 pos)> PlanFormation(List<Unit> units, FormationType formation, Vector3 anchor, Vector3 moveDir, int files = 0)
@@ -1094,14 +1095,14 @@ public class SelectionManager : MonoBehaviour
         var live = units.FindAll(u => u != null && !u.IsDead);
         Vector3 fwd = moveDir.sqrMagnitude > 0.001f ? moveDir.normalized : Vector3.forward;
         Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
-        var slots = new List<(Unit unit, Vector2 slot)>(live.Count); // x: files right of centre, y: ranks back
+        var groups = new List<(List<Unit> units, List<Vector2> cells)>(); // cell x: files right of centre, y: ranks back
 
         if (live.Count <= 1 || formation == FormationType.None)
-            foreach (var u in live) slots.Add((u, Vector2.zero));
+            foreach (var u in live) groups.Add((new List<Unit> { u }, new List<Vector2> { Vector2.zero }));
         else if (formation == FormationType.Line)
-            AddBlock(slots, live, Files(Mathf.Min(live.Count, MaxFilesOnMap(), Mathf.Max(6, Mathf.CeilToInt(Mathf.Sqrt(live.Count) * 2.5f)))), 0f, 0, fwd, right); // wide but shallow: a 40-unit file would be 64 m long
+            groups.Add((live, Block(live.Count, Files(Mathf.Min(live.Count, MaxFilesOnMap(), Mathf.Max(6, Mathf.CeilToInt(Mathf.Sqrt(live.Count) * 2.5f)))), 0f, 0, out _))); // wide but shallow: a 40-unit file would be 64 m long
         else if (formation == FormationType.Box)
-            AddBlock(slots, live, Files(Mathf.CeilToInt(Mathf.Sqrt(live.Count))), 0f, 0, fwd, right);
+            groups.Add((live, Block(live.Count, Files(Mathf.CeilToInt(Mathf.Sqrt(live.Count))), 0f, 0, out _)));
         else
         {
             var cav = live.FindAll(u => u.unitType == UnitType.Cavalry);
@@ -1114,55 +1115,124 @@ public class SelectionManager : MonoBehaviour
             {
                 // Cavalry charges first, spears hold the line behind it, ranged fire over both.
                 int cols = Files(Mathf.Max(4, Mathf.CeilToInt(Mathf.Sqrt(2f * live.Count))));
-                foreach (var g in new[] { cav, spear, ranged, siege, rest }) rank += AddBlock(slots, g, cols, 0f, rank, fwd, right);
+                foreach (var g in new[] { cav, spear, ranged, siege, rest })
+                {
+                    groups.Add((g, Block(g.Count, cols, 0f, rank, out int ranks)));
+                    rank += ranks;
+                }
             }
             else
             {
                 // Hammer and anvil: spears pin the centre, cavalry wings hit the flanks and guard the archers' sides.
                 int centre = live.Count - cav.Count;
                 int cols = Files(Mathf.Max(2, Mathf.CeilToInt(Mathf.Sqrt(2f * centre))));
-                foreach (var g in new[] { spear, ranged, siege, rest }) rank += AddBlock(slots, g, cols, 0f, rank, fwd, right);
-                cav.Sort((a, b) => ByAxis(a, b, right));
+                foreach (var g in new[] { spear, ranged, siege, rest })
+                {
+                    groups.Add((g, Block(g.Count, cols, 0f, rank, out int ranks)));
+                    rank += ranks;
+                }
                 int half = cav.Count / 2;
                 int wingCols = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(cav.Count - half)));
                 int centreFiles = Mathf.Min(cols, Mathf.Max(spear.Count, ranged.Count, siege.Count, rest.Count));
                 float wingX = (centreFiles - 1) * 0.5f + 1.5f + (wingCols - 1) * 0.5f;
-                AddBlock(slots, cav.GetRange(0, half), wingCols, -wingX, 0, fwd, right);
-                AddBlock(slots, cav.GetRange(half, cav.Count - half), wingCols, wingX, 0, fwd, right);
+                var wings = Block(half, wingCols, -wingX, 0, out _);
+                wings.AddRange(Block(cav.Count - half, wingCols, wingX, 0, out _));
+                groups.Add((cav, wings));
             }
         }
 
         float depth = 0f;
-        foreach (var s in slots) depth = Mathf.Max(depth, s.slot.y);
-        var result = new List<(Unit unit, Vector3 pos)>(slots.Count);
-        foreach (var s in slots)
-            result.Add((s.unit, anchor + (right * s.slot.x - fwd * (s.slot.y - depth * 0.5f)) * FormationSpacing));
-        ShiftInsideMap(result);
+        foreach (var g in groups) foreach (var c in g.cells) depth = Mathf.Max(depth, c.y);
+        var world = new List<List<Vector3>>(groups.Count);
+        var all = new List<Vector3>(live.Count);
+        foreach (var g in groups)
+        {
+            var w = g.cells.ConvertAll(c => anchor + (right * c.x - fwd * (c.y - depth * 0.5f)) * FormationSpacing);
+            world.Add(w);
+            all.AddRange(w);
+        }
+        Vector3 shift = ShiftInsideMap(all);
+        var result = new List<(Unit unit, Vector3 pos)>(live.Count);
+        for (int k = 0; k < groups.Count; k++)
+        {
+            var g = groups[k].units;
+            var w = world[k];
+            for (int i = 0; i < w.Count; i++) w[i] += shift;
+            int[] slotOf = AssignSlots(g, w);
+            for (int i = 0; i < g.Count; i++) result.Add((g[i], w[slotOf[i]]));
+        }
         return result;
     }
 
-    /// <summary>Lays group in ranks of up to cols files centred on file x0, from rank0 backwards; returns ranks used.</summary>
-    private static int AddBlock(List<(Unit unit, Vector2 slot)> slots, List<Unit> group, int cols, float x0, int rank0, Vector3 fwd, Vector3 right)
+    /// <summary>count cells in ranks of up to cols files centred on file x0, from rank0 backwards.</summary>
+    private static List<Vector2> Block(int count, int cols, float x0, int rank0, out int ranks)
     {
-        if (group.Count == 0) return 0;
-        cols = Mathf.Clamp(cols, 1, group.Count);
-        var byRight = Comparer<Unit>.Create((a, b) => ByAxis(a, b, right));
-        group.Sort((a, b) => ByAxis(b, a, fwd));
-        int ranks = Mathf.CeilToInt(group.Count / (float)cols);
+        var cells = new List<Vector2>(count);
+        ranks = 0;
+        if (count == 0) return cells;
+        cols = Mathf.Clamp(cols, 1, count);
+        ranks = Mathf.CeilToInt(count / (float)cols);
         for (int r = 0; r < ranks; r++)
         {
-            int n = Mathf.Min(cols, group.Count - r * cols);
-            group.Sort(r * cols, n, byRight);
-            for (int c = 0; c < n; c++) slots.Add((group[r * cols + c], new Vector2(x0 + c - (n - 1) * 0.5f, rank0 + r)));
+            int n = Mathf.Min(cols, count - r * cols);
+            for (int c = 0; c < n; c++) cells.Add(new Vector2(x0 + c - (n - 1) * 0.5f, rank0 + r));
         }
-        return ranks;
+        return cells;
     }
 
-    // NAV-03: equal positions break the tie by id, so the same group always gets the same slots.
-    private static int ByAxis(Unit a, Unit b, Vector3 axis)
+    /// <summary>GROUP-MOVE: slot index of each unit for the least total straight-line walk (Hungarian, O(n³)). A
+    /// minimum-length matching never has two crossing walks (uncrossing a pair always shortens it). Measured in the
+    /// group's own frame (centroid onto centroid): the march carries every member with its anchor, so these are the
+    /// walks members make relative to each other, and a block that only moves keeps every unit's place at zero cost
+    /// (in absolute terms units in a file along the walk would tie in any order).</summary>
+    public static int[] AssignSlots(List<Unit> units, List<Vector3> slots)
     {
-        int c = Vector3.Dot(a.transform.position, axis).CompareTo(Vector3.Dot(b.transform.position, axis));
-        return c != 0 ? c : string.CompareOrdinal(a.unitId, b.unitId);
+        int n = units.Count;
+        Vector3 shift = Vector3.zero;
+        for (int i = 0; i < n; i++) shift += slots[i] - units[i].transform.position;
+        shift /= n;
+        var cost = new double[n, n];
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 p = units[i].transform.position + shift;
+            for (int j = 0; j < n; j++) cost[i, j] = new Vector2(p.x - slots[j].x, p.z - slots[j].z).magnitude;
+        }
+        // Potentials form (e-maxx), 1-based: row 0 / column 0 are the virtual start.
+        var u = new double[n + 1];
+        var v = new double[n + 1];
+        var minv = new double[n + 1];
+        var p2 = new int[n + 1];
+        var way = new int[n + 1];
+        var used = new bool[n + 1];
+        for (int i = 1; i <= n; i++)
+        {
+            p2[0] = i;
+            int j0 = 0;
+            for (int j = 0; j <= n; j++) { minv[j] = double.MaxValue; used[j] = false; }
+            do
+            {
+                used[j0] = true;
+                int i0 = p2[j0], j1 = 0;
+                double delta = double.MaxValue;
+                for (int j = 1; j <= n; j++)
+                {
+                    if (used[j]) continue;
+                    double cur = cost[i0 - 1, j - 1] - u[i0] - v[j];
+                    if (cur < minv[j]) { minv[j] = cur; way[j] = j0; }
+                    if (minv[j] < delta) { delta = minv[j]; j1 = j; }
+                }
+                for (int j = 0; j <= n; j++)
+                {
+                    if (used[j]) { u[p2[j]] += delta; v[j] -= delta; }
+                    else minv[j] -= delta;
+                }
+                j0 = j1;
+            } while (p2[j0] != 0);
+            do { int j1 = way[j0]; p2[j0] = p2[j1]; j0 = j1; } while (j0 != 0);
+        }
+        var slotOf = new int[n];
+        for (int j = 1; j <= n; j++) slotOf[p2[j] - 1] = j - 1;
+        return slotOf;
     }
 
     // One tile of margin from the edge, where off-map slots used to pile up and break the formation.
@@ -1176,21 +1246,20 @@ public class SelectionManager : MonoBehaviour
         return 1 + Mathf.FloorToInt(2f * HalfExtent(Mathf.Min(gm.gridSizeX, gm.gridSizeY), cell) / FormationSpacing);
     }
 
-    /// <summary>Slides the whole layout inward as one piece: clamping slot by slot stacked the overflow on the edge row.</summary>
-    private static void ShiftInsideMap(List<(Unit unit, Vector3 pos)> slots)
+    /// <summary>The shift that slides the whole layout inward as one piece: clamping slot by slot stacked the overflow on the edge row.</summary>
+    private static Vector3 ShiftInsideMap(List<Vector3> slots)
     {
         var gm = GridManager.Instance;
-        if (gm == null || slots.Count == 0) return;
+        if (gm == null || slots.Count == 0) return Vector3.zero;
         float cell = gm.nodeRadius * 2f;
         float hx = HalfExtent(gm.gridSizeX, cell), hz = HalfExtent(gm.gridSizeY, cell);
         float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
-        foreach (var s in slots)
+        foreach (var p in slots)
         {
-            minX = Mathf.Min(minX, s.pos.x); maxX = Mathf.Max(maxX, s.pos.x);
-            minZ = Mathf.Min(minZ, s.pos.z); maxZ = Mathf.Max(maxZ, s.pos.z);
+            minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
+            minZ = Mathf.Min(minZ, p.z); maxZ = Mathf.Max(maxZ, p.z);
         }
-        var shift = new Vector3(ShiftInto(minX, maxX, hx), 0f, ShiftInto(minZ, maxZ, hz));
-        for (int i = 0; i < slots.Count; i++) slots[i] = (slots[i].unit, slots[i].pos + shift);
+        return new Vector3(ShiftInto(minX, maxX, hx), 0f, ShiftInto(minZ, maxZ, hz));
     }
 
     private static float ShiftInto(float min, float max, float half) =>

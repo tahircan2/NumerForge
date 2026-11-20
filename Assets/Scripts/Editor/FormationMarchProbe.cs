@@ -144,7 +144,7 @@ public static class FormationMarchProbe
                     if (Time.time - t0 > 3f)
                         foreach (var u in units) if (u.march == march && march.Contains(u)) errs.Add(Flat(u.transform.position, march.SlotOf(u)));
                 }
-                if (!dumped && Time.time - t0 > 10f) { dumped = true; leg.midDump = Dump(true) + (march != null ? $" || pace {march.Pace:F2} col {march.ColumnFiles}" : ""); }
+                if (!dumped && Time.time - t0 > 10f) { dumped = true; leg.midDump = Dump(true) + (march != null ? $" || pace {march.Pace:F2}" : ""); }
                 foreach (var u in units)
                 {
                     Vector3 was = lastPos[u], now = u.transform.position;

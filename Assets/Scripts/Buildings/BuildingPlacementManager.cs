@@ -29,6 +29,7 @@ public class BuildingPlacementManager : MonoBehaviour
     private GameObject ghostObj;
     private Material validMaterial;
     private Material invalidMaterial;
+    private Material padValid, padInvalid;
     private Renderer[] ghostRenderers;
     private bool ghostTintValid;
     private Vector3? wallDragStart;
@@ -56,6 +57,10 @@ public class BuildingPlacementManager : MonoBehaviour
 
         invalidMaterial = new Material(shader);
         invalidMaterial.color = new Color(0.95f, 0.2f, 0.2f, 0.55f);
+
+        Shader pad = Shader.Find("Custom/PlacementPad");
+        padValid = pad != null ? new Material(pad) { color = validMaterial.color } : validMaterial;
+        padInvalid = pad != null ? new Material(pad) { color = invalidMaterial.color } : invalidMaterial;
     }
 
     public void StartPlacement(BuildingType type, WorkerUnit worker)
@@ -221,9 +226,10 @@ public class BuildingPlacementManager : MonoBehaviour
         float cell = GridManager.Instance != null ? GridManager.Instance.nodeRadius * 2f : 1f;
         while (wallPads.Count < line.Count)
         {
-            var pad = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var pad = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Destroy(pad.GetComponent<Collider>());
-            pad.transform.localScale = new Vector3(cell * 0.9f, 0.1f, cell * 0.9f);
+            pad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            pad.transform.localScale = new Vector3(cell * 0.9f, cell * 0.9f, 1f);
             wallPads.Add(pad);
         }
         for (int i = 0; i < wallPads.Count; i++)
@@ -234,7 +240,7 @@ public class BuildingPlacementManager : MonoBehaviour
             Vector3 p = line[i];
             p.y = MapVisualBuilder.GetTerrainHeightAtWorld(p) + 0.05f;
             wallPads[i].transform.position = p;
-            wallPads[i].GetComponent<Renderer>().sharedMaterial = IsPlacementLocationValid(BuildingType.Wall, line[i], activeWorker.teamId, out _) ? validMaterial : invalidMaterial;
+            wallPads[i].GetComponent<Renderer>().sharedMaterial = IsPlacementLocationValid(BuildingType.Wall, line[i], activeWorker.teamId, out _) ? padValid : padInvalid;
         }
     }
 
