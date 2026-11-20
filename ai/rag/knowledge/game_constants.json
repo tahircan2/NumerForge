@@ -15,6 +15,7 @@
   "obeliskEssenceIntervalSeconds": 2,
   "productionQueueLimit": 5,
   "demolishRefundRatio": 0.5,
+  "enemyUnitMemorySeconds": 180,
   "obeliskProof": {
     "firstEventDelaySeconds": 120,
     "eventIntervalSeconds": 90,

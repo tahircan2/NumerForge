@@ -493,12 +493,37 @@ def get_recent_events(session_id: str) -> list:
 MAX_BRIEF_ALERTS = 5
 
 
-def explore_zones(player: str) -> dict:
+# Advice threshold, not game data: a zone the player has seen at least this share of needs no Scout.
+EXPLORED_ENOUGH_PCT = 60
+
+
+def explore_zones(player: str, explored: Optional[dict] = None, enemy_base_known: bool = False) -> dict:
     """Named zones a Scout can be sent to (MOVE_GROUP / TRAIN_UNIT target_zone): Player1 starts South, Player2 North
-    (MapEconomyGenerator spawn 0 / 1). Names only; what lies there stays fogged until a unit sees it."""
+    (MapEconomyGenerator spawn 0 / 1). Names only; what lies there stays fogged until a unit sees it. Zones the player
+    has already explored (`explored`: zone -> percent, from their own fog) are left out, and so is the enemy side once
+    the enemy Town Center has been seen; an empty list = nothing there left to scout."""
     home, enemy = ("South", "North") if player == "Player1" else ("North", "South")
-    return {"home": [home + "Forest", home + "Mine"], "center": ["CentralWest", "CentralCenter", "CentralEast"],
-            "enemy_side": [enemy + "Forest", enemy + "Mine"]}
+    zones = {"home": [home + "Forest", home + "Mine"], "center": ["CentralWest", "CentralCenter", "CentralEast"],
+             "enemy_side": [] if enemy_base_known else [enemy + "Forest", enemy + "Mine"]}
+    explored = explored or {}
+    return {k: [z for z in v if explored.get(z, 0) < EXPLORED_ENOUGH_PCT] for k, v in zones.items()}
+
+
+def _seen_enemies(snap: dict, now) -> dict:
+    """Enemy units the player saw earlier and does not see now, by type: count, newest sighting age and public zones.
+    Positions may have changed since; the bridge sends no tiles for them."""
+    out = {}
+    for e in snap.get("seen_enemies") or []:
+        entry = out.setdefault(e.get("unit_type", "?"), {"count": 0, "seen_s_ago": None, "zones": []})
+        entry["count"] += int(e.get("count", 0))
+        seen_at = e.get("seen_at")
+        if isinstance(now, (int, float)) and isinstance(seen_at, (int, float)) and seen_at > 0:
+            ago = round(max(0.0, float(now) - float(seen_at)))
+            entry["seen_s_ago"] = ago if entry["seen_s_ago"] is None else min(entry["seen_s_ago"], ago)
+        zone = e.get("zone")
+        if zone and zone != "Unknown" and zone not in entry["zones"]:
+            entry["zones"].append(zone)
+    return out
 MAX_SITES_PER_RESOURCE = 3
 
 
@@ -566,7 +591,7 @@ def _own_farms(snapshot: dict, player: str, base_tile: Optional[dict], economy: 
 def get_situation_brief(session_id: str, conversation_id: str | None = None) -> dict:
     """
     One fog-filtered overview: own economy, army counts, own buildings and queues (unit types in production),
-    visible-enemy counts by type and zone, known enemy buildings (visible, or last seen with its age), explored resource stock, Obelisk Proof state, weather,
+    visible-enemy counts by type and zone, enemy units seen earlier (type, zone, age), known enemy buildings (visible, or last seen with its age), explored resource stock, Obelisk Proof state, weather,
     technology, recent alerts, match time. Built from the same bridge views as the single tools, so it
     carries nothing they would not; without the bridge it is an error, never zeros.
     """
@@ -623,6 +648,7 @@ def get_situation_brief(session_id: str, conversation_id: str | None = None) -> 
         # Bridge already limits enemy buildings to visible or last seen; tile is a valid MOVE_GROUP target (= attack it).
         enemy_buildings = [_enemy_building(b, snap.get("simulation_time")) for b in snap.get("buildings") or []
                            if b.get("team_id") not in (player, "", None) and not b.get("is_destroyed")]
+        enemy_base_known = any(b["building_type"] == "TownCenter" for b in enemy_buildings)
         # Bridge sends stock as last seen; only `visible` nodes are current. Unknown stock is never reported as zero.
         known_nodes = [n for n in snap.get("resource_nodes") or [] if n.get("explored") and not n.get("is_depleted")]
         resources_known = {}
@@ -683,7 +709,10 @@ def get_situation_brief(session_id: str, conversation_id: str | None = None) -> 
             "resources_known": resources_known if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "resource_sites": resource_sites if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "base_tile": base_tile,
-            "explore_zones": explore_zones(player),
+            "enemy_base_known": enemy_base_known if snapshot else None,
+            "enemies_seen_earlier": _seen_enemies(snap, snap.get("simulation_time")) if snapshot else {"error": BRIDGE_UNAVAILABLE},
+            "explore_zones": explore_zones(player, {z.get("zone"): int(z.get("explored_pct", 0))
+                                                    for z in snap.get("zones_explored") or []}, enemy_base_known),
             "obelisk_proof": proof if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "match_modifiers": _match_modifiers(snap) if snapshot else [],
             "alerts": alerts if isinstance(alerts, dict) else alerts[-MAX_BRIEF_ALERTS:],  # newest last

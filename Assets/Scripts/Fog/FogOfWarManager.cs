@@ -85,6 +85,8 @@ public class FogOfWarManager : MonoBehaviour
         ForgetLastSeen(lastSeenP2);
         seenStockP1.Clear();
         seenStockP2.Clear();
+        seenUnitsP1.Clear();
+        seenUnitsP2.Clear();
         ClearResourceGhosts();
         DestroyFogVisuals();
         Setup3DFogVisuals();
@@ -423,6 +425,8 @@ public class FogOfWarManager : MonoBehaviour
         UpdateLastSeen("Player2", lastSeenP2);
         UpdateSeenStock("Player1", seenStockP1);
         UpdateSeenStock("Player2", seenStockP2);
+        UpdateSeenUnits("Player1", seenUnitsP1);
+        UpdateSeenUnits("Player2", seenUnitsP2);
 
         UpdateDecorationVisibility();
         ApplyEntityVisibility();
@@ -617,6 +621,9 @@ public class FogOfWarManager : MonoBehaviour
     {
         public Building building;
         public BuildingType type;
+        public string teamId;
+        public int hp, maxHp;           // as last seen
+        public bool underConstruction;
         public Vector3 position;
         public GameObject ghost;
         public float seenAt;   // Time.time of the last frame the team saw it
@@ -637,6 +644,10 @@ public class FogOfWarManager : MonoBehaviour
             if (!seen.TryGetValue(b.buildingId, out var s)) seen[b.buildingId] = s = new LastSeenBuilding();
             s.building = b;
             s.type = b.buildingType;
+            s.teamId = b.teamId;
+            s.hp = b.currentHealth;
+            s.maxHp = b.maxHealth;
+            s.underConstruction = b.IsUnderConstruction;
             s.position = b.transform.position;
             s.seenAt = Time.time;
         }
@@ -652,6 +663,47 @@ public class FogOfWarManager : MonoBehaviour
             seen.Remove(id);
         }
         ForgetScratch.Clear();
+    }
+
+    // Enemy units as last seen, per team, for the AI adviser: type and position at that moment. Recorded only while the
+    // unit stands on a tile Visible to the team; forgotten after enemyUnitMemorySeconds or once the team sees the spot
+    // where it died.
+    public sealed class LastSeenUnit
+    {
+        public Unit unit;
+        public UnitType type;
+        public Vector3 position;
+        public float seenAt;
+    }
+    private readonly System.Collections.Generic.Dictionary<Unit, LastSeenUnit> seenUnitsP1 = new System.Collections.Generic.Dictionary<Unit, LastSeenUnit>();
+    private readonly System.Collections.Generic.Dictionary<Unit, LastSeenUnit> seenUnitsP2 = new System.Collections.Generic.Dictionary<Unit, LastSeenUnit>();
+    private static readonly System.Collections.Generic.List<Unit> UnitForgetScratch = new System.Collections.Generic.List<Unit>();
+
+    public System.Collections.Generic.Dictionary<Unit, LastSeenUnit> LastSeenUnits(string team) =>
+        string.Equals(team, "Player1", StringComparison.OrdinalIgnoreCase) ? seenUnitsP1 : seenUnitsP2;
+
+    private void UpdateSeenUnits(string team, System.Collections.Generic.Dictionary<Unit, LastSeenUnit> seen)
+    {
+        foreach (var u in registeredUnits)
+        {
+            if (u == null || u.IsDead || u.IsGarrisoned || string.Equals(u.teamId, team, StringComparison.OrdinalIgnoreCase)
+                || !IsTileVisible(team, u.transform.position)) continue;
+            if (!seen.TryGetValue(u, out var s)) seen[u] = s = new LastSeenUnit();
+            s.unit = u;
+            s.type = u.unitType;
+            s.position = u.transform.position;
+            s.seenAt = Time.time;
+        }
+
+        float memory = GameData.Constants.enemyUnitMemorySeconds;
+        foreach (var kv in seen)
+        {
+            var s = kv.Value;
+            if (Time.time - s.seenAt > memory || (s.unit == null || s.unit.IsDead) && IsTileVisible(team, s.position))
+                UnitForgetScratch.Add(kv.Key);
+        }
+        foreach (var id in UnitForgetScratch) seen.Remove(id);
+        UnitForgetScratch.Clear();
     }
 
     // Resource stock as last seen per team: refreshed while the tile is Visible, frozen otherwise. A node depleted out

@@ -266,6 +266,9 @@ the host executes it.
 - `enemy_buildings`: `visibility` "visible" is current; "last_seen" is how it looked `seen_s_ago` seconds ago (null =
   age unknown): it may be damaged, repaired or destroyed since. Say "last seen N s ago" for it and never state its
   health or existence as current. `visible_enemies` are current; an enemy army not in them is unknown, not absent.
+- `enemies_seen_earlier`: enemy units the player saw before and does not see now, by type (`count`, `seen_s_ago`,
+  `zones`). They existed then and may have moved or died since: say "seen N s ago", use them for counters, never treat
+  them as current positions or as the whole enemy army.
 
 ## Match modifiers (Hypotheses)
 `match_modifiers` lists the Hypotheses active in this match (for BOTH players): each changes a few global numbers
@@ -283,6 +286,9 @@ Scout (availability, producer and vision come from the rule data):
   is trained.
 Never send workers or soldiers into fog to search, and never invent a tile for an unseen place. After the Scout has
 looked, `resource_sites` / `enemy_buildings` list what it found; then send workers to gather it.
+`enemy_base_known` true = the enemy Town Center has been seen (it is in `enemy_buildings`): never train or send a Scout
+to find the enemy base. `explore_zones` lists only zones the player has not explored yet; an empty group means nothing
+left to scout there, and all groups empty means do not suggest a Scout for exploring.
 
 ## Unit activity
 `get_army_status` gives every own unit an `activity`: IDLE, MOVING, ATTACK_MOVING, ATTACKING, HOLDING, GARRISONED,
@@ -304,7 +310,7 @@ trained again). Give the few moves that gain the most right now, most urgent fir
    known enemy buildings (the Town Center wins) with a counter army, never into unseen fog.
 A request for a plan to win or for what to do ("plan ver kazanalım", "make a plan") gets several actions (up to 8): one
 for every move above the facts allow right now (idle workers to work, Workers from an idle Town Center, the building
-the wood allows, a Scout to `enemy_side` while the enemy base is unknown, counter units), not only the first move; its
+the wood allows, a Scout to `enemy_side` while `enemy_base_known` is false, counter units), not only the first move; its
 `message` names the next steps toward destroying the enemy Town Center.
 Name concrete numbers from the facts (resources, population, counts). If `match_over` is set the match has ended:
 answer, but propose no plan.
@@ -762,9 +768,10 @@ def send_idle_scouts(question: str, plan: dict, brief: Any) -> None:
     """A trained Scout with no target would stand at the Town Center: send it to explore its own side (mine when gold
     is wanted, else forest). The plan is still only a proposal the player approves."""
     home = ((brief.get("explore_zones") or {}).get("home") or []) if isinstance(brief, dict) else []
-    if len(home) < 2:
+    if not home:
         return
-    zone = home[1] if "Gold" in (gather_request(question) or []) else home[0]
+    mine = [z for z in home if z.endswith("Mine")]
+    zone = mine[0] if mine and "Gold" in (gather_request(question) or []) else home[0]
     for a in plan.get("actions") or []:
         if a.get("action_type") == "TRAIN_UNIT" and a.get("unit_type") == "Scout" and not a.get("target_zone")                 and not a.get("target_tile"):
             a["target_zone"] = zone
@@ -952,7 +959,12 @@ def situation_facts(brief: Any) -> dict:
                                               f"last seen {b['seen_s_ago']} s ago" if b.get("seen_s_ago") is not None
                                               else "seen earlier") + ")"
         for b in known if isinstance(b, dict)] if isinstance(known, list) else None
-    seen = _part(brief, "visible_enemies").get("by_type") or {}
+    facts["enemy_base_known"] = brief.get("enemy_base_known")
+    earlier = brief.get("enemies_seen_earlier")
+    facts["seen_earlier"] = earlier if isinstance(earlier, dict) and "error" not in earlier else {}
+    facts["nothing_to_explore"] = (isinstance(brief.get("explore_zones"), dict)
+                                   and not any(brief["explore_zones"].values()))
+    seen = {**facts["seen_earlier"], **(_part(brief, "visible_enemies").get("by_type") or {})}
     facts["counters"] = {t: [u["name"] for u in _beaters(_UNIT_BY_NAME[t])]
                          for t in seen if t in _UNIT_BY_NAME and _beaters(_UNIT_BY_NAME[t])}
     return facts
@@ -984,6 +996,16 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
                      + ". Never say the enemy or these buildings were not scouted or not seen.")
     elif facts["enemy_buildings"] is not None:
         lines.append("- No enemy building has been seen yet.")
+    if facts.get("enemy_base_known"):
+        lines.append("- The enemy Town Center has been found: the enemy base is known. Never train or send a Scout to "
+                     "find it.")
+    if facts.get("seen_earlier"):
+        lines.append("- Enemy units seen earlier, not in sight now (they may have moved or died since): " + ", ".join(
+            f"{e['count']} {t}" + (f" (last seen {e['seen_s_ago']} s ago" if e.get("seen_s_ago") is not None else " (seen earlier")
+            + (", near " + "/".join(e["zones"]) if e.get("zones") else "") + ")"
+            for t, e in facts["seen_earlier"].items()) + ". Never say no enemy unit was seen.")
+    if facts.get("nothing_to_explore"):
+        lines.append("- Every zone a Scout could be sent to is already explored: do not suggest a Scout for exploring.")
     queued = _part(ctx.deps.brief, "in_production")
     if queued:
         lines.append("- Already in production (paid, population counted): "
@@ -1018,7 +1040,7 @@ def win_plan_problem(question: str, plan: dict) -> Optional[str]:
         return None
     return ("A request for a plan to win or for what to do gets several actions (up to 8): add every other move the "
             "situation facts allow right now (idle workers to work, Workers from an idle Town Center, the building the "
-            "wood allows, a Scout toward the enemy side while its base is unknown, counter units), not only the first "
+            "wood allows, a Scout toward the enemy side while its base is unknown (enemy_base_known false), counter units), not only the first "
             "move. Keep one action only if the facts allow nothing else" + _SILENT_FIX)
 
 
@@ -1106,6 +1128,10 @@ def redundant_problem(question: str, plan: dict, brief: Any) -> Optional[str]:
                 and facts["scouts"]):
             return (f"action {i + 1}: the player already has a Scout (owned or in production); drop this TRAIN_UNIT "
                     "and MOVE_GROUP the existing Scout instead.")
+        if (a.get("action_type") == "TRAIN_UNIT" and a.get("unit_type") == "Scout" and not asked_scout
+                and facts.get("nothing_to_explore")):
+            return (f"action {i + 1}: every zone is already explored and the enemy base is known, so a Scout finds "
+                    "nothing new; drop this TRAIN_UNIT.")
     return None
 
 

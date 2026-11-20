@@ -460,3 +460,15 @@ def test_situation_brief_scopes_decisions_and_outcomes_to_conversation():
     for conversation in (None, "unknown"):
         result = brief(conversation)
         assert result["plan_decisions"] == result["action_outcomes"] == []
+
+
+def test_brief_remembers_seen_enemies_and_skips_explored_zones():
+    """Owner report 2026-11-20: with the enemy Town Center and some enemy units already seen, the adviser still asked
+    for a Scout. Seen units are remembered by type/zone/age; explored zones and a known base are not scouted again."""
+    from tools.live_state_tools import explore_zones, _seen_enemies
+    zones = explore_zones("Player1", {"SouthForest": 80, "CentralCenter": 0, "CentralWest": 60}, enemy_base_known=True)
+    assert zones == {"home": ["SouthMine"], "center": ["CentralCenter", "CentralEast"], "enemy_side": []}
+    assert explore_zones("Player2")["enemy_side"] == ["SouthForest", "SouthMine"]
+    snap = {"seen_enemies": [{"unit_type": "Archer", "zone": "NorthForest", "count": 4, "seen_at": 60.0},
+                             {"unit_type": "Archer", "zone": "Unknown", "count": 2, "seen_at": 90.0}]}
+    assert _seen_enemies(snap, 100.0) == {"Archer": {"count": 6, "seen_s_ago": 10, "zones": ["NorthForest"]}}

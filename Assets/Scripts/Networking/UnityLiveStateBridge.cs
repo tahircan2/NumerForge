@@ -71,11 +71,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         }
         Instance = this;
         DontDestroyOnLoad(gameObject);
-        UnityEngine.SceneManagement.SceneManager.sceneLoaded += ForgetLastSeen;
     }
-
-    // The bridge outlives the match scene; a ghost from the last match must not reach the next one.
-    private void ForgetLastSeen(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) => lastSeenBuildings.Clear();
 
     // Only the host (or an offline match) serves; a client never opens the port.
     private void Start()
@@ -138,8 +134,6 @@ public class UnityLiveStateBridge : MonoBehaviour
             });
         return JsonUtility.ToJson(dto);
     }
-    // team → enemy building id → that building as the team last saw it (plan F7 item 2 "last-seen ghost").
-    private readonly Dictionary<string, Dictionary<string, LiveBuildingDto>> lastSeenBuildings = new Dictionary<string, Dictionary<string, LiveBuildingDto>>();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string view, string id), (float until, string owner)> recentlyDeadUnits = new System.Collections.Concurrent.ConcurrentDictionary<(string, string), (float, string)>();
 
     private volatile string cachedMatchTimeStr = "0.0";
@@ -181,7 +175,6 @@ public class UnityLiveStateBridge : MonoBehaviour
     public void ResetForLobby()
     {
         serving = false;
-        lastSeenBuildings.Clear();
         recentlyDeadUnits.Clear();
         cachedSnapshotP1 = cachedSnapshotP2 = cachedResourcesP1 = cachedResourcesP2 = cachedArmyP1 = cachedArmyP2 = "{}";
         cachedTechP1 = cachedTechP2 = cachedWeatherP1 = cachedWeatherP2 = "{}";
@@ -194,7 +187,6 @@ public class UnityLiveStateBridge : MonoBehaviour
 
     private void OnDestroy()
     {
-        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= ForgetLastSeen;
         CloseListener();
         recentlyDeadUnits.Clear();
     }
@@ -661,7 +653,9 @@ public class UnityLiveStateBridge : MonoBehaviour
             proof_remaining = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.Remaining : 0f,
             proofs_p1 = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.ProofsP1 : 0,
             proofs_p2 = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.ProofsP2 : 0,
-            proof_ring_total = ObeliskProofManager.ValueSum(playerId)
+            proof_ring_total = ObeliskProofManager.ValueSum(playerId),
+            seen_enemies = SeenEnemies(playerId),
+            zones_explored = ZonesExplored(playerId)
         };
 
         if (snap.ownArmy != null)
@@ -708,6 +702,40 @@ public class UnityLiveStateBridge : MonoBehaviour
         }
 
         return resp;
+    }
+
+    // Enemy units the team saw and does not see now, grouped by type and public zone (no tiles): the AI may use what
+    // the player has already seen, never what they have not.
+    private static List<SeenEnemyDto> SeenEnemies(string team)
+    {
+        var list = new List<SeenEnemyDto>();
+        var fog = FogOfWarManager.Instance;
+        if (fog == null) return list;
+        foreach (var s in fog.LastSeenUnits(team).Values)
+        {
+            if (s.unit != null && !s.unit.IsDead && !s.unit.IsGarrisoned && VisibilityService.IsEnemyVisible(team, s.unit.transform.position))
+                continue; // in visible_enemies
+            string type = s.type.ToString(), zone = VisibilityService.GetZoneName(s.position);
+            var e = list.Find(x => x.unit_type == type && x.zone == zone);
+            if (e == null) list.Add(e = new SeenEnemyDto { unit_type = type, zone = zone });
+            e.count++;
+            e.seen_at = Math.Max(e.seen_at, s.seenAt);
+        }
+        return list;
+    }
+
+    // Share of each named zone the team has ever seen (its own fog only), so the adviser does not send a Scout to
+    // a zone the player has already explored.
+    private static List<ZoneExploredDto> ZonesExplored(string team)
+    {
+        var list = new List<ZoneExploredDto>();
+        var fog = FogOfWarManager.Instance;
+        var zones = GridManager.Instance != null ? GridManager.Instance.Context?.Economy?.semanticZones : null;
+        if (fog == null || zones == null || fog.SizeX <= 0) return list;
+        foreach (var z in zones)
+            list.Add(new ZoneExploredDto { zone = z.zoneId, explored_pct = KnowledgeCoverage.ExploredPercent(
+                (x, y) => fog.GetTileState(team, x, y) != FogState.Unexplored, fog.SizeX, fog.SizeY, z.bounds) });
+        return list;
     }
 
     // Own units + enemies on a tile Visible to `team`; a fogged enemy must never reach that player's process.
@@ -804,9 +832,6 @@ public class UnityLiveStateBridge : MonoBehaviour
     // (never seen → not sent). A ghost is dropped once `team` sees its tile again and the building is gone.
     private List<LiveBuildingDto> BuildLiveBuildingDtos(string team)
     {
-        if (!lastSeenBuildings.TryGetValue(team, out var seen))
-            lastSeenBuildings[team] = seen = new Dictionary<string, LiveBuildingDto>();
-
         List<LiveBuildingDto> list = new List<LiveBuildingDto>();
         HashSet<string> sent = new HashSet<string>();
         foreach (var b in FogOfWarManager.RegisteredBuildings)
@@ -851,30 +876,36 @@ public class UnityLiveStateBridge : MonoBehaviour
                     dto.research_progress = a.ResearchProgress;
                 }
             }
-            else
-            {
-                if (!VisibilityService.IsBuildingVisible(team, b)) continue;
-                if (b.IsDestroyed) seen.Remove(b.buildingId);
-                else seen[b.buildingId] = dto;
-            }
+            else if (!VisibilityService.IsBuildingVisible(team, b)) continue;
             list.Add(dto);
             sent.Add(b.buildingId);
         }
 
-        List<string> gone = null;
-        foreach (var kv in seen)
+        // Out of sight: the fog's last-seen record (kept every fog tick, not only while the AI asks), as it was at seen_at.
+        var fog = FogOfWarManager.Instance;
+        if (fog == null) return list;
+        foreach (var kv in fog.LastSeenBuildings(team))
         {
-            if (sent.Contains(kv.Key)) continue;
-            var ghost = kv.Value;
-            if (VisibilityService.IsEnemyVisible(team, new Vector3(ghost.pos_x, ghost.pos_y, ghost.pos_z)))
-                (gone ??= new List<string>()).Add(kv.Key);
-            else
+            var s = kv.Value;
+            if (sent.Contains(kv.Key) || string.IsNullOrEmpty(s.teamId)) continue;
+            var ghost = new LiveBuildingDto
             {
-                ghost.visible = false;  // stays the snapshot taken at seen_at, not the building's current state
-                list.Add(ghost);
-            }
+                building_id = kv.Key,
+                building_name = s.type.ToString(),
+                building_type = s.type.ToString(),
+                team_id = s.teamId,
+                hp = s.hp,
+                max_hp = s.maxHp,
+                is_under_construction = s.underConstruction,
+                pos_x = s.position.x,
+                pos_y = s.position.y,
+                pos_z = s.position.z,
+                visible = false,
+                seen_at = s.seenAt
+            };
+            SetTile(s.position, out ghost.grid_x, out ghost.grid_y);
+            list.Add(ghost);
         }
-        if (gone != null) foreach (var id in gone) seen.Remove(id);
         return list;
     }
 
@@ -1007,6 +1038,8 @@ public class UnityLiveStateBridge : MonoBehaviour
         public bool match_proof;
         public string match_stats;
         public string[] hypotheses; // ids of the active match modifiers, both players
+        public List<SeenEnemyDto> seen_enemies;
+        public List<ZoneExploredDto> zones_explored;
         public bool proof_active;
         public int proof_target;
         public float proof_remaining;
@@ -1142,6 +1175,22 @@ public class UnityLiveStateBridge : MonoBehaviour
         public int work_kind = -1; // workers only: 0 chop, 1 mine, 2 gather, 3 build
         public string garrisoned_in; // buildingId of the Town Center sheltering this unit
         public string op_cd; // Numeric Adepts only: operation cooldowns, see OperationService.CooldownSnapshot
+    }
+
+    [Serializable]
+    public class SeenEnemyDto
+    {
+        public string unit_type;
+        public string zone;
+        public int count;
+        public float seen_at; // newest sighting, Time.time (simulation_time clock)
+    }
+
+    [Serializable]
+    public class ZoneExploredDto
+    {
+        public string zone;
+        public int explored_pct;
     }
 
     [Serializable]

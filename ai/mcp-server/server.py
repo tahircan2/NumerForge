@@ -208,6 +208,8 @@ class SituationBrief(BaseModel):
     resources_known: dict[str, Any] = {}
     resource_sites: dict[str, Any] = {}
     base_tile: Optional[Tile] = None
+    enemy_base_known: Optional[bool] = None
+    enemies_seen_earlier: dict[str, Any] = {}
     explore_zones: dict[str, Any] = {}
     match_over: Optional[dict[str, Any]] = None
     obelisk_proof: dict[str, Any] = {}
