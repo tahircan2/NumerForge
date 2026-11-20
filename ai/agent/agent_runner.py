@@ -1130,7 +1130,7 @@ def redundant_problem(question: str, plan: dict, brief: Any) -> Optional[str]:
                     "and MOVE_GROUP the existing Scout instead.")
         if (a.get("action_type") == "TRAIN_UNIT" and a.get("unit_type") == "Scout" and not asked_scout
                 and facts.get("nothing_to_explore")):
-            return (f"action {i + 1}: every zone is already explored and the enemy base is known, so a Scout finds "
+            return (f"action {i + 1}: every zone is already explored, so a Scout finds "
                     "nothing new; drop this TRAIN_UNIT.")
     return None
 
