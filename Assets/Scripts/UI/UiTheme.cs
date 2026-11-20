@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// <summary>
 /// NumerForge UI theme for the code-built uGUI screens: "arcane obsidian" glass plates with antique-gold frames, a drifting
 /// rune pattern and a screen-wide light sweep (NF_* sprites from docs/assets/build_ui_art.py, UiOrnament shader), Cinzel
-/// headings, Noto Sans body. Sprites, materials and fonts load from Resources/UI.
+/// headings, Spectral body. Sprites, materials and fonts load from Resources/UI.
 /// </summary>
 public static class UiTheme
 {
@@ -201,6 +201,7 @@ public static class UiTheme
     {
         var t = Rect(parent, name, anchorMin, anchorMax, offsetMin, offsetMax).gameObject.AddComponent<TextMeshProUGUI>();
         t.font = heading ? Heading : Body;
+        if (heading) t.fontStyle = FontStyles.Bold; // the Cinzel asset is the variable font's regular instance
         t.textPreprocessor = GlyphFilter.Instance;
         size = Mathf.Max(size, SizeSmall);
         t.fontSize = size;
