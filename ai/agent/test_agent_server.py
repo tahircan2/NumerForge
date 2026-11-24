@@ -1286,6 +1286,45 @@ def test_prefetched_request_is_one_model_request():
     _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, prefetch=True)
 
 
+def test_follow_up_gets_its_context_in_the_first_request():
+    """T1.2 K1: a follow-up's first, tool-less request already carries what the previous turn was about and how the
+    last plan stands now, so a model that would otherwise ask for tools answers at once."""
+    import agent_runner
+    from pydantic_ai.models.function import FunctionModel
+    from pydantic_ai.messages import ModelResponse, ToolCallPart
+    seen = []
+    canned = {"get_army_status": {"units": []}, "get_visible_enemies": [],
+              "get_build_sites": {"sites": {"House": [{"x": 7, "y": 9}]}}}
+    house = {"summary": "Ev", "confidence": 0.8, "actions": [
+        {"action_type": "BUILD", "building_type": "House", "target_tile": {"x": 7, "y": 9}, "reason": "Nüfus"}]}
+
+    def fn(messages, info):
+        seen.append(info.instructions or "")
+        if "Üssümün" in str(messages[-1].parts[-1].content):
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {
+                "kind": "plan", "message": "Ev kuruyorum.", "plan": house})])
+        knows = "checked against the game just now: valid now" in seen[-1]  # else it would need a tool round
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {
+            "kind": "answer", "message": "Plan hâlâ geçerli." if knows else "", "need_tools": not knows})])
+
+    def body(url, svc):
+        real = svc._toolset.direct_call_tool
+
+        async def call(name, args, **kw):
+            return canned[name] if name in canned else await real(name, args, **kw)
+        svc._toolset.direct_call_tool = call
+        _FakeBridge.verdict = lambda plan: {"all_valid": True, "results": [
+            {"action_type": a["action_type"], "valid": True} for a in plan["actions"]]}
+        assert svc.ask("Üssümün yanına bir ev inşa et.", "Player1", "c1")["kind"] == "plan"
+        assert "Earlier in this chat" not in seen[-1], "a first turn has no earlier turn"
+        follow = svc.ask("I waited a while. Is that plan still valid?", "Player1", "c1")
+        assert follow["route"] == "prefetch" and follow["step_count"] == 1, follow
+        assert "Your previous reply was about: House." in seen[-1], seen[-1]
+        assert '"name": "House"' in seen[-1].split("### search_game_knowledge")[1], "searched with the earlier topic"
+        assert svc.ask("Is that plan still valid?", "Player1")["route"] == "prefetch_fallback", "no memory, no context"
+    _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, prefetch=True)
+
+
 def test_turn_measurements_reach_qa_log(tmp_path, monkeypatch):
     """T0.1: a turn logs brief/prefetch ms, model requests, retry reasons, cached tokens and why it left the tool-less
     try; the discarded try's requests count too."""
