@@ -100,11 +100,15 @@ def main():
     ap.add_argument("engine", choices=["classic", "agent", "learner"])
     ap.add_argument("--device", default="cpu", choices=["cpu", "cuda"])
     ap.add_argument("--variant", default="state", choices=["state", "derived"])
+    ap.add_argument("--data", default="situations.jsonl", help="rows file next to this script")
     ap.add_argument("--latency-only", type=int, default=0, metavar="N",
                     help="classic/agent: only cold load, memory and posture latency on N test rows (accuracy does not "
                          "depend on the device, so the slow CPU pass skips it)")
     a = ap.parse_args()
     import laya
+
+    global ROWS
+    ROWS = [json.loads(line) for line in (HERE / a.data).read_text("utf-8").splitlines()]
 
     text = a.variant
     split = {s: [r for r in ROWS if r["split"] == s] for s in ("fit", "calibrate", "test")}
@@ -156,7 +160,7 @@ def main():
 
     else:
         learner = laya.Learner(QUESTIONS, examples=[(r[text], {q: r[q] for q in QUESTIONS}) for r in split["fit"]],
-                               device=a.device, auto=False)
+                               device=a.device, auto=False, cache=0)  # game states never repeat; no cache hits
         res["cold_load_s"] = round(time.perf_counter() - t0, 1)
         res["mem_after_load"] = mem(a.device)
         res["heads"] = {q: {k: h.get(k) for k in ("cv", "engine", "cv_balanced", "engine_balanced", "usable", "rows")}
@@ -177,7 +181,9 @@ def main():
 
     res["mem_end"] = mem(a.device)
     res["total_s"] = round(time.perf_counter() - t0, 1)
-    out = HERE / "results" / f"{a.engine}_{a.device}_{a.variant}.json"
+    suffix = "" if a.data == "situations.jsonl" else "_" + Path(a.data).stem
+    res["data"] = a.data
+    out = HERE / "results" / f"{a.engine}_{a.device}_{a.variant}{suffix}.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(res, indent=1, default=str) + "\n", "utf-8")
     keys = ("zero_shot_all", "zero_shot_test", "fitted_test", "test", "latency_both", "latency_posture",

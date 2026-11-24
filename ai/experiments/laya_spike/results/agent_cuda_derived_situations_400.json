@@ -1,0 +1,255 @@
+{
+ "engine": "agent",
+ "device": "cuda",
+ "variant": "derived",
+ "laya": "0.5.3",
+ "rows": {
+  "fit": 165,
+  "calibrate": 120,
+  "test": 115
+ },
+ "cold_load_s": 16.0,
+ "mem_after_load": {
+  "rss_mb": 963,
+  "peak_wset_mb": 2371,
+  "vram_peak_mb": 1522,
+  "vram_reserved_mb": 1574
+ },
+ "latency_both": {
+  "first_ms": 723.2,
+  "p50_ms": 189.9,
+  "p95_ms": 229.4,
+  "mean_ms": 189.4,
+  "calls": 399
+ },
+ "latency_posture": {
+  "first_ms": 161.0,
+  "p50_ms": 119.1,
+  "p95_ms": 172.8,
+  "mean_ms": 127.0,
+  "calls": 114
+ },
+ "zero_shot_all": {
+  "posture": {
+   "n": 400,
+   "accuracy": 0.255,
+   "auto_share": 0.0,
+   "auto_n": 0,
+   "auto_accuracy": null
+  },
+  "focus": {
+   "n": 400,
+   "accuracy": 0.278,
+   "auto_share": 0.0,
+   "auto_n": 0,
+   "auto_accuracy": null
+  }
+ },
+ "zero_shot_test": {
+  "posture": {
+   "n": 115,
+   "accuracy": 0.304,
+   "auto_share": 0.0,
+   "auto_n": 0,
+   "auto_accuracy": null
+  },
+  "focus": {
+   "n": 115,
+   "accuracy": 0.235,
+   "auto_share": 0.0,
+   "auto_n": 0,
+   "auto_accuracy": null
+  }
+ },
+ "sample_answer": {
+  "posture": {
+   "type": "choice",
+   "probabilities": {
+    "Boom": 0.15528,
+    "Rush": 0.174178,
+    "Timing": 0.273487,
+    "Tech": 0.140011,
+    "Defend": 0.257044
+   },
+   "answer_confidence": 0.273487,
+   "confidence": 0.0229,
+   "prediction_set": [
+    "Timing",
+    "Defend"
+   ],
+   "abstain": true,
+   "unbound": true,
+   "readout": "engine",
+   "choice": "Timing",
+   "settle_steps": 12,
+   "energy": -1.1559851169586182,
+   "route": "review",
+   "route_reason": "the engine abstains at risk 0.1; conformal set at alpha 0.1 holds 2 options"
+  },
+  "focus": {
+   "type": "choice",
+   "probabilities": {
+    "Spearman": 0.259459,
+    "Archer": 0.258238,
+    "Cavalry": 0.385781,
+    "auto": 0.096522
+   },
+   "answer_confidence": 0.385781,
+   "confidence": 0.0674,
+   "prediction_set": [
+    "Spearman",
+    "Archer",
+    "Cavalry"
+   ],
+   "abstain": true,
+   "unbound": false,
+   "readout": "engine",
+   "choice": "Cavalry",
+   "settle_steps": 12,
+   "energy": -1.7234282493591309,
+   "route": "review",
+   "route_reason": "the engine abstains at risk 0.1; conformal set at alpha 0.1 holds 3 options"
+  }
+ },
+ "fit_s": 114.0,
+ "fit_report": {
+  "heads": {
+   "posture": {
+    "fitted": true,
+    "examples": 214,
+    "cv_accuracy": 0.7850467289719626,
+    "engine_accuracy": 0.2570093457943925,
+    "chance": 0.2,
+    "at_or_below_chance": false,
+    "used_by_auto": true
+   },
+   "focus": {
+    "fitted": true,
+    "examples": 214,
+    "cv_accuracy": 0.8037383177570093,
+    "engine_accuracy": 0.308411214953271,
+    "chance": 0.25,
+    "at_or_below_chance": false,
+    "used_by_auto": true
+   }
+  },
+  "n_rows": 285,
+  "n_fit": 214,
+  "n_calibrate": 71,
+  "serving": [
+   "focus",
+   "posture"
+  ],
+  "kept": [
+   "focus",
+   "posture"
+  ],
+  "calibration": {
+   "questions": {
+    "posture": {
+     "temperature": 1.092,
+     "qhat": 0.908997,
+     "ece_before": 0.1186,
+     "ece_after": 0.121,
+     "examples": 71
+    },
+    "focus": {
+     "temperature": 1.2593,
+     "qhat": 0.839747,
+     "ece_before": 0.1274,
+     "ece_after": 0.1017,
+     "examples": 71
+    }
+   },
+   "target_precision": 0.95,
+   "alpha": 0.1,
+   "n_rows": 71,
+   "band": {
+    "posture": null,
+    "focus": null
+   },
+   "band_unreachable": [
+    "focus",
+    "posture"
+   ]
+  }
+ },
+ "latency_fitted": {
+  "first_ms": 202.3,
+  "p50_ms": 197.1,
+  "p95_ms": 251.1,
+  "mean_ms": 207.8,
+  "calls": 114
+ },
+ "fitted_test": {
+  "posture": {
+   "n": 115,
+   "accuracy": 0.748,
+   "auto_share": 0.426,
+   "auto_n": 49,
+   "auto_accuracy": 0.918
+  },
+  "focus": {
+   "n": 115,
+   "accuracy": 0.748,
+   "auto_share": 0.722,
+   "auto_n": 83,
+   "auto_accuracy": 0.855
+  }
+ },
+ "fitted_sample_answer": {
+  "posture": {
+   "type": "choice",
+   "probabilities": {
+    "Boom": 0.956146,
+    "Rush": 0.006373,
+    "Timing": 0.020138,
+    "Tech": 0.000943,
+    "Defend": 0.0164
+   },
+   "answer_confidence": 0.956146,
+   "confidence": 0.8585,
+   "prediction_set": [
+    "Boom"
+   ],
+   "abstain": false,
+   "unbound": null,
+   "readout": "ttt",
+   "choice": "Boom",
+   "cv_accuracy": 0.7850467289719626,
+   "route": "auto",
+   "route_reason": "band could not hold precision 0.95 on 71 calibration rows, so the conformal rule decides: conformal singleton, not abstaining",
+   "calibrated": true
+  },
+  "focus": {
+   "type": "choice",
+   "probabilities": {
+    "Spearman": 0.012868,
+    "Archer": 0.046934,
+    "Cavalry": 0.062142,
+    "auto": 0.878056
+   },
+   "answer_confidence": 0.878056,
+   "confidence": 0.6491,
+   "prediction_set": [
+    "auto"
+   ],
+   "abstain": false,
+   "unbound": null,
+   "readout": "ttt",
+   "choice": "auto",
+   "cv_accuracy": 0.8037383177570093,
+   "route": "auto",
+   "route_reason": "band could not hold precision 0.95 on 71 calibration rows, so the conformal rule decides: conformal singleton, not abstaining",
+   "calibrated": true
+  }
+ },
+ "mem_end": {
+  "rss_mb": 1722,
+  "peak_wset_mb": 2371,
+  "vram_peak_mb": 1623,
+  "vram_reserved_mb": 1684
+ },
+ "total_s": 244.8,
+ "data": "situations_400.jsonl"
+}

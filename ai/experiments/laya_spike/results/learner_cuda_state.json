@@ -8,7 +8,7 @@
   "calibrate": 35,
   "test": 35
  },
- "cold_load_s": 44.0,
+ "cold_load_s": 75.5,
  "mem_after_load": {
   "rss_mb": 1904,
   "peak_wset_mb": 2371,
@@ -55,19 +55,19 @@
    "head_version": 0
   }
  },
- "calibrate_s": 7.9,
+ "calibrate_s": 7.1,
  "latency_both": {
-  "first_ms": 218.0,
-  "p50_ms": 246.2,
-  "p95_ms": 257.0,
-  "mean_ms": 240.0,
+  "first_ms": 194.0,
+  "p50_ms": 232.2,
+  "p95_ms": 241.9,
+  "mean_ms": 223.0,
   "calls": 34
  },
  "latency_posture": {
-  "first_ms": 0.2,
-  "p50_ms": 0.1,
-  "p95_ms": 0.1,
-  "mean_ms": 0.1,
+  "first_ms": 122.5,
+  "p50_ms": 121.0,
+  "p95_ms": 127.9,
+  "mean_ms": 120.3,
   "calls": 34
  },
  "test": {
@@ -156,7 +156,8 @@
   "rss_mb": 1905,
   "peak_wset_mb": 2371,
   "vram_peak_mb": 2490,
-  "vram_reserved_mb": 3278
+  "vram_reserved_mb": 3282
  },
- "total_s": 60.2
+ "total_s": 94.6,
+ "data": "situations.jsonl"
 }

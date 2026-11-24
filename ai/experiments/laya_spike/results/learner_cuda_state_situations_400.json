@@ -1,0 +1,163 @@
+{
+ "engine": "learner",
+ "device": "cuda",
+ "variant": "state",
+ "laya": "0.5.3",
+ "rows": {
+  "fit": 165,
+  "calibrate": 120,
+  "test": 115
+ },
+ "cold_load_s": 89.4,
+ "mem_after_load": {
+  "rss_mb": 1911,
+  "peak_wset_mb": 2374,
+  "vram_peak_mb": 2490,
+  "vram_reserved_mb": 3278
+ },
+ "heads": {
+  "posture": {
+   "cv": 0.6727272727272727,
+   "engine": 0.21818181818181817,
+   "cv_balanced": 0.6727272727272727,
+   "engine_balanced": 0.21818181818181817,
+   "usable": true,
+   "rows": 165
+  },
+  "focus": {
+   "cv": 0.696969696969697,
+   "engine": 0.296969696969697,
+   "cv_balanced": 0.6747664290075004,
+   "engine_balanced": 0.25,
+   "usable": true,
+   "rows": 165
+  }
+ },
+ "calibration": {
+  "posture": {
+   "temperature": 1.0789,
+   "start_line": null,
+   "trust": 0.95,
+   "rows": 120,
+   "accuracy": 0.7083,
+   "error_before": 0.0606,
+   "error_after": 0.0621,
+   "head_version": 0
+  },
+  "focus": {
+   "temperature": 1.5853,
+   "start_line": null,
+   "trust": 0.95,
+   "rows": 120,
+   "accuracy": 0.6833,
+   "error_before": 0.1255,
+   "error_after": 0.0163,
+   "head_version": 0
+  }
+ },
+ "calibrate_s": 24.7,
+ "latency_both": {
+  "first_ms": 187.5,
+  "p50_ms": 217.6,
+  "p95_ms": 235.0,
+  "mean_ms": 213.0,
+  "calls": 114
+ },
+ "latency_posture": {
+  "first_ms": 105.2,
+  "p50_ms": 115.3,
+  "p95_ms": 125.5,
+  "mean_ms": 115.4,
+  "calls": 114
+ },
+ "test": {
+  "posture": {
+   "n": 115,
+   "accuracy": 0.626,
+   "auto_share": 0.0,
+   "auto_n": 0,
+   "auto_accuracy": null
+  },
+  "focus": {
+   "n": 115,
+   "accuracy": 0.739,
+   "auto_share": 0.0,
+   "auto_n": 0,
+   "auto_accuracy": null
+  }
+ },
+ "escalator": {
+  "decisions": 115,
+  "teacher_calls": 115,
+  "teacher_share": 1.0,
+  "teacher_share_recent": 1.0,
+  "escalated": {
+   "below_line": 230
+  },
+  "teacher_errors": 0,
+  "held_accepted": 0,
+  "line": {
+   "posture": 0.995,
+   "focus": 0.995
+  },
+  "engine_line": {
+   "posture": 0.995,
+   "focus": 0.995
+  },
+  "trust": {
+   "posture": 0.95,
+   "focus": 0.95
+  },
+  "audit_agreement": {
+   "posture": null,
+   "focus": null
+  },
+  "audits": {
+   "posture": 0,
+   "focus": 0
+  },
+  "checked": {
+   "posture": 0,
+   "focus": 0
+  }
+ },
+ "sample_answer": {
+  "posture": {
+   "probs": {
+    "Boom": 0.9094168109581846,
+    "Rush": 0.012862735027568985,
+    "Timing": 0.05702810253594934,
+    "Tech": 0.001519206026385049,
+    "Defend": 0.019173145451912083
+   },
+   "confidence": 0.9094168109581846,
+   "readout": "head",
+   "choice": "Boom",
+   "answer": "Boom",
+   "source": "vega",
+   "escalated": "below line"
+  },
+  "focus": {
+   "probs": {
+    "Spearman": 0.030928928718995222,
+    "Archer": 0.06190931331819249,
+    "Cavalry": 0.23139045742783848,
+    "auto": 0.6757713005349737
+   },
+   "confidence": 0.6757713005349737,
+   "readout": "head",
+   "choice": "auto",
+   "answer": "auto",
+   "source": "vega",
+   "escalated": "below line"
+  }
+ },
+ "mem_end": {
+  "rss_mb": 1912,
+  "peak_wset_mb": 2374,
+  "vram_peak_mb": 2492,
+  "vram_reserved_mb": 3282
+ },
+ "total_s": 151.8,
+ "data": "situations_400.jsonl"
+}

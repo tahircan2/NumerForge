@@ -8,10 +8,10 @@
   "calibrate": 35,
   "test": 35
  },
- "cold_load_s": 36.7,
+ "cold_load_s": 33.9,
  "mem_after_load": {
   "rss_mb": 1880,
-  "peak_wset_mb": 2371,
+  "peak_wset_mb": 2372,
   "vram_peak_mb": 2252,
   "vram_reserved_mb": 2734
  },
@@ -55,19 +55,19 @@
    "head_version": 0
   }
  },
- "calibrate_s": 5.6,
+ "calibrate_s": 5.3,
  "latency_both": {
-  "first_ms": 156.9,
-  "p50_ms": 174.5,
-  "p95_ms": 186.1,
-  "mean_ms": 171.6,
+  "first_ms": 145.8,
+  "p50_ms": 172.7,
+  "p95_ms": 175.2,
+  "mean_ms": 165.7,
   "calls": 34
  },
  "latency_posture": {
-  "first_ms": 0.2,
-  "p50_ms": 0.1,
-  "p95_ms": 0.1,
-  "mean_ms": 0.1,
+  "first_ms": 82.3,
+  "p50_ms": 89.8,
+  "p95_ms": 90.8,
+  "mean_ms": 87.9,
   "calls": 34
  },
  "test": {
@@ -153,10 +153,11 @@
   }
  },
  "mem_end": {
-  "rss_mb": 1880,
-  "peak_wset_mb": 2371,
+  "rss_mb": 1881,
+  "peak_wset_mb": 2372,
   "vram_peak_mb": 2252,
-  "vram_reserved_mb": 2734
+  "vram_reserved_mb": 2738
  },
- "total_s": 48.3
+ "total_s": 48.1,
+ "data": "situations.jsonl"
 }

@@ -3,14 +3,16 @@
 No (situation, LLM directive) pair was ever logged (AI_STRATEGY_LOG only exists in arena runs and no
 strategy.jsonl survives), so the labels come from SoloBotController.ChoosePosture (posture, argmax without
 the 1.15 switch hysteresis) and MostSeenEnemy + units.json counters (focus). Invest has no rule label.
-Run: uv run --no-project python ai/experiments/laya_spike/make_dataset.py
+Run: uv run --no-project python ai/experiments/laya_spike/make_dataset.py [per-label rows, default 24]
 """
 import json
 import random
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-OUT = Path(__file__).with_name("situations.jsonl")
+PER_LABEL = int(sys.argv[1]) if len(sys.argv) > 1 else 24
+OUT = Path(__file__).with_name("situations.jsonl" if PER_LABEL == 24 else f"situations_{PER_LABEL * 5}.jsonl")
 PROFILE = next(d for d in json.loads((ROOT / "ai/bot/bot_profiles.json").read_text("utf-8"))["difficulties"]
                if d.get("llmStrategist"))
 UNITS = {u["name"]: u for u in json.loads((ROOT / "ai/rag/knowledge/units.json").read_text("utf-8"))}
@@ -22,7 +24,7 @@ POSTURES = PROFILE["postures"]  # order matters: ties go to the first, as in Cho
 WAVE, WORKER_TARGET = PROFILE["waveSize"], PROFILE["workerTarget"]
 ARMY_TYPES = ["Spearman", "Archer", "Cavalry", "Scout", "Siege", "NumericAdept"]
 BUILDING_UNIT = {u["trainedAt"]: n for n, u in UNITS.items() if n not in ("Worker", "Scout")}
-PER_LABEL, MARGIN = 24, 1.05
+MARGIN = 1.05
 
 
 def outnumbered(own, enemy):
@@ -140,7 +142,7 @@ def main():
     rows = []
     for label, items in by_label.items():
         for i, (s, focus) in enumerate(items):
-            split = "fit" if i < 10 else "calibrate" if i < 17 else "test"
+            split = "fit" if i < round(PER_LABEL * 10 / 24) else "calibrate" if i < round(PER_LABEL * 17 / 24) else "test"
             text = json.dumps({k: v for k, v in s.items() if not k.startswith("_")}, separators=(",", ":"))
             rows.append({"id": f"{label}-{i:02d}", "split": split, "posture": label, "focus": focus,
                          "state": text, "derived": derived(s)})
