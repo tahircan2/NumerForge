@@ -123,3 +123,89 @@ def test_follow_up_scores_action_details_and_all_turn_usage(monkeypatch, tmp_pat
     assert float(row["cost_usd"]) == er.cost_usd({"input": 20000, "cached": 2000, "output": 200})
     count = 4
     assert er.run_benchmark()["intent_accuracy_pct"] == 100
+
+
+def test_score_turn_reads_logged_fields_or_reports_na():
+    turn = {"expected_kind": ["plan"], "expected_actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Archer"}]}
+    plan = {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Archer", "count": 2}]}
+    today = er.score_turn({"kind": "plan", "action_plan": plan, "schema_valid": True, "first_plan_valid": False,
+                           "step_count": 4, "route": "prefetch_fallback"}, turn)
+    assert today["intent"] and today["schema"] is True and today["first_plan_valid"] is False
+    assert today["requests"] == 4 and today["fallback"] is True
+    assert today["retries"] == today["need_tools_reason"] == er.NA  # T0.1 fields not logged yet
+    later = er.score_turn({"kind": "answer", "schema_valid": None, "route": "tools", "retry_reasons": ["a", "b"],
+                           "need_tools_reason": "no build sites"}, turn)
+    assert not later["intent"] and later["schema"] == later["first_plan_valid"] == later["requests"] == er.NA
+    assert later["fallback"] is False and later["retries"] == 2 and later["need_tools_reason"] == "no build sites"
+    s = er.summarize_multiturn([dict(today, id="A", turn=1, category="C"), dict(later, id="A", turn=2, category="C")])
+    assert s["intent_pct"] == 50.0 and s["conversations_all_turns_right"] == 0 and s["fallback_pct"] == 50.0
+    assert s["requests_per_turn"] == 4 and s["retries_per_turn"] == 2 and s["first_plan_valid_pct"] == 0.0
+    assert s["need_tools_reasons"] == {"no build sites": 1}
+
+
+def _conversations():
+    return [json.loads(l) for l in er.MULTITURN_FILE.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+
+def test_multiturn_set_shape():
+    convs = _conversations()
+    categories = {"FollowUp", "Correction", "StalePlan", "Mixed"}
+    assert 8 <= len(convs) <= 10 and len({c["id"] for c in convs}) == len(convs)
+    assert {c["category"] for c in convs} == categories and all(len(c["turns"]) >= 2 for c in convs)
+    assert all(set(t["expected_kind"]) <= {"answer", "plan", "clarify", "refuse"} for c in convs for t in c["turns"])
+    final = [c for c in convs if c.get("final")]
+    assert len(final) == 5 and {c["category"] for c in final} == categories  # the §8 mini acceptance subset
+    assert len({c["turns"][0]["prompt"] for c in convs}) == len(convs)  # the offline script keys on the prompts
+
+
+def _scripted_reply(turn):
+    kind = turn["expected_kind"][0]
+    if kind != "plan":
+        return {"kind": kind, "message": "Mızrakçı süvariye karşı iyidir."}
+    actions = [dict({"count": 1} if a["action_type"] == "TRAIN_UNIT" else {"target_tile": {"x": 10, "y": 10}},
+                    **a, reason="eval")
+               for a in turn.get("expected_actions") or [{"action_type": "TRAIN_UNIT", "unit_type": "Spearman"}]]
+    return {"kind": "plan", "message": "Plan hazır.", "plan": {"summary": "s", "confidence": 0.5, "actions": actions}}
+
+
+def test_multiturn_set_runs_offline(monkeypatch, tmp_path):
+    """K1: the whole set through the real AgentService on a scripted model and a local fake bridge; no provider call.
+    No gateway: the shared fixed TEST_PORT collides when parallel sessions run the suite at once."""
+    import asyncio
+    import http.server
+    import threading
+    import agent_runner
+    from test_agent_server import _FakeBridge, _scripted_service
+    script = {}
+    for c in _conversations():
+        for n, turn in enumerate(c["turns"], 1):
+            script[tuple(t["prompt"] for t in c["turns"][:n])] = _scripted_reply(turn)
+    _FakeBridge.seen, _FakeBridge.tickets, _FakeBridge.verdict = [], [], None
+    bridge = http.server.HTTPServer(("127.0.0.1", 0), _FakeBridge)
+    threading.Thread(target=bridge.serve_forever, daemon=True).start()
+    monkeypatch.setenv("UNITY_BRIDGE_URL", f"http://127.0.0.1:{bridge.server_port}")
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setattr(agent_runner, "DIRECT_ANSWERS", False)
+    monkeypatch.setattr(agent_runner, "PREFETCH", False)
+    monkeypatch.delenv("EVAL_IDS", raising=False)
+    try:
+        svc = _scripted_service(lambda prompts: script[tuple(prompts)])
+        for attempt in range(2):  # on a loaded machine the MCP server start can time out; a later open retries it
+            try:
+                asyncio.run_coroutine_threadsafe(svc._open(), svc._loop).result(timeout=60)
+                break
+            except Exception:
+                if attempt:
+                    raise
+        result = er.run_multiturn(svc.ask, tmp_path)
+        summary = (tmp_path / "multiturn_summary.md").read_text(encoding="utf-8")
+        print(summary)
+        assert result["conversations"] == len(_conversations()) and result["errors"] == 0
+        assert result["intent_pct"] == 100.0 and result["schema_valid_pct"] == 100.0
+        assert result["fallback_pct"] == 0.0 and result["retries_per_turn"] == er.NA
+        assert "| MT-C1 | 2 | plan (plan) | TRUE |" in summary
+        monkeypatch.setenv("EVAL_IDS", "final")
+        assert er.run_multiturn(svc.ask, tmp_path)["conversations"] == 5
+    finally:
+        bridge.shutdown()
+        bridge.server_close()
