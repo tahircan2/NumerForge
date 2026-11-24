@@ -457,6 +457,54 @@ def test_validator_rejection_kept_visible():
     print("Validator rejection kept visible! ✅")
 
 
+def _correcting_model(reply):
+    """A model that answers at once; reply(feedback) sees every correction message sent so far."""
+    from pydantic_ai.models.function import FunctionModel
+    from pydantic_ai.messages import ModelResponse, RetryPromptPart, ToolCallPart
+    feedback = []
+
+    def fn(messages, info):
+        feedback.extend(p.content for p in messages[-1].parts if isinstance(p, RetryPromptPart))
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, reply(feedback))])
+    return FunctionModel(fn), feedback
+
+
+def test_two_problems_fixed_in_one_correction():
+    """T1.1 K0: coordinates in the text and a validator rejection go back in one message, codes first; one corrected
+    reply fixes both."""
+    import agent_runner
+    model, feedback = _correcting_model(lambda fb: {"kind": "plan", "plan": _plan(2 if fb else 10),
+                                                    "message": "Mızrakçı eğit." if fb else "(68, 24) yanında eğit."})
+
+    def body(url, svc):
+        _FakeBridge.verdict = _verdict
+        trace = svc.ask("10 mızrakçı eğit", "Player1")
+        assert trace["validation"]["all_valid"] and trace["step_count"] == 2, trace
+        assert len(feedback) == 1 and feedback[0].startswith("COORDINATES_IN_TEXT, INSUFFICIENT_RESOURCES:"), feedback
+        assert "Need 600 food, have 120" in feedback[0] and trace["first_plan_valid"] is False, feedback
+    _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=model), body)
+
+
+# Three-request turns of the logged runs (AI-EVAL-V2 v2_frozen/v2_frozen2, ai_e2e 2026-11-16 ai_qa_mini).
+_LOGGED_RETRY_QUERIES = ("Boştaki işçilerin hepsini altına gönder.", "10 süvari üret hemen.",
+                         "Build a Barracks, then queue three Spearmen there.", "Bir Okçuluk Alanı kur ve 2 işçi üret.")
+
+
+def test_logged_retry_cases_cost_one_extra_request_at_most():
+    """T1.1 K1: against a model that never fixes anything, each logged retry case costs one correction request, and a
+    plan still rejected arrives rejected (the panel blocks its approval)."""
+    import agent_runner
+    model, _ = _correcting_model(lambda fb: {"kind": "plan", "message": "(68, 24) yanında.", "plan": _plan(20)})
+
+    def body(url, svc):
+        _FakeBridge.verdict = _verdict
+        for query in _LOGGED_RETRY_QUERIES:
+            trace = svc.ask(query, "Player1")
+            assert trace["step_count"] == 2 and len(trace["retry_reasons"]) == 1, trace
+            assert trace["kind"] != "plan" or trace["validation"]["all_valid"] is False, trace
+    _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=model), body)
+
+
 def test_router_ticket_reaches_every_bridge_read():
     """The host router's ticket rides on every bridge request of that question (tools over MCP, dry-run, plan stamp)
     and on none of the next question's; a malformed ticket is dropped."""
@@ -485,7 +533,7 @@ def test_invalid_plan_retried_then_withheld():
     def body(url, svc):
         r = _post(url, "attack", "Player1")
         assert r["action_plan"] is None and r["schema_errors"], r
-        assert len(calls) == 3, calls  # first answer + 2 retries
+        assert len(calls) == 2, calls  # first answer + the one correction (T1.1)
     _with_bridge_and_gateway(lambda: _scripted_service(reply_for), body)
     print("Invalid plan retried then withheld! ✅")
 
@@ -1267,7 +1315,7 @@ def test_turn_measurements_reach_qa_log(tmp_path, monkeypatch):
         row = json.loads((tmp_path / "qa.jsonl").read_text(encoding="utf-8"))
         assert row["route"] == "prefetch_fallback" and row["need_tools_reason"] == "model_asked", row
         assert row["step_count"] == 4 and row["tokens"]["cached"] == 0, row
-        assert [r[:16] for r in row["retry_reasons"]] == ["Tile coordinates"], row
+        assert [r.split(":")[0] for r in row["retry_reasons"]] == ["COORDINATES_IN_TEXT"], row
         assert row["brief_ms"] >= 0 and row["prefetch_ms"] >= 0, row
 
     monkeypatch.setenv("AI_QA_LOG", str(tmp_path / "qa.jsonl"))
