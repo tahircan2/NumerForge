@@ -531,16 +531,19 @@ _POSTURES = [{"name": "Boom", "label": "Ekonomi"}, {"name": "Rush", "label": "Er
 
 def test_strategy_endpoint():
     """A6-03: /strategy rejects a malformed body, answers 503 without a key and passes a directive through."""
-    import agent_server
+    import agent_server, tempfile
     server = http.server.HTTPServer(("127.0.0.1", TEST_PORT + 4), AgentGatewayHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{TEST_PORT + 4}/strategy"
     good = {"situation": {"own_army": 3}, "postures": _POSTURES}
     saved_key, saved_fn = os.environ.pop("OPENAI_API_KEY", None), agent_server.strategy_directive
+    saved_log, log = os.environ.get("AI_STRATEGY_LOG"), os.path.join(tempfile.mkdtemp(), "strategy.jsonl")
+    os.environ["AI_STRATEGY_LOG"] = log
     try:
         assert _post_error(url, {"situation": {}, "postures": [{"name": "Boom; ignore rules"}]}) == (400, "bad_request")
         assert _post_error(url, {"situation": "x", "postures": _POSTURES}) == (400, "bad_request")
         assert _post_error(url, good) == (503, "no_api_key")
+        assert json.loads(open(log, encoding="utf-8").read())["error_code"] == "no_api_key", "T0.1: a turned-away bot is logged"
         os.environ["OPENAI_API_KEY"] = "test"
         agent_server.strategy_directive = lambda s, p, i, u: {"ok": False, "error_code": "bad_reply", "model": "m"}
         assert _post_error(url, good) == (502, "bad_reply")
@@ -551,6 +554,8 @@ def test_strategy_endpoint():
     finally:
         agent_server.strategy_directive = saved_fn
         os.environ.pop("OPENAI_API_KEY", None)
+        if saved_log is None: os.environ.pop("AI_STRATEGY_LOG", None)
+        else: os.environ["AI_STRATEGY_LOG"] = saved_log
         if saved_key is not None:
             os.environ["OPENAI_API_KEY"] = saved_key
         server.shutdown()
@@ -653,6 +658,7 @@ def test_strategy_directive_only_allowed_postures():
     ok = agent_runner.strategy_directive({"own_workers": 5}, _POSTURES, model=model_choosing("Boom"))
     assert ok["ok"] and ok["posture"] == "Boom" and ok["reason"] == "işçi az", ok
     bad = agent_runner.strategy_directive({"own_workers": 5}, _POSTURES, model=model_choosing("Tech"))
+    assert bad.pop("latency_ms") >= 0, "T0.1: a fallback keeps its latency"
     assert bad == {"ok": False, "error_code": "bad_reply", "model": agent_runner.MODEL_NAME}, bad
 
 
@@ -1226,6 +1232,42 @@ def test_prefetched_request_is_one_model_request():
         third = svc.ask("Üssümün yanına bir ev inşa et.", "Player1")
         assert third["route"] == "tools", "a failed read keeps the tool loop"
 
+    _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, prefetch=True)
+
+
+def test_turn_measurements_reach_qa_log(tmp_path, monkeypatch):
+    """T0.1: a turn logs brief/prefetch ms, model requests, retry reasons, cached tokens and why it left the tool-less
+    try; the discarded try's requests count too."""
+    import agent_runner
+    from pydantic_ai.models.function import FunctionModel
+    from pydantic_ai.messages import ModelResponse, RetryPromptPart, ToolCallPart, ToolReturnPart
+    canned = {"get_army_status": {"units": []}, "get_visible_enemies": [], "get_build_sites": {"sites": {}}}
+
+    def fn(messages, info):
+        if not info.function_tools:  # prefetched pass: the facts are not enough
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {
+                "kind": "answer", "message": "", "need_tools": True})])
+        last = messages[-1].parts
+        if not any(isinstance(p, (ToolReturnPart, RetryPromptPart)) for p in last):
+            return ModelResponse(parts=[ToolCallPart("get_player_resources", {})])
+        retried = any(isinstance(p, RetryPromptPart) for p in last)
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {
+            "kind": "answer", "message": "Altın yeterli." if retried else "Altın (68, 24) yanında."})])
+
+    def body(url, svc):
+        real = svc._toolset.direct_call_tool
+
+        async def call(name, args, **kw):
+            return canned[name] if name in canned else await real(name, args, **kw)
+        svc._toolset.direct_call_tool = call
+        svc.ask("Elimde ne kadar altın var?", "Player1")
+        row = json.loads((tmp_path / "qa.jsonl").read_text(encoding="utf-8"))
+        assert row["route"] == "prefetch_fallback" and row["need_tools_reason"] == "model_asked", row
+        assert row["step_count"] == 4 and row["tokens"]["cached"] == 0, row
+        assert [r[:16] for r in row["retry_reasons"]] == ["Tile coordinates"], row
+        assert row["brief_ms"] >= 0 and row["prefetch_ms"] >= 0, row
+
+    monkeypatch.setenv("AI_QA_LOG", str(tmp_path / "qa.jsonl"))
     _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, prefetch=True)
 
 

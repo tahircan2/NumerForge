@@ -203,14 +203,13 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": str(e), "error_code": "bad_request"})
                 return
             blocked = not_ready()
-            if blocked is not None:
-                self._send_json(503, {"ok": False, "error": blocked[1], "error_code": blocked[0]})
-                return
-            result = strategy_directive(situation, postures, investments, units)
+            # T0.1: a bot turned away (budget spent, no key) falls back too, so the log keeps that decision as well.
+            result = ({"ok": False, "error": blocked[1], "error_code": blocked[0]} if blocked
+                      else strategy_directive(situation, postures, investments, units))
             log_strategy(data.get("trace"), situation, postures, investments, result)
             logger.info(f"Strategy {result.get('posture') if result['ok'] else result['error_code']} "
                         f"({result.get('latency_ms', '-')} ms)")
-            self._send_json(200 if result["ok"] else 502, result)
+            self._send_json(503 if blocked else 200 if result["ok"] else 502, result)
             return
         if self.path == "/cancel":
             try:

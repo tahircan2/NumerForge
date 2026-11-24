@@ -202,7 +202,7 @@ def test_multiturn_set_runs_offline(monkeypatch, tmp_path):
         print(summary)
         assert result["conversations"] == len(_conversations()) and result["errors"] == 0
         assert result["intent_pct"] == 100.0 and result["schema_valid_pct"] == 100.0
-        assert result["fallback_pct"] == 0.0 and result["retries_per_turn"] == er.NA
+        assert result["fallback_pct"] == 0.0 and result["retries_per_turn"] == 0 and result["need_tools_reasons"] == {}
         assert "| MT-C1 | 2 | plan (plan) | TRUE |" in summary
         monkeypatch.setenv("EVAL_IDS", "final")
         assert er.run_multiturn(svc.ask, tmp_path)["conversations"] == 5
