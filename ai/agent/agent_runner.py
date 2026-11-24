@@ -50,9 +50,12 @@ MAX_AGENT_STEPS = 8  # Section 51
 # Later requests see only the reply tool: gpt-4o-mini otherwise keeps calling tools until the step limit (AI03).
 TOOL_STEPS = 5
 MEMORY_TURNS = 6
-REQUEST_TIMEOUT_S = 60
+# Opt-in free development model (plan D3, owner 2026-11-24); never in the packaged build, measurement stays on OpenAI.
+DEV_PROVIDER = "" if getattr(sys, "frozen", False) else os.getenv("AI_DEV_PROVIDER", "").strip().lower()
+REQUEST_TIMEOUT_S = 300 if DEV_PROVIDER else 60  # Dev request spacing (AI_DEV_RPM) stretches a question past a minute.
 # Single model source for agent, gateway and benchmark: OPENAI_MODEL in ai/mcp-server/.env.
-MODEL_NAME = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")  # presentation model (owner 2026-10-08)
+MODEL_NAME = (os.getenv("AI_DEV_MODEL", "ministral-14b-latest") if DEV_PROVIDER
+              else os.getenv("OPENAI_MODEL", "gpt-5.4-mini"))  # presentation model (owner 2026-10-08)
 # Low effort keeps a tool round trip near the 3 s target (plan A1); raise it in .env if answers get shallow.
 REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "low")
 
@@ -61,6 +64,8 @@ REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "low")
 # (developers.openai.com/api/docs/pricing). Reasoning tokens are billed as output.
 LIST_PRICES = {"gpt-5.4-mini": (0.75, 0.075, 4.50), "gpt-6-luna": (0.10, 0.01, 0.50), "gpt-4o-mini": (0.15, 0.075, 0.60),
                "gpt-5.4-nano": (0.20, 0.02, 1.25), "gpt-5-mini": (0.25, 0.025, 2.00)}
+if DEV_PROVIDER:
+    LIST_PRICES[MODEL_NAME] = (0.0, 0.0, 0.0)  # Free tier.
 # An unlisted model is charged at the dearest listed price: unknown cost is never counted as cheap.
 _FALLBACK_PRICE = max(LIST_PRICES.values(), key=lambda p: p[2])
 
@@ -116,8 +121,21 @@ def budget_exhausted() -> bool:
 
 def _paid_model():
     from openai import AsyncOpenAI
-    from pydantic_ai.models.openai import OpenAIResponsesModel
+    from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
     from pydantic_ai.providers.openai import OpenAIProvider
+    if DEV_PROVIDER:
+        # Same budget gate at zero price. An unknown provider fails closed instead of falling back to a paid endpoint.
+        if DEV_PROVIDER != "mistral":
+            raise BudgetError()
+        # No SDK retry: requests are spaced to the free limit (measured 2 per minute, 2026-11-24); a 429 still
+        # surfaces as `rate_limited`.
+        client = AsyncOpenAI(api_key=os.getenv("MISTRAL_API_KEY") or "not-configured", max_retries=0,
+                             base_url="https://api.mistral.ai/v1")
+        model = OpenAIChatModel(MODEL_NAME, provider=OpenAIProvider(openai_client=client))
+        rpm = float(os.getenv("AI_DEV_RPM") or 2)
+        # Mistral answers HTTP 422 to OpenAI's service_tier "default" and store; a free tier has no list price to protect.
+        return BudgetModel(model, _ledger, {MODEL_NAME: LIST_PRICES[MODEL_NAME]}, {},
+                           60 / rpm if rpm > 0 else 0.0)
     # The verified price bound applies to the global Standard endpoint, not arbitrary compatible providers.
     if os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") != "https://api.openai.com/v1":
         raise BudgetError()

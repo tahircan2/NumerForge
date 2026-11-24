@@ -182,6 +182,57 @@ def test_default_client_disables_sdk_retry_and_uses_responses(monkeypatch):
         a._paid_model()
 
 
+def test_dev_provider_is_free_chat_through_the_same_gate(monkeypatch, tmp_path):
+    import agent_runner as a
+    import httpx2
+    import openai
+    import pydantic_ai.models
+    monkeypatch.setattr(pydantic_ai.models, "ALLOW_MODEL_REQUESTS", True)
+    monkeypatch.setattr(a, "DEV_PROVIDER", "mistral")
+    monkeypatch.setattr(a, "MODEL_NAME", "ministral-14b-latest")
+    monkeypatch.setitem(a.LIST_PRICES, "ministral-14b-latest", (0.0, 0.0, 0.0))
+    monkeypatch.setenv("MISTRAL_API_KEY", "fixture-not-a-key")
+    monkeypatch.setenv("AI_BUDGET_LEDGER", str(tmp_path / "dev.db"))
+    monkeypatch.setenv("AI_BUDGET_USED_USD", "0")
+    requests = []
+    def handle(request):
+        requests.append(request)
+        if len(requests) == 3:
+            return httpx2.Response(429, json={"message": "Requests rate limit exceeded"})
+        return httpx2.Response(200, json={
+            "id": "c-fixture", "object": "chat.completion", "created": 0, "model": "ministral-14b-latest",
+            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "OK"}}],
+            "usage": {"prompt_tokens": len(request.content), "completion_tokens": 10,
+                      "total_tokens": len(request.content) + 10}})
+    real = openai.AsyncOpenAI
+    monkeypatch.setattr(openai, "AsyncOpenAI", lambda **kw: real(
+        **kw, http_client=openai.DefaultAsyncHttpxClient(transport=httpx2.MockTransport(handle))))
+    monkeypatch.delenv("AI_DEV_RPM", raising=False)
+    assert a._paid_model().interval == 30  # Measured free limit: 2 requests/minute.
+    monkeypatch.setenv("AI_DEV_RPM", "0")
+    model = a._paid_model()
+    assert model.wrapped.__class__.__name__ == "OpenAIChatModel" and model.wrapped.client.max_retries == 0
+    agent = Agent(model, instructions="Answer using only known facts.")
+    @agent.tool_plain
+    def inspect_army() -> str:
+        """Read the visible army."""
+        return "fixture"
+    first = asyncio.run(agent.run("first question"))
+    asyncio.run(agent.run("follow-up", message_history=first.all_messages()))
+    with pytest.raises(Exception) as limited:
+        asyncio.run(agent.run("third"))
+    assert a._error_code(limited.value) == "rate_limited"
+    assert [str(r.url) for r in requests] == ["https://api.mistral.ai/v1/chat/completions"] * 3
+    assert requests[0].headers["authorization"] == "Bearer fixture-not-a-key"
+    body = json.loads(requests[0].content)  # Mistral answers 422 to these OpenAI-only fields.
+    assert "service_tier" not in body and "store" not in body and body["max_completion_tokens"] == MAX_OUTPUT_TOKENS
+    status = a._ledger().status()
+    assert status["calls"] == 3 and status["charged"] == 0 and status["reserved"] == 0
+    monkeypatch.setattr(a, "DEV_PROVIDER", "gemini")
+    with pytest.raises(BudgetError):
+        a._paid_model()
+
+
 @pytest.mark.parametrize("model_name", PRICES)
 @pytest.mark.parametrize("structured", [False, True])
 def test_local_bound_covers_the_wire_request_without_a_count_call(monkeypatch, tmp_path, model_name, structured):
@@ -239,6 +290,20 @@ def test_local_bound_covers_the_wire_request_without_a_count_call(monkeypatch, t
         assert generation["max_output_tokens"] == MAX_OUTPUT_TOKENS
         assert generation["service_tier"] == "default" and generation["store"] is False
     assert len(requests[1][1]["input"]) > len(requests[0][1]["input"])
+
+
+def test_spacing_delays_only_the_next_request_start(monkeypatch, tmp_path):
+    waits = []
+    async def fake_sleep(seconds):
+        waits.append(seconds)
+    monkeypatch.setattr(model_budget, "sleep", fake_sleep)
+    monkeypatch.setattr(BudgetModel, "_next_start", 0.0)
+    ledger = Ledger(tmp_path / "budget.db", .20, 0)
+    reply = lambda m, i: ModelResponse([TextPart("OK")], usage=RequestUsage(input_tokens=100, output_tokens=10))
+    for interval in (0.0, 30.0, 30.0):
+        model = BudgetModel(FunctionModel(reply, model_name="gpt-6-luna"), lambda: ledger, PRICES, interval=interval)
+        asyncio.run(model.request([], {}, ModelRequestParameters()))
+    assert len(waits) == 1 and 29 < waits[0] <= 30
 
 
 def test_bound_counts_only_the_instructions_that_are_sent():

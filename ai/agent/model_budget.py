@@ -1,5 +1,7 @@
 """Durable reservations for individual provider requests, including agent retries."""
 import sqlite3
+import time
+from asyncio import sleep
 from contextlib import asynccontextmanager, closing
 from decimal import Decimal, ROUND_CEILING
 from pathlib import Path
@@ -94,7 +96,7 @@ class Ledger:
             raise BudgetError() from e
 
     def reserve(self, amount):
-        if type(amount) is not int or amount <= 0:
+        if type(amount) is not int or amount < 0:  # Zero only from an explicitly free (dev) price.
             raise BudgetError()
         try:
             with closing(self._connect()) as db, db:
@@ -118,10 +120,25 @@ class Ledger:
             raise BudgetError() from e
 
 
+OPENAI_FORCED = {"openai_service_tier": "default", "openai_store": False}  # Standard tier keeps list prices valid.
+
+
 class BudgetModel(WrapperModel):
-    def __init__(self, model, ledger, prices):
+    _next_start = 0.0  # Shared by every instance in the process: questions, bot strategy and self-test.
+
+    def __init__(self, model, ledger, prices, forced=OPENAI_FORCED, interval=0.0):
         super().__init__(model)
-        self.ledger, self.prices = ledger, prices
+        self.ledger, self.prices, self.forced, self.interval = ledger, prices, forced, interval
+
+    async def _pace(self):
+        # shortcut: spacing is per process, not per provider account; a 429 still surfaces as rate_limited.
+        if self.interval <= 0:
+            return
+        now = time.monotonic()
+        start = max(BudgetModel._next_start, now)
+        BudgetModel._next_start = start + self.interval
+        if start > now:
+            await sleep(start - now)
 
     def _reserve(self, messages, settings, parameters):
         ledger = self.ledger()
@@ -139,6 +156,7 @@ class BudgetModel(WrapperModel):
 
     async def request(self, messages, model_settings, model_request_parameters):
         settings = self._bounded_settings(model_settings)
+        await self._pace()
         ledger, reservation, prices, count = self._reserve(messages, settings, model_request_parameters)
         response = await self.wrapped.request(messages, settings, model_request_parameters)
         ledger.settle(reservation, response.usage, prices, count, settings["max_tokens"])
@@ -147,14 +165,14 @@ class BudgetModel(WrapperModel):
     @asynccontextmanager
     async def request_stream(self, messages, model_settings, model_request_parameters, run_context=None):
         settings = self._bounded_settings(model_settings)
+        await self._pace()
         ledger, reservation, prices, count = self._reserve(messages, settings, model_request_parameters)
         async with self.wrapped.request_stream(messages, settings, model_request_parameters, run_context) as response:
             yield response
             ledger.settle(reservation, response.get().usage, prices, count, settings["max_tokens"])
 
-    @staticmethod
-    def _bounded_settings(model_settings):
-        settings = dict(model_settings or {}, openai_service_tier="default", openai_store=False)
+    def _bounded_settings(self, model_settings):
+        settings = dict(model_settings or {}, **self.forced)
         limit = settings.get("max_tokens", MAX_OUTPUT_TOKENS)
         if type(limit) is not int or limit <= 0:
             raise BudgetError()
