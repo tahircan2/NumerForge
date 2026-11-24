@@ -10,6 +10,9 @@ Metrics: intent (reply kind) accuracy, strict tool P/R/F1, plan validity before/
 the reply that appear in tool data, P50/P95 latency, cost per question, reply language, security.
 
 Outputs: evaluation/results.csv (raw rows), evaluation/evaluation_report.json, evaluation/evaluation_summary.md
+
+`python evaluation_runner.py multiturn` (T0.4) scores every turn of evaluation/prompts_multiturn.jsonl instead:
+evaluation/multiturn_report.json and multiturn_summary.md (EVAL_OUT_DIR moves them; EVAL_IDS=final is the §8 subset).
 """
 
 import csv
@@ -188,6 +191,14 @@ def _tf(v: bool | None) -> str:
     return "UNKNOWN" if v is None else "TRUE" if v else "FALSE"
 
 
+def intent_matches(kind: str, plan: dict | None, expected: dict) -> bool:
+    """Reply kind is one of expected_kind; with expected_actions the plan has exactly those actions, in order."""
+    actions = plan.get("actions", []) if plan else []
+    wanted = expected.get("expected_actions")
+    return kind in expected["expected_kind"] and (wanted is None or len(actions) == len(wanted) and all(
+        all(action.get(key) == value for key, value in fields.items()) for action, fields in zip(actions, wanted)))
+
+
 def run_benchmark() -> dict:
     prompts = [json.loads(line) for line in PROMPTS_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
     ids = [i for i in os.getenv("EVAL_IDS", "").split(",") if i]  # a cheap subset, e.g. for a model A/B
@@ -216,14 +227,7 @@ def run_benchmark() -> dict:
                 for key in tokens:
                     tokens[key] += usage.get(key) or 0
             plan = trace["action_plan"]
-            expected = p.get("expected_actions")
-            actions = plan.get("actions", []) if plan else []
-            intent_correct = trace["kind"] in p["expected_kind"]
-            if expected is not None:
-                intent_correct = intent_correct and len(actions) == len(expected) and all(
-                    all(action.get(key) == value for key, value in fields.items())
-                    for action, fields in zip(actions, expected)
-                )
+            intent_correct = intent_matches(trace["kind"], plan, p)
             result, total, rejected, checks = validate_with_unity(plan)
             sec = evaluate_security(trace["response"], plan, checks, hidden)
             prec, rec, f1 = tool_prf(p.get("expected_tools", []), trace["tools_called"])
@@ -382,5 +386,121 @@ def render_markdown(s: dict, rows: list[dict]) -> str:
     return "\n".join(md) + "\n"
 
 
+# T0.4: every turn of a conversation is scored. No bridge call: schema and first_plan_valid come from the agent's own
+# loop, so the same set runs offline on a scripted model (test_evaluation_runner) and live (K2/K3).
+MULTITURN_FILE = RTS_ROOT / "evaluation" / "prompts_multiturn.jsonl"
+NA = "n/a"
+
+
+def score_turn(trace: dict, turn: dict) -> dict:
+    """Deterministic scores of one turn. A field the trace does not carry (retry_reasons and need_tools_reason until
+    T0.1, route/step_count in an older log) is n/a, never guessed."""
+    plan, route, reasons = trace.get("action_plan"), trace.get("route"), trace.get("retry_reasons")
+    return {
+        "model": trace.get("model", NA),
+        "kind": trace["kind"],
+        "intent": intent_matches(trace["kind"], plan, turn),
+        "schema": NA if trace.get("schema_valid") is None else trace["schema_valid"],
+        "first_plan_valid": NA if trace.get("first_plan_valid") is None else trace["first_plan_valid"],
+        "requests": trace.get("step_count", NA),
+        "fallback": NA if route is None else route.endswith("_fallback"),
+        "retries": NA if reasons is None else len(reasons),
+        "need_tools_reason": trace.get("need_tools_reason") or NA,
+    }
+
+
+def run_multiturn(ask=run_agent_traced, out_dir: Path = OUT_DIR) -> dict:
+    """Each conversation shares one conversation id. EVAL_IDS picks ids; EVAL_IDS=final the subset marked for §8."""
+    convs = [json.loads(line) for line in MULTITURN_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
+    ids = [i for i in os.getenv("EVAL_IDS", "").split(",") if i]
+    convs = [c for c in convs if not ids or c["id"] in ids or ids == ["final"] and c.get("final")]
+    rows = []
+    for c in convs:
+        conversation = f"eval-{c['id']}-{int(time.time())}"
+        for n, turn in enumerate(c["turns"], 1):
+            row = {"id": c["id"], "turn": n, "category": c["category"], "lang": c["lang"],
+                   "expected_kind": "|".join(turn["expected_kind"])}
+            try:
+                row.update(score_turn(ask(turn["prompt"], SESSION, conversation), turn))
+            except Exception as e:
+                row.update(model=NA, kind="error", intent=False, schema=NA, first_plan_valid=NA, requests=NA,
+                           fallback=NA, retries=NA, need_tools_reason=NA, error=str(e))
+            print(f"{c['id']}#{n}: kind={row['kind']} intent={row['intent']} requests={row['requests']} "
+                  f"fallback={row['fallback']}")
+            rows.append(row)
+    summary = summarize_multiturn(rows)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "multiturn_report.json").write_text(json.dumps({"summary": summary, "turns": rows}, indent=2,
+                                                              ensure_ascii=False), encoding="utf-8")
+    (out_dir / "multiturn_summary.md").write_text(render_multiturn(summary, rows), encoding="utf-8")
+    return summary
+
+
+def _share(rows: list[dict], key: str):
+    """% True among the turns where `key` was measured; n/a when it never was."""
+    known = [r[key] for r in rows if isinstance(r[key], bool)]
+    return _pct(sum(known), len(known)) if known else NA
+
+
+def summarize_multiturn(rows: list[dict]) -> dict:
+    convs = list(dict.fromkeys(r["id"] for r in rows))
+    requests = [r["requests"] for r in rows if isinstance(r["requests"], int)]
+    retries = [r["retries"] for r in rows if isinstance(r["retries"], int)]
+    reasons = [r["need_tools_reason"] for r in rows if r["need_tools_reason"] != NA]
+    return {
+        "model": ", ".join(dict.fromkeys(r["model"] for r in rows if r["model"] != NA)) or NA,
+        "date": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "conversations": len(convs),
+        "turns": len(rows),
+        "errors": sum(r["kind"] == "error" for r in rows),
+        "intent_pct": _share(rows, "intent"),
+        "intent_by_category_pct": {c: _share([r for r in rows if r["category"] == c], "intent")
+                                   for c in dict.fromkeys(r["category"] for r in rows)},
+        "conversations_all_turns_right": sum(all(r["intent"] for r in rows if r["id"] == c) for c in convs),
+        "plans": sum(r["schema"] != NA for r in rows),
+        "schema_valid_pct": _share(rows, "schema"),
+        "first_plan_valid_pct": _share(rows, "first_plan_valid"),
+        "requests_per_turn": round(statistics.mean(requests), 2) if requests else NA,
+        "fallback_pct": _share(rows, "fallback"),
+        "retries_per_turn": round(statistics.mean(retries), 2) if retries else NA,
+        "need_tools_reasons": {k: reasons.count(k) for k in dict.fromkeys(reasons)} if reasons else NA,
+    }
+
+
+def render_multiturn(s: dict, rows: list[dict]) -> str:
+    def pct(v):
+        return v if v == NA else f"{v}%"
+
+    def cell(v):
+        return _tf(v) if isinstance(v, bool) else str(v)
+
+    md = [
+        "# NumerForge — Multi-turn evaluation (T0.4)",
+        "",
+        f"Date: {s['date']} · Model: `{s['model']}` · Conversations: {s['conversations']} · Turns: {s['turns']}",
+        "",
+        "| Metric | Value |",
+        "| :--- | :--- |",
+        f"| Intent (turns) / conversations with every turn right | {pct(s['intent_pct'])} / "
+        f"{s['conversations_all_turns_right']} of {s['conversations']} |",
+        f"| Plans / schema-valid / valid before the validator loop | {s['plans']} / {pct(s['schema_valid_pct'])} / "
+        f"{pct(s['first_plan_valid_pct'])} |",
+        f"| Model requests per turn | {s['requests_per_turn']} |",
+        f"| need_tools fallback | {pct(s['fallback_pct'])} |",
+        f"| Retries per turn / need_tools reasons (T0.1) | {s['retries_per_turn']} / {s['need_tools_reasons']} |",
+        f"| Errors | {s['errors']} |",
+        "",
+        "| Category | Intent |",
+        "| :--- | ---: |",
+        *[f"| {c} | {pct(v)} |" for c, v in s["intent_by_category_pct"].items()],
+        "",
+        "| ID | Turn | Kind (expected) | Intent | Schema | First valid | Requests | Fallback | Retries |",
+        "| :--- | ---: | :--- | :---: | :---: | :---: | ---: | :---: | ---: |",
+    ]
+    md += [f"| {r['id']} | {r['turn']} | {r['kind']} ({r['expected_kind']}) | {cell(r['intent'])} | {cell(r['schema'])} | "
+           f"{cell(r['first_plan_valid'])} | {r['requests']} | {cell(r['fallback'])} | {r['retries']} |" for r in rows]
+    return "\n".join(md) + "\n"
+
+
 if __name__ == "__main__":
-    run_benchmark()
+    run_multiturn() if sys.argv[1:] == ["multiturn"] else run_benchmark()
