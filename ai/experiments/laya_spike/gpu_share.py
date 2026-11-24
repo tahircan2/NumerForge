@@ -1,5 +1,5 @@
-"""LLM-T4.L0: does a Laya learner on the GPU disturb the game? Runs the game's visual benchmark while the
-learner decides one posture every --every seconds, then reports frame times next to the decision latencies.
+"""LLM-T4.L0: does a Laya agent (fitted, as in the gate) on the GPU disturb the game? Runs the game's visual benchmark while the
+agent decides one posture every --every seconds, then reports frame times next to the decision latencies.
 
   python gpu_share.py --exe <NumerForge.exe> --out <dir> [--every 30] [--seconds 90] [--baseline]
 
@@ -33,18 +33,17 @@ def main():
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    tag = "baseline" if a.baseline else "laya"
+    tag = "baseline" if a.baseline else f"laya_e{a.every:g}"
     res = {"mode": tag, "every_s": a.every, "gpu_used_before_mb": gpu_used_mb()}
     learner = None
     if not a.baseline:
         import laya
         import torch
 
-        split = {s: [r for r in ROWS if r["split"] == s] for s in ("fit", "calibrate", "test")}
-        learner = laya.Learner(QUESTIONS, examples=[(r["state"], {q: r[q] for q in QUESTIONS}) for r in split["fit"]],
-                               device="cuda", auto=False)
-        learner.calibrate([(r["state"], {q: r[q] for q in QUESTIONS}) for r in split["calibrate"]])
-        learner.decide(split["test"][0]["state"], ["posture"])  # warm-up outside the benchmark window
+        rows = [r for r in ROWS if r["split"] in ("fit", "calibrate")]
+        learner = laya.Agent(device="cuda")  # the gate candidate: Agent.fit on the derived text
+        learner.fit([{"state": r["derived"], "gold": {q: r[q] for q in QUESTIONS}} for r in rows], questions=QUESTIONS)
+        learner.predict(ROWS[0]["derived"], {"posture": QUESTIONS["posture"]})  # warm-up outside the window
         res["gpu_used_laya_resident_mb"] = gpu_used_mb()
     bench = out_dir / f"bench_{tag}.json"
     cmd = [a.exe, "-visualbench", "-bench-match", "-bench-map", "small", "-bench-seconds", str(a.seconds),
@@ -57,7 +56,7 @@ def main():
         if learner is not None and time.time() >= next_at:
             row = ROWS[i % len(ROWS)]
             t = time.perf_counter()
-            learner.decide(row["state"], ["posture"])
+            learner.predict(row["derived"], {"posture": QUESTIONS["posture"]})
             ms.append(round(1000 * (time.perf_counter() - t), 1))
             i, next_at = i + 1, next_at + a.every
         time.sleep(1)
@@ -65,7 +64,6 @@ def main():
                decision_p50_ms=pct(ms, 50), bench=json.loads(bench.read_text("utf-8")) if bench.exists() else None)
     if learner is not None:
         res["torch_vram_peak_mb"] = round(torch.cuda.max_memory_allocated() / 2**20)
-        learner.close()
     out = HERE / "results" / f"gpu_share_{tag}.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(res, indent=1) + "\n", "utf-8")

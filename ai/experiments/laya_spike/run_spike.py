@@ -100,6 +100,7 @@ def main():
     ap.add_argument("engine", choices=["classic", "agent", "learner"])
     ap.add_argument("--device", default="cpu", choices=["cpu", "cuda"])
     ap.add_argument("--variant", default="state", choices=["state", "derived"])
+    ap.add_argument("--threads", type=int, default=0, help="CPU torch threads (0: torch default)")
     ap.add_argument("--data", default="situations.jsonl", help="rows file next to this script")
     ap.add_argument("--latency-only", type=int, default=0, metavar="N",
                     help="classic/agent: only cold load, memory and posture latency on N test rows (accuracy does not "
@@ -107,6 +108,9 @@ def main():
     a = ap.parse_args()
     import laya
 
+    if a.threads:
+        import torch
+        torch.set_num_threads(a.threads)
     global ROWS
     ROWS = [json.loads(line) for line in (HERE / a.data).read_text("utf-8").splitlines()]
 
@@ -181,7 +185,8 @@ def main():
 
     res["mem_end"] = mem(a.device)
     res["total_s"] = round(time.perf_counter() - t0, 1)
-    suffix = "" if a.data == "situations.jsonl" else "_" + Path(a.data).stem
+    suffix = ("" if a.data == "situations.jsonl" else "_" + Path(a.data).stem) + (f"_t{a.threads}" if a.threads else "")
+    res["threads"] = a.threads
     res["data"] = a.data
     out = HERE / "results" / f"{a.engine}_{a.device}_{a.variant}{suffix}.json"
     out.parent.mkdir(exist_ok=True)
