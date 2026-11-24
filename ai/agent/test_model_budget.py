@@ -10,19 +10,15 @@ from types import SimpleNamespace
 
 import pytest
 from pydantic_ai import Agent, ModelRetry
-from pydantic_ai.messages import ModelResponse, TextPart
+from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
 from pydantic_ai.models import ModelRequestParameters
 from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.usage import RequestUsage
 
+import model_budget
 from model_budget import BudgetError, BudgetModel, Ledger, MAX_OUTPUT_TOKENS, _charge, _settled
 
 PRICES = {"gpt-6-luna": (0.10, 0.01, 0.50), "gpt-5.4-mini": (0.75, 0.075, 4.50)}
-
-
-class CountedModel(FunctionModel):
-    async def count_tokens(self, messages, model_settings, model_request_parameters):
-        return RequestUsage(input_tokens=100)
 
 
 def test_reservation_is_atomic_and_survives_a_fresh_process(tmp_path):
@@ -67,7 +63,7 @@ def test_settled_usage_releases_only_unused_output_reservation(tmp_path, model_n
     def respond(messages, info):
         settings_seen.append(info.model_settings)
         return ModelResponse([TextPart("OK")], usage=RequestUsage(input_tokens=100, output_tokens=10))
-    model = BudgetModel(CountedModel(respond, model_name=model_name), lambda: ledger, PRICES)
+    model = BudgetModel(FunctionModel(respond, model_name=model_name), lambda: ledger, PRICES)
     result = asyncio.run(Agent(model).run("ping"))
     assert result.output == "OK"
     assert settings_seen[0]["max_tokens"] == MAX_OUTPUT_TOKENS
@@ -83,14 +79,14 @@ def test_agent_retry_is_a_separate_reservation(tmp_path):
     def respond(messages, info):
         calls.append(1)
         raise TimeoutError("usage unknown")
-    model = BudgetModel(CountedModel(respond, model_name="gpt-6-luna"), lambda: ledger, PRICES)
+    model = BudgetModel(FunctionModel(respond, model_name="gpt-6-luna"), lambda: ledger, PRICES)
     for expected in (TimeoutError, BudgetError):
         with pytest.raises(expected):
             asyncio.run(Agent(model).run("ping"))
     assert len(calls) == 1 and ledger.status()["pending"] == 1
     # A validation retry after a known successful response is independently counted, too.
     clean = Ledger(tmp_path / "retry.db", .20, 0)
-    model = BudgetModel(CountedModel(lambda m, i: ModelResponse([TextPart("OK")],
+    model = BudgetModel(FunctionModel(lambda m, i: ModelResponse([TextPart("OK")],
                        usage=RequestUsage(input_tokens=100, output_tokens=10)), model_name="gpt-6-luna"),
                        lambda: clean, PRICES)
     agent = Agent(model, retries=1)
@@ -104,11 +100,12 @@ def test_agent_retry_is_a_separate_reservation(tmp_path):
 
 
 @pytest.mark.parametrize("failure", [asyncio.CancelledError, TimeoutError, OSError])
-def test_interrupted_request_keeps_full_reservation(tmp_path, failure):
+def test_interrupted_request_keeps_full_reservation(monkeypatch, tmp_path, failure):
+    monkeypatch.setattr(model_budget, "_input_bound", lambda *args: 100)
     ledger = Ledger(tmp_path / "budget.db", .20, 0)
     async def respond(messages, info):
         raise failure()
-    model = BudgetModel(CountedModel(respond, model_name="gpt-6-luna"), lambda: ledger, PRICES)
+    model = BudgetModel(FunctionModel(respond, model_name="gpt-6-luna"), lambda: ledger, PRICES)
     with pytest.raises(failure):
         asyncio.run(Agent(model).run("ping"))
     assert ledger.status()["reserved"] == _charge(100, MAX_OUTPUT_TOKENS, PRICES["gpt-6-luna"])
@@ -119,7 +116,7 @@ def test_stream_completion_and_cancellation(tmp_path):
     ledger = Ledger(tmp_path / "budget.db", .20, 0)
     async def stream(messages, info):
         yield "OK"
-    raw = CountedModel(stream_function=stream, model_name="gpt-6-luna")
+    raw = FunctionModel(stream_function=stream, model_name="gpt-6-luna")
     model = BudgetModel(raw, lambda: ledger, PRICES)
     async def run(cancel):
         async with model.request_stream([], {}, ModelRequestParameters()) as response:
@@ -143,15 +140,13 @@ def test_missing_or_invalid_usage_never_releases_money(tmp_path):
     assert ledger.status()["reserved"] == 4000
 
 
-def test_unpriced_zero_overlong_and_corrupt_ledger_fail_before_generation(tmp_path):
+def test_unpriced_zero_overlong_and_corrupt_ledger_fail_before_generation(monkeypatch, tmp_path):
     calls = []
-    raw = CountedModel(lambda m, i: calls.append(1), model_name="unknown-model")
+    raw = FunctionModel(lambda m, i: calls.append(1), model_name="unknown-model")
     for limit, name, count in ((.20, "unknown-model", 100), (0, "gpt-6-luna", 100),
                                (.20, "gpt-6-luna", 272_001)):
         raw._model_name = name
-        async def count_tokens(*args):
-            return RequestUsage(input_tokens=count)
-        raw.count_tokens = count_tokens
+        monkeypatch.setattr(model_budget, "_input_bound", lambda *args, count=count: count)
         model = BudgetModel(raw, lambda: Ledger(tmp_path / "budget.db", limit, 0), PRICES)
         with pytest.raises(BudgetError):
             asyncio.run(model.request([], {}, ModelRequestParameters()))
@@ -165,7 +160,7 @@ def test_unpriced_zero_overlong_and_corrupt_ledger_fail_before_generation(tmp_pa
 def test_all_paid_entry_points_use_guarded_model(monkeypatch, tmp_path):
     import agent_runner as a
     ledger = Ledger(tmp_path / "budget.db", 0, 0)
-    model = BudgetModel(CountedModel(lambda m, i: pytest.fail("generation started"), model_name="gpt-6-luna"),
+    model = BudgetModel(FunctionModel(lambda m, i: pytest.fail("generation started"), model_name="gpt-6-luna"),
                         lambda: ledger, PRICES)
     monkeypatch.setattr(a, "_paid_model", lambda: model)
     assert a.selftest()["error_code"] == "budget_exhausted"
@@ -187,9 +182,60 @@ def test_default_client_disables_sdk_retry_and_uses_responses(monkeypatch):
         a._paid_model()
 
 
+def test_dev_provider_is_free_chat_through_the_same_gate(monkeypatch, tmp_path):
+    import agent_runner as a
+    import httpx2
+    import openai
+    import pydantic_ai.models
+    monkeypatch.setattr(pydantic_ai.models, "ALLOW_MODEL_REQUESTS", True)
+    monkeypatch.setattr(a, "DEV_PROVIDER", "mistral")
+    monkeypatch.setattr(a, "MODEL_NAME", "ministral-14b-latest")
+    monkeypatch.setitem(a.LIST_PRICES, "ministral-14b-latest", (0.0, 0.0, 0.0))
+    monkeypatch.setenv("MISTRAL_API_KEY", "fixture-not-a-key")
+    monkeypatch.setenv("AI_BUDGET_LEDGER", str(tmp_path / "dev.db"))
+    monkeypatch.setenv("AI_BUDGET_USED_USD", "0")
+    requests = []
+    def handle(request):
+        requests.append(request)
+        if len(requests) == 3:
+            return httpx2.Response(429, json={"message": "Requests rate limit exceeded"})
+        return httpx2.Response(200, json={
+            "id": "c-fixture", "object": "chat.completion", "created": 0, "model": "ministral-14b-latest",
+            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "OK"}}],
+            "usage": {"prompt_tokens": len(request.content), "completion_tokens": 10,
+                      "total_tokens": len(request.content) + 10}})
+    real = openai.AsyncOpenAI
+    monkeypatch.setattr(openai, "AsyncOpenAI", lambda **kw: real(
+        **kw, http_client=openai.DefaultAsyncHttpxClient(transport=httpx2.MockTransport(handle))))
+    monkeypatch.delenv("AI_DEV_RPM", raising=False)
+    assert a._paid_model().interval == 30  # Measured free limit: 2 requests/minute.
+    monkeypatch.setenv("AI_DEV_RPM", "0")
+    model = a._paid_model()
+    assert model.wrapped.__class__.__name__ == "OpenAIChatModel" and model.wrapped.client.max_retries == 0
+    agent = Agent(model, instructions="Answer using only known facts.")
+    @agent.tool_plain
+    def inspect_army() -> str:
+        """Read the visible army."""
+        return "fixture"
+    first = asyncio.run(agent.run("first question"))
+    asyncio.run(agent.run("follow-up", message_history=first.all_messages()))
+    with pytest.raises(Exception) as limited:
+        asyncio.run(agent.run("third"))
+    assert a._error_code(limited.value) == "rate_limited"
+    assert [str(r.url) for r in requests] == ["https://api.mistral.ai/v1/chat/completions"] * 3
+    assert requests[0].headers["authorization"] == "Bearer fixture-not-a-key"
+    body = json.loads(requests[0].content)  # Mistral answers 422 to these OpenAI-only fields.
+    assert "service_tier" not in body and "store" not in body and body["max_completion_tokens"] == MAX_OUTPUT_TOKENS
+    status = a._ledger().status()
+    assert status["calls"] == 3 and status["charged"] == 0 and status["reserved"] == 0
+    monkeypatch.setattr(a, "DEV_PROVIDER", "gemini")
+    with pytest.raises(BudgetError):
+        a._paid_model()
+
+
 @pytest.mark.parametrize("model_name", PRICES)
 @pytest.mark.parametrize("structured", [False, True])
-def test_sdk_counts_the_exact_tool_request_and_history_without_network(monkeypatch, tmp_path, model_name, structured):
+def test_local_bound_covers_the_wire_request_without_a_count_call(monkeypatch, tmp_path, model_name, structured):
     import httpx2
     import pydantic_ai.models
     from openai import AsyncOpenAI, DefaultAsyncHttpxClient
@@ -198,13 +244,14 @@ def test_sdk_counts_the_exact_tool_request_and_history_without_network(monkeypat
     from pydantic import BaseModel
     # Only the in-process transport below can receive these requests. No real key/network is present.
     monkeypatch.setattr(pydantic_ai.models, "ALLOW_MODEL_REQUESTS", True)
-    requests = []
+    requests, wires = [], []
     def handle(request):
         body = json.loads(request.content)
         requests.append((request.url.path, body))
-        if request.url.path.endswith("input_tokens"):
-            return httpx2.Response(200, json={"object": "response.input_tokens", "input_tokens": 100})
         assert request.url.path == "/v1/responses"
+        # Billed input never exceeds the wire bytes (>= 1 byte per token): settle rejects a bound below them.
+        wire = len(request.content)
+        wires.append(wire)
         output = [{"id": "msg-fixture", "type": "message", "status": "completed", "role": "assistant",
                    "content": [{"type": "output_text", "text": "OK", "annotations": []}]}]
         if structured:
@@ -214,7 +261,7 @@ def test_sdk_counts_the_exact_tool_request_and_history_without_network(monkeypat
             "id": "resp-fixture", "object": "response", "created_at": 0, "model": model_name,
             "status": "completed", "parallel_tool_calls": True, "tool_choice": "auto", "tools": [],
             "output": output,
-            "usage": {"input_tokens": 100, "output_tokens": 10, "total_tokens": 110,
+            "usage": {"input_tokens": wire, "output_tokens": 10, "total_tokens": wire + 10,
                       "input_tokens_details": {"cached_tokens": 0}, "output_tokens_details": {"reasoning_tokens": 4}},
         })
     client = AsyncOpenAI(api_key="fixture-not-a-key", max_retries=0,
@@ -235,15 +282,34 @@ def test_sdk_counts_the_exact_tool_request_and_history_without_network(monkeypat
             first = await agent.run("first question")
             await agent.run("follow-up", message_history=first.all_messages())
     asyncio.run(run())
-    assert len(requests) == 4 and ledger.status()["calls"] == 2
-    for (count_path, count_body), (_, generation) in zip(requests[::2], requests[1::2]):
-        assert count_path.endswith("input_tokens")
-        for key in ("model", "input", "instructions", "tools", "tool_choice", "reasoning", "text"):
-            assert count_body.get(key) == generation.get(key), key
-        assert count_body["tools"][0]["name"] == "inspect_army"
+    assert len(requests) == 2  # One HTTP request per model request: no token-count round trip.
+    status = ledger.status()
+    assert status["calls"] == 2 and status["pending"] == 0 and status["input"] == sum(wires)
+    for _, generation in requests:
+        assert generation["tools"][0]["name"] == "inspect_army" and generation["instructions"]
         assert generation["max_output_tokens"] == MAX_OUTPUT_TOKENS
         assert generation["service_tier"] == "default" and generation["store"] is False
-    assert len(requests[2][1]["input"]) > len(requests[0][1]["input"])
+    assert len(requests[1][1]["input"]) > len(requests[0][1]["input"])
+
+
+def test_spacing_delays_only_the_next_request_start(monkeypatch, tmp_path):
+    waits = []
+    async def fake_sleep(seconds):
+        waits.append(seconds)
+    monkeypatch.setattr(model_budget, "sleep", fake_sleep)
+    monkeypatch.setattr(BudgetModel, "_next_start", 0.0)
+    ledger = Ledger(tmp_path / "budget.db", .20, 0)
+    reply = lambda m, i: ModelResponse([TextPart("OK")], usage=RequestUsage(input_tokens=100, output_tokens=10))
+    for interval in (0.0, 30.0, 30.0):
+        model = BudgetModel(FunctionModel(reply, model_name="gpt-6-luna"), lambda: ledger, PRICES, interval=interval)
+        asyncio.run(model.request([], {}, ModelRequestParameters()))
+    assert len(waits) == 1 and 29 < waits[0] <= 30
+
+
+def test_bound_counts_only_the_instructions_that_are_sent():
+    old = [ModelRequest([UserPromptPart("q")], instructions="x" * 50_000), ModelResponse([TextPart("a")])]
+    now = [ModelRequest([UserPromptPart("q")], instructions="y" * 50_000)]
+    assert 50_000 < model_budget._input_bound(old * 6 + now, ModelRequestParameters()) < 60_000
 
 
 def test_rounding_never_increases_the_allowed_cap(tmp_path):
@@ -270,7 +336,7 @@ def test_tiny_selftest_uses_its_own_output_reservation(monkeypatch, tmp_path):
     def reply(messages, info):
         settings.append(info.model_settings)
         return ModelResponse([TextPart("OK")], usage=RequestUsage(input_tokens=100, output_tokens=10))
-    model = BudgetModel(CountedModel(reply, model_name="gpt-6-luna"), lambda: ledger, PRICES)
+    model = BudgetModel(FunctionModel(reply, model_name="gpt-6-luna"), lambda: ledger, PRICES)
     monkeypatch.setattr(a, "_paid_model", lambda: model)
     assert a.selftest()["ok"]
     assert settings[0]["max_tokens"] == 256 and ledger.status()["calls"] == 1
