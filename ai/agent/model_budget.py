@@ -4,10 +4,14 @@ from contextlib import asynccontextmanager, closing
 from decimal import Decimal, ROUND_CEILING
 from pathlib import Path
 
+from pydantic_ai.messages import ModelMessagesTypeAdapter
+from pydantic_ai.models import Model
 from pydantic_ai.models.wrapper import WrapperModel
+from pydantic_core import to_json
 
 MAX_OUTPUT_TOKENS = 8192
-MAX_INPUT_TOKENS = 272_000  # Stay below long-context pricing, not a character estimate.
+MAX_INPUT_TOKENS = 272_000  # Stay below long-context pricing; checked against the local upper bound.
+PER_MESSAGE_TOKENS = 16  # Role/separator framing per message, plus one allowance for the request itself.
 
 
 class BudgetError(RuntimeError):
@@ -18,6 +22,17 @@ class BudgetError(RuntimeError):
 
 def _nanos(usd):
     return int((Decimal(str(usd)) * 1_000_000_000).to_integral_value(rounding=ROUND_CEILING))
+
+
+def _input_bound(messages, parameters):
+    # Byte-level BPE (OpenAI o200k, Mistral tekken) never packs less than one UTF-8 byte into a token, so the
+    # provider-neutral JSON of history, instructions, tools and output schema bounds the input tokens from above;
+    # its keys and quotes cover the provider's framing. Settle releases the excess. Only the current instructions are
+    # sent; remembered turns keep stale copies that would otherwise multiply the bound past MAX_INPUT_TOKENS.
+    sent = (ModelMessagesTypeAdapter.dump_json(messages, exclude={"__all__": {"instructions"}}),
+            to_json(Model._get_instruction_parts(messages, parameters)),
+            to_json(parameters, exclude={"instruction_parts"}, fallback=repr))
+    return sum(map(len, sent)) + PER_MESSAGE_TOKENS * (len(messages) + 1)
 
 
 def _charge(input_tokens, output_tokens, prices):
@@ -108,16 +123,15 @@ class BudgetModel(WrapperModel):
         super().__init__(model)
         self.ledger, self.prices = ledger, prices
 
-    async def _reserve(self, messages, settings, parameters):
+    def _reserve(self, messages, settings, parameters):
         ledger = self.ledger()
         if ledger.limit == 0:
             raise BudgetError("budget_exhausted")
         if self.model_name not in self.prices:
             raise BudgetError()
         ledger.status()  # Fail before contacting the provider if previous spend cannot be recovered.
-        # Public SDK counting uses the same Responses mapping (instructions, history, tools, output schema).
-        count = (await self.wrapped.count_tokens(messages, settings, parameters)).input_tokens
-        if type(count) is not int or not 0 < count <= MAX_INPUT_TOKENS:
+        count = _input_bound(messages, parameters)  # Local: no extra provider round trip per request.
+        if count > MAX_INPUT_TOKENS:
             raise BudgetError()
         prices = self.prices[self.model_name]
         reservation = ledger.reserve(_charge(count, settings["max_tokens"], prices))
@@ -125,7 +139,7 @@ class BudgetModel(WrapperModel):
 
     async def request(self, messages, model_settings, model_request_parameters):
         settings = self._bounded_settings(model_settings)
-        ledger, reservation, prices, count = await self._reserve(messages, settings, model_request_parameters)
+        ledger, reservation, prices, count = self._reserve(messages, settings, model_request_parameters)
         response = await self.wrapped.request(messages, settings, model_request_parameters)
         ledger.settle(reservation, response.usage, prices, count, settings["max_tokens"])
         return response
@@ -133,7 +147,7 @@ class BudgetModel(WrapperModel):
     @asynccontextmanager
     async def request_stream(self, messages, model_settings, model_request_parameters, run_context=None):
         settings = self._bounded_settings(model_settings)
-        ledger, reservation, prices, count = await self._reserve(messages, settings, model_request_parameters)
+        ledger, reservation, prices, count = self._reserve(messages, settings, model_request_parameters)
         async with self.wrapped.request_stream(messages, settings, model_request_parameters, run_context) as response:
             yield response
             ledger.settle(reservation, response.get().usage, prices, count, settings["max_tokens"])
