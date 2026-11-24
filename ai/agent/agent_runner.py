@@ -58,6 +58,9 @@ MODEL_NAME = (os.getenv("AI_DEV_MODEL", "ministral-14b-latest") if DEV_PROVIDER
               else os.getenv("OPENAI_MODEL", "gpt-5.4-mini"))  # presentation model (owner 2026-10-08)
 # Low effort keeps a tool round trip near the 3 s target (plan A1); raise it in .env if answers get shallow.
 REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "low")
+# T0.5: output ceiling per task, reasoning tokens included: about 3x the largest whole turn measured (gpt-5.4-mini:
+# answer 692, plan 1456 output tokens); the strategy reply is one short sentence. It also bounds each reservation.
+MAX_TOKENS = {"answer": 2048, "plan": 4096, "strategy": 2048}
 
 
 # USD per 1M tokens (input, cached input, output): OpenAI standard list prices checked 2026-10-09
@@ -153,8 +156,9 @@ def _model_settings(effort: str) -> dict:
         return {}
     settings = {"openai_reasoning_effort": effort}
     # AI-SPEED-03: optional and unset by default; measured 2026-11-11, none earned a default (see the task file). A fixed
-    # prompt cache key was tried too and cut cache hits from 28/46 to 9/46 turns, so there is none.
-    for env, key in (("OPENAI_TEXT_VERBOSITY", "openai_text_verbosity"), ("OPENAI_SERVICE_TIER", "openai_service_tier"),
+    # prompt cache key was tried too and cut cache hits from 28/46 to 9/46 turns, so there is none. The service tier is
+    # not here: BudgetModel pins the Standard tier its list prices are valid for (T0.5).
+    for env, key in (("OPENAI_TEXT_VERBOSITY", "openai_text_verbosity"),
                      ("OPENAI_PROMPT_CACHE_RETENTION", "openai_prompt_cache_retention")):
         if os.getenv(env):
             settings[key] = os.getenv(env)
@@ -1521,13 +1525,13 @@ class AgentService:
                                                              and t.name != "get_situation_brief"
                                                              and t.name not in (ctx.deps.prefetch or {}))],
                             defer_model_check=True,
-                            model_settings=_model_settings(REASONING_EFFORT))
+                            model_settings=dict(_model_settings(REASONING_EFFORT), max_tokens=MAX_TOKENS["plan"]))
         self._agent.output_validator(_check_reply)
         self._direct = Agent(self._agent.model, output_type=DirectReply,
                              instructions=[SYSTEM_PROMPT, RULE_SUMMARY, _brief_instructions, _facts_instructions,
                                            _language_instructions, _counter_instructions, _direct_instructions],
                              deps_type=Deps, retries=2, defer_model_check=True,
-                             model_settings=_model_settings(REASONING_EFFORT))
+                             model_settings=dict(_model_settings(REASONING_EFFORT), max_tokens=MAX_TOKENS["plan"]))
         self._direct.output_validator(_check_direct)
         self._memory: dict[str, tuple[str, list]] = {}
         self._requests = {}  # Per player: ticket, future, cancellation flag, prior conversation memory.
@@ -1589,7 +1593,8 @@ class AgentService:
                 deps.tool_trace.extend({"tool": t, "ms": prefetch_ms, "auto": True, "prefetch": True}
                                        for t in deps.prefetch)
         if quick or deps.prefetch:
-            result = await self._direct.run(query, **run)
+            answer_only = {"max_tokens": MAX_TOKENS["answer"]} if quick and not deps.order else None
+            result = await self._direct.run(query, model_settings=answer_only, **run)
             route = "direct" if quick else "prefetch"
             if getattr(result.output, "need_tools", False):  # (the counter fallback returns a plain AiReply)
                 # the model says the given facts are not enough: nothing of this run is kept but its cost
@@ -1830,7 +1835,8 @@ def strategy_directive(situation: dict, postures: list[dict], investments: list[
 
     try:
         agent = Agent(model or _paid_model(), output_type=StrategyDirective, retries=1, defer_model_check=True,
-                      instructions=[STRATEGY_PROMPT, RULE_SUMMARY], model_settings=_model_settings("low"))
+                      instructions=[STRATEGY_PROMPT, RULE_SUMMARY],
+                      model_settings=dict(_model_settings("low"), max_tokens=MAX_TOKENS["strategy"]))
     except BudgetError as e:
         return {"ok": False, "error_code": e.code, "model": MODEL_NAME}
 

@@ -686,11 +686,12 @@ def test_reasoning_effort_only_for_reasoning_models():
         assert agent_runner._model_settings("low") == {}
         agent_runner.MODEL_NAME = "gpt-5.4-mini"
         assert agent_runner._model_settings("low") == {"openai_reasoning_effort": "low"},             "optional settings stay off unless their variable is set"
-        os.environ["OPENAI_TEXT_VERBOSITY"] = "low"
+        os.environ["OPENAI_TEXT_VERBOSITY"], os.environ["OPENAI_SERVICE_TIER"] = "low", "priority"
         try:
             assert agent_runner._model_settings("low")["openai_text_verbosity"] == "low"
+            assert "openai_service_tier" not in agent_runner._model_settings("low"), "T0.5: BudgetModel owns the tier"
         finally:
-            del os.environ["OPENAI_TEXT_VERBOSITY"]
+            del os.environ["OPENAI_TEXT_VERBOSITY"], os.environ["OPENAI_SERVICE_TIER"]
     finally:
         agent_runner.MODEL_NAME = saved
 
@@ -1004,10 +1005,11 @@ def test_direct_answer_takes_one_request_and_falls_back_when_facts_are_missing()
     import agent_runner
     from pydantic_ai.models.function import FunctionModel
     from pydantic_ai.messages import ModelResponse, ToolCallPart, ToolReturnPart
-    seen = []
+    seen, caps = [], []
 
     def fn(messages, info):
         seen.append(([t.name for t in info.function_tools], info.instructions or ""))
+        caps.append(info.model_settings["max_tokens"])
         if not info.function_tools:  # direct pass
             lacking = "ne kadar" in str(messages[-1].parts[-1].content)
             return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {
@@ -1025,6 +1027,7 @@ def test_direct_answer_takes_one_request_and_falls_back_when_facts_are_missing()
         assert second["route"] == "direct_fallback" and second["step_count"] == 3, second
         assert second["response"] == "3 altın." and second["tools_called"] == ["get_player_resources"], second
         assert "answered without tools" not in seen[-1][1], "the tool path keeps its unchanged instructions"
+        assert caps == [agent_runner.MAX_TOKENS["answer"]] * 2 + [agent_runner.MAX_TOKENS["plan"]] * 2, caps
         third = svc.ask("Üssümün yanına bir ev inşa et.", "Player1")
         assert third["route"] == "tools" and third["step_count"] == 2, third
     _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, direct=True)

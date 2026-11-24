@@ -120,7 +120,8 @@ class Ledger:
             raise BudgetError() from e
 
 
-OPENAI_FORCED = {"openai_service_tier": "default", "openai_store": False}  # Standard tier keeps list prices valid.
+# The only service-tier source: the ledger's list prices are Standard-tier prices, so no setting may override it (T0.5).
+OPENAI_FORCED = {"openai_service_tier": "default", "openai_store": False}
 
 
 class BudgetModel(WrapperModel):
