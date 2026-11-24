@@ -1,0 +1,32 @@
+{
+ "engine": "classic",
+ "device": "cuda",
+ "variant": "derived",
+ "laya": "0.5.3",
+ "rows": {
+  "fit": 50,
+  "calibrate": 35,
+  "test": 35
+ },
+ "cold_load_s": 15.6,
+ "mem_after_load": {
+  "rss_mb": 880,
+  "peak_wset_mb": 3212,
+  "vram_peak_mb": 1607,
+  "vram_reserved_mb": 1716
+ },
+ "latency_posture": {
+  "first_ms": 549.5,
+  "p50_ms": 51.3,
+  "p95_ms": 69.6,
+  "mean_ms": 54.3,
+  "calls": 34
+ },
+ "mem_end": {
+  "rss_mb": 1542,
+  "peak_wset_mb": 3212,
+  "vram_peak_mb": 2315,
+  "vram_reserved_mb": 2500
+ },
+ "total_s": 18.0
+}

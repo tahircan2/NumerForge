@@ -1,0 +1,254 @@
+{
+ "engine": "agent",
+ "device": "cuda",
+ "variant": "state",
+ "laya": "0.5.3",
+ "rows": {
+  "fit": 50,
+  "calibrate": 35,
+  "test": 35
+ },
+ "cold_load_s": 76.6,
+ "mem_after_load": {
+  "rss_mb": 985,
+  "peak_wset_mb": 2393,
+  "vram_peak_mb": 1522,
+  "vram_reserved_mb": 1574
+ },
+ "latency_both": {
+  "first_ms": 1121.9,
+  "p50_ms": 223.9,
+  "p95_ms": 295.7,
+  "mean_ms": 234.8,
+  "calls": 119
+ },
+ "latency_posture": {
+  "first_ms": 186.6,
+  "p50_ms": 143.1,
+  "p95_ms": 245.7,
+  "mean_ms": 160.1,
+  "calls": 34
+ },
+ "zero_shot_all": {
+  "posture": {
+   "n": 120,
+   "accuracy": 0.192,
+   "auto_share": 0.0,
+   "auto_n": 0,
+   "auto_accuracy": null
+  },
+  "focus": {
+   "n": 120,
+   "accuracy": 0.275,
+   "auto_share": 0.0,
+   "auto_n": 0,
+   "auto_accuracy": null
+  }
+ },
+ "zero_shot_test": {
+  "posture": {
+   "n": 35,
+   "accuracy": 0.143,
+   "auto_share": 0.0,
+   "auto_n": 0,
+   "auto_accuracy": null
+  },
+  "focus": {
+   "n": 35,
+   "accuracy": 0.229,
+   "auto_share": 0.0,
+   "auto_n": 0,
+   "auto_accuracy": null
+  }
+ },
+ "sample_answer": {
+  "posture": {
+   "type": "choice",
+   "probabilities": {
+    "Boom": 0.126914,
+    "Rush": 0.146691,
+    "Timing": 0.262481,
+    "Tech": 0.159727,
+    "Defend": 0.304187
+   },
+   "answer_confidence": 0.304187,
+   "confidence": 0.0372,
+   "prediction_set": [
+    "Timing",
+    "Defend"
+   ],
+   "abstain": true,
+   "unbound": false,
+   "readout": "engine",
+   "choice": "Defend",
+   "settle_steps": 12,
+   "energy": -1.550180196762085,
+   "route": "review",
+   "route_reason": "the engine abstains at risk 0.1; conformal set at alpha 0.1 holds 2 options"
+  },
+  "focus": {
+   "type": "choice",
+   "probabilities": {
+    "Spearman": 0.332472,
+    "Archer": 0.204327,
+    "Cavalry": 0.3902,
+    "auto": 0.073001
+   },
+   "answer_confidence": 0.3902,
+   "confidence": 0.0991,
+   "prediction_set": [
+    "Spearman",
+    "Cavalry"
+   ],
+   "abstain": true,
+   "unbound": true,
+   "readout": "engine",
+   "choice": "Cavalry",
+   "settle_steps": 12,
+   "energy": -0.48288679122924805,
+   "route": "review",
+   "route_reason": "the engine abstains at risk 0.1; conformal set at alpha 0.1 holds 2 options"
+  }
+ },
+ "fit_s": 37.2,
+ "fit_report": {
+  "heads": {
+   "posture": {
+    "fitted": true,
+    "examples": 64,
+    "cv_accuracy": 0.609375,
+    "engine_accuracy": 0.234375,
+    "chance": 0.2,
+    "at_or_below_chance": false,
+    "used_by_auto": true
+   },
+   "focus": {
+    "fitted": true,
+    "examples": 64,
+    "cv_accuracy": 0.484375,
+    "engine_accuracy": 0.296875,
+    "chance": 0.25,
+    "at_or_below_chance": false,
+    "used_by_auto": true
+   }
+  },
+  "n_rows": 85,
+  "n_fit": 64,
+  "n_calibrate": 21,
+  "serving": [
+   "focus",
+   "posture"
+  ],
+  "kept": [
+   "focus",
+   "posture"
+  ],
+  "calibration": {
+   "questions": {
+    "posture": {
+     "temperature": 0.9601,
+     "qhat": 0.967027,
+     "ece_before": 0.1768,
+     "ece_after": 0.1707,
+     "examples": 21
+    },
+    "focus": {
+     "temperature": 1.8587,
+     "qhat": 0.927454,
+     "ece_before": 0.2815,
+     "ece_after": 0.3086,
+     "examples": 21
+    }
+   },
+   "target_precision": 0.95,
+   "alpha": 0.1,
+   "n_rows": 21,
+   "band": {
+    "posture": null,
+    "focus": null
+   },
+   "band_unreachable": [
+    "focus",
+    "posture"
+   ]
+  }
+ },
+ "latency_fitted": {
+  "first_ms": 211.6,
+  "p50_ms": 237.6,
+  "p95_ms": 251.5,
+  "mean_ms": 235.7,
+  "calls": 34
+ },
+ "fitted_test": {
+  "posture": {
+   "n": 35,
+   "accuracy": 0.657,
+   "auto_share": 0.143,
+   "auto_n": 5,
+   "auto_accuracy": 1.0
+  },
+  "focus": {
+   "n": 35,
+   "accuracy": 0.714,
+   "auto_share": 0.029,
+   "auto_n": 1,
+   "auto_accuracy": 1.0
+  }
+ },
+ "fitted_sample_answer": {
+  "posture": {
+   "type": "choice",
+   "probabilities": {
+    "Boom": 0.996409,
+    "Rush": 0.000101,
+    "Timing": 0.001764,
+    "Tech": 0.001555,
+    "Defend": 0.00017
+   },
+   "answer_confidence": 0.996409,
+   "confidence": 0.9831,
+   "prediction_set": [
+    "Boom"
+   ],
+   "abstain": false,
+   "unbound": null,
+   "readout": "ttt",
+   "choice": "Boom",
+   "cv_accuracy": 0.609375,
+   "route": "auto",
+   "route_reason": "band could not hold precision 0.95 on 21 calibration rows, so the conformal rule decides: conformal singleton, not abstaining",
+   "calibrated": true
+  },
+  "focus": {
+   "type": "choice",
+   "probabilities": {
+    "Spearman": 0.038133,
+    "Archer": 0.127237,
+    "Cavalry": 0.064376,
+    "auto": 0.770253
+   },
+   "answer_confidence": 0.770253,
+   "confidence": 0.4485,
+   "prediction_set": [
+    "Archer",
+    "auto"
+   ],
+   "abstain": false,
+   "unbound": null,
+   "readout": "ttt",
+   "choice": "auto",
+   "cv_accuracy": 0.484375,
+   "route": "review",
+   "route_reason": "band could not hold precision 0.95 on 21 calibration rows, so the conformal rule decides: conformal set at alpha 0.1 holds 2 options",
+   "calibrated": true
+  }
+ },
+ "mem_end": {
+  "rss_mb": 1910,
+  "peak_wset_mb": 2393,
+  "vram_peak_mb": 1649,
+  "vram_reserved_mb": 1730
+ },
+ "total_s": 156.8
+}

@@ -1,0 +1,30 @@
+{
+ "device": "cpu",
+ "variant": "derived",
+ "cold_start_s": 12.5,
+ "health": {
+  "status": "ok",
+  "loaded": [
+   "english"
+  ],
+  "revisions": {
+   "english": "fd4f9dbcf4fde222fd43174bdd4c3b08b789e4e1"
+  },
+  "device": "cpu",
+  "device_is_preference": false,
+  "checkpoint_devices": {
+   "english": "cpu"
+  },
+  "cpu_fallbacks": {
+   "english": {
+    "count": 0,
+    "last_reason": null
+   }
+  }
+ },
+ "first_ms": 748.1,
+ "p50_ms": 822.9,
+ "p95_ms": 877.8,
+ "calls": 34,
+ "posture_accuracy_test": 0.257
+}

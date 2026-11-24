@@ -1,0 +1,89 @@
+{
+ "engine": "classic",
+ "device": "cpu",
+ "variant": "derived",
+ "laya": "0.5.3",
+ "rows": {
+  "fit": 50,
+  "calibrate": 35,
+  "test": 35
+ },
+ "cold_load_s": 26.1,
+ "mem_after_load": {
+  "rss_mb": 1942,
+  "peak_wset_mb": 2745
+ },
+ "latency_both": {
+  "first_ms": 1891.9,
+  "p50_ms": 1760.5,
+  "p95_ms": 2466.2,
+  "mean_ms": 1875.9,
+  "calls": 119
+ },
+ "latency_posture": {
+  "first_ms": 543.3,
+  "p50_ms": 675.3,
+  "p95_ms": 1061.8,
+  "mean_ms": 786.8,
+  "calls": 34
+ },
+ "zero_shot_all": {
+  "posture": {
+   "n": 120,
+   "accuracy": 0.233
+  },
+  "focus": {
+   "n": 120,
+   "accuracy": 0.25
+  }
+ },
+ "zero_shot_test": {
+  "posture": {
+   "n": 35,
+   "accuracy": 0.257
+  },
+  "focus": {
+   "n": 35,
+   "accuracy": 0.343
+  }
+ },
+ "route": "not returned by the classic encoder",
+ "sample_answer": {
+  "posture": {
+   "type": "choice",
+   "choice": "Timing",
+   "probabilities": {
+    "Boom": 0.183,
+    "Rush": 0.1817,
+    "Timing": 0.3421,
+    "Tech": 0.1021,
+    "Defend": 0.1912
+   },
+   "confidence": 0.0451,
+   "answer_confidence": 0.3421,
+   "action": {
+    "act_probability": 1.0
+   }
+  },
+  "focus": {
+   "type": "choice",
+   "choice": "auto",
+   "probabilities": {
+    "Spearman": 0.1819,
+    "Archer": 0.1269,
+    "Cavalry": 0.1447,
+    "auto": 0.5465
+   },
+   "confidence": 0.1475,
+   "answer_confidence": 0.5465,
+   "action": {
+    "act_probability": 1.0
+   }
+  }
+ },
+ "mem_end": {
+  "rss_mb": 2020,
+  "peak_wset_mb": 2745
+ },
+ "total_s": 278.5
+}

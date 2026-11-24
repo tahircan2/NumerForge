@@ -1,0 +1,30 @@
+{
+ "engine": "agent",
+ "device": "cpu",
+ "variant": "derived",
+ "laya": "0.5.3",
+ "rows": {
+  "fit": 50,
+  "calibrate": 35,
+  "test": 35
+ },
+ "cold_load_s": 8.1,
+ "mem_after_load": {
+  "rss_mb": 3408,
+  "peak_wset_mb": 3454
+ },
+ "latency_posture": {
+  "first_ms": 3628.3,
+  "p50_ms": 3248.5,
+  "p95_ms": 3374.1,
+  "mean_ms": 3222.3,
+  "calls": 19
+ },
+ "mem_end": {
+  "rss_mb": 3462,
+  "peak_wset_mb": 3513
+ },
+ "total_s": 73.0,
+ "threads": 1,
+ "data": "situations.jsonl"
+}
