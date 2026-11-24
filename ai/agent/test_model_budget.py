@@ -271,8 +271,9 @@ def test_local_bound_covers_the_wire_request_without_a_count_call(monkeypatch, t
                         lambda: ledger, PRICES)
     class Reply(BaseModel):
         message: str
+    # T0.5: a task ceiling reaches the wire; a tier the ledger has no price for cannot.
     agent = Agent(model, output_type=Reply if structured else str, instructions="Answer using only known facts.",
-                  model_settings={"openai_reasoning_effort": "low"})
+                  model_settings={"openai_reasoning_effort": "low", "max_tokens": 2048, "openai_service_tier": "priority"})
     @agent.tool_plain
     def inspect_army() -> str:
         """Read the visible army."""
@@ -287,7 +288,7 @@ def test_local_bound_covers_the_wire_request_without_a_count_call(monkeypatch, t
     assert status["calls"] == 2 and status["pending"] == 0 and status["input"] == sum(wires)
     for _, generation in requests:
         assert generation["tools"][0]["name"] == "inspect_army" and generation["instructions"]
-        assert generation["max_output_tokens"] == MAX_OUTPUT_TOKENS
+        assert generation["max_output_tokens"] == 2048
         assert generation["service_tier"] == "default" and generation["store"] is False
     assert len(requests[1][1]["input"]) > len(requests[0][1]["input"])
 

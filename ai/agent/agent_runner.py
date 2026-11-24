@@ -39,8 +39,8 @@ from pydantic import BaseModel, Field, WithJsonSchema
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.profiles.openai import openai_model_profile
-from pydantic_ai.messages import (ModelRequest, ModelResponse, PartStartEvent, SystemPromptPart, ToolCallPart,
-                                  ToolReturnPart, UserPromptPart)
+from pydantic_ai.messages import (ModelRequest, ModelResponse, PartStartEvent, RetryPromptPart, SystemPromptPart,
+                                  ToolCallPart, ToolReturnPart, UserPromptPart)
 from pydantic_ai.usage import UsageLimits
 from model_budget import BudgetError, BudgetModel, Ledger
 
@@ -58,6 +58,9 @@ MODEL_NAME = (os.getenv("AI_DEV_MODEL", "ministral-14b-latest") if DEV_PROVIDER
               else os.getenv("OPENAI_MODEL", "gpt-5.4-mini"))  # presentation model (owner 2026-10-08)
 # Low effort keeps a tool round trip near the 3 s target (plan A1); raise it in .env if answers get shallow.
 REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "low")
+# T0.5: output ceiling per task, reasoning tokens included: about 3x the largest whole turn measured (gpt-5.4-mini:
+# answer 692, plan 1456 output tokens); the strategy reply is one short sentence. It also bounds each reservation.
+MAX_TOKENS = {"answer": 2048, "plan": 4096, "strategy": 2048}
 
 
 # USD per 1M tokens (input, cached input, output): OpenAI standard list prices checked 2026-10-09
@@ -153,8 +156,9 @@ def _model_settings(effort: str) -> dict:
         return {}
     settings = {"openai_reasoning_effort": effort}
     # AI-SPEED-03: optional and unset by default; measured 2026-11-11, none earned a default (see the task file). A fixed
-    # prompt cache key was tried too and cut cache hits from 28/46 to 9/46 turns, so there is none.
-    for env, key in (("OPENAI_TEXT_VERBOSITY", "openai_text_verbosity"), ("OPENAI_SERVICE_TIER", "openai_service_tier"),
+    # prompt cache key was tried too and cut cache hits from 28/46 to 9/46 turns, so there is none. The service tier is
+    # not here: BudgetModel pins the Standard tier its list prices are valid for (T0.5).
+    for env, key in (("OPENAI_TEXT_VERBOSITY", "openai_text_verbosity"),
                      ("OPENAI_PROMPT_CACHE_RETENTION", "openai_prompt_cache_retention")):
         if os.getenv(env):
             settings[key] = os.getenv(env)
@@ -382,6 +386,7 @@ class Deps:
     prefetch: Optional[dict] = None  # AI-PANEL-D: tool name → result already read for a request handled without tools
     order: bool = False  # AI-SPEED-02: a train / research order planned without tools
     knowledge: Optional[list] = None  # AI-SPEED-01: records already retrieved for a question answered without tools
+    need_tools_reason: Optional[str] = None  # T0.1: why the tool-less try handed the question to the tool loop
 
 
 _TURKISH_WORDS = {"ne", "neden", "nasıl", "nasil", "kaç", "kac", "mi", "mı", "mu", "mü", "var", "hangi", "yap", "bir",
@@ -725,6 +730,8 @@ async def _check_direct(ctx: RunContext[Deps], reply: DirectReply) -> AiReply:
     if ctx.deps.prefetch and not reply.need_tools and reply.message.strip():
         return await _check_reply(ctx, reply)  # unit ids and tiles were given, so any plan is checked as usual
     if reply.need_tools or not reply.message.strip() or (ctx.deps.order or reply.kind == "plan") and not plain_order:
+        ctx.deps.need_tools_reason = ("model_asked" if reply.need_tools else "empty_message" if not reply.message.strip()
+                                      else "plan_needs_tools")
         reply.need_tools = True  # any other plan needs ids and tiles from the tools; an order must become a plan
         return reply
     return await _check_reply(ctx, reply)
@@ -1398,8 +1405,17 @@ def _progress_streamer(on_partial: Callable[[str], None]):
 
 
 QA_LOG_FIELDS = ("query", "kind", "response", "action_plan", "evidence", "assumptions", "tools_called", "step_count",
-                 "latency_ms", "model", "tokens", "schema_valid", "first_plan_valid", "counter_fallback", "route")
+                 "latency_ms", "model", "tokens", "schema_valid", "first_plan_valid", "counter_fallback", "route",
+                 "brief_ms", "prefetch_ms", "retry_reasons", "need_tools_reason")
 _qa_log_lock = threading.Lock()
+
+
+def retry_reasons(messages: list) -> list[str]:
+    """T0.1: why each repeated model request of a run happened: an output check (ModelRetry), a schema or tool-call
+    error. Short: the log is for counting causes, not for replaying the model's input."""
+    return [p.content[:120] if isinstance(p.content, str)
+            else "schema: " + ", ".join(f"{'.'.join(map(str, e['loc']))} {e['type']}" for e in p.content)
+            for m in messages if isinstance(m, ModelRequest) for p in m.parts if isinstance(p, RetryPromptPart)]
 
 
 def log_qa(traced: dict, session_id: str) -> None:
@@ -1509,13 +1525,13 @@ class AgentService:
                                                              and t.name != "get_situation_brief"
                                                              and t.name not in (ctx.deps.prefetch or {}))],
                             defer_model_check=True,
-                            model_settings=_model_settings(REASONING_EFFORT))
+                            model_settings=dict(_model_settings(REASONING_EFFORT), max_tokens=MAX_TOKENS["plan"]))
         self._agent.output_validator(_check_reply)
         self._direct = Agent(self._agent.model, output_type=DirectReply,
                              instructions=[SYSTEM_PROMPT, RULE_SUMMARY, _brief_instructions, _facts_instructions,
                                            _language_instructions, _counter_instructions, _direct_instructions],
                              deps_type=Deps, retries=2, defer_model_check=True,
-                             model_settings=_model_settings(REASONING_EFFORT))
+                             model_settings=dict(_model_settings(REASONING_EFFORT), max_tokens=MAX_TOKENS["plan"]))
         self._direct.output_validator(_check_direct)
         self._memory: dict[str, tuple[str, list]] = {}
         self._requests = {}  # Per player: ticket, future, cancellation flag, prior conversation memory.
@@ -1553,8 +1569,8 @@ class AgentService:
             deps.brief = await self._toolset.direct_call_tool("get_situation_brief", {}, metadata=metadata)
         except Exception as e:  # tool error (bridge down, wrong session): the model sees why, invents nothing
             deps.brief = {"error": str(e)}
-        deps.tool_trace.append({"tool": "get_situation_brief", "ms": round((time.perf_counter() - start) * 1000),
-                                "auto": True})
+        brief_ms, prefetch_ms, retries = round((time.perf_counter() - start) * 1000), None, []
+        deps.tool_trace.append({"tool": "get_situation_brief", "ms": brief_ms, "auto": True})
         run = dict(deps=deps, message_history=_with_history_note(history),
                    usage_limits=UsageLimits(request_limit=MAX_AGENT_STEPS))
         result, route, spent = None, "tools", None
@@ -1569,18 +1585,20 @@ class AgentService:
             names = PREFETCH_TOOLS + PREFETCH_OPTIONAL
             fetched = dict(zip(names, await asyncio.gather(*(self._toolset.direct_call_tool(t, {}, metadata=metadata)
                                                              for t in names), return_exceptions=True)))
+            prefetch_ms = round((time.perf_counter() - fetched_at) * 1000)
             # a failed required read keeps the tool loop, which reports it
             if not any(isinstance(fetched[t], Exception) for t in PREFETCH_TOOLS):
                 deps.prefetch = {t: v for t, v in fetched.items() if not isinstance(v, Exception)}
                 deps.knowledge = knowledge_base.search(query)
-                ms = round((time.perf_counter() - fetched_at) * 1000)
-                deps.tool_trace.extend({"tool": t, "ms": ms, "auto": True, "prefetch": True} for t in deps.prefetch)
+                deps.tool_trace.extend({"tool": t, "ms": prefetch_ms, "auto": True, "prefetch": True}
+                                       for t in deps.prefetch)
         if quick or deps.prefetch:
-            result = await self._direct.run(query, **run)
+            answer_only = {"max_tokens": MAX_TOKENS["answer"]} if quick and not deps.order else None
+            result = await self._direct.run(query, model_settings=answer_only, **run)
             route = "direct" if quick else "prefetch"
             if getattr(result.output, "need_tools", False):  # (the counter fallback returns a plain AiReply)
-                # the model says the given facts are not enough: nothing of this run is kept
-                spent, result, route = result.usage, None, route + "_fallback"
+                # the model says the given facts are not enough: nothing of this run is kept but its cost
+                spent, retries, result, route = result.usage, retry_reasons(result.new_messages()), None, route + "_fallback"
                 deps.knowledge, deps.validation, deps.first_plan_valid, deps.counter_fallback = None, None, None, False
                 # What was already read stays (see _held_instructions): the tool loop is offered only the other tools.
                 deps.order, deps.busy_warned = False, False
@@ -1630,6 +1648,10 @@ class AgentService:
             "tool_trace": deps.tool_trace,
             "step_count": usage.requests,
             "latency_ms": latency_ms,
+            "brief_ms": brief_ms,
+            "prefetch_ms": prefetch_ms,
+            "retry_reasons": retries + retry_reasons(result.new_messages()),
+            "need_tools_reason": deps.need_tools_reason,
             "model": self.model_name,
             "tokens": _tokens(usage),
             "schema_valid": None if reply.plan is None else not schema_errors,
@@ -1813,7 +1835,8 @@ def strategy_directive(situation: dict, postures: list[dict], investments: list[
 
     try:
         agent = Agent(model or _paid_model(), output_type=StrategyDirective, retries=1, defer_model_check=True,
-                      instructions=[STRATEGY_PROMPT, RULE_SUMMARY], model_settings=_model_settings("low"))
+                      instructions=[STRATEGY_PROMPT, RULE_SUMMARY],
+                      model_settings=dict(_model_settings("low"), max_tokens=MAX_TOKENS["strategy"]))
     except BudgetError as e:
         return {"ok": False, "error_code": e.code, "model": MODEL_NAME}
 
@@ -1832,7 +1855,9 @@ def strategy_directive(situation: dict, postures: list[dict], investments: list[
         tokens = _tokens(result.usage)
         out = result.output
     except Exception as e:
-        return {"ok": False, "error_code": _error_code(e), "model": MODEL_NAME}
+        # T0.1: the bot falls back on any failure; its own deadline is told apart from an unreachable provider.
+        return {"ok": False, "error_code": "timeout" if isinstance(e, asyncio.TimeoutError) else _error_code(e),
+                "model": MODEL_NAME, "latency_ms": round((time.time() - start) * 1000.0, 1)}
     return {"ok": True, "posture": out.posture, "invest": out.invest, "focus": out.focus, "reason": out.reason, "model": MODEL_NAME,
             "usd": round(cost_usd(tokens, MODEL_NAME), 6),
             "latency_ms": round((time.time() - start) * 1000.0, 1)}

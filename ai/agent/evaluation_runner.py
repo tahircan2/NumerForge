@@ -393,8 +393,8 @@ NA = "n/a"
 
 
 def score_turn(trace: dict, turn: dict) -> dict:
-    """Deterministic scores of one turn. A field the trace does not carry (retry_reasons and need_tools_reason until
-    T0.1, route/step_count in an older log) is n/a, never guessed."""
+    """Deterministic scores of one turn. A field the trace does not carry (retry_reasons and need_tools_reason before
+    T0.1, route/step_count in an older log) is n/a, never guessed; a logged null need_tools_reason means no fallback."""
     plan, route, reasons = trace.get("action_plan"), trace.get("route"), trace.get("retry_reasons")
     return {
         "model": trace.get("model", NA),
@@ -405,7 +405,7 @@ def score_turn(trace: dict, turn: dict) -> dict:
         "requests": trace.get("step_count", NA),
         "fallback": NA if route is None else route.endswith("_fallback"),
         "retries": NA if reasons is None else len(reasons),
-        "need_tools_reason": trace.get("need_tools_reason") or NA,
+        "need_tools_reason": trace["need_tools_reason"] if "need_tools_reason" in trace else NA,
     }
 
 
@@ -446,7 +446,8 @@ def summarize_multiturn(rows: list[dict]) -> dict:
     convs = list(dict.fromkeys(r["id"] for r in rows))
     requests = [r["requests"] for r in rows if isinstance(r["requests"], int)]
     retries = [r["retries"] for r in rows if isinstance(r["retries"], int)]
-    reasons = [r["need_tools_reason"] for r in rows if r["need_tools_reason"] != NA]
+    measured = [r["need_tools_reason"] for r in rows if r["need_tools_reason"] != NA]
+    reasons = [r for r in measured if r]
     return {
         "model": ", ".join(dict.fromkeys(r["model"] for r in rows if r["model"] != NA)) or NA,
         "date": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -463,7 +464,7 @@ def summarize_multiturn(rows: list[dict]) -> dict:
         "requests_per_turn": round(statistics.mean(requests), 2) if requests else NA,
         "fallback_pct": _share(rows, "fallback"),
         "retries_per_turn": round(statistics.mean(retries), 2) if retries else NA,
-        "need_tools_reasons": {k: reasons.count(k) for k in dict.fromkeys(reasons)} if reasons else NA,
+        "need_tools_reasons": {k: reasons.count(k) for k in dict.fromkeys(reasons)} if measured else NA,
     }
 
 
