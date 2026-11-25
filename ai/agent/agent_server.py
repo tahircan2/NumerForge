@@ -30,6 +30,20 @@ PORT = int(os.getenv("AGENT_SERVER_PORT", "8766"))
 MAX_QUERY_CHARS = 500  # keep in sync with AiCommanderPanel.MaxQueryChars
 CONVERSATION_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 TICKET = re.compile(r"^[A-Za-z0-9]{16,64}$")
+# T5.2 (OWASP LLM10): questions per player per minute that reach the model; one in flight was already the rule.
+PLAYER_QUESTIONS_PER_MIN = int(os.getenv("AI_PLAYER_RPM", "10"))
+_asked_at: dict[str, list[float]] = {}
+_asked_lock = threading.Lock()
+
+
+def player_rate_limited(player: str, now: float | None = None) -> bool:
+    """True when this player already sent PLAYER_QUESTIONS_PER_MIN questions in the last 60 s; else counts this one."""
+    now = time.monotonic() if now is None else now
+    with _asked_lock:
+        recent = [t for t in _asked_at.get(player, []) if now - t < 60]
+        limited = len(recent) >= PLAYER_QUESTIONS_PER_MIN
+        _asked_at[player] = recent if limited else recent + [now]
+        return limited
 
 try:
     import jsonschema
@@ -135,6 +149,7 @@ AGENT_ERRORS = {
     "rate_limited": "Sağlayıcı limiti/kotası doldu; biraz sonra tekrar dene.",
     "provider_unreachable": "Sağlayıcıya ulaşılamadı veya zamanında cevap gelmedi (internet?).",
     "step_limit": "AI cevabı adım sınırını aştı; soruyu daraltıp tekrar dene.",
+    "player_rate_limited": "Bir dakikada çok fazla soru soruldu; biraz bekleyip tekrar dene.",
     "budget_exhausted": "AI bütçesinde bu istek için yeterli tutar yok; rakip yerel botla oynamaya devam eder.",
     "budget_unavailable": "AI bütçe kaydı veya güvenli maliyet hesabı doğrulanamadı; yeni model isteği başlatılmadı.",
 }
@@ -300,6 +315,10 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                         logger.warning("Client disconnected before the final line.")
 
                 blocked = not_ready()
+                if blocked is None and player_rate_limited(session_id):
+                    logger.warning(f"Question rate limit reached for '{session_id}'")
+                    finish(429, {"error": AGENT_ERRORS["player_rate_limited"], "error_code": "player_rate_limited"})
+                    return
                 if blocked is None:
                     try:
                         traced = run_agent_traced(query, session_id, conversation_id, ticket,
