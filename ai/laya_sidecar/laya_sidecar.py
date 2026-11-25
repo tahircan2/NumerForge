@@ -77,7 +77,8 @@ def load_labels(paths) -> list[tuple[dict, str]]:
 
 class Sidecar:
     def __init__(self, labels, teach_file, device, min_labels, agent_factory=None):
-        self.teach_file, self.lock, self.n = Path(teach_file), threading.Lock(), len(labels)
+        self.teach_file, self.n = Path(teach_file), len(labels)
+        self.lock, self.file_lock = threading.Lock(), threading.Lock()  # teach never waits for a running decision
         self.fitted = len(labels) >= min_labels
         self.agent = None
         if self.fitted:
@@ -103,7 +104,7 @@ class Sidecar:
         lab = label_of(row)
         if not lab:
             return False
-        with self.lock:
+        with self.file_lock:
             self.teach_file.parent.mkdir(parents=True, exist_ok=True)
             with self.teach_file.open("a", encoding="utf-8") as f:
                 f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "situation": lab[0], "posture": lab[1]}) + "\n")
