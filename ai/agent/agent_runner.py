@@ -1974,6 +1974,8 @@ drop it only when the situation changed (an attack is coming, the enemy nears a 
 `focus` names the unit type to mass now from `units` (each lists what it `counters`); "" lets the bot counter the most
 expected enemy type itself. Anticipate: the enemy's units and buildings (a production building means that unit can come)
 tell you what to counter before its army arrives.
+`phase` is the host's reading of your view (EARLY_ECONOMY, EXPAND, ARMY_ADVANTAGE, ENEMY_ARMY_DESTROYED) and `events` your
+latest alerts with their age: ENEMY_ARMY_DESTROYED means no enemy soldier is known now, a window to attack or invest.
 `reason`: one short Turkish sentence naming the facts behind the choice."""
 
 

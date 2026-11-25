@@ -726,6 +726,29 @@ def test_strategy_directive_only_allowed_postures():
     assert bad == {"ok": False, "error_code": "bad_reply", "model": agent_runner.MODEL_NAME}, bad
 
 
+def test_strategy_sees_phase_and_events():
+    """T4.2: the host's phase and latest alerts reach the strategy request; the posture reply parses unchanged."""
+    import agent_runner
+    import agent_server
+    from pydantic_ai.models.function import FunctionModel
+    from pydantic_ai.messages import ModelResponse, ToolCallPart
+    seen = []
+
+    def reply(messages, info):
+        seen.append((messages[0].instructions, messages[0].parts[-1].content))
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"posture": "Rush", "reason": "ordu yok"})])
+
+    body = {"situation": {"army": 6, "phase": "ENEMY_ARMY_DESTROYED", "events": ["ENEMY_ARMY_DESTROYED 12s ago"]},
+            "postures": _POSTURES}
+    situation, postures, investments, units = agent_server.parse_strategy_request(body)
+    out = agent_runner.strategy_directive(situation, postures, investments, units, model=FunctionModel(reply))
+    assert out["ok"] and out["posture"] == "Rush" and out["reason"] == "ordu yok", out
+    instructions, prompt = seen[0]
+    assert "`phase`" in instructions and "`events`" in instructions
+    sent = json.loads(prompt)["situation"]
+    assert sent["phase"] == "ENEMY_ARMY_DESTROYED" and sent["events"] == ["ENEMY_ARMY_DESTROYED 12s ago"], sent
+
+
 def test_service_exits_with_its_game():
     """A5: a gateway started by the game (NUMERFORGE_PARENT_PID) exits once that process is gone."""
     import subprocess

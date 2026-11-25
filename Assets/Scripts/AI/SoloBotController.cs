@@ -93,6 +93,8 @@ public class SoloBotController : MonoBehaviour
         public int secondsSinceScout;
         public string weather, currentPosture, currentInvest, currentFocus;
         public int investFoodLeft, investWoodLeft, investGoldLeft;
+        public string phase;
+        public string[] events;
     }
 
     private void Update()
@@ -621,7 +623,10 @@ public class SoloBotController : MonoBehaviour
             investFoodLeft = investGoal == null ? 0 : Mathf.Max(0, investGoal.cost.food - eco.food),
             investWoodLeft = investGoal == null ? 0 : Mathf.Max(0, investGoal.cost.wood - eco.wood),
             investGoldLeft = investGoal == null ? 0 : Mathf.Max(0, investGoal.cost.gold - eco.gold), attacksSoFar = AttackCount,
-            workerTarget = WorkerBase(eco), secondsSinceWave = AttackCount > 0 ? Mathf.RoundToInt(Time.time - lastWave) : -1
+            workerTarget = WorkerBase(eco), secondsSinceWave = AttackCount > 0 ? Mathf.RoundToInt(Time.time - lastWave) : -1,
+            // T4.2: the T2.2 phase and latest alerts the host derives from this team's own fog-limited view.
+            phase = ProactiveAlertService.Instance?.SignalsFor(Team).phase ?? "",
+            events = ProactiveAlertService.Instance?.RecentEvents(Team, 4) ?? new string[0]
         };
     }
 
