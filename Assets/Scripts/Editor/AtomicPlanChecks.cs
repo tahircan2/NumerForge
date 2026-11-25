@@ -230,6 +230,45 @@ public static class AtomicPlanChecks
         }
     }
 
+    // T3.1: a plan the resources cannot cover runs no step, with a clear reason, whether the shortfall shows at validation
+    // or only after an earlier step ran (here an economy observer drains food after the first spend); enough runs all.
+    private static void CheckAllOrNothingExecution(Building producer, TeamEconomyData eco)
+    {
+        int food = eco.food, wood = eco.wood, gold = eco.gold, pop = eco.currentPopulation, queue = producer.QueueCount;
+        var cost = GameData.GetUnit(UnitType.Worker).cost;
+        ActionPlanData TwoWorkers() => new ActionPlanData { plan_id = Guid.NewGuid().ToString("N"), actions = new List<ActionData>
+            { new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 }, new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 } } };
+        bool drained = false;
+        Action drain = () => { if (!drained) { drained = true; eco.food = 0; } };
+        var economy = PlayerEconomy.Instance;
+        try
+        {
+            eco.food = cost.food;
+            Check(!AiCommanderPanel.ExecutePlanOnHost(TwoWorkers(), "Player1", out string reason, out string report)
+                && reason.Contains(GameActionValidator.RejectionReason.InsufficientResources) && producer.QueueCount == queue
+                && eco.food == cost.food && eco.currentPopulation == pop, $"Short at validation: no step runs, reason given ({reason}; {report}).");
+
+            eco.food = 10 * cost.food;
+            economy.OnResourcesChanged += drain;
+            bool ok = AiCommanderPanel.ExecutePlanOnHost(TwoWorkers(), "Player1", out reason, out report);
+            economy.OnResourcesChanged -= drain;
+            Check(drained && !ok && producer.QueueCount == queue && eco.currentPopulation == pop && eco.food == cost.food
+                && eco.wood == wood && eco.gold == gold && reason.Contains("nothing executed") && report.StartsWith("-|X:"),
+                $"Short after the first step: it is undone with its refund ({reason}; {report}; queue {producer.QueueCount}).");
+
+            eco.food = 10 * cost.food;
+            Check(AiCommanderPanel.ExecutePlanOnHost(TwoWorkers(), "Player1", out reason, out report) && report == "Q|Q"
+                && producer.QueueCount == queue + 2, $"Enough resources: every step runs ({reason}; {report}).");
+            Debug.Log("[AtomicPlanChecks] PASS: all-or-nothing execution (short at validation, short mid-plan rolled back, enough runs all).");
+        }
+        finally
+        {
+            economy.OnResourcesChanged -= drain;
+            while (producer.QueueCount > queue) producer.CancelLastQueuedUnit();
+            eco.food = food; eco.wood = wood; eco.gold = gold; eco.currentPopulation = pop;
+        }
+    }
+
     // Paket E: a plan that was valid when proposed is refused whole when the state moved before approval.
     // ExecutePlanOnHost is what AiRequestRouter.DecidePlan runs on Approve; it revalidates against the live state.
     private static void CheckStaleApproval(Building producer, TeamEconomyData eco)
@@ -305,6 +344,7 @@ public static class AtomicPlanChecks
             CheckClientPlanAuthority(tc, eco);
             CheckThrowingEconomyObserver(tc, eco);
             CheckStaleApproval(tc, eco);
+            CheckAllOrNothingExecution(tc, eco);
             var target = new GameObject("duplicate-worker-name").AddComponent<Unit>();
             target.unitId = "atomic-target"; target.teamId = "Player1"; target.unitType = UnitType.Spearman;
             target.currentHealth = target.maxHealth = 100; target.unitValue = 5; target.garrisonedIn = tc.buildingId;
