@@ -132,7 +132,7 @@ OPENAI_FORCED = {"openai_service_tier": "default", "openai_store": False}
 
 
 class BudgetModel(WrapperModel):
-    _next_start = 0.0  # Shared by every instance in the process: questions, bot strategy and self-test.
+    _last_start = float("-inf")  # Last request sent, shared by every instance: questions, bot strategy and self-test.
     _session_nanos = 0  # Settled spend of this process; one process (game service or eval run) is one session.
     _session_lock = threading.Lock()
 
@@ -142,13 +142,10 @@ class BudgetModel(WrapperModel):
 
     async def _pace(self):
         # shortcut: spacing is per process, not per provider account; a 429 still surfaces as rate_limited.
-        if self.interval <= 0:
-            return
-        now = time.monotonic()
-        start = max(BudgetModel._next_start, now)
-        BudgetModel._next_start = start + self.interval
-        if start > now:
-            await sleep(start - now)
+        # A waiter holds no slot: only a request that reaches the provider moves _last_start, so a cancelled,
+        # timed-out or budget-refused request never pushes later ones out (T4.1 queue growth).
+        while (wait := BudgetModel._last_start + self.interval - time.monotonic()) > 0:
+            await sleep(wait)
 
     def _settle(self, ledger, reservation, usage, prices, count, max_tokens):
         cost = ledger.settle(reservation, usage, prices, count, max_tokens)
@@ -177,6 +174,8 @@ class BudgetModel(WrapperModel):
         settings = self._bounded_settings(model_settings)
         await self._pace()
         ledger, reservation, prices, count = self._reserve(messages, settings, model_request_parameters)
+        if self.interval > 0:
+            BudgetModel._last_start = time.monotonic()
         response = await self.wrapped.request(messages, settings, model_request_parameters)
         self._settle(ledger, reservation, response.usage, prices, count, settings["max_tokens"])
         return response
@@ -186,6 +185,8 @@ class BudgetModel(WrapperModel):
         settings = self._bounded_settings(model_settings)
         await self._pace()
         ledger, reservation, prices, count = self._reserve(messages, settings, model_request_parameters)
+        if self.interval > 0:
+            BudgetModel._last_start = time.monotonic()
         async with self.wrapped.request_stream(messages, settings, model_request_parameters, run_context) as response:
             yield response
             self._settle(ledger, reservation, response.get().usage, prices, count, settings["max_tokens"])
