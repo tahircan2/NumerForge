@@ -91,9 +91,10 @@ AGENT_IMPORT_ERROR = None
 MODEL_NAME = None
 try:
     from agent_runner import (MODEL_NAME, _error_code, budget_exhausted, rejection_reasons, run_agent_traced, selftest,
-                              spend, strategy_directive, log_strategy, cancel_question)
+                              spend, strategy_directive, log_strategy, cancel_question, DEV_PROVIDER)
 except Exception as e:
     AGENT_IMPORT_ERROR = str(e)
+    DEV_PROVIDER = ""
     logger.error(f"Could not import agent_runner ({e}); /query answers 503 until it loads.")
 
 POSTURE_NAME = re.compile(r"^[A-Za-z]{1,32}$")
@@ -225,6 +226,8 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
             if result is None:
                 result = ({"ok": False, "error": blocked[1], "error_code": blocked[0]} if blocked
                           else strategy_directive(situation, postures, investments, units))
+                # T4.L1 labels: only a paid teacher's answer may train Laya, never the free dev provider's.
+                result["provider"] = DEV_PROVIDER or "openai"
                 laya_client.teach(situation, result)
             log_strategy(data.get("trace"), situation, postures, investments, result)
             logger.info(f"Strategy {result.get('posture') if result['ok'] else result['error_code']} "

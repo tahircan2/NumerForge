@@ -628,7 +628,7 @@ def test_strategy_endpoint():
 def test_strategy_laya_system1_and_fallback():
     """T4.L1: Laya answers only with route auto and an offered posture; review, a strange posture, a slow or missing
     sidecar all fall through to the LLM, whose validated answer is taught back. Unset, Laya is never contacted."""
-    import agent_server, laya_client
+    import agent_server, laya_client, tempfile
     seen, reply = [], {"posture": "Rush", "route": "auto"}
 
     class FakeLaya(http.server.BaseHTTPRequestHandler):
@@ -665,9 +665,9 @@ def test_strategy_laya_system1_and_fallback():
         return [b for p, b in seen if p == "/teach"]
 
     try:
-        for k in ("AI_LAYA_URL", "AI_STRATEGY_LOG"):
-            os.environ.pop(k, None)
-        os.environ.update(OPENAI_API_KEY="test", AI_LAYA_TIMEOUT_MS="200")
+        os.environ.pop("AI_LAYA_URL", None)
+        log = os.path.join(tempfile.mkdtemp(), "strategy.jsonl")
+        os.environ.update(OPENAI_API_KEY="test", AI_LAYA_TIMEOUT_MS="200", AI_STRATEGY_LOG=log)
         agent_server.strategy_directive = lambda s, p, i, u: llm_calls.append(1) or {"ok": True, "posture": "Boom", "reason": "r", "model": "m"}
         assert posture()["posture"] == "Boom" and seen == [], "K0: no AI_LAYA_URL, no sidecar contact"
         for remote in (f"http://example.com:{TEST_PORT + 6}", f"http://127.0.0.1:{TEST_PORT + 6}@example.com:80"):
@@ -685,7 +685,14 @@ def test_strategy_laya_system1_and_fallback():
             reply.clear()
             reply.update(bad)
             assert posture()["posture"] == "Boom", f"fallback on {bad}"
-            assert teaches() == [{"situation": {"army": 3}, "posture": "Boom"}], "validated LLM answer taught"
+            assert teaches() == [{"situation": {"army": 3}, "posture": "Boom", "provider": "openai"}], "validated LLM answer taught"
+        saved_dev, agent_server.DEV_PROVIDER = agent_server.DEV_PROVIDER, "mistral"
+        seen.clear()
+        try:
+            posture()
+            assert teaches()[0]["provider"] == "mistral", "the dev provider's answer is marked, so the sidecar can drop it"
+        finally:
+            agent_server.DEV_PROVIDER = saved_dev
         agent_server.strategy_directive = lambda s, p, i, u: {"ok": False, "error_code": "bad_reply", "model": "m"}
         seen.clear()
         assert _post_error(url, good) == (502, "bad_reply") and not teaches(), "a failed LLM answer is not taught"
@@ -693,6 +700,8 @@ def test_strategy_laya_system1_and_fallback():
         laya.server_close()
         agent_server.strategy_directive = lambda s, p, i, u: {"ok": True, "posture": "Boom", "reason": "r", "model": "m"}
         assert posture()["posture"] == "Boom", "sidecar down: LLM path"
+        logged = [json.loads(line) for line in open(log, encoding="utf-8")]
+        assert {r["model"]: r["provider"] for r in logged}.get("laya") is None and logged[-1]["provider"] == "openai",             "log rows say who decided: paid teacher rows carry provider openai, Laya rows none"
     finally:
         agent_server.strategy_directive = saved_fn
         for k, v in saved.items():

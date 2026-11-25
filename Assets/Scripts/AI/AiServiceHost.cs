@@ -182,6 +182,10 @@ public class AiServiceHost : MonoBehaviour
         // Editor and development builds keep a local question/answer record, so a playtest finding can be reproduced.
         if ((Application.isEditor || Debug.isDebugBuild) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AI_QA_LOG")))
             psi.EnvironmentVariables["AI_QA_LOG"] = Path.Combine(Application.persistentDataPath, "ai_qa.jsonl");
+        // T4.L1 (owner 2026-11-25): every game keeps the bot's /strategy decisions, so playing collects Laya labels.
+        // A caller's own path (BotArenaRunner, the user's env) wins.
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AI_STRATEGY_LOG")))
+            psi.EnvironmentVariables["AI_STRATEGY_LOG"] = Path.Combine(Application.persistentDataPath, "strategy.jsonl");
         if (AiSettings.Model.Length > 0) psi.EnvironmentVariables["OPENAI_MODEL"] = AiSettings.Model;
 
         OpenLog();
