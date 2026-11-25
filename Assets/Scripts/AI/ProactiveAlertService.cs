@@ -38,7 +38,36 @@ public class ProactiveAlertService : MonoBehaviour
         public readonly Dictionary<string, float> lastRaised = new Dictionary<string, float>();
         public int lastObeliskTarget;
         public int lastWeatherWarnCycleKey = -1;
+        public int lastKills, lastLost, battleKills, battleLost, knownArmy, lastGathered;
+        public float lastDeath = -1f, threatAt = float.NegativeInfinity;
+        public readonly Queue<(float time, int gathered)> income = new Queue<(float, int)>();
+        public readonly AdvisorSignals signals = new AdvisorSignals();
     }
+
+    /// <summary>Host-derived adviser signals of one team (bridge snapshot `advisor`); thresholds in game_constants.json advisor.</summary>
+    [Serializable]
+    public class AdvisorSignals
+    {
+        public string phase;
+        public int own_army;            // own soldier population (not Workers or Scouts)
+        public int known_enemy_army;    // enemy soldier population seen now or remembered from the team's fog
+        public float army_ratio = -1f;  // own / known enemy; -1 = no enemy soldiers known
+        public int income_per_min;      // resources gathered per minute, all types
+        public List<string> resource_surplus = new List<string>();
+    }
+
+    public AdvisorSignals SignalsFor(string team) => For(team).signals;
+
+    public static string Phase(bool underAttack, bool enemyArmyDestroyed, int knownEnemyArmy, float armyRatio, int workers, GameData.AdvisorConstants c)
+    {
+        if (underAttack) return "UNDER_ATTACK";
+        if (knownEnemyArmy == 0 && enemyArmyDestroyed) return "ENEMY_ARMY_DESTROYED";
+        if (knownEnemyArmy > 0 && armyRatio >= c.armyAdvantageRatio) return "ARMY_ADVANTAGE";
+        return workers < c.earlyEconomyWorkers ? "EARLY_ECONOMY" : "EXPAND";
+    }
+
+    // Outcome events feed the AI only; they have no HUD strings.
+    private static readonly HashSet<string> Silent = new HashSet<string> { "OBELISK_TARGET", "ENEMY_ARMY_DESTROYED", "BATTLE_WON", "BATTLE_LOST", "BUILDING_LOST" };
 
     private static readonly string[] BothTeams = { "Player1", "Player2" };
     private readonly Dictionary<string, TeamAlerts> teams = new Dictionary<string, TeamAlerts>();
@@ -70,6 +99,99 @@ public class ProactiveAlertService : MonoBehaviour
         CheckPopulation(team);
         CheckObelisk(team);
         CheckWeather(team);
+        CheckOutcomes(team);
+        UpdateSignals(team);
+    }
+
+    // Own units and economy, plus the known enemy army from CheckOutcomes: nothing the team has not seen.
+    private void UpdateSignals(string team)
+    {
+        var t = For(team);
+        var s = t.signals;
+        var c = GameData.Constants.advisor;
+        int own = 0, workers = 0;
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+        {
+            if (u == null || u.IsDead || u.teamId != team) continue;
+            if (u.unitType == UnitType.Worker) workers++;
+            else if (IsArmy(u.unitType)) own += GameData.GetUnit(u.unitType).populationCost;
+        }
+        s.own_army = own;
+        s.known_enemy_army = t.knownArmy;
+        s.army_ratio = t.knownArmy > 0 ? (float)Math.Round(own / (double)t.knownArmy, 2) : -1f;
+        bool destroyed = t.lastRaised.TryGetValue("ENEMY_ARMY_DESTROYED", out float at) && Time.time - at <= c.enemyArmyDestroyedSeconds;
+        s.phase = Phase(Time.time - t.threatAt <= c.underAttackSeconds, destroyed, t.knownArmy, s.army_ratio, workers, c);
+
+        int gathered = MatchStats.Current.gathered[team == "Player2" ? 1 : 0];
+        if (gathered < t.lastGathered) t.income.Clear(); // new match
+        t.lastGathered = gathered;
+        t.income.Enqueue((Time.time, gathered));
+        while (Time.time - t.income.Peek().time > c.incomeWindowSeconds) t.income.Dequeue();
+        var first = t.income.Peek();
+        float span = Time.time - first.time;
+        s.income_per_min = span > 0f ? Mathf.RoundToInt((gathered - first.gathered) * 60f / span) : 0;
+
+        s.resource_surplus.Clear();
+        var eco = PlayerEconomy.Instance?.GetEconomy(team);
+        if (eco == null) return;
+        if (eco.food >= c.surplusStock) s.resource_surplus.Add("food");
+        if (eco.wood >= c.surplusStock) s.resource_surplus.Add("wood");
+        if (eco.gold >= c.surplusStock) s.resource_surplus.Add("gold");
+    }
+
+    /// <summary>Population of enemy soldiers (not Workers or Scouts) the team sees or remembers: its own fog memory only.</summary>
+    public static int KnownEnemyArmy(string team)
+    {
+        var fog = FogOfWarManager.Instance;
+        if (fog == null) return 0;
+        int pop = 0;
+        foreach (var s in fog.LastSeenUnits(team).Values)
+            if (IsArmy(s.type)) pop += GameData.GetUnit(s.type).populationCost;
+        return pop;
+    }
+
+    public static bool IsArmy(UnitType type) => type != UnitType.Worker && type != UnitType.Scout;
+
+    // Reads only the team's own kill/loss counters and its fog memory, so a fight the player never saw cannot show up.
+    // MatchStats records on the authority only: clients raise none, and their AI runs on the host anyway.
+    private void CheckOutcomes(string team)
+    {
+        var t = For(team);
+        int i = team == "Player2" ? 1 : 0;
+        int kills = MatchStats.Current.kills[i], lost = MatchStats.Current.lost[i];
+        if (kills < t.lastKills || lost < t.lastLost) { t.battleKills = t.battleLost = t.knownArmy = 0; t.lastDeath = -1f; } // new match
+        else if (kills > t.lastKills || lost > t.lastLost)
+        {
+            t.battleKills += kills - t.lastKills;
+            t.battleLost += lost - t.lastLost;
+            t.lastDeath = Time.time;
+        }
+        t.lastKills = kills;
+        t.lastLost = lost;
+
+        // Fog memory forgets an enemy only after its timeout or once the team sees where it died; the recent kill rules out the timeout.
+        int known = KnownEnemyArmy(team);
+        if (known == 0 && t.knownArmy > 0 && t.battleKills > 0)
+            Raise(team, "ENEMY_ARMY_DESTROYED", null, 0f, $"No enemy soldiers are known any more: the enemy army you saw is destroyed ({t.battleKills} enemy units killed in this fight)");
+        t.knownArmy = known;
+
+        var c = GameData.Constants.advisor;
+        if (t.lastDeath < 0f || Time.time - t.lastDeath < c.battleQuietSeconds) return;
+        if (t.battleKills + t.battleLost >= c.battleMinDeaths && t.battleKills != t.battleLost)
+        {
+            bool won = t.battleKills > t.battleLost;
+            Raise(team, won ? "BATTLE_WON" : "BATTLE_LOST", null, 0f, $"Battle {(won ? "won" : "lost")}: the enemy lost {t.battleKills} units, you lost {t.battleLost}");
+        }
+        t.battleKills = t.battleLost = 0;
+        t.lastDeath = -1f;
+    }
+
+    /// <summary>Building.DestroyBuilding: the owner's own loss, never fogged.</summary>
+    public void BuildingLost(Building b)
+    {
+        if (b.teamId != "Player1" && b.teamId != "Player2") return;
+        For(b.teamId).threatAt = Time.time;
+        Raise(b.teamId, "BUILDING_LOST", b.transform.position, 0f, $"Your {b.buildingType} was destroyed");
     }
 
     private TeamAlerts For(string team)
@@ -88,7 +210,9 @@ public class ProactiveAlertService : MonoBehaviour
         foreach (var b in FogOfWarManager.RegisteredBuildings)
         {
             if (b == null || b.IsDestroyed || b.teamId != team) continue;
-            if (Dropped(team, b.buildingId, b.currentHealth)) Raise(team, "BUILDING_DAMAGED", b.transform.position, 15f, $"Your {b.buildingType} is being attacked", UiText.Translate(b.buildingType.ToString()));
+            if (!Dropped(team, b.buildingId, b.currentHealth)) continue;
+            For(team).threatAt = Time.time;
+            Raise(team, "BUILDING_DAMAGED", b.transform.position, 15f, $"Your {b.buildingType} is being attacked", UiText.Translate(b.buildingType.ToString()));
         }
     }
 
@@ -118,7 +242,9 @@ public class ProactiveAlertService : MonoBehaviour
             count++;
             first ??= u;
         }
-        if (count > 0) Raise(team, "ENEMY_NEAR_BASE", first.transform.position, 30f, $"{count} enemy unit(s) near your base ({first.unitType} spotted)", count, UiText.Translate(first.unitType.ToString()));
+        if (count == 0) return;
+        For(team).threatAt = Time.time;
+        Raise(team, "ENEMY_NEAR_BASE", first.transform.position, 30f, $"{count} enemy unit(s) near your base ({first.unitType} spotted)", count, UiText.Translate(first.unitType.ToString()));
     }
 
     private void CheckPopulation(string team)
@@ -161,7 +287,7 @@ public class ProactiveAlertService : MonoBehaviour
         // The remote team's alerts only feed its AI on the host; they never show on the host's screen.
         if (team != LocalTeam) return;
         // The Obelisk already announces its public task on both peers; keep one player-facing card.
-        if (type != "OBELISK_TARGET") HudOverlay.Toast(UiText.Format("alert." + type, displayValues), NotificationGroup.General, at);
+        if (!Silent.Contains(type)) HudOverlay.Toast(UiText.Format("alert." + type, displayValues), NotificationGroup.General, at);
         Debug.Log($"[Alert] {type}: {message}");
     }
 

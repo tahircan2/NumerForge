@@ -214,6 +214,21 @@ public static class GameData
         public float weatherTransitionSeconds;
         public WeatherEffect[] weatherEffects;
         public CombatConstants combat;
+        public AdvisorConstants advisor;
+    }
+
+    /// <summary>AI adviser signal thresholds (ProactiveAlertService); advice tuning, not gameplay rules.</summary>
+    [Serializable]
+    public class AdvisorConstants
+    {
+        public float battleQuietSeconds;
+        public int battleMinDeaths;
+        public float underAttackSeconds;
+        public float enemyArmyDestroyedSeconds;
+        public float armyAdvantageRatio;
+        public int earlyEconomyWorkers;
+        public int surplusStock;
+        public float incomeWindowSeconds;
     }
 
     [Serializable]

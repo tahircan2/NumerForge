@@ -610,6 +610,7 @@ def get_situation_brief(session_id: str, conversation_id: str | None = None) -> 
         # What each unit type is doing ({"Worker": {"IDLE": 2, "GATHERING_WOOD": 3}}): idle workers and idle soldiers
         # are the first thing to fix; unit ids per activity come from get_army_status.
         activity = {}
+        own_types = {u["unit_id"]: u["unit_type"] for u in army.get("units") or []}
         for u in army.get("units") or []:
             per_type = activity.setdefault(u["unit_type"], {})
             per_type[u["activity"] or "UNKNOWN"] = per_type.get(u["activity"] or "UNKNOWN", 0) + 1
@@ -689,13 +690,29 @@ def get_situation_brief(session_id: str, conversation_id: str | None = None) -> 
         plan_ids = {row["planId"] for row in decisions}
         outcomes = [row for row in (snap.get("action_outcomes") or [])[-256:] if row.get("planId") in plan_ids]
         winner = snap.get("match_winner") or ""
+        # Host-derived from the player's own state and fog memory (ProactiveAlertService); ratio -1 = no enemy soldiers known.
+        # No phase = not derived yet (JsonUtility writes a missing object as defaults), so none of it is a signal.
+        adv = snap.get("advisor") or {}
+        adv = adv if adv.get("phase") else {}
+        ratio = adv.get("army_ratio")
+        # The player's own selection by type; an id outside the own army is dropped.
+        selected = {}
+        for uid in snap.get("selected_unit_ids") or []:
+            if uid in own_types:
+                selected.setdefault(own_types[uid], []).append(uid)
         result = {
             "match_over": {"winner_is_me": winner == player, "by_surrender": bool(snap.get("match_surrender")),
                            "by_proof": bool(snap.get("match_proof"))} if winner else None,
             "snapshot_version": snap.get("snapshot_version"),
             "match_time_s": round(float(health["match_time"]), 1) if isinstance(health, dict) and "match_time" in health else None,
+            "phase": adv.get("phase") or None,
+            "army_ratio": ratio if isinstance(ratio, (int, float)) and ratio >= 0 else None,
+            "army_strength": {"own_pop": adv["own_army"], "known_enemy_pop": adv["known_enemy_army"]} if "own_army" in adv else {},
+            "income_per_min": adv.get("income_per_min"),
+            "resource_surplus": adv.get("resource_surplus") or [],
             "economy": {k: v for k, v in economy.items() if k != "source"},
             "army": army,
+            "selected_units": selected,
             "in_production": in_production if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "buildings": buildings if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "own_farms": own_farms if snapshot else {"error": BRIDGE_UNAVAILABLE},

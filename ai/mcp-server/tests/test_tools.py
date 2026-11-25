@@ -224,8 +224,11 @@ def test_get_build_sites_invalid_building_type():
 def _brief_bridge(endpoint, timeout=0.5):
     if endpoint.startswith("resources"):
         return {"wood": 1, "food": 2, "gold": 3, "number_essence": 0}
+    if endpoint.startswith("army"):
+        return {"spearman": 2, "units": [{"unit_id": "u1", "unit_type": "Spearman"}, {"unit_id": "u2", "unit_type": "Spearman"},
+                                         {"unit_id": "u3", "unit_type": "Worker"}]}
     if endpoint.startswith("snapshot"):
-        return {"buildings": [
+        return {"selected_unit_ids": ["u1", "u3", "enemy9"], "buildings": [
                     {"building_type": "TownCenter", "team_id": "Player2", "grid_x": 80, "grid_y": 90, "hp": 900, "max_hp": 1000,
                      "visible": True, "seen_at": 300.0},
                     {"building_type": "Barracks", "team_id": "Player2", "grid_x": 70, "grid_y": 85, "hp": 400, "max_hp": 600,
@@ -238,7 +241,9 @@ def _brief_bridge(endpoint, timeout=0.5):
                     {"resource_type": "Gold", "explored": True, "amount_remaining": 200},
                     {"resource_type": "Gold", "explored": False, "amount_remaining": 800}],
                 "simulation_time": 300.4, "snapshot_version": 12,
-                "proof_active": True, "proof_target": 9, "proof_ring_total": 4, "proof_remaining": 30, "proofs_p1": 1}
+                "proof_active": True, "proof_target": 9, "proof_ring_total": 4, "proof_remaining": 30, "proofs_p1": 1,
+                "advisor": {"phase": "ENEMY_ARMY_DESTROYED", "own_army": 6, "known_enemy_army": 0, "army_ratio": -1.0,
+                            "income_per_min": 240, "resource_surplus": ["wood"]}}
     return None
 
 
@@ -256,6 +261,22 @@ def test_get_situation_brief_carries_known_enemy_buildings_resources_and_proof()
     assert result["resources_known"] == {"Gold": {"nodes": 2, "remaining_last_seen": 500, "visible_nodes": 1, "remaining_visible": 300}}
     proof = result["obelisk_proof"]
     assert (proof["target"], proof["my_ring_total"], proof["my_proofs"], proof["enemy_proofs"]) == (9, 4, 1, 0)
+    # LLM-T2.2: host signals pass through; ratio -1 (no enemy soldiers known) becomes null.
+    assert (result["phase"], result["army_ratio"], result["army_strength"], result["income_per_min"], result["resource_surplus"]) == (
+        "ENEMY_ARMY_DESTROYED", None, {"own_pop": 6, "known_enemy_pop": 0}, 240, ["wood"])
+    # T1.2 follow-up: own selection by type; an id outside the own army is dropped.
+    assert result["selected_units"] == {"Spearman": ["u1"], "Worker": ["u3"]}
+
+
+def test_brief_ignores_host_signals_without_a_phase():
+    def bridge(endpoint, timeout=0.5):
+        data = _brief_bridge(endpoint, timeout)
+        if endpoint.startswith("snapshot"):
+            data = {**data, "advisor": {"phase": "", "own_army": 0, "known_enemy_army": 0, "army_ratio": 0.0,
+                                        "income_per_min": 0, "resource_surplus": []}}
+        return data
+    result = with_bridge_fn(bridge, lambda: get_situation_brief(session_id=TEST_SESSION))
+    assert (result["phase"], result["army_ratio"], result["army_strength"], result["income_per_min"]) == (None, None, {}, None)
 
 
 def test_match_modifiers_name_the_active_hypotheses():
