@@ -7,6 +7,7 @@ import logging
 import os
 import threading
 import time
+import urllib.parse
 import urllib.request
 
 logger = logging.getLogger(__name__)
@@ -15,7 +16,12 @@ logger = logging.getLogger(__name__)
 def _url() -> str:
     url = os.getenv("AI_LAYA_URL", "").rstrip("/")
     # Security boundary: the sidecar is local only; a remote URL would send the bot's situation off the machine.
-    return url if url.startswith(("http://127.0.0.1:", "http://localhost:")) else ""
+    try:
+        u = urllib.parse.urlparse(url)
+        local = u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost") and not u.username and u.port
+    except ValueError:
+        local = False
+    return url if local else ""
 
 
 def _post(path: str, body: dict, timeout_s: float) -> dict:

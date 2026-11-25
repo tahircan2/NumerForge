@@ -670,8 +670,9 @@ def test_strategy_laya_system1_and_fallback():
         os.environ.update(OPENAI_API_KEY="test", AI_LAYA_TIMEOUT_MS="200")
         agent_server.strategy_directive = lambda s, p, i, u: llm_calls.append(1) or {"ok": True, "posture": "Boom", "reason": "r", "model": "m"}
         assert posture()["posture"] == "Boom" and seen == [], "K0: no AI_LAYA_URL, no sidecar contact"
-        os.environ["AI_LAYA_URL"] = f"http://example.com:{TEST_PORT + 6}"
-        assert not laya_client.enabled(), "a non-local sidecar URL is refused"
+        for remote in (f"http://example.com:{TEST_PORT + 6}", f"http://127.0.0.1:{TEST_PORT + 6}@example.com:80"):
+            os.environ["AI_LAYA_URL"] = remote
+            assert not laya_client.enabled(), f"a non-local sidecar URL is refused: {remote}"
         os.environ["AI_LAYA_URL"] = f"http://127.0.0.1:{TEST_PORT + 6}"
         out = posture()
         assert out["posture"] == "Rush" and out["model"] == "laya" and len(llm_calls) == 1 and not teaches()
