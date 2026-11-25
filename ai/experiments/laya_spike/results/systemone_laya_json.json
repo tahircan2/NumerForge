@@ -1,0 +1,469 @@
+{
+ "summary": {
+  "model": "laya",
+  "state": "json",
+  "agree": "4/18",
+  "passed": false,
+  "confidence_curve": [
+   {
+    "threshold": 0.0,
+    "coverage": "18/18",
+    "correct": "4/18"
+   },
+   {
+    "threshold": 0.4,
+    "coverage": "15/18",
+    "correct": "3/15"
+   },
+   {
+    "threshold": 0.5,
+    "coverage": "5/18",
+    "correct": "1/5"
+   },
+   {
+    "threshold": 0.6,
+    "coverage": "3/18",
+    "correct": "0/3"
+   },
+   {
+    "threshold": 0.7,
+    "coverage": "1/18",
+    "correct": "0/1"
+   },
+   {
+    "threshold": 0.8,
+    "coverage": "0/18",
+    "correct": "0/0"
+   },
+   {
+    "threshold": 0.9,
+    "coverage": "0/18",
+    "correct": "0/0"
+   }
+  ],
+  "latency_p50_ms": 228.4,
+  "latency_p95_ms": 298.6,
+  "credits_remaining": 1020.0,
+  "source_model": "evren/laya-tr-v5",
+  "license": "apache-2.0"
+ },
+ "rows": [
+  {
+   "line": 158,
+   "luna": "Defend",
+   "choice": "Timing",
+   "confidence": 0.4251,
+   "route": null,
+   "latency_ms": 228.4,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "probabilities": {
+     "Boom": 0.0564,
+     "Rush": 0.2326,
+     "Timing": 0.4251,
+     "Tech": 0.0533,
+     "Defend": 0.2326
+    },
+    "confidence": 0.1547,
+    "answer_confidence": 0.4251,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 159,
+   "luna": "Defend",
+   "choice": "Rush",
+   "confidence": 0.4615,
+   "route": null,
+   "latency_ms": 258.7,
+   "raw": {
+    "type": "choice",
+    "choice": "Rush",
+    "probabilities": {
+     "Boom": 0.0528,
+     "Rush": 0.4615,
+     "Timing": 0.3071,
+     "Tech": 0.054,
+     "Defend": 0.1246
+    },
+    "confidence": 0.1974,
+    "answer_confidence": 0.4615,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 1,
+   "luna": "Boom",
+   "choice": "Boom",
+   "confidence": 0.4889,
+   "route": null,
+   "latency_ms": 314.9,
+   "raw": {
+    "type": "choice",
+    "choice": "Boom",
+    "probabilities": {
+     "Boom": 0.4889,
+     "Rush": 0.1874,
+     "Timing": 0.2464,
+     "Tech": 0.0774
+    },
+    "confidence": 0.1295,
+    "answer_confidence": 0.4889,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 24,
+   "luna": "Defend",
+   "choice": "Timing",
+   "confidence": 0.426,
+   "route": null,
+   "latency_ms": 271.5,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "probabilities": {
+     "Boom": 0.0431,
+     "Rush": 0.1481,
+     "Timing": 0.426,
+     "Tech": 0.0537,
+     "Defend": 0.329
+    },
+    "confidence": 0.1893,
+    "answer_confidence": 0.426,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 30,
+   "luna": "Boom",
+   "choice": "Timing",
+   "confidence": 0.5093,
+   "route": null,
+   "latency_ms": 214.8,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "probabilities": {
+     "Boom": 0.0663,
+     "Rush": 0.3026,
+     "Timing": 0.5093,
+     "Tech": 0.1218
+    },
+    "confidence": 0.1765,
+    "answer_confidence": 0.5093,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 53,
+   "luna": "Boom",
+   "choice": "Timing",
+   "confidence": 0.4957,
+   "route": null,
+   "latency_ms": 291.1,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "probabilities": {
+     "Boom": 0.1757,
+     "Rush": 0.2431,
+     "Timing": 0.4957,
+     "Tech": 0.0855
+    },
+    "confidence": 0.129,
+    "answer_confidence": 0.4957,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 66,
+   "luna": "Boom",
+   "choice": "Timing",
+   "confidence": 0.3797,
+   "route": null,
+   "latency_ms": 298.6,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "probabilities": {
+     "Boom": 0.2557,
+     "Rush": 0.2628,
+     "Timing": 0.3797,
+     "Tech": 0.1017
+    },
+    "confidence": 0.0622,
+    "answer_confidence": 0.3797,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 75,
+   "luna": "Timing",
+   "choice": "Timing",
+   "confidence": 0.44,
+   "route": null,
+   "latency_ms": 204.5,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "probabilities": {
+     "Boom": 0.0733,
+     "Rush": 0.3822,
+     "Timing": 0.44,
+     "Tech": 0.1046
+    },
+    "confidence": 0.1658,
+    "answer_confidence": 0.44,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 100,
+   "luna": "Boom",
+   "choice": "Rush",
+   "confidence": 0.4604,
+   "route": null,
+   "latency_ms": 276.6,
+   "raw": {
+    "type": "choice",
+    "choice": "Rush",
+    "probabilities": {
+     "Boom": 0.141,
+     "Rush": 0.4604,
+     "Timing": 0.3225,
+     "Tech": 0.0761
+    },
+    "confidence": 0.1385,
+    "answer_confidence": 0.4604,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 105,
+   "luna": "Rush",
+   "choice": "Timing",
+   "confidence": 0.6568,
+   "route": null,
+   "latency_ms": 214.6,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "probabilities": {
+     "Boom": 0.0551,
+     "Rush": 0.2195,
+     "Timing": 0.6568,
+     "Tech": 0.0686
+    },
+    "confidence": 0.3129,
+    "answer_confidence": 0.6568,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 111,
+   "luna": "Boom",
+   "choice": "Boom",
+   "confidence": 0.3652,
+   "route": null,
+   "latency_ms": 203.3,
+   "raw": {
+    "type": "choice",
+    "choice": "Boom",
+    "probabilities": {
+     "Boom": 0.3652,
+     "Rush": 0.3512,
+     "Timing": 0.2196,
+     "Tech": 0.064
+    },
+    "confidence": 0.1025,
+    "answer_confidence": 0.3652,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 120,
+   "luna": "Rush",
+   "choice": "Timing",
+   "confidence": 0.4648,
+   "route": null,
+   "latency_ms": 215.5,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "probabilities": {
+     "Boom": 0.2751,
+     "Rush": 0.1972,
+     "Timing": 0.4648,
+     "Tech": 0.0629
+    },
+    "confidence": 0.1306,
+    "answer_confidence": 0.4648,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 126,
+   "luna": "Boom",
+   "choice": "Rush",
+   "confidence": 0.4254,
+   "route": null,
+   "latency_ms": 212.7,
+   "raw": {
+    "type": "choice",
+    "choice": "Rush",
+    "probabilities": {
+     "Boom": 0.1224,
+     "Rush": 0.4254,
+     "Timing": 0.3903,
+     "Tech": 0.062
+    },
+    "confidence": 0.163,
+    "answer_confidence": 0.4254,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 133,
+   "luna": "Rush",
+   "choice": "Timing",
+   "confidence": 0.7658,
+   "route": null,
+   "latency_ms": 264.9,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "probabilities": {
+     "Boom": 0.0522,
+     "Rush": 0.1368,
+     "Timing": 0.7658,
+     "Tech": 0.0452
+    },
+    "confidence": 0.4441,
+    "answer_confidence": 0.7658,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 139,
+   "luna": "Boom",
+   "choice": "Rush",
+   "confidence": 0.4654,
+   "route": null,
+   "latency_ms": 196.4,
+   "raw": {
+    "type": "choice",
+    "choice": "Rush",
+    "probabilities": {
+     "Boom": 0.1356,
+     "Rush": 0.4654,
+     "Timing": 0.3298,
+     "Tech": 0.0692
+    },
+    "confidence": 0.1506,
+    "answer_confidence": 0.4654,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 146,
+   "luna": "Timing",
+   "choice": "Timing",
+   "confidence": 0.5679,
+   "route": null,
+   "latency_ms": 237.6,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "probabilities": {
+     "Boom": 0.0665,
+     "Rush": 0.2851,
+     "Timing": 0.5679,
+     "Tech": 0.0805
+    },
+    "confidence": 0.2338,
+    "answer_confidence": 0.5679,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 150,
+   "luna": "Boom",
+   "choice": "Rush",
+   "confidence": 0.3633,
+   "route": null,
+   "latency_ms": 213.5,
+   "raw": {
+    "type": "choice",
+    "choice": "Rush",
+    "probabilities": {
+     "Boom": 0.3605,
+     "Rush": 0.3633,
+     "Timing": 0.2109,
+     "Tech": 0.0653
+    },
+    "confidence": 0.1041,
+    "answer_confidence": 0.3633,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  },
+  {
+   "line": 155,
+   "luna": "Rush",
+   "choice": "Timing",
+   "confidence": 0.6141,
+   "route": null,
+   "latency_ms": 224.5,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "probabilities": {
+     "Boom": 0.1149,
+     "Rush": 0.2013,
+     "Timing": 0.6141,
+     "Tech": 0.0697
+    },
+    "confidence": 0.238,
+    "answer_confidence": 0.6141,
+    "action": {
+     "act_probability": 1.0
+    }
+   }
+  }
+ ]
+}
