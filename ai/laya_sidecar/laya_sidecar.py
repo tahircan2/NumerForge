@@ -156,7 +156,7 @@ def main():
     ap.add_argument("--teach-file", required=True)
     ap.add_argument("--device", default="cuda", choices=["cpu", "cuda"])
     ap.add_argument("--port", type=int, default=8791)
-    ap.add_argument("--min-labels", type=int, default=40)
+    ap.add_argument("--min-labels", type=int, default=200)  # T4.L1: 73 real labels gave auto 2/12 right; 285 gave 45/49
     a = ap.parse_args()
     labels = load_labels([*a.labels, a.teach_file])
     side = Sidecar(labels, a.teach_file, a.device, a.min_labels)

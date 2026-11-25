@@ -1,0 +1,74 @@
+{
+ "device": "cuda",
+ "laya": "0.5.3",
+ "rows": 159,
+ "labels": 73,
+ "label_mix": {
+  "Boom": 34,
+  "Tech": 20,
+  "Timing": 9,
+  "Rush": 10
+ },
+ "runs": {
+  "20261125T094309321": 27,
+  "20261125T115253278": 46
+ },
+ "folds": 5,
+ "cold_load_s": 31.7,
+ "accuracy": 0.37,
+ "routes": {
+  "review": 61,
+  "auto": 12
+ },
+ "auto_n": 12,
+ "auto_share": 0.164,
+ "auto_right": 2,
+ "auto_accuracy": 0.167,
+ "auto_by_label": {
+  "Boom": [
+   4,
+   2
+  ],
+  "Tech": [
+   4,
+   0
+  ],
+  "Timing": [
+   2,
+   0
+  ],
+  "Rush": [
+   2,
+   0
+  ]
+ },
+ "by_run": {
+  "20261125T094309321": {
+   "n": 27,
+   "auto": 4,
+   "auto_right": 1
+  },
+  "20261125T115253278": {
+   "n": 46,
+   "auto": 8,
+   "auto_right": 1
+  }
+ },
+ "p50_ms": 1316.2,
+ "p95_ms": 2537.1,
+ "calls": 73,
+ "fit_s": [
+  9.5,
+  8.5,
+  134.0,
+  145.4,
+  236.5
+ ],
+ "mem_end": {
+  "rss_mb": 3749,
+  "peak_wset_mb": 5505,
+  "vram_peak_mb": 7423,
+  "vram_reserved_mb": 7682
+ },
+ "total_s": 667.6
+}
