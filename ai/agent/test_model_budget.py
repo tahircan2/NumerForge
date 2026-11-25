@@ -235,6 +235,33 @@ def test_dev_provider_is_free_chat_through_the_same_gate(monkeypatch, tmp_path):
     gemini = a._paid_model()
     assert str(gemini.wrapped.client.base_url) == "https://generativelanguage.googleapis.com/v1beta/openai/"
     assert gemini.wrapped.client.api_key == "fixture-gemini" and gemini.interval == 12
+    monkeypatch.setattr(a, "DEV_PROVIDER", "evren")
+    monkeypatch.setenv("EVREN_API_KEY", "fixture-evren")
+    monkeypatch.setattr(a, "_EVREN_CREDITS", {})
+    evren_requests = []
+    def evren(request):
+        evren_requests.append(request)
+        return httpx2.Response(200, headers={"X-Evren-Credits-Remaining": str(100 - len(evren_requests) // 2)}, json={
+            "id": "c-fixture", "object": "chat.completion", "created": 0, "model": "glm-5.3",
+            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "OK"}}],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 1, "total_tokens": 6}})
+    real_http = openai.DefaultAsyncHttpxClient
+    monkeypatch.setattr(openai, "DefaultAsyncHttpxClient", lambda **kw: real_http(
+        **kw, transport=httpx2.MockTransport(evren)))
+    monkeypatch.setattr(openai, "AsyncOpenAI", real)
+    evren_model = a._paid_model()
+    assert str(evren_model.wrapped.client.base_url) == "https://evren-llmapi.ssyz.org.tr/v1/"
+    assert evren_model.interval == 3
+    monkeypatch.setenv("AI_DEV_RPM", "0")
+    evren_agent = Agent(a._paid_model())
+    asyncio.run(evren_agent.run("first"))  # balance 100
+    assert json.loads(evren_requests[0].content)["thinking"] is False
+    assert evren_requests[0].headers["authorization"] == "Bearer fixture-evren"
+    with pytest.raises(BudgetError):
+        asyncio.run(evren_agent.run("second"))  # balance 99: a charge, so the dev provider halts
+    with pytest.raises(BudgetError):
+        asyncio.run(Agent(a._paid_model()).run("third"))
+    assert len(evren_requests) == 2, "after a charge no request leaves the process"
     monkeypatch.setattr(a, "DEV_PROVIDER", "unknown")  # Fails closed, never the paid endpoint.
     with pytest.raises(BudgetError):
         a._paid_model()

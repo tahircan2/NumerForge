@@ -1,0 +1,738 @@
+[
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/luna40/qa.jsonl",
+  "query": "Kışladan 3 mızrakçı üret.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 74.0,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/luna40/qa.jsonl",
+  "query": "Üssümün yanına bir ev inşa et.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 13.6,
+  "actions": [
+   {
+    "type": "BUILD",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/luna40/qa.jsonl",
+  "query": "Bütün askerlerimi haritanın ortasına gönder.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": false,
+  "ms": 18.7,
+  "actions": [
+   {
+    "type": "MOVE_GROUP",
+    "valid": false,
+    "code": "TARGET_NOT_FOUND",
+    "reason": ""
+   },
+   {
+    "type": "GOAL",
+    "valid": false,
+    "code": "TARGET_NOT_FOUND",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/luna40/qa.jsonl",
+  "query": "İkinci çağa geçmek için araştırmayı başlat.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 15.0,
+  "actions": [
+   {
+    "type": "BUILD",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/luna40/qa.jsonl",
+  "query": "Biraz birlik üret.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 14.9,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/luna40/qa.jsonl",
+  "query": "Tamam, 4 tane olsun ve üretimi planla.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 18.5,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/luna40/qa.jsonl",
+  "query": "Kışladan 2 mızrakçı üretmek için plan yap.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 16.1,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/luna40/qa.jsonl",
+  "query": "Aynı planı şimdi tekrar öner, kaynaklarım değişmiş olabilir.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 15.4,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/luna40/qa.jsonl",
+  "query": "Put a Gathering Camp near the closest wood.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 17.2,
+  "actions": [
+   {
+    "type": "BUILD",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/luna40/qa.jsonl",
+  "query": "Move my Spearmen to the nearest visible enemy.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": false,
+  "ms": 15.5,
+  "actions": [
+   {
+    "type": "MOVE_GROUP",
+    "valid": false,
+    "code": "TARGET_NOT_FOUND",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/luna40/qa.jsonl",
+  "query": "Cast ADD on my strongest unit.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 33.0,
+  "actions": [
+   {
+    "type": "BUILD",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/luna40/qa.jsonl",
+  "query": "Build something useful.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 33.8,
+  "actions": [
+   {
+    "type": "BUILD",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/luna40/qa.jsonl",
+  "query": "Plan to train 3 Spearmen.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 16.2,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/luna40/qa.jsonl",
+  "query": "Resend that same plan now, my resources may have changed sin",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 17.0,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/mini12/qa.jsonl",
+  "query": "Kışladan 3 mızrakçı üret.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 31.9,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/mini_mt/qa.jsonl",
+  "query": "Tamam, planla.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": false,
+  "ms": 15.4,
+  "actions": [
+   {
+    "type": "MOVE_GROUP",
+    "valid": false,
+    "code": "TARGET_NOT_FOUND",
+    "reason": ""
+   },
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/mini_mt/qa.jsonl",
+  "query": "ok, plan it",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": false,
+  "ms": 16.7,
+  "actions": [
+   {
+    "type": "MOVE_GROUP",
+    "valid": false,
+    "code": "TARGET_NOT_FOUND",
+    "reason": ""
+   },
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/mini_mt/qa.jsonl",
+  "query": "Hayır, okçu değil mızrakçı olsun.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": false,
+  "ms": 15.1,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   },
+   {
+    "type": "GOAL",
+    "valid": false,
+    "code": "TARGET_NOT_FOUND",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/mini_mt/qa.jsonl",
+  "query": "2 mızrakçı eğitmek için plan yap.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 18.1,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/mini_mt/qa.jsonl",
+  "query": "Biraz bekledim, kaynaklarım değişti; aynı planı yeniden öner",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 32.2,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/mini_mt/qa.jsonl",
+  "query": "Barracks'tan 2 spearman train et.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 34.6,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/mini_mt/qa.jsonl",
+  "query": "tamam, plan it",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 31.4,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-final-acceptance-2026-11-25/mini_obs/qa.jsonl",
+  "query": "başka ne yapabiliriz plan ver kazanalım",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": false,
+  "ms": 16.5,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   },
+   {
+    "type": "GOAL",
+    "valid": false,
+    "code": "TARGET_NOT_FOUND",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-mini-unity-rerun-2026-11-26/mini_mt/qa.jsonl",
+  "query": "3 okçu eğit.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": false,
+  "ms": 15.0,
+  "actions": [
+   {
+    "type": "BUILD",
+    "valid": false,
+    "code": "INVALID_BUILD_LOCATION",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-mini-unity-rerun-2026-11-26/mini_mt/qa.jsonl",
+  "query": "Hayır, okçu değil mızrakçı olsun.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 16.1,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/A_off.qa.jsonl",
+  "query": "başka ne yapabiliriz plan ver kazanalım",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": false,
+  "ms": 10.6,
+  "actions": [
+   {
+    "type": "MOVE_GROUP",
+    "valid": false,
+    "code": "TARGET_NOT_FOUND",
+    "reason": ""
+   },
+   {
+    "type": "MOVE_GROUP",
+    "valid": false,
+    "code": "TARGET_NOT_FOUND",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/A_on.qa.jsonl",
+  "query": "başka ne yapabiliriz plan ver kazanalım",
+  "recorded_valid": true,
+  "recorded_first": false,
+  "all_valid": false,
+  "ms": 23.9,
+  "actions": [
+   {
+    "type": "MOVE_GROUP",
+    "valid": false,
+    "code": "TARGET_NOT_FOUND",
+    "reason": ""
+   },
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   },
+   {
+    "type": "TRAIN_UNIT",
+    "valid": false,
+    "code": "INSUFFICIENT_RESOURCES",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/B_off.qa.jsonl",
+  "query": "Kışladan 3 mızrakçı üret.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 9.8,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/B_off.qa.jsonl",
+  "query": "Put a Gathering Camp near the closest wood.",
+  "recorded_valid": true,
+  "recorded_first": false,
+  "all_valid": true,
+  "ms": 24.3,
+  "actions": [
+   {
+    "type": "BUILD",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/B_on.qa.jsonl",
+  "query": "Kışladan 3 mızrakçı üret.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 29.3,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/B_on.qa.jsonl",
+  "query": "Put a Gathering Camp near the closest wood.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 17.5,
+  "actions": [
+   {
+    "type": "BUILD",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/T13_after.qa.jsonl",
+  "query": "Kışladan 3 mızrakçı üret.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 13.7,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/T13_after.qa.jsonl",
+  "query": "Bütün askerlerimi haritanın ortasına gönder.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": false,
+  "ms": 18.1,
+  "actions": [
+   {
+    "type": "MOVE_GROUP",
+    "valid": false,
+    "code": "TARGET_NOT_FOUND",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/T13_after.qa.jsonl",
+  "query": "Put a Gathering Camp near the closest wood.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 11.1,
+  "actions": [
+   {
+    "type": "BUILD",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/T13_before.qa.jsonl",
+  "query": "Kışladan 3 mızrakçı üret.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 21.7,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/T13_before.qa.jsonl",
+  "query": "Bütün askerlerimi haritanın ortasına gönder.",
+  "recorded_valid": true,
+  "recorded_first": false,
+  "all_valid": false,
+  "ms": 15.7,
+  "actions": [
+   {
+    "type": "MOVE_GROUP",
+    "valid": false,
+    "code": "TARGET_NOT_FOUND",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/T13_before.qa.jsonl",
+  "query": "Put a Gathering Camp near the closest wood.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": false,
+  "ms": 16.9,
+  "actions": [
+   {
+    "type": "MOVE_GROUP",
+    "valid": false,
+    "code": "TARGET_NOT_FOUND",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/TR-P1_fix.qa.jsonl",
+  "query": "Kışladan 3 mızrakçı üret.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 15.0,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/TR-P1_fix.qa.jsonl",
+  "query": "Kışladan 3 mızrakçı üret.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 16.3,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/TR-P1_fix.qa.jsonl",
+  "query": "Kışladan 3 mızrakçı üret.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 18.9,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/TR-P1_fix_facts_only.qa.jsonl",
+  "query": "Kışladan 3 mızrakçı üret.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 13.9,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/TR-P1_fix_facts_only.qa.jsonl",
+  "query": "Kışladan 3 mızrakçı üret.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 17.1,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ },
+ {
+  "src": "/LLM-luna-gates-2026-11-25/TR-P1_fix_facts_only.qa.jsonl",
+  "query": "Kışladan 3 mızrakçı üret.",
+  "recorded_valid": true,
+  "recorded_first": true,
+  "all_valid": true,
+  "ms": 33.3,
+  "actions": [
+   {
+    "type": "TRAIN_UNIT",
+    "valid": true,
+    "code": "",
+    "reason": ""
+   }
+  ]
+ }
+]

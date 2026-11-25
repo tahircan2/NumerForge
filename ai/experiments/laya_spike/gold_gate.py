@@ -1,4 +1,4 @@
-"""LLM-T4.L1c gold gate (0 USD, no model API call): agreement with gpt-6-luna's own posture decisions, not with a teacher.
+"""LLM-T4.L1e gold gate (0 USD, no model API call): agreement with gpt-6-luna's own posture decisions, not with a teacher.
 
   "%LOCALAPPDATA%/laya-spike/.venv/Scripts/python.exe" -I ai/experiments/laya_spike/gold_gate.py <strategy.jsonl>
   ... --no-laya   (rule table only; any Python)

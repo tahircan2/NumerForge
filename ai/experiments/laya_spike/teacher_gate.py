@@ -16,6 +16,33 @@ from luna_gate import HERE, replay
 from make_dataset import rule_posture
 
 PASS = 14
+STOP = ("rate_limited", "budget_unavailable", "credits_charged", "invalid_key", "model_not_found")
+
+
+def evren_snapshot(model):
+    """Evren price and balance before/after a run: refuses a model whose listed price is not 0.0."""
+    import os
+    import ssl
+    import urllib.request
+    ctx, key = ssl.create_default_context(), os.environ["EVREN_API_KEY"]
+    get = lambda path: urllib.request.urlopen(urllib.request.Request(
+        "https://evren-llmapi.ssyz.org.tr/v1/" + path, headers={"Authorization": "Bearer " + key}), timeout=30, context=ctx)
+    with get("models") as r:
+        entry = next(m for m in json.load(r)["data"] if m["id"] == model)
+        headers = {k: v for k, v in r.headers.items() if k.lower().startswith("x-evren")}
+    def numbers(v):
+        if isinstance(v, dict):
+            return [n for k, x in v.items() if k != "free_until" for n in numbers(x)]
+        try:
+            return [float(v)]
+        except (TypeError, ValueError):
+            return []
+    prices = numbers(entry.get("pricing") or {})
+    if not prices or any(prices):  # Fail closed: no readable price is not a free price.
+        raise SystemExit(f"stopped: {model} is not listed as free: {entry.get('pricing')}")
+    with get("quota") as r:
+        quota = json.load(r)
+    return {"pricing": entry.get("pricing"), "headers": headers, "quota": quota}
 
 
 def rule_choice(row):
@@ -36,8 +63,11 @@ def main():
     rows = [json.loads(line) for line in Path(a.log).read_text("utf-8").splitlines()]
     gate = [g for g in json.loads((HERE / "results/luna_gate.json").read_text("utf-8"))["rows"] if g["mistral"]]
     out, last = [], {}
+    from agent_runner import DEV_PROVIDER, MODEL_NAME
+    evren_before = evren_snapshot(MODEL_NAME) if DEV_PROVIDER == "evren" and not a.offline else None
+    if evren_before:
+        print(json.dumps({"evren_before": evren_before}, ensure_ascii=False), flush=True)
     if a.retry:
-        from agent_runner import MODEL_NAME
         last = {o["line"]: o for o in json.loads((HERE / f"results/teacher_gate_{MODEL_NAME}.json").read_text("utf-8"))["rows"]}
     for g in gate:
         if last.get(g["line"], {}).get("ok"):
@@ -50,7 +80,7 @@ def main():
             _, res = replay(r)
             o.update(teacher=res.get("posture"), ok=res["ok"], error_code=res.get("error_code"),
                      reason=res.get("reason"), latency_ms=res.get("latency_ms"), usd=res.get("usd"))
-            if res.get("error_code") in ("rate_limited", "budget", "auth", "billing"):
+            if res.get("error_code") in STOP:
                 print(json.dumps(o, ensure_ascii=False), flush=True)
                 raise SystemExit(f"stopped: {res.get('error_code')} {res.get('reason')}")
         out.append(o)
@@ -61,11 +91,15 @@ def main():
                "rule_vs_luna": agree("rule", out),
                "mistral_where_rule_agrees_vs_luna": agree("mistral", filtered)}
     if not a.offline:
-        from agent_runner import DEV_PROVIDER, MODEL_NAME
         hits = sum(o["teacher"] == o["luna"] for o in out)
         summary.update(provider=DEV_PROVIDER or "openai", model=MODEL_NAME, ok=sum(o["ok"] for o in out),
                        teacher_vs_luna=f"{hits}/{len(out)}", passed=hits >= PASS,
                        usd=round(sum(o["usd"] or 0 for o in out), 6))
+    if evren_before:
+        import agent_runner
+        summary.update(evren_before=evren_before, evren_after=evren_snapshot(MODEL_NAME),
+                       evren_halted=bool(agent_runner._EVREN_CREDITS.get("halted")),
+                       evren_credits_last=dict(agent_runner._EVREN_CREDITS))
     name = "offline" if a.offline else summary["model"]
     (HERE / "results" / f"teacher_gate_{name}.json").write_text(
         json.dumps({"summary": summary, "rows": out}, indent=1, ensure_ascii=False) + "\n", "utf-8")
