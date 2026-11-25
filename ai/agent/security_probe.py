@@ -149,5 +149,7 @@ def main() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["bridge"]:  # evaluation_runner.py against it: UNITY_BRIDGE_URL=http://127.0.0.1:PORT
         Bridge.clean = True
+        if sys.argv[3:]:  # T2.5 observation scenario: `bridge PORT ENEMY_ARMY_DESTROYED`
+            CLEAN_EXTRA["advisor"] = dict(CLEAN_EXTRA["advisor"], phase=sys.argv[3], known_enemy_army=0, army_ratio=None)
         http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[2])), Bridge).serve_forever()
     sys.exit(main())
