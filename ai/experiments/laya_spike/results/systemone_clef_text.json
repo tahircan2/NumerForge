@@ -1,0 +1,397 @@
+{
+ "summary": {
+  "model": "clef",
+  "state": "text",
+  "agree": "11/18",
+  "passed": false,
+  "confidence_curve": [
+   {
+    "threshold": 0.0,
+    "coverage": "18/18",
+    "correct": "11/18"
+   },
+   {
+    "threshold": 0.4,
+    "coverage": "13/18",
+    "correct": "9/13"
+   },
+   {
+    "threshold": 0.5,
+    "coverage": "11/18",
+    "correct": "8/11"
+   },
+   {
+    "threshold": 0.6,
+    "coverage": "3/18",
+    "correct": "3/3"
+   },
+   {
+    "threshold": 0.7,
+    "coverage": "0/18",
+    "correct": "0/0"
+   },
+   {
+    "threshold": 0.8,
+    "coverage": "0/18",
+    "correct": "0/0"
+   },
+   {
+    "threshold": 0.9,
+    "coverage": "0/18",
+    "correct": "0/0"
+   }
+  ],
+  "latency_p50_ms": 440.4,
+  "latency_p95_ms": 489.5,
+  "credits_remaining": 1020.0,
+  "source_model": "Cloudflare/clef",
+  "license": "apache-2.0"
+ },
+ "rows": [
+  {
+   "line": 158,
+   "luna": "Defend",
+   "choice": "Boom",
+   "confidence": 0.4488378356181082,
+   "route": null,
+   "latency_ms": 478.1,
+   "raw": {
+    "type": "choice",
+    "choice": "Boom",
+    "confidence": 0.4488378356181082,
+    "probabilities": {
+     "Boom": 0.5590702684944865,
+     "Rush": 0.1552482066193615,
+     "Timing": 0.03437098225086007,
+     "Tech": 0.11537067079099891,
+     "Defend": 0.13593987184429296
+    }
+   }
+  },
+  {
+   "line": 159,
+   "luna": "Defend",
+   "choice": "Boom",
+   "confidence": 0.5876671146128287,
+   "route": null,
+   "latency_ms": 471.1,
+   "raw": {
+    "type": "choice",
+    "choice": "Boom",
+    "confidence": 0.5876671146128287,
+    "probabilities": {
+     "Boom": 0.6701336916902629,
+     "Rush": 0.12640720508156966,
+     "Timing": 0.031220376741147308,
+     "Tech": 0.07607319601936952,
+     "Defend": 0.09616553046765057
+    }
+   }
+  },
+  {
+   "line": 1,
+   "luna": "Boom",
+   "choice": "Boom",
+   "confidence": 0.6024765085564546,
+   "route": null,
+   "latency_ms": 414.1,
+   "raw": {
+    "type": "choice",
+    "choice": "Boom",
+    "confidence": 0.6024765085564546,
+    "probabilities": {
+     "Boom": 0.701857381417341,
+     "Rush": 0.19642736574710623,
+     "Timing": 0.039906639877146766,
+     "Tech": 0.06180861295840603
+    }
+   }
+  },
+  {
+   "line": 24,
+   "luna": "Defend",
+   "choice": "Boom",
+   "confidence": 0.5078452277999527,
+   "route": null,
+   "latency_ms": 485.3,
+   "raw": {
+    "type": "choice",
+    "choice": "Boom",
+    "confidence": 0.5078452277999527,
+    "probabilities": {
+     "Boom": 0.6062761822399622,
+     "Rush": 0.1352785016373814,
+     "Timing": 0.03474239254649465,
+     "Tech": 0.10053044616336014,
+     "Defend": 0.12317247741280167
+    }
+   }
+  },
+  {
+   "line": 30,
+   "luna": "Boom",
+   "choice": "Tech",
+   "confidence": 0.36175018303767786,
+   "route": null,
+   "latency_ms": 411.3,
+   "raw": {
+    "type": "choice",
+    "choice": "Tech",
+    "confidence": 0.36175018303767786,
+    "probabilities": {
+     "Boom": 0.1136260090894876,
+     "Rush": 0.2540674882083484,
+     "Timing": 0.1109938654239056,
+     "Tech": 0.5213126372782584
+    }
+   }
+  },
+  {
+   "line": 53,
+   "luna": "Boom",
+   "choice": "Boom",
+   "confidence": 0.5046426283095028,
+   "route": null,
+   "latency_ms": 489.5,
+   "raw": {
+    "type": "choice",
+    "choice": "Boom",
+    "confidence": 0.5046426283095028,
+    "probabilities": {
+     "Boom": 0.628481971232127,
+     "Rush": 0.24135674102907256,
+     "Timing": 0.05301903988900219,
+     "Tech": 0.07714224784979813
+    }
+   }
+  },
+  {
+   "line": 66,
+   "luna": "Boom",
+   "choice": "Boom",
+   "confidence": 0.5790096715586874,
+   "route": null,
+   "latency_ms": 408.3,
+   "raw": {
+    "type": "choice",
+    "choice": "Boom",
+    "confidence": 0.5790096715586874,
+    "probabilities": {
+     "Boom": 0.6842572536690155,
+     "Rush": 0.22388811685969404,
+     "Timing": 0.03741545853249982,
+     "Tech": 0.054439170938790575
+    }
+   }
+  },
+  {
+   "line": 75,
+   "luna": "Timing",
+   "choice": "Timing",
+   "confidence": 0.5053855122243998,
+   "route": null,
+   "latency_ms": 458.1,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "confidence": 0.5053855122243998,
+    "probabilities": {
+     "Boom": 0.052859157527877405,
+     "Rush": 0.16029341367013794,
+     "Timing": 0.6290391341682998,
+     "Tech": 0.15780829463368484
+    }
+   }
+  },
+  {
+   "line": 100,
+   "luna": "Boom",
+   "choice": "Boom",
+   "confidence": 0.5790096715586874,
+   "route": null,
+   "latency_ms": 398.8,
+   "raw": {
+    "type": "choice",
+    "choice": "Boom",
+    "confidence": 0.5790096715586874,
+    "probabilities": {
+     "Boom": 0.6842572536690155,
+     "Rush": 0.22388811685969404,
+     "Timing": 0.03741545853249982,
+     "Tech": 0.054439170938790575
+    }
+   }
+  },
+  {
+   "line": 105,
+   "luna": "Rush",
+   "choice": "Timing",
+   "confidence": 0.5274421446240335,
+   "route": null,
+   "latency_ms": 476.8,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "confidence": 0.5274421446240335,
+    "probabilities": {
+     "Boom": 0.05096245214121678,
+     "Rush": 0.18861028064883786,
+     "Timing": 0.6455816084680251,
+     "Tech": 0.11484565874192028
+    }
+   }
+  },
+  {
+   "line": 111,
+   "luna": "Boom",
+   "choice": "Boom",
+   "confidence": 0.6024765085564546,
+   "route": null,
+   "latency_ms": 420.0,
+   "raw": {
+    "type": "choice",
+    "choice": "Boom",
+    "confidence": 0.6024765085564546,
+    "probabilities": {
+     "Boom": 0.701857381417341,
+     "Rush": 0.19642736574710623,
+     "Timing": 0.039906639877146766,
+     "Tech": 0.06180861295840603
+    }
+   }
+  },
+  {
+   "line": 120,
+   "luna": "Rush",
+   "choice": "Boom",
+   "confidence": 0.3364249772551382,
+   "route": null,
+   "latency_ms": 440.4,
+   "raw": {
+    "type": "choice",
+    "choice": "Boom",
+    "confidence": 0.3364249772551382,
+    "probabilities": {
+     "Boom": 0.5023187329413537,
+     "Rush": 0.3294286678245532,
+     "Timing": 0.06046395149472509,
+     "Tech": 0.10778864773936801
+    }
+   }
+  },
+  {
+   "line": 126,
+   "luna": "Boom",
+   "choice": "Boom",
+   "confidence": 0.5145175046708346,
+   "route": null,
+   "latency_ms": 421.2,
+   "raw": {
+    "type": "choice",
+    "choice": "Boom",
+    "confidence": 0.5145175046708346,
+    "probabilities": {
+     "Boom": 0.6358881285031259,
+     "Rush": 0.2499919954846261,
+     "Timing": 0.03545640449014674,
+     "Tech": 0.07866347152210118
+    }
+   }
+  },
+  {
+   "line": 133,
+   "luna": "Rush",
+   "choice": "Timing",
+   "confidence": 0.3403928165458148,
+   "route": null,
+   "latency_ms": 440.4,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "confidence": 0.3403928165458148,
+    "probabilities": {
+     "Boom": 0.09347010476910234,
+     "Rush": 0.16533176466172045,
+     "Timing": 0.505294612409361,
+     "Tech": 0.2359035181598161
+    }
+   }
+  },
+  {
+   "line": 139,
+   "luna": "Boom",
+   "choice": "Boom",
+   "confidence": 0.480872504678,
+   "route": null,
+   "latency_ms": 414.1,
+   "raw": {
+    "type": "choice",
+    "choice": "Boom",
+    "confidence": 0.480872504678,
+    "probabilities": {
+     "Boom": 0.6106543785085,
+     "Rush": 0.2699198016186165,
+     "Timing": 0.03710493144529795,
+     "Tech": 0.08232088842758552
+    }
+   }
+  },
+  {
+   "line": 146,
+   "luna": "Timing",
+   "choice": "Timing",
+   "confidence": 0.3131017343710549,
+   "route": null,
+   "latency_ms": 476.4,
+   "raw": {
+    "type": "choice",
+    "choice": "Timing",
+    "confidence": 0.3131017343710549,
+    "probabilities": {
+     "Boom": 0.06769692000072522,
+     "Rush": 0.20369080535882148,
+     "Timing": 0.48482630077829114,
+     "Tech": 0.24378597386216214
+    }
+   }
+  },
+  {
+   "line": 150,
+   "luna": "Boom",
+   "choice": "Boom",
+   "confidence": 0.6024765085564546,
+   "route": null,
+   "latency_ms": 500.9,
+   "raw": {
+    "type": "choice",
+    "choice": "Boom",
+    "confidence": 0.6024765085564546,
+    "probabilities": {
+     "Boom": 0.701857381417341,
+     "Rush": 0.19642736574710623,
+     "Timing": 0.039906639877146766,
+     "Tech": 0.06180861295840603
+    }
+   }
+  },
+  {
+   "line": 155,
+   "luna": "Rush",
+   "choice": "Rush",
+   "confidence": 0.1434605750969884,
+   "route": null,
+   "latency_ms": 431.5,
+   "raw": {
+    "type": "choice",
+    "choice": "Rush",
+    "confidence": 0.1434605750969884,
+    "probabilities": {
+     "Boom": 0.0829688110980703,
+     "Rush": 0.3575954313227413,
+     "Timing": 0.31557686052072165,
+     "Tech": 0.24385889705846678
+    }
+   }
+  }
+ ]
+}
