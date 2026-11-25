@@ -23,6 +23,8 @@ TEST_PORT = 8798
 def isolated_budget(monkeypatch, tmp_path):
     monkeypatch.setenv("AI_BUDGET_LEDGER", str(tmp_path / "budget.sqlite3"))
     monkeypatch.setenv("AI_BUDGET_USED_USD", "0")
+    import agent_server
+    agent_server._asked_at.clear()  # the per-player question window is process-wide
 
 
 def test_farm_targets_are_accepted_only_when_currently_gatherable():
@@ -360,6 +362,20 @@ def test_two_players_one_gateway_isolated():
         assert all("Player1" in e for e in p1 if e != "health") and all("Player2" in e for e in p2 if e != "health")
     _with_bridge_and_gateway(lambda: _scripted_service(lambda prompts: {"kind": "answer", "message": "ok"}), body)
     print("Two players on one gateway isolated! ✅")
+
+
+def test_player_question_rate_limit(monkeypatch):
+    """T5.2 / LLM10: past the per-minute limit a player's question is refused before the model; others still ask."""
+    import agent_server
+    monkeypatch.setattr(agent_server, "PLAYER_QUESTIONS_PER_MIN", 2)
+    assert not agent_server.player_rate_limited("Player2", 0) and not agent_server.player_rate_limited("Player2", 1)
+    assert agent_server.player_rate_limited("Player2", 2) and not agent_server.player_rate_limited("Player2", 61)
+    def body(url, svc):
+        assert _post(url, "status?", "Player1")["response"] == "ok"
+        assert _post(url, "status?", "Player1")["response"] == "ok"
+        assert _post_error(url, {"query": "status?", "session_id": "Player1"}) == (429, "player_rate_limited")
+        assert _post(url, "status?", "Player2")["response"] == "ok"
+    _with_bridge_and_gateway(lambda: _scripted_service(lambda prompts: {"kind": "answer", "message": "ok"}), body)
 
 
 def test_typed_plan_and_memory():
