@@ -154,9 +154,34 @@ def _paid_model():
         raise BudgetError()
     client = AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY") or "not-configured", max_retries=0,
                          base_url="https://api.openai.com/v1")
-    model = OpenAIResponsesModel(MODEL_NAME, provider=OpenAIProvider(openai_client=client))
+    model = _CachedPrefixModel(OpenAIResponsesModel)(MODEL_NAME, provider=OpenAIProvider(openai_client=client))
     # Only prices rechecked for this guard are executable; the reporting fallback is not a spending authority.
     return BudgetModel(model, _ledger, {name: LIST_PRICES[name] for name in ("gpt-6-luna", "gpt-5.4-mini")})
+
+
+def _static_prefix(model_name: str) -> str:
+    # pydantic-ai strips each instruction before joining them.
+    return "\n\n".join(p.strip() for p in (SYSTEM_PROMPT, RULE_SUMMARY, *principles_for(model_name)))
+
+
+def _CachedPrefixModel(base):
+    """T1.5: GPT-5.6+ (luna) caches only up to breakpoints, and by default sets one at the request end, so a new
+    question reused nothing (luna 19.8% vs mini 82.4%). Top-level `instructions` cannot carry a breakpoint, so the
+    instructions move into developer messages with one breakpoint after the static prefix. Models without
+    breakpoints (mini) keep the request unchanged."""
+    class Model(base):
+        async def _map_messages(self, messages, model_settings, model_request_parameters, **kw):
+            instructions, items = await super()._map_messages(messages, model_settings, model_request_parameters, **kw)
+            prefix = _static_prefix(self.model_name)
+            if not (self.profile.get("openai_supports_prompt_cache_breakpoints") and isinstance(instructions, str)
+                    and instructions.startswith(prefix + "\n\n")):
+                return instructions, items
+            # Both messages go before the history: top-level instructions would render ahead of the static prefix.
+            return OMIT, [{"role": "developer", "content": [{"type": "input_text", "text": prefix,
+                                                             "prompt_cache_breakpoint": {"mode": "explicit"}}]},
+                          {"role": "developer", "content": instructions[len(prefix) + 2:]}, *items]
+    from openai import omit as OMIT
+    return Model
 
 
 def _model_settings(effort: str) -> dict:
