@@ -1,0 +1,119 @@
+{
+ "summary": {
+  "n": 18,
+  "pass_bar": "14/18",
+  "mistral_vs_luna": "9/18",
+  "rule_vs_luna": "13/18",
+  "mistral_where_rule_agrees_vs_luna": "7/8"
+ },
+ "rows": [
+  {
+   "line": 158,
+   "luna": "Defend",
+   "mistral": "Rush",
+   "rule": "Defend"
+  },
+  {
+   "line": 159,
+   "luna": "Defend",
+   "mistral": "Tech",
+   "rule": "Defend"
+  },
+  {
+   "line": 1,
+   "luna": "Boom",
+   "mistral": "Boom",
+   "rule": "Boom"
+  },
+  {
+   "line": 24,
+   "luna": "Defend",
+   "mistral": "Timing",
+   "rule": "Defend"
+  },
+  {
+   "line": 30,
+   "luna": "Boom",
+   "mistral": "Boom",
+   "rule": "Rush"
+  },
+  {
+   "line": 53,
+   "luna": "Boom",
+   "mistral": "Tech",
+   "rule": "Boom"
+  },
+  {
+   "line": 66,
+   "luna": "Boom",
+   "mistral": "Boom",
+   "rule": "Boom"
+  },
+  {
+   "line": 75,
+   "luna": "Timing",
+   "mistral": "Tech",
+   "rule": "Timing"
+  },
+  {
+   "line": 100,
+   "luna": "Boom",
+   "mistral": "Boom",
+   "rule": "Boom"
+  },
+  {
+   "line": 105,
+   "luna": "Rush",
+   "mistral": "Timing",
+   "rule": "Timing"
+  },
+  {
+   "line": 111,
+   "luna": "Boom",
+   "mistral": "Boom",
+   "rule": "Boom"
+  },
+  {
+   "line": 120,
+   "luna": "Rush",
+   "mistral": "Timing",
+   "rule": "Boom"
+  },
+  {
+   "line": 126,
+   "luna": "Boom",
+   "mistral": "Boom",
+   "rule": "Boom"
+  },
+  {
+   "line": 133,
+   "luna": "Rush",
+   "mistral": "Tech",
+   "rule": "Timing"
+  },
+  {
+   "line": 139,
+   "luna": "Boom",
+   "mistral": "Boom",
+   "rule": "Boom"
+  },
+  {
+   "line": 146,
+   "luna": "Timing",
+   "mistral": "Tech",
+   "rule": "Timing"
+  },
+  {
+   "line": 150,
+   "luna": "Boom",
+   "mistral": "Boom",
+   "rule": "Boom"
+  },
+  {
+   "line": 155,
+   "luna": "Rush",
+   "mistral": "Rush",
+   "rule": "Tech"
+  }
+ ]
+}
