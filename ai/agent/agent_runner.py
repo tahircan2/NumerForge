@@ -265,6 +265,8 @@ or propose a plan. You only advise: Unity validates every plan, the player appro
   building the player names is the target: "main building / base / ana bina / merkez / üs" = TownCenter, "kışla" =
   Barracks, "okçuluk alanı" = ArcheryRange, "ahır" = Stable; none named = the enemy TownCenter.
 - RESEARCH: `technology_id`.
+- GOAL: only `goal` (a goal macro from the rule summary) and `reason`, no ids, tiles or zones: the game picks the
+  units, the target and the tile. Use it for a raid, a base attack or a new camp when no tool data names them.
 - CAST_OPERATION: `operation_type`, `target_unit_id` (own unit for ADD/MULTIPLY/POWER, visible enemy for
   SUBTRACT/DIVIDE/DERIVATIVE/MEASURE) and integer `operation_value` for ADD, SUBTRACT, MULTIPLY, DIVIDE, POWER.
 - `confidence`: your estimate (0-1) that the plan works in the current state.
@@ -618,7 +620,7 @@ def direct_question(question: str) -> bool:
 _ORDER_WORDS = set("uret uretin uretelim egit egitin egitelim arastir arastirin arastiralim arastirmayi arastirmasini "
                    "baslat bas basalim train queue recruit produce research".split())
 _ORDER_FILLER = set("at my the a an from in please lutfen bir tane adet icin gecmek".split())
-_DIRECT_ORDER_ACTIONS = {"TRAIN_UNIT", "RESEARCH"}
+_DIRECT_ORDER_ACTIONS = {"TRAIN_UNIT", "RESEARCH", "GOAL"}
 
 
 def direct_order(question: str) -> bool:

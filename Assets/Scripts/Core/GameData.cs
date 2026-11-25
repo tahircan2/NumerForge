@@ -118,6 +118,7 @@ public static class GameData
     [Serializable]
     public class OperationDef
     {
+        public string type;     // "operation"; "macro" entries are MacroDef
         public string name;
         public int age;
         public int essenceCost;
@@ -129,6 +130,20 @@ public static class GameData
         public float durationSeconds;
         public float revealSeconds;
         public float radius;
+        public string description;
+    }
+
+    // T3.3 goal-level macro: the host compiles it into plain actions and picks units, target and tile itself.
+    [Serializable]
+    public class MacroDef
+    {
+        public string type;
+        public string name;
+        public string[] units;            // own unit types that join an attack macro
+        public int maxUnits;
+        public string[] targetBuildings;  // known enemy building types to attack, in preference order
+        public string build;              // building an expand macro places at a host-chosen tile
+        public int workers;               // workers an expand macro trains
         public string description;
     }
 
@@ -305,6 +320,7 @@ public static class GameData
     private static TechDef[] technologies;
     private static HypothesisDef[] hypotheses;
     private static OperationDef[] operations;
+    private static MacroDef[] macros;
     private static GameConstants constants;
     private static BotProfileSet botProfiles;
 
@@ -312,6 +328,7 @@ public static class GameData
     public static IReadOnlyList<TechDef> Technologies { get { EnsureLoaded(); return technologies; } }
     public static IReadOnlyList<HypothesisDef> Hypotheses { get { EnsureLoaded(); return hypotheses; } }
     public static IReadOnlyList<OperationDef> Operations { get { EnsureLoaded(); return operations; } }
+    public static MacroDef GetMacro(string name) { EnsureLoaded(); return Array.Find(macros, m => m.name == name); }
 
     /// <summary>Solo bot difficulties and postures (ai/bot/bot_profiles.json); unit/building numbers stay in the knowledge files.</summary>
     public static BotProfileSet BotProfiles { get { EnsureLoaded(); return botProfiles; } }
@@ -434,7 +451,8 @@ public static class GameData
             buildings[ParseEnum<BuildingType>(b.name, "buildings")] = b;
 
         technologies = ParseArray<TechDef>("technologies");
-        operations = ParseArray<OperationDef>("operations");
+        operations = Array.FindAll(ParseArray<OperationDef>("operations"), o => o.type != "macro");
+        macros = Array.FindAll(ParseArray<MacroDef>("operations"), m => m.type == "macro");
         hypotheses = ParseArray<HypothesisDef>("hypotheses");
         constants = JsonUtility.FromJson<GameConstants>(ReadRawJson("game_constants"));
         botProfiles = LoadBotProfiles();

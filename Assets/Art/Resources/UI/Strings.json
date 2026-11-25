@@ -1931,6 +1931,12 @@
       "keyed": true
     },
     {
+      "key": "plan.step.goal",
+      "en": "Goal {0}: the game picks units and target",
+      "tr": "Hedef {0}: birlikleri ve hedefi oyun seçer",
+      "keyed": true
+    },
+    {
       "key": "reason.age",
       "en": "Requires Age {0}",
       "tr": "Çağ {0} gerekir",

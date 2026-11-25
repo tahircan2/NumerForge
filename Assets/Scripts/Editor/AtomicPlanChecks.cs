@@ -382,6 +382,100 @@ public static class AtomicPlanChecks
         }
     }
 
+    // T3.3: a GOAL names only a macro; the host compiles it from operations.json and picks units, target and tile.
+    private static void CheckGoalMacros(Building tc)
+    {
+        var fogInstance = typeof(FogOfWarManager).GetField("instance", BindingFlags.Static | BindingFlags.NonPublic);
+        var previousFog = fogInstance.GetValue(null);
+        var fog = new GameObject("GoalFog").AddComponent<FogOfWarManager>();
+        var visible = new FogState[40, 40];
+        for (int x = 0; x < 40; x++) for (int y = 0; y < 40; y++) visible[x, y] = FogState.Visible;
+        foreach (var f in new[] { "player1Fog", "player2Fog" })
+            typeof(FogOfWarManager).GetField(f, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(fog, visible);
+        typeof(FogOfWarManager).GetField("sizeX", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(fog, 40);
+        typeof(FogOfWarManager).GetField("sizeY", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(fog, 40);
+        var temp = new List<GameObject> { fog.gameObject };
+        Unit Own(string id, UnitType type, Vector3 at)
+        {
+            var u = type == UnitType.Worker ? new GameObject(id).AddComponent<WorkerUnit>() : new GameObject(id).AddComponent<Unit>();
+            u.unitId = id; u.teamId = "Player1"; u.unitType = type; u.currentHealth = u.maxHealth = 100;
+            u.transform.position = at; temp.Add(u.gameObject); FogOfWarManager.RegisterUnit(u);
+            return u;
+        }
+        Building Enemy(BuildingType type, Vector3 at)
+        {
+            var b = Building.Create(type, "Player2", at, "goal-" + type);
+            b.currentHealth = b.maxHealth = GameData.GetBuilding(type).hp;
+            temp.Add(b.gameObject); FogOfWarManager.RegisterBuilding(b);
+            return b;
+        }
+        List<ActionData> Goal(string name) => GoalMacros.Expand(new List<ActionData>
+            { new ActionData { actionType = "GOAL", goal = name, reason = "r" } }, "Player1");
+        var grid = GridManager.Instance;
+        Vector2Int TileOf(Building b) => CoordinateUtility.WorldToGrid(b.transform.position, 40, 40, grid.nodeRadius * 2f);
+        try
+        {
+            fogInstance.SetValue(null, fog);
+            foreach (var name in new[] { "RAID_ECONOMY", "ATTACK_BASE", "EXPAND" })
+                Check(GameData.GetMacro(name) != null, $"operations.json defines macro {name}.");
+            Check(GameData.GetOperation("RAID_ECONOMY") == null, "Macros are not castable operations.");
+
+            var spears = new[] { Own("goal-s1", UnitType.Spearman, new Vector3(2, 0, 2)), Own("goal-s2", UnitType.Spearman, new Vector3(3, 0, 2)) };
+            Own("goal-w", UnitType.Worker, new Vector3(1, 0, 1));
+            var none = Goal("ATTACK_BASE");
+            var refused = GameActionValidator.ValidatePlan(none, null, "Player1");
+            Check(none.Count == 1 && none[0].actionType == "GOAL" && !refused.AllValid
+                && refused.Results[0].RejectionCode == GameActionValidator.RejectionReason.TargetNotFound,
+                $"No known enemy Town Center: the GOAL stays and is refused ({refused.Results[0].Message}).");
+
+            var enemyTc = Enemy(BuildingType.TownCenter, new Vector3(12, 0, 12));
+            var attack = Goal("ATTACK_BASE");
+            Check(attack.Count == 1 && attack[0].actionType == "MOVE_GROUP" && attack[0].targetTile == TileOf(enemyTc)
+                && attack[0].unitIds.Count == 2 && !attack[0].unitIds.Contains("goal-w"),
+                $"ATTACK_BASE sends the soldiers, not the worker, at the host-chosen enemy TC tile ({attack[0].actionType}).");
+            var attackCheck = GameActionValidator.ValidatePlan(attack, null, "Player1");
+            Check(attackCheck.AllValid, $"The compiled attack passes the validator ({attackCheck.Results[0].Message}).");
+
+            var camp = Enemy(BuildingType.GatheringCamp, new Vector3(-12, 0, 12));
+            var raid = Goal("RAID_ECONOMY");
+            Check(raid.Count == 1 && raid[0].actionType == "MOVE_GROUP" && raid[0].targetTile == TileOf(camp),
+                "RAID_ECONOMY targets the known enemy Gathering Camp, not the Town Center.");
+            void Fill(FogState s) { for (int x = 0; x < 40; x++) for (int y = 0; y < 40; y++) visible[x, y] = s; }
+            Fill(FogState.Explored);
+            var hidden = Goal("RAID_ECONOMY");
+            Check(hidden[0].actionType == "GOAL", "Enemy buildings neither visible nor remembered are not targets.");
+            Fill(FogState.Visible);
+
+            var wood = GameObject.CreatePrimitive(PrimitiveType.Cube); temp.Add(wood);
+            wood.transform.position = new Vector3(-14, 0, -14);
+            var node = wood.AddComponent<ResourceNode>(); node.resourceType = ResourceType.Wood; node.amountRemaining = node.maxAmount = 100;
+            var expand = Goal("EXPAND");
+            Check(expand.Count == 2 && expand[0].actionType == "BUILD" && expand[0].buildingType == "GatheringCamp"
+                && expand[0].targetTile != ActionData.NoTile && expand[1].actionType == "TRAIN_UNIT" && expand[1].unitType == "Worker"
+                && Vector3.Distance(CoordinateUtility.GridToWorld(expand[0].targetTile, 40, 40), wood.transform.position) < 6f,
+                $"EXPAND builds a camp beside the unserved wood and trains workers ({expand.Count}).");
+            var expandCheck = GameActionValidator.ValidatePlan(expand, null, "Player1");
+            Check(expandCheck.AllValid, $"The compiled expansion passes the validator ({expandCheck.Results[0].Message}; {expandCheck.Results[expandCheck.Results.Count - 1].Message}).");
+
+            // K1u: the gateway's validation endpoint compiles the same GOAL the model sent.
+            var validate = typeof(UnityLiveStateBridge).GetMethod("ValidatePlanJson", BindingFlags.Static | BindingFlags.NonPublic);
+            string verdict = (string)validate.Invoke(null, new object[] { "{\"actions\":[{\"action_type\":\"GOAL\",\"goal\":\"ATTACK_BASE\",\"reason\":\"r\"}]}", "Player1" });
+            Check(verdict.Contains("\"all_valid\":true") && verdict.Contains("MOVE_GROUP"), $"/validate_plan compiles and accepts a GOAL ({verdict}).");
+            Debug.Log("[AtomicPlanChecks] PASS: goal macros (host-compiled RAID_ECONOMY, ATTACK_BASE, EXPAND; no model tiles).");
+        }
+        finally
+        {
+            foreach (var go in temp)
+            {
+                if (go == null) continue;
+                var u = go.GetComponent<Unit>(); if (u != null) FogOfWarManager.UnregisterUnit(u);
+                var b = go.GetComponent<Building>(); if (b != null) FogOfWarManager.UnregisterBuilding(b);
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+            fogInstance.SetValue(null, previousFog);
+        }
+    }
+
     private static void CheckClientPlanAuthority(Building producer, TeamEconomyData economy)
     {
         var manager = RTSNetworkManager.Instance;
@@ -435,6 +529,7 @@ public static class AtomicPlanChecks
             CheckThrowingEconomyObserver(tc, eco);
             CheckStaleApproval(tc, eco);
             CheckPlanAging(tc);
+            CheckGoalMacros(tc);
             CheckAllOrNothingExecution(tc, eco);
             var target = new GameObject("duplicate-worker-name").AddComponent<Unit>();
             target.unitId = "atomic-target"; target.teamId = "Player1"; target.unitType = UnitType.Spearman;

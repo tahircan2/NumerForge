@@ -88,7 +88,7 @@ public class GameActionValidator : MonoBehaviour
     // ── Allowed action types whitelist ────────────────────────────────────
     private static readonly HashSet<string> AllowedActionTypes = new HashSet<string>
     {
-        "TRAIN_UNIT", "BUILD", "MOVE_GROUP", "RESEARCH", "CAST_OPERATION"
+        "TRAIN_UNIT", "BUILD", "MOVE_GROUP", "RESEARCH", "CAST_OPERATION", "GOAL"
     };
 
     // Unit / building / technology / operation definitions all come from GameData (ai/rag/knowledge/*.json).
@@ -159,6 +159,8 @@ public class GameActionValidator : MonoBehaviour
             "MOVE_GROUP"     => ValidateMoveGroup(action, state, playerId),
             "RESEARCH"       => ValidateResearch(action, state, playerId),
             "CAST_OPERATION" => ValidateCastOperation(action, state, playerId),
+            // GoalMacros.Expand replaces every GOAL it can fill; one left here has no target or units.
+            "GOAL"           => ValidationResult.Fail(RejectionReason.TargetNotFound, action.TryGetValue("description", out var why) ? $"goal {why}" : "goal not compiled by the host"),
             _ => ValidationResult.Fail(RejectionReason.UnknownAction, $"Unhandled action_type: '{actionType}'")
         };
     }
@@ -231,6 +233,7 @@ public class GameActionValidator : MonoBehaviour
         if (!string.IsNullOrEmpty(a.operationType)) d["operation_type"] = a.operationType;
         if (a.operationValue != 0) d["operation_value"] = a.operationValue;
         if (!string.IsNullOrEmpty(a.targetUnitId)) d["target_unit_id"] = a.targetUnitId;
+        if (a.actionType == "GOAL" && !string.IsNullOrEmpty(a.description)) d["description"] = a.description;
         return d;
     }
 

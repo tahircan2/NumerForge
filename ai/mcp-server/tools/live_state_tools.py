@@ -288,8 +288,8 @@ for _t in _load_knowledge("technologies"):
     for _name in [_t["key"], _t["id"], _t["name"]] + _t.get("aliases", []):
         _TECH_COSTS[_normalize(_name)] = _t["cost"]
 _HYPOTHESES = {h["id"]: h for h in _load_knowledge("hypotheses")}
-_OPERATION_ESSENCE_COSTS = {o["name"]: o["essenceCost"] for o in _load_knowledge("operations")}
-_OPERATION_AGES = {o["name"]: o["age"] for o in _load_knowledge("operations")}
+_OPERATION_ESSENCE_COSTS = {o["name"]: o["essenceCost"] for o in _load_knowledge("operations") if o.get("type") == "operation"}
+_OPERATION_AGES = {o["name"]: o["age"] for o in _load_knowledge("operations") if o.get("type") == "operation"}
 _PROOF = _load_knowledge("game_constants")["obeliskProof"]
 
 

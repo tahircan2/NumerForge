@@ -40,8 +40,8 @@
         "properties": {
           "action_type": {
             "type": "string",
-            "enum": ["TRAIN_UNIT", "BUILD", "MOVE_GROUP", "RESEARCH", "CAST_OPERATION"],
-            "description": "MVP allowed action types (Section 58). HOLD_POSITION is NOT in MVP."
+            "enum": ["TRAIN_UNIT", "BUILD", "MOVE_GROUP", "RESEARCH", "CAST_OPERATION", "GOAL"],
+            "description": "MVP allowed action types (Section 58). HOLD_POSITION is NOT in MVP. GOAL is a goal-level macro the host compiles (T3.3)."
           },
           "unit_type": {
             "type": "string",
@@ -103,6 +103,11 @@
             "type": "integer",
             "description": "Parameter N for the operation. Range depends on operation_type (Section 30). DERIVATIVE and MEASURE must NOT include this field."
           },
+          "goal": {
+            "type": "string",
+            "enum": ["RAID_ECONOMY", "ATTACK_BASE", "EXPAND"],
+            "description": "Goal macro for GOAL (operations.json type macro). The host picks units, target and tile."
+          },
           "reason": {
             "type": "string",
             "maxLength": 250,
@@ -110,6 +115,13 @@
           }
         },
         "allOf": [
+          {
+            "if": { "properties": { "action_type": { "const": "GOAL" } }, "required": ["action_type"] },
+            "then": {
+              "required": ["goal"],
+              "not": { "anyOf": [{ "required": ["unit_ids"] }, { "required": ["target_tile"] }, { "required": ["target_zone"] }, { "required": ["target_unit_id"] }] }
+            }
+          },
           {
             "if": { "properties": { "action_type": { "const": "TRAIN_UNIT" } }, "required": ["action_type"] },
             "then": { "required": ["unit_type", "count"] }

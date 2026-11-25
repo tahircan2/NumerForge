@@ -851,6 +851,7 @@ def test_invented_target_tiles_are_caught():
         {"action_type": "MOVE_GROUP", "unit_ids": ["a"], "target_tile": {"x": 40, "y": 87}},
         {"action_type": "MOVE_GROUP", "unit_ids": ["a"], "target_zone": "CentralCenter"},
         {"action_type": "BUILD", "building_type": "House", "target_tile": {"x": 1, "y": 1}},
+        {"action_type": "GOAL", "goal": "ATTACK_BASE"},  # T3.3: the host picks the tile, nothing to invent
     ]}
     assert agent_runner.invented_tiles(plan, known) == ["action 3: target_tile (40, 87) is not a tile from the tool data"]
 

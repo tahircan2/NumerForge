@@ -220,6 +220,7 @@ public class AiRequestRouter : MonoBehaviour
             || !IsPlanId(plan.plan_id)) return;
         foreach (var action in plan.actions) if (action == null) return;
         plan.Normalize();
+        plan.actions = GoalMacros.Expand(plan.actions, team);
         plan.hostConversation = IsPlanId(conversation) ? conversation : null;
         plan.hostUnitJobs = new Dictionary<string, string>();
         foreach (var unit in FindObjectsByType<Unit>())

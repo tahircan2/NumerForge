@@ -1531,6 +1531,7 @@ public class ActionData
     public int operation_value;
     public string targetUnitId;
     public string target_unit_id;
+    public string goal;         // GOAL only: an operations.json macro name (GoalMacros)
 
     public void Normalize()
     {
@@ -1551,6 +1552,7 @@ public class ActionData
             else if (actionType == "BUILD") description = UiText.Format("plan.step.build", UiText.Translate(buildingType));
             else if (actionType == "RESEARCH") description = UiText.Format("plan.step.research", UiText.Translate(technologyId));
             else if (actionType == "CAST_OPERATION") description = UiText.Format("plan.step.cast", UiText.Translate(operationType), targetUnitId);
+            else if (actionType == "GOAL") description = UiText.Format("plan.step.goal", goal);
         }
     }
 }
