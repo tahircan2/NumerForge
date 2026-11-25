@@ -70,7 +70,10 @@ DEV_PROVIDERS = {"mistral": ("MISTRAL_API_KEY", "https://api.mistral.ai/v1", "mi
                  # free Flash limit seen; Flash answered 503 "high demand" there, flash-lite answered. google-genai is not
                  # a dependency, hence the OpenAI-compatible URL; its correction round fails 400 (thought_signature).
                  "gemini": ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/",
-                            "gemini-3.5-flash-lite", 5)}
+                            "gemini-3.5-flash-lite", 5),
+                 # Evren (SSB): every model 0.00 CR until 2026-12-01, 15M tokens/day, 500k TPM; no RPM limit stated.
+                 "evren": ("EVREN_API_KEY", "https://evren-llmapi.ssyz.org.tr/v1", "glm-5.3", 20)}
+_EVREN_CREDITS = {}  # Last X-Evren-Credits-* values seen in this process; "halted" once a balance drops.
 MODEL_NAME = (os.getenv("AI_DEV_MODEL", DEV_PROVIDERS.get(DEV_PROVIDER, ("", "", "unknown-dev-model"))[2]) if DEV_PROVIDER
               else os.getenv("OPENAI_MODEL", "gpt-5.4-mini"))  # presentation model (owner 2026-10-08)
 # Low effort keeps a tool round trip near the 3 s target (plan A1); raise it in .env if answers get shallow.
@@ -150,11 +153,13 @@ def _paid_model():
         key_env, base_url, _, default_rpm = DEV_PROVIDERS[DEV_PROVIDER]
         # No SDK retry: requests are spaced to the free limit (Mistral measured 2 per minute, 2026-11-24); a 429
         # still surfaces as `rate_limited`.
-        client = AsyncOpenAI(api_key=os.getenv(key_env) or "not-configured", max_retries=0, base_url=base_url)
+        extra = {"http_client": _evren_http_client()} if DEV_PROVIDER == "evren" else {}
+        client = AsyncOpenAI(api_key=os.getenv(key_env) or "not-configured", max_retries=0, base_url=base_url, **extra)
         model = OpenAIChatModel(MODEL_NAME, provider=OpenAIProvider(openai_client=client))
         rpm = float(os.getenv("AI_DEV_RPM") or default_rpm)
         # Mistral answers HTTP 422 to OpenAI's service_tier "default" and store; a free tier has no list price to protect.
-        return BudgetModel(model, _ledger, {MODEL_NAME: LIST_PRICES[MODEL_NAME]}, {},
+        return BudgetModel(model, _ledger, {MODEL_NAME: LIST_PRICES[MODEL_NAME]},
+                           {"extra_body": {"thinking": False}} if DEV_PROVIDER == "evren" else {},
                            60 / rpm if rpm > 0 else 0.0)
     # The verified price bound applies to the global Standard endpoint, not arbitrary compatible providers.
     if os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") != "https://api.openai.com/v1":
@@ -164,6 +169,39 @@ def _paid_model():
     model = _CachedPrefixModel(OpenAIResponsesModel)(MODEL_NAME, provider=OpenAIProvider(openai_client=client))
     # Only prices rechecked for this guard are executable; the reporting fallback is not a spending authority.
     return BudgetModel(model, _ledger, {name: LIST_PRICES[name] for name in ("gpt-6-luna", "gpt-5.4-mini")})
+
+
+def _evren_http_client():
+    """Evren's certificate chains to the TÜBİTAK Kamu SM root, which is in the Windows store but not in certifi.
+    Owner requires zero cost: once any credit balance header drops or a 402 arrives, every later request is refused."""
+    import ssl
+    from openai import DefaultAsyncHttpxClient
+
+    async def refuse_after_charge(request):
+        if _EVREN_CREDITS.get("halted"):
+            raise BudgetError("credits_charged")
+
+    async def watch_credits(response):
+        for name, value in response.headers.items():
+            name = name.lower()
+            if not name.startswith("x-evren-credits-"):
+                continue
+            try:
+                value = float(value)
+            except ValueError:
+                continue
+            last = _EVREN_CREDITS.get(name)
+            if last is not None and value < last and any(w in name for w in ("remaining", "balance", "available")):
+                _EVREN_CREDITS["halted"] = True
+                logger.error(f"Evren {name} fell {last} -> {value}: dev provider halted")
+            _EVREN_CREDITS[name] = value
+        if response.status_code == 402:
+            _EVREN_CREDITS["halted"] = True
+        if _EVREN_CREDITS.get("halted"):
+            raise BudgetError("credits_charged")
+
+    return DefaultAsyncHttpxClient(verify=ssl.create_default_context(),
+                                   event_hooks={"request": [refuse_after_charge], "response": [watch_credits]})
 
 
 def _static_prefix(model_name: str) -> str:
