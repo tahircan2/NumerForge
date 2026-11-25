@@ -625,6 +625,81 @@ def test_strategy_endpoint():
         server.shutdown()
 
 
+def test_strategy_laya_system1_and_fallback():
+    """T4.L1: Laya answers only with route auto and an offered posture; review, a strange posture, a slow or missing
+    sidecar all fall through to the LLM, whose validated answer is taught back. Unset, Laya is never contacted."""
+    import agent_server, laya_client
+    seen, reply = [], {"posture": "Rush", "route": "auto"}
+
+    class FakeLaya(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            seen.append((self.path, body))
+            if reply.get("sleep"):
+                time.sleep(reply["sleep"])
+            data = json.dumps(reply).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *_):
+            pass
+
+    laya = http.server.ThreadingHTTPServer(("127.0.0.1", TEST_PORT + 6), FakeLaya)
+    gateway = http.server.HTTPServer(("127.0.0.1", TEST_PORT + 5), AgentGatewayHandler)
+    for s in (laya, gateway):
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    url, good = f"http://127.0.0.1:{TEST_PORT + 5}/strategy", {"situation": {"army": 3}, "postures": _POSTURES}
+    llm_calls = []
+    saved = {k: os.environ.get(k) for k in ("AI_LAYA_URL", "AI_LAYA_TIMEOUT_MS", "OPENAI_API_KEY", "AI_STRATEGY_LOG")}
+    saved_fn = agent_server.strategy_directive
+
+    def posture():
+        req = urllib.request.Request(url, data=json.dumps(good).encode("utf-8"), headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    def teaches():
+        time.sleep(0.3)
+        return [b for p, b in seen if p == "/teach"]
+
+    try:
+        for k in ("AI_LAYA_URL", "AI_STRATEGY_LOG"):
+            os.environ.pop(k, None)
+        os.environ.update(OPENAI_API_KEY="test", AI_LAYA_TIMEOUT_MS="200")
+        agent_server.strategy_directive = lambda s, p, i, u: llm_calls.append(1) or {"ok": True, "posture": "Boom", "reason": "r", "model": "m"}
+        assert posture()["posture"] == "Boom" and seen == [], "K0: no AI_LAYA_URL, no sidecar contact"
+        os.environ["AI_LAYA_URL"] = f"http://example.com:{TEST_PORT + 6}"
+        assert not laya_client.enabled(), "a non-local sidecar URL is refused"
+        os.environ["AI_LAYA_URL"] = f"http://127.0.0.1:{TEST_PORT + 6}"
+        out = posture()
+        assert out["posture"] == "Rush" and out["model"] == "laya" and len(llm_calls) == 1 and not teaches()
+        os.environ.pop("OPENAI_API_KEY")
+        assert posture()["model"] == "laya", "a local answer needs no key"
+        os.environ["OPENAI_API_KEY"] = "test"
+        for bad in ({"posture": "Rush", "route": "review"}, {"posture": "Tech", "route": "auto"},
+                    {"posture": "Rush", "route": "auto", "sleep": 0.6}):
+            seen.clear()
+            reply.clear()
+            reply.update(bad)
+            assert posture()["posture"] == "Boom", f"fallback on {bad}"
+            assert teaches() == [{"situation": {"army": 3}, "posture": "Boom"}], "validated LLM answer taught"
+        agent_server.strategy_directive = lambda s, p, i, u: {"ok": False, "error_code": "bad_reply", "model": "m"}
+        seen.clear()
+        assert _post_error(url, good) == (502, "bad_reply") and not teaches(), "a failed LLM answer is not taught"
+        laya.shutdown()
+        laya.server_close()
+        agent_server.strategy_directive = lambda s, p, i, u: {"ok": True, "posture": "Boom", "reason": "r", "model": "m"}
+        assert posture()["posture"] == "Boom", "sidecar down: LLM path"
+    finally:
+        agent_server.strategy_directive = saved_fn
+        for k, v in saved.items():
+            if v is None: os.environ.pop(k, None)
+            else: os.environ[k] = v
+        gateway.shutdown()
+
+
 def test_strategy_request_keeps_posture_effects():
     """AR-Q8: posture effects from bot_profiles reach the model; wrongly typed effects are dropped, not passed on."""
     from agent_server import parse_strategy_request

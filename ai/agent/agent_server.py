@@ -25,6 +25,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger("agent_server")
 
 from tools.live_state_tools import resolve_player, _fetch_from_bridge, bridge_ticket
+import laya_client
 
 PORT = int(os.getenv("AGENT_SERVER_PORT", "8766"))
 MAX_QUERY_CHARS = 500  # keep in sync with AiCommanderPanel.MaxQueryChars
@@ -217,10 +218,14 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
             except (ValueError, TypeError, AttributeError) as e:
                 self._send_json(400, {"ok": False, "error": str(e), "error_code": "bad_request"})
                 return
-            blocked = not_ready()
+            # T4.L1: a local Laya answer (route auto, offered posture) skips the LLM; free, so no key/budget gate.
+            result = laya_client.ask_posture(situation, postures)
+            blocked = None if result else not_ready()
             # T0.1: a bot turned away (budget spent, no key) falls back too, so the log keeps that decision as well.
-            result = ({"ok": False, "error": blocked[1], "error_code": blocked[0]} if blocked
-                      else strategy_directive(situation, postures, investments, units))
+            if result is None:
+                result = ({"ok": False, "error": blocked[1], "error_code": blocked[0]} if blocked
+                          else strategy_directive(situation, postures, investments, units))
+                laya_client.teach(situation, result)
             log_strategy(data.get("trace"), situation, postures, investments, result)
             logger.info(f"Strategy {result.get('posture') if result['ok'] else result['error_code']} "
                         f"({result.get('latency_ms', '-')} ms)")
