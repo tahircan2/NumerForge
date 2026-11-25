@@ -1,0 +1,52 @@
+"""T4.L1 sidecar without the model: labels, gate under --min-labels, teach file. Run: pytest ai/laya_sidecar"""
+import json
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(__file__))
+from laya_sidecar import Sidecar, describe, load_labels
+
+
+class FakeAgent:
+    def __init__(self):
+        self.fitted_on = None
+
+    def fit(self, rows, questions):
+        self.fitted_on = rows
+
+    def predict(self, state, questions):
+        return {"answers": {"posture": {"choice": "Timing", "route": "auto"}}}
+
+
+SIT = {"age": 2, "minutes": 9.5, "workers": 7, "workerTarget": 9, "army": 4, "waveSize": 7, "food": 300, "wood": 200,
+       "gold": 100, "seenEnemies": ["Cavalry x3 (seen 20s ago)", "Archer x2 (seen 5s ago)"],
+       "seenEnemyBuildings": ["Stable x1 (seen 40s ago)"]}
+
+
+def test_describe_and_labels():
+    text = describe(SIT)
+    assert "short by 2" in text and "Seen enemy army 5" in text and "Bank 600" in text and "Stable" in text
+    d = tempfile.mkdtemp()
+    log = os.path.join(d, "strategy.jsonl")
+    rows = [{"situation": SIT, "ok": True, "posture": "Boom", "model": "m"},
+            {"situation": SIT, "ok": False, "posture": None},
+            {"situation": SIT, "ok": True, "posture": "Rush", "model": "laya"},
+            {"situation": SIT, "ok": True, "posture": "Invent", "model": "m"}]
+    with open(log, "w", encoding="utf-8") as f:
+        f.write("\n".join(json.dumps(r) for r in rows) + "\nnot json\n")
+    assert load_labels([log, os.path.join(d, "missing.jsonl")]) == [(SIT, "Boom")]
+
+
+def test_gate_and_teach():
+    d = tempfile.mkdtemp()
+    teach = os.path.join(d, "labels.jsonl")
+    cold = Sidecar([(SIT, "Boom")], teach, "cpu", min_labels=2, agent_factory=FakeAgent)
+    assert cold.posture(SIT)["route"] == "review", "unfitted never answers auto"
+    assert cold.teach({"situation": SIT, "posture": "Defend"}) and not cold.teach({"situation": SIT, "posture": "x"})
+    labels = load_labels([teach])
+    assert labels == [(SIT, "Defend")]
+    warm = Sidecar(labels * 2, teach, "cpu", min_labels=2, agent_factory=FakeAgent)
+    assert warm.agent.fitted_on[0]["gold"] == {"posture": "Defend"}
+    out = warm.posture(SIT)
+    assert out["posture"] == "Timing" and out["route"] == "auto"

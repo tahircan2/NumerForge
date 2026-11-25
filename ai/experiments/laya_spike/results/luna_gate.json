@@ -1,0 +1,359 @@
+{
+ "summary": {
+  "model": "gpt-6-luna",
+  "n": 20,
+  "ok": 20,
+  "usd": 0.003756,
+  "agree_with_mistral": "9/18",
+  "defend_offered": 5,
+  "luna_defend": 5,
+  "mistral_defend": 0
+ },
+ "rows": [
+  {
+   "line": 156,
+   "phase": "UNDER_ATTACK",
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech",
+    "Defend"
+   ],
+   "mistral": null,
+   "luna": "Defend",
+   "ok": true,
+   "error_code": null,
+   "reason": "8 düşman okçusu ordumuzu eziyor; saldırıyı kesip savunmaya geçiyorum, Obelisk tehdidi ve yaklaşan baskın nedeniyle Wheelbarrow yatırımını bırakıyorum.",
+   "latency_ms": 3273.1,
+   "usd": 0.000152
+  },
+  {
+   "line": 157,
+   "phase": "UNDER_ATTACK",
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech",
+    "Defend"
+   ],
+   "mistral": null,
+   "luna": "Defend",
+   "ok": true,
+   "error_code": null,
+   "reason": "Son saldırılar ve bina hasarı var; görülen 8 düşman Archer ordumuzu aşıyor, savunmada kalmak saldırı ordusunun kaybını önler.",
+   "latency_ms": 2851.6,
+   "usd": 0.00017
+  },
+  {
+   "line": 158,
+   "phase": "EARLY_ECONOMY",
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech",
+    "Defend"
+   ],
+   "mistral": "Rush",
+   "luna": "Defend",
+   "ok": true,
+   "error_code": null,
+   "reason": "6 düşman okçu, 3 kişilik ordumuzdan çok üstün; yakın tarihli saldırı uyarıları savunmayı gerektiriyor.",
+   "latency_ms": 2744.3,
+   "usd": 0.000164
+  },
+  {
+   "line": 159,
+   "phase": "EARLY_ECONOMY",
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech",
+    "Defend"
+   ],
+   "mistral": "Tech",
+   "luna": "Defend",
+   "ok": true,
+   "error_code": null,
+   "reason": "Yakın tarihli saldırılar ve görülen düşman okçularına karşı ordum çok küçük; Defend, orduyu evde tutup otomatik karşı birlik eğitimi sağlar.",
+   "latency_ms": 2971.6,
+   "usd": 0.000174
+  },
+  {
+   "line": 1,
+   "phase": null,
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Boom",
+   "luna": "Boom",
+   "ok": true,
+   "error_code": null,
+   "reason": "Oyun henüz başlamış; tek işçi ve ordu yok, düşman teması görünmüyor. Ekonomiyi büyütürken Akademi kurup Çağ II için birikim başlat.",
+   "latency_ms": 2809.0,
+   "usd": 7.9e-05
+  },
+  {
+   "line": 24,
+   "phase": null,
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech",
+    "Defend"
+   ],
+   "mistral": "Timing",
+   "luna": "Defend",
+   "ok": true,
+   "error_code": null,
+   "reason": "Taze görülen 10 okçu ve 3 mızraklı ordumuzdan çok üstün; Proof hedefinin 23 saniye kalması acil savunmayı gerektiriyor.",
+   "latency_ms": 3517.2,
+   "usd": 0.000202
+  },
+  {
+   "line": 30,
+   "phase": null,
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Boom",
+   "luna": "Boom",
+   "ok": true,
+   "error_code": null,
+   "reason": "Tek ordu ve 58 yiyecekle saldırı dalgası hazır değil; Wheelbarrow için yalnızca 17 yiyecek eksikken ekonomi ve işçi sayısını artır.",
+   "latency_ms": 1543.3,
+   "usd": 0.000141
+  },
+  {
+   "line": 53,
+   "phase": null,
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Tech",
+   "luna": "Boom",
+   "ok": true,
+   "error_code": null,
+   "reason": "Ordu yok ve dalga eşiğine ulaşılmamış; kaynaklar azken Wheelbarrow hedefini sürdürüp işçi ekonomisini büyüt.",
+   "latency_ms": 2717.7,
+   "usd": 0.000137
+  },
+  {
+   "line": 66,
+   "phase": null,
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Boom",
+   "luna": "Boom",
+   "ok": true,
+   "error_code": null,
+   "reason": "Henüz düşman teması yok; ordu ve kaynaklar başlangıçta, Wheelbarrow hedefini koruyup işçi ekonomisini büyüt.",
+   "latency_ms": 2277.9,
+   "usd": 0.000136
+  },
+  {
+   "line": 75,
+   "phase": null,
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Tech",
+   "luna": "Timing",
+   "ok": true,
+   "error_code": null,
+   "reason": "8 kişilik ordun dalga eşiğini geçti ve 47 saniyedir saldırı yok; bilinen düşman gücü eski, saldırı fırsatını değerlendir.",
+   "latency_ms": 2788.2,
+   "usd": 0.000234
+  },
+  {
+   "line": 100,
+   "phase": "EARLY_ECONOMY",
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Boom",
+   "luna": "Boom",
+   "ok": true,
+   "error_code": null,
+   "reason": "Erken ekonomi aşamasında saldırı belirtisi yok; 3 işçiden 9 hedefe büyürken Wheelbarrow yatırımını sürdür.",
+   "latency_ms": 1452.2,
+   "usd": 0.000137
+  },
+  {
+   "line": 105,
+   "phase": "ENEMY_ARMY_DESTROYED",
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Timing",
+   "luna": "Rush",
+   "ok": true,
+   "error_code": null,
+   "reason": "Düşman ordusu yok edilmiş; 10 kişilik ordun dalga boyutunu aşıyor ve 81 saniyedir saldırmamış.",
+   "latency_ms": 2532.0,
+   "usd": 0.000432
+  },
+  {
+   "line": 111,
+   "phase": "EARLY_ECONOMY",
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Boom",
+   "luna": "Boom",
+   "ok": true,
+   "error_code": null,
+   "reason": "Oyun başında işçi sayısı 1 ve düşman teması yok; ekonomiyi büyütüp Akademi üzerinden Çağ II’ye hazırlanıyorum.",
+   "latency_ms": 2991.7,
+   "usd": 0.000209
+  },
+  {
+   "line": 120,
+   "phase": "ARMY_ADVANTAGE",
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Timing",
+   "luna": "Rush",
+   "ok": true,
+   "error_code": null,
+   "reason": "Ordu dalga eşiğine yakın ve avantajlı; yakın üs baskını ile Obelisk uyarısı varken saldırıyı sürdürüp AgeII birikimini bırak.",
+   "latency_ms": 4018.3,
+   "usd": 0.000244
+  },
+  {
+   "line": 126,
+   "phase": "EARLY_ECONOMY",
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Boom",
+   "luna": "Boom",
+   "ok": true,
+   "error_code": null,
+   "reason": "Erken ekonomi aşamasında 5 işçi hedefin altında ve saldırı tehdidi yok; Wheelbarrow yatırımı sürdürülmeli.",
+   "latency_ms": 1943.0,
+   "usd": 0.000138
+  },
+  {
+   "line": 133,
+   "phase": "ARMY_ADVANTAGE",
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Tech",
+   "luna": "Rush",
+   "ok": true,
+   "error_code": null,
+   "reason": "Üsse şu an baskın var; AgeII yatırımını bırakıp saldırıları keserek savunma ordusunu hızla tamamla.",
+   "latency_ms": 3264.5,
+   "usd": 0.000241
+  },
+  {
+   "line": 139,
+   "phase": "EARLY_ECONOMY",
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Boom",
+   "luna": "Boom",
+   "ok": true,
+   "error_code": null,
+   "reason": "Ordu ve saldırı uyarısı yok; Wheelbarrow için yalnızca 55 yemek eksik, ekonomi büyümesi öncelikli.",
+   "latency_ms": 1423.6,
+   "usd": 0.000138
+  },
+  {
+   "line": 146,
+   "phase": "ARMY_ADVANTAGE",
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Tech",
+   "luna": "Timing",
+   "ok": true,
+   "error_code": null,
+   "reason": "Ordumuz dalga eşiğini geçmiş ve düşman ordusu son görümlerde küçük; AgeII birikimini sürdürürken saldırı fırsatını değerlendirelim.",
+   "latency_ms": 3287.8,
+   "usd": 0.000247
+  },
+  {
+   "line": 150,
+   "phase": "EARLY_ECONOMY",
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Boom",
+   "luna": "Boom",
+   "ok": true,
+   "error_code": null,
+   "reason": "Henüz düşman teması yok, ekonomi çok erken aşamada; Akademi eksik olduğundan Age II hedefiyle hazırlık yapıp işçi sayısını artır.",
+   "latency_ms": 1459.8,
+   "usd": 0.000139
+  },
+  {
+   "line": 155,
+   "phase": "UNDER_ATTACK",
+   "offered": [
+    "Boom",
+    "Rush",
+    "Timing",
+    "Tech"
+   ],
+   "mistral": "Rush",
+   "luna": "Rush",
+   "ok": true,
+   "error_code": null,
+   "reason": "Üs saldırı altında ve dalga için ordu 5/7; düşman Spearman görüldü, mevcut Wheelbarrow yatırımını bırakıp saldırı baskısını sürdür.",
+   "latency_ms": 3420.9,
+   "usd": 0.000242
+  }
+ ]
+}
