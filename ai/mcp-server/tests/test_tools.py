@@ -224,8 +224,11 @@ def test_get_build_sites_invalid_building_type():
 def _brief_bridge(endpoint, timeout=0.5):
     if endpoint.startswith("resources"):
         return {"wood": 1, "food": 2, "gold": 3, "number_essence": 0}
+    if endpoint.startswith("army"):
+        return {"spearman": 2, "units": [{"unit_id": "u1", "unit_type": "Spearman"}, {"unit_id": "u2", "unit_type": "Spearman"},
+                                         {"unit_id": "u3", "unit_type": "Worker"}]}
     if endpoint.startswith("snapshot"):
-        return {"buildings": [
+        return {"selected_unit_ids": ["u1", "u3", "enemy9"], "buildings": [
                     {"building_type": "TownCenter", "team_id": "Player2", "grid_x": 80, "grid_y": 90, "hp": 900, "max_hp": 1000,
                      "visible": True, "seen_at": 300.0},
                     {"building_type": "Barracks", "team_id": "Player2", "grid_x": 70, "grid_y": 85, "hp": 400, "max_hp": 600,
@@ -261,6 +264,8 @@ def test_get_situation_brief_carries_known_enemy_buildings_resources_and_proof()
     # LLM-T2.2: host signals pass through; ratio -1 (no enemy soldiers known) becomes null.
     assert (result["phase"], result["army_ratio"], result["army_strength"], result["income_per_min"], result["resource_surplus"]) == (
         "ENEMY_ARMY_DESTROYED", None, {"own_pop": 6, "known_enemy_pop": 0}, 240, ["wood"])
+    # T1.2 follow-up: own selection by type; an id outside the own army is dropped.
+    assert result["selected_units"] == {"Spearman": ["u1"], "Worker": ["u3"]}
 
 
 def test_match_modifiers_name_the_active_hypotheses():

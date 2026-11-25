@@ -656,7 +656,8 @@ public class UnityLiveStateBridge : MonoBehaviour
             proof_ring_total = ObeliskProofManager.ValueSum(playerId),
             seen_enemies = SeenEnemies(playerId),
             zones_explored = ZonesExplored(playerId),
-            advisor = ProactiveAlertService.Instance != null ? ProactiveAlertService.Instance.SignalsFor(playerId) : null
+            advisor = ProactiveAlertService.Instance != null ? ProactiveAlertService.Instance.SignalsFor(playerId) : null,
+            selected_unit_ids = SelectedUnitIds(playerId)
         };
 
         if (snap.ownArmy != null)
@@ -703,6 +704,17 @@ public class UnityLiveStateBridge : MonoBehaviour
         }
 
         return resp;
+    }
+
+    // This machine's own player's selected units ("send these"); a remote player's selection never reaches the host.
+    private static List<string> SelectedUnitIds(string team)
+    {
+        var list = new List<string>();
+        var sel = SelectionManager.Instance;
+        if (sel == null || sel.playerTeam != team) return list;
+        foreach (var u in sel.SelectedUnits)
+            if (u != null && !u.IsDead && u.teamId == team) list.Add(u.unitId);
+        return list;
     }
 
     // Enemy units the team saw and does not see now, grouped by type and public zone (no tiles): the AI may use what
@@ -1042,6 +1054,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public List<SeenEnemyDto> seen_enemies;
         public List<ZoneExploredDto> zones_explored;
         public ProactiveAlertService.AdvisorSignals advisor;
+        public List<string> selected_unit_ids;
         public bool proof_active;
         public int proof_target;
         public float proof_remaining;

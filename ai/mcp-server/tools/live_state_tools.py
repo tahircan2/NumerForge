@@ -610,6 +610,7 @@ def get_situation_brief(session_id: str, conversation_id: str | None = None) -> 
         # What each unit type is doing ({"Worker": {"IDLE": 2, "GATHERING_WOOD": 3}}): idle workers and idle soldiers
         # are the first thing to fix; unit ids per activity come from get_army_status.
         activity = {}
+        own_types = {u["unit_id"]: u["unit_type"] for u in army.get("units") or []}
         for u in army.get("units") or []:
             per_type = activity.setdefault(u["unit_type"], {})
             per_type[u["activity"] or "UNKNOWN"] = per_type.get(u["activity"] or "UNKNOWN", 0) + 1
@@ -692,6 +693,11 @@ def get_situation_brief(session_id: str, conversation_id: str | None = None) -> 
         # Host-derived from the player's own state and fog memory (ProactiveAlertService); ratio -1 = no enemy soldiers known.
         adv = snap.get("advisor") or {}
         ratio = adv.get("army_ratio")
+        # The player's own selection by type; an id outside the own army is dropped.
+        selected = {}
+        for uid in snap.get("selected_unit_ids") or []:
+            if uid in own_types:
+                selected.setdefault(own_types[uid], []).append(uid)
         result = {
             "match_over": {"winner_is_me": winner == player, "by_surrender": bool(snap.get("match_surrender")),
                            "by_proof": bool(snap.get("match_proof"))} if winner else None,
@@ -704,6 +710,7 @@ def get_situation_brief(session_id: str, conversation_id: str | None = None) -> 
             "resource_surplus": adv.get("resource_surplus") or [],
             "economy": {k: v for k, v in economy.items() if k != "source"},
             "army": army,
+            "selected_units": selected,
             "in_production": in_production if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "buildings": buildings if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "own_farms": own_farms if snapshot else {"error": BRIDGE_UNAVAILABLE},

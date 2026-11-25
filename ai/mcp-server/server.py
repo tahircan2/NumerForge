@@ -201,6 +201,7 @@ class SituationBrief(BaseModel):
     resource_surplus: list[str] = []
     economy: dict[str, Any]
     army: dict[str, Any]
+    selected_units: dict[str, list[str]] = {}
     buildings: dict[str, Any]
     own_farms: Union[list[FarmField], dict[str, Any]] = []
     farm_rules: dict[str, Any] = {}
