@@ -457,6 +457,54 @@ def test_validator_rejection_kept_visible():
     print("Validator rejection kept visible! ✅")
 
 
+def _correcting_model(reply):
+    """A model that answers at once; reply(feedback) sees every correction message sent so far."""
+    from pydantic_ai.models.function import FunctionModel
+    from pydantic_ai.messages import ModelResponse, RetryPromptPart, ToolCallPart
+    feedback = []
+
+    def fn(messages, info):
+        feedback.extend(p.content for p in messages[-1].parts if isinstance(p, RetryPromptPart))
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, reply(feedback))])
+    return FunctionModel(fn), feedback
+
+
+def test_two_problems_fixed_in_one_correction():
+    """T1.1 K0: coordinates in the text and a validator rejection go back in one message, codes first; one corrected
+    reply fixes both."""
+    import agent_runner
+    model, feedback = _correcting_model(lambda fb: {"kind": "plan", "plan": _plan(2 if fb else 10),
+                                                    "message": "Mızrakçı eğit." if fb else "(68, 24) yanında eğit."})
+
+    def body(url, svc):
+        _FakeBridge.verdict = _verdict
+        trace = svc.ask("10 mızrakçı eğit", "Player1")
+        assert trace["validation"]["all_valid"] and trace["step_count"] == 2, trace
+        assert len(feedback) == 1 and feedback[0].startswith("COORDINATES_IN_TEXT, INSUFFICIENT_RESOURCES:"), feedback
+        assert "Need 600 food, have 120" in feedback[0] and trace["first_plan_valid"] is False, feedback
+    _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=model), body)
+
+
+# Three-request turns of the logged runs (AI-EVAL-V2 v2_frozen/v2_frozen2, ai_e2e 2026-11-16 ai_qa_mini).
+_LOGGED_RETRY_QUERIES = ("Boştaki işçilerin hepsini altına gönder.", "10 süvari üret hemen.",
+                         "Build a Barracks, then queue three Spearmen there.", "Bir Okçuluk Alanı kur ve 2 işçi üret.")
+
+
+def test_logged_retry_cases_cost_one_extra_request_at_most():
+    """T1.1 K1: against a model that never fixes anything, each logged retry case costs one correction request, and a
+    plan still rejected arrives rejected (the panel blocks its approval)."""
+    import agent_runner
+    model, _ = _correcting_model(lambda fb: {"kind": "plan", "message": "(68, 24) yanında.", "plan": _plan(20)})
+
+    def body(url, svc):
+        _FakeBridge.verdict = _verdict
+        for query in _LOGGED_RETRY_QUERIES:
+            trace = svc.ask(query, "Player1")
+            assert trace["step_count"] == 2 and len(trace["retry_reasons"]) == 1, trace
+            assert trace["kind"] != "plan" or trace["validation"]["all_valid"] is False, trace
+    _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=model), body)
+
+
 def test_router_ticket_reaches_every_bridge_read():
     """The host router's ticket rides on every bridge request of that question (tools over MCP, dry-run, plan stamp)
     and on none of the next question's; a malformed ticket is dropped."""
@@ -485,7 +533,7 @@ def test_invalid_plan_retried_then_withheld():
     def body(url, svc):
         r = _post(url, "attack", "Player1")
         assert r["action_plan"] is None and r["schema_errors"], r
-        assert len(calls) == 3, calls  # first answer + 2 retries
+        assert len(calls) == 2, calls  # first answer + the one correction (T1.1)
     _with_bridge_and_gateway(lambda: _scripted_service(reply_for), body)
     print("Invalid plan retried then withheld! ✅")
 
@@ -1238,6 +1286,45 @@ def test_prefetched_request_is_one_model_request():
     _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, prefetch=True)
 
 
+def test_follow_up_gets_its_context_in_the_first_request():
+    """T1.2 K1: a follow-up's first, tool-less request already carries what the previous turn was about and how the
+    last plan stands now, so a model that would otherwise ask for tools answers at once."""
+    import agent_runner
+    from pydantic_ai.models.function import FunctionModel
+    from pydantic_ai.messages import ModelResponse, ToolCallPart
+    seen = []
+    canned = {"get_army_status": {"units": []}, "get_visible_enemies": [],
+              "get_build_sites": {"sites": {"House": [{"x": 7, "y": 9}]}}}
+    house = {"summary": "Ev", "confidence": 0.8, "actions": [
+        {"action_type": "BUILD", "building_type": "House", "target_tile": {"x": 7, "y": 9}, "reason": "Nüfus"}]}
+
+    def fn(messages, info):
+        seen.append(info.instructions or "")
+        if "Üssümün" in str(messages[-1].parts[-1].content):
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {
+                "kind": "plan", "message": "Ev kuruyorum.", "plan": house})])
+        knows = "checked against the game just now: valid now" in seen[-1]  # else it would need a tool round
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {
+            "kind": "answer", "message": "Plan hâlâ geçerli." if knows else "", "need_tools": not knows})])
+
+    def body(url, svc):
+        real = svc._toolset.direct_call_tool
+
+        async def call(name, args, **kw):
+            return canned[name] if name in canned else await real(name, args, **kw)
+        svc._toolset.direct_call_tool = call
+        _FakeBridge.verdict = lambda plan: {"all_valid": True, "results": [
+            {"action_type": a["action_type"], "valid": True} for a in plan["actions"]]}
+        assert svc.ask("Üssümün yanına bir ev inşa et.", "Player1", "c1")["kind"] == "plan"
+        assert "Earlier in this chat" not in seen[-1], "a first turn has no earlier turn"
+        follow = svc.ask("I waited a while. Is that plan still valid?", "Player1", "c1")
+        assert follow["route"] == "prefetch" and follow["step_count"] == 1, follow
+        assert "Your previous reply was about: House." in seen[-1], seen[-1]
+        assert '"name": "House"' in seen[-1].split("### search_game_knowledge")[1], "searched with the earlier topic"
+        assert svc.ask("Is that plan still valid?", "Player1")["route"] == "prefetch_fallback", "no memory, no context"
+    _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, prefetch=True)
+
+
 def test_turn_measurements_reach_qa_log(tmp_path, monkeypatch):
     """T0.1: a turn logs brief/prefetch ms, model requests, retry reasons, cached tokens and why it left the tool-less
     try; the discarded try's requests count too."""
@@ -1267,7 +1354,7 @@ def test_turn_measurements_reach_qa_log(tmp_path, monkeypatch):
         row = json.loads((tmp_path / "qa.jsonl").read_text(encoding="utf-8"))
         assert row["route"] == "prefetch_fallback" and row["need_tools_reason"] == "model_asked", row
         assert row["step_count"] == 4 and row["tokens"]["cached"] == 0, row
-        assert [r[:16] for r in row["retry_reasons"]] == ["Tile coordinates"], row
+        assert [r.split(":")[0] for r in row["retry_reasons"]] == ["COORDINATES_IN_TEXT"], row
         assert row["brief_ms"] >= 0 and row["prefetch_ms"] >= 0, row
 
     monkeypatch.setenv("AI_QA_LOG", str(tmp_path / "qa.jsonl"))
