@@ -689,11 +689,19 @@ def get_situation_brief(session_id: str, conversation_id: str | None = None) -> 
         plan_ids = {row["planId"] for row in decisions}
         outcomes = [row for row in (snap.get("action_outcomes") or [])[-256:] if row.get("planId") in plan_ids]
         winner = snap.get("match_winner") or ""
+        # Host-derived from the player's own state and fog memory (ProactiveAlertService); ratio -1 = no enemy soldiers known.
+        adv = snap.get("advisor") or {}
+        ratio = adv.get("army_ratio")
         result = {
             "match_over": {"winner_is_me": winner == player, "by_surrender": bool(snap.get("match_surrender")),
                            "by_proof": bool(snap.get("match_proof"))} if winner else None,
             "snapshot_version": snap.get("snapshot_version"),
             "match_time_s": round(float(health["match_time"]), 1) if isinstance(health, dict) and "match_time" in health else None,
+            "phase": adv.get("phase") or None,
+            "army_ratio": ratio if isinstance(ratio, (int, float)) and ratio >= 0 else None,
+            "army_strength": {"own_pop": adv["own_army"], "known_enemy_pop": adv["known_enemy_army"]} if "own_army" in adv else {},
+            "income_per_min": adv.get("income_per_min"),
+            "resource_surplus": adv.get("resource_surplus") or [],
             "economy": {k: v for k, v in economy.items() if k != "source"},
             "army": army,
             "in_production": in_production if snapshot else {"error": BRIDGE_UNAVAILABLE},

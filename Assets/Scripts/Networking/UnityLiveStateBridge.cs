@@ -655,7 +655,8 @@ public class UnityLiveStateBridge : MonoBehaviour
             proofs_p2 = ObeliskProofManager.Instance != null ? ObeliskProofManager.Instance.ProofsP2 : 0,
             proof_ring_total = ObeliskProofManager.ValueSum(playerId),
             seen_enemies = SeenEnemies(playerId),
-            zones_explored = ZonesExplored(playerId)
+            zones_explored = ZonesExplored(playerId),
+            advisor = ProactiveAlertService.Instance != null ? ProactiveAlertService.Instance.SignalsFor(playerId) : null
         };
 
         if (snap.ownArmy != null)
@@ -1040,6 +1041,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public string[] hypotheses; // ids of the active match modifiers, both players
         public List<SeenEnemyDto> seen_enemies;
         public List<ZoneExploredDto> zones_explored;
+        public ProactiveAlertService.AdvisorSignals advisor;
         public bool proof_active;
         public int proof_target;
         public float proof_remaining;

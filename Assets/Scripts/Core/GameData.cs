@@ -223,6 +223,12 @@ public static class GameData
     {
         public float battleQuietSeconds;
         public int battleMinDeaths;
+        public float underAttackSeconds;
+        public float enemyArmyDestroyedSeconds;
+        public float armyAdvantageRatio;
+        public int earlyEconomyWorkers;
+        public int surplusStock;
+        public float incomeWindowSeconds;
     }
 
     [Serializable]

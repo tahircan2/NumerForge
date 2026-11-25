@@ -238,7 +238,9 @@ def _brief_bridge(endpoint, timeout=0.5):
                     {"resource_type": "Gold", "explored": True, "amount_remaining": 200},
                     {"resource_type": "Gold", "explored": False, "amount_remaining": 800}],
                 "simulation_time": 300.4, "snapshot_version": 12,
-                "proof_active": True, "proof_target": 9, "proof_ring_total": 4, "proof_remaining": 30, "proofs_p1": 1}
+                "proof_active": True, "proof_target": 9, "proof_ring_total": 4, "proof_remaining": 30, "proofs_p1": 1,
+                "advisor": {"phase": "ENEMY_ARMY_DESTROYED", "own_army": 6, "known_enemy_army": 0, "army_ratio": -1.0,
+                            "income_per_min": 240, "resource_surplus": ["wood"]}}
     return None
 
 
@@ -256,6 +258,9 @@ def test_get_situation_brief_carries_known_enemy_buildings_resources_and_proof()
     assert result["resources_known"] == {"Gold": {"nodes": 2, "remaining_last_seen": 500, "visible_nodes": 1, "remaining_visible": 300}}
     proof = result["obelisk_proof"]
     assert (proof["target"], proof["my_ring_total"], proof["my_proofs"], proof["enemy_proofs"]) == (9, 4, 1, 0)
+    # LLM-T2.2: host signals pass through; ratio -1 (no enemy soldiers known) becomes null.
+    assert (result["phase"], result["army_ratio"], result["army_strength"], result["income_per_min"], result["resource_surplus"]) == (
+        "ENEMY_ARMY_DESTROYED", None, {"own_pop": 6, "known_enemy_pop": 0}, 240, ["wood"])
 
 
 def test_match_modifiers_name_the_active_hypotheses():

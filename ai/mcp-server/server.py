@@ -194,6 +194,11 @@ class ActionOutcomeFact(BaseModel):
 
 class SituationBrief(BaseModel):
     match_time_s: Optional[float]
+    phase: Optional[str] = None
+    army_ratio: Optional[float] = None
+    army_strength: dict[str, Any] = {}
+    income_per_min: Optional[int] = None
+    resource_surplus: list[str] = []
     economy: dict[str, Any]
     army: dict[str, Any]
     buildings: dict[str, Any]
