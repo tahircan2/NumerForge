@@ -118,8 +118,10 @@ public class GameActionValidator : MonoBehaviour
         return !string.IsNullOrEmpty(s) && Enum.IsDefined(typeof(T), s) && Enum.TryParse(s, out value);
     }
 
-    private static bool CanAfford(AuthoritativePlayerState s, ResourceCost c, int times = 1) =>
-        s.food >= c.food * times && s.wood >= c.wood * times && s.gold >= c.gold * times;
+    private static bool CanAfford(AuthoritativePlayerState s, ResourceCost c, int times = 1) => Affordable(s, c) >= times;
+
+    private static int Affordable(AuthoritativePlayerState s, ResourceCost c) => Mathf.Min(
+        c.food > 0 ? s.food / c.food : int.MaxValue, c.wood > 0 ? s.wood / c.wood : int.MaxValue, c.gold > 0 ? s.gold / c.gold : int.MaxValue);
 
     private static void Spend(AuthoritativePlayerState s, ResourceCost c, int times = 1)
     {
@@ -266,22 +268,9 @@ public class GameActionValidator : MonoBehaviour
 
         var def = GameData.GetUnit(ut);
 
-        // 3. Age / Technology gate check
-        if (state.currentAge < def.minAge)
-            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Unit '{unitType}' requires Age {def.minAge} (player is Age {state.currentAge})");
-
-        // 4. Required Building check + free production queue slots (a partially executed plan would break atomicity)
-        if (!TryParseExact(def.trainedAt, out BuildingType producer) || !PlayerEconomy.TeamHasBuilding(playerId, producer))
-            return ValidationResult.Fail(RejectionReason.RequiredBuildingMissing, $"Missing required building '{def.trainedAt}' for unit '{unitType}'");
-
-        // Same producers FindBestProductionBuilding draws from, minus slots earlier actions of this plan claimed.
-        state.plannedTrainSlots.TryGetValue(producer, out int claimed);
-        int freeSlots = -claimed;
-        foreach (var b in FogOfWarManager.RegisteredBuildings)
-        {
-            if (b != null && !b.IsDestroyed && !b.IsUnderConstruction && b.teamId == playerId && b.buildingType == producer)
-                freeSlots += Mathf.Max(0, GameData.Constants.productionQueueLimit - b.QueueCount);
-        }
+        // 3/4. Age, required building, free production queue slots (a partially executed plan would break atomicity)
+        var gate = TrainGate(ut, state, playerId, out BuildingType producer, out int freeSlots);
+        if (!gate.IsValid) return gate;
         if (count > freeSlots)
             return ValidationResult.Fail(RejectionReason.InvalidCount, $"Only {freeSlots} free {producer} queue slot(s) for {count}x {unitType}");
 
@@ -290,7 +279,7 @@ public class GameActionValidator : MonoBehaviour
 
         // 5. Population cap check
         int totalPop = def.populationCost * count;
-        if (state.currentPopulation + totalPop > state.populationCap)
+        if (count > PopulationRoom(def, state))
             return ValidationResult.Fail(RejectionReason.PopulationCapExceeded, $"Pop cap exceeded: {state.currentPopulation} + {totalPop} > {state.populationCap}");
 
         // 6. Resources check
@@ -301,9 +290,71 @@ public class GameActionValidator : MonoBehaviour
         // Deduct from working state for atomic multi-action plans
         Spend(state, def.cost, count);
         state.currentPopulation += totalPop;
+        state.plannedTrainSlots.TryGetValue(producer, out int claimed);
         state.plannedTrainSlots[producer] = claimed + count;
 
         return ValidationResult.Ok();
+    }
+
+    private static ValidationResult TrainGate(UnitType ut, AuthoritativePlayerState state, string playerId, out BuildingType producer, out int freeSlots)
+    {
+        var def = GameData.GetUnit(ut);
+        freeSlots = 0;
+        producer = default;
+        if (state.currentAge < def.minAge)
+            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Unit '{ut}' requires Age {def.minAge} (player is Age {state.currentAge})");
+        if (!TryParseExact(def.trainedAt, out producer) || !PlayerEconomy.TeamHasBuilding(playerId, producer))
+            return ValidationResult.Fail(RejectionReason.RequiredBuildingMissing, $"Missing required building '{def.trainedAt}' for unit '{ut}'");
+
+        // Same producers FindBestProductionBuilding draws from, minus slots earlier actions of this plan claimed.
+        state.plannedTrainSlots.TryGetValue(producer, out int claimed);
+        freeSlots = -claimed;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+        {
+            if (b != null && !b.IsDestroyed && !b.IsUnderConstruction && b.teamId == playerId && b.buildingType == producer)
+                freeSlots += Mathf.Max(0, GameData.Constants.productionQueueLimit - b.QueueCount);
+        }
+        return ValidationResult.Ok();
+    }
+
+    // Truncation toward zero still rejects every count >= 1 once the population is over the cap.
+    private static int PopulationRoom(GameData.UnitDef def, AuthoritativePlayerState s) =>
+        def.populationCost > 0 ? (s.populationCap - s.currentPopulation) / def.populationCost : MaxTrainCount;
+
+    private const int MaxTrainCount = 20; // action_plan.schema.json TRAIN_UNIT count maximum
+
+    // ── legal_actions (T2.3): the tile- and target-free part of the same gates, so the mask and validation agree ──
+    [Serializable] public class LegalTrainDto { public string unit_type; public int max_count; }
+    [Serializable] public class LegalActionsDto
+    {
+        public List<LegalTrainDto> train = new List<LegalTrainDto>();
+        public List<string> build = new List<string>();      // target tile still comes from get_build_sites
+        public List<string> operations = new List<string>(); // a ready Numeric Adept can pay for it; target still needed
+    }
+
+    /// <summary>What the player could order right now, from the player's own state only (nothing fog-hidden).</summary>
+    public static LegalActionsDto LegalActions(string playerId)
+    {
+        var s = GetCurrentAuthoritativeState(playerId);
+        var legal = new LegalActionsDto();
+        foreach (UnitType ut in Enum.GetValues(typeof(UnitType)))
+        {
+            var def = GameData.GetUnit(ut);
+            int n = TrainGate(ut, s, playerId, out _, out int slots).IsValid
+                ? Mathf.Min(MaxTrainCount, slots, PopulationRoom(def, s), Affordable(s, def.cost)) : 0;
+            if (n > 0) legal.train.Add(new LegalTrainDto { unit_type = ut.ToString(), max_count = n });
+        }
+        if (FreeBuilders(playerId, s.buildExcludedUnits) > 0)
+            foreach (BuildingType bt in Enum.GetValues(typeof(BuildingType)))
+                if (BuildTypeGate(bt, s, playerId).IsValid && CanAfford(s, GameData.GetBuilding(bt).cost))
+                    legal.build.Add(bt.ToString());
+        // Same candidates as OperationService.NearestAdept, which picks the caster at validation and execution.
+        foreach (var u in Object.FindObjectsByType<Unit>())
+            if (u.teamId == playerId && u.unitType == UnitType.NumericAdept)
+                foreach (var op in GameData.Operations)
+                    if (!legal.operations.Contains(op.name) && OperationService.CasterBlock(u, op, s.numberEssence) == null)
+                        legal.operations.Add(op.name);
+        return legal;
     }
 
     // ── BUILD ─────────────────────────────────────────────────────────────
@@ -336,23 +387,11 @@ public class GameActionValidator : MonoBehaviour
             return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, locationReason);
 
         // 5. Age gating & prerequisite buildings
-        if (state.currentAge < bDef.minAge)
-            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Building '{btype}' requires Age {bDef.minAge} (player is Age {state.currentAge})");
-
-        if (bDef.prerequisites != null)
-        {
-            foreach (string p in bDef.prerequisites)
-            {
-                if (TryParseExact(p, out BuildingType req) && !PlayerEconomy.TeamHasBuilding(playerId, req))
-                    return ValidationResult.Fail(RejectionReason.RequiredBuildingMissing, $"Building '{btype}' requires a {p}");
-            }
-        }
+        var gate = BuildTypeGate(bt, state, playerId);
+        if (!gate.IsValid) return gate;
 
         // 6. One distinct living worker per BUILD, never one already building: a new order cancels its current site.
-        int workers = 0;
-        foreach (var w in Object.FindObjectsByType<WorkerUnit>())
-            if (IsAvailableBuilder(w, playerId, state.buildExcludedUnits)) workers++;
-        if (state.plannedBuilders >= workers)
+        if (state.plannedBuilders >= FreeBuilders(playerId, state.buildExcludedUnits))
             return ValidationResult.Fail(RejectionReason.TargetNotFound, $"No free living Worker to build '{btype}'");
 
         // The live grid does not yet hold this plan's earlier sites; the executor stamps each one before the next.
@@ -372,6 +411,27 @@ public class GameActionValidator : MonoBehaviour
         state.plannedSites.Add(FootprintRect(bt, tile, GridManager.BuildingGapTiles));
 
         return ValidationResult.Ok();
+    }
+
+    private static ValidationResult BuildTypeGate(BuildingType bt, AuthoritativePlayerState state, string playerId)
+    {
+        var bDef = GameData.GetBuilding(bt);
+        if (bDef.isStartingBuilding)
+            return ValidationResult.Fail(RejectionReason.InvalidBuildLocation, $"'{bt}' is a starting building and cannot be constructed");
+        if (state.currentAge < bDef.minAge)
+            return ValidationResult.Fail(RejectionReason.TechnologyLocked, $"Building '{bt}' requires Age {bDef.minAge} (player is Age {state.currentAge})");
+        foreach (string p in bDef.prerequisites ?? Array.Empty<string>())
+            if (TryParseExact(p, out BuildingType req) && !PlayerEconomy.TeamHasBuilding(playerId, req))
+                return ValidationResult.Fail(RejectionReason.RequiredBuildingMissing, $"Building '{bt}' requires a {p}");
+        return ValidationResult.Ok();
+    }
+
+    private static int FreeBuilders(string playerId, ISet<string> excluded)
+    {
+        int workers = 0;
+        foreach (var w in Object.FindObjectsByType<WorkerUnit>())
+            if (IsAvailableBuilder(w, playerId, excluded)) workers++;
+        return workers;
     }
 
     private static float CellSize() => GridManager.Instance != null ? GridManager.Instance.nodeRadius * 2f : 1f;

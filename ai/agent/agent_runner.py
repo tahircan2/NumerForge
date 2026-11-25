@@ -632,9 +632,6 @@ def direct_order(question: str) -> bool:
     return any(r["type"] in ("unit", "technology", "age") for r in records)
 
 
-_QUEUE_SIZE = 5
-
-
 def order_ready(question: str, brief: Any) -> bool:
     """True when the brief shows the one ordered unit or technology can be queued right now: resources, population,
     age, the finished building and queue room. Measured 2026-11-10: an order the validator rejects costs retries or a
@@ -649,13 +646,10 @@ def order_ready(question: str, brief: Any) -> bool:
         count = numbers[0] if numbers and records[0]["type"] == "unit" else 1
         age = int(tech.get("current_age") or eco["current_age"])
         finished = {b for b, e in buildings.items() if e.get("count", 0) - e.get("under_construction", 0) > 0}
+        if records[0]["type"] == "unit":  # T2.3: the host validator's own count, no second copy of its rules
+            return 1 <= count <= (legal_train(brief) or {}).get(data["name"], 0)
         if any(int(eco[k]) < v * count for k, v in data["cost"].items()):
             return False
-        if records[0]["type"] == "unit":
-            place = buildings.get(data["trainedAt"], {})
-            return (1 <= count <= _QUEUE_SIZE and data["minAge"] <= age and data["trainedAt"] in finished
-                    and int(place.get("queued", 0)) + count <= _QUEUE_SIZE
-                    and int(eco["current_population"]) + data["populationCost"] * count <= int(eco["max_population"]))
         key, busy = data["key"], any(e.get("researching") for e in buildings.values())
         right_age = data["age"] == age + 1 if records[0]["type"] == "age" else data["age"] <= age
         return (right_age and key not in (tech.get("researched") or []) and not busy  # one research at a time
@@ -997,6 +991,13 @@ def _part(brief: dict, key: str) -> dict:
     return v if isinstance(v, dict) and "error" not in v else {}
 
 
+def legal_train(brief: Any) -> Optional[dict]:
+    """T2.3: per unit type, the count the host validator accepts right now (queue room over every producer, free
+    population, resources); None when the brief carries no host legal_actions, so no count may be claimed."""
+    legal = _part(brief, "legal_actions") if isinstance(brief, dict) else {}
+    return {e["unit_type"]: int(e["max_count"]) for e in legal.get("train") or []} if legal else None
+
+
 def situation_facts(brief: Any) -> dict:
     """Exact adviser facts derived from the fog-filtered brief and the knowledge files (never from the model):
     population headroom and House need, units owned or already in production, idle workers, next age, counters."""
@@ -1038,11 +1039,7 @@ def situation_facts(brief: Any) -> dict:
     # AR-Q18: what each trainable unit still lacks, so a building's cost is never read as a unit's (live test).
     facts["short"] = {n: short for n in facts["trainable_now"]
                       if (short := {k: v - int(eco.get(k, 0)) for k, v in _UNIT_BY_NAME[n]["cost"].items() if v > int(eco.get(k, 0))})}
-    free = cap - pop
-    facts["max_now"] = {n: max(0, min([_QUEUE_SIZE - int(buildings.get(_UNIT_BY_NAME[n]["trainedAt"], {}).get("queued", 0)),
-                                       free // max(1, _UNIT_BY_NAME[n]["populationCost"])]
-                                      + [int(eco.get(k, 0)) // v for k, v in _UNIT_BY_NAME[n]["cost"].items() if v > 0]))
-                        for n in facts["trainable_now"]}
+    facts["max_now"] = legal_train(brief)
     facts["needs_building"] = {u["name"]: u["trainedAt"] for u in _UNITS if u["trainedAt"] not in finished}
     known = brief.get("enemy_buildings")
     facts["enemy_buildings"] = [
@@ -1106,8 +1103,9 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
     if facts["town_center_idle"]:
         lines.append("- The Town Center is not training anything.")
     trainable = [n + (" (needs " + ", ".join(f"{v} more {k}" for k, v in facts["short"][n].items()) + ")"
-                      if n in facts["short"] else f" (up to {facts['max_now'][n]} now: resources, free population "
-                                                  "and queue room)") for n in facts["trainable_now"]]
+                      if n in facts["short"] else f" (up to {facts['max_now'].get(n, 0)} now: resources, free population "
+                                                  "and queue room)" if facts["max_now"] is not None else "")
+                 for n in facts["trainable_now"]]
     lines.append(f"- Trainable now (unit costs only, not building costs): {', '.join(trainable) or 'nothing'}. Not trainable until the building "
                  "is built (TRAIN_UNIT would be rejected; say so and offer to BUILD it): "
                  + (", ".join(f"{u} needs {b}" for u, b in facts["needs_building"].items()) or "none") + ".")

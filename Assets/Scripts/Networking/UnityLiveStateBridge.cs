@@ -443,6 +443,8 @@ public class UnityLiveStateBridge : MonoBehaviour
         // Build Player1 Snapshot
         var snapP1 = VisibilityService.FilterFor("Player1", matchId);
         var respP1 = BuildResponseDto("Player1", snapP1);
+        // Own state only, so nothing fog-hidden; HTTP readers only, never the per-tick network snapshot.
+        respP1.legal_actions = GameActionValidator.LegalActions("Player1");
         cachedSnapshotP1 = JsonUtility.ToJson(respP1);
         cachedResourcesP1 = JsonUtility.ToJson(respP1.resources);
         cachedArmyP1 = JsonUtility.ToJson(ArmyWithUnits(respP1));
@@ -452,6 +454,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         // Build Player2 Snapshot
         var snapP2 = VisibilityService.FilterFor("Player2", matchId);
         var respP2 = BuildResponseDto("Player2", snapP2);
+        respP2.legal_actions = GameActionValidator.LegalActions("Player2");
         cachedSnapshotP2 = JsonUtility.ToJson(respP2);
         cachedResourcesP2 = JsonUtility.ToJson(respP2.resources);
         cachedArmyP2 = JsonUtility.ToJson(ArmyWithUnits(respP2));
@@ -461,6 +464,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         if (fusion != null && fusion.CanSendSnapshot)
         {
             respP1.plan_decisions = respP2.plan_decisions = null;
+            respP1.legal_actions = respP2.legal_actions = null;
             respP1.vision = VisionFor("Player1");
             respP2.vision = VisionFor("Player2");
             fusion.PushSnapshots(JsonUtility.ToJson(respP1), JsonUtility.ToJson(respP2));
@@ -1055,6 +1059,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         public List<ZoneExploredDto> zones_explored;
         public ProactiveAlertService.AdvisorSignals advisor;
         public List<string> selected_unit_ids;
+        public GameActionValidator.LegalActionsDto legal_actions;
         public bool proof_active;
         public int proof_target;
         public float proof_remaining;

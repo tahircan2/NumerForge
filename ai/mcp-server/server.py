@@ -202,6 +202,7 @@ class SituationBrief(BaseModel):
     economy: dict[str, Any]
     army: dict[str, Any]
     selected_units: dict[str, list[str]] = {}
+    legal_actions: Optional[dict[str, Any]] = None
     buildings: dict[str, Any]
     own_farms: Union[list[FarmField], dict[str, Any]] = []
     farm_rules: dict[str, Any] = {}

@@ -230,6 +230,45 @@ public static class AtomicPlanChecks
         }
     }
 
+    // T3.1: a plan the resources cannot cover runs no step, with a clear reason, whether the shortfall shows at validation
+    // or only after an earlier step ran (here an economy observer drains food after the first spend); enough runs all.
+    private static void CheckAllOrNothingExecution(Building producer, TeamEconomyData eco)
+    {
+        int food = eco.food, wood = eco.wood, gold = eco.gold, pop = eco.currentPopulation, queue = producer.QueueCount;
+        var cost = GameData.GetUnit(UnitType.Worker).cost;
+        ActionPlanData TwoWorkers() => new ActionPlanData { plan_id = Guid.NewGuid().ToString("N"), actions = new List<ActionData>
+            { new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 }, new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 } } };
+        bool drained = false;
+        Action drain = () => { if (!drained) { drained = true; eco.food = 0; } };
+        var economy = PlayerEconomy.Instance;
+        try
+        {
+            eco.food = cost.food;
+            Check(!AiCommanderPanel.ExecutePlanOnHost(TwoWorkers(), "Player1", out string reason, out string report)
+                && reason.Contains(GameActionValidator.RejectionReason.InsufficientResources) && producer.QueueCount == queue
+                && eco.food == cost.food && eco.currentPopulation == pop, $"Short at validation: no step runs, reason given ({reason}; {report}).");
+
+            eco.food = 10 * cost.food;
+            economy.OnResourcesChanged += drain;
+            bool ok = AiCommanderPanel.ExecutePlanOnHost(TwoWorkers(), "Player1", out reason, out report);
+            economy.OnResourcesChanged -= drain;
+            Check(drained && !ok && producer.QueueCount == queue && eco.currentPopulation == pop && eco.food == cost.food
+                && eco.wood == wood && eco.gold == gold && reason.Contains("nothing executed") && report.StartsWith("-|X:"),
+                $"Short after the first step: it is undone with its refund ({reason}; {report}; queue {producer.QueueCount}).");
+
+            eco.food = 10 * cost.food;
+            Check(AiCommanderPanel.ExecutePlanOnHost(TwoWorkers(), "Player1", out reason, out report) && report == "Q|Q"
+                && producer.QueueCount == queue + 2, $"Enough resources: every step runs ({reason}; {report}).");
+            Debug.Log("[AtomicPlanChecks] PASS: all-or-nothing execution (short at validation, short mid-plan rolled back, enough runs all).");
+        }
+        finally
+        {
+            economy.OnResourcesChanged -= drain;
+            while (producer.QueueCount > queue) producer.CancelLastQueuedUnit();
+            eco.food = food; eco.wood = wood; eco.gold = gold; eco.currentPopulation = pop;
+        }
+    }
+
     // Paket E: a plan that was valid when proposed is refused whole when the state moved before approval.
     // ExecutePlanOnHost is what AiRequestRouter.DecidePlan runs on Approve; it revalidates against the live state.
     private static void CheckStaleApproval(Building producer, TeamEconomyData eco)
@@ -305,6 +344,7 @@ public static class AtomicPlanChecks
             CheckClientPlanAuthority(tc, eco);
             CheckThrowingEconomyObserver(tc, eco);
             CheckStaleApproval(tc, eco);
+            CheckAllOrNothingExecution(tc, eco);
             var target = new GameObject("duplicate-worker-name").AddComponent<Unit>();
             target.unitId = "atomic-target"; target.teamId = "Player1"; target.unitType = UnitType.Spearman;
             target.currentHealth = target.maxHealth = 100; target.unitValue = 5; target.garrisonedIn = tc.buildingId;
@@ -353,6 +393,7 @@ public static class AtomicPlanChecks
             Check(!GameActionValidator.ValidatePlan(new List<ActionData> { null }, null, "Player1").AllValid, "Null action fails closed.");
 
             CheckBuilderReservations(eco, tc);
+            CheckLegalActions(eco);
             CheckOperationApproach(caster, target, eco, tc);
             CheckDepletedResourceMemory();
             CheckTrainingTargets(tc, eco);
@@ -939,6 +980,44 @@ public static class AtomicPlanChecks
         Check(builder.isConstructing && !mover.isConstructing && !other.isConstructing, "Movement must not cancel the first builder.");
         Check(AiCommanderPanel.ExecutePlanOnHost(Plan(move, secondBuild), "Player1", out reason), "MOVE then BUILD must execute: " + reason);
         Check(builder.isConstructing && other.isConstructing && !mover.isConstructing, "Second plan preserves first site and uses the other builder.");
+    }
+
+    // T2.3: legal_actions is the tile/target-free part of the validator's own gates, so both agree on every count/type.
+    private static void CheckLegalActions(TeamEconomyData eco)
+    {
+        bool Valid(ActionData a) => GameActionValidator.ValidatePlan(new List<ActionData> { a }, null, "Player1").AllValid;
+        GameActionValidator.LegalActionsDto Agree(string label)
+        {
+            var legal = GameActionValidator.LegalActions("Player1");
+            foreach (UnitType ut in Enum.GetValues(typeof(UnitType)))
+            {
+                int n = legal.train.Find(t => t.unit_type == ut.ToString())?.max_count ?? 0;
+                ActionData Train(int count) => new ActionData { actionType = "TRAIN_UNIT", unitType = ut.ToString(), count = count };
+                Check((n == 0 || Valid(Train(n))) && (n == 20 || !Valid(Train(n + 1))), $"{label}: legal {ut} max {n} disagrees with the validator.");
+            }
+            foreach (BuildingType bt in Enum.GetValues(typeof(BuildingType)))
+                for (int x = 2; x < 38; x += 3)
+                    for (int y = 2; y < 38; y += 3)
+                        if (BuildingPlacementManager.IsPlacementLocationValid(bt, new Vector2Int(x, y), "Player1", out _))
+                        {
+                            bool ok = Valid(new ActionData { actionType = "BUILD", buildingType = bt.ToString(), targetTile = new Vector2Int(x, y) });
+                            Check(ok == legal.build.Contains(bt.ToString()), $"{label}: legal BUILD {bt} disagrees with the validator at ({x}, {y}).");
+                            x = y = 99;
+                        }
+            return legal;
+        }
+        int food = eco.food, wood = eco.wood, gold = eco.gold, essence = eco.numberEssence, cap = eco.maxPopulation;
+        var rich = Agree("rich");
+        Check(rich.train.Exists(t => t.unit_type == "Worker" && t.max_count > 0) && rich.build.Contains("House") && rich.operations.Contains("ADD"),
+            "Rich fixture: Worker, House and ADD are legal.");
+        eco.food = 130; eco.wood = 0; eco.gold = 25;
+        Agree("resource-bound");
+        eco.food = eco.wood = eco.gold = 10000; eco.maxPopulation = eco.currentPopulation + 1;
+        Agree("population-bound");
+        eco.food = eco.wood = eco.gold = eco.numberEssence = 0;
+        var broke = Agree("broke");
+        Check(broke.train.Count == 0 && broke.build.Count == 0 && broke.operations.Count == 0, "No resources: nothing is legal.");
+        eco.food = food; eco.wood = wood; eco.gold = gold; eco.numberEssence = essence; eco.maxPopulation = cap;
     }
 
     private static void Check(bool ok, string message) { if (!ok) throw new InvalidOperationException(message); }

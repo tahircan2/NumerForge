@@ -713,6 +713,9 @@ def get_situation_brief(session_id: str, conversation_id: str | None = None) -> 
             "economy": {k: v for k, v in economy.items() if k != "source"},
             "army": army,
             "selected_units": selected,
+            # Host GameActionValidator gates without tile/target (T2.3): trainable now with the most it accepts,
+            # constructible types (tile from get_build_sites), operations a ready Numeric Adept can pay for.
+            "legal_actions": snap.get("legal_actions") if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "in_production": in_production if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "buildings": buildings if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "own_farms": own_farms if snapshot else {"error": BRIDGE_UNAVAILABLE},

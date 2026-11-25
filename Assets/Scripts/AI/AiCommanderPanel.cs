@@ -1177,11 +1177,12 @@ public class AiCommanderPanel : MonoBehaviour
 
         Debug.Log($"[AiCommander PASS] {team} plan '{plan.plan_id}' validated, executing: {plan.summary}");
         var executed = new List<string>();
-        int failed = ExecutePlanActionsAuthoritative(plan, team, executed);
+        int failed = ExecutePlanActionsAuthoritative(plan, team, executed, out int residual);
         report = FormatReport(executed);
         if (failed > 0)
         {
-            reason = $"{failed} action(s) failed after validation; plan partially executed";
+            reason = residual == 0 ? $"{failed} action(s) failed after validation; plan rolled back, nothing executed"
+                : $"{failed} action(s) failed after validation; plan rolled back except {residual} research/cast/move order(s) that cannot be undone";
             return false;
         }
         reason = plan.summary;
@@ -1268,10 +1269,13 @@ public class AiCommanderPanel : MonoBehaviour
     }
 
     // Runs only after ExecutePlanOnHost validated the plan, so every call below is a direct host call.
-    // Returns how many actions failed; validation simulates the whole plan, so any failure is a validator gap.
-    // `report` gets one FormatReport entry per action.
-    private static int ExecutePlanActionsAuthoritative(ActionPlanData plan, string team, List<string> report)
+    // All or nothing (T3.1): TRAIN and BUILD can be undone with a refund, so they run first; RESEARCH, CAST and MOVE
+    // cannot and run only after every undoable action succeeded. On the first failure the rest is skipped and the done
+    // TRAIN/BUILD actions are undone. Returns how many actions failed (validation simulates the whole plan, so a failure
+    // is a validator gap); `residual` = undo-less actions that had already run. `report`: one FormatReport entry per action.
+    private static int ExecutePlanActionsAuthoritative(ActionPlanData plan, string team, List<string> report, out int residual)
     {
+        residual = 0;
         if (plan?.actions == null) return 0;
         var net = NetworkedActionRequest.Instance;
         if (net == null)
@@ -1286,10 +1290,17 @@ public class AiCommanderPanel : MonoBehaviour
         var planBuilders = new HashSet<WorkerUnit>();
         var reservedMovers = GameActionValidator.MoveReservations(plan.actions.ConvertAll(GameActionValidator.ActionDataToDictionary));
         int failed = 0;
+        var undo = new List<Action>();
+        var entries = new string[plan.actions.Count];
+        var order = new List<int>();
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < plan.actions.Count; i++)
+                if (Undoable(plan.actions[i]) == (pass == 0)) order.Add(i);
 
-        for (int actionIndex = 0; actionIndex < plan.actions.Count; actionIndex++)
+        foreach (int actionIndex in order)
         {
             var action = plan.actions[actionIndex];
+            if (failed > 0) { entries[actionIndex] = "-"; continue; }
             bool ok = false;
             NetworkedActionRequest.HostRejectReason = null;
             switch (action.actionType)
@@ -1307,6 +1318,7 @@ public class AiCommanderPanel : MonoBehaviour
                         Building producer = net.FindBestProductionBuilding(team, bType, unitType);
                         bool queued = producer != null && net.ExecuteHostTrainValidation(team, bType, producer.buildingId, unitType,
                             rally ? TileToWorld(rallyTile) : (Vector3?)null, plan.plan_id, actionIndex);
+                        if (queued) undo.Add(() => producer.CancelLastQueuedUnit());
                         ok &= queued;
                     }
                     Debug.Log($"[AiCommander Execute] TRAIN_UNIT: {trainCount}x {action.unitType} queued at {bType}.");
@@ -1343,7 +1355,7 @@ public class AiCommanderPanel : MonoBehaviour
                     WorkerUnit assignedWorker = PickBuilder(FindObjectsByType<WorkerUnit>(), team, buildPos, planBuilders, reservedMovers);
 
                     ok = assignedWorker != null && net.ExecuteHostBuildValidation(team, assignedWorker.unitId, buildType, buildPos, plan.plan_id, actionIndex);
-                    if (ok) planBuilders.Add(assignedWorker);
+                    if (ok) { planBuilders.Add(assignedWorker); undo.Add(assignedWorker.CancelConstruction); }
                     if (ok && feedback != null) feedback.PlayObeliskPing(buildPos);
                     break;
                 }
@@ -1372,17 +1384,30 @@ public class AiCommanderPanel : MonoBehaviour
                     break;
             }
 
-            report.Add(ok ? (action.actionType == "TRAIN_UNIT" ? "Q" : "S")
-                          : $"X:{NetworkedActionRequest.HostRejectReason ?? "failed after validation"}");
+            entries[actionIndex] = ok ? (action.actionType == "TRAIN_UNIT" ? "Q" : "S")
+                                      : $"X:{NetworkedActionRequest.HostRejectReason ?? "failed after validation"}";
             if (!ok)
             {
                 failed++;
                 Debug.LogError($"[AiCommander Execute FAIL] {team} plan '{plan.plan_id}': {action.actionType} failed after validation " +
                                $"({action.unitType}{action.buildingType}{action.technologyId}{action.operationType} {action.targetUnitId}).");
             }
+            else if (!Undoable(action)) residual++;
         }
+        if (failed > 0)
+        {
+            // shortcut: a RESEARCH/CAST/MOVE that already ran stays (no undo for orders and casts); they run last, so
+            // only a failing undo-less action after another one leaves `residual` > 0. Add a research cancel if it shows up.
+            for (int i = undo.Count - 1; i >= 0; i--) undo[i]();
+            for (int i = 0; i < entries.Length; i++)
+                if (entries[i][0] != 'X' && Undoable(plan.actions[i])) entries[i] = "-";
+            Debug.LogWarning($"[AiCommander Execute] {team} plan '{plan.plan_id}': rolled back {undo.Count} undoable step(s); {residual} undo-less action(s) had run.");
+        }
+        report.AddRange(entries);
         return failed;
     }
+
+    private static bool Undoable(ActionData a) => a.actionType == "TRAIN_UNIT" || a.actionType == "BUILD";
 
     private static void SpawnSpellEffect(Vector3 pos, string op)
     {
