@@ -38,7 +38,12 @@ public class ProactiveAlertService : MonoBehaviour
         public readonly Dictionary<string, float> lastRaised = new Dictionary<string, float>();
         public int lastObeliskTarget;
         public int lastWeatherWarnCycleKey = -1;
+        public int lastKills, lastLost, battleKills, battleLost, knownArmy;
+        public float lastDeath = -1f;
     }
+
+    // Outcome events feed the AI only; they have no HUD strings.
+    private static readonly HashSet<string> Silent = new HashSet<string> { "OBELISK_TARGET", "ENEMY_ARMY_DESTROYED", "BATTLE_WON", "BATTLE_LOST", "BUILDING_LOST" };
 
     private static readonly string[] BothTeams = { "Player1", "Player2" };
     private readonly Dictionary<string, TeamAlerts> teams = new Dictionary<string, TeamAlerts>();
@@ -70,6 +75,61 @@ public class ProactiveAlertService : MonoBehaviour
         CheckPopulation(team);
         CheckObelisk(team);
         CheckWeather(team);
+        CheckOutcomes(team);
+    }
+
+    /// <summary>Population of enemy soldiers (not Workers or Scouts) the team sees or remembers: its own fog memory only.</summary>
+    public static int KnownEnemyArmy(string team)
+    {
+        var fog = FogOfWarManager.Instance;
+        if (fog == null) return 0;
+        int pop = 0;
+        foreach (var s in fog.LastSeenUnits(team).Values)
+            if (IsArmy(s.type)) pop += GameData.GetUnit(s.type).populationCost;
+        return pop;
+    }
+
+    public static bool IsArmy(UnitType type) => type != UnitType.Worker && type != UnitType.Scout;
+
+    // Reads only the team's own kill/loss counters and its fog memory, so a fight the player never saw cannot show up.
+    // MatchStats records on the authority only: clients raise none, and their AI runs on the host anyway.
+    private void CheckOutcomes(string team)
+    {
+        var t = For(team);
+        int i = team == "Player2" ? 1 : 0;
+        int kills = MatchStats.Current.kills[i], lost = MatchStats.Current.lost[i];
+        if (kills < t.lastKills || lost < t.lastLost) { t.battleKills = t.battleLost = t.knownArmy = 0; t.lastDeath = -1f; } // new match
+        else if (kills > t.lastKills || lost > t.lastLost)
+        {
+            t.battleKills += kills - t.lastKills;
+            t.battleLost += lost - t.lastLost;
+            t.lastDeath = Time.time;
+        }
+        t.lastKills = kills;
+        t.lastLost = lost;
+
+        // Fog memory forgets an enemy only after its timeout or once the team sees where it died; the recent kill rules out the timeout.
+        int known = KnownEnemyArmy(team);
+        if (known == 0 && t.knownArmy > 0 && t.battleKills > 0)
+            Raise(team, "ENEMY_ARMY_DESTROYED", null, 0f, $"No enemy soldiers are known any more: the enemy army you saw is destroyed ({t.battleKills} enemy units killed in this fight)");
+        t.knownArmy = known;
+
+        var c = GameData.Constants.advisor;
+        if (t.lastDeath < 0f || Time.time - t.lastDeath < c.battleQuietSeconds) return;
+        if (t.battleKills + t.battleLost >= c.battleMinDeaths && t.battleKills != t.battleLost)
+        {
+            bool won = t.battleKills > t.battleLost;
+            Raise(team, won ? "BATTLE_WON" : "BATTLE_LOST", null, 0f, $"Battle {(won ? "won" : "lost")}: the enemy lost {t.battleKills} units, you lost {t.battleLost}");
+        }
+        t.battleKills = t.battleLost = 0;
+        t.lastDeath = -1f;
+    }
+
+    /// <summary>Building.DestroyBuilding: the owner's own loss, never fogged.</summary>
+    public void BuildingLost(Building b)
+    {
+        if (b.teamId == "Player1" || b.teamId == "Player2")
+            Raise(b.teamId, "BUILDING_LOST", b.transform.position, 0f, $"Your {b.buildingType} was destroyed");
     }
 
     private TeamAlerts For(string team)
@@ -161,7 +221,7 @@ public class ProactiveAlertService : MonoBehaviour
         // The remote team's alerts only feed its AI on the host; they never show on the host's screen.
         if (team != LocalTeam) return;
         // The Obelisk already announces its public task on both peers; keep one player-facing card.
-        if (type != "OBELISK_TARGET") HudOverlay.Toast(UiText.Format("alert." + type, displayValues), NotificationGroup.General, at);
+        if (!Silent.Contains(type)) HudOverlay.Toast(UiText.Format("alert." + type, displayValues), NotificationGroup.General, at);
         Debug.Log($"[Alert] {type}: {message}");
     }
 
