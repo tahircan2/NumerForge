@@ -5,7 +5,7 @@ route, so this serves laya.Agent() fitted on validated LLM labels (Agent.fit's c
   python -I laya_sidecar.py --labels <strategy.jsonl> [--labels ...] --teach-file <labels.jsonl> [--device cuda]
   gateway: AI_LAYA_URL=http://127.0.0.1:8791
 
-Labels: AI_STRATEGY_LOG rows with ok and a posture (Laya's own rows skipped) plus the teach file. POST /teach appends a
+Labels: AI_STRATEGY_LOG rows with ok, a posture and provider "openai" (paid teacher only) plus the teach file. POST /teach appends a
 validated LLM posture to the teach file. Under --min-labels it stays unfitted and answers route "review" (zero-shot is
 chance level), so the gateway keeps using the LLM.
 """
@@ -56,7 +56,8 @@ def describe(s: dict) -> str:
 def label_of(row) -> tuple[dict, str] | None:
     if not isinstance(row, dict) or not isinstance(row.get("situation"), dict):
         return None
-    if row.get("ok") is False or row.get("model") == "laya" or row.get("posture") not in POSTURE["criteria"]:
+    # Owner 2026-11-25: only the paid teacher (mini/luna) labels; the dev provider's (Mistral) and Laya's own rows do not.
+    if row.get("ok") is False or row.get("provider") != "openai" or row.get("posture") not in POSTURE["criteria"]:
         return None
     return row["situation"], row["posture"]
 
@@ -107,7 +108,8 @@ class Sidecar:
         with self.file_lock:
             self.teach_file.parent.mkdir(parents=True, exist_ok=True)
             with self.teach_file.open("a", encoding="utf-8") as f:
-                f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "situation": lab[0], "posture": lab[1]}) + "\n")
+                f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "situation": lab[0], "posture": lab[1],
+                                    "provider": "openai"}) + "\n")
         return True
 
 

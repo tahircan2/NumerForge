@@ -1607,7 +1607,7 @@ def log_strategy(trace, situation: dict, postures: list[dict], investments: list
            if isinstance(trace.get(k), t) and not isinstance(trace.get(k), bool) and len(str(trace[k])) <= 40}
     row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "trace": tag, "situation": situation,
            "postures": [p["name"] for p in postures], "investments": investments,
-           **{k: result.get(k) for k in ("ok", "posture", "invest", "focus", "reason", "error_code", "latency_ms", "model", "usd")}}
+           **{k: result.get(k) for k in ("ok", "posture", "invest", "focus", "reason", "error_code", "latency_ms", "model", "usd", "provider")}}
     try:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with _qa_log_lock, open(path, "a", encoding="utf-8") as f:
