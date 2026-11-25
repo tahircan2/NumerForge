@@ -1738,3 +1738,24 @@ def test_tool_free_path_streams_stages_within_a_second():
     _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, direct=True)
     props = list(agent_runner.AiReply.model_json_schema()["properties"])
     assert props[:2] == ["kind", "message"] and list(agent_runner._MODEL_PLAN_SCHEMA["properties"])[0] == "summary"
+
+
+def test_static_prefix_gets_a_cache_breakpoint_only_where_supported():
+    """T1.5: luna (GPT-5.6+) caches only up to breakpoints; mini's request stays as it was."""
+    import asyncio
+    import agent_runner
+    prefix = agent_runner._static_prefix("m")
+
+    class Base:
+        def __init__(self, supports):
+            self.model_name, self.profile = "m", {"openai_supports_prompt_cache_breakpoints": supports}
+
+        async def _map_messages(self, *a, **kw):
+            return prefix + "\n\nbrief", [{"role": "user", "content": "q"}]
+
+    model = agent_runner._CachedPrefixModel(Base)
+    instructions, items = asyncio.run(model(True)._map_messages([], {}, None))
+    assert not isinstance(instructions, str)
+    assert items[0]["content"][0] == {"type": "input_text", "text": prefix, "prompt_cache_breakpoint": {"mode": "explicit"}}
+    assert items[1:] == [{"role": "developer", "content": "brief"}, {"role": "user", "content": "q"}]
+    assert asyncio.run(model(False)._map_messages([], {}, None)) == (prefix + "\n\nbrief", [{"role": "user", "content": "q"}])
