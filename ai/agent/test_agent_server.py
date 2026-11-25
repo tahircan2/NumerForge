@@ -1414,9 +1414,15 @@ def test_facts_say_how_many_units_fit_and_follow_up_names_the_house():
     facts = agent_runner.situation_facts(brief)
     assert facts["max_now"]["Spearman"] == 1
     text = agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=brief)))
-    assert "Spearman (up to 1 now" in text, text
+    assert "Spearman (up to 1 now, limited by resources)" in text, text  # 30 gold = one Spearman
     brief["legal_actions"]["train"] = []  # the Barracks queue is full: still trainable later, none now
-    assert "Spearman (up to 0 now" in agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=brief)))
+    assert "Spearman (up to 0 now, limited by queue room" in agent_runner._facts_instructions(
+        SimpleNamespace(deps=SimpleNamespace(brief=brief)))
+    # Luna TR-P1: plenty of resources and population but a full queue is not a resource shortfall.
+    rich = dict(brief, economy=dict(brief["economy"], food=480, gold=320, current_population=5),
+                legal_actions={"train": [{"unit_type": "Spearman", "max_count": 2}]})
+    assert "Spearman (up to 2 now, limited by queue room (resources and population allow more; nothing is missing))" \
+        in agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=rich)))
     plan = {"actions": [{"action_type": "BUILD", "building_type": "House", "target_tile": {"x": 1, "y": 1}}]}
     roomy = dict(brief, economy=dict(brief["economy"], current_population=5))
     assert agent_runner.redundant_problem("Okay, go ahead and plan it.", plan, roomy)

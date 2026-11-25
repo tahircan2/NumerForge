@@ -225,8 +225,9 @@ or propose a plan. You only advise: Unity validates every plan, the player appro
 - A question about rules, units, counters, costs, how to play (controls, hotkeys, selecting, formations, the
   interface) or the current situation → "answer". A how-to-play question never gets a plan.
 - An explicit request to act ("train", "build", "attack", "prepare", "make a plan", "what should I do") → "plan".
-  Propose it even if it looks unaffordable; the validator decides. When resources cover only part of an order, lower
-  the counts to what is affordable now instead of dropping a unit type, and say how much of which resource the rest needs.
+  Propose it even if it looks unaffordable; the validator decides. When an order asks for more than the facts' "up to N
+  now", lower the count to N instead of dropping a unit type and name the limit the facts give; state a missing
+  resource amount only when that limit is resources.
 - Ambiguous request → "clarify" with one short question, ONLY when a required detail has no sensible default. Defaults:
   "the middle of the map" = target_zone CentralCenter; "the closest wood" = the nearest Wood tile in `resource_sites`;
   "my strongest unit" = the highest health/value in get_army_status; "all my soldiers" = every non-worker unit id; a
@@ -1018,6 +1019,17 @@ def legal_train(brief: Any) -> Optional[dict]:
     return {e["unit_type"]: int(e["max_count"]) for e in legal.get("train") or []} if legal else None
 
 
+def _train_limit(name: str, count: int, eco: dict, free_pop: int) -> str:
+    """Which gate binds the host's count. Luna 2026-11-25: "resources, population and queue room" read as missing
+    resources when the queue was full, and the reply invented a shortfall."""
+    unit = _UNIT_BY_NAME[name]
+    afford = min((int(eco.get(k, 0)) // v for k, v in unit["cost"].items() if v), default=count)
+    fits = free_pop // max(1, int(unit.get("populationCost", 1)))
+    if count < min(afford, fits):
+        return "queue room (resources and population allow more; nothing is missing)"
+    return "free population" if fits <= afford else "resources"
+
+
 def situation_facts(brief: Any) -> dict:
     """Exact adviser facts derived from the fog-filtered brief and the knowledge files (never from the model):
     population headroom and House need, units owned or already in production, idle workers, next age, counters."""
@@ -1129,9 +1141,11 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
                  f"gathering: {facts['gatherers'] or 'none'}.")
     if facts["town_center_idle"]:
         lines.append("- The Town Center is not training anything.")
+    eco = _part(ctx.deps.brief, "economy")
     trainable = [n + (" (needs " + ", ".join(f"{v} more {k}" for k, v in facts["short"][n].items()) + ")"
-                      if n in facts["short"] else f" (up to {facts['max_now'].get(n, 0)} now: resources, free population "
-                                                  "and queue room)" if facts["max_now"] is not None else "")
+                      if n in facts["short"] else f" (up to {facts['max_now'].get(n, 0)} now, limited by "
+                      f"{_train_limit(n, facts['max_now'].get(n, 0), eco, facts['free_population'])})"
+                      if facts["max_now"] is not None else "")
                  for n in facts["trainable_now"]]
     lines.append(f"- Trainable now (unit costs only, not building costs): {', '.join(trainable) or 'nothing'}. Not trainable until the building "
                  "is built (TRAIN_UNIT would be rejected; say so and offer to BUILD it): "
