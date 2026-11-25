@@ -1,0 +1,141 @@
+{
+ "rows": 227,
+ "gold": 83,
+ "gold_src": {
+  "log": 63,
+  "luna_gate": 20
+ },
+ "gold_mix": {
+  "Boom": 28,
+  "Rush": 28,
+  "Timing": 10,
+  "Defend": 17
+ },
+ "mistral_labels": 73,
+ "bar_auto_lb": 0.8,
+ "runs": {
+  "20261125T194345101": 63,
+  "20261125T115253278": 14,
+  "20261125T094309321": 6
+ },
+ "rule": {
+  "agree": "52/83",
+  "agree_lb": 0.519,
+  "auto": "83/83",
+  "auto_agree": "52/83",
+  "auto_lb": 0.519,
+  "passed": false,
+  "luna_to_pred": {
+   "Boom>Boom": 26,
+   "Boom>Rush": 1,
+   "Boom>Tech": 1,
+   "Defend>Defend": 17,
+   "Rush>Boom": 12,
+   "Rush>Tech": 5,
+   "Rush>Timing": 11,
+   "Timing>Boom": 1,
+   "Timing>Timing": 9
+  },
+  "by_src": {
+   "log": "37/63",
+   "luna_gate": "15/20"
+  },
+  "latency_ms": 0.007
+ },
+ "laya_m": {
+  "agree": "33/83",
+  "agree_lb": 0.299,
+  "auto": "0/83",
+  "auto_agree": "0/0",
+  "auto_lb": 0.0,
+  "passed": false,
+  "luna_to_pred": {
+   "Boom>Boom": 23,
+   "Boom>Rush": 2,
+   "Boom>Tech": 3,
+   "Defend>Boom": 8,
+   "Defend>Defend": 6,
+   "Defend>Timing": 3,
+   "Rush>Boom": 5,
+   "Rush>Defend": 8,
+   "Rush>Rush": 3,
+   "Rush>Tech": 7,
+   "Rush>Timing": 5,
+   "Timing>Boom": 3,
+   "Timing>Tech": 6,
+   "Timing>Timing": 1
+  },
+  "by_src": {
+   "log": "22/63",
+   "luna_gate": "11/20"
+  },
+  "p50_ms": 76.7
+ },
+ "laya_l": {
+  "agree": "30/83",
+  "agree_lb": 0.266,
+  "auto": "0/83",
+  "auto_agree": "0/0",
+  "auto_lb": 0.0,
+  "passed": false,
+  "luna_to_pred": {
+   "Boom>Boom": 21,
+   "Boom>Rush": 3,
+   "Boom>Tech": 3,
+   "Boom>Timing": 1,
+   "Defend>Boom": 4,
+   "Defend>Defend": 4,
+   "Defend>Rush": 2,
+   "Defend>Tech": 7,
+   "Rush>Boom": 6,
+   "Rush>Defend": 5,
+   "Rush>Rush": 5,
+   "Rush>Tech": 9,
+   "Rush>Timing": 3,
+   "Timing>Boom": 2,
+   "Timing>Defend": 2,
+   "Timing>Rush": 2,
+   "Timing>Tech": 4
+  },
+  "by_src": {
+   "log": "21/63",
+   "luna_gate": "9/20"
+  },
+  "p50_ms": 76.0
+ },
+ "laya_ml": {
+  "agree": "34/83",
+  "agree_lb": 0.31,
+  "auto": "11/83",
+  "auto_agree": "2/11",
+  "auto_lb": 0.051,
+  "passed": false,
+  "luna_to_pred": {
+   "Boom>Boom": 23,
+   "Boom>Defend": 1,
+   "Boom>Rush": 1,
+   "Boom>Tech": 2,
+   "Boom>Timing": 1,
+   "Defend>Boom": 6,
+   "Defend>Defend": 3,
+   "Defend>Rush": 4,
+   "Defend>Tech": 1,
+   "Defend>Timing": 3,
+   "Rush>Boom": 7,
+   "Rush>Defend": 4,
+   "Rush>Rush": 6,
+   "Rush>Tech": 5,
+   "Rush>Timing": 6,
+   "Timing>Boom": 4,
+   "Timing>Defend": 2,
+   "Timing>Tech": 2,
+   "Timing>Timing": 2
+  },
+  "by_src": {
+   "log": "25/63",
+   "luna_gate": "9/20"
+  },
+  "p50_ms": 78.2
+ },
+ "mistral_vs_gold_same_situation": "9/18"
+}
