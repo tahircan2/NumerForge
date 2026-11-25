@@ -409,6 +409,7 @@ class Deps:
     order: bool = False  # AI-SPEED-02: a train / research order planned without tools
     knowledge: Optional[list] = None  # AI-SPEED-01: records already retrieved for a question answered without tools
     need_tools_reason: Optional[str] = None  # T0.1: why the tool-less try handed the question to the tool loop
+    check_stage: Optional[Callable[[], None]] = None  # T1.4: the tool-free path tells the player it is checking
     follow_up: Optional[dict] = None  # T1.2: what the previous turns were about, from the chat memory
 
 
@@ -798,6 +799,8 @@ def _held_instructions(ctx: RunContext[Deps]) -> str:
 
 
 async def _check_direct(ctx: RunContext[Deps], reply: DirectReply) -> AiReply:
+    if ctx.deps.check_stage and not reply.need_tools:
+        ctx.deps.check_stage()
     actions = (reply.plan or {}).get("actions") or []
     plain_order = (ctx.deps.order and reply.kind == "plan" and actions and all(
         isinstance(a, dict) and a.get("action_type") in _DIRECT_ORDER_ACTIONS
@@ -1535,6 +1538,9 @@ async def _check_reply(ctx: RunContext[Deps], reply: AiReply) -> AiReply:
 
 _PROGRESS = {"Turkish": ("Oyun verisi okunuyor: {}…", "Cevap yazılıyor ve doğrulanıyor…", "Cevap düzeltiliyor…"),
              "English": ("Reading game data: {}…", "Writing and checking the answer…", "Correcting the answer…")}
+# T1.4: the tool-free path has no tool calls to report, so it names its three stages.
+_STAGES = {"Turkish": ("Durum okunuyor…", "Plan hazırlanıyor…", "Doğrulanıyor…"),
+           "English": ("Reading the situation…", "Preparing the plan…", "Checking the plan…")}
 
 
 def progress_text(tool: str, language: str, answers_started: int) -> str:
@@ -1710,6 +1716,9 @@ class AgentService:
 
     async def _ask(self, query: str, session_id: str, conversation_id: Optional[str], ticket: Optional[str],
                    on_partial: Optional[Callable[[str], None]] = None, cancelled=None) -> dict:
+        stages = _STAGES[question_language(query)]
+        if on_partial:  # before the MCP session opens: a cold start takes about a second
+            on_partial(stages[0])
         await self._open()
         history = []
         if conversation_id:
@@ -1753,6 +1762,9 @@ class AgentService:
                                        for t in deps.prefetch)
         if quick or deps.prefetch:
             answer_only = {"max_tokens": MAX_TOKENS["answer"]} if quick and not deps.order else None
+            if on_partial:
+                on_partial(stages[1])
+                deps.check_stage = lambda: on_partial(stages[2])
             result = await self._direct.run(query, model_settings=answer_only, **run)
             route = "direct" if quick else "prefetch"
             if getattr(result.output, "need_tools", False):  # (the counter fallback returns a plain AiReply)
@@ -1761,6 +1773,7 @@ class AgentService:
                 deps.knowledge, deps.validation, deps.first_plan_valid, deps.counter_fallback = None, None, None, False
                 # What was already read stays (see _held_instructions): the tool loop is offered only the other tools.
                 deps.order, deps.busy_warned = False, False
+                deps.check_stage = None
                 # The first try took seconds and the game moved on: the loop starts from a fresh read (a few ms each),
                 # never from the state the discarded try saw. A read that fails now is offered to the loop as a tool.
                 names = ["get_situation_brief", *(deps.prefetch or {})]

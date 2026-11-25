@@ -1614,3 +1614,27 @@ def test_bare_move_order_is_always_a_clarify():
     for q in ("Ordu düşman merkezine gitsin.", "Send the army to the Obelisk", "5 mızrakçı üret"):
         assert agent_runner.no_place_problem(q, False, train) is None, q
     assert agent_runner.no_place_problem("Ordu gitsin.", True, train) is None  # an earlier turn named the place
+
+
+def test_tool_free_path_streams_stages_within_a_second():
+    """T1.4: the tool-free path names its stages (reading → preparing → checking) while a slow model works; the first
+    line reaches the player within 1 s. The visible text (message, then the plan's summary) is generated first."""
+    import time
+    import agent_runner
+    from pydantic_ai.models.function import FunctionModel
+    from pydantic_ai.messages import ModelResponse, ToolCallPart
+
+    def fn(messages, info):
+        time.sleep(1.5)  # a slow provider: the player must not wait on silence
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"kind": "answer", "message": "Süvari."})])
+
+    def body(url, svc):
+        start, lines = time.perf_counter(), []
+        reply = svc.ask("Okçulara karşı en iyi birim hangisi?", "Player1",
+                        on_partial=lambda text: lines.append((time.perf_counter() - start, text)))
+        assert reply["route"] == "direct" and reply["response"] == "Süvari.", reply
+        assert [t for _, t in lines] == list(agent_runner._STAGES["Turkish"]), lines
+        assert lines[0][0] < 1.0 and lines[2][0] - lines[1][0] >= 1.5, lines  # stage 2 waits on the model
+    _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, direct=True)
+    props = list(agent_runner.AiReply.model_json_schema()["properties"])
+    assert props[:2] == ["kind", "message"] and list(agent_runner._MODEL_PLAN_SCHEMA["properties"])[0] == "summary"
