@@ -124,5 +124,37 @@
     "revealSeconds": 0,
     "description": "Might = 0 (derivative-inspired reset). Area effect: applies to every visible enemy military unit within 3 m of the target. No parameter.",
     "radius": 3
+  },
+  {
+    "id": "macro_raid_economy_v1",
+    "type": "macro",
+    "version": 1,
+    "name": "RAID_ECONOMY",
+    "aliases": ["Ekonomiye baskın", "Baskın", "Raid", "Economy raid"],
+    "units": ["Cavalry", "Spearman", "Archer"],
+    "maxUnits": 6,
+    "targetBuildings": ["GatheringCamp", "Farm"],
+    "description": "Goal macro: up to 6 Cavalry, Spearmen or Archers nearest the target attack the nearest known enemy Gathering Camp or Farm. The game picks the units and the target."
+  },
+  {
+    "id": "macro_attack_base_v1",
+    "type": "macro",
+    "version": 1,
+    "name": "ATTACK_BASE",
+    "aliases": ["Üsse saldır", "Ana binaya saldır", "Attack base"],
+    "units": ["Spearman", "Archer", "Cavalry", "Siege", "NumericAdept"],
+    "maxUnits": 40,
+    "targetBuildings": ["TownCenter"],
+    "description": "Goal macro: every soldier attacks the known enemy Town Center. The game picks the units and the target."
+  },
+  {
+    "id": "macro_expand_v1",
+    "type": "macro",
+    "version": 1,
+    "name": "EXPAND",
+    "aliases": ["Genişle", "Yeni kamp", "Expand"],
+    "build": "GatheringCamp",
+    "workers": 2,
+    "description": "Goal macro: build a Gathering Camp beside the nearest explored resource no drop-off serves and train 2 Workers. The game picks the tile."
   }
 ]

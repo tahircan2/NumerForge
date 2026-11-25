@@ -1931,6 +1931,12 @@
       "keyed": true
     },
     {
+      "key": "plan.step.goal",
+      "en": "Goal {0}: the game picks units and target",
+      "tr": "Hedef {0}: birlikleri ve hedefi oyun seçer",
+      "keyed": true
+    },
+    {
       "key": "reason.age",
       "en": "Requires Age {0}",
       "tr": "Çağ {0} gerekir",
@@ -2841,8 +2847,8 @@
     },
     {
       "key": "ai.plan.age",
-      "en": "Plan waiting · {0} s",
-      "tr": "Plan bekliyor · {0} sn",
+      "en": "Plan waiting · {0}/{1} s",
+      "tr": "Plan bekliyor · {0}/{1} sn",
       "keyed": true
     },
     {

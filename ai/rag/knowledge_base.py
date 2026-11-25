@@ -175,6 +175,9 @@ def rule_summary() -> str:
     for o in by_type.get("operation", []):
         n = f"{o['paramMin']}-{o['paramMax']}" if o.get("paramMax") else "-"
         lines.append(f"- {o['name']} | {o['essenceCost']} | {o['age']} | {o['target']} | {n} | {o['cooldown']}")
+    if by_type.get("macro"):
+        lines += ["", "Goal macros (action GOAL with this `goal`; the game picks units, target and tile): name | effect"]
+        lines += [f"- {m['name']} | {m['description'].removeprefix('Goal macro: ')}" for m in by_type["macro"]]
     weather = next((r["data"].get("weatherEffects") for r in records() if r["id"] == "game_constants_v1"), None)
     if weather:
         lines += ["", "Weather in the Contested Center (multipliers; Clear = 1.0):"]

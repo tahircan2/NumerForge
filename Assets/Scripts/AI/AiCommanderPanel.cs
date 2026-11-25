@@ -63,7 +63,7 @@ public class AiCommanderPanel : MonoBehaviour
     // ── Runtime state ─────────────────────────────────────────────────────
     [NonSerialized] private ActionPlanData _pendingPlan;  // Section 64.1: single pending plan
     private int _layoutState = -1;  // RefreshLayout: what is on screen now (plan shown, approvable, retry)
-    private float _planShownAt, _nextAgeTick;  // real time: a waiting plan shows its age, the host still revalidates on approval
+    private float _planShownAt, _nextAgeTick;  // game time, as the host's STALE_PLAN limit counts it; the host still revalidates on approval
     [NonSerialized] private ActionPlanData _shownPlan;    // last plan on screen, approvable or not (Why / Fix read it)
     private readonly List<(TMP_Text label, ActionData action, string prefix, string suffix)> costRows = new();
     private readonly HashSet<(Unit, string)> previewCasts = new();
@@ -598,7 +598,8 @@ public class AiCommanderPanel : MonoBehaviour
         if (_pendingPlan != null && !queryBusy && Time.unscaledTime >= _nextAgeTick)
         {
             _nextAgeTick = Time.unscaledTime + 1f;
-            SetText(queryStatusText, UiText.Format("ai.plan.age", Mathf.FloorToInt(Time.unscaledTime - _planShownAt)));
+            SetText(queryStatusText, UiText.Format("ai.plan.age", Mathf.FloorToInt(Time.time - _planShownAt),
+                Mathf.FloorToInt(GameData.Constants.advisor.planStaleSeconds)));
         }
         if (GameVictoryManager.Instance != null && GameVictoryManager.Instance.IsGameEnded)
         {
@@ -670,7 +671,7 @@ public class AiCommanderPanel : MonoBehaviour
         bool rejected = verdict != null && verdict.validation_status != "valid";
         _shownPlan = plan;
         _pendingPlan = rejected ? null : plan;   // Overwrites previous (Section 64.1); a rejected plan is never approvable
-        _planShownAt = Time.unscaledTime;
+        _planShownAt = Time.time;
         _nextAgeTick = 0f;
         _currentPlayerId = playerId;
         PopulateUI(plan, verdict);
@@ -764,7 +765,8 @@ public class AiCommanderPanel : MonoBehaviour
 
                     // Section 64.3: cost is calculated from UNITY authoritative data, not from LLM
                     string mark = check == null ? "" : check.valid ? "<color=#7CD67C>[OK]</color> " : "<color=#FF7A6E>[X]</color> ";
-                    string prefix = $"{mark}<b>{Plain(action?.description)}</b>\n<color=#E8C77A>";
+                    string prefix = $"{mark}<b>{Plain(action?.description)}</b>"
+                        + (string.IsNullOrEmpty(action?.reason) ? "" : $" <color=#C9D3DD><i>— {Plain(action.reason)}</i></color>") + "\n<color=#E8C77A>";
                     string suffix = "</color>";
                     if (check != null && !check.valid)
                         suffix += $"\n<color=#FF9A8E>{Plain(UiText.Reason($"[{check.code}: {check.message}]"))}</color>";
@@ -1531,6 +1533,7 @@ public class ActionData
     public int operation_value;
     public string targetUnitId;
     public string target_unit_id;
+    public string goal;         // GOAL only: an operations.json macro name (GoalMacros)
 
     public void Normalize()
     {
@@ -1551,6 +1554,7 @@ public class ActionData
             else if (actionType == "BUILD") description = UiText.Format("plan.step.build", UiText.Translate(buildingType));
             else if (actionType == "RESEARCH") description = UiText.Format("plan.step.research", UiText.Translate(technologyId));
             else if (actionType == "CAST_OPERATION") description = UiText.Format("plan.step.cast", UiText.Translate(operationType), targetUnitId);
+            else if (actionType == "GOAL") description = UiText.Format("plan.step.goal", goal);
         }
     }
 }

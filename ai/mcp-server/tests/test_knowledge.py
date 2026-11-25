@@ -83,4 +83,7 @@ def test_rule_summary_is_small_and_from_the_data():
         assert f"| {u['populationCost']} | {u['hp']} | {u['baseDamage']} |" in line, line
         assert all(f"{v}{k[0].upper()}" in line for k, v in u["cost"].items() if v), line
     for o in json.loads((knowledge_base.KNOWLEDGE_DIR / "operations.json").read_text(encoding="utf-8")):
+        if o["type"] == "macro":
+            assert re.search(rf"^- {o['name']} \| ", summary, re.M), o["name"]
+            continue
         assert re.search(rf"^- {o['name']} \| {o['essenceCost']} \| {o['age']} \|", summary, re.M), o["name"]

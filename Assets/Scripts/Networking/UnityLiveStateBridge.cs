@@ -124,6 +124,7 @@ public class UnityLiveStateBridge : MonoBehaviour
         try { plan = JsonUtility.FromJson<ActionPlanData>(json); } catch (ArgumentException) { }
         if (plan == null) return JsonUtility.ToJson(dto);
         plan.Normalize();
+        plan.actions = GoalMacros.Expand(plan.actions, team);
         var (allValid, results) = GameActionValidator.ValidatePlan(plan.actions, null, team);
         dto.all_valid = allValid;
         for (int i = 0; i < results.Count; i++)
@@ -540,7 +541,7 @@ public class UnityLiveStateBridge : MonoBehaviour
 
     /// <summary>A Gathering Camp belongs beside the resource it serves: per resource type, the free tile next to the
     /// nearest explored node that is not already near a Town Center or camp, marked with what it is near.</summary>
-    private static void AddCampTiles(BuildSiteDto site, string teamId, int footprint, int w, int h, float cell)
+    internal static void AddCampTiles(BuildSiteDto site, string teamId, int footprint, int w, int h, float cell)
     {
         var fog = FogOfWarManager.Instance;
         var drops = new List<Vector3>();
