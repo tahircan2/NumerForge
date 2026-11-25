@@ -1091,6 +1091,9 @@ def test_direct_answer_takes_one_request_and_falls_back_when_facts_are_missing()
         assert second["route"] == "direct_fallback" and second["step_count"] == 3, second
         assert second["response"] == "3 altın." and second["tools_called"] == ["get_player_resources"], second
         assert "answered without tools" not in seen[-1][1], "the tool path keeps its unchanged instructions"
+        # T1.3: the static prefix comes first on both paths; only the tool loop is told to call tools.
+        assert all(s[1].lstrip().startswith(agent_runner.SYSTEM_PROMPT.strip()) for s in (seen[0], seen[-1]))
+        assert agent_runner.TOOL_PROMPT not in seen[0][1] and agent_runner.TOOL_PROMPT in seen[-1][1]
         assert caps == [agent_runner.MAX_TOKENS["answer"]] * 2 + [agent_runner.MAX_TOKENS["plan"]] * 2, caps
         third = svc.ask("Üssümün yanına bir ev inşa et.", "Player1")
         assert third["route"] == "tools" and third["step_count"] == 2, third
@@ -1276,6 +1279,7 @@ def test_prefetched_request_is_one_model_request():
         assert first["tools_called"] == list(agent_runner.PREFETCH_TOOLS) + ["get_weather_forecast",
                                                                               "search_game_knowledge"], first
         assert "### search_game_knowledge" in seen[0][1], "the request's knowledge records ride along"
+        assert "### get_weather_forecast" not in seen[0][1], "T1.3: the brief's weather is not repeated"
         assert seen[0][0] == [] and "w-idle" in seen[0][1] and "handled without tool calls" in seen[0][1], seen[0]
         assert first["action_plan"]["actions"][0]["target_tile"] == {"x": 7, "y": 9}, "a prefetched tile is a known tile"
         assert '"x": 7' in first["tool_outputs"], "prefetched data counts as tool data for the number check"
