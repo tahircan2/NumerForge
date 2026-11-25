@@ -329,6 +329,30 @@ what is happening or what to do). Before a plan read what it needs (`get_army_st
 `get_build_sites`, `estimate_plan_cost`). The rule summary has the numbers; call `search_game_knowledge` for
 descriptions and rule text."""
 
+# T2.4: static, so the cached prefix stays one text; numbers stay in the rule summary and the situation facts.
+PRINCIPLES_PROMPT = """## Strategy by `phase` (what to do / how to win)
+- UNDER_ATTACK: defend first. Pull soldiers to the base, counters to the attackers seen; economy only after.
+- ENEMY_ARMY_DESTROYED: the enemy has no known army now; do not build more army. Use the army you have: raid known enemy
+  buildings and Workers (the Town Center wins), expand the economy (Workers, a GatheringCamp, the next age).
+- ARMY_ADVANTAGE: attack now with the army you have, at a known enemy building; keep production running behind it.
+- EARLY_ECONOMY: Workers and gathering first, a House before the cap; soldiers only against a threat seen.
+- EXPAND: grow economy and tech (more gatherers, next age), then the production building for the counter you need.
+- No phase in the data: follow "How to play" alone.
+
+Examples (game data abbreviated):
+- phase ENEMY_ARMY_DESTROYED, 6 own Spearmen idle, enemy TownCenter last seen, player: "ne yapmalıyım?" → kind "plan":
+  MOVE_GROUP the 6 Spearmen to the enemy TownCenter tile, TRAIN_UNIT Worker from the idle Town Center; no Archers.
+- phase UNDER_ATTACK, enemy Cavalry near the base, player: "what now?" → kind "plan": MOVE_GROUP soldiers to
+  `base_tile`, TRAIN_UNIT Spearman (counters Cavalry); `message` says defend first.
+- phase EARLY_ECONOMY, 3 idle Workers, player: "kazanmak için plan ver" → kind "plan": the idle Workers to the missing
+  resource, Workers from the idle Town Center, a Scout toward `enemy_side`; no soldiers yet."""
+
+
+def principles_for(model_name: str) -> list:
+    """T2.4: AI_PRINCIPLES_OFF (model names or "all") turns the block off for a model it makes worse."""
+    off = {m.strip() for m in os.getenv("AI_PRINCIPLES_OFF", "").split(",") if m.strip()}
+    return [] if "all" in off or model_name in off else [PRINCIPLES_PROMPT]
+
 
 class Evidence(BaseModel):
     tool: str
@@ -1583,7 +1607,7 @@ class AgentService:
             StdioTransport(command=sys.executable, keep_alive=True, **_mcp_launch()),
             process_tool_call=_call_with_session, tool_error_behavior="failed")
         self._agent = Agent(model or _paid_model(), output_type=AiReply,
-                            instructions=[SYSTEM_PROMPT, RULE_SUMMARY, TOOL_PROMPT, _brief_instructions, _facts_instructions,
+                            instructions=[SYSTEM_PROMPT, RULE_SUMMARY, *principles_for(self.model_name), TOOL_PROMPT, _brief_instructions, _facts_instructions,
                                           _language_instructions,
                                           _counter_instructions, _resource_instructions, _held_instructions,
                                           _follow_up_instructions],
@@ -1596,7 +1620,7 @@ class AgentService:
                             model_settings=dict(_model_settings(REASONING_EFFORT), max_tokens=MAX_TOKENS["plan"]))
         self._agent.output_validator(_check_reply)
         self._direct = Agent(self._agent.model, output_type=DirectReply,
-                             instructions=[SYSTEM_PROMPT, RULE_SUMMARY, _brief_instructions, _facts_instructions,
+                             instructions=[SYSTEM_PROMPT, RULE_SUMMARY, *principles_for(self.model_name), _brief_instructions, _facts_instructions,
                                            _language_instructions, _counter_instructions, _direct_instructions,
                                            _follow_up_instructions],
                              deps_type=Deps, retries=ONE_CORRECTION, defer_model_check=True,

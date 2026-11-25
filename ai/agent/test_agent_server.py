@@ -999,6 +999,15 @@ def test_budget_blocks_all_paid_gateway_entries(monkeypatch, budget, seed, expec
     assert agent_runner.spend().get("calls", 0) == 0
 
 
+def test_principles_can_be_turned_off_per_model(monkeypatch):
+    import agent_runner
+    assert agent_runner.principles_for("gpt-6-luna") == [agent_runner.PRINCIPLES_PROMPT]
+    monkeypatch.setenv("AI_PRINCIPLES_OFF", "gpt-5.4-mini, other")
+    assert agent_runner.principles_for("gpt-5.4-mini") == [] and agent_runner.principles_for("gpt-6-luna")
+    monkeypatch.setenv("AI_PRINCIPLES_OFF", "all")
+    assert agent_runner.principles_for("gpt-6-luna") == []
+
+
 def test_list_price_reporting_is_separate_from_budget_authority():
     """Legacy report estimates retain their format; unknown models cannot use this fallback to spend."""
     import agent_runner
@@ -1094,6 +1103,8 @@ def test_direct_answer_takes_one_request_and_falls_back_when_facts_are_missing()
         # T1.3: the static prefix comes first on both paths; only the tool loop is told to call tools.
         assert all(s[1].lstrip().startswith(agent_runner.SYSTEM_PROMPT.strip()) for s in (seen[0], seen[-1]))
         assert agent_runner.TOOL_PROMPT not in seen[0][1] and agent_runner.TOOL_PROMPT in seen[-1][1]
+        # T2.4: the phase principles sit in the static prefix of both paths, before any per-request section.
+        assert all(0 < s[1].find(agent_runner.PRINCIPLES_PROMPT) < s[1].find("## Live situation") for s in (seen[0], seen[-1]))
         assert caps == [agent_runner.MAX_TOKENS["answer"]] * 2 + [agent_runner.MAX_TOKENS["plan"]] * 2, caps
         third = svc.ask("Üssümün yanına bir ev inşa et.", "Player1")
         assert third["route"] == "tools" and third["step_count"] == 2, third
