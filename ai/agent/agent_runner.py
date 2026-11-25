@@ -981,6 +981,7 @@ _AGES = {r["data"]["age"]: r["data"] for r in knowledge_base.records() if r["typ
 _POP_CEILING = next(r["data"]["populationCeiling"] for r in knowledge_base.records() if r["type"] == "constants")
 _HOUSE_BONUS = _BUILDINGS["House"]["populationBonus"]
 _UNIT_BY_NAME = {u["name"]: u for u in _UNITS}
+_NON_SOLDIERS = ("Worker", "Scout")  # the host's known-army count skips these too (game_constants advisor)
 
 
 def _part(brief: dict, key: str) -> dict:
@@ -1052,6 +1053,13 @@ def situation_facts(brief: Any) -> dict:
     seen = {**facts["seen_earlier"], **(_part(brief, "visible_enemies").get("by_type") or {})}
     facts["counters"] = {t: [u["name"] for u in _beaters(_UNIT_BY_NAME[t])]
                          for t in seen if t in _UNIT_BY_NAME and _beaters(_UNIT_BY_NAME[t])}
+    # T2.5 soft mask: legal is not sensible. With the enemy army gone, counters and new soldiers are not offered.
+    facts["army_destroyed"] = brief.get("phase") == "ENEMY_ARMY_DESTROYED"
+    facts["deferred_soldiers"] = []
+    if facts["army_destroyed"]:
+        facts["counters"] = {}
+        facts["deferred_soldiers"] = [n for n in facts["trainable_now"] if n not in _NON_SOLDIERS]
+        facts["trainable_now"] = [n for n in facts["trainable_now"] if n in _NON_SOLDIERS]
     return facts
 
 
@@ -1106,6 +1114,12 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
     lines.append(f"- Trainable now (unit costs only, not building costs): {', '.join(trainable) or 'nothing'}. Not trainable until the building "
                  "is built (TRAIN_UNIT would be rejected; say so and offer to BUILD it): "
                  + (", ".join(f"{u} needs {b}" for u, b in facts["needs_building"].items()) or "none") + ".")
+    if facts["army_destroyed"]:
+        lines.append("- Phase ENEMY_ARMY_DESTROYED: the enemy army was destroyed and no enemy soldier is known. Do NOT "
+                     "suggest or plan more soldiers or counters" + (f" ({', '.join(facts['deferred_soldiers'])} are "
+                     "trainable but not needed now)" if facts["deferred_soldiers"] else "") + " unless the player asks "
+                     "for them. Suggest instead: raid with the army already owned (known enemy buildings, the Town "
+                     "Center wins, or enemy Workers), and expand (Workers, a GatheringCamp, the next age).")
     nxt = facts.get("next_age")
     if nxt:
         need = [f"{v} more {k}" for k, v in nxt["missing_resources"].items()]
@@ -1126,7 +1140,7 @@ def win_plan_problem(question: str, plan: dict) -> Optional[str]:
         return None
     return ("A request for a plan to win or for what to do gets several actions (up to 8): add every other move the "
             "situation facts allow right now (idle workers to work, Workers from an idle Town Center, the building the "
-            "wood allows, a Scout toward the enemy side while its base is unknown (enemy_base_known false), counter units), not only the first "
+            "wood allows, a Scout toward the enemy side while its base is unknown (enemy_base_known false), counter units unless the enemy army is destroyed), not only the first "
             "move. Keep one action only if the facts allow nothing else" + _SILENT_FIX)
 
 
@@ -1196,6 +1210,9 @@ def shortfall_problem(message: str, plan: Optional[dict], brief: Any) -> Optiona
     return None
 
 
+_ARMY_WORD = re.compile(r"\b(asker\w*|soldier\w*|army|ordu\w*|troops?|military)\b", re.IGNORECASE)
+
+
 def redundant_problem(question: str, plan: dict, brief: Any) -> Optional[str]:
     """Why a plan spends on what the facts say is not needed (a House with population to spare, a second Scout), or
     None. A question that names the thing itself is the player's choice."""
@@ -1205,6 +1222,8 @@ def redundant_problem(question: str, plan: dict, brief: Any) -> Optional[str]:
     words = knowledge_base.tokens(question)
     asked_house = any(_building_at(w) == "House" for w in words)
     asked_scout = any(_unit_at(w) is _UNIT_BY_NAME["Scout"] for w in words)
+    asked_units = {u["name"] for w in words if (u := _unit_at(w))}
+    asked_army = bool(_ARMY_WORD.search(question))
     for i, a in enumerate(plan.get("actions") or []):
         if (a.get("action_type") == "BUILD" and a.get("building_type") == "House" and not asked_house
                 and not facts["house_needed"]):
@@ -1218,6 +1237,11 @@ def redundant_problem(question: str, plan: dict, brief: Any) -> Optional[str]:
                 and facts.get("nothing_to_explore")):
             return (f"action {i + 1}: every zone is already explored, so a Scout finds "
                     "nothing new; drop this TRAIN_UNIT.")
+        if (a.get("action_type") == "TRAIN_UNIT" and facts["army_destroyed"] and a.get("unit_type") not in _NON_SOLDIERS
+                and a.get("unit_type") not in asked_units and not asked_army):
+            return (f"action {i + 1}: the enemy army was destroyed (phase ENEMY_ARMY_DESTROYED), so more "
+                    f"{a.get('unit_type')} are not needed; drop this TRAIN_UNIT and raid with the army already owned "
+                    "or expand the economy instead.")
     return None
 
 

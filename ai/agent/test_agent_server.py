@@ -1559,3 +1559,31 @@ def test_shortfall_amount_in_message_is_computed_by_the_game():
     assert check("Kışla için 50 Odun eksik.")  # 150 wood after this plan leaves 50: 100 short
     assert check("Biraz daha, 50 altın eksik.") is None  # nothing named: nothing to check against
     assert agent_runner.shortfall_problem("5 Okçu için 120 Altın daha gerekir.", None, {}) is None
+
+
+def test_enemy_army_destroyed_masks_soldier_suggestions():
+    """T2.5 observation scenario: the enemy army is gone, Archers were seen before; no Archer/counter is offered."""
+    from types import SimpleNamespace
+    import agent_runner
+    brief = {"phase": "ENEMY_ARMY_DESTROYED",
+             "economy": {"current_population": 12, "max_population": 30, "food": 900, "wood": 600, "gold": 400},
+             "army": {"worker": 8, "spearman": 6, "activity": {}}, "in_production": {},
+             "buildings": {"TownCenter": {"count": 1, "under_construction": 0},
+                           "Barracks": {"count": 1, "under_construction": 0},
+                           "ArcheryRange": {"count": 1, "under_construction": 0}},
+             "technology": {"current_age": 1}, "visible_enemies": {"count": 0, "by_type": {}},
+             "enemies_seen_earlier": {"Spearman": {"count": 5, "seen_s_ago": 30, "zones": []}},
+             "enemy_buildings": [{"building_type": "TownCenter", "visibility": "last_seen", "seen_s_ago": 31}]}
+    text = agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=brief)))
+    assert "Phase ENEMY_ARMY_DESTROYED" in text and "raid" in text and "countered by" not in text, text
+    trainable = next(line for line in text.splitlines() if line.startswith("- Trainable now"))
+    assert "Archer" not in trainable.split("Not trainable")[0], trainable
+    archers = {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Archer", "count": 5}]}
+    assert "ENEMY_ARMY_DESTROYED" in agent_runner.redundant_problem("ne yapmalıyım?", archers, brief)
+    assert agent_runner.redundant_problem("5 okçu üret", archers, brief) is None  # the player asked for it
+    assert agent_runner.redundant_problem("asker üret", archers, brief) is None
+    workers = {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Worker", "count": 2}]}
+    assert agent_runner.redundant_problem("ne yapmalıyım?", workers, brief) is None
+    brief["phase"] = "ARMY_ADVANTAGE"
+    assert "countered by" in agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=brief)))
+    assert agent_runner.redundant_problem("ne yapmalıyım?", archers, brief) is None
