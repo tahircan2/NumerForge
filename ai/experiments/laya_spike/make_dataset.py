@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-PER_LABEL = int(sys.argv[1]) if len(sys.argv) > 1 else 24
+PER_LABEL = int(sys.argv[1]) if __name__ == "__main__" and len(sys.argv) > 1 else 24
 OUT = Path(__file__).with_name("situations.jsonl" if PER_LABEL == 24 else f"situations_{PER_LABEL * 5}.jsonl")
 PROFILE = next(d for d in json.loads((ROOT / "ai/bot/bot_profiles.json").read_text("utf-8"))["difficulties"]
                if d.get("llmStrategist"))

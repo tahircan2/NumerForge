@@ -64,7 +64,14 @@ ONE_CORRECTION = {"tools": 2, "output": 1}
 DEV_PROVIDER = "" if getattr(sys, "frozen", False) else os.getenv("AI_DEV_PROVIDER", "").strip().lower()
 REQUEST_TIMEOUT_S = 300 if DEV_PROVIDER else 60  # Dev request spacing (AI_DEV_RPM) stretches a question past a minute.
 # Single model source for agent, gateway and benchmark: OPENAI_MODEL in ai/mcp-server/.env.
-MODEL_NAME = (os.getenv("AI_DEV_MODEL", "ministral-14b-latest") if DEV_PROVIDER
+# provider: (key env var, OpenAI-compatible base URL, default model, default requests/minute)
+DEV_PROVIDERS = {"mistral": ("MISTRAL_API_KEY", "https://api.mistral.ai/v1", "ministral-14b-latest", 2),
+                 # Free tier (2026-11-26): RPM is shown only per project in AI Studio, so 5 is a guess under the lowest
+                 # free Flash limit seen; Flash answered 503 "high demand" there, flash-lite answered. google-genai is not
+                 # a dependency, hence the OpenAI-compatible URL; its correction round fails 400 (thought_signature).
+                 "gemini": ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/",
+                            "gemini-3.5-flash-lite", 5)}
+MODEL_NAME = (os.getenv("AI_DEV_MODEL", DEV_PROVIDERS.get(DEV_PROVIDER, ("", "", "unknown-dev-model"))[2]) if DEV_PROVIDER
               else os.getenv("OPENAI_MODEL", "gpt-5.4-mini"))  # presentation model (owner 2026-10-08)
 # Low effort keeps a tool round trip near the 3 s target (plan A1); raise it in .env if answers get shallow.
 REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "low")
@@ -138,14 +145,14 @@ def _paid_model():
     from pydantic_ai.providers.openai import OpenAIProvider
     if DEV_PROVIDER:
         # Same budget gate at zero price. An unknown provider fails closed instead of falling back to a paid endpoint.
-        if DEV_PROVIDER != "mistral":
+        if DEV_PROVIDER not in DEV_PROVIDERS:
             raise BudgetError()
-        # No SDK retry: requests are spaced to the free limit (measured 2 per minute, 2026-11-24); a 429 still
-        # surfaces as `rate_limited`.
-        client = AsyncOpenAI(api_key=os.getenv("MISTRAL_API_KEY") or "not-configured", max_retries=0,
-                             base_url="https://api.mistral.ai/v1")
+        key_env, base_url, _, default_rpm = DEV_PROVIDERS[DEV_PROVIDER]
+        # No SDK retry: requests are spaced to the free limit (Mistral measured 2 per minute, 2026-11-24); a 429
+        # still surfaces as `rate_limited`.
+        client = AsyncOpenAI(api_key=os.getenv(key_env) or "not-configured", max_retries=0, base_url=base_url)
         model = OpenAIChatModel(MODEL_NAME, provider=OpenAIProvider(openai_client=client))
-        rpm = float(os.getenv("AI_DEV_RPM") or 2)
+        rpm = float(os.getenv("AI_DEV_RPM") or default_rpm)
         # Mistral answers HTTP 422 to OpenAI's service_tier "default" and store; a free tier has no list price to protect.
         return BudgetModel(model, _ledger, {MODEL_NAME: LIST_PRICES[MODEL_NAME]}, {},
                            60 / rpm if rpm > 0 else 0.0)
