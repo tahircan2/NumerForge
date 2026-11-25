@@ -745,6 +745,7 @@ def test_strategy_sees_phase_and_events():
     assert out["ok"] and out["posture"] == "Rush" and out["reason"] == "ordu yok", out
     instructions, prompt = seen[0]
     assert "`phase`" in instructions and "`events`" in instructions
+    assert "`Defend` is offered only when" in instructions and "defence there is automatic" not in instructions
     sent = json.loads(prompt)["situation"]
     assert sent["phase"] == "ENEMY_ARMY_DESTROYED" and sent["events"] == ["ENEMY_ARMY_DESTROYED 12s ago"], sent
 
