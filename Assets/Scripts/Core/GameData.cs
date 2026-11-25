@@ -229,6 +229,7 @@ public static class GameData
         public int earlyEconomyWorkers;
         public int surplusStock;
         public float incomeWindowSeconds;
+        public float planStaleSeconds;
     }
 
     [Serializable]

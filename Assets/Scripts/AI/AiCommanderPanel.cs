@@ -1484,6 +1484,9 @@ public class ActionPlanData
     [NonSerialized] public string hostConversation;
     // Host only: what each MOVE_GROUP unit was doing when the plan was made (VisibilityService.Activity).
     [NonSerialized] public Dictionary<string, string> hostUnitJobs;
+    // Host only: game time and adviser phase when the plan was stored (AiRequestRouter.StaleReason).
+    [NonSerialized] public float hostMadeAt;
+    [NonSerialized] public string hostPhase;
     public string summary;
     public float confidence;
     public int snapshotVersion;

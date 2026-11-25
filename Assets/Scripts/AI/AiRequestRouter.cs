@@ -226,7 +226,31 @@ public class AiRequestRouter : MonoBehaviour
             if (unit != null && !unit.IsDead && unit.teamId == team && plan.actions.Exists(a => a.actionType == "MOVE_GROUP"
                 && a.unitIds != null && a.unitIds.Contains(unit.unitId)))
                 plan.hostUnitJobs[unit.unitId] = VisibilityService.Activity(unit);
+        plan.hostMadeAt = Time.time;
+        plan.hostPhase = ProactiveAlertService.Instance != null ? ProactiveAlertService.Instance.SignalsFor(team).phase : null;
         plans[team] = plan;
+    }
+
+    /// <summary>Why a waiting plan may no longer be approved, null while it is fresh. Checked on the Approve path right
+    /// before the validator's revalidation, in the validator's "[CODE: detail]" form.</summary>
+    public static string StaleReason(ActionPlanData plan, string team, float now, string phaseNow)
+    {
+        string Stale(string detail) => $"[{GameActionValidator.RejectionReason.StalePlan}: {detail}]";
+        float limit = GameData.Constants.advisor.planStaleSeconds;
+        if (limit > 0f && now - plan.hostMadeAt > limit)
+            return Stale($"the plan waited {Mathf.FloorToInt(now - plan.hostMadeAt)} s, longer than {Mathf.FloorToInt(limit)} s");
+        if (plan.hostPhase != null && phaseNow != null && phaseNow != plan.hostPhase)
+            return Stale($"the situation changed from {plan.hostPhase} to {phaseNow}");
+        foreach (var action in plan.actions)
+        {
+            if (string.IsNullOrEmpty(action.targetUnitId)) continue;
+            Unit target = null;
+            foreach (var u in FindObjectsByType<Unit>()) if (u != null && u.unitId == action.targetUnitId) { target = u; break; }
+            if (target == null || target.IsDead) return Stale($"target {action.targetUnitId} is gone");
+            if (target.teamId != team && !VisibilityService.IsEnemyVisible(team, target.transform.position))
+                return Stale($"target {action.targetUnitId} is out of sight");
+        }
+        return null;
     }
 
     /// <summary>True when a unit took up other work between the plan and its approval. A gatherer carrying its load
@@ -282,9 +306,12 @@ public class AiRequestRouter : MonoBehaviour
             return false;
         }
         if (instance == null || !instance.TakePlan(team, id, out var plan)) return false;
-        bool reassigned = approve && AnyReassigned(plan, team);
-        bool executed = approve && !reassigned && AiCommanderPanel.ExecutePlanOnHost(plan, team, out reason, out report);
+        var alerts = ProactiveAlertService.Instance;
+        string stale = approve ? StaleReason(plan, team, Time.time, alerts != null ? alerts.SignalsFor(team).phase : null) : null;
+        bool reassigned = approve && stale == null && AnyReassigned(plan, team);
+        bool executed = approve && stale == null && !reassigned && AiCommanderPanel.ExecutePlanOnHost(plan, team, out reason, out report);
         if (!approve) reason = "Plan reddedildi.";
+        if (stale != null) reason = stale;
         if (reassigned) reason = UiText.Format("ai.plan.reassigned");
         if (plan.hostConversation != null)
         {
