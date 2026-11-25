@@ -292,6 +292,85 @@ public static class AtomicPlanChecks
         finally { eco.food = food; eco.wood = wood; eco.gold = gold; eco.currentPopulation = pop; }
     }
 
+    // T3.2: a waiting plan goes stale by age, by an adviser phase change, or when its target is gone or out of sight.
+    private static void CheckPlanAging(Building producer)
+    {
+        float limit = GameData.Constants.advisor.planStaleSeconds;
+        Check(limit > 0f, "game_constants advisor.planStaleSeconds is loaded.");
+        var enemy = new GameObject("aging-enemy").AddComponent<Unit>();
+        enemy.unitId = "aging-enemy"; enemy.teamId = "Player2"; enemy.unitType = UnitType.Spearman;
+        enemy.currentHealth = enemy.maxHealth = 100;
+        var plan = new ActionPlanData { plan_id = Guid.NewGuid().ToString("N"), hostMadeAt = 10f, hostPhase = "EXPAND",
+            actions = new List<ActionData> { new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 } } };
+        string Reason(float now, string phase) => AiRequestRouter.StaleReason(plan, "Player1", now, phase);
+        bool IsStale(string r) => r != null && r.StartsWith("[" + GameActionValidator.RejectionReason.StalePlan + ":");
+        try
+        {
+            Check(Reason(10f + limit, "EXPAND") == null, "A plan within the age limit in the same phase is fresh.");
+            Check(IsStale(Reason(10f + limit + 1f, "EXPAND")), "A plan older than planStaleSeconds is STALE_PLAN.");
+            string phase = Reason(20f, "UNDER_ATTACK");
+            Check(IsStale(phase) && phase.Contains("EXPAND") && phase.Contains("UNDER_ATTACK"), $"A phase change makes the waiting plan stale ({phase}).");
+            Check(Reason(20f, null) == null, "No adviser phase known: age alone decides.");
+            Check(!string.IsNullOrEmpty(UiText.Reason(phase)), "The stale reason reads for the player.");
+            plan.actions.Add(new ActionData { actionType = "CAST_OPERATION", operationType = "ADD", targetUnitId = enemy.unitId });
+            Check(IsStale(Reason(20f, "EXPAND")) && Reason(20f, "EXPAND").Contains("out of sight"), "An enemy target out of sight is stale.");
+            enemy.currentHealth = 0;
+            Check(Reason(20f, "EXPAND")?.Contains("is gone") == true, "A dead target is stale.");
+            plan.actions[1].targetUnitId = "aging-missing";
+            Check(Reason(20f, "EXPAND")?.Contains("is gone") == true, "A vanished target is stale.");
+            CheckStalePhaseApproval(producer);
+            Debug.Log("[AtomicPlanChecks] PASS: plan aging (age, phase change, target gone or hidden, Approve path).");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(enemy.gameObject); }
+    }
+
+    // K1u through the real Approve path: the plan waits, the phase changes, Approve refuses it whole and consumes it.
+    private static void CheckStalePhaseApproval(Building producer)
+    {
+        var instance = typeof(ProactiveAlertService).GetProperty("Instance", BindingFlags.Static | BindingFlags.Public);
+        var previousAlerts = instance.GetValue(null);
+        bool cheats = DebugCheatManager.CheatsAvailable;
+        var alerts = new GameObject("aging-alerts").AddComponent<ProactiveAlertService>();
+        var eco = PlayerEconomy.Instance.GetEconomy("Player1");
+        int food = eco.food, pop = eco.currentPopulation, queue = producer.QueueCount;
+        var net = RTSNetworkManager.Instance;
+        bool host = net != null && net.isHost;
+        var lobby = net != null ? net.lobbyState : default;
+        try
+        {
+            if (net != null) { net.isHost = true; net.lobbyState = NetworkLobbyState.InGame; }
+            instance.SetValue(null, alerts); // Awake does not run in Edit Mode
+            DebugCheatManager.CheatsAvailable = true;
+            alerts.SignalsFor("Player1").phase = "EXPAND";
+            ActionPlanData Waiting()
+            {
+                var plan = new ActionPlanData { plan_id = Guid.NewGuid().ToString("N"), actions = new List<ActionData>
+                    { new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = 1 } } };
+                AiRequestRouter.RememberDebugPlan("Player1", plan);
+                return plan;
+            }
+            var stale = Waiting();
+            alerts.SignalsFor("Player1").phase = "UNDER_ATTACK";
+            Check(!AiRequestRouter.DecidePlan("Player1", stale.plan_id, true, out string reason, out _)
+                && reason.Contains(GameActionValidator.RejectionReason.StalePlan) && eco.food == food,
+                $"Approve after a phase change is refused as STALE_PLAN and changes nothing ({reason}).");
+            Check(!AiRequestRouter.DecidePlan("Player1", stale.plan_id, true, out _, out _), "The stale plan is consumed.");
+            var fresh = Waiting();
+            Check(AiRequestRouter.DecidePlan("Player1", fresh.plan_id, true, out reason, out _) && eco.food < food,
+                $"A plan approved in the phase it was made in runs ({reason}).");
+        }
+        finally
+        {
+            DebugCheatManager.CheatsAvailable = cheats;
+            if (net != null) { net.isHost = host; net.lobbyState = lobby; }
+            instance.SetValue(null, previousAlerts);
+            UnityEngine.Object.DestroyImmediate(alerts.gameObject);
+            AiRequestRouter.ForgetTeam("Player1");
+            while (producer.QueueCount > queue) producer.CancelLastQueuedUnit();
+            eco.food = food; eco.currentPopulation = pop;
+        }
+    }
+
     private static void CheckClientPlanAuthority(Building producer, TeamEconomyData economy)
     {
         var manager = RTSNetworkManager.Instance;
@@ -344,6 +423,7 @@ public static class AtomicPlanChecks
             CheckClientPlanAuthority(tc, eco);
             CheckThrowingEconomyObserver(tc, eco);
             CheckStaleApproval(tc, eco);
+            CheckPlanAging(tc);
             CheckAllOrNothingExecution(tc, eco);
             var target = new GameObject("duplicate-worker-name").AddComponent<Unit>();
             target.unitId = "atomic-target"; target.teamId = "Player1"; target.unitType = UnitType.Spearman;
