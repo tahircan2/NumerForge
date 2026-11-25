@@ -135,6 +135,7 @@ class BudgetModel(WrapperModel):
     _last_start = float("-inf")  # Last request sent, shared by every instance: questions, bot strategy and self-test.
     _session_nanos = 0  # Settled spend of this process; one process (game service or eval run) is one session.
     _session_lock = threading.Lock()
+    _pace_lock = threading.Lock()  # Strategy and question requests run asyncio.run on separate server threads.
 
     def __init__(self, model, ledger, prices, forced=OPENAI_FORCED, interval=0.0):
         super().__init__(model)
@@ -142,10 +143,26 @@ class BudgetModel(WrapperModel):
 
     async def _pace(self):
         # shortcut: spacing is per process, not per provider account; a 429 still surfaces as rate_limited.
-        # A waiter holds no slot: only a request that reaches the provider moves _last_start, so a cancelled,
-        # timed-out or budget-refused request never pushes later ones out (T4.1 queue growth).
-        while (wait := BudgetModel._last_start + self.interval - time.monotonic()) > 0:
+        # A waiter holds no slot: it claims one only when due, so a request cancelled or timed out while waiting
+        # never pushes later ones out (T4.1 queue growth); _start hands back the claim of a refused request.
+        while self.interval > 0:
+            with BudgetModel._pace_lock:
+                previous, now = BudgetModel._last_start, time.monotonic()
+                if (wait := previous + self.interval - now) <= 0:
+                    BudgetModel._last_start = now
+                    return previous, now
             await sleep(wait)
+        return None
+
+    async def _start(self, messages, settings, parameters):
+        claim = await self._pace()
+        try:
+            return self._reserve(messages, settings, parameters)
+        except Exception:
+            with BudgetModel._pace_lock:
+                if claim and BudgetModel._last_start == claim[1]:
+                    BudgetModel._last_start = claim[0]
+            raise
 
     def _settle(self, ledger, reservation, usage, prices, count, max_tokens):
         cost = ledger.settle(reservation, usage, prices, count, max_tokens)
@@ -172,10 +189,7 @@ class BudgetModel(WrapperModel):
 
     async def request(self, messages, model_settings, model_request_parameters):
         settings = self._bounded_settings(model_settings)
-        await self._pace()
-        ledger, reservation, prices, count = self._reserve(messages, settings, model_request_parameters)
-        if self.interval > 0:
-            BudgetModel._last_start = time.monotonic()
+        ledger, reservation, prices, count = await self._start(messages, settings, model_request_parameters)
         response = await self.wrapped.request(messages, settings, model_request_parameters)
         self._settle(ledger, reservation, response.usage, prices, count, settings["max_tokens"])
         return response
@@ -183,10 +197,7 @@ class BudgetModel(WrapperModel):
     @asynccontextmanager
     async def request_stream(self, messages, model_settings, model_request_parameters, run_context=None):
         settings = self._bounded_settings(model_settings)
-        await self._pace()
-        ledger, reservation, prices, count = self._reserve(messages, settings, model_request_parameters)
-        if self.interval > 0:
-            BudgetModel._last_start = time.monotonic()
+        ledger, reservation, prices, count = await self._start(messages, settings, model_request_parameters)
         async with self.wrapped.request_stream(messages, settings, model_request_parameters, run_context) as response:
             yield response
             self._settle(ledger, reservation, response.get().usage, prices, count, settings["max_tokens"])
