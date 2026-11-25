@@ -58,6 +58,16 @@ public class ProactiveAlertService : MonoBehaviour
 
     public AdvisorSignals SignalsFor(string team) => For(team).signals;
 
+    /// <summary>T4.2: the last `count` event types of `team` with their age, for the solo bot's strategy situation.</summary>
+    public string[] RecentEvents(string team, int count)
+    {
+        var alerts = For(team).alerts;
+        var list = new List<string>();
+        for (int i = Mathf.Max(0, alerts.Count - count); i < alerts.Count; i++)
+            list.Add($"{alerts[i].event_type} {Mathf.RoundToInt(Time.time - alerts[i].time)}s ago");
+        return list.ToArray();
+    }
+
     public static string Phase(bool underAttack, bool enemyArmyDestroyed, int knownEnemyArmy, float armyRatio, int workers, GameData.AdvisorConstants c)
     {
         if (underAttack) return "UNDER_ATTACK";

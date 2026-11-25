@@ -294,17 +294,46 @@ def test_local_bound_covers_the_wire_request_without_a_count_call(monkeypatch, t
 
 
 def test_spacing_delays_only_the_next_request_start(monkeypatch, tmp_path):
-    waits = []
+    clock, waits = [1000.0], []
     async def fake_sleep(seconds):
         waits.append(seconds)
+        clock[0] += seconds
+    monkeypatch.setattr(model_budget, "time", SimpleNamespace(monotonic=lambda: clock[0]))
     monkeypatch.setattr(model_budget, "sleep", fake_sleep)
-    monkeypatch.setattr(BudgetModel, "_next_start", 0.0)
+    monkeypatch.setattr(BudgetModel, "_last_start", float("-inf"))
     ledger = Ledger(tmp_path / "budget.db", .20, 0)
     reply = lambda m, i: ModelResponse([TextPart("OK")], usage=RequestUsage(input_tokens=100, output_tokens=10))
     for interval in (0.0, 30.0, 30.0):
         model = BudgetModel(FunctionModel(reply, model_name="gpt-6-luna"), lambda: ledger, PRICES, interval=interval)
         asyncio.run(model.request([], {}, ModelRequestParameters()))
-    assert len(waits) == 1 and 29 < waits[0] <= 30
+    assert waits == [30.0]
+
+
+def test_cancelled_or_refused_request_releases_its_pacing_slot(monkeypatch, tmp_path):
+    clock, waits, blocked = [1000.0], [], [True]
+    async def fake_sleep(seconds):
+        waits.append(seconds)
+        if blocked[0]:
+            await asyncio.sleep(3600)
+        clock[0] += seconds
+    monkeypatch.setattr(model_budget, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(model_budget, "sleep", fake_sleep)
+    monkeypatch.setattr(BudgetModel, "_last_start", float("-inf"))
+    ledger = Ledger(tmp_path / "budget.db", .20, 0)
+    reply = lambda m, i: ModelResponse([TextPart("OK")], usage=RequestUsage(input_tokens=100, output_tokens=10))
+    model = BudgetModel(FunctionModel(reply, model_name="gpt-6-luna"), lambda: ledger, PRICES, interval=30.0)
+    unpriced = BudgetModel(FunctionModel(reply, model_name="unpriced"), lambda: ledger, PRICES, interval=30.0)
+    async def scenario():
+        await model.request([], {}, ModelRequestParameters())  # Sent at t=1000.
+        with pytest.raises(asyncio.TimeoutError):  # Caller timeout while waiting for its slot.
+            await asyncio.wait_for(model.request([], {}, ModelRequestParameters()), 0.05)
+        blocked[0] = False
+        clock[0] += 30
+        with pytest.raises(BudgetError):  # Refused before reaching the provider.
+            await unpriced.request([], {}, ModelRequestParameters())
+        await model.request([], {}, ModelRequestParameters())
+    asyncio.run(scenario())
+    assert waits == [30.0] and clock[0] == 1030.0  # Old queue: the third request waited until t=1090.
 
 
 def test_bound_counts_only_the_instructions_that_are_sent():
