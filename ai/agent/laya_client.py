@@ -57,7 +57,7 @@ def teach(situation: dict, result: dict) -> None:
     """LLM teaching: a validated LLM posture becomes a Laya label. Background and best effort; never delays the reply."""
     if not (enabled() and result.get("ok") and result.get("model") != "laya" and result.get("posture")):
         return
-    body = {"situation": situation, "posture": result["posture"]}
+    body = {"situation": situation, "posture": result["posture"], "provider": result.get("provider")}
 
     def send():
         try:

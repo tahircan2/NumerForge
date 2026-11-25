@@ -29,10 +29,12 @@ def test_describe_and_labels():
     assert "short by 2" in text and "Seen enemy army 5" in text and "Bank 600" in text and "Stable" in text
     d = tempfile.mkdtemp()
     log = os.path.join(d, "strategy.jsonl")
-    rows = [{"situation": SIT, "ok": True, "posture": "Boom", "model": "m"},
-            {"situation": SIT, "ok": False, "posture": None},
+    rows = [{"situation": SIT, "ok": True, "posture": "Boom", "model": "gpt-6-luna", "provider": "openai"},
+            {"situation": SIT, "ok": False, "posture": None, "provider": "openai"},
             {"situation": SIT, "ok": True, "posture": "Rush", "model": "laya"},
-            {"situation": SIT, "ok": True, "posture": "Invent", "model": "m"}]
+            {"situation": SIT, "ok": True, "posture": "Tech", "model": "ministral-14b-latest", "provider": "mistral"},
+            {"situation": SIT, "ok": True, "posture": "Timing", "model": "ministral-14b-latest"},  # pre-filter Mistral row
+            {"situation": SIT, "ok": True, "posture": "Invent", "model": "m", "provider": "openai"}]
     with open(log, "w", encoding="utf-8") as f:
         f.write("\n".join(json.dumps(r) for r in rows) + "\nnot json\n")
     assert load_labels([log, os.path.join(d, "missing.jsonl")]) == [(SIT, "Boom")]
@@ -43,7 +45,9 @@ def test_gate_and_teach():
     teach = os.path.join(d, "labels.jsonl")
     cold = Sidecar([(SIT, "Boom")], teach, "cpu", min_labels=2, agent_factory=FakeAgent)
     assert cold.posture(SIT)["route"] == "review", "unfitted never answers auto"
-    assert cold.teach({"situation": SIT, "posture": "Defend"}) and not cold.teach({"situation": SIT, "posture": "x"})
+    assert cold.teach({"situation": SIT, "posture": "Defend", "provider": "openai"})
+    assert not cold.teach({"situation": SIT, "posture": "x", "provider": "openai"})
+    assert not cold.teach({"situation": SIT, "posture": "Rush", "provider": "mistral"})
     labels = load_labels([teach])
     assert labels == [(SIT, "Defend")]
     warm = Sidecar(labels * 2, teach, "cpu", min_labels=2, agent_factory=FakeAgent)
