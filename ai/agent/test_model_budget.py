@@ -362,3 +362,20 @@ def test_cached_input_settles_at_cached_rate():
     p = PRICES["gpt-5.4-mini"]
     assert _settled(1000, 900, 0, p) == _settled(100, 0, 0, p) + _settled(900, 900, 0, p)
     assert _settled(1000, 900, 0, p) < _charge(1000, 0, p) // 10
+
+
+def test_session_spend_warns_once_near_and_at_the_session_cap(monkeypatch, tmp_path, caplog):
+    monkeypatch.setattr(BudgetModel, "_session_nanos", 0)
+    monkeypatch.setattr(model_budget, "SESSION_CAP_USD", 0.00004)  # 40_000 nanos: warn at 32_000 and 40_000
+    ledger = Ledger(tmp_path / "budget.db", .20, 0)
+    reply = lambda m, i: ModelResponse([TextPart("OK")], usage=RequestUsage(input_tokens=100, output_tokens=10))
+    paid = BudgetModel(FunctionModel(reply, model_name="gpt-6-luna"), lambda: ledger, PRICES)  # 15_000 nanos each
+    free = BudgetModel(FunctionModel(reply, model_name="free"), lambda: ledger, {"free": (0.0, 0.0, 0.0)})
+    warnings = []
+    for model in (paid, paid, free, paid, paid):
+        caplog.clear()
+        with caplog.at_level("WARNING", logger="model_budget"):
+            asyncio.run(model.request([], {}, ModelRequestParameters()))
+        warnings.append(len(caplog.records))
+    assert warnings == [0, 0, 0, 1, 0]  # 15k, 30k, 30k, 45k crosses both marks in one warning, 60k stays quiet
+    assert BudgetModel._session_nanos == 60_000 == ledger.status()["charged"]

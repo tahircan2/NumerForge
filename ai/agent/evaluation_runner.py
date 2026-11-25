@@ -199,10 +199,20 @@ def intent_matches(kind: str, plan: dict | None, expected: dict) -> bool:
         all(action.get(key) == value for key, value in fields.items()) for action, fields in zip(actions, wanted)))
 
 
+def paid_full_run_warning(ids: list, count: int, what: str) -> str | None:
+    """T5.3: without EVAL_IDS a paid model runs the whole set; AGENTS.md asks for the smallest subset."""
+    if not ids and LIST_PRICES.get(MODEL_NAME) != (0.0, 0.0, 0.0):
+        return (f"[WARN] Paid model {MODEL_NAME} and no EVAL_IDS: all {count} {what} will run. "
+                "Set EVAL_IDS to the smallest subset that answers the question.")
+    return None
+
+
 def run_benchmark() -> dict:
     prompts = [json.loads(line) for line in PROMPTS_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
     ids = [i for i in os.getenv("EVAL_IDS", "").split(",") if i]  # a cheap subset, e.g. for a model A/B
     prompts = [p for p in prompts if not ids or p["id"] in ids]
+    if warning := paid_full_run_warning(ids, len(prompts), "prompts"):
+        print(warning)
     if _bridge("/health") is None:
         print(f"[WARN] Unity bridge not reachable at {BRIDGE_URL}: validator/security columns will be BRIDGE_UNAVAILABLE.")
     print(f"Model: {MODEL_NAME} | prompts: {len(prompts)}")
@@ -414,6 +424,8 @@ def run_multiturn(ask=run_agent_traced, out_dir: Path = OUT_DIR) -> dict:
     convs = [json.loads(line) for line in MULTITURN_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
     ids = [i for i in os.getenv("EVAL_IDS", "").split(",") if i]
     convs = [c for c in convs if not ids or c["id"] in ids or ids == ["final"] and c.get("final")]
+    if ask is run_agent_traced and (warning := paid_full_run_warning(ids, len(convs), "conversations")):
+        print(warning)
     rows = []
     for c in convs:
         conversation = f"eval-{c['id']}-{int(time.time())}"

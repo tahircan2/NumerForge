@@ -1,5 +1,7 @@
 """Durable reservations for individual provider requests, including agent retries."""
+import logging
 import sqlite3
+import threading
 import time
 from asyncio import sleep
 from contextlib import asynccontextmanager, closing
@@ -14,6 +16,9 @@ from pydantic_core import to_json
 MAX_OUTPUT_TOKENS = 8192
 MAX_INPUT_TOKENS = 272_000  # Stay below long-context pricing; checked against the local upper bound.
 PER_MESSAGE_TOKENS = 16  # Role/separator framing per message, plus one allowance for the request itself.
+SESSION_CAP_USD = 0.20  # Plan §8 session ceiling (T5.3): warned, not enforced; AI_BUDGET_USD is the hard cap.
+
+logger = logging.getLogger(__name__)
 
 
 class BudgetError(RuntimeError):
@@ -112,12 +117,14 @@ class Ledger:
         if (any(type(v) is not int or v < 0 for v in values) or not values[0]
                 or values[1] > values[0] or values[0] > input_bound or values[2] > output_bound):
             raise BudgetError()  # Missing/inconsistent usage leaves the full reservation committed.
+        cost = _settled(values[0], values[1], values[2], prices)
         try:
             with closing(self._connect()) as db, db:
                 db.execute("UPDATE charges SET charged=?, input=?, cached=?, output=? WHERE id=? AND charged IS NULL",
-                           (_settled(values[0], values[1], values[2], prices), *values, reservation))
+                           (cost, *values, reservation))
         except (OSError, sqlite3.Error) as e:
             raise BudgetError() from e
+        return cost
 
 
 # The only service-tier source: the ledger's list prices are Standard-tier prices, so no setting may override it (T0.5).
@@ -126,6 +133,8 @@ OPENAI_FORCED = {"openai_service_tier": "default", "openai_store": False}
 
 class BudgetModel(WrapperModel):
     _next_start = 0.0  # Shared by every instance in the process: questions, bot strategy and self-test.
+    _session_nanos = 0  # Settled spend of this process; one process (game service or eval run) is one session.
+    _session_lock = threading.Lock()
 
     def __init__(self, model, ledger, prices, forced=OPENAI_FORCED, interval=0.0):
         super().__init__(model)
@@ -140,6 +149,15 @@ class BudgetModel(WrapperModel):
         BudgetModel._next_start = start + self.interval
         if start > now:
             await sleep(start - now)
+
+    def _settle(self, ledger, reservation, usage, prices, count, max_tokens):
+        cost = ledger.settle(reservation, usage, prices, count, max_tokens)
+        with BudgetModel._session_lock:
+            before = BudgetModel._session_nanos
+            BudgetModel._session_nanos = after = before + cost
+        cap = _nanos(SESSION_CAP_USD)
+        if any(before < mark <= after for mark in (cap * 4 // 5, cap)):
+            logger.warning(f"AI session spend {after / 1e9:.4f} USD of the {SESSION_CAP_USD} USD session cap")
 
     def _reserve(self, messages, settings, parameters):
         ledger = self.ledger()
@@ -160,7 +178,7 @@ class BudgetModel(WrapperModel):
         await self._pace()
         ledger, reservation, prices, count = self._reserve(messages, settings, model_request_parameters)
         response = await self.wrapped.request(messages, settings, model_request_parameters)
-        ledger.settle(reservation, response.usage, prices, count, settings["max_tokens"])
+        self._settle(ledger, reservation, response.usage, prices, count, settings["max_tokens"])
         return response
 
     @asynccontextmanager
@@ -170,7 +188,7 @@ class BudgetModel(WrapperModel):
         ledger, reservation, prices, count = self._reserve(messages, settings, model_request_parameters)
         async with self.wrapped.request_stream(messages, settings, model_request_parameters, run_context) as response:
             yield response
-            ledger.settle(reservation, response.get().usage, prices, count, settings["max_tokens"])
+            self._settle(ledger, reservation, response.get().usage, prices, count, settings["max_tokens"])
 
     def _bounded_settings(self, model_settings):
         settings = dict(model_settings or {}, **self.forced)
