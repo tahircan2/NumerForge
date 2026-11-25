@@ -1154,16 +1154,16 @@ def test_order_ready_only_when_the_brief_shows_the_order_can_be_queued():
              "buildings": {"Barracks": {"count": 1, "under_construction": 0, "queued": 0},
                            "Academy": {"count": 1, "under_construction": 0, "queued": 0}}}
     ready = lambda q, **eco: agent_runner.order_ready(q, dict(brief, economy=dict(brief["economy"], **eco)))
+    assert not ready("Train a spearman"), "no host legal_actions: no count may be claimed, keep the tools"
+    # T2.3: a unit order is judged by the host validator's own count, never by a Python copy of its rules.
+    brief["legal_actions"] = {"train": [{"unit_type": "Spearman", "max_count": 3}], "build": [], "operations": []}
     assert ready("Kışladan 3 mızrakçı üret.") and ready("Train a spearman") and ready("Research Wheelbarrow")
-    assert not ready("Kışladan 3 mızrakçı üret.", food=179), "not enough food"
     facts = agent_runner.order_cost_facts("Kışladan 3 mızrakçı üret.", brief)
     assert "3 x Spearman" in facts and "180 food, 60 gold" in facts and "200 food, 100 gold" in facts, facts
     assert "uses 3, 10 free" in facts and "75 food, 50 wood" in agent_runner.order_cost_facts(
         "Research Wheelbarrow", brief), facts
-    assert not ready("Kışladan 3 mızrakçı üret.", current_population=18), "no population room"
-    assert not ready("6 mızrakçı üret", food=999, gold=999), "more than the queue holds"
-    assert not ready("Train 2 archers"), "no Archery Range"
-    assert not ready("Train 2 cavalry", food=999, gold=999), "Age II unit"
+    assert not ready("6 mızrakçı üret"), "more than the host accepts"
+    assert not ready("Train 2 archers"), "not in the host's legal list"
     assert not ready("İkinci çağa geçmek için araştırmayı başlat."), "400 food needed"
     assert ready("İkinci çağa geçmek için araştırmayı başlat.", food=400, gold=200)
     assert not ready("Train 2 spearmen and 3 archers", food=999, gold=999), "two units, two numbers"
@@ -1171,7 +1171,7 @@ def test_order_ready_only_when_the_brief_shows_the_order_can_be_queued():
     studying = dict(brief, buildings=dict(brief["buildings"], Academy={"count": 1, "under_construction": 0,
                                                                         "queued": 1, "researching": "IronSpears"}))
     assert not agent_runner.order_ready("Research Wheelbarrow", studying), "a research is already running"
-    busy = dict(brief, buildings=dict(brief["buildings"], Barracks={"count": 1, "under_construction": 0, "queued": 4}))
+    busy = dict(brief, legal_actions={"train": [{"unit_type": "Spearman", "max_count": 1}]})
     assert not agent_runner.order_ready("2 mızrakçı üret", busy), "queue room"
 
 
@@ -1377,8 +1377,15 @@ def test_facts_say_how_many_units_fit_and_follow_up_names_the_house():
     from pydantic_ai.messages import ModelRequest, UserPromptPart
     brief = {"economy": {"food": 200, "gold": 30, "wood": 500, "current_population": 18, "max_population": 20, "current_age": 1},
              "army": {}, "buildings": {"Barracks": {"count": 1, "under_construction": 0, "queued": 4}}}
+    assert agent_runner.situation_facts(brief)["max_now"] is None, "no host legal_actions: no count is claimed"
+    # T2.3: the count is the host validator's (GameActionValidator.LegalActions), not recomputed here.
+    brief["legal_actions"] = {"train": [{"unit_type": "Spearman", "max_count": 1}], "build": [], "operations": []}
     facts = agent_runner.situation_facts(brief)
-    assert facts["max_now"]["Spearman"] == 1, "food allows 3, gold 1, population 2, the queue 1"
+    assert facts["max_now"]["Spearman"] == 1
+    text = agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=brief)))
+    assert "Spearman (up to 1 now" in text, text
+    brief["legal_actions"]["train"] = []  # the Barracks queue is full: still trainable later, none now
+    assert "Spearman (up to 0 now" in agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=brief)))
     plan = {"actions": [{"action_type": "BUILD", "building_type": "House", "target_tile": {"x": 1, "y": 1}}]}
     roomy = dict(brief, economy=dict(brief["economy"], current_population=5))
     assert agent_runner.redundant_problem("Okay, go ahead and plan it.", plan, roomy)
