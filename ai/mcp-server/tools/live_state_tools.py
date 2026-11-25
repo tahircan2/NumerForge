@@ -715,7 +715,9 @@ def get_situation_brief(session_id: str, conversation_id: str | None = None) -> 
             "selected_units": selected,
             # Host GameActionValidator gates without tile/target (T2.3): trainable now with the most it accepts,
             # constructible types (tile from get_build_sites), operations a ready Numeric Adept can pay for.
-            "legal_actions": snap.get("legal_actions") if snapshot else {"error": BRIDGE_UNAVAILABLE},
+            # T5.2: only the three own-state lists of LegalActionsDto; any other host field never reaches the model.
+            "legal_actions": {k: v for k, v in (snap.get("legal_actions") or {}).items()
+                              if k in ("train", "build", "operations")} if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "in_production": in_production if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "buildings": buildings if snapshot else {"error": BRIDGE_UNAVAILABLE},
             "own_farms": own_farms if snapshot else {"error": BRIDGE_UNAVAILABLE},
