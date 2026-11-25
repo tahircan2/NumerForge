@@ -176,7 +176,8 @@ def test_default_client_disables_sdk_retry_and_uses_responses(monkeypatch):
     monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
     model = a._paid_model()
     assert model.wrapped.client.max_retries == 0
-    assert model.wrapped.__class__.__name__ == "OpenAIResponsesModel"
+    from pydantic_ai.models.openai import OpenAIResponsesModel
+    assert isinstance(model.wrapped, OpenAIResponsesModel)
     monkeypatch.setenv("OPENAI_BASE_URL", "https://example.invalid/v1")
     with pytest.raises(BudgetError):
         a._paid_model()
