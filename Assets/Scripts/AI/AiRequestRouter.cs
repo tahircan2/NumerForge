@@ -239,7 +239,7 @@ public class AiRequestRouter : MonoBehaviour
         float limit = GameData.Constants.advisor.planStaleSeconds;
         if (limit > 0f && now - plan.hostMadeAt > limit)
             return Stale($"the plan waited {Mathf.FloorToInt(now - plan.hostMadeAt)} s, longer than {Mathf.FloorToInt(limit)} s");
-        if (plan.hostPhase != null && phaseNow != null && phaseNow != plan.hostPhase)
+        if (plan.hostPhase != null && phaseNow != null && PhaseGroup(phaseNow) != PhaseGroup(plan.hostPhase))
             return Stale($"the situation changed from {plan.hostPhase} to {phaseNow}");
         foreach (var action in plan.actions)
         {
@@ -252,6 +252,9 @@ public class AiRequestRouter : MonoBehaviour
         }
         return null;
     }
+
+    // The worker count alone moves EARLY_ECONOMY to EXPAND, often because of the plan itself: not a new situation.
+    private static string PhaseGroup(string phase) => phase == "EARLY_ECONOMY" ? "EXPAND" : phase;
 
     /// <summary>True when a unit took up other work between the plan and its approval. A gatherer carrying its load
     /// is still on the same job; a unit that is now idle or holding is free; ATTACKING may be self-defence.</summary>

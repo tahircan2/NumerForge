@@ -311,6 +311,11 @@ public static class AtomicPlanChecks
             string phase = Reason(20f, "UNDER_ATTACK");
             Check(IsStale(phase) && phase.Contains("EXPAND") && phase.Contains("UNDER_ATTACK"), $"A phase change makes the waiting plan stale ({phase}).");
             Check(Reason(20f, null) == null, "No adviser phase known: age alone decides.");
+            Check(Reason(20f, "EARLY_ECONOMY") == null, "EXPAND back to EARLY_ECONOMY (a worker died) keeps the plan.");
+            plan.hostPhase = "EARLY_ECONOMY";
+            Check(Reason(20f, "EXPAND") == null, "The worker-count move EARLY_ECONOMY -> EXPAND keeps the plan.");
+            Check(IsStale(Reason(20f, "UNDER_ATTACK")), "EARLY_ECONOMY -> UNDER_ATTACK still stales the plan.");
+            plan.hostPhase = "EXPAND";
             Check(!string.IsNullOrEmpty(UiText.Reason(phase)), "The stale reason reads for the player.");
             plan.actions.Add(new ActionData { actionType = "CAST_OPERATION", operationType = "ADD", targetUnitId = enemy.unitId });
             Check(IsStale(Reason(20f, "EXPAND")) && Reason(20f, "EXPAND").Contains("out of sight"), "An enemy target out of sight is stale.");
@@ -358,6 +363,12 @@ public static class AtomicPlanChecks
             var fresh = Waiting();
             Check(AiRequestRouter.DecidePlan("Player1", fresh.plan_id, true, out reason, out _) && eco.food < food,
                 $"A plan approved in the phase it was made in runs ({reason}).");
+            alerts.SignalsFor("Player1").phase = "EARLY_ECONOMY";
+            var workers = Waiting();
+            int foodBefore = eco.food;
+            alerts.SignalsFor("Player1").phase = "EXPAND";
+            Check(AiRequestRouter.DecidePlan("Player1", workers.plan_id, true, out reason, out _) && eco.food < foodBefore,
+                $"A worker plan approved after EARLY_ECONOMY -> EXPAND runs ({reason}).");
         }
         finally
         {
