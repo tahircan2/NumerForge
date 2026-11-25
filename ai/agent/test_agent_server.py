@@ -1587,3 +1587,23 @@ def test_enemy_army_destroyed_masks_soldier_suggestions():
     brief["phase"] = "ARMY_ADVANTAGE"
     assert "countered by" in agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=brief)))
     assert agent_runner.redundant_problem("ne yapmalıyım?", archers, brief) is None
+
+
+def test_reply_message_is_capped_at_a_sentence_end():
+    import agent_runner
+    long = "Bir cümle burada bitiyor. " * 40
+    capped = agent_runner.AiReply(kind="answer", message=long).message
+    assert len(capped) <= agent_runner.MESSAGE_MAX and capped.endswith("."), capped
+    assert agent_runner.AiReply(kind="answer", message="Kısa.").message == "Kısa."
+    assert agent_runner.cap_message("x" * 900).endswith("…")
+
+
+def test_bare_move_order_is_always_a_clarify():
+    """T3.4: "Ordu gitsin." with no place has one intent, so a plan for it goes back as NO_PLACE every run."""
+    import agent_runner
+    train = {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 5, "target_zone": "CentralCenter"}]}
+    for q in ("Ordu gitsin.", "ordu gitsin", "Go!", "send them", "Askerler ilerlesin."):
+        assert agent_runner.no_place_problem(q, False, train), q
+    for q in ("Ordu düşman merkezine gitsin.", "Send the army to the Obelisk", "5 mızrakçı üret"):
+        assert agent_runner.no_place_problem(q, False, train) is None, q
+    assert agent_runner.no_place_problem("Ordu gitsin.", True, train) is None  # an earlier turn named the place

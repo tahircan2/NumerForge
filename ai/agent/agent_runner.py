@@ -36,7 +36,7 @@ load_dotenv(dotenv_path=_ENV_PATH, override=False)
 
 import jsonschema
 from fastmcp.client.transports import StdioTransport
-from pydantic import BaseModel, Field, WithJsonSchema
+from pydantic import AfterValidator, BaseModel, Field, WithJsonSchema
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.profiles.openai import openai_model_profile
@@ -231,7 +231,8 @@ or propose a plan. You only advise: Unity validates every plan, the player appro
   "the middle of the map" = target_zone CentralCenter; "the closest wood" = the nearest Wood tile in `resource_sites`;
   "my strongest unit" = the highest health/value in get_army_status; "all my soldiers" = every non-worker unit id; a
   spell without a number = the largest N allowed. Clarify a place word with no referent ("there", "oraya", "şuraya")
-  and no place named in an earlier turn, or a request with no object ("build something").
+  and no place named in an earlier turn, a bare move order with no destination ("ordu gitsin", "go", "send them")
+  and no place in an earlier turn (ask where; never train units for it), or a request with no object ("build something").
 - Only part unclear → "plan" for the clear part and ask about the rest in `message` ("3 spearmen, 2 workers, 4
   soldiers" → plan the spearmen and workers, ask which soldiers). Never write that something is agreed, queued or done
   ("tamam", "okay", "done") unless it is in this reply's plan.
@@ -359,9 +360,23 @@ class Evidence(BaseModel):
     fact: str = Field(max_length=200)
 
 
+MESSAGE_MAX = 700  # rule 7 asks for ~600; measured max 493 (R8)
+
+
+def cap_message(text: str) -> str:
+    """T3.4: the length limit in code, without a schema maxLength (provider strict mode) or a retry: cut at the
+    last sentence end inside the limit."""
+    if len(text) <= MESSAGE_MAX:
+        return text
+    cut = text[:MESSAGE_MAX]
+    end = max(cut.rfind(c) for c in ".!?")
+    return cut[:end + 1] if end >= MESSAGE_MAX // 2 else cut.rstrip() + "…"
+
+
 class AiReply(BaseModel):
     kind: Literal["answer", "plan", "clarify", "refuse"]
-    message: str = Field(description="One to three sentences, more only when the player asks for an explanation.")
+    message: Annotated[str, AfterValidator(cap_message)] = Field(
+        description="One to three sentences, more only when the player asks for an explanation.")
     plan: Annotated[Optional[dict[str, Any]], WithJsonSchema({"anyOf": [_MODEL_PLAN_SCHEMA, {"type": "null"}]})] = Field(
         default=None, description="Only for kind 'plan'.")
     evidence: list[Evidence] = Field(default_factory=list, description="At most 2, each a short phrase.")
@@ -918,11 +933,18 @@ _WHERE = {"Turkish": "Nereye? Bir bölge, bina ya da kaynak adı ver.",
           "English": "Where to? Name a zone, a building or a resource."}
 
 
+# T3.4: "Ordu gitsin." alone was a plan once (5 Spearmen trained and sent to the centre) and a clarify twice (R8).
+_BARE_GO = re.compile(r"^\W*(?:(?:the\s+)?(?:ordu|orduyu|army|askerler|askerleri|birlikler|birlikleri|troops|them)\s+)?"
+                      r"(?:gitsin|git|gidin|yürüsün|yürü|ilerlesin|ilerle|gönder|go|move|march|send)"
+                      r"(?:\s+(?:them|out|the\s+army))?\W*$", re.IGNORECASE)
+
+
 def no_place_problem(question: str, earlier_turns: bool, plan: dict) -> Optional[str]:
     """ "Oraya gönder" with nothing earlier to point at: a move is a guess (v2 set, TR-C4 sent archers to attack)."""
-    if earlier_turns or not _NO_PLACE.search(question):
+    if earlier_turns or not (_NO_PLACE.search(question) or _BARE_GO.match(question)):
         return None
-    if any(a.get("action_type") == "MOVE_GROUP" for a in plan.get("actions") or []):
+    if _BARE_GO.match(question) and plan.get("actions") or any(
+            a.get("action_type") == "MOVE_GROUP" for a in plan.get("actions") or []):
         return ("the player named no place (\"there\" / \"oraya\" with no earlier turn to refer to). Do not guess a "
                 "target: return kind \"clarify\" with one short question asking where.")
     return None
