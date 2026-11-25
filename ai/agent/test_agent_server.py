@@ -999,6 +999,15 @@ def test_budget_blocks_all_paid_gateway_entries(monkeypatch, budget, seed, expec
     assert agent_runner.spend().get("calls", 0) == 0
 
 
+def test_principles_can_be_turned_off_per_model(monkeypatch):
+    import agent_runner
+    assert agent_runner.principles_for("gpt-6-luna") == [agent_runner.PRINCIPLES_PROMPT]
+    monkeypatch.setenv("AI_PRINCIPLES_OFF", "gpt-5.4-mini, other")
+    assert agent_runner.principles_for("gpt-5.4-mini") == [] and agent_runner.principles_for("gpt-6-luna")
+    monkeypatch.setenv("AI_PRINCIPLES_OFF", "all")
+    assert agent_runner.principles_for("gpt-6-luna") == []
+
+
 def test_list_price_reporting_is_separate_from_budget_authority():
     """Legacy report estimates retain their format; unknown models cannot use this fallback to spend."""
     import agent_runner
@@ -1094,6 +1103,8 @@ def test_direct_answer_takes_one_request_and_falls_back_when_facts_are_missing()
         # T1.3: the static prefix comes first on both paths; only the tool loop is told to call tools.
         assert all(s[1].lstrip().startswith(agent_runner.SYSTEM_PROMPT.strip()) for s in (seen[0], seen[-1]))
         assert agent_runner.TOOL_PROMPT not in seen[0][1] and agent_runner.TOOL_PROMPT in seen[-1][1]
+        # T2.4: the phase principles sit in the static prefix of both paths, before any per-request section.
+        assert all(0 < s[1].find(agent_runner.PRINCIPLES_PROMPT) < s[1].find("## Live situation") for s in (seen[0], seen[-1]))
         assert caps == [agent_runner.MAX_TOKENS["answer"]] * 2 + [agent_runner.MAX_TOKENS["plan"]] * 2, caps
         third = svc.ask("Üssümün yanına bir ev inşa et.", "Player1")
         assert third["route"] == "tools" and third["step_count"] == 2, third
@@ -1548,3 +1559,51 @@ def test_shortfall_amount_in_message_is_computed_by_the_game():
     assert check("Kışla için 50 Odun eksik.")  # 150 wood after this plan leaves 50: 100 short
     assert check("Biraz daha, 50 altın eksik.") is None  # nothing named: nothing to check against
     assert agent_runner.shortfall_problem("5 Okçu için 120 Altın daha gerekir.", None, {}) is None
+
+
+def test_enemy_army_destroyed_masks_soldier_suggestions():
+    """T2.5 observation scenario: the enemy army is gone, Archers were seen before; no Archer/counter is offered."""
+    from types import SimpleNamespace
+    import agent_runner
+    brief = {"phase": "ENEMY_ARMY_DESTROYED",
+             "economy": {"current_population": 12, "max_population": 30, "food": 900, "wood": 600, "gold": 400},
+             "army": {"worker": 8, "spearman": 6, "activity": {}}, "in_production": {},
+             "buildings": {"TownCenter": {"count": 1, "under_construction": 0},
+                           "Barracks": {"count": 1, "under_construction": 0},
+                           "ArcheryRange": {"count": 1, "under_construction": 0}},
+             "technology": {"current_age": 1}, "visible_enemies": {"count": 0, "by_type": {}},
+             "enemies_seen_earlier": {"Spearman": {"count": 5, "seen_s_ago": 30, "zones": []}},
+             "enemy_buildings": [{"building_type": "TownCenter", "visibility": "last_seen", "seen_s_ago": 31}]}
+    text = agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=brief)))
+    assert "Phase ENEMY_ARMY_DESTROYED" in text and "raid" in text and "countered by" not in text, text
+    trainable = next(line for line in text.splitlines() if line.startswith("- Trainable now"))
+    assert "Archer" not in trainable.split("Not trainable")[0], trainable
+    archers = {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Archer", "count": 5}]}
+    assert "ENEMY_ARMY_DESTROYED" in agent_runner.redundant_problem("ne yapmalıyım?", archers, brief)
+    assert agent_runner.redundant_problem("5 okçu üret", archers, brief) is None  # the player asked for it
+    assert agent_runner.redundant_problem("asker üret", archers, brief) is None
+    workers = {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Worker", "count": 2}]}
+    assert agent_runner.redundant_problem("ne yapmalıyım?", workers, brief) is None
+    brief["phase"] = "ARMY_ADVANTAGE"
+    assert "countered by" in agent_runner._facts_instructions(SimpleNamespace(deps=SimpleNamespace(brief=brief)))
+    assert agent_runner.redundant_problem("ne yapmalıyım?", archers, brief) is None
+
+
+def test_reply_message_is_capped_at_a_sentence_end():
+    import agent_runner
+    long = "Bir cümle burada bitiyor. " * 40
+    capped = agent_runner.AiReply(kind="answer", message=long).message
+    assert len(capped) <= agent_runner.MESSAGE_MAX and capped.endswith("."), capped
+    assert agent_runner.AiReply(kind="answer", message="Kısa.").message == "Kısa."
+    assert agent_runner.cap_message("x" * 900).endswith("…")
+
+
+def test_bare_move_order_is_always_a_clarify():
+    """T3.4: "Ordu gitsin." with no place has one intent, so a plan for it goes back as NO_PLACE every run."""
+    import agent_runner
+    train = {"actions": [{"action_type": "TRAIN_UNIT", "unit_type": "Spearman", "count": 5, "target_zone": "CentralCenter"}]}
+    for q in ("Ordu gitsin.", "ordu gitsin", "Go!", "send them", "Askerler ilerlesin."):
+        assert agent_runner.no_place_problem(q, False, train), q
+    for q in ("Ordu düşman merkezine gitsin.", "Send the army to the Obelisk", "5 mızrakçı üret"):
+        assert agent_runner.no_place_problem(q, False, train) is None, q
+    assert agent_runner.no_place_problem("Ordu gitsin.", True, train) is None  # an earlier turn named the place

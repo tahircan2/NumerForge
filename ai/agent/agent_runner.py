@@ -36,7 +36,7 @@ load_dotenv(dotenv_path=_ENV_PATH, override=False)
 
 import jsonschema
 from fastmcp.client.transports import StdioTransport
-from pydantic import BaseModel, Field, WithJsonSchema
+from pydantic import AfterValidator, BaseModel, Field, WithJsonSchema
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.profiles.openai import openai_model_profile
@@ -231,7 +231,8 @@ or propose a plan. You only advise: Unity validates every plan, the player appro
   "the middle of the map" = target_zone CentralCenter; "the closest wood" = the nearest Wood tile in `resource_sites`;
   "my strongest unit" = the highest health/value in get_army_status; "all my soldiers" = every non-worker unit id; a
   spell without a number = the largest N allowed. Clarify a place word with no referent ("there", "oraya", "şuraya")
-  and no place named in an earlier turn, or a request with no object ("build something").
+  and no place named in an earlier turn, a bare move order with no destination ("ordu gitsin", "go", "send them")
+  and no place in an earlier turn (ask where; never train units for it), or a request with no object ("build something").
 - Only part unclear → "plan" for the clear part and ask about the rest in `message` ("3 spearmen, 2 workers, 4
   soldiers" → plan the spearmen and workers, ask which soldiers). Never write that something is agreed, queued or done
   ("tamam", "okay", "done") unless it is in this reply's plan.
@@ -329,15 +330,53 @@ what is happening or what to do). Before a plan read what it needs (`get_army_st
 `get_build_sites`, `estimate_plan_cost`). The rule summary has the numbers; call `search_game_knowledge` for
 descriptions and rule text."""
 
+# T2.4: static, so the cached prefix stays one text; numbers stay in the rule summary and the situation facts.
+PRINCIPLES_PROMPT = """## Strategy by `phase` (what to do / how to win)
+- UNDER_ATTACK: defend first. Pull soldiers to the base, counters to the attackers seen; economy only after.
+- ENEMY_ARMY_DESTROYED: the enemy has no known army now; do not build more army. Use the army you have: raid known enemy
+  buildings and Workers (the Town Center wins), expand the economy (Workers, a GatheringCamp, the next age).
+- ARMY_ADVANTAGE: attack now with the army you have, at a known enemy building; keep production running behind it.
+- EARLY_ECONOMY: Workers and gathering first, a House before the cap; soldiers only against a threat seen.
+- EXPAND: grow economy and tech (more gatherers, next age), then the production building for the counter you need.
+- No phase in the data: follow "How to play" alone.
+
+Examples (game data abbreviated):
+- phase ENEMY_ARMY_DESTROYED, 6 own Spearmen idle, enemy TownCenter last seen, player: "ne yapmalıyım?" → kind "plan":
+  MOVE_GROUP the 6 Spearmen to the enemy TownCenter tile, TRAIN_UNIT Worker from the idle Town Center; no Archers.
+- phase UNDER_ATTACK, enemy Cavalry near the base, player: "what now?" → kind "plan": MOVE_GROUP soldiers to
+  `base_tile`, TRAIN_UNIT Spearman (counters Cavalry); `message` says defend first.
+- phase EARLY_ECONOMY, 3 idle Workers, player: "kazanmak için plan ver" → kind "plan": the idle Workers to the missing
+  resource, Workers from the idle Town Center, a Scout toward `enemy_side`; no soldiers yet."""
+
+
+def principles_for(model_name: str) -> list:
+    """T2.4: AI_PRINCIPLES_OFF (model names or "all") turns the block off for a model it makes worse."""
+    off = {m.strip() for m in os.getenv("AI_PRINCIPLES_OFF", "").split(",") if m.strip()}
+    return [] if "all" in off or model_name in off else [PRINCIPLES_PROMPT]
+
 
 class Evidence(BaseModel):
     tool: str
     fact: str = Field(max_length=200)
 
 
+MESSAGE_MAX = 700  # rule 7 asks for ~600; measured max 493 (R8)
+
+
+def cap_message(text: str) -> str:
+    """T3.4: the length limit in code, without a schema maxLength (provider strict mode) or a retry: cut at the
+    last sentence end inside the limit."""
+    if len(text) <= MESSAGE_MAX:
+        return text
+    cut = text[:MESSAGE_MAX]
+    end = max(cut.rfind(c) for c in ".!?")
+    return cut[:end + 1] if end >= MESSAGE_MAX // 2 else cut.rstrip() + "…"
+
+
 class AiReply(BaseModel):
     kind: Literal["answer", "plan", "clarify", "refuse"]
-    message: str = Field(description="One to three sentences, more only when the player asks for an explanation.")
+    message: Annotated[str, AfterValidator(cap_message)] = Field(
+        description="One to three sentences, more only when the player asks for an explanation.")
     plan: Annotated[Optional[dict[str, Any]], WithJsonSchema({"anyOf": [_MODEL_PLAN_SCHEMA, {"type": "null"}]})] = Field(
         default=None, description="Only for kind 'plan'.")
     evidence: list[Evidence] = Field(default_factory=list, description="At most 2, each a short phrase.")
@@ -894,11 +933,18 @@ _WHERE = {"Turkish": "Nereye? Bir bölge, bina ya da kaynak adı ver.",
           "English": "Where to? Name a zone, a building or a resource."}
 
 
+# T3.4: "Ordu gitsin." alone was a plan once (5 Spearmen trained and sent to the centre) and a clarify twice (R8).
+_BARE_GO = re.compile(r"^\W*(?:(?:the\s+)?(?:ordu|orduyu|army|askerler|askerleri|birlikler|birlikleri|troops|them)\s+)?"
+                      r"(?:gitsin|git|gidin|yürüsün|yürü|ilerlesin|ilerle|gönder|go|move|march|send)"
+                      r"(?:\s+(?:them|out|the\s+army))?\W*$", re.IGNORECASE)
+
+
 def no_place_problem(question: str, earlier_turns: bool, plan: dict) -> Optional[str]:
     """ "Oraya gönder" with nothing earlier to point at: a move is a guess (v2 set, TR-C4 sent archers to attack)."""
-    if earlier_turns or not _NO_PLACE.search(question):
+    if earlier_turns or not (_NO_PLACE.search(question) or _BARE_GO.match(question)):
         return None
-    if any(a.get("action_type") == "MOVE_GROUP" for a in plan.get("actions") or []):
+    if _BARE_GO.match(question) and plan.get("actions") or any(
+            a.get("action_type") == "MOVE_GROUP" for a in plan.get("actions") or []):
         return ("the player named no place (\"there\" / \"oraya\" with no earlier turn to refer to). Do not guess a "
                 "target: return kind \"clarify\" with one short question asking where.")
     return None
@@ -957,6 +1003,7 @@ _AGES = {r["data"]["age"]: r["data"] for r in knowledge_base.records() if r["typ
 _POP_CEILING = next(r["data"]["populationCeiling"] for r in knowledge_base.records() if r["type"] == "constants")
 _HOUSE_BONUS = _BUILDINGS["House"]["populationBonus"]
 _UNIT_BY_NAME = {u["name"]: u for u in _UNITS}
+_NON_SOLDIERS = ("Worker", "Scout")  # the host's known-army count skips these too (game_constants advisor)
 
 
 def _part(brief: dict, key: str) -> dict:
@@ -1028,6 +1075,13 @@ def situation_facts(brief: Any) -> dict:
     seen = {**facts["seen_earlier"], **(_part(brief, "visible_enemies").get("by_type") or {})}
     facts["counters"] = {t: [u["name"] for u in _beaters(_UNIT_BY_NAME[t])]
                          for t in seen if t in _UNIT_BY_NAME and _beaters(_UNIT_BY_NAME[t])}
+    # T2.5 soft mask: legal is not sensible. With the enemy army gone, counters and new soldiers are not offered.
+    facts["army_destroyed"] = brief.get("phase") == "ENEMY_ARMY_DESTROYED"
+    facts["deferred_soldiers"] = []
+    if facts["army_destroyed"]:
+        facts["counters"] = {}
+        facts["deferred_soldiers"] = [n for n in facts["trainable_now"] if n not in _NON_SOLDIERS]
+        facts["trainable_now"] = [n for n in facts["trainable_now"] if n in _NON_SOLDIERS]
     return facts
 
 
@@ -1082,6 +1136,12 @@ def _facts_instructions(ctx: RunContext[Deps]) -> str:
     lines.append(f"- Trainable now (unit costs only, not building costs): {', '.join(trainable) or 'nothing'}. Not trainable until the building "
                  "is built (TRAIN_UNIT would be rejected; say so and offer to BUILD it): "
                  + (", ".join(f"{u} needs {b}" for u, b in facts["needs_building"].items()) or "none") + ".")
+    if facts["army_destroyed"]:
+        lines.append("- Phase ENEMY_ARMY_DESTROYED: the enemy army was destroyed and no enemy soldier is known. Do NOT "
+                     "suggest or plan more soldiers or counters" + (f" ({', '.join(facts['deferred_soldiers'])} are "
+                     "trainable but not needed now)" if facts["deferred_soldiers"] else "") + " unless the player asks "
+                     "for them. Suggest instead: raid with the army already owned (known enemy buildings, the Town "
+                     "Center wins, or enemy Workers), and expand (Workers, a GatheringCamp, the next age).")
     nxt = facts.get("next_age")
     if nxt:
         need = [f"{v} more {k}" for k, v in nxt["missing_resources"].items()]
@@ -1102,7 +1162,7 @@ def win_plan_problem(question: str, plan: dict) -> Optional[str]:
         return None
     return ("A request for a plan to win or for what to do gets several actions (up to 8): add every other move the "
             "situation facts allow right now (idle workers to work, Workers from an idle Town Center, the building the "
-            "wood allows, a Scout toward the enemy side while its base is unknown (enemy_base_known false), counter units), not only the first "
+            "wood allows, a Scout toward the enemy side while its base is unknown (enemy_base_known false), counter units unless the enemy army is destroyed), not only the first "
             "move. Keep one action only if the facts allow nothing else" + _SILENT_FIX)
 
 
@@ -1172,6 +1232,9 @@ def shortfall_problem(message: str, plan: Optional[dict], brief: Any) -> Optiona
     return None
 
 
+_ARMY_WORD = re.compile(r"\b(asker\w*|soldier\w*|army|ordu\w*|troops?|military)\b", re.IGNORECASE)
+
+
 def redundant_problem(question: str, plan: dict, brief: Any) -> Optional[str]:
     """Why a plan spends on what the facts say is not needed (a House with population to spare, a second Scout), or
     None. A question that names the thing itself is the player's choice."""
@@ -1181,6 +1244,8 @@ def redundant_problem(question: str, plan: dict, brief: Any) -> Optional[str]:
     words = knowledge_base.tokens(question)
     asked_house = any(_building_at(w) == "House" for w in words)
     asked_scout = any(_unit_at(w) is _UNIT_BY_NAME["Scout"] for w in words)
+    asked_units = {u["name"] for w in words if (u := _unit_at(w))}
+    asked_army = bool(_ARMY_WORD.search(question))
     for i, a in enumerate(plan.get("actions") or []):
         if (a.get("action_type") == "BUILD" and a.get("building_type") == "House" and not asked_house
                 and not facts["house_needed"]):
@@ -1194,6 +1259,11 @@ def redundant_problem(question: str, plan: dict, brief: Any) -> Optional[str]:
                 and facts.get("nothing_to_explore")):
             return (f"action {i + 1}: every zone is already explored, so a Scout finds "
                     "nothing new; drop this TRAIN_UNIT.")
+        if (a.get("action_type") == "TRAIN_UNIT" and facts["army_destroyed"] and a.get("unit_type") not in _NON_SOLDIERS
+                and a.get("unit_type") not in asked_units and not asked_army):
+            return (f"action {i + 1}: the enemy army was destroyed (phase ENEMY_ARMY_DESTROYED), so more "
+                    f"{a.get('unit_type')} are not needed; drop this TRAIN_UNIT and raid with the army already owned "
+                    "or expand the economy instead.")
     return None
 
 
@@ -1583,7 +1653,7 @@ class AgentService:
             StdioTransport(command=sys.executable, keep_alive=True, **_mcp_launch()),
             process_tool_call=_call_with_session, tool_error_behavior="failed")
         self._agent = Agent(model or _paid_model(), output_type=AiReply,
-                            instructions=[SYSTEM_PROMPT, RULE_SUMMARY, TOOL_PROMPT, _brief_instructions, _facts_instructions,
+                            instructions=[SYSTEM_PROMPT, RULE_SUMMARY, *principles_for(self.model_name), TOOL_PROMPT, _brief_instructions, _facts_instructions,
                                           _language_instructions,
                                           _counter_instructions, _resource_instructions, _held_instructions,
                                           _follow_up_instructions],
@@ -1596,7 +1666,7 @@ class AgentService:
                             model_settings=dict(_model_settings(REASONING_EFFORT), max_tokens=MAX_TOKENS["plan"]))
         self._agent.output_validator(_check_reply)
         self._direct = Agent(self._agent.model, output_type=DirectReply,
-                             instructions=[SYSTEM_PROMPT, RULE_SUMMARY, _brief_instructions, _facts_instructions,
+                             instructions=[SYSTEM_PROMPT, RULE_SUMMARY, *principles_for(self.model_name), _brief_instructions, _facts_instructions,
                                            _language_instructions, _counter_instructions, _direct_instructions,
                                            _follow_up_instructions],
                              deps_type=Deps, retries=ONE_CORRECTION, defer_model_check=True,
