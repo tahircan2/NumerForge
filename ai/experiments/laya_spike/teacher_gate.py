@@ -98,7 +98,8 @@ def main():
     if evren_before:
         import agent_runner
         summary.update(evren_before=evren_before, evren_after=evren_snapshot(MODEL_NAME),
-                       evren_halted=bool(agent_runner._EVREN_CREDITS.get("halted")))
+                       evren_halted=bool(agent_runner._EVREN_CREDITS.get("halted")),
+                       evren_credits_last=dict(agent_runner._EVREN_CREDITS))
     name = "offline" if a.offline else summary["model"]
     (HERE / "results" / f"teacher_gate_{name}.json").write_text(
         json.dumps({"summary": summary, "rows": out}, indent=1, ensure_ascii=False) + "\n", "utf-8")

@@ -191,7 +191,8 @@ def _evren_http_client():
             except ValueError:
                 continue
             last = _EVREN_CREDITS.get(name)
-            if last is not None and value < last and any(w in name for w in ("remaining", "balance", "available")):
+            # Headers seen 2026-11-26: X-Evren-Credits-Remaining / -Held / -Charged.
+            if (last is not None and value < last and "remaining" in name) or ("charged" in name and value > 0):
                 _EVREN_CREDITS["halted"] = True
                 logger.error(f"Evren {name} fell {last} -> {value}: dev provider halted")
             _EVREN_CREDITS[name] = value
