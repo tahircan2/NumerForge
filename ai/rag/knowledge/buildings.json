@@ -4,7 +4,7 @@
     "type": "building",
     "version": 1,
     "name": "TownCenter",
-    "aliases": ["Town Center", "Kent Merkezi", "Şehir Merkezi", "Ana Bina", "TC"],
+    "aliases": ["Town Center", "Merkez", "Ana Kale", "Kent Merkezi", "Şehir Merkezi", "Ana Bina", "TC"],
     "cost": {
       "food": 0,
       "wood": 0,
@@ -289,7 +289,7 @@
     "type": "building",
     "version": 1,
     "name": "Wall",
-    "aliases": ["Palisade", "Palisade Wall", "Sur", "Çit", "Duvar"],
+    "aliases": ["Palisade", "Palisade Wall", "Çit Sur", "Sur", "Çit", "Duvar"],
     "cost": { "food": 0, "wood": 8, "gold": 0 },
     "hp": 220,
     "armor": 3,

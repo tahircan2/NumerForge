@@ -1327,7 +1327,7 @@ def test_follow_up_gets_its_context_in_the_first_request():
 
 def test_turn_measurements_reach_qa_log(tmp_path, monkeypatch):
     """T0.1: a turn logs brief/prefetch ms, model requests, retry reasons, cached tokens and why it left the tool-less
-    try; the discarded try's requests count too."""
+    try; the discarded try's requests count too. T5.1 (AI_OTEL=1) adds the span durations."""
     import agent_runner
     from pydantic_ai.models.function import FunctionModel
     from pydantic_ai.messages import ModelResponse, RetryPromptPart, ToolCallPart, ToolReturnPart
@@ -1356,7 +1356,15 @@ def test_turn_measurements_reach_qa_log(tmp_path, monkeypatch):
         assert row["step_count"] == 4 and row["tokens"]["cached"] == 0, row
         assert [r.split(":")[0] for r in row["retry_reasons"]] == ["COORDINATES_IN_TEXT"], row
         assert row["brief_ms"] >= 0 and row["prefetch_ms"] >= 0, row
+        # T5.1: the spans time each request and tool call of both runs (the discarded try too)
+        names = [s["name"] for s in row["spans"]]
+        assert sum(n.startswith("chat ") for n in names) == 4 and names.count("invoke_agent agent") == 2, names
+        assert "execute_tool get_player_resources" in names, names
 
+    from pydantic_ai import Agent
+    from otel_turns import TurnSpans
+    monkeypatch.setattr(Agent, "_instrument_default", False)  # restored after the test
+    monkeypatch.setattr(agent_runner, "TURN_SPANS", TurnSpans())
     monkeypatch.setenv("AI_QA_LOG", str(tmp_path / "qa.jsonl"))
     _with_bridge_and_gateway(lambda: agent_runner.AgentService(model=FunctionModel(fn)), body, prefetch=True)
 
@@ -1443,10 +1451,24 @@ def test_v2_set_checks():
     assert not hit("Bunu bilmiyorum; keşfedilmemiş alanlar sisin arkasında.")
 
     names = agent_runner._TURKISH_NAMES
-    assert "Barracks = Kışla" in names and "TownCenter = Şehir Merkezi" in names and "NumericAdept = Sayı Ustası" in names, names
+    assert "Barracks = Kışla" in names and "TownCenter = Merkez" in names and "NumericAdept = Sayı Ustası" in names, names
     # The six non-unit terms come from the game's UI strings, so they match what the player sees.
     for term in ("Obelisk = Sayı Dikilitaşı", "Seal = Mühür", "Number Essence = Esans", "Food = Yiyecek", "Wood = Odun", "Gold = Altın"):
         assert term in names, (term, names)
+
+
+def test_knowledge_names_match_the_game_ui():
+    """T5.4: the Turkish name the game shows (Strings.json, resolved like UiText.Translate) is the one the AI is told to
+    use and one of the record's knowledge aliases, so a player who types it is understood."""
+    import agent_runner
+    records = [r["data"] for r in agent_runner.knowledge_base.records() if r["type"] in ("unit", "building")]
+    assert records and agent_runner._UI_TR
+    for record in records:
+        shown = agent_runner._UI_TR.get(record["name"])
+        assert shown, f"{record['name']} has no UI name"
+        assert shown.casefold() in {a.casefold() for a in record.get("aliases", [])}, (record["name"], shown)
+        assert f"{record['name']} = {shown}" in agent_runner._TURKISH_NAMES
+    assert agent_runner.knowledge_base.search("Merkez kaç can?")[0]["source_id"] == "building_town_center_v1"
 
 
 def test_old_readings_leave_the_chat_memory():

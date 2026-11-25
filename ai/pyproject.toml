@@ -10,6 +10,7 @@ dependencies = [
     "pydantic-ai-slim[openai,mcp]>=2.53,<3",
     "jsonschema>=4.20.0",
     "python-dotenv>=1.0.0",
+    "opentelemetry-sdk>=1.45,<2",
 ]
 
 [dependency-groups]

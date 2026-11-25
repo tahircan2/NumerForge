@@ -209,3 +209,13 @@ def test_multiturn_set_runs_offline(monkeypatch, tmp_path):
     finally:
         bridge.shutdown()
         bridge.server_close()
+
+
+def test_paid_run_without_eval_ids_warns(monkeypatch):
+    monkeypatch.setattr(er, "MODEL_NAME", "gpt-6-luna")
+    assert "all 40 prompts" in er.paid_full_run_warning([], 40, "prompts")
+    assert er.paid_full_run_warning(["TR-01"], 1, "prompts") is None
+    monkeypatch.setattr(er, "MODEL_NAME", "unlisted-model")  # unknown price counts as paid
+    assert er.paid_full_run_warning([], 10, "conversations")
+    monkeypatch.setitem(er.LIST_PRICES, "unlisted-model", (0.0, 0.0, 0.0))  # dev provider: free
+    assert er.paid_full_run_warning([], 10, "conversations") is None

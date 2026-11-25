@@ -22,6 +22,7 @@ import sys
 import threading
 import time
 import urllib.request
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, Any, Callable, Literal, Optional
@@ -45,6 +46,13 @@ from pydantic_ai.usage import UsageLimits
 from model_budget import BudgetError, BudgetModel, Ledger
 
 logger = logging.getLogger(__name__)
+
+# T5.1: AI_OTEL=1 adds each turn's span durations (agent run, model requests, tool calls) to its qa.jsonl row as
+# `spans`; off by default, local only.
+TURN_SPANS = None
+if os.getenv("AI_OTEL") == "1":
+    from otel_turns import TurnSpans
+    TURN_SPANS = TurnSpans()
 
 MAX_AGENT_STEPS = 8  # Section 51
 # Later requests see only the reply tool: gpt-4o-mini otherwise keeps calling tools until the step limit (AI03).
@@ -427,8 +435,10 @@ def question_language(text: str) -> str:
 
 
 def _turkish_name(record: dict) -> Optional[str]:
-    """The alias the game shows in Turkish: the first one with a Turkish letter, else the first that is not the
-    spaced English name."""
+    """The Turkish name the game's UI shows for this identifier (T5.4); without the UI catalog, the first alias with a
+    Turkish letter, else the first that is not the spaced English name."""
+    if record["name"] in _UI_TR:
+        return _UI_TR[record["name"]]
     spaced = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", record["name"])
     aliases = [a for a in record.get("aliases", []) if a != spaced]
     return next((a for a in aliases if any(ch in a for ch in _TURKISH_LETTERS)), aliases[0] if aliases else None)
@@ -447,6 +457,9 @@ def _ui_strings() -> dict:
 _GAME_TERMS = {"Obelisk": "obelisk.name", "Seal": "training.name.Proof", "Number Essence": "resource.essence",
                "Food": "resource.food", "Wood": "resource.wood", "Gold": "resource.gold"}
 _UI = _ui_strings()
+# UiText.Translate: an identifier, English or Turkish text, or alias of an entry that is not keyed → its Turkish text.
+_UI_TR = {s: e["tr"] for e in _UI.values() if not e.get("keyed")
+          for s in [e["en"], e["tr"], e.get("source"), *(e.get("aliases") or [])] if s}
 _TURKISH_NAMES = ", ".join([f"{r['data']['name']} = {_turkish_name(r['data'])}" for r in knowledge_base.records()
                             if r["type"] in ("unit", "building") and _turkish_name(r["data"])]
                            + [f"{term} = {_UI[key]['tr']}" for term, key in _GAME_TERMS.items() if key in _UI])
@@ -1486,7 +1499,7 @@ def _progress_streamer(on_partial: Callable[[str], None]):
 
 QA_LOG_FIELDS = ("query", "kind", "response", "action_plan", "evidence", "assumptions", "tools_called", "step_count",
                  "latency_ms", "model", "tokens", "schema_valid", "first_plan_valid", "counter_fallback", "route",
-                 "brief_ms", "prefetch_ms", "retry_reasons", "need_tools_reason")
+                 "brief_ms", "prefetch_ms", "retry_reasons", "need_tools_reason", "spans")
 _qa_log_lock = threading.Lock()
 
 
@@ -1738,6 +1751,7 @@ class AgentService:
             "prefetch_ms": prefetch_ms,
             "retry_reasons": retries + retry_reasons(result.new_messages()),
             "need_tools_reason": deps.need_tools_reason,
+            "spans": TURN_SPANS.current() if TURN_SPANS else None,
             "model": self.model_name,
             "tokens": _tokens(usage),
             "schema_valid": None if reply.plan is None else not schema_errors,
@@ -1759,7 +1773,8 @@ class AgentService:
         try:
             if cancelled.is_set():
                 raise asyncio.CancelledError()
-            return await self._ask(query, session_id, conversation_id, ticket, on_partial, cancelled)
+            with TURN_SPANS.turn() if TURN_SPANS else nullcontext():
+                return await self._ask(query, session_id, conversation_id, ticket, on_partial, cancelled)
         finally:
             with self._request_lock:
                 if self._tasks.get(session_id) is task:
