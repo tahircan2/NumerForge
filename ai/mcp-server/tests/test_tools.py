@@ -268,6 +268,17 @@ def test_get_situation_brief_carries_known_enemy_buildings_resources_and_proof()
     assert result["selected_units"] == {"Spearman": ["u1"], "Worker": ["u3"]}
 
 
+def test_brief_ignores_host_signals_without_a_phase():
+    def bridge(endpoint, timeout=0.5):
+        data = _brief_bridge(endpoint, timeout)
+        if endpoint.startswith("snapshot"):
+            data = {**data, "advisor": {"phase": "", "own_army": 0, "known_enemy_army": 0, "army_ratio": 0.0,
+                                        "income_per_min": 0, "resource_surplus": []}}
+        return data
+    result = with_bridge_fn(bridge, lambda: get_situation_brief(session_id=TEST_SESSION))
+    assert (result["phase"], result["army_ratio"], result["army_strength"], result["income_per_min"]) == (None, None, {}, None)
+
+
 def test_match_modifiers_name_the_active_hypotheses():
     from tools.live_state_tools import _match_modifiers
     brief = _match_modifiers({"hypotheses": ["hypothesis_blitz_v1", "unknown_id"]})

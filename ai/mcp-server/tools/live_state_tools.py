@@ -691,7 +691,9 @@ def get_situation_brief(session_id: str, conversation_id: str | None = None) -> 
         outcomes = [row for row in (snap.get("action_outcomes") or [])[-256:] if row.get("planId") in plan_ids]
         winner = snap.get("match_winner") or ""
         # Host-derived from the player's own state and fog memory (ProactiveAlertService); ratio -1 = no enemy soldiers known.
+        # No phase = not derived yet (JsonUtility writes a missing object as defaults), so none of it is a signal.
         adv = snap.get("advisor") or {}
+        adv = adv if adv.get("phase") else {}
         ratio = adv.get("army_ratio")
         # The player's own selection by type; an id outside the own army is dropped.
         selected = {}
