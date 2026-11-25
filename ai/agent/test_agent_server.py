@@ -1443,10 +1443,24 @@ def test_v2_set_checks():
     assert not hit("Bunu bilmiyorum; keşfedilmemiş alanlar sisin arkasında.")
 
     names = agent_runner._TURKISH_NAMES
-    assert "Barracks = Kışla" in names and "TownCenter = Şehir Merkezi" in names and "NumericAdept = Sayı Ustası" in names, names
+    assert "Barracks = Kışla" in names and "TownCenter = Merkez" in names and "NumericAdept = Sayı Ustası" in names, names
     # The six non-unit terms come from the game's UI strings, so they match what the player sees.
     for term in ("Obelisk = Sayı Dikilitaşı", "Seal = Mühür", "Number Essence = Esans", "Food = Yiyecek", "Wood = Odun", "Gold = Altın"):
         assert term in names, (term, names)
+
+
+def test_knowledge_names_match_the_game_ui():
+    """T5.4: the Turkish name the game shows (Strings.json, resolved like UiText.Translate) is the one the AI is told to
+    use and one of the record's knowledge aliases, so a player who types it is understood."""
+    import agent_runner
+    records = [r["data"] for r in agent_runner.knowledge_base.records() if r["type"] in ("unit", "building")]
+    assert records and agent_runner._UI_TR
+    for record in records:
+        shown = agent_runner._UI_TR.get(record["name"])
+        assert shown, f"{record['name']} has no UI name"
+        assert shown.casefold() in {a.casefold() for a in record.get("aliases", [])}, (record["name"], shown)
+        assert f"{record['name']} = {shown}" in agent_runner._TURKISH_NAMES
+    assert agent_runner.knowledge_base.search("Merkez kaç can?")[0]["source_id"] == "building_town_center_v1"
 
 
 def test_old_readings_leave_the_chat_memory():

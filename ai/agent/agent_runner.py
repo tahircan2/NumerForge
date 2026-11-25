@@ -427,8 +427,10 @@ def question_language(text: str) -> str:
 
 
 def _turkish_name(record: dict) -> Optional[str]:
-    """The alias the game shows in Turkish: the first one with a Turkish letter, else the first that is not the
-    spaced English name."""
+    """The Turkish name the game's UI shows for this identifier (T5.4); without the UI catalog, the first alias with a
+    Turkish letter, else the first that is not the spaced English name."""
+    if record["name"] in _UI_TR:
+        return _UI_TR[record["name"]]
     spaced = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", record["name"])
     aliases = [a for a in record.get("aliases", []) if a != spaced]
     return next((a for a in aliases if any(ch in a for ch in _TURKISH_LETTERS)), aliases[0] if aliases else None)
@@ -447,6 +449,9 @@ def _ui_strings() -> dict:
 _GAME_TERMS = {"Obelisk": "obelisk.name", "Seal": "training.name.Proof", "Number Essence": "resource.essence",
                "Food": "resource.food", "Wood": "resource.wood", "Gold": "resource.gold"}
 _UI = _ui_strings()
+# UiText.Translate: an identifier, English or Turkish text, or alias of an entry that is not keyed → its Turkish text.
+_UI_TR = {s: e["tr"] for e in _UI.values() if not e.get("keyed")
+          for s in [e["en"], e["tr"], e.get("source"), *(e.get("aliases") or [])] if s}
 _TURKISH_NAMES = ", ".join([f"{r['data']['name']} = {_turkish_name(r['data'])}" for r in knowledge_base.records()
                             if r["type"] in ("unit", "building") and _turkish_name(r["data"])]
                            + [f"{term} = {_UI[key]['tr']}" for term, key in _GAME_TERMS.items() if key in _UI])
