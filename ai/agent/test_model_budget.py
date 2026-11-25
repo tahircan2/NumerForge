@@ -230,6 +230,12 @@ def test_dev_provider_is_free_chat_through_the_same_gate(monkeypatch, tmp_path):
     status = a._ledger().status()
     assert status["calls"] == 3 and status["charged"] == 0 and status["reserved"] == 0
     monkeypatch.setattr(a, "DEV_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "fixture-gemini")
+    monkeypatch.delenv("AI_DEV_RPM", raising=False)
+    gemini = a._paid_model()
+    assert str(gemini.wrapped.client.base_url) == "https://generativelanguage.googleapis.com/v1beta/openai/"
+    assert gemini.wrapped.client.api_key == "fixture-gemini" and gemini.interval == 12
+    monkeypatch.setattr(a, "DEV_PROVIDER", "unknown")  # Fails closed, never the paid endpoint.
     with pytest.raises(BudgetError):
         a._paid_model()
 

@@ -22,6 +22,15 @@ from agent_runner import MODEL_NAME, strategy_directive  # noqa: E402
 PROFILE = {p["name"]: p for p in json.loads((ROOT / "ai/bot/bot_profiles.json").read_text("utf-8"))["postures"]}
 
 
+def replay(r):
+    """One logged row through the live /strategy prompt; returns (parsed situation, strategy_directive result)."""
+    body = {"situation": r["situation"], "investments": r.get("investments") or [],
+            "postures": [{k: PROFILE[n][k] for k in ("name", "label", "attacks", "advanceAge", "research", "workerDelta")
+                          if k in PROFILE[n]} for n in r["postures"]]}
+    situation, postures, investments, units = parse_strategy_request(body)
+    return situation, strategy_directive(situation, postures, investments, units)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("log")
@@ -36,11 +45,7 @@ def main():
     out, usd = [], 0.0
     for i in picked:
         r = rows[i]
-        body = {"situation": r["situation"], "investments": r.get("investments") or [],
-                "postures": [{k: PROFILE[n][k] for k in ("name", "label", "attacks", "advanceAge", "research", "workerDelta")
-                              if k in PROFILE[n]} for n in r["postures"]]}
-        situation, postures, investments, units = parse_strategy_request(body)
-        res = strategy_directive(situation, postures, investments, units)
+        situation, res = replay(r)
         usd += res.get("usd") or 0.0
         out.append({"line": i + 1, "phase": situation.get("phase"), "offered": r["postures"], "mistral": r.get("posture"),
                     "luna": res.get("posture"), "ok": res["ok"], "error_code": res.get("error_code"),
