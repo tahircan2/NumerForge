@@ -15,11 +15,13 @@ public class AiRequestRouter : MonoBehaviour
 {
     public const string GatewayUrl = "http://127.0.0.1:8766/query";
     public const int MaxQueryChars = 500; // gateway MAX_QUERY_CHARS rejects longer queries
-    private const int GatewayTimeoutSeconds = 60; // situation brief + up to 8 LLM steps + validator retries
+    // Situation brief + up to 8 LLM steps + validator retries: the gateway's own limit from /health (B6), 60 before it.
+    private static int GatewayTimeoutSeconds => AiServiceHost.Instance != null ? AiServiceHost.Instance.RequestTimeoutSeconds : 60;
     private const float TicketSeconds = 60f;
     private const float MinGapSeconds = 2f;
     private const int MaxPerMinute = 20;
-    private const float ClientWaitSeconds = GatewayTimeoutSeconds + 15f;
+    // A client cannot read the host's /health: wait out the slowest provider (free tier 300 s + 5 s) plus transport.
+    private const float ClientWaitSeconds = 305f + 15f;
     private const float PeerPartialSeconds = 0.3f; // reply-text progress to a client; the final reply carries it all
 
     [Serializable]
@@ -29,6 +31,7 @@ public class AiRequestRouter : MonoBehaviour
         public string query;
         public string conversation_id;
         public bool cancel;
+        public bool fast; // LLM-LAYA-TOGGLE: the advisor's Laya switch allows the knowledge-only reply
     }
 
     // `error` empty → `body` is the gateway's JSON reply. A non-final message is the host's "accepted", or the reply
@@ -370,6 +373,7 @@ public class AiRequestRouter : MonoBehaviour
         public string conversation_id;
         public string ticket;
         public bool stream = true;
+        public bool fast;
     }
 
     private static AiRequestRouter instance;
@@ -397,10 +401,11 @@ public class AiRequestRouter : MonoBehaviour
 
     /// <summary>Ask the AI as this peer's own team. `accepted` fires when the host starts working on it, `partial`
     /// with the reply text so far.</summary>
-    public static string Ask(string query, string conversationId, Action<Reply> done, Action accepted, Action<string> partial = null)
+    public static string Ask(string query, string conversationId, Action<Reply> done, Action accepted, Action<string> partial = null,
+        bool fast = false)
     {
         var router = Get();
-        var q = new Query { req_id = Guid.NewGuid().ToString("N"), query = query, conversation_id = conversationId };
+        var q = new Query { req_id = Guid.NewGuid().ToString("N"), query = query, conversation_id = conversationId, fast = fast };
         if (!ViaHost)
         {
             router.Handle(LocalTeam, q, done, accepted, partial);
@@ -540,7 +545,7 @@ public class AiRequestRouter : MonoBehaviour
         float sentAt = Time.realtimeSinceStartup;
         string body = JsonUtility.ToJson(new GatewayRequest
         {
-            query = q.query.Trim(), session_id = team, conversation_id = q.conversation_id, ticket = ticket
+            query = q.query.Trim(), session_id = team, conversation_id = q.conversation_id, ticket = ticket, fast = q.fast
         });
         using (var req = new UnityWebRequest(GatewayUrl, "POST"))
         {

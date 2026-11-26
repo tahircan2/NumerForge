@@ -28,6 +28,10 @@ public class AiServiceHost : MonoBehaviour
     public State Current { get; private set; } = State.Off;
     public string Reason { get; private set; } = "";
     public string Model { get; private set; } = "";
+    /// <summary>LLM-LAYA-TOGGLE B6: the gateway's own request limit + 5 s; 60 until /health says otherwise.</summary>
+    public int RequestTimeoutSeconds { get; private set; } = 60;
+    public ProviderInfo[] Providers { get; private set; } = Array.Empty<ProviderInfo>();
+    public LayaInfo Laya { get; private set; } = new LayaInfo();
     public static string LogPath => Path.Combine(Application.persistentDataPath, "ai_service.log");
 
     private Process process;
@@ -133,6 +137,9 @@ public class AiServiceHost : MonoBehaviour
         if (health != null)
         {
             if (!string.IsNullOrEmpty(health.model)) Model = health.model;
+            if (health.request_timeout_s > 0) RequestTimeoutSeconds = health.request_timeout_s + 5;
+            Providers = health.providers ?? Providers;
+            Laya = health.laya ?? Laya;
             if (!Owned) { Set(health.ready ? State.External : State.NotReady, ReasonLabel(health.reason)); yield break; }
             if (health.ready) { if (Current != State.Ready) readySince = Time.unscaledTime; Set(State.Ready, ""); }
             else Set(State.NotReady, ReasonLabel(health.reason));
@@ -178,7 +185,13 @@ public class AiServiceHost : MonoBehaviour
         psi.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
         psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
         psi.EnvironmentVariables["NUMERFORGE_PARENT_PID"] = Process.GetCurrentProcess().Id.ToString();
-        if (AiSettings.HasKey) psi.EnvironmentVariables["OPENAI_API_KEY"] = AiSettings.ApiKey;
+        // LLM-LAYA-TOGGLE B2/B3: only the selected provider's key reaches the process. OpenAI sends no AI_PROVIDER, so a
+        // source run keeps its AI_DEV_PROVIDER alias (eval/arena unchanged) and the packaged build stays on OpenAI.
+        foreach (string p in AiSettings.Providers)
+            if (p != AiSettings.Provider) psi.EnvironmentVariables.Remove(AiSettings.KeyEnv(p));
+        psi.EnvironmentVariables.Remove("AI_PROVIDER");
+        if (AiSettings.IsFree) psi.EnvironmentVariables["AI_PROVIDER"] = AiSettings.Provider.ToLowerInvariant();
+        if (AiSettings.HasKey) psi.EnvironmentVariables[AiSettings.KeyEnv(AiSettings.Provider)] = AiSettings.ApiKey;
         // Editor and development builds keep a local question/answer record, so a playtest finding can be reproduced.
         if ((Application.isEditor || Debug.isDebugBuild) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AI_QA_LOG")))
             psi.EnvironmentVariables["AI_QA_LOG"] = Path.Combine(Application.persistentDataPath, "ai_qa.jsonl");
@@ -186,7 +199,8 @@ public class AiServiceHost : MonoBehaviour
         // A caller's own path (BotArenaRunner, the user's env) wins.
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AI_STRATEGY_LOG")))
             psi.EnvironmentVariables["AI_STRATEGY_LOG"] = Path.Combine(Application.persistentDataPath, "strategy.jsonl");
-        if (AiSettings.Model.Length > 0) psi.EnvironmentVariables["OPENAI_MODEL"] = AiSettings.Model;
+        if (AiSettings.Model.Length > 0)
+            psi.EnvironmentVariables[AiSettings.IsFree ? "AI_DEV_MODEL" : "OPENAI_MODEL"] = AiSettings.Model;
 
         OpenLog();
         bound = false;
@@ -358,6 +372,8 @@ public class AiServiceHost : MonoBehaviour
         "agent_unavailable" => "ajan yüklenemedi",
         "budget_exhausted" => "AI bütçesinde yeterli tutar yok",
         "budget_unavailable" => "AI bütçe kaydı doğrulanamadı",
+        "provider_expired" => "Evren'in ücretsiz dönemi bitti",
+        "unknown_provider" => "bilinmeyen sağlayıcı",
         _ => reason ?? "",
     };
 
@@ -374,6 +390,12 @@ public class AiServiceHost : MonoBehaviour
         _ => string.IsNullOrEmpty(fallback) ? UiText.Translate("Sağlayıcı hatası") : fallback,
     };
 
-    [Serializable] private class Health { public bool ready; public string reason; public string model; }
+    [Serializable] private class Health
+    {
+        public bool ready; public string reason; public string model; public int request_timeout_s;
+        public ProviderInfo[] providers; public LayaInfo laya;
+    }
+    [Serializable] public class ProviderInfo { public string name; public bool available = true; public string reason; }
+    [Serializable] public class LayaInfo { public bool enabled; public bool fitted; public int labels; }
     [Serializable] private class SelfTestReply { public bool ok; public string model; public float latency_ms; public string error_code; public string error; }
 }

@@ -17,6 +17,7 @@ public static class AdvisorSignalChecks
     public static string Run()
     {
         string phases = PhaseRules();
+        string hints = HintRules();
         if (!Application.isPlaying) throw new InvalidOperationException("Run inside a running solo match.");
         var fog = FogOfWarManager.Instance;
         var alerts = ProactiveAlertService.Instance;
@@ -65,14 +66,20 @@ public static class AdvisorSignalChecks
             Tick();
             Check(sig.phase == phase0, "Phase returns once the threat window passed");
 
+            string Hint() { var h = SoloBotController.PlayerSituation("Player1", out int th, out int ea);
+                return AiCommanderPanel.RulePosture(h, th, ea, out float m) + $" {m:0.000} {ea} {h.seenEnemies.Length}"; }
+            string hint0 = Hint();
             var raiders = new[] { Spawn(UnitType.Spearman, "Player2"), Spawn(UnitType.Archer, "Player2"), Spawn(UnitType.Spearman, "Player2"), Spawn(UnitType.Cavalry, "Player2") };
             Tick();
             Check(Known() == 0 && sig.known_enemy_army == 0 && sig.army_ratio == -1f && sig.phase == phase0,
                 "Hidden enemy army stays out of the known army, army_ratio and phase");
+            Check(Hint() == hint0, "Hidden enemy army leaves the Laya hint input unchanged (VisibilityService): " + Hint());
             var scout = Spawn(UnitType.Scout, "Player1");
             Tick();
             float ratio = (float)Math.Round(sig.own_army / 5.0, 2);
             Check(Known() == 5 && sig.known_enemy_army == 5 && sig.army_ratio == ratio, "Seen enemy army counts by population (1+1+1+2)");
+            SoloBotController.PlayerSituation("Player1", out _, out int seenArmy);
+            Check(seenArmy == 4, "Seen enemy soldiers reach the hint input: " + seenArmy);
             FogOfWarManager.UnregisterUnit(scout);
             Tick();
             Check(sig.known_enemy_army == 5 && sig.army_ratio == ratio, "Remembered enemy army still counts out of sight");
@@ -98,7 +105,7 @@ public static class AdvisorSignalChecks
             Check(Events("BATTLE_WON") == won + 1, "BATTLE_WON after the quiet period (3 kills, 0 lost)");
             Check(alerts.ToJson("Player1").Contains("the enemy lost 3 units, you lost 0"), "Battle event carries both loss counts");
 
-            string result = $"PASS outcomes (lost, destroyed, won), fog boundary, {phases}; income={sig.income_per_min}/min surplus=[{string.Join(",", sig.resource_surplus)}]";
+            string result = $"PASS outcomes (lost, destroyed, won), fog boundary, {phases}, {hints}; income={sig.income_per_min}/min surplus=[{string.Join(",", sig.resource_surplus)}]";
             Debug.Log("[AdvisorSignalChecks] " + result);
             return result;
         }
@@ -114,6 +121,23 @@ public static class AdvisorSignalChecks
             eco2.currentPopulation = pop2;
             updateFog.Invoke(fog, new[] { "Player1", grid });
         }
+    }
+
+    // LLM-LAYA-TOGGLE A12: decision rule (margin 1.10) and the five source labels.
+    private static string HintRules()
+    {
+        static string L(string p) => UiText.Translate(GameData.GetBotPosture(p)?.label ?? p);
+        string H(float margin, string laya, string reason = null, int labels = 0) => AiCommanderPanel.HintLine("Boom", margin, laya, reason, labels);
+        string rule = $"Hızlı öneri — kural tablosu: {L("Boom")} ";
+        Check(H(2f, "Boom") == $"Hızlı öneri — Laya: {L("Boom")}", "Laya = rule shows Laya");
+        Check(H(1.09f, "Rush") == $"Hızlı öneri — Laya: {L("Rush")}", "Disagreement under margin 1.10 shows Laya");
+        Check(H(AiCommanderPanel.LayaOverrideMargin, "Rush") == rule + $"(Laya düzeltildi: Laya {L("Rush")} dedi)", "Margin 1.10 corrects Laya");
+        Check(H(9f, "", "turkish") == rule + "(Laya yalnız İngilizce soruda çalışır)", "Turkish question label");
+        Check(H(9f, null, "unavailable") == rule + "(Laya yok)", "No Laya label");
+        Check(H(9f, null, "not_fitted", 37) == rule + "(Laya henüz öğrenmedi: 37/200 etiket)", "Unfitted Laya label");
+        string best = SoloBotController.PostureMargin(new[] { "Boom", "Rush", "Tech" }, n => n == "Tech" ? 1f : 2f, out float m);
+        Check(best == "Boom" && m == 1f, "Margin: first highest wins, tie gives 1.0");
+        return "hint rules 7/7";
     }
 
     // Pure rule table: first match wins.

@@ -83,7 +83,7 @@ public class SoloBotController : MonoBehaviour
     [System.Serializable] private class StrategyRequest { public Situation situation; public PostureOption[] postures; public InvestOption[] investments; public UnitOption[] units; public Trace trace; }
     [System.Serializable] private class StrategyReply { public bool ok; public string posture; public string invest; public string focus; public string reason; public string error_code; public float latency_ms; }
     [System.Serializable]
-    private class Situation
+    public class Situation
     {
         public float minutes;
         public int age, food, wood, gold, population, maxPopulation, workers, idleWorkers, army, armyHpPercent, waveSize, attacksSoFar;
@@ -355,18 +355,11 @@ public class SoloBotController : MonoBehaviour
 
         GameData.BotPosture best = null;
         float bestScore = float.MinValue, currentScore = float.MinValue;
+        int workerBase = WorkerBase(difficulty.workerTarget, eco);
         foreach (var name in difficulty.postures)
         {
             var p = GameData.GetBotPosture(name);
-            float score = name switch
-            {
-                "Defend" => threatCount > 0 ? 2f + 0.5f * threatCount : Outnumbered(ownArmy, enemyArmy) ? 1.2f : 0.1f,
-                "Boom" => (workers < WorkerBase(eco) ? 1f + (WorkerBase(eco) - workers) / (float)WorkerBase(eco) : 0.4f) * (enemyArmy > ownArmy ? 0.5f : 1f),
-                "Rush" => eco.currentAge == 1 && minutes < 5f ? 1.2f - 0.1f * enemyArmy : 0.2f,
-                "Timing" => eco.currentAge >= 2 || ownArmy >= difficulty.waveSize ? 1f + 0.5f * ownArmy / Mathf.Max(1, difficulty.waveSize) : 0.4f,
-                "Tech" => eco.currentAge < 3 && bank > 600 ? 1.3f : 0.5f,
-                _ => 0f
-            };
+            float score = PostureScore(name, threatCount, workers, workerBase, ownArmy, enemyArmy, eco.currentAge, minutes, bank, difficulty.waveSize);
             if (p == posture) currentScore = score;
             if (score > bestScore) { bestScore = score; best = p; }
         }
@@ -374,6 +367,80 @@ public class SoloBotController : MonoBehaviour
         if (best == null || best == posture || (posture != null && bestScore < currentScore * SwitchMargin)) return;
         Debug.Log($"[SoloBot] {Team} posture {posture?.name ?? "-"} → {best.name} ({difficulty.name}, army {ownArmy} vs seen {enemyArmy}, threat {threatCount})");
         SetPosture(best);
+    }
+
+    /// <summary>The strategist's utility for one posture; shared by the bot and the advisor's fast posture hint.</summary>
+    public static float PostureScore(string name, int threatCount, int workers, int workerBase, int ownArmy, int enemyArmy, int age, float minutes, int bank, int waveSize) => name switch
+    {
+        "Defend" => threatCount > 0 ? 2f + 0.5f * threatCount : Outnumbered(ownArmy, enemyArmy) ? 1.2f : 0.1f,
+        "Boom" => (workers < workerBase ? 1f + (workerBase - workers) / (float)workerBase : 0.4f) * (enemyArmy > ownArmy ? 0.5f : 1f),
+        "Rush" => age == 1 && minutes < 5f ? 1.2f - 0.1f * enemyArmy : 0.2f,
+        "Timing" => age >= 2 || ownArmy >= waveSize ? 1f + 0.5f * ownArmy / Mathf.Max(1, waveSize) : 0.4f,
+        "Tech" => age < 3 && bank > 600 ? 1.3f : 0.5f,
+        _ => 0f
+    };
+
+    /// <summary>Rule posture among <paramref name="postures"/> (first highest score wins, as in ChoosePosture) and
+    /// margin = best / second score (99 with a single option).</summary>
+    public static string PostureMargin(IReadOnlyList<string> postures, System.Func<string, float> score, out float margin)
+    {
+        string best = null;
+        float top = float.MinValue, second = float.MinValue;
+        foreach (var name in postures)
+        {
+            float v = score(name);
+            if (v > top) { second = top; top = v; best = name; }
+            else if (v > second) second = v;
+        }
+        margin = postures.Count > 1 ? top / Mathf.Max(second, 1e-9f) : 99f;
+        return best;
+    }
+
+    /// <summary>The player's own posture situation for the advisor's fast hint: own state in full, enemies only as
+    /// currently fog-visible to <paramref name="team"/> (VisibilityService), "Normal" profile for targets.</summary>
+    public static Situation PlayerSituation(string team, out int threatCount, out int enemyArmy)
+    {
+        threatCount = enemyArmy = 0;
+        var eco = PlayerEconomy.Instance?.GetEconomy(team);
+        var normal = GameData.GetBotDifficulty("Normal");
+        if (eco == null || normal == null) return null;
+        Vector3? basePos = null;
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b is TownCenter && !b.IsDestroyed && b.teamId == team) { basePos = b.transform.position; break; }
+        var enemies = new Dictionary<UnitType, int>();
+        var own = new Dictionary<UnitType, int>();
+        int workers = 0, army = 0;
+        foreach (var u in FogOfWarManager.RegisteredUnits)
+        {
+            if (u == null || u.IsDead) continue;
+            if (u.teamId == team)
+            {
+                if (u.unitType == UnitType.Worker) workers++;
+                else { army++; own[u.unitType] = own.TryGetValue(u.unitType, out int c) ? c + 1 : 1; }
+                continue;
+            }
+            if (u.IsGarrisoned || !VisibilityService.IsEnemyVisible(team, u.transform.position)) continue;
+            enemies[u.unitType] = enemies.TryGetValue(u.unitType, out int e) ? e + 1 : 1;
+            if (u.unitType == UnitType.Worker) continue;
+            enemyArmy++;
+            if (basePos.HasValue && Vector3.Distance(u.transform.position, basePos.Value) <= BaseRadius()) threatCount++;
+        }
+        var buildings = new HashSet<string>();
+        foreach (var b in FogOfWarManager.RegisteredBuildings)
+            if (b != null && !b.IsDestroyed && !string.IsNullOrEmpty(b.teamId) && b.teamId != team && VisibilityService.IsBuildingVisible(team, b))
+                buildings.Add(b.buildingType + " x1");
+        var seenList = new List<string>();
+        foreach (var kv in enemies) seenList.Add($"{kv.Key} x{kv.Value}");
+        var ownList = new List<string>();
+        foreach (var kv in own) ownList.Add($"{kv.Key} x{kv.Value}");
+        return new Situation
+        {
+            minutes = Mathf.Round(RTSNetworkManager.MatchElapsed / 6f) / 10f,
+            age = eco.currentAge, food = eco.food, wood = eco.wood, gold = eco.gold,
+            population = eco.currentPopulation, maxPopulation = eco.maxPopulation,
+            workers = workers, army = army, waveSize = normal.waveSize, workerTarget = WorkerBase(normal.workerTarget, eco),
+            seenEnemies = seenList.ToArray(), ownArmy = ownList.ToArray(), seenEnemyBuildings = new List<string>(buildings).ToArray()
+        };
     }
 
     private int SeenEnemyArmy()
@@ -1216,11 +1283,13 @@ public class SoloBotController : MonoBehaviour
 
     // AR-Q14: workerTarget is the worker count at the starting population cap; the goal keeps that share of the current
     // cap (Houses, ages), so the economy grows with the army instead of stopping at a fixed count.
-    private int WorkerBase(TeamEconomyData eco)
+    private int WorkerBase(TeamEconomyData eco) => WorkerBase(difficulty.workerTarget, eco);
+
+    private static int WorkerBase(int workerTarget, TeamEconomyData eco)
     {
         int startCap = 0;
         foreach (var t in GameData.Technologies) if (t.IsAge && t.age == 1) startCap = t.populationCap;
-        return startCap > 0 ? Mathf.RoundToInt(difficulty.workerTarget * eco.maxPopulation / (float)startCap) : difficulty.workerTarget;
+        return startCap > 0 ? Mathf.RoundToInt(workerTarget * eco.maxPopulation / (float)startCap) : workerTarget;
     }
 
     private int CountWorkers()
