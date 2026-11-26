@@ -233,8 +233,8 @@ def test_dev_provider_is_free_chat_through_the_same_gate(monkeypatch, tmp_path):
     monkeypatch.setenv("GEMINI_API_KEY", "fixture-gemini")
     monkeypatch.delenv("AI_DEV_RPM", raising=False)
     gemini = a._paid_model()
-    assert str(gemini.wrapped.client.base_url) == "https://generativelanguage.googleapis.com/v1beta/openai/"
-    assert gemini.wrapped.client.api_key == "fixture-gemini" and gemini.interval == 12
+    assert gemini.wrapped.__class__.__name__ == "GoogleModel" and gemini.interval == 12
+    assert gemini.wrapped.client._api_client.api_key == "fixture-gemini"
     monkeypatch.setattr(a, "DEV_PROVIDER", "evren")
     monkeypatch.setenv("EVREN_API_KEY", "fixture-evren")
     monkeypatch.setattr(a, "_EVREN_CREDITS", {})
@@ -442,3 +442,91 @@ def test_session_spend_warns_once_near_and_at_the_session_cap(monkeypatch, tmp_p
         warnings.append(len(caplog.records))
     assert warnings == [0, 0, 0, 1, 0]  # 15k, 30k, 30k, 45k crosses both marks in one warning, 60k stays quiet
     assert BudgetModel._session_nanos == 60_000 == ledger.status()["charged"]
+
+
+def _provider_probe(env: dict, code: str, frozen: bool = False) -> subprocess.CompletedProcess:
+    """PROVIDER is read at import, so each choice runs in a fresh process (no network: models are only built)."""
+    env = {k: v for k, v in os.environ.items()
+           if not k.endswith("_API_KEY") and k not in ("AI_PROVIDER", "AI_DEV_PROVIDER")} | env
+    # pywin32 refuses to load once sys.frozen is set, so its importer runs first.
+    script = "\n".join(["import sys, fastmcp.client.transports", "sys.frozen = True" if frozen else "",
+                        "import agent_runner as a", code])
+    return subprocess.run([sys.executable, "-c", script], cwd=Path(__file__).parent, env=env, capture_output=True,
+                          text=True, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def test_ai_provider_allowlist_fails_closed_and_never_reaches_openai():
+    """LLM-LAYA-TOGGLE A5: AI_PROVIDER picks only an allowlisted fixed URL; unknown is a BudgetError, not OpenAI."""
+    refused = "from model_budget import BudgetError\ntry:\n    a._paid_model()\nexcept BudgetError as e:\n    print('closed', e.code)"
+    unknown = _provider_probe({"AI_PROVIDER": "unknown", "OPENAI_API_KEY": "fixture-openai"}, refused)
+    assert unknown.stdout.strip() == "closed budget_unavailable", unknown.stderr[-2000:]
+    mistral = _provider_probe({"AI_PROVIDER": "Mistral", "MISTRAL_API_KEY": "fixture-mistral",
+                               "OPENAI_API_KEY": "fixture-openai", "OPENAI_BASE_URL": "https://api.openai.com/v1"},
+                              "m = a._paid_model().wrapped\nprint(a.PROVIDER, m.client.base_url, m.client.api_key)",
+                              frozen=True)  # read in the packaged build too
+    assert mistral.stdout.split() == ["mistral", "https://api.mistral.ai/v1/", "fixture-mistral"], mistral.stderr[-2000:]
+    # AI_DEV_PROVIDER is a source-run alias only; the packaged build ignores it and stays on OpenAI.
+    alias = _provider_probe({"AI_DEV_PROVIDER": "mistral"}, "print(a.PROVIDER)", frozen=True)
+    assert alias.stdout.strip() == "openai", alias.stderr[-2000:]
+    locked = _provider_probe({"OPENAI_API_KEY": "fixture-openai", "OPENAI_BASE_URL": "https://example.invalid/v1"},
+                             refused)
+    assert locked.stdout.strip() == "closed budget_unavailable", locked.stderr[-2000:]
+
+
+def test_evren_expires_on_the_single_python_date(monkeypatch):
+    """LLM-LAYA-TOGGLE A6: from 2026-12-01 Evren is refused and listed unavailable; before it, it builds as usual."""
+    import agent_runner as a
+    from datetime import date
+    monkeypatch.setattr(a, "DEV_PROVIDER", "evren")
+    monkeypatch.setattr(a, "MODEL_NAME", "glm-5.3")
+    monkeypatch.setitem(a.LIST_PRICES, "glm-5.3", (0.0, 0.0, 0.0))
+    monkeypatch.setattr(a, "_today", lambda: date(2026, 11, 30))
+    assert a._paid_model().wrapped.__class__.__name__ == "OpenAIChatModel"
+    assert {s["name"]: s["available"] for s in a.provider_status()} == {
+        "openai": True, "mistral": True, "gemini": True, "evren": True}
+    monkeypatch.setattr(a, "_today", lambda: date(2026, 12, 1))
+    with pytest.raises(BudgetError) as expired:
+        a._paid_model()
+    assert expired.value.code == "provider_expired"
+    assert [s for s in a.provider_status() if s["name"] == "evren"] == [
+        {"name": "evren", "available": False, "reason": "expired"}]
+
+
+def test_gemini_correction_round_sends_the_thought_signature_back(monkeypatch, tmp_path):
+    """LLM-LAYA-TOGGLE A7: the native GoogleModel returns the signature the OpenAI-compatible URL dropped (T4.L1b 400)."""
+    import agent_runner as a
+    import httpx2
+    import pydantic_ai.models
+    import pydantic_ai.providers.google as google_provider
+    monkeypatch.setattr(pydantic_ai.models, "ALLOW_MODEL_REQUESTS", True)
+    monkeypatch.setattr(a, "DEV_PROVIDER", "gemini")
+    monkeypatch.setattr(a, "MODEL_NAME", "gemini-3.5-flash-lite")
+    monkeypatch.setitem(a.LIST_PRICES, "gemini-3.5-flash-lite", (0.0, 0.0, 0.0))
+    monkeypatch.setenv("GEMINI_API_KEY", "fixture-gemini")
+    monkeypatch.setenv("AI_DEV_RPM", "0")
+    monkeypatch.setenv("AI_BUDGET_LEDGER", str(tmp_path / "gemini.db"))
+    monkeypatch.setenv("AI_BUDGET_USED_USD", "0")
+    bodies = []
+
+    def handle(request):
+        bodies.append(json.loads(request.content))
+        return httpx2.Response(200, json={
+            "candidates": [{"content": {"role": "model", "parts": [
+                {"text": "thinking", "thought": True, "thoughtSignature": "c2lnLWZpeHR1cmU="},
+                {"text": f"reply {len(bodies)}"}]}, "finishReason": "STOP"}],
+            "usageMetadata": {"promptTokenCount": 5, "candidatesTokenCount": 2, "totalTokenCount": 7},
+            "modelVersion": "gemini-3.5-flash-lite"})
+    monkeypatch.setattr(google_provider, "create_async_httpx2_client",
+                        lambda **kw: httpx2.AsyncClient(transport=httpx2.MockTransport(handle)))
+    agent = Agent(a._paid_model(), retries=1)
+
+    @agent.output_validator
+    def once(text: str) -> str:
+        if text == "reply 1":
+            raise ModelRetry("correct it")
+        return text
+    assert asyncio.run(agent.run("q")).output == "reply 2"
+    assert len(bodies) == 2
+    replayed = [p for c in bodies[1]["contents"] if c["role"] == "model" for p in c["parts"]]
+    assert any(p.get("thoughtSignature") == "c2lnLWZpeHR1cmU=" for p in replayed), replayed
+    assert a._ledger().status()["charged"] == 0

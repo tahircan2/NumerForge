@@ -7,7 +7,7 @@ requires-python = ">=3.11"
 dependencies = [
     "mcp>=2.2,<3",
     "pydantic>=2.0.0",
-    "pydantic-ai-slim[openai,mcp]>=2.53,<3",
+    "pydantic-ai-slim[openai,mcp,google]>=2.53,<3",
     "jsonschema>=4.20.0",
     "python-dotenv>=1.0.0",
     "opentelemetry-sdk>=1.45,<2",
