@@ -1768,3 +1768,178 @@ def test_static_prefix_gets_a_cache_breakpoint_only_where_supported():
     assert items[0]["content"][0] == {"type": "input_text", "text": prefix, "prompt_cache_breakpoint": {"mode": "explicit"}}
     assert items[1:] == [{"role": "developer", "content": "brief"}, {"role": "user", "content": "q"}]
     assert asyncio.run(model(False)._map_messages([], {}, None)) == (prefix + "\n\nbrief", [{"role": "user", "content": "q"}])
+
+
+def _eval_turns():
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "evaluation")
+    turns = []
+    for name in sorted(os.listdir(root)):
+        if name.startswith("prompts") and name.endswith(".jsonl"):
+            for line in open(os.path.join(root, name), encoding="utf-8"):
+                if line.strip():
+                    p = json.loads(line)
+                    turns += p["turns"] if "turns" in p else [p]
+    return turns
+
+
+def test_fast_route_gate_sends_only_answer_turns_to_the_llm_free_path():
+    """LLM-LAYA-TOGGLE A3: no benchmark turn that needs a plan/clarify, and no logged question any model planned or
+    clarified, takes the knowledge-only reply."""
+    import glob
+    import agent_runner
+    turns = _eval_turns()
+    routed = [t for t in turns if agent_runner.fast_answer(t["prompt"])]
+    assert len(turns) == 143 and routed, len(turns)
+    assert [t["prompt"] for t in routed if "answer" not in t["expected_kind"]] == []
+    assert [t["prompt"] for t in routed if t["expected_kind"] != ["answer"]] == []
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "evaluation")
+    kinds = {}
+    for path in glob.glob(os.path.join(root, "**", "*.jsonl"), recursive=True):
+        for line in open(path, encoding="utf-8"):
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict) and row.get("query") and row.get("kind") in ("answer", "plan", "clarify", "refuse"):
+                kinds.setdefault(row["query"], set()).add(row["kind"])
+    logged = [q for q in kinds if agent_runner.fast_answer(q)]
+    assert [q for q in logged if kinds[q] & {"plan", "clarify"}] == []
+    kind_of = lambda q: ("counter" if agent_runner.counter_question(q)[1] else
+                         next(r["type"] for r in agent_runner.knowledge_base.entity_matches(q) if r["data"] is not None))
+    from collections import Counter
+    print(f"fast route: {len(routed)}/{len(turns)} turns {dict(Counter(kind_of(t['prompt']) for t in routed))}; "
+          f"{len(logged)}/{len(kinds)} logged questions {dict(Counter(kind_of(q) for q in logged))}")
+
+
+def test_fast_answer_reads_costs_from_the_knowledge_files():
+    """LLM-LAYA-TOGGLE A4: each record type answers in Turkish and English from its own JSON file, no copied numbers."""
+    import agent_runner
+    knowledge = os.path.join(os.path.dirname(__file__), "..", "rag", "knowledge")
+    load = lambda f: json.load(open(os.path.join(knowledge, f), encoding="utf-8"))
+    archer = next(u for u in load("units.json") if u["name"] == "Archer")
+    barracks = next(b for b in load("buildings.json") if b["name"] == "Barracks")
+    wheel = next(t for t in load("technologies.json") if t.get("name") == "Wheelbarrow")
+    cases = [(archer, "How much does an Archer cost?", "Okçu maliyeti nedir?", "units.json"),
+             (barracks, "What does a Barracks cost?", "Kışla maliyeti nedir?", "buildings.json"),
+             (wheel, "What does Wheelbarrow cost?", "El arabası maliyeti nedir?", "technologies.json")]
+    for record, en, tr, source in cases:
+        for question in (en, tr):
+            reply = agent_runner.fast_answer(question)
+            assert reply and source in reply, (question, reply)
+            for resource, amount in record["cost"].items():
+                if amount:
+                    assert str(amount) in reply, (question, resource, reply)
+        assert "costs" in agent_runner.fast_answer(en) and "maliyeti" in agent_runner.fast_answer(tr)
+    assert f"population {archer['populationCost']}" in agent_runner.fast_answer("How much does an Archer cost?")
+    assert "Spearman" in agent_runner.fast_answer("What beats cavalry?")
+    for text in ("Okçunun maliyeti ne, alabilir miyim?", "Can I afford an Archer now?", "Okçu bas",
+                 "How much does an archery range cost and what does it unlock?", "Ordumda kaç birim var?",
+                 "Should I train archers?", "Town Center maliyeti nedir?"):
+        assert agent_runner.fast_answer(text) is None, text
+
+
+def test_fast_query_needs_no_model_key_or_budget():
+    """LLM-LAYA-TOGGLE A1/A2: `fast` answers a counter/cost question with zero model calls, no key and no budget;
+    without the flag the same question takes today's path."""
+    import agent_server, tempfile
+    calls = []
+    saved_run, saved_key = agent_server.run_agent_traced, os.environ.pop("OPENAI_API_KEY", None)
+    saved_qa, qa = os.environ.get("AI_QA_LOG"), os.path.join(tempfile.mkdtemp(), "qa.jsonl")
+    agent_server.run_agent_traced = lambda *a, **k: calls.append(a) or {}
+    os.environ["AI_QA_LOG"] = qa
+    server = http.server.HTTPServer(("127.0.0.1", TEST_PORT + 7), AgentGatewayHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{TEST_PORT + 7}/query"
+    try:
+        out = _post(url, "What beats cavalry?", "player1", fast=True)
+        assert out["route"] == "fast" and out["usd"] == 0 and out["model"] == "rules" and out["kind"] == "answer", out
+        assert out["action_plan"] is None and "Spearman" in out["response"] and calls == [], out
+        assert json.loads(open(qa, encoding="utf-8").readline())["route"] == "fast"
+        assert _post_error(url, {"query": "Build a Barracks", "session_id": "player1", "fast": True}) == (503, "no_api_key")
+        assert _post_error(url, {"query": "What beats cavalry?", "session_id": "player1"}) == (503, "no_api_key")
+        assert _post_error(url, {"query": "What beats cavalry?", "session_id": "Player9", "fast": True})[0] == 400
+        assert calls == []
+    finally:
+        agent_server.run_agent_traced = saved_run
+        if saved_key is not None:
+            os.environ["OPENAI_API_KEY"] = saved_key
+        if saved_qa is None: os.environ.pop("AI_QA_LOG", None)
+        else: os.environ["AI_QA_LOG"] = saved_qa
+        server.shutdown()
+        server.server_close()
+
+
+def test_posture_hint_english_only_and_reports_laya_state():
+    """LLM-LAYA-TOGGLE A11: Turkish never reaches the sidecar; absent/unfitted sidecar gives a reason; no model, no
+    budget and no teach. /health carries providers, timeout and Laya state (A6 via /health)."""
+    import agent_server, laya_client
+    seen, reply = [], {"posture": "Rush", "route": "review", "fitted": True}
+
+    class FakeLaya(http.server.BaseHTTPRequestHandler):
+        def _send(self, body):
+            data = json.dumps(body).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            seen.append((self.path, None))
+            self._send({"ok": True, "fitted": reply.get("fitted", True), "labels": 73})
+
+        def do_POST(self):
+            seen.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            self._send(reply)
+
+        def log_message(self, *_):
+            pass
+
+    laya = http.server.ThreadingHTTPServer(("127.0.0.1", TEST_PORT + 9), FakeLaya)
+    gateway = http.server.HTTPServer(("127.0.0.1", TEST_PORT + 8), AgentGatewayHandler)
+    for s in (laya, gateway):
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{TEST_PORT + 8}"
+    saved = {k: os.environ.get(k) for k in ("AI_LAYA_URL", "OPENAI_API_KEY")}
+    saved_fn, saved_teach = agent_server.strategy_directive, laya_client.teach
+    model_calls = []
+    agent_server.strategy_directive = lambda *a: model_calls.append(a)
+    laya_client.teach = lambda *a: model_calls.append(("teach", a))
+
+    def hint(query, **extra):
+        body = {"session_id": "player1", "situation": {"army": 3}, "postures": _POSTURES, "query": query, **extra}
+        req = urllib.request.Request(base + "/posture_hint", data=json.dumps(body).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    try:
+        os.environ.pop("OPENAI_API_KEY", None)
+        os.environ.pop("AI_LAYA_URL", None)
+        assert hint("Should I attack now?")["reason"] == "unavailable" and seen == []
+        with urllib.request.urlopen(base + "/health", timeout=3) as resp:
+            health = json.loads(resp.read().decode("utf-8"))
+        assert health["laya"] == {"enabled": False, "fitted": False, "labels": 0}, health
+        assert {p["name"] for p in health["providers"]} == {"openai", "mistral", "gemini", "evren"}, health
+        assert health["provider"] in {"openai", "mistral", "gemini", "evren"} and health["request_timeout_s"] in (60, 300)
+        os.environ["AI_LAYA_URL"] = f"http://127.0.0.1:{TEST_PORT + 9}"
+        assert hint("Saldırmalı mıyım?") == {"laya": None, "reason": "turkish", "ok": True} and seen == []
+        out = hint("Should I attack now?")
+        assert out["laya"] == "Rush" and out["route"] == "review" and out["reason"] is None, out
+        assert seen[-1] == ("/posture", {"situation": {"army": 3}, "postures": ["Boom", "Rush"]})
+        reply.update(posture=None, fitted=False)
+        assert hint("Should I attack now?") == {"laya": None, "reason": "not_fitted", "labels": 73, "ok": True}
+        reply.update(posture="Tech", fitted=True)
+        assert hint("Should I attack now?")["reason"] == "unavailable", "a posture not offered is never shown"
+        with urllib.request.urlopen(base + "/health", timeout=3) as resp:
+            assert json.loads(resp.read().decode("utf-8"))["laya"] == {"enabled": True, "fitted": True, "labels": 73}
+        assert _post_error(base + "/posture_hint", {"session_id": "player1", "situation": "x", "postures": _POSTURES,
+                                                     "query": "q"}) == (400, "bad_request")
+        assert model_calls == [] and not [p for p, _ in seen if p == "/teach"]
+    finally:
+        agent_server.strategy_directive, laya_client.teach = saved_fn, saved_teach
+        for k, v in saved.items():
+            if v is None: os.environ.pop(k, None)
+            else: os.environ[k] = v
+        for s in (laya, gateway):
+            s.shutdown()
+            s.server_close()

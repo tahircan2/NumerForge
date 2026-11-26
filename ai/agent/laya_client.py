@@ -66,3 +66,40 @@ def teach(situation: dict, result: dict) -> None:
             logger.info(f"Laya teach not sent ({type(e).__name__})")
 
     threading.Thread(target=send, daemon=True).start()
+
+
+def _timeout_s() -> float:
+    return float(os.getenv("AI_LAYA_TIMEOUT_MS", "400")) / 1000.0
+
+
+def status() -> dict:
+    """/health `laya`: whether a local sidecar answers and is fitted. The label set is the sidecar's own start-up
+    choice (laya_sidecar.py --labels/--min-labels); nothing here depends on which labels it loaded."""
+    if not enabled():
+        return {"enabled": False, "fitted": False, "labels": 0}
+    try:
+        with urllib.request.urlopen(_url() + "/health", timeout=_timeout_s()) as r:
+            out = json.loads(r.read().decode("utf-8"))
+        return {"enabled": True, "fitted": bool(out.get("fitted")), "labels": int(out.get("labels") or 0)}
+    except Exception:
+        return {"enabled": False, "fitted": False, "labels": 0}
+
+
+def posture_choice(situation: dict, postures: list[dict]) -> dict:
+    """LLM-LAYA-TOGGLE A3: Laya's raw choice for the advisor hint, whatever its route; Unity's rule table decides
+    whether it is shown. Never teaches and never touches the bot path."""
+    if not enabled():
+        return {"laya": None, "reason": "unavailable"}
+    names = [p["name"] for p in postures]
+    try:
+        out = _post("/posture", {"situation": situation, "postures": names}, _timeout_s())
+    except Exception as e:
+        logger.info(f"Laya hint unavailable ({type(e).__name__})")
+        return {"laya": None, "reason": "unavailable"}
+    if not isinstance(out, dict):
+        return {"laya": None, "reason": "unavailable"}
+    if out.get("fitted") is False:
+        return {"laya": None, "reason": "not_fitted", "labels": status()["labels"]}
+    if out.get("posture") not in names:
+        return {"laya": None, "reason": "unavailable"}
+    return {"laya": out["posture"], "route": out.get("route"), "reason": None}

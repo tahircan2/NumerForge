@@ -71,6 +71,15 @@ public class AiCommanderPanel : MonoBehaviour
     private AiPlanPreview mapPreview;
     private readonly AiPlanPreview.Projection projection = new();
     private string _currentPlayerId = "Player1";
+    [NonSerialized] private Button layaButton;
+    [NonSerialized] private TMP_Text hintText;
+
+    // LLM-LAYA-TOGGLE A14 (ai/experiments/laya_spike/results/margin_gate.json, 83 luna gold rows): 1.10 is the widest
+    // point where showing Laya loses nothing against the rule table (Laya-ML CV 52/83 = rule). "Laya is wrong" = the
+    // rule picks another posture by at least 10 % score.
+    public const float LayaOverrideMargin = 1.10f;
+    private const string LayaPref = "set.ai.laya";
+    public static bool LayaOn { get => PlayerPrefs.GetInt(LayaPref, 0) == 1; set => PlayerPrefs.SetInt(LayaPref, value ? 1 : 0); }
     private string _lastQuery;
     private bool queryBusy;
     private string activeRequestId;
@@ -148,8 +157,18 @@ public class AiCommanderPanel : MonoBehaviour
         Button fix = null,
         AiStatusBadge badge = null,
         Button cancel = null,
-        Button latest = null)
+        Button latest = null,
+        Button laya = null,
+        TMP_Text hint = null)
     {
+        layaButton = laya;
+        hintText = hint;
+        if (hintText != null) hintText.gameObject.SetActive(false);
+        if (layaButton != null)
+        {
+            layaButton.onClick.AddListener(() => { LayaOn = !LayaOn; RefreshLayaButton(); });
+            RefreshLayaButton();
+        }
         _badge = badge;
         cancelButton = cancel;
         latestButton = latest;
@@ -303,6 +322,9 @@ public class AiCommanderPanel : MonoBehaviour
             bool accepted = false;
             float sentAt = Time.realtimeSinceStartup;
             TMP_Text live = null; // Progress text, replaced by the validated final reply.
+            bool fast = LayaOn;
+            if (hintText != null) hintText.gameObject.SetActive(false);
+            if (fast) Runner.StartCoroutine(PostureHintCoroutine(query, _currentPlayerId));
             activeRequestId = AiRequestRouter.Ask(query, _conversationId, r => { responseArrived = true; reply = r; }, () =>
             {
                 accepted = true;
@@ -316,7 +338,7 @@ public class AiCommanderPanel : MonoBehaviour
                 if (live != null) live.text = $"<b>AI:</b> {Plain(text)}";
                 if (chatScroll != null && chatScroll.verticalNormalizedPosition <= 0.02f && isActiveAndEnabled)
                     StartCoroutine(ScrollChatToEnd());
-            });
+            }, fast);
             while (reply == null)
             {
                 SetState(cancellationRequested ? (GameSettings.Language == 0 ? "İptal tamamlanıyor…" : "Cancelling…")
@@ -362,6 +384,7 @@ public class AiCommanderPanel : MonoBehaviour
         if (resp == null) return false;
 
         string reply = StripCodeBlocks(resp.response);
+        if (resp.route == "fast" && !string.IsNullOrEmpty(reply)) reply += " (oyun verisi, yapay zekâ çağrılmadı)";
         ActionPlanData plan = resp.action_plan ?? resp.actionPlan;
         bool hasPlan = resp.kind == "plan" && plan != null && plan.actions != null && plan.actions.Count > 0;
         if (!hasPlan && string.IsNullOrEmpty(reply)) return false;
@@ -400,6 +423,65 @@ public class AiCommanderPanel : MonoBehaviour
         string state = UiText.Translate(hasPlan ? (resp.validation_status == "invalid" ? "Plan (Unity reddetti)" : "Plan") : KindLabel(resp.kind));
         SetText(queryStatusText, waitedMs > 0f ? UiText.Format("ai.state.time", state, waitedMs / 1000f) : state);
         return true;
+    }
+
+    private void RefreshLayaButton()
+    {
+        var label = layaButton != null ? layaButton.GetComponentInChildren<TMP_Text>() : null;
+        if (label != null) label.text = LayaOn ? "Laya açık" : "Laya kapalı";
+        if (layaButton != null) layaButton.image.color = LayaOn ? UiTheme.Arcane : UiTheme.ButtonWood;
+    }
+
+    [Serializable] private class HintPosture { public string name, label; }
+    [Serializable] private class HintRequest { public string session_id, query; public SoloBotController.Situation situation; public HintPosture[] postures; }
+    [Serializable] private class HintReply { public string laya, reason; public int labels; }
+
+    /// <summary>A3.4 decision + A5 source label. <paramref name="laya"/> empty = no Laya choice (see <paramref name="reason"/>).</summary>
+    public static string HintLine(string rule, float margin, string laya, string reason, int labels)
+    {
+        static string L(string p) => UiText.Translate(GameData.GetBotPosture(p)?.label ?? p);
+        bool hasLaya = !string.IsNullOrEmpty(laya);
+        if (hasLaya && (laya == rule || margin < LayaOverrideMargin)) return $"Hızlı öneri — Laya: {L(laya)}";
+        string why = hasLaya ? $"Laya düzeltildi: Laya {L(laya)} dedi" : reason == "turkish" ? "Laya yalnız İngilizce soruda çalışır"
+            : reason == "not_fitted" ? $"Laya henüz öğrenmedi: {labels}/200 etiket" : "Laya yok";
+        return $"Hızlı öneri — kural tablosu: {L(rule)} ({why})";
+    }
+
+    /// <summary>Rule posture and margin for the player's own fog-limited situation, over every posture the game has.</summary>
+    public static string RulePosture(SoloBotController.Situation sit, int threats, int enemyArmy, out float margin)
+    {
+        var names = new List<string>();
+        foreach (var p in GameData.BotProfiles.postures) names.Add(p.name);
+        float minutes = RTSNetworkManager.MatchElapsed / 60f;
+        int bank = sit.food + sit.wood + sit.gold;
+        return SoloBotController.PostureMargin(names, n => SoloBotController.PostureScore(n, threats, sit.workers, sit.workerTarget,
+            sit.army, enemyArmy, sit.age, minutes, bank, sit.waveSize), out margin);
+    }
+
+    private System.Collections.IEnumerator PostureHintCoroutine(string query, string team)
+    {
+        var sit = SoloBotController.PlayerSituation(team, out int threats, out int enemyArmy);
+        if (sit == null || hintText == null) yield break;
+        string rule = RulePosture(sit, threats, enemyArmy, out float margin);
+        var reply = new HintReply { reason = "unavailable" };
+        // shortcut: only the host runs the gateway; a client's hint is the rule table ("Laya yok"), forward it over Fusion if clients need Laya.
+        if (AiServiceHost.Instance != null && AiServiceHost.Instance.IsReady)
+        {
+            var postures = new List<HintPosture>();
+            foreach (var p in GameData.BotProfiles.postures) postures.Add(new HintPosture { name = p.name, label = p.label });
+            string body = JsonUtility.ToJson(new HintRequest { session_id = team, query = query, situation = sit, postures = postures.ToArray() });
+            using var req = new UnityEngine.Networking.UnityWebRequest(new Uri(new Uri(AiRequestRouter.GatewayUrl), "/posture_hint"), "POST");
+            req.uploadHandler = new UnityEngine.Networking.UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(body));
+            req.downloadHandler = new UnityEngine.Networking.DownloadHandlerBuffer();
+            req.SetRequestHeader("Content-Type", "application/json");
+            req.timeout = 3;
+            yield return req.SendWebRequest();
+            if (req.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+                try { reply = JsonUtility.FromJson<HintReply>(req.downloadHandler.text) ?? reply; } catch (ArgumentException) { }
+        }
+        if (hintText == null) yield break;
+        hintText.text = HintLine(rule, margin, reply.laya, reply.reason, reply.labels);
+        hintText.gameObject.SetActive(true);
     }
 
     private static string KindLabel(string kind) =>
@@ -1578,6 +1660,7 @@ public class AgentGatewayResponse
     public List<string> tools_called = new List<string>();
     public string model;
     public float latency_ms;
+    public string route;             // "fast": answered from the game data, no model call
 }
 
 [Serializable]

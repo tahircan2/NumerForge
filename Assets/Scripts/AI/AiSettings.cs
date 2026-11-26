@@ -3,16 +3,38 @@ using System.IO;
 using UnityEngine;
 
 /// <summary>
-/// Host AI settings (A5): model and OpenAI key from Ayarlar → Yapay Zekâ. Never networked.
+/// Host AI settings (A5): provider, model and key from Ayarlar → Yapay Zekâ. Never networked.
+/// LLM-LAYA-TOGGLE B3: key file and model preference per provider; OpenAI keeps ai_key.txt / set.ai.model.
 /// Security boundary: the key lives only in this user's profile (persistentDataPath), never in the repo, PlayerPrefs,
 /// logs or Photon; it reaches the AI service only as an environment variable of the process the game starts.
 /// Trade-off: the file is plain text in the user profile (no DPAPI in Unity's .NET profile), like a .env file.
 /// </summary>
 public static class AiSettings
 {
-    public const string Provider = "OpenAI";
-    private const string ModelPref = "set.ai.model";
-    private static string KeyPath => Path.Combine(Application.persistentDataPath, "ai_key.txt");
+    /// <summary>Same order as the gateway's allowlist (agent_runner.DEV_PROVIDERS); the first is the default.</summary>
+    public static readonly string[] Providers = { "OpenAI", "Mistral", "Gemini", "Evren" };
+    private const string ProviderPref = "set.ai.provider";
+
+    public static string Provider
+    {
+        get
+        {
+            string p = PlayerPrefs.GetString(ProviderPref, Providers[0]);
+            return Array.IndexOf(Providers, p) >= 0 ? p : Providers[0];
+        }
+        set
+        {
+            if (Array.IndexOf(Providers, value) < 0) return;
+            PlayerPrefs.SetString(ProviderPref, value); PlayerPrefs.Save(); Changed?.Invoke();
+        }
+    }
+
+    /// <summary>A zero-price provider: the in-game budget counter cannot see what its account bills.</summary>
+    public static bool IsFree => Provider != Providers[0];
+    public static string KeyEnv(string provider) => provider.ToUpperInvariant() + "_API_KEY";
+    private static string ModelPref => IsFree ? "set.ai.model." + Provider.ToLowerInvariant() : "set.ai.model";
+    private static string KeyPath => Path.Combine(Application.persistentDataPath,
+        IsFree ? $"ai_key_{Provider.ToLowerInvariant()}.txt" : "ai_key.txt");
 
     public static event Action Changed;
 

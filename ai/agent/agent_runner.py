@@ -24,6 +24,7 @@ import time
 import urllib.request
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Any, Callable, Literal, Optional
 
@@ -60,19 +61,33 @@ TOOL_STEPS = 5
 MEMORY_TURNS = 6
 # T1.1: every output problem goes back in one message, so one correction request is enough; tool retries unchanged.
 ONE_CORRECTION = {"tools": 2, "output": 1}
-# Opt-in free development model (plan D3, owner 2026-11-24); never in the packaged build, measurement stays on OpenAI.
-DEV_PROVIDER = "" if getattr(sys, "frozen", False) else os.getenv("AI_DEV_PROVIDER", "").strip().lower()
-REQUEST_TIMEOUT_S = 300 if DEV_PROVIDER else 60  # Dev request spacing (AI_DEV_RPM) stretches a question past a minute.
+# Player-selected provider (LLM-LAYA-TOGGLE B2): Unity passes AI_PROVIDER, packaged build included; AI_DEV_PROVIDER
+# stays the source-run alias for eval/arena commands. Only the fixed allowlist and fixed base URLs below are accepted;
+# an unknown name fails closed in _paid_model, never the paid endpoint.
+PROVIDER = (os.getenv("AI_PROVIDER") or ("" if getattr(sys, "frozen", False) else os.getenv("AI_DEV_PROVIDER", ""))
+            ).strip().lower() or "openai"
+DEV_PROVIDER = "" if PROVIDER == "openai" else PROVIDER  # A free (zero-price) provider; "" = OpenAI.
+REQUEST_TIMEOUT_S = 300 if DEV_PROVIDER else 60  # Free request spacing (AI_DEV_RPM) stretches a question past a minute.
 # Single model source for agent, gateway and benchmark: OPENAI_MODEL in ai/mcp-server/.env.
-# provider: (key env var, OpenAI-compatible base URL, default model, default requests/minute)
+# provider: (key env var, base URL, default model, default requests/minute)
 DEV_PROVIDERS = {"mistral": ("MISTRAL_API_KEY", "https://api.mistral.ai/v1", "ministral-14b-latest", 2),
                  # Free tier (2026-11-26): RPM is shown only per project in AI Studio, so 5 is a guess under the lowest
-                 # free Flash limit seen; Flash answered 503 "high demand" there, flash-lite answered. google-genai is not
-                 # a dependency, hence the OpenAI-compatible URL; its correction round fails 400 (thought_signature).
-                 "gemini": ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/",
-                            "gemini-3.5-flash-lite", 5),
+                 # free Flash limit seen; Flash answered 503 "high demand" there, flash-lite answered. Native
+                 # GoogleModel keeps thought_signature, which the OpenAI-compatible URL dropped (correction round 400).
+                 "gemini": ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/", "gemini-3.5-flash-lite",
+                            5),
                  # Evren (SSB): every model 0.00 CR until 2026-12-01, 15M tokens/day, 500k TPM; no RPM limit stated.
                  "evren": ("EVREN_API_KEY", "https://evren-llmapi.ssyz.org.tr/v1", "glm-5.3", 20)}
+EVREN_FREE_UNTIL = date(2026, 12, 1)  # The only copy: Unity greys Evren out from /health `providers`.
+_today = date.today  # Tests inject the clock.
+
+
+def provider_status() -> list[dict]:
+    expired = _today() >= EVREN_FREE_UNTIL
+    return [{"name": name, "available": not (name == "evren" and expired),
+             "reason": "expired" if name == "evren" and expired else None} for name in ("openai", *DEV_PROVIDERS)]
+
+
 _EVREN_CREDITS = {}  # Last X-Evren-Credits-* values seen in this process; "halted" once a balance drops.
 MODEL_NAME = (os.getenv("AI_DEV_MODEL", DEV_PROVIDERS.get(DEV_PROVIDER, ("", "", "unknown-dev-model"))[2]) if DEV_PROVIDER
               else os.getenv("OPENAI_MODEL", "gpt-5.4-mini"))  # presentation model (owner 2026-10-08)
@@ -150,12 +165,23 @@ def _paid_model():
         # Same budget gate at zero price. An unknown provider fails closed instead of falling back to a paid endpoint.
         if DEV_PROVIDER not in DEV_PROVIDERS:
             raise BudgetError()
+        if DEV_PROVIDER == "evren" and _today() >= EVREN_FREE_UNTIL:
+            raise BudgetError("provider_expired")
         key_env, base_url, _, default_rpm = DEV_PROVIDERS[DEV_PROVIDER]
         # No SDK retry: requests are spaced to the free limit (Mistral measured 2 per minute, 2026-11-24); a 429
         # still surfaces as `rate_limited`.
-        extra = {"http_client": _evren_http_client()} if DEV_PROVIDER == "evren" else {}
-        client = AsyncOpenAI(api_key=os.getenv(key_env) or "not-configured", max_retries=0, base_url=base_url, **extra)
-        model = OpenAIChatModel(MODEL_NAME, provider=OpenAIProvider(openai_client=client))
+        if DEV_PROVIDER == "gemini":
+            from google.genai.types import HttpRetryOptions
+            from pydantic_ai.models.google import GoogleModel
+            from pydantic_ai.providers.google import GoogleProvider
+            model = GoogleModel(MODEL_NAME, provider=GoogleProvider(
+                api_key=os.getenv(key_env) or "not-configured", base_url=base_url,
+                retry_options=HttpRetryOptions(attempts=1)))
+        else:
+            extra = {"http_client": _evren_http_client()} if DEV_PROVIDER == "evren" else {}
+            client = AsyncOpenAI(api_key=os.getenv(key_env) or "not-configured", max_retries=0, base_url=base_url,
+                                 **extra)
+            model = OpenAIChatModel(MODEL_NAME, provider=OpenAIProvider(openai_client=client))
         rpm = float(os.getenv("AI_DEV_RPM") or default_rpm)
         # Mistral answers HTTP 422 to OpenAI's service_tier "default" and store; a free tier has no list price to protect.
         return BudgetModel(model, _ledger, {MODEL_NAME: LIST_PRICES[MODEL_NAME]},
@@ -714,6 +740,45 @@ def direct_order(question: str) -> bool:
            for i, w in enumerate(words)):
         return False
     return any(r["type"] in ("unit", "technology", "age") for r in records)
+
+
+# LLM-LAYA-TOGGLE A8: with the advisor's Laya switch on, a counter or a single cost question is answered from
+# ai/rag/knowledge alone: no model, no budget, no game state, no ActionPlan.
+_COST_STEMS = ("cost", "price", "expensive", "pahal", "maliyet", "fiyat", "kaca", "tutar", "nufus", "population")
+# A question about the player's own state ("can I afford it now") needs the brief, so it keeps the model.
+# A second question ("cost and what does it unlock") would get half an answer.
+_STATE_WORDS = {"now", "currently", "su", "suan", "have", "my", "i", "and", "also", "ve", "ayrica"}
+_STATE_STEMS = ("afford", "enough", "karsila", "yeter", "simdi", "elimde", "alabil", "basabil", "uretebil")
+_COST_SOURCE = {"unit": "units.json", "building": "buildings.json", "technology": "technologies.json",
+                "age": "technologies.json"}
+
+
+def fast_answer(question: str) -> Optional[str]:
+    """The knowledge-only reply for the Laya switch's LLM-free route, or None for the normal path."""
+    if not direct_question(question) or direct_order(question):
+        return None
+    turkish = question_language(question) == "Turkish"
+    _, target = counter_question(question)
+    if target:
+        return verified_counter_answer(question) if _beaters(target) else None
+    words = knowledge_base.tokens(question)
+    records = [r for r in knowledge_base.entity_matches(question) if r["data"] is not None]
+    if (len(records) != 1 or records[0]["type"] not in _COST_SOURCE or _STATE_WORDS & set(words)
+            or any(w.startswith(_STATE_STEMS) for w in words) or not any(w.startswith(_COST_STEMS) for w in words)):
+        return None
+    data = records[0]["data"]
+    if any(w.startswith(("nufus", "population")) for w in words) and not data.get("populationCost"):
+        return None  # a building's or age's population effect is not a cost line
+    paid = [(n, r) for r, n in (data.get("cost") or {}).items() if n]
+    if not paid:
+        return None  # TownCenter / Age I: "free" would mislead; the model explains them
+    res = lambda r: _UI[f"resource.{r}"]["tr"] if turkish and f"resource.{r}" in _UI else r.capitalize()
+    costs = ", ".join(f"{n} {res(r)}" for n, r in paid)
+    pop = data.get("populationCost")
+    if turkish:
+        name = _turkish_name(data) or data["name"]
+        return f"{name} maliyeti: {costs}" + (f"; nüfus {pop}" if pop else "") + f" ({_COST_SOURCE[records[0]['type']]})."
+    return f"{re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', data['name'])} costs {costs}" + (f"; population {pop}" if pop else "") +         f" ({_COST_SOURCE[records[0]['type']]})."
 
 
 def order_ready(question: str, brief: Any) -> bool:

@@ -91,10 +91,11 @@ AGENT_IMPORT_ERROR = None
 MODEL_NAME = None
 try:
     from agent_runner import (MODEL_NAME, _error_code, budget_exhausted, rejection_reasons, run_agent_traced, selftest,
-                              spend, strategy_directive, log_strategy, cancel_question, DEV_PROVIDER)
+                              spend, strategy_directive, log_strategy, cancel_question, DEV_PROVIDER, DEV_PROVIDERS,
+                              REQUEST_TIMEOUT_S, provider_status, fast_answer, question_language, log_qa)
 except Exception as e:
     AGENT_IMPORT_ERROR = str(e)
-    DEV_PROVIDER = ""
+    DEV_PROVIDER, DEV_PROVIDERS, REQUEST_TIMEOUT_S = "", {}, 60
     logger.error(f"Could not import agent_runner ({e}); /query answers 503 until it loads.")
 
 POSTURE_NAME = re.compile(r"^[A-Za-z]{1,32}$")
@@ -154,6 +155,8 @@ AGENT_ERRORS = {
     "player_rate_limited": "Bir dakikada çok fazla soru soruldu; biraz bekleyip tekrar dene.",
     "budget_exhausted": "AI bütçesinde bu istek için yeterli tutar yok; rakip yerel botla oynamaya devam eder.",
     "budget_unavailable": "AI bütçe kaydı veya güvenli maliyet hesabı doğrulanamadı; yeni model isteği başlatılmadı.",
+    "provider_expired": "Evren'in ücretsiz dönemi 1 Aralık 2026'da bitti; Ayarlar → Yapay Zekâ'dan başka sağlayıcı seç.",
+    "unknown_provider": "Bilinmeyen yapay zekâ sağlayıcısı; Ayarlar → Yapay Zekâ'dan seç.",
 }
 
 
@@ -161,8 +164,13 @@ def not_ready():
     """(error_code, Turkish message) when the agent cannot answer, else None. There is no stand-in engine."""
     if AGENT_IMPORT_ERROR is not None:
         return "agent_unavailable", f"AI ajanı yüklenemedi: {AGENT_IMPORT_ERROR}"
-    if not os.getenv("OPENAI_API_KEY"):
-        return "no_api_key", "OPENAI_API_KEY tanımlı değil; AI Komutan kapalı."
+    if DEV_PROVIDER and DEV_PROVIDER not in DEV_PROVIDERS:
+        return "unknown_provider", AGENT_ERRORS["unknown_provider"]
+    if not next((s["available"] for s in provider_status() if s["name"] == (DEV_PROVIDER or "openai")), False):
+        return "provider_expired", AGENT_ERRORS["provider_expired"]
+    key_env = DEV_PROVIDERS[DEV_PROVIDER][0] if DEV_PROVIDER else "OPENAI_API_KEY"
+    if not os.getenv(key_env):
+        return "no_api_key", f"{key_env} tanımlı değil; AI Komutan kapalı."
     if spend().get("error_code"):
         return "budget_unavailable", AGENT_ERRORS["budget_unavailable"]
     if budget_exhausted():
@@ -188,7 +196,12 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                 "reason": blocked[0] if blocked else None,
                 "model": MODEL_NAME,
                 "spend": spend() if AGENT_IMPORT_ERROR is None else None,
-                "port": PORT
+                "port": PORT,
+                # LLM-LAYA-TOGGLE: Unity sizes its request timeout and greys out expired providers from these.
+                "provider": DEV_PROVIDER or "openai",
+                "request_timeout_s": REQUEST_TIMEOUT_S,
+                "providers": provider_status() if AGENT_IMPORT_ERROR is None else [],
+                "laya": laya_client.status(),
             })
         else:
             self.send_response(404)
@@ -233,6 +246,30 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
             logger.info(f"Strategy {result.get('posture') if result['ok'] else result['error_code']} "
                         f"({result.get('latency_ms', '-')} ms)")
             self._send_json(503 if blocked else 200 if result["ok"] else 502, result)
+            return
+        if self.path == "/posture_hint":
+            # LLM-LAYA-TOGGLE A3: Laya's raw posture for the advisor hint. No model, budget or teach; English only.
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                if not 0 < length <= 16384:
+                    raise ValueError("bad length")
+                data = json.loads(self.rfile.read(length).decode("utf-8"))
+                player = resolve_player(data.get("session_id"))
+                situation, postures, _, _ = parse_strategy_request(data)
+                query = data.get("query", "")
+                if not isinstance(query, str) or len(query) > MAX_QUERY_CHARS:
+                    raise ValueError("bad query")
+            except (ValueError, TypeError, AttributeError):
+                self._send_json(400, {"ok": False, "error_code": "bad_request"})
+                return
+            if player_rate_limited(player + ":hint"):  # own window: a hint must not eat the question quota
+                self._send_json(429, {"ok": False, "error_code": "player_rate_limited"})
+                return
+            if AGENT_IMPORT_ERROR is None and question_language(query) == "Turkish":
+                result = {"laya": None, "reason": "turkish"}
+            else:
+                result = laya_client.posture_choice(situation, postures)
+            self._send_json(200, dict(result, ok=True))
             return
         if self.path == "/cancel":
             try:
@@ -322,10 +359,20 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                     except OSError:
                         logger.warning("Client disconnected before the final line.")
 
-                blocked = not_ready()
+                # LLM-LAYA-TOGGLE A8: knowledge-only reply when the advisor's Laya switch is on; no key or budget needed.
+                fast = fast_answer(query) if data.get("fast") is True and AGENT_IMPORT_ERROR is None else None
+                blocked = None if fast else not_ready()
                 if blocked is None and player_rate_limited(session_id):
                     logger.warning(f"Question rate limit reached for '{session_id}'")
                     finish(429, {"error": AGENT_ERRORS["player_rate_limited"], "error_code": "player_rate_limited"})
+                    return
+                if fast:
+                    traced = {"query": query, "kind": "answer", "response": fast, "model": "rules", "route": "fast",
+                              "latency_ms": 0.0, "tokens": {}, "step_count": 0, "tools_called": []}
+                    log_qa(traced, session_id)
+                    finish(200, dict(traced, action_plan=None, evidence=[], assumptions=[], tool_trace=[], usd=0.0,
+                                     validation=None, validation_status="unchecked", validation_reasons="",
+                                     validation_results=[], status="success", engine="rules"))
                     return
                 if blocked is None:
                     try:

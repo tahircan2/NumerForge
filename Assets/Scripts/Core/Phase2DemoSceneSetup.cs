@@ -444,11 +444,16 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             heading: true);
         TMP_Text stateText = Label(ai, "AI_State", new Vector2(0.50f, 0.905f), new Vector2(0.94f, 0.975f), 13f, UiTheme.Muted,
             "Hazır", TextAlignmentOptions.MidlineRight);
-        TMP_InputField inputField = UiTheme.Input(ai, "AI_QueryInput", new Vector2(0.06f, 0.83f), new Vector2(0.72f, 0.895f),
+        TMP_InputField inputField = UiTheme.Input(ai, "AI_QueryInput", new Vector2(0.06f, 0.83f), new Vector2(0.50f, 0.895f),
             "Ask the AI Commander...");
         Button askBtn = UiTheme.Button(ai, "Ask_Button", new Vector2(0.74f, 0.83f), new Vector2(0.94f, 0.895f), "Ask", UiTheme.Arcane);
         Button cancelBtn = UiTheme.Button(ai, "Cancel_Query", new Vector2(0.74f, 0.83f), new Vector2(0.94f, 0.895f),
             GameSettings.Language == 0 ? "İptal" : "Cancel", UiTheme.Reject);
+        Button layaBtn = UiTheme.Button(ai, "Laya_Toggle", new Vector2(0.52f, 0.83f), new Vector2(0.72f, 0.895f), "Laya kapalı", UiTheme.ButtonWood);
+        TMP_Text hintText = Label(ai, "AI_PostureHint", new Vector2(0.06f, 1f), new Vector2(0.94f, 1f), 12f, UiTheme.Muted, "");
+        hintText.rectTransform.offsetMin = new Vector2(0, -122); hintText.rectTransform.offsetMax = new Vector2(0, -90);
+        hintText.textWrappingMode = TextWrappingModes.NoWrap;
+        hintText.overflowMode = TextOverflowModes.Ellipsis;
 
         // Keep query controls readable when the drawer is short at the largest UI scale.
         foreach (var text in new[] { titleText, stateText })
@@ -457,7 +462,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             rt.anchorMin = new Vector2(rt.anchorMin.x, 1); rt.anchorMax = new Vector2(rt.anchorMax.x, 1);
             rt.offsetMin = new Vector2(0, -38); rt.offsetMax = new Vector2(0, -8);
         }
-        foreach (var rt in new[] { (RectTransform)inputField.transform, (RectTransform)askBtn.transform, (RectTransform)cancelBtn.transform })
+        foreach (var rt in new[] { (RectTransform)inputField.transform, (RectTransform)askBtn.transform, (RectTransform)cancelBtn.transform, (RectTransform)layaBtn.transform })
         {
             rt.anchorMin = new Vector2(rt.anchorMin.x, 1); rt.anchorMax = new Vector2(rt.anchorMax.x, 1);
             rt.offsetMin = new Vector2(0, -88); rt.offsetMax = new Vector2(0, -48);
@@ -468,7 +473,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
             UiTheme.WoodDark, card: true).gameObject;
         var chatRt = (RectTransform)chatCard.transform;
         chatRt.anchorMax = new Vector2(.94f, 1);
-        chatRt.offsetMax = new Vector2(0, -96);
+        chatRt.offsetMax = new Vector2(0, -124);
         // It only scrolls the chat to the newest message: a small down chevron in the corner, not a labelled button over
         // the text (owner playtest 2026-11-11).
         Button latestBtn = UiTheme.GlyphButton(chatCard, "Latest_Message", "down", UiTheme.GoldText, 26f, plate: true);
@@ -548,7 +553,7 @@ public class Phase2DemoSceneSetup : MonoBehaviour
         AiCommanderPanel panel = ai.AddComponent<AiCommanderPanel>();
         latestBtn.transform.SetAsLastSibling();
         panel.Initialize(ai, null, confText, feasibilityText, actionsRT, approveBtn, rejectBtn, evidenceText, inputField, askBtn,
-            stateText, retryBtn, chatContent, chatScroll, whyBtn, fixBtn, badge, cancelBtn, latestBtn);
+            stateText, retryBtn, chatContent, chatScroll, whyBtn, fixBtn, badge, cancelBtn, latestBtn, layaBtn, hintText);
         badge.Initialize(badgeText, AiRequestRouter.GatewayUrl);
 
         // Collapsed by default; the header button (top bar) and F5 toggle it, a new plan reopens it.
