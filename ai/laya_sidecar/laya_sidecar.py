@@ -33,7 +33,7 @@ POSTURE = {
     },
 }
 MAX_BODY = 8000
-EVREN_TEACHERS = {"clef"}  # T4.L1f: Clef 60/83 on the luna gold set, above the rule table (52/83)
+EVREN_TEACHERS = {"clef"}  # T4.L1f best teacher: Clef 60/83 on luna gold (rule 52, glm 57)
 
 
 def describe(s: dict) -> str:

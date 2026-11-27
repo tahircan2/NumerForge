@@ -73,7 +73,7 @@ def main():
             path.write_text(json.dumps({"summary": {"stopped": res.get("error_code")}, "rows": out}, indent=1) + "\n",
                             "utf-8")
             raise SystemExit(f"stopped: {res.get('error_code')} {dict(agent_runner._EVREN_CREDITS)}")
-    preds = [(o["teacher"], "auto") for o in out]
+    preds = [(o["teacher"] or "none", "auto") for o in out]
     k = sum(o["teacher"] == o["luna"] for o in out)
     rule_k = sum(o["rule"] == o["luna"] for o in out)
     lat = sorted(o["latency_ms"] for o in out)
