@@ -34,10 +34,12 @@ def test_describe_and_labels():
             {"situation": SIT, "ok": True, "posture": "Rush", "model": "laya"},
             {"situation": SIT, "ok": True, "posture": "Tech", "model": "ministral-14b-latest", "provider": "mistral"},
             {"situation": SIT, "ok": True, "posture": "Timing", "model": "ministral-14b-latest"},  # pre-filter Mistral row
+            {"situation": SIT, "ok": True, "posture": "Defend", "model": "glm-5.3", "provider": "evren"},  # arena bot, not a teacher
+            {"situation": SIT, "ok": True, "posture": "Defend", "model": "clef", "provider": "evren"},
             {"situation": SIT, "ok": True, "posture": "Invent", "model": "m", "provider": "openai"}]
     with open(log, "w", encoding="utf-8") as f:
         f.write("\n".join(json.dumps(r) for r in rows) + "\nnot json\n")
-    assert load_labels([log, os.path.join(d, "missing.jsonl")]) == [(SIT, "Boom")]
+    assert load_labels([log, os.path.join(d, "missing.jsonl")]) == [(SIT, "Boom"), (SIT, "Defend")]
 
 
 def test_gate_and_teach():

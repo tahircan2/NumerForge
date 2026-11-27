@@ -1,0 +1,775 @@
+{
+ "summary": {
+  "teacher": "deepseek-v4.1-flash",
+  "answered": "83/83",
+  "agree": "46/83",
+  "agree_lb": 0.447,
+  "rule": "52/83",
+  "passed": false,
+  "luna_to_teacher": {
+   "Boom>Boom": 28,
+   "Defend>Boom": 1,
+   "Defend>Defend": 16,
+   "Rush>Boom": 23,
+   "Rush>Tech": 2,
+   "Rush>Timing": 3,
+   "Timing>Boom": 8,
+   "Timing>Timing": 2
+  },
+  "by_src": {
+   "log": "32/63",
+   "luna_gate": "14/20"
+  },
+  "p50_ms": 11404.1,
+  "evren_credits_last": {}
+ },
+ "rows": [
+  {
+   "src": "log",
+   "line": 160,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 9552.0
+  },
+  {
+   "src": "log",
+   "line": 161,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 10337.8
+  },
+  {
+   "src": "log",
+   "line": 162,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 12624.6
+  },
+  {
+   "src": "log",
+   "line": 163,
+   "luna": "Rush",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 10958.6
+  },
+  {
+   "src": "log",
+   "line": 164,
+   "luna": "Rush",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 5978.4
+  },
+  {
+   "src": "log",
+   "line": 165,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 4583.2
+  },
+  {
+   "src": "log",
+   "line": 166,
+   "luna": "Timing",
+   "rule": "Timing",
+   "teacher": "Timing",
+   "error_code": null,
+   "latency_ms": 6218.0
+  },
+  {
+   "src": "log",
+   "line": 167,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 17844.0
+  },
+  {
+   "src": "log",
+   "line": 168,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 10360.3
+  },
+  {
+   "src": "log",
+   "line": 169,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 19814.5
+  },
+  {
+   "src": "log",
+   "line": 170,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 12912.8
+  },
+  {
+   "src": "log",
+   "line": 171,
+   "luna": "Rush",
+   "rule": "Tech",
+   "teacher": "Tech",
+   "error_code": null,
+   "latency_ms": 18288.2
+  },
+  {
+   "src": "log",
+   "line": 177,
+   "luna": "Rush",
+   "rule": "Tech",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 8365.6
+  },
+  {
+   "src": "log",
+   "line": 178,
+   "luna": "Rush",
+   "rule": "Timing",
+   "teacher": "Tech",
+   "error_code": null,
+   "latency_ms": 15971.3
+  },
+  {
+   "src": "log",
+   "line": 179,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 6273.0
+  },
+  {
+   "src": "log",
+   "line": 180,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 8183.9
+  },
+  {
+   "src": "log",
+   "line": 181,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 8331.2
+  },
+  {
+   "src": "log",
+   "line": 182,
+   "luna": "Rush",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 18812.9
+  },
+  {
+   "src": "log",
+   "line": 183,
+   "luna": "Timing",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 19654.2
+  },
+  {
+   "src": "log",
+   "line": 184,
+   "luna": "Timing",
+   "rule": "Timing",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 19811.5
+  },
+  {
+   "src": "log",
+   "line": 185,
+   "luna": "Timing",
+   "rule": "Timing",
+   "teacher": "Timing",
+   "error_code": null,
+   "latency_ms": 9153.4
+  },
+  {
+   "src": "log",
+   "line": 186,
+   "luna": "Rush",
+   "rule": "Timing",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 4714.5
+  },
+  {
+   "src": "log",
+   "line": 187,
+   "luna": "Rush",
+   "rule": "Timing",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 8295.7
+  },
+  {
+   "src": "log",
+   "line": 188,
+   "luna": "Rush",
+   "rule": "Timing",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 8386.9
+  },
+  {
+   "src": "log",
+   "line": 189,
+   "luna": "Rush",
+   "rule": "Timing",
+   "teacher": "Timing",
+   "error_code": null,
+   "latency_ms": 18192.9
+  },
+  {
+   "src": "log",
+   "line": 190,
+   "luna": "Rush",
+   "rule": "Timing",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 19870.0
+  },
+  {
+   "src": "log",
+   "line": 191,
+   "luna": "Timing",
+   "rule": "Timing",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 3648.2
+  },
+  {
+   "src": "log",
+   "line": 192,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 16862.7
+  },
+  {
+   "src": "log",
+   "line": 193,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 18550.2
+  },
+  {
+   "src": "log",
+   "line": 194,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 19841.2
+  },
+  {
+   "src": "log",
+   "line": 195,
+   "luna": "Rush",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 8911.1
+  },
+  {
+   "src": "log",
+   "line": 196,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 18465.8
+  },
+  {
+   "src": "log",
+   "line": 197,
+   "luna": "Rush",
+   "rule": "Tech",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 7628.2
+  },
+  {
+   "src": "log",
+   "line": 198,
+   "luna": "Rush",
+   "rule": "Tech",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 19774.3
+  },
+  {
+   "src": "log",
+   "line": 199,
+   "luna": "Rush",
+   "rule": "Timing",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 9823.4
+  },
+  {
+   "src": "log",
+   "line": 200,
+   "luna": "Boom",
+   "rule": "Tech",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 7175.3
+  },
+  {
+   "src": "log",
+   "line": 201,
+   "luna": "Timing",
+   "rule": "Timing",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 6625.0
+  },
+  {
+   "src": "log",
+   "line": 202,
+   "luna": "Rush",
+   "rule": "Timing",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 18473.3
+  },
+  {
+   "src": "log",
+   "line": 203,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 7056.0
+  },
+  {
+   "src": "log",
+   "line": 204,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 9808.4
+  },
+  {
+   "src": "log",
+   "line": 205,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 17052.3
+  },
+  {
+   "src": "log",
+   "line": 206,
+   "luna": "Rush",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 11654.0
+  },
+  {
+   "src": "log",
+   "line": 207,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 16240.1
+  },
+  {
+   "src": "log",
+   "line": 208,
+   "luna": "Rush",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 6232.8
+  },
+  {
+   "src": "log",
+   "line": 209,
+   "luna": "Rush",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 6469.6
+  },
+  {
+   "src": "log",
+   "line": 210,
+   "luna": "Timing",
+   "rule": "Timing",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 16266.1
+  },
+  {
+   "src": "log",
+   "line": 211,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 14548.3
+  },
+  {
+   "src": "log",
+   "line": 212,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 17953.0
+  },
+  {
+   "src": "log",
+   "line": 213,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 18875.8
+  },
+  {
+   "src": "log",
+   "line": 214,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 19568.4
+  },
+  {
+   "src": "log",
+   "line": 215,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 6210.5
+  },
+  {
+   "src": "log",
+   "line": 216,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 3062.0
+  },
+  {
+   "src": "log",
+   "line": 217,
+   "luna": "Rush",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 9019.7
+  },
+  {
+   "src": "log",
+   "line": 218,
+   "luna": "Rush",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 19652.8
+  },
+  {
+   "src": "log",
+   "line": 219,
+   "luna": "Rush",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 19353.5
+  },
+  {
+   "src": "log",
+   "line": 220,
+   "luna": "Rush",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 9802.8
+  },
+  {
+   "src": "log",
+   "line": 221,
+   "luna": "Rush",
+   "rule": "Timing",
+   "teacher": "Timing",
+   "error_code": null,
+   "latency_ms": 6168.6
+  },
+  {
+   "src": "log",
+   "line": 222,
+   "luna": "Timing",
+   "rule": "Timing",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 11905.9
+  },
+  {
+   "src": "log",
+   "line": 223,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 14960.7
+  },
+  {
+   "src": "log",
+   "line": 224,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 9096.6
+  },
+  {
+   "src": "log",
+   "line": 225,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 13812.0
+  },
+  {
+   "src": "log",
+   "line": 226,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 11404.1
+  },
+  {
+   "src": "log",
+   "line": 227,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 19132.5
+  },
+  {
+   "src": "luna_gate",
+   "line": 156,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 10776.5
+  },
+  {
+   "src": "luna_gate",
+   "line": 157,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 18944.8
+  },
+  {
+   "src": "luna_gate",
+   "line": 158,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 8034.7
+  },
+  {
+   "src": "luna_gate",
+   "line": 159,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 17537.2
+  },
+  {
+   "src": "luna_gate",
+   "line": 1,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 12940.1
+  },
+  {
+   "src": "luna_gate",
+   "line": 24,
+   "luna": "Defend",
+   "rule": "Defend",
+   "teacher": "Defend",
+   "error_code": null,
+   "latency_ms": 12425.3
+  },
+  {
+   "src": "luna_gate",
+   "line": 30,
+   "luna": "Boom",
+   "rule": "Rush",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 17394.3
+  },
+  {
+   "src": "luna_gate",
+   "line": 53,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 17627.9
+  },
+  {
+   "src": "luna_gate",
+   "line": 66,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 10876.5
+  },
+  {
+   "src": "luna_gate",
+   "line": 75,
+   "luna": "Timing",
+   "rule": "Timing",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 7459.3
+  },
+  {
+   "src": "luna_gate",
+   "line": 100,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 13974.6
+  },
+  {
+   "src": "luna_gate",
+   "line": 105,
+   "luna": "Rush",
+   "rule": "Timing",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 4824.5
+  },
+  {
+   "src": "luna_gate",
+   "line": 111,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 10575.8
+  },
+  {
+   "src": "luna_gate",
+   "line": 120,
+   "luna": "Rush",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 19978.6
+  },
+  {
+   "src": "luna_gate",
+   "line": 126,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 17766.5
+  },
+  {
+   "src": "luna_gate",
+   "line": 133,
+   "luna": "Rush",
+   "rule": "Timing",
+   "teacher": "Timing",
+   "error_code": null,
+   "latency_ms": 9143.1
+  },
+  {
+   "src": "luna_gate",
+   "line": 139,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 17927.9
+  },
+  {
+   "src": "luna_gate",
+   "line": 146,
+   "luna": "Timing",
+   "rule": "Timing",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 5011.0
+  },
+  {
+   "src": "luna_gate",
+   "line": 150,
+   "luna": "Boom",
+   "rule": "Boom",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 6408.8
+  },
+  {
+   "src": "luna_gate",
+   "line": 155,
+   "luna": "Rush",
+   "rule": "Tech",
+   "teacher": "Boom",
+   "error_code": null,
+   "latency_ms": 8337.0
+  }
+ ]
+}
