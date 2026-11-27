@@ -5,7 +5,8 @@ route, so this serves laya.Agent() fitted on validated LLM labels (Agent.fit's c
   python -I laya_sidecar.py --labels <strategy.jsonl> [--labels ...] --teach-file <labels.jsonl> [--device cuda]
   gateway: AI_LAYA_URL=http://127.0.0.1:8791
 
-Labels: AI_STRATEGY_LOG rows with ok, a posture and provider "openai" (paid teacher only) plus the teach file. POST /teach appends a
+Labels: AI_STRATEGY_LOG rows with ok, a posture and provider "openai" (paid teacher), rows of a free Evren teacher that
+passed the luna gold gate (provider "evren", model in EVREN_TEACHERS; clef_label.py writes them) plus the teach file. POST /teach appends a
 validated LLM posture to the teach file. Under --min-labels it stays unfitted and answers route "review" (zero-shot is
 chance level), so the gateway keeps using the LLM.
 """
@@ -32,6 +33,7 @@ POSTURE = {
     },
 }
 MAX_BODY = 8000
+EVREN_TEACHERS = {"clef"}  # T4.L1f: Clef 60/83 on the luna gold set, above the rule table (52/83)
 
 
 def describe(s: dict) -> str:
@@ -56,8 +58,9 @@ def describe(s: dict) -> str:
 def label_of(row) -> tuple[dict, str] | None:
     if not isinstance(row, dict) or not isinstance(row.get("situation"), dict):
         return None
-    # Owner 2026-11-25: only the paid teacher (mini/luna) labels; the dev provider's (Mistral) and Laya's own rows do not.
-    if row.get("ok") is False or row.get("provider") != "openai" or row.get("posture") not in POSTURE["criteria"]:
+    # Owner 2026-11-25: paid teacher (mini/luna) or a gold-gated free teacher; Mistral, glm and Laya rows do not label.
+    teacher = row.get("provider") == "openai" or (row.get("provider") == "evren" and row.get("model") in EVREN_TEACHERS)
+    if row.get("ok") is False or not teacher or row.get("posture") not in POSTURE["criteria"]:
         return None
     return row["situation"], row["posture"]
 
