@@ -1,6 +1,6 @@
 mcp>=2.2,<3  # server.py uses mcp.server.mcpserver (2.x)
 pydantic>=2.0.0
-pydantic-ai-slim[openai,mcp]>=2.53,<3  # ai/agent: agent, MCP client (needs mcp 2.x), OpenAI
+pydantic-ai-slim[openai,mcp,google]>=2.53,<3  # ai/agent: agent, MCP client (needs mcp 2.x), OpenAI, Gemini
 jsonschema>=4.20.0
 python-dotenv>=1.0.0
 opentelemetry-sdk>=1.45,<2  # ai/agent/otel_turns.py (AI_OTEL=1)

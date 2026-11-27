@@ -101,6 +101,23 @@ public sealed class AiServiceAcceptanceCheck : MonoBehaviour
         var runner = panel.GetComponents<MonoBehaviour>().First(x => x.GetType().Name == "Runner");
         var lineField = runner.GetType().GetField("TestLine");
         var button = panel.GetComponentsInChildren<UnityEngine.UI.Button>(true).First(x => x.name == "Test");
+        // LLM-LAYA-TOGGLE A9: provider dropdown, per-provider key file, free warning, expired option greyed.
+        var dd = panel.GetComponentsInChildren<TMP_Dropdown>(true).First(x => x.name == "Provider");
+        var note = panel.GetComponentsInChildren<TMP_Text>(true).First(x => x.name == "Note");
+        Check(dd.options.Count == 4 && AiSettings.Provider == "OpenAI" && dd.value == 0 && !note.text.Contains(AiSettingsPanel.FreeWarning),
+              "Provider dropdown lists 4 options with OpenAI default and no free warning");
+        dd.value = 1;
+        Check(AiSettings.Provider == "Mistral" && note.text.Contains(AiSettingsPanel.FreeWarning), "Free provider shows the fixed warning");
+        AiSettings.SetApiKey(FakeKey);
+        Check(File.Exists(Path.Combine(Application.persistentDataPath, "ai_key_mistral.txt"))
+              && !File.Exists(Path.Combine(Application.persistentDataPath, "ai_key.txt")), "Free provider key has its own file");
+        AiSettings.SetApiKey("");
+        dd.value = 0;
+        type.GetProperty("Providers").SetValue(host, new[] { new AiServiceHost.ProviderInfo { name = "evren", available = false, reason = "expired" } });
+        runner.GetType().GetMethod("Refresh").Invoke(runner, null);
+        dd.value = 3;
+        Check(dd.options[3].text.Contains("1 Aralık 2026") && AiSettings.Provider == "OpenAI", "Expired Evren is grey and cannot be selected");
+        type.GetProperty("Providers").SetValue(host, new AiServiceHost.ProviderInfo[0]);
         model.text = FakeModelInput; key.text = FakeKey;
         button.onClick.Invoke();
         Check(AiSettings.Model == "gpt-6-luna" && AiSettings.ApiKey == FakeKey && key.text == "",
