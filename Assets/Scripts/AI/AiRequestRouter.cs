@@ -32,6 +32,8 @@ public class AiRequestRouter : MonoBehaviour
         public string conversation_id;
         public bool cancel;
         public bool fast; // LLM-LAYA-TOGGLE: the advisor's Laya switch allows the knowledge-only reply
+        public string[] selected; // a client's selection; the host keeps only that team's own live units
+        public bool hint; // Laya posture hint, answered by the host's gateway
     }
 
     // `error` empty → `body` is the gateway's JSON reply. A non-final message is the host's "accepted", or the reply
@@ -182,6 +184,7 @@ public class AiRequestRouter : MonoBehaviour
         constructionReceipts.Clear();
         plans.Clear();
         completedRequests.Clear();
+        peerSelection.Clear();
         foreach (var pair in new List<KeyValuePair<string, string>>(currentRequests)) CancelHost(pair.Key, pair.Value);
         foreach (var pair in new List<KeyValuePair<string, Action<Reply>>>(deliveries))
             if (currentRequests.TryGetValue(pair.Key, out string id)) pair.Value(Error(id, "Maç bitti veya bağlantı kesildi."));
@@ -344,6 +347,7 @@ public class AiRequestRouter : MonoBehaviour
         instance.constructionReceipts.Remove(team);
         instance.plans.Remove(team);
         instance.completedRequests.Remove(team);
+        instance.peerSelection.Remove(team);
         if (instance.currentRequests.TryGetValue(team, out string request)) instance.CancelHost(team, request);
         instance.currentRequests.Remove(team); // A reply arriving after disconnect cannot revive the old plan.
     }
@@ -358,6 +362,8 @@ public class AiRequestRouter : MonoBehaviour
         completedRequests.Clear();
         cancelledRequests.Clear();
         deliveries.Clear();
+        peerSelection.Clear();
+        hintPending.Clear();
         pending.Clear();
         waiting.Clear();
         plans.Clear();
@@ -380,6 +386,8 @@ public class AiRequestRouter : MonoBehaviour
 
     // Host: per team.
     private readonly HashSet<string> pending = new HashSet<string>();
+    private readonly HashSet<string> hintPending = new HashSet<string>();
+    private readonly Dictionary<string, string[]> peerSelection = new();
     private readonly Dictionary<string, List<float>> starts = new Dictionary<string, List<float>>();
     // Client: questions sent to the host, by req_id.
     private readonly Dictionary<string, (Action<Reply> done, Action accepted, Action<string> partial)> waiting =
@@ -411,6 +419,11 @@ public class AiRequestRouter : MonoBehaviour
             router.Handle(LocalTeam, q, done, accepted, partial);
             return q.req_id;
         }
+        var own = new List<string>();
+        if (SelectionManager.Instance != null)
+            foreach (var u in SelectionManager.Instance.SelectedUnits)
+                if (u != null && !u.IsDead && u.teamId == LocalTeam) own.Add(u.unitId);
+        q.selected = own.ToArray();
         if (FusionSession.Instance == null || !FusionSession.Instance.SendAiQuery(JsonUtility.ToJson(q)))
         {
             done(Error(q.req_id, "Host bağlantısı yok; soru gönderilemedi."));
@@ -420,6 +433,41 @@ public class AiRequestRouter : MonoBehaviour
         router.StartCoroutine(router.ExpireClientWait(q.req_id));
         return q.req_id;
     }
+
+    /// <summary>Laya posture hint JSON for this peer's team, null when there is none. The host asks its own gateway;
+    /// a client asks the host, which answers for the connection's team.</summary>
+    public static void PostureHint(string team, string query, Action<string> done)
+    {
+        var router = Get();
+        if (!ViaHost)
+        {
+            router.StartCoroutine(AiCommanderPanel.FetchHint(team, query, done));
+            return;
+        }
+        var q = new Query { req_id = Guid.NewGuid().ToString("N"), query = query, hint = true };
+        if (FusionSession.Instance == null || !FusionSession.Instance.SendAiQuery(JsonUtility.ToJson(q))) { done(null); return; }
+        router.WaitHint(q.req_id, done);
+    }
+
+    // shortcut: no expiry; an unanswered hint waits until the match ends (one per question, so bounded).
+    public void WaitHint(string reqId, Action<string> done) => waiting[reqId] = (r => done(r.body), null, null);
+
+    /// <summary>Host: the client's selected ids that are that team's own live units. A player always sees their own
+    /// units, so ownership is the visibility check; anything else from the client is dropped.</summary>
+    public static List<string> OwnedSelection(string team, string[] ids, IEnumerable<Unit> units)
+    {
+        var list = new List<string>();
+        if (ids == null) return list;
+        var wanted = new HashSet<string>(ids);
+        foreach (var u in units)
+            if (u != null && !u.IsDead && u.teamId == team && wanted.Contains(u.unitId) && !list.Contains(u.unitId)) list.Add(u.unitId);
+        return list;
+    }
+
+    /// <summary>Host: a client team's selection from its latest question, rechecked now.</summary>
+    public static List<string> PeerSelection(string team) =>
+        instance != null && instance.peerSelection.TryGetValue(team, out var ids)
+            ? OwnedSelection(team, ids, FogOfWarManager.RegisteredUnits) : new List<string>();
 
     public static void Cancel(string requestId)
     {
@@ -458,6 +506,21 @@ public class AiRequestRouter : MonoBehaviour
         if (RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.lobbyState != NetworkLobbyState.InGame)
         {
             ToPeer(sender, true, Error(q.req_id, "AI yalnızca maç sırasında soru alır."));
+            return;
+        }
+        if (q.hint)
+        {
+            var router = Get();
+            if (string.IsNullOrWhiteSpace(q.query) || q.query.Length > MaxQueryChars || !router.hintPending.Add(team))
+            {
+                ToPeer(sender, true, new Reply { req_id = q.req_id });
+                return;
+            }
+            router.StartCoroutine(AiCommanderPanel.FetchHint(team, q.query, json =>
+            {
+                router.hintPending.Remove(team);
+                ToPeer(sender, true, new Reply { req_id = q.req_id, body = json });
+            }));
             return;
         }
         float lastPartial = float.NegativeInfinity;
@@ -512,6 +575,7 @@ public class AiRequestRouter : MonoBehaviour
             deliver(Error(q.req_id, refusal));
             return;
         }
+        if (q.selected != null) peerSelection[team] = OwnedSelection(team, q.selected, FogOfWarManager.RegisteredUnits).ToArray();
         pending.Add(team);
         completedRequests.Remove(team);
         currentRequests[team] = q.req_id;

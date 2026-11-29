@@ -130,6 +130,7 @@ public static class PlanApprovalChecks
             remember.Invoke(router, new object[] { "Player1", Body(a), a });
             AiRequestRouter.ForgetTeam("Player1");
             Check(plans.Count == 0 && !Take("Player1", a, out _), "Disconnect clears pending plan.");
+            CheckPeerSelectionAndHint(router);
             remember.Invoke(router, new object[] { "Player1", Body(a), a });
             // Edit Mode does not invoke runtime-only MonoBehaviour lifecycle callbacks automatically.
             typeof(AiRequestRouter).GetMethod("OnDestroy", flags).Invoke(router, null);
@@ -199,6 +200,40 @@ public static class PlanApprovalChecks
             Check(panel.PendingPlan != null && input.text == "Keep this newer draft", "Cancel does not erase plan or draft.");
         }
         finally { UnityEngine.Object.DestroyImmediate(go); }
+    }
+
+    // A client's selected ids reach its brief only when they are its own live units; its hint comes back by req_id.
+    private static void CheckPeerSelectionAndHint(AiRequestRouter router)
+    {
+        var made = new List<GameObject>();
+        Unit Make(string id, string team)
+        {
+            var g = new GameObject(id);
+            made.Add(g);
+            var u = g.AddComponent<Unit>();
+            u.unitId = id; u.teamId = team; u.currentHealth = 1;
+            return u;
+        }
+        try
+        {
+            var units = new[] { Make("p2-own", "Player2"), Make("p1-enemy", "Player1") };
+            var kept = AiRequestRouter.OwnedSelection("Player2", new[] { "p2-own", "p1-enemy", "ghost", "p2-own" }, units);
+            Check(kept.Count == 1 && kept[0] == "p2-own", "Client selection keeps only its own live unit ids.");
+            Check(AiRequestRouter.OwnedSelection("Player2", null, units).Count == 0, "No client selection, empty brief selection.");
+
+            string id = Guid.NewGuid().ToString("N"), got = null;
+            router.WaitHint(id, json => got = json);
+            AiRequestRouter.OnHostMessage(true, JsonUtility.ToJson(new AiRequestRouter.Reply { req_id = id, body = "{\"laya\":\"Rush\",\"reason\":\"\"}" }));
+            Check(got == "{\"laya\":\"Rush\",\"reason\":\"\"}", "Client hint path returns the host's hint.");
+            var parsed = JsonUtility.FromJson<AiRequestRouter.Query>(JsonUtility.ToJson(new AiRequestRouter.Query { req_id = id, query = "q", hint = true, selected = new[] { "p2-own" } }));
+            Check(parsed.hint && parsed.selected.Length == 1, "Hint flag and selection survive the AiQuery JSON.");
+
+            bool called = false;
+            var fetch = AiCommanderPanel.FetchHint("Player2", "q", json => called = json == null);
+            while (fetch.MoveNext()) { }
+            Check(called, "Host without a ready gateway still answers the hint (null).");
+        }
+        finally { foreach (var g in made) UnityEngine.Object.DestroyImmediate(g); }
     }
 
     private static void Check(bool ok, string message)

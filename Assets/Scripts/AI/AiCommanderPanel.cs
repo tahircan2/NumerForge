@@ -458,27 +458,38 @@ public class AiCommanderPanel : MonoBehaviour
             sit.army, enemyArmy, sit.age, minutes, bank, sit.waveSize), out margin);
     }
 
+    /// <summary>Host only: the gateway's /posture_hint JSON for <paramref name="team"/>'s own fog-limited situation, or
+    /// null. Always calls <paramref name="done"/>.</summary>
+    public static System.Collections.IEnumerator FetchHint(string team, string query, Action<string> done)
+    {
+        var sit = AiServiceHost.Instance != null && AiServiceHost.Instance.IsReady
+            ? SoloBotController.PlayerSituation(team, out _, out _) : null;
+        if (sit == null) { done(null); yield break; }
+        var postures = new List<HintPosture>();
+        foreach (var p in GameData.BotProfiles.postures) postures.Add(new HintPosture { name = p.name, label = p.label });
+        string body = JsonUtility.ToJson(new HintRequest { session_id = team, query = query, situation = sit, postures = postures.ToArray() });
+        using var req = new UnityEngine.Networking.UnityWebRequest(new Uri(new Uri(AiRequestRouter.GatewayUrl), "/posture_hint"), "POST");
+        req.uploadHandler = new UnityEngine.Networking.UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(body));
+        req.downloadHandler = new UnityEngine.Networking.DownloadHandlerBuffer();
+        req.SetRequestHeader("Content-Type", "application/json");
+        req.timeout = 3;
+        yield return req.SendWebRequest();
+        done(req.result == UnityEngine.Networking.UnityWebRequest.Result.Success ? req.downloadHandler.text : null);
+    }
+
     private System.Collections.IEnumerator PostureHintCoroutine(string query, string team)
     {
         var sit = SoloBotController.PlayerSituation(team, out int threats, out int enemyArmy);
         if (sit == null || hintText == null) yield break;
         string rule = RulePosture(sit, threats, enemyArmy, out float margin);
         var reply = new HintReply { reason = "unavailable" };
-        // shortcut: only the host runs the gateway; a client's hint is the rule table ("Laya yok"), forward it over Fusion if clients need Laya.
-        if (AiServiceHost.Instance != null && AiServiceHost.Instance.IsReady)
-        {
-            var postures = new List<HintPosture>();
-            foreach (var p in GameData.BotProfiles.postures) postures.Add(new HintPosture { name = p.name, label = p.label });
-            string body = JsonUtility.ToJson(new HintRequest { session_id = team, query = query, situation = sit, postures = postures.ToArray() });
-            using var req = new UnityEngine.Networking.UnityWebRequest(new Uri(new Uri(AiRequestRouter.GatewayUrl), "/posture_hint"), "POST");
-            req.uploadHandler = new UnityEngine.Networking.UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(body));
-            req.downloadHandler = new UnityEngine.Networking.DownloadHandlerBuffer();
-            req.SetRequestHeader("Content-Type", "application/json");
-            req.timeout = 3;
-            yield return req.SendWebRequest();
-            if (req.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
-                try { reply = JsonUtility.FromJson<HintReply>(req.downloadHandler.text) ?? reply; } catch (ArgumentException) { }
-        }
+        string json = null;
+        bool got = false;
+        AiRequestRouter.PostureHint(team, query, j => { json = j; got = true; });
+        float until = Time.realtimeSinceStartup + 10f;
+        while (!got && Time.realtimeSinceStartup < until) yield return null;
+        if (!string.IsNullOrEmpty(json))
+            try { reply = JsonUtility.FromJson<HintReply>(json) ?? reply; } catch (ArgumentException) { }
         if (hintText == null) yield break;
         hintText.text = HintLine(rule, margin, reply.laya, reply.reason, reply.labels);
         hintText.gameObject.SetActive(true);
