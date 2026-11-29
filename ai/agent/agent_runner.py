@@ -90,7 +90,7 @@ def provider_status() -> list[dict]:
 
 _EVREN_CREDITS = {}  # Last X-Evren-Credits-* values seen in this process; "halted" once a balance drops.
 MODEL_NAME = (os.getenv("AI_DEV_MODEL", DEV_PROVIDERS.get(DEV_PROVIDER, ("", "", "unknown-dev-model"))[2]) if DEV_PROVIDER
-              else os.getenv("OPENAI_MODEL", "gpt-5.4-mini"))  # presentation model (owner 2026-10-08)
+              else os.getenv("OPENAI_MODEL", "gpt-6-luna"))  # presentation model (owner 2026-11-29)
 # Low effort keeps a tool round trip near the 3 s target (plan A1); raise it in .env if answers get shallow.
 REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "low")
 # T0.5: output ceiling per task, reasoning tokens included: about 3x the largest whole turn measured (gpt-5.4-mini:
