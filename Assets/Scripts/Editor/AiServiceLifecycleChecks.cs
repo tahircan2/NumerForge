@@ -11,6 +11,53 @@ public static class AiServiceLifecycleChecks
 {
     const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
+    /// <summary>no_api_key fix: on OpenAI an AI_DEV_PROVIDER arena keeps its free provider's key; others are dropped.</summary>
+    [MenuItem("NumerForge/Checks/AI provider env")]
+    public static string ProviderEnv()
+    {
+        var apply = typeof(AiServiceHost).GetMethod("ApplyProviderEnv", BindingFlags.Static | BindingFlags.NonPublic);
+        void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+        System.Collections.Specialized.StringDictionary Env(params string[] kv)
+        {
+            var d = new System.Collections.Specialized.StringDictionary();
+            for (int i = 0; i < kv.Length; i += 2) d[kv[i]] = kv[i + 1];
+            apply.Invoke(null, new object[] { d });
+            return d;
+        }
+        string previous = AiSettings.Provider;
+        string keyFile = System.IO.Path.Combine(Application.persistentDataPath, "ai_key_evren.txt");
+        bool wroteKey = false;
+        try
+        {
+            AiSettings.Provider = "OpenAI";
+            var e = Env("AI_DEV_PROVIDER", "MISTRAL", "MISTRAL_API_KEY", "fixture-m", "EVREN_API_KEY", "fixture-e", "AI_PROVIDER", "x");
+            Require(e["MISTRAL_API_KEY"] == "fixture-m" && !e.ContainsKey("EVREN_API_KEY") && !e.ContainsKey("AI_PROVIDER"),
+                    "OpenAI + AI_DEV_PROVIDER kept the wrong keys");
+            e = Env("MISTRAL_API_KEY", "fixture-m");
+            Require(!e.ContainsKey("MISTRAL_API_KEY"), "Free key leaked without AI_DEV_PROVIDER");
+            string fileCase = "skipped (owner key file present)";
+            if (!System.IO.File.Exists(keyFile))
+            {
+                System.IO.File.WriteAllText(keyFile, "fixture-file"); wroteKey = true;
+                Require(Env("AI_DEV_PROVIDER", "evren")["EVREN_API_KEY"] == "fixture-file", "Key file not passed to AI_DEV_PROVIDER arena");
+                fileCase = "ok";
+            }
+            AiSettings.Provider = "Mistral";
+            e = Env("AI_DEV_PROVIDER", "evren", "EVREN_API_KEY", "fixture-e");
+            Require(!e.ContainsKey("EVREN_API_KEY") && e["AI_PROVIDER"] == "mistral", "Free selection kept another provider's key");
+            Require(AiSettings.FreeProviderNamed("openai") == null && AiSettings.FreeProviderNamed(" gemini ") == "Gemini",
+                    "Provider name mapping");
+            string result = "[AiProviderEnv] PASS: dev arena key kept/passed (file case " + fileCase + "); others dropped. No model.";
+            Debug.Log(result);
+            return result;
+        }
+        finally
+        {
+            if (wroteKey) System.IO.File.Delete(keyFile);
+            AiSettings.Provider = previous;
+        }
+    }
+
     [MenuItem("NumerForge/Checks/AI service lifecycle")]
     public static void Run()
     {

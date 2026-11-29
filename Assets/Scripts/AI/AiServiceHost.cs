@@ -242,6 +242,24 @@ public class AiServiceHost : MonoBehaviour
         return false;
     }
 
+    /// <summary>LLM-LAYA-TOGGLE B2/B3: only the selected provider's key reaches the process. OpenAI sends no AI_PROVIDER, so
+    /// a source run keeps its AI_DEV_PROVIDER alias (eval/arena) and the packaged build stays on OpenAI; that arena keeps
+    /// its provider's key from the caller's env, else from the in-game key file. Key values are never logged.</summary>
+    private static void ApplyProviderEnv(System.Collections.Specialized.StringDictionary env)
+    {
+        string dev = AiSettings.IsFree ? null : AiSettings.FreeProviderNamed(env["AI_DEV_PROVIDER"]);
+        foreach (string p in AiSettings.Providers)
+            if (p != AiSettings.Provider && p != dev) env.Remove(AiSettings.KeyEnv(p));
+        env.Remove("AI_PROVIDER");
+        if (AiSettings.IsFree) env["AI_PROVIDER"] = AiSettings.Provider.ToLowerInvariant();
+        if (AiSettings.HasKey) env[AiSettings.KeyEnv(AiSettings.Provider)] = AiSettings.ApiKey;
+        if (dev != null && string.IsNullOrEmpty(env[AiSettings.KeyEnv(dev)]))
+        {
+            string devKey = AiSettings.ApiKeyFor(dev);
+            if (devKey.Length > 0) env[AiSettings.KeyEnv(dev)] = devKey;
+        }
+    }
+
     private void Launch()
     {
         if (!TryResolveLauncher(out var psi, out string why)) { Set(State.Failed, why); return; }
@@ -255,13 +273,7 @@ public class AiServiceHost : MonoBehaviour
         psi.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
         psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
         psi.EnvironmentVariables["NUMERFORGE_PARENT_PID"] = Process.GetCurrentProcess().Id.ToString();
-        // LLM-LAYA-TOGGLE B2/B3: only the selected provider's key reaches the process. OpenAI sends no AI_PROVIDER, so a
-        // source run keeps its AI_DEV_PROVIDER alias (eval/arena unchanged) and the packaged build stays on OpenAI.
-        foreach (string p in AiSettings.Providers)
-            if (p != AiSettings.Provider) psi.EnvironmentVariables.Remove(AiSettings.KeyEnv(p));
-        psi.EnvironmentVariables.Remove("AI_PROVIDER");
-        if (AiSettings.IsFree) psi.EnvironmentVariables["AI_PROVIDER"] = AiSettings.Provider.ToLowerInvariant();
-        if (AiSettings.HasKey) psi.EnvironmentVariables[AiSettings.KeyEnv(AiSettings.Provider)] = AiSettings.ApiKey;
+        ApplyProviderEnv(psi.EnvironmentVariables);
         // Editor and development builds keep a local question/answer record, so a playtest finding can be reproduced.
         if ((Application.isEditor || Debug.isDebugBuild) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AI_QA_LOG")))
             psi.EnvironmentVariables["AI_QA_LOG"] = Path.Combine(Application.persistentDataPath, "ai_qa.jsonl");

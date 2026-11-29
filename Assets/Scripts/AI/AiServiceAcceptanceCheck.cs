@@ -66,13 +66,16 @@ public sealed class AiServiceAcceptanceCheck : MonoBehaviour
         object Get(string name) => type.GetField(name, Private).GetValue(host);
         Set("healthUrl", url + "/health"); Set("selftestUrl", url + "/selftest");
         Set("nextPoll", Time.unscaledTime);
+        // The mock holds the port, so the host never takes it for a real service; `bound` stands in for the owned
+        // service's own "running at" line (AiServiceHost polls an owned service only after it).
+        Set("port", int.Parse(Arg("-cp15mockport")));
         var net = RTSNetworkManager.Instance;
         Check(net != null && net.IsHostAuthority, "Isolated host authority");
         using var sleeper = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
             "powershell.exe", "-NoProfile -NonInteractive -Command Start-Sleep -Seconds 180")
             { UseShellExecute = false, CreateNoWindow = true });
         using var observer = System.Diagnostics.Process.GetProcessById(sleeper.Id);
-        Set("process", sleeper); Set("crashes", 4);
+        Set("process", sleeper); Set("bound", true); Set("crashes", 4);
         deadline = Time.realtimeSinceStartup + 10;
         while (host.Current != AiServiceHost.State.Ready && Time.realtimeSinceStartup < deadline) yield return null;
         Check(host.Current == AiServiceHost.State.Ready, "Owned fixture ready through actual health polling");
