@@ -33,8 +33,22 @@ public static class AiSettings
     public static bool IsFree => Provider != Providers[0];
     public static string KeyEnv(string provider) => provider.ToUpperInvariant() + "_API_KEY";
     private static string ModelPref => IsFree ? "set.ai.model." + Provider.ToLowerInvariant() : "set.ai.model";
-    private static string KeyPath => Path.Combine(Application.persistentDataPath,
-        IsFree ? $"ai_key_{Provider.ToLowerInvariant()}.txt" : "ai_key.txt");
+    private static string KeyPath => KeyPathFor(Provider);
+    private static string KeyPathFor(string provider) => Path.Combine(Application.persistentDataPath,
+        provider != Providers[0] ? $"ai_key_{provider.ToLowerInvariant()}.txt" : "ai_key.txt");
+
+    /// <summary>The free provider an AI_DEV_PROVIDER value names (canonical case), or null for OpenAI/unknown.</summary>
+    public static string FreeProviderNamed(string env)
+    {
+        string p = Array.Find(Providers, x => string.Equals(x, (env ?? "").Trim(), StringComparison.OrdinalIgnoreCase));
+        return p == Providers[0] ? null : p;
+    }
+
+    public static string ApiKeyFor(string provider)
+    {
+        try { string path = KeyPathFor(provider); return File.Exists(path) ? File.ReadAllText(path).Trim() : ""; }
+        catch (Exception) { return ""; }
+    }
 
     public static event Action Changed;
 
@@ -45,14 +59,7 @@ public static class AiSettings
         set { PlayerPrefs.SetString(ModelPref, (value ?? "").Trim()); PlayerPrefs.Save(); Changed?.Invoke(); }
     }
 
-    public static string ApiKey
-    {
-        get
-        {
-            try { return File.Exists(KeyPath) ? File.ReadAllText(KeyPath).Trim() : ""; }
-            catch (Exception) { return ""; }
-        }
-    }
+    public static string ApiKey => ApiKeyFor(Provider);
 
     public static bool HasKey => ApiKey.Length > 0;
 
