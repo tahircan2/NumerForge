@@ -1,0 +1,56 @@
+{
+  "summary": {
+    "model": "gpt-6-luna",
+    "date": "2026-11-29 18:06:00",
+    "conversations": 1,
+    "turns": 2,
+    "errors": 1,
+    "intent_pct": 0.0,
+    "intent_by_category_pct": {
+      "Correction": 0.0
+    },
+    "conversations_all_turns_right": 0,
+    "plans": 1,
+    "schema_valid_pct": 100.0,
+    "first_plan_valid_pct": 100.0,
+    "requests_per_turn": 1,
+    "fallback_pct": 0.0,
+    "retries_per_turn": 0,
+    "need_tools_reasons": {}
+  },
+  "turns": [
+    {
+      "id": "MT-C1",
+      "turn": 1,
+      "category": "Correction",
+      "lang": "tr",
+      "expected_kind": "plan",
+      "model": "n/a",
+      "kind": "error",
+      "intent": false,
+      "schema": "n/a",
+      "first_plan_valid": "n/a",
+      "requests": "n/a",
+      "fallback": "n/a",
+      "retries": "n/a",
+      "need_tools_reason": "n/a",
+      "error": "Client failed to connect: Failed to initialize server session"
+    },
+    {
+      "id": "MT-C1",
+      "turn": 2,
+      "category": "Correction",
+      "lang": "tr",
+      "expected_kind": "plan",
+      "model": "gpt-6-luna",
+      "kind": "plan",
+      "intent": false,
+      "schema": true,
+      "first_plan_valid": true,
+      "requests": 1,
+      "fallback": false,
+      "retries": 0,
+      "need_tools_reason": null
+    }
+  ]
+}
