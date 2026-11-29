@@ -428,7 +428,8 @@ public class AiCommanderPanel : MonoBehaviour
     private void RefreshLayaButton()
     {
         var label = layaButton != null ? layaButton.GetComponentInChildren<TMP_Text>() : null;
-        if (label != null) label.text = LayaOn ? "Laya açık" : "Laya kapalı";
+        string text = !LayaOn ? "Laya kapalı" : AiServiceHost.Instance != null && AiServiceHost.Instance.LayaPreparing ? "Laya hazırlanıyor (~5 dk)" : "Laya açık";
+        if (label != null && label.text != text) label.text = text;
         if (layaButton != null) layaButton.image.color = LayaOn ? UiTheme.Arcane : UiTheme.ButtonWood;
     }
 
@@ -681,6 +682,7 @@ public class AiCommanderPanel : MonoBehaviour
     private void Update()
     {
         RefreshLayout();
+        if (layaButton != null) RefreshLayaButton(); // The sidecar fit ends on its own.
         if (uiLanguage != GameSettings.Language)
         {
             uiLanguage = GameSettings.Language;
