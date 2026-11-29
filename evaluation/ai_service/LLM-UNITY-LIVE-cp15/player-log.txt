@@ -1,0 +1,73 @@
+Mono path[0] = 'C:/Users/user/Documents/game/CSE377-RTS/worktrees/quirky-kilby-259673/scratch/cp15-live/player/NumerForge_Data/Managed'
+Mono config path = 'C:/Users/user/Documents/game/CSE377-RTS/worktrees/quirky-kilby-259673/scratch/cp15-live/player/MonoBleedingEdge/etc'
+CodeReloadManager initialized
+Found 2 interfaces on host : 0) 172.19.192.1 1) 192.168.1.23
+Player connection [30696]  Target information:
+
+Player connection [30696]  * "[IP] 172.19.192.1 [Port] 55000 [Flags] 2 [Guid] 383177980 [EditorId] 837754984 [Version] 1048832 [Id] WindowsPlayer(2,DESKTOP-59F6UBJ) [Debug] 0 [PackageName] WindowsPlayer [ProjectName] NumerForge CP15 88652e93" 
+
+Player connection [30696]  * "[IP] 192.168.1.23 [Port] 55000 [Flags] 2 [Guid] 383177980 [EditorId] 837754984 [Version] 1048832 [Id] WindowsPlayer(2,DESKTOP-59F6UBJ) [Debug] 0 [PackageName] WindowsPlayer [ProjectName] NumerForge CP15 88652e93" 
+
+Player connection [30696] Started UDP target info broadcast (1) on [225.0.0.222:54997].
+
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.6.0f1 (f7f8ed4d1e24)
+[EntityIdStore] init: VM path (explicit commit), pageSize=4096, blockCount=1048576, entitiesPerBlock=256, slots reserved=4294967296 bytes
+[Subsystems] Discovering subsystems at path C:/Users/user/Documents/game/CSE377-RTS/worktrees/quirky-kilby-259673/scratch/cp15-live/player/NumerForge_Data/UnitySubsystems
+Forcing GfxDevice: Null
+GfxDevice: creating device client; kGfxThreadingModeNonThreaded
+NullGfxDevice:
+    Version:  NULL 1.0 [1.0]
+    Renderer: Null Device
+    Vendor:   Unity Technologies
+Begin MonoManager ReloadAssembly
+- Finished resetting the current domain, in  0.012 seconds
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+Microsoft Media Foundation video decoding to texture disabled: graphics device is Null, only Direct3D 11 and Direct3D 12 (only on desktop) are supported for hardware-accelerated video decoding.
+UnloadTime: 5.294100 ms
+[UnityLiveStateBridge] Port 8765 unavailable: Normal olarak her yuva adresi (iletişim kuralı/ağ adresi/bağlantı noktası) için yalnızca bir kullanıma izin veriliyor.
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace () (at C:/build/output/unity/unity/Runtime/Export/Scripting/StackTrace.cs:23)
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[]) (at C:/build/output/unity/unity/Runtime/Export/Logging/DebugLogHandler.cs:9)
+UnityEngine.Logger:Log (UnityEngine.LogType,object) (at C:/build/output/unity/unity/Runtime/Export/Logging/Logger.cs:60)
+UnityEngine.Debug:LogWarning (object) (at C:/build/output/unity/unity/Runtime/Export/Debug/Debug.bindings.cs:223)
+UnityLiveStateBridge:StartBridgeServer () (at C:/Users/user/Documents/game/CSE377-RTS/worktrees/quirky-kilby-259673/Assets/Scripts/Networking/UnityLiveStateBridge.cs:225)
+UnityLiveStateBridge:Start () (at C:/Users/user/Documents/game/CSE377-RTS/worktrees/quirky-kilby-259673/Assets/Scripts/Networking/UnityLiveStateBridge.cs:79)
+
+(Filename: C:/build/output/unity/unity/Runtime/Export/Debug/Debug.bindings.cs Line: 223)
+
+Curl error 7: Failed to connect to 127.0.0.1 port 8766 after 2060 ms: Could not connect to server
+Curl error 7: Failed to connect to 127.0.0.1 port 8766 after 2033 ms: Could not connect to server
+Curl error 7: Failed to connect to 127.0.0.1 port 8766 after 2045 ms: Could not connect to server
+Curl error 7: Failed to connect to 127.0.0.1 port 8766 after 2050 ms: Could not connect to server
+Curl error 7: Failed to connect to 127.0.0.1 port 8766 after 2045 ms: Could not connect to server
+Curl error 7: Failed to connect to 127.0.0.1 port 8766 after 2046 ms: Could not connect to server
+Curl error 7: Failed to connect to 127.0.0.1 port 8766 after 2036 ms: Could not connect to server
+[CP15] PASS
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace () (at C:/build/output/unity/unity/Runtime/Export/Scripting/StackTrace.cs:23)
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[]) (at C:/build/output/unity/unity/Runtime/Export/Logging/DebugLogHandler.cs:9)
+UnityEngine.Logger:Log (UnityEngine.LogType,object) (at C:/build/output/unity/unity/Runtime/Export/Logging/Logger.cs:60)
+UnityEngine.Debug:Log (object) (at C:/build/output/unity/unity/Runtime/Export/Debug/Debug.bindings.cs:130)
+AiServiceAcceptanceCheck:Finish (bool) (at C:/Users/user/Documents/game/CSE377-RTS/worktrees/quirky-kilby-259673/Assets/Scripts/AI/AiServiceAcceptanceCheck.cs:54)
+AiServiceAcceptanceCheck/<Start>d__9:MoveNext () (at C:/Users/user/Documents/game/CSE377-RTS/worktrees/quirky-kilby-259673/Assets/Scripts/AI/AiServiceAcceptanceCheck.cs:43)
+UnityEngine.SetupCoroutine:InvokeMoveNext (System.Collections.IEnumerator,intptr) (at C:/build/output/unity/unity/Runtime/Export/Scripting/Coroutines.cs:17)
+
+(Filename: C:/build/output/unity/unity/Runtime/Export/Debug/Debug.bindings.cs Line: 130)
+
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input Polling Thread exited.
+Input System module state changed to: Shutdown.
+CodeReloadManager destroyed
+PlayerConnection::Cleanup##utp:{"type":"MemoryLeaks","version":2,"phase":"Immediate","time":1795974984930,"processId":25548,"allocatedMemory":475710,"memoryLabels":[{"Default":8440},{"NewDelete":104},{"Manager":8694},{"Shader":1352},{"GfxDevice":72},{"Serialization":15280},{"ScriptingNativeRuntime":432144},{"BaseObject":49632},{"String":560},{"PoolAlloc":96},{"ScriptManager":5688},{"CodeReload":440},{"CloudService":144},{"VR":1928},{"Subsystems":96},{"CoreBusinessMetrics":128}]}

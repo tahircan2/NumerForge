@@ -1,0 +1,8 @@
+{
+    "passed": false,
+    "error": "InvalidOperationException: Owned fixture ready through actual health polling",
+    "checks": [
+        "Host booted",
+        "Isolated host authority"
+    ]
+}
