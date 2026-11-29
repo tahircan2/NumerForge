@@ -711,12 +711,12 @@ public class UnityLiveStateBridge : MonoBehaviour
         return resp;
     }
 
-    // This machine's own player's selected units ("send these"); a remote player's selection never reaches the host.
+    // The player's selected units ("send these"): this machine's own, or the ids a client sent with its question.
     private static List<string> SelectedUnitIds(string team)
     {
         var list = new List<string>();
         var sel = SelectionManager.Instance;
-        if (sel == null || sel.playerTeam != team) return list;
+        if (sel == null || sel.playerTeam != team) return AiRequestRouter.PeerSelection(team);
         foreach (var u in sel.SelectedUnits)
             if (u != null && !u.IsDead && u.teamId == team) list.Add(u.unitId);
         return list;
