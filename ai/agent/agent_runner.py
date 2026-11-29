@@ -1712,7 +1712,7 @@ def retry_reasons(messages: list) -> list[str]:
             for m in messages if isinstance(m, ModelRequest) for p in m.parts if isinstance(p, RetryPromptPart)]
 
 
-def log_qa(traced: dict, session_id: str) -> None:
+def log_qa(traced: dict, session_id: str, extra: dict | None = None) -> None:
     """AR-Q2: with AI_QA_LOG set, one JSON line per answered question for later answer-quality review. Opt-in and
     local; no ticket, no tool outputs (the brief is that team's view), no API key. A write failure never fails the
     reply."""
@@ -1722,7 +1722,7 @@ def log_qa(traced: dict, session_id: str) -> None:
     validation = traced.get("validation")
     row = dict({k: traced.get(k) for k in QA_LOG_FIELDS}, ts=time.strftime("%Y-%m-%dT%H:%M:%S"), team=session_id,
                plan_valid=None if validation is None else bool(validation.get("all_valid")),
-               usd=round(cost_usd(traced.get("tokens") or {}, traced.get("model") or MODEL_NAME), 6))
+               usd=round(cost_usd(traced.get("tokens") or {}, traced.get("model") or MODEL_NAME), 6), **(extra or {}))
     try:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with _qa_log_lock, open(path, "a", encoding="utf-8") as f:
@@ -1851,7 +1851,7 @@ class AgentService:
         asyncio.run_coroutine_threadsafe(self._open(), self._loop)
 
     async def _ask(self, query: str, session_id: str, conversation_id: Optional[str], ticket: Optional[str],
-                   on_partial: Optional[Callable[[str], None]] = None, cancelled=None) -> dict:
+                   on_partial: Optional[Callable[[str], None]] = None, cancelled=None, log_extra=None) -> dict:
         stages = _STAGES[question_language(query)]
         if on_partial:  # before the MCP session opens: a cold start takes about a second
             on_partial(stages[0])
@@ -1972,10 +1972,10 @@ class AgentService:
             # A7 number-consistency source: everything the model was shown as data this turn.
             "tool_outputs": "\n".join([json.dumps(deps.brief, ensure_ascii=False, default=str), *returns]),
         }
-        log_qa(traced, session_id)
+        log_qa(traced, session_id, log_extra)
         return traced
 
-    async def _run_question(self, query, session_id, conversation_id, ticket, on_partial, cancelled):
+    async def _run_question(self, query, session_id, conversation_id, ticket, on_partial, cancelled, log_extra=None):
         task = asyncio.current_task()
         with self._request_lock:
             self._tasks[session_id] = task
@@ -1983,14 +1983,14 @@ class AgentService:
             if cancelled.is_set():
                 raise asyncio.CancelledError()
             with TURN_SPANS.turn() if TURN_SPANS else nullcontext():
-                return await self._ask(query, session_id, conversation_id, ticket, on_partial, cancelled)
+                return await self._ask(query, session_id, conversation_id, ticket, on_partial, cancelled, log_extra)
         finally:
             with self._request_lock:
                 if self._tasks.get(session_id) is task:
                     self._tasks.pop(session_id, None)
 
     def ask(self, query: str, session_id: str, conversation_id: Optional[str] = None, ticket: Optional[str] = None,
-            on_partial: Optional[Callable[[str], None]] = None) -> dict:
+            on_partial: Optional[Callable[[str], None]] = None, log_extra: Optional[dict] = None) -> dict:
         with self._request_lock:
             if ticket is not None and self._cancelled_tickets.get(session_id) == ticket:
                 raise RuntimeError("Question cancelled before it started")
@@ -1999,7 +1999,8 @@ class AgentService:
                 raise RuntimeError("A question is already running for this player")
             cancelled = threading.Event()
             future = asyncio.run_coroutine_threadsafe(
-                self._run_question(query, session_id, conversation_id, ticket, on_partial, cancelled), self._loop)
+                self._run_question(query, session_id, conversation_id, ticket, on_partial, cancelled, log_extra),
+                self._loop)
             self._requests[session_id] = (ticket, future, cancelled, self._memory.get(session_id))
         try:
             return future.result(timeout=REQUEST_TIMEOUT_S)
@@ -2051,10 +2052,11 @@ def get_service() -> AgentService:
 
 
 def run_agent_traced(query: str, session_id: str | None = None, conversation_id: str | None = None,
-                     ticket: str | None = None, on_partial: Callable[[str], None] | None = None) -> dict:
+                     ticket: str | None = None, on_partial: Callable[[str], None] | None = None,
+                     log_extra: dict | None = None) -> dict:
     """One question through the shared service. Without conversation_id no memory is read or kept (benchmark)."""
     return get_service().ask(query, session_id or os.getenv("IKI_MASA_SESSION_ID", "player1"), conversation_id, ticket,
-                             on_partial)
+                             on_partial, log_extra)
 
 
 def _error_code(e: Exception) -> str:

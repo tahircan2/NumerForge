@@ -375,9 +375,12 @@ class AgentGatewayHandler(http.server.BaseHTTPRequestHandler):
                                      validation_results=[], status="success", engine="rules"))
                     return
                 if blocked is None:
+                    # LLM-ROUTER-SHADOW: opt-in kind guess, logged next to the real reply only.
+                    shadow = laya_client.router_shadow(query)
                     try:
                         traced = run_agent_traced(query, session_id, conversation_id, ticket,
-                                                  on_partial if data.get("stream") is True else None)
+                                                  on_partial if data.get("stream") is True else None,
+                                                  **({"log_extra": shadow} if shadow else {}))
                     except Exception as ex:
                         # Provider text stays in the log; the player gets a stable code and message.
                         logger.error(f"Agent run failed: {type(ex).__name__}: {ex}")

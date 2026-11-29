@@ -1943,3 +1943,48 @@ def test_posture_hint_english_only_and_reports_laya_state():
         for s in (laya, gateway):
             s.shutdown()
             s.server_close()
+
+
+def test_router_shadow_logs_only(monkeypatch, tmp_path):
+    """LLM-ROUTER-SHADOW: off → no sidecar call and the old run_agent_traced call; on → the guess reaches only the
+    qa.jsonl extra; no router (404) or error → silently skipped. The reply is the same in all three."""
+    import agent_server, agent_runner, laya_client, urllib.error
+    runs, posts = [], []
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setenv("AI_LAYA_URL", "http://127.0.0.1:9")
+    monkeypatch.setattr(agent_server, "run_agent_traced",
+                        lambda *a, **k: runs.append(k) or {"kind": "answer", "response": "Spearman."})
+    reply = {"kind": "plan", "route": "auto"}
+
+    def fake_post(path, body, timeout_s):
+        posts.append((path, body))
+        if reply is None:
+            raise urllib.error.HTTPError("http://127.0.0.1:9/kind", 404, "no router", {}, None)
+        return reply
+    monkeypatch.setattr(laya_client, "_post", fake_post)
+    server = http.server.HTTPServer(("127.0.0.1", TEST_PORT + 10), AgentGatewayHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{TEST_PORT + 10}/query"
+    try:
+        monkeypatch.delenv("AI_ROUTER_SHADOW", raising=False)
+        off = _post(url, "What beats cavalry?", "player1")
+        assert posts == [] and runs == [{}], (posts, runs)
+        monkeypatch.setenv("AI_ROUTER_SHADOW", "1")
+        on = _post(url, "What beats cavalry?", "player1")
+        assert posts == [("/kind", {"query": "What beats cavalry?"})], posts
+        extra = runs[-1]["log_extra"]
+        assert extra["router_kind"] == "plan" and extra["router_route"] == "auto" and extra["router_ms"] >= 0, extra
+        reply = None
+        missing = _post(url, "What beats cavalry?", "player1")
+        assert runs[-1] == {} and len(posts) == 2, runs
+        assert off["response"] == on["response"] == missing["response"] and off["kind"] == on["kind"] == "answer"
+        assert "router_kind" not in on
+    finally:
+        server.shutdown()
+        server.server_close()
+    qa = tmp_path / "qa.jsonl"
+    monkeypatch.setenv("AI_QA_LOG", str(qa))
+    agent_runner.log_qa({"query": "q", "kind": "answer"}, "player1", extra)
+    agent_runner.log_qa({"query": "q", "kind": "answer"}, "player1")
+    rows = [json.loads(x) for x in qa.read_text("utf-8").splitlines()]
+    assert rows[0]["router_kind"] == "plan" and "router_kind" not in rows[1]
