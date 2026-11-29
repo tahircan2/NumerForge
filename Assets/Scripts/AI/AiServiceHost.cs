@@ -47,6 +47,13 @@ public class AiServiceHost : MonoBehaviour
     private string selftestUrl;
     private int port;
     private volatile bool bound; // Set from our service's own output once it holds the port (output thread).
+    // Laya toggle: the GPU sidecar the panel's "Laya" button starts. Source runs on the owner's PC only; a build
+    // without the venv or the label file keeps the rule-table hint.
+    private const string LayaUrl = "http://127.0.0.1:8791";
+    private Process laya;
+    private string layaPython, layaLabels, layaTeach;
+    /// <summary>The panel's Laya toggle is on and our sidecar is still fitting (~2–6 min on GPU).</summary>
+    public bool LayaPreparing => laya != null && !Laya.fitted;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -66,13 +73,22 @@ public class AiServiceHost : MonoBehaviour
         healthUrl = new Uri(query, "/health").ToString();
         selftestUrl = new Uri(query, "/selftest").ToString();
         nextPoll = Time.unscaledTime + 1f; // let RTSNetworkManager read -client before deciding
+        string root = RepoRoot();
+        string python = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "laya-spike", ".venv-gpu", "Scripts", "python.exe");
+        string labels = root == null ? null : Path.Combine(root, "evaluation", "logs", "laya_labels_clef.jsonl");
+        if (root != null && File.Exists(python) && File.Exists(labels) && File.Exists(Path.Combine(root, "ai", "laya_sidecar", "laya_sidecar.py")))
+        {
+            layaPython = python;
+            layaLabels = labels;
+            layaTeach = Path.Combine(root, "evaluation", "logs", "laya_labels_game.jsonl");
+        }
     }
 
 #if UNITY_EDITOR
     // A script reload in Play Mode drops the Process handle and its stdout reader without OnDestroy; the orphaned
     // service then blocks on a full stdout pipe, hangs on the port and locks every later Editor or build out of AI.
-    private void OnEnable() => UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += Stop;
-    private void OnDisable() => UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= Stop;
+    private void OnEnable() => UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += StopAll;
+    private void OnDisable() => UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= StopAll;
 #endif
 
     private static bool ShouldRun => RTSNetworkManager.Instance == null || RTSNetworkManager.Instance.IsHostAuthority;
@@ -97,15 +113,67 @@ public class AiServiceHost : MonoBehaviour
         if (!ShouldRun)
         {
             if (process != null) Stop();
+            KillTree(ref laya);
+            layaWanted = false;
             Set(State.Off, "");
             return;
         }
 
         if (process != null && process.HasExited) OnCrash();
+        SyncLaya();
         if (Current == State.Failed) return;
         if (Current == State.Restarting && Time.unscaledTime < restartAt) return;
         ResetCrashesIfStable(Time.unscaledTime);
         if (!polling && Time.unscaledTime >= nextPoll) StartCoroutine(Poll());
+    }
+
+    /// <summary>Starts or stops the sidecar to follow the panel toggle; our gateway restarts so AI_LAYA_URL follows it.</summary>
+    private void SyncLaya()
+    {
+        if (laya != null && laya.HasExited)
+        {
+            Debug.LogWarning($"[AiServiceHost] Laya sidecar exited (code {laya.ExitCode}); hint falls back to the rule table. Log: {LogPath}");
+            laya.Dispose();
+            laya = null; // Not relaunched until the toggle is flipped again: no restart loop on a broken GPU venv.
+            Changed?.Invoke();
+        }
+        bool want = AiCommanderPanel.LayaOn && layaPython != null;
+        if (want == layaWanted) return;
+        layaWanted = want;
+        if (want) StartLaya(); else KillTree(ref laya);
+        Laya = new LayaInfo();
+        Changed?.Invoke();
+        if (Owned) Restart();
+    }
+
+    private bool layaWanted;
+
+    private void StartLaya()
+    {
+        string script = Path.Combine(RepoRoot(), "ai", "laya_sidecar", "laya_sidecar.py");
+        // GPU only (owner): never --device cpu.
+        var psi = new ProcessStartInfo(layaPython, $"-I \"{script}\" --labels \"{layaLabels}\" --teach-file \"{layaTeach}\" --device cuda --port 8791")
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = RepoRoot(),
+        };
+        psi.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
+        psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+        try
+        {
+            laya = new Process { StartInfo = psi };
+            laya.OutputDataReceived += (_, e) => WriteLog(e.Data);
+            laya.ErrorDataReceived += (_, e) => WriteLog(e.Data);
+            laya.Start();
+            laya.BeginOutputReadLine();
+            laya.BeginErrorReadLine();
+            Debug.Log($"[AiServiceHost] Started Laya sidecar pid {laya.Id} on {LayaUrl}.");
+        }
+        catch (Exception e)
+        {
+            laya = null;
+            Debug.LogWarning($"[AiServiceHost] Laya sidecar not started ({e.GetType().Name}).");
+        }
     }
 
     private void ResetCrashesIfStable(float now)
@@ -139,7 +207,9 @@ public class AiServiceHost : MonoBehaviour
             if (!string.IsNullOrEmpty(health.model)) Model = health.model;
             if (health.request_timeout_s > 0) RequestTimeoutSeconds = health.request_timeout_s + 5;
             Providers = health.providers ?? Providers;
+            bool wasFitted = Laya.fitted;
             Laya = health.laya ?? Laya;
+            if (Laya.fitted != wasFitted) Changed?.Invoke();
             if (!Owned) { Set(health.ready ? State.External : State.NotReady, ReasonLabel(health.reason)); yield break; }
             if (health.ready) { if (Current != State.Ready) readySince = Time.unscaledTime; Set(State.Ready, ""); }
             else Set(State.NotReady, ReasonLabel(health.reason));
@@ -201,6 +271,7 @@ public class AiServiceHost : MonoBehaviour
             psi.EnvironmentVariables["AI_STRATEGY_LOG"] = Path.Combine(Application.persistentDataPath, "strategy.jsonl");
         if (AiSettings.Model.Length > 0)
             psi.EnvironmentVariables[AiSettings.IsFree ? "AI_DEV_MODEL" : "OPENAI_MODEL"] = AiSettings.Model;
+        if (laya != null) psi.EnvironmentVariables["AI_LAYA_URL"] = LayaUrl;
 
         OpenLog();
         bound = false;
@@ -275,24 +346,31 @@ public class AiServiceHost : MonoBehaviour
     {
         healthGeneration++; // Replies started before a stop/restart belong to the old service.
         if (process == null) return;
-        try
-        {
-            // A venv python.exe is a launcher whose child is the real server: killing only the launcher leaves the
-            // child holding the port while the Editor (its watched parent) lives on, so kill the whole tree.
-            if (!process.HasExited && (Application.platform == RuntimePlatform.WindowsEditor || Application.platform == RuntimePlatform.WindowsPlayer))
-                using (var kill = Process.Start(new ProcessStartInfo("taskkill", $"/T /F /PID {process.Id}") { UseShellExecute = false, CreateNoWindow = true }))
-                    kill?.WaitForExit(3000);
-            if (!process.HasExited) process.Kill();
-        }
-        catch (Exception) { }
-        process.Dispose();
-        process = null;
+        KillTree(ref process);
         readySince = -1f;
         CloseLog();
     }
 
-    private void OnApplicationQuit() => Stop();
-    private void OnDestroy() { Stop(); if (Instance == this) Instance = null; }
+    private static void KillTree(ref Process p)
+    {
+        if (p == null) return;
+        try
+        {
+            // A venv python.exe is a launcher whose child is the real server: killing only the launcher leaves the
+            // child holding the port while the Editor (its watched parent) lives on, so kill the whole tree.
+            if (!p.HasExited && (Application.platform == RuntimePlatform.WindowsEditor || Application.platform == RuntimePlatform.WindowsPlayer))
+                using (var kill = Process.Start(new ProcessStartInfo("taskkill", $"/T /F /PID {p.Id}") { UseShellExecute = false, CreateNoWindow = true }))
+                    kill?.WaitForExit(3000);
+            if (!p.HasExited) p.Kill();
+        }
+        catch (Exception) { }
+        p.Dispose();
+        p = null;
+    }
+
+    private void StopAll() { Stop(); KillTree(ref laya); layaWanted = false; }
+    private void OnApplicationQuit() => StopAll();
+    private void OnDestroy() { StopAll(); if (Instance == this) Instance = null; }
 
     private void Set(State s, string reason)
     {
@@ -315,11 +393,9 @@ public class AiServiceHost : MonoBehaviour
             return true;
         }
 
-        string root = build;
-        for (int i = 0; i < 4 && root != null && !File.Exists(Path.Combine(root, "ai", "agent", "agent_server.py")); i++)
-            root = Path.GetDirectoryName(root);
-        string script = root == null ? null : Path.Combine(root, "ai", "agent", "agent_server.py");
-        if (script == null || !File.Exists(script)) { why = "AI servisi bulunamadı (AiService klasörü yok)"; return false; }
+        string root = RepoRoot();
+        if (root == null) { why = "AI servisi bulunamadı (AiService klasörü yok)"; return false; }
+        string script = Path.Combine(root, "ai", "agent", "agent_server.py");
 
         string python = Environment.GetEnvironmentVariable("NUMERFORGE_PYTHON");
         // docs/setup.md: `uv sync` creates ai/.venv, the pip path ai/mcp-server/.venv.
@@ -330,6 +406,15 @@ public class AiServiceHost : MonoBehaviour
 
         psi = new ProcessStartInfo(python, "\"" + script + "\"") { WorkingDirectory = root };
         return true;
+    }
+
+    /// <summary>The source checkout holding ai/agent/agent_server.py, up to 4 levels above the project/build; null in a packaged build.</summary>
+    private static string RepoRoot()
+    {
+        string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+        for (int i = 0; i < 4 && root != null && !File.Exists(Path.Combine(root, "ai", "agent", "agent_server.py")); i++)
+            root = Path.GetDirectoryName(root);
+        return root != null && File.Exists(Path.Combine(root, "ai", "agent", "agent_server.py")) ? root : null;
     }
 
     private void OpenLog()
