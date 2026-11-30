@@ -9,9 +9,13 @@ Labels: AI_STRATEGY_LOG rows with ok, a posture and provider "openai" (paid teac
 passed the luna gold gate (provider "evren", model in EVREN_TEACHERS; clef_label.py writes them) plus the teach file. POST /teach appends a
 validated LLM posture to the teach file. Under --min-labels it stays unfitted and answers route "review" (zero-shot is
 chance level), so the gateway keeps using the LLM.
+
+LLM-ROUTER-SHADOW: --router-train <router_train.jsonl> also fits the T4.L1f reply-kind head (KIND from
+ai/experiments/laya_spike/router_laya.py); POST /kind {"query"} answers {kind, route}. Measurement only.
 """
 import argparse
 import http.server
+import importlib.util
 import json
 import threading
 import time
@@ -79,8 +83,16 @@ def load_labels(paths) -> list[tuple[dict, str]]:
     return out
 
 
+def router_kind_question() -> dict:
+    path = Path(__file__).resolve().parents[1] / "experiments/laya_spike/router_laya.py"
+    spec = importlib.util.spec_from_file_location("router_laya", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.KIND
+
+
 class Sidecar:
-    def __init__(self, labels, teach_file, device, min_labels, agent_factory=None):
+    def __init__(self, labels, teach_file, device, min_labels, agent_factory=None, router_rows=None):
         self.teach_file, self.n = Path(teach_file), len(labels)
         self.lock, self.file_lock = threading.Lock(), threading.Lock()  # teach never waits for a running decision
         self.fitted = len(labels) >= min_labels
@@ -92,6 +104,23 @@ class Sidecar:
             self.agent = agent_factory()
             self.agent.fit([{"state": describe(s), "gold": {"posture": p}} for s, p in labels],
                            questions={"posture": POSTURE})
+        self.router = self.kind_q = None
+        if router_rows:
+            if agent_factory is None:
+                import laya
+                agent_factory = lambda: laya.Agent(device=device)
+            self.kind_q = router_kind_question()
+            self.router = agent_factory()
+            self.router.fit([{"state": r["q"], "gold": {"kind": r["kind"]}} for r in router_rows],
+                            questions={"kind": self.kind_q})
+
+    def kind(self, query: str) -> dict | None:
+        if self.router is None:
+            return None
+        with self.lock:
+            out = self.router.predict(query, {"kind": self.kind_q})
+        ans = out.get("answers", out)["kind"]
+        return {"kind": ans.get("choice"), "route": ans.get("route")}
 
     def posture(self, situation: dict) -> dict:
         if not self.fitted:
@@ -139,10 +168,14 @@ def handler(side: Sidecar):
                 if not 0 < length <= MAX_BODY:
                     raise ValueError
                 body = json.loads(self.rfile.read(length))
-                if not isinstance(body, dict) or not isinstance(body.get("situation"), dict):
+                if not isinstance(body, dict) or not isinstance(body.get("query" if self.path == "/kind" else "situation"),
+                                                                str if self.path == "/kind" else dict):
                     raise ValueError
             except ValueError:
                 return self._send(400, {"ok": False})
+            if self.path == "/kind":
+                out = side.kind(body["query"])
+                return self._send(200, out) if out else self._send(404, {"ok": False})
             if self.path == "/posture":
                 return self._send(200, side.posture(body["situation"]))
             if self.path == "/teach":
@@ -161,11 +194,15 @@ def main():
     ap.add_argument("--teach-file", required=True)
     ap.add_argument("--device", default="cuda", choices=["cpu", "cuda"])
     ap.add_argument("--port", type=int, default=8791)
+    ap.add_argument("--router-train", help="router_train.jsonl: also serve the reply-kind head on /kind")
     ap.add_argument("--min-labels", type=int, default=200)  # T4.L1: 73 real labels gave auto 2/12 right; 285 gave 45/49
     a = ap.parse_args()
     labels = load_labels([*a.labels, a.teach_file])
-    side = Sidecar(labels, a.teach_file, a.device, a.min_labels)
-    print(f"laya sidecar: {len(labels)} labels, fitted={side.fitted}, http://127.0.0.1:{a.port}", flush=True)
+    router_rows = ([json.loads(x) for x in Path(a.router_train).read_text("utf-8").splitlines() if x.strip()]
+                   if a.router_train else None)
+    side = Sidecar(labels, a.teach_file, a.device, a.min_labels, router_rows=router_rows)
+    print(f"laya sidecar: {len(labels)} labels, fitted={side.fitted}, router={side.router is not None}, "
+          f"http://127.0.0.1:{a.port}", flush=True)
     http.server.ThreadingHTTPServer(("127.0.0.1", a.port), handler(side)).serve_forever()
 
 

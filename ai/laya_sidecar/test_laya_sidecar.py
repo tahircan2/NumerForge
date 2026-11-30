@@ -56,3 +56,19 @@ def test_gate_and_teach():
     assert warm.agent.fitted_on[0]["gold"] == {"posture": "Defend"}
     out = warm.posture(SIT)
     assert out["posture"] == "Timing" and out["route"] == "auto"
+
+
+def test_router_kind_head():
+    """LLM-ROUTER-SHADOW: /kind only with --router-train; the head is fitted on the T4.L1f KIND question."""
+    class KindAgent(FakeAgent):
+        def fit(self, rows, questions):
+            self.fitted_on, self.q = rows, questions
+
+        def predict(self, state, questions):
+            return {"answers": {"kind": {"choice": "plan", "route": "auto"}}}
+    teach = os.path.join(tempfile.mkdtemp(), "teach.jsonl")
+    assert Sidecar([], teach, "cpu", 200, agent_factory=FakeAgent).kind("Train 3 spearmen") is None
+    side = Sidecar([], teach, "cpu", 200, agent_factory=KindAgent, router_rows=[{"q": "Build a farm", "kind": "plan"}])
+    assert not side.fitted and side.router.fitted_on == [{"state": "Build a farm", "gold": {"kind": "plan"}}]
+    assert set(side.router.q["kind"]["criteria"]) == {"answer", "plan", "clarify", "refuse"}
+    assert side.kind("Train 3 spearmen") == {"kind": "plan", "route": "auto"}

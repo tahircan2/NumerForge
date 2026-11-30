@@ -85,6 +85,20 @@ def status() -> dict:
         return {"enabled": False, "fitted": False, "labels": 0}
 
 
+def router_shadow(query: str) -> dict | None:
+    """LLM-ROUTER-SHADOW: with AI_ROUTER_SHADOW=1, the sidecar's reply-kind guess for the qa.jsonl row only; None when
+    off, without a router (404) or on any error. Never reaches the reply."""
+    if os.getenv("AI_ROUTER_SHADOW") != "1" or not enabled():
+        return None
+    start = time.perf_counter()
+    try:
+        out = _post("/kind", {"query": query}, _timeout_s())
+    except Exception:
+        return None
+    return {"router_kind": out.get("kind"), "router_route": out.get("route"),
+            "router_ms": round((time.perf_counter() - start) * 1000.0, 1)} if isinstance(out, dict) else None
+
+
 def posture_choice(situation: dict, postures: list[dict]) -> dict:
     """LLM-LAYA-TOGGLE A3: Laya's raw choice for the advisor hint, whatever its route; Unity's rule table decides
     whether it is shown. Never teaches and never touches the bot path."""

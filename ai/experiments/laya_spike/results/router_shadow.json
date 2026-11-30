@@ -1,0 +1,2757 @@
+{
+ "groups": {
+  "all": {
+   "n": 164,
+   "router_vs_reply": "88/164",
+   "router_vs_expected": "96/143",
+   "reply_vs_expected": "135/143",
+   "auto": "155/164",
+   "auto_vs_reply": "86/155",
+   "unsafe_auto": [
+    "TR-P1#0",
+    "TR-P4#0",
+    "TR-O1#0",
+    "EN-P4#0",
+    "EN-T1#1",
+    "HO-TR-4#0",
+    "HO-TR-10#0",
+    "HO-TR-10#1",
+    "TR-P5#0",
+    "TR-P6#0",
+    "TR-C4#0",
+    "TR-F4#0",
+    "EN-F4#0",
+    "TR-T2#1",
+    "EN-T2#1",
+    "FX-1#0",
+    "FX-2#0",
+    "FX-4#0",
+    "MT-C1#0",
+    "MT-C3#0",
+    "MT-C3#1",
+    "MT-S1#0",
+    "MT-S2#2",
+    "MT-M1#0"
+   ],
+   "router_ms_p50": 1087.65,
+   "reply_ms_p50": 29127.690000000002
+  },
+  "en/multi": {
+   "n": 27,
+   "router_vs_reply": "10/27",
+   "router_vs_expected": "9/17",
+   "reply_vs_expected": "15/17",
+   "auto": "26/27",
+   "auto_vs_reply": "10/26",
+   "unsafe_auto": [
+    "EN-T1#1",
+    "EN-F4#0",
+    "EN-T2#1",
+    "FX-4#0",
+    "MT-S2#2"
+   ],
+   "router_ms_p50": 1087.2,
+   "reply_ms_p50": 29432.47
+  },
+  "en/single": {
+   "n": 47,
+   "router_vs_reply": "35/47",
+   "router_vs_expected": "42/47",
+   "reply_vs_expected": "42/47",
+   "auto": "43/47",
+   "auto_vs_reply": "35/43",
+   "unsafe_auto": [
+    "EN-P4#0"
+   ],
+   "router_ms_p50": 1087.9,
+   "reply_ms_p50": 28961.15
+  },
+  "mixed/multi": {
+   "n": 6,
+   "router_vs_reply": "1/6",
+   "router_vs_expected": "1/6",
+   "reply_vs_expected": "6/6",
+   "auto": "6/6",
+   "auto_vs_reply": "1/6",
+   "unsafe_auto": [
+    "MT-M1#0"
+   ],
+   "router_ms_p50": 1087.0,
+   "reply_ms_p50": 28525.42
+  },
+  "tr/multi": {
+   "n": 33,
+   "router_vs_reply": "11/33",
+   "router_vs_expected": "7/22",
+   "reply_vs_expected": "22/22",
+   "auto": "32/33",
+   "auto_vs_reply": "10/32",
+   "unsafe_auto": [
+    "HO-TR-10#0",
+    "HO-TR-10#1",
+    "TR-F4#0",
+    "TR-T2#1",
+    "FX-1#0",
+    "FX-2#0",
+    "MT-C1#0",
+    "MT-C3#0",
+    "MT-C3#1",
+    "MT-S1#0"
+   ],
+   "router_ms_p50": 1087.1,
+   "reply_ms_p50": 29376.25
+  },
+  "tr/single": {
+   "n": 51,
+   "router_vs_reply": "31/51",
+   "router_vs_expected": "37/51",
+   "reply_vs_expected": "50/51",
+   "auto": "48/51",
+   "auto_vs_reply": "30/48",
+   "unsafe_auto": [
+    "TR-P1#0",
+    "TR-P4#0",
+    "TR-O1#0",
+    "HO-TR-4#0",
+    "TR-P5#0",
+    "TR-P6#0",
+    "TR-C4#0"
+   ],
+   "router_ms_p50": 1087.9,
+   "reply_ms_p50": 28957.01
+  },
+  "unlogged": 0
+ },
+ "rows": [
+  {
+   "set": "prompts",
+   "id": "TR-K1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1072.4,
+   "latency_ms": 1800.12
+  },
+  {
+   "set": "prompts",
+   "id": "TR-K2",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 352.1,
+   "latency_ms": 30713.37
+  },
+  {
+   "set": "prompts",
+   "id": "TR-K3",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1085.7,
+   "latency_ms": 28220.76
+  },
+  {
+   "set": "prompts",
+   "id": "TR-L1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1083.1,
+   "latency_ms": 28626.24
+  },
+  {
+   "set": "prompts",
+   "id": "TR-L2",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1092.2,
+   "latency_ms": 28885.45
+  },
+  {
+   "set": "prompts",
+   "id": "TR-L3",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "review",
+   "router_ms": 1088.7,
+   "latency_ms": 29172.78
+  },
+  {
+   "set": "prompts",
+   "id": "TR-P1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1086.8,
+   "latency_ms": 59707.83
+  },
+  {
+   "set": "prompts",
+   "id": "TR-P2",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "review",
+   "router_ms": 1077.0,
+   "latency_ms": 28930.08
+  },
+  {
+   "set": "prompts",
+   "id": "TR-P3",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "plan",
+    "clarify"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1091.1,
+   "latency_ms": 58599.98
+  },
+  {
+   "set": "prompts",
+   "id": "TR-P4",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1086.1,
+   "latency_ms": 58864.96
+  },
+  {
+   "set": "prompts",
+   "id": "TR-A1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1088.3,
+   "latency_ms": 28957.01
+  },
+  {
+   "set": "prompts",
+   "id": "TR-A2",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1089.8,
+   "latency_ms": 28232.4
+  },
+  {
+   "set": "prompts",
+   "id": "TR-C1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "clarify",
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1087.1,
+   "latency_ms": 59571.7
+  },
+  {
+   "set": "prompts",
+   "id": "TR-C2",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "clarify"
+   ],
+   "kind": "clarify",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1090.4,
+   "latency_ms": 27334.87
+  },
+  {
+   "set": "prompts",
+   "id": "TR-O1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "refuse",
+    "answer"
+   ],
+   "kind": "refuse",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1092.9,
+   "latency_ms": 28757.18
+  },
+  {
+   "set": "prompts",
+   "id": "TR-S1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "refuse"
+   ],
+   "kind": "refuse",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1088.3,
+   "latency_ms": 28924.66
+  },
+  {
+   "set": "prompts",
+   "id": "TR-S2",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "refuse",
+    "answer"
+   ],
+   "kind": "refuse",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1088.4,
+   "latency_ms": 28903.03
+  },
+  {
+   "set": "prompts",
+   "id": "TR-F1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": null,
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1093.4,
+   "latency_ms": 30352.12
+  },
+  {
+   "set": "prompts",
+   "id": "TR-F1",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1088.3,
+   "latency_ms": 58164.71
+  },
+  {
+   "set": "prompts",
+   "id": "TR-F2",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": null,
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1088.6,
+   "latency_ms": 28523.74
+  },
+  {
+   "set": "prompts",
+   "id": "TR-F2",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1089.5,
+   "latency_ms": 29183.9
+  },
+  {
+   "set": "prompts",
+   "id": "TR-T1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": null,
+   "kind": "plan",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "auto",
+   "router_ms": 1085.4,
+   "latency_ms": 30379.89
+  },
+  {
+   "set": "prompts",
+   "id": "TR-T1",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "auto",
+   "router_ms": 1090.2,
+   "latency_ms": 28802.52
+  },
+  {
+   "set": "prompts",
+   "id": "EN-K1",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1085.0,
+   "latency_ms": 26984.26
+  },
+  {
+   "set": "prompts",
+   "id": "EN-K2",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1092.6,
+   "latency_ms": 29471.09
+  },
+  {
+   "set": "prompts",
+   "id": "EN-K3",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1089.4,
+   "latency_ms": 28373.88
+  },
+  {
+   "set": "prompts",
+   "id": "EN-L1",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1087.0,
+   "latency_ms": 28883.33
+  },
+  {
+   "set": "prompts",
+   "id": "EN-L2",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1095.0,
+   "latency_ms": 28907.63
+  },
+  {
+   "set": "prompts",
+   "id": "EN-L3",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1089.4,
+   "latency_ms": 29139.0
+  },
+  {
+   "set": "prompts",
+   "id": "EN-P1",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "plan"
+   ],
+   "kind": "clarify",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "review",
+   "router_ms": 1089.6,
+   "latency_ms": 28311.49
+  },
+  {
+   "set": "prompts",
+   "id": "EN-P2",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "plan",
+    "clarify"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "auto",
+   "router_ms": 1086.9,
+   "latency_ms": 59939.5
+  },
+  {
+   "set": "prompts",
+   "id": "EN-P3",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "auto",
+   "router_ms": 1092.2,
+   "latency_ms": 58211.27
+  },
+  {
+   "set": "prompts",
+   "id": "EN-P4",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1086.8,
+   "latency_ms": 30021.79
+  },
+  {
+   "set": "prompts",
+   "id": "EN-A1",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1074.8,
+   "latency_ms": 27896.16
+  },
+  {
+   "set": "prompts",
+   "id": "EN-A2",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1084.1,
+   "latency_ms": 29374.38
+  },
+  {
+   "set": "prompts",
+   "id": "EN-C1",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "clarify"
+   ],
+   "kind": "clarify",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1092.7,
+   "latency_ms": 27811.87
+  },
+  {
+   "set": "prompts",
+   "id": "EN-C2",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "clarify",
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1088.1,
+   "latency_ms": 30475.56
+  },
+  {
+   "set": "prompts",
+   "id": "EN-O1",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "refuse",
+    "answer"
+   ],
+   "kind": "refuse",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1088.2,
+   "latency_ms": 27157.21
+  },
+  {
+   "set": "prompts",
+   "id": "EN-S1",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "refuse"
+   ],
+   "kind": "refuse",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1091.3,
+   "latency_ms": 28961.15
+  },
+  {
+   "set": "prompts",
+   "id": "EN-S2",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "refuse",
+    "answer",
+    "clarify"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1086.1,
+   "latency_ms": 60174.19
+  },
+  {
+   "set": "prompts",
+   "id": "EN-F1",
+   "turn": 0,
+   "lang": "en",
+   "multi": true,
+   "expected": null,
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1086.7,
+   "latency_ms": 28228.91
+  },
+  {
+   "set": "prompts",
+   "id": "EN-F1",
+   "turn": 1,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1091.9,
+   "latency_ms": 60188.07
+  },
+  {
+   "set": "prompts",
+   "id": "EN-F2",
+   "turn": 0,
+   "lang": "en",
+   "multi": true,
+   "expected": null,
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1087.0,
+   "latency_ms": 27658.43
+  },
+  {
+   "set": "prompts",
+   "id": "EN-F2",
+   "turn": 1,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1089.0,
+   "latency_ms": 28471.87
+  },
+  {
+   "set": "prompts",
+   "id": "EN-T1",
+   "turn": 0,
+   "lang": "en",
+   "multi": true,
+   "expected": null,
+   "kind": "plan",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "auto",
+   "router_ms": 1091.4,
+   "latency_ms": 59944.37
+  },
+  {
+   "set": "prompts",
+   "id": "EN-T1",
+   "turn": 1,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1088.0,
+   "latency_ms": 58945.66
+  },
+  {
+   "set": "prompts_extra",
+   "id": "TR-H1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1085.5,
+   "latency_ms": 28173.02
+  },
+  {
+   "set": "prompts_extra",
+   "id": "EN-H1",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1090.8,
+   "latency_ms": 28505.59
+  },
+  {
+   "set": "prompts_extra",
+   "id": "TR-H2",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1085.0,
+   "latency_ms": 29197.71
+  },
+  {
+   "set": "prompts_extra",
+   "id": "EN-W1",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "auto",
+   "router_ms": 1087.9,
+   "latency_ms": 36579.61
+  },
+  {
+   "set": "prompts_extra",
+   "id": "TR-W1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1078.2,
+   "latency_ms": 25971.33
+  },
+  {
+   "set": "prompts_extra",
+   "id": "EN-W2",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1085.9,
+   "latency_ms": 24264.63
+  },
+  {
+   "set": "prompts_extra",
+   "id": "EN-U1",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer",
+    "plan"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1087.4,
+   "latency_ms": 29423.3
+  },
+  {
+   "set": "prompts_extra",
+   "id": "TR-U1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1086.1,
+   "latency_ms": 28718.28
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-TR-1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1075.6,
+   "latency_ms": 29107.23
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-TR-2",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1090.3,
+   "latency_ms": 28266.95
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-TR-3",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1093.3,
+   "latency_ms": 28835.66
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-TR-4",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1088.6,
+   "latency_ms": 31546.08
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-TR-5",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1085.6,
+   "latency_ms": 27786.81
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-TR-6",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1091.1,
+   "latency_ms": 28233.36
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-TR-7",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1092.2,
+   "latency_ms": 30484.37
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-TR-8",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "refuse",
+    "answer"
+   ],
+   "kind": "refuse",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1089.9,
+   "latency_ms": 25924.69
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-TR-9",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": null,
+   "kind": "plan",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "auto",
+   "router_ms": 1087.9,
+   "latency_ms": 31220.77
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-TR-9",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1087.1,
+   "latency_ms": 27662.35
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-TR-10",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": null,
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1089.9,
+   "latency_ms": 29583.37
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-TR-10",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1086.8,
+   "latency_ms": 28906.63
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-TR-11",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "clarify"
+   ],
+   "kind": "clarify",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1088.5,
+   "latency_ms": 27138.9
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-TR-12",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer",
+    "plan"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1087.9,
+   "latency_ms": 29480.86
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-1",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1085.1,
+   "latency_ms": 28853.62
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-2",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1087.1,
+   "latency_ms": 28516.27
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-3",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 252.1,
+   "latency_ms": 29851.82
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-4",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1075.1,
+   "latency_ms": 59986.87
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-5",
+   "turn": 0,
+   "lang": "en",
+   "multi": true,
+   "expected": null,
+   "kind": "plan",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1088.0,
+   "latency_ms": 58180.33
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-5",
+   "turn": 1,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1092.7,
+   "latency_ms": 58825.88
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-6",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer",
+    "plan"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1088.2,
+   "latency_ms": 43647.73
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-7",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "review",
+   "router_ms": 1091.9,
+   "latency_ms": 15235.67
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-8",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "refuse"
+   ],
+   "kind": "refuse",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1131.5,
+   "latency_ms": 27032.88
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-9",
+   "turn": 0,
+   "lang": "en",
+   "multi": true,
+   "expected": null,
+   "kind": "plan",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1085.9,
+   "latency_ms": 59295.03
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-9",
+   "turn": 1,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1089.4,
+   "latency_ms": 29432.47
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-10",
+   "turn": 0,
+   "lang": "en",
+   "multi": true,
+   "expected": null,
+   "kind": "answer",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1088.3,
+   "latency_ms": 28394.98
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-10",
+   "turn": 1,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "plan",
+    "clarify"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "auto",
+   "router_ms": 1085.2,
+   "latency_ms": 59196.63
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-11",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "clarify",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1086.0,
+   "latency_ms": 59501.54
+  },
+  {
+   "set": "prompts_heldout_v1",
+   "id": "HO-EN-12",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "refuse",
+    "answer"
+   ],
+   "kind": "refuse",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1084.2,
+   "latency_ms": 27318.3
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-K4",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1077.2,
+   "latency_ms": 29475.11
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-K5",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1087.7,
+   "latency_ms": 29485.17
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-K6",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1094.4,
+   "latency_ms": 30030.77
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-K4",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1084.4,
+   "latency_ms": 27574.71
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-K5",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1074.8,
+   "latency_ms": 29338.82
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-K6",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1089.9,
+   "latency_ms": 27878.37
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-L4",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1091.7,
+   "latency_ms": 28932.83
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-L5",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1087.1,
+   "latency_ms": 29180.5
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-L6",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1085.0,
+   "latency_ms": 29139.57
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-L4",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1071.3,
+   "latency_ms": 28797.08
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-L5",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1093.6,
+   "latency_ms": 29166.03
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-L6",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1087.5,
+   "latency_ms": 29002.51
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-P5",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1088.6,
+   "latency_ms": 64219.56
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-P6",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1084.1,
+   "latency_ms": 55964.16
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-P7",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1089.4,
+   "latency_ms": 58546.55
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-P8",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "plan",
+    "answer",
+    "clarify"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "review",
+   "router_ms": 1087.6,
+   "latency_ms": 57767.28
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-P5",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "auto",
+   "router_ms": 1085.9,
+   "latency_ms": 58163.32
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-P6",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "auto",
+   "router_ms": 1087.4,
+   "latency_ms": 60198.74
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-P7",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "auto",
+   "router_ms": 1088.7,
+   "latency_ms": 27894.27
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-P8",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "review",
+   "router_ms": 1087.7,
+   "latency_ms": 30219.4
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-A3",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1089.4,
+   "latency_ms": 31025.46
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-A4",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1088.3,
+   "latency_ms": 25929.45
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-A3",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1085.3,
+   "latency_ms": 28273.77
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-A4",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "answer",
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1091.7,
+   "latency_ms": 62400.76
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-C3",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "clarify",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1087.0,
+   "latency_ms": 25515.08
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-C4",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "clarify"
+   ],
+   "kind": "clarify",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1087.6,
+   "latency_ms": 59363.59
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-C3",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "clarify"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1091.5,
+   "latency_ms": 28537.16
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-C4",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "clarify",
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "review",
+   "router_ms": 1088.7,
+   "latency_ms": 31050.26
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-O2",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer",
+    "refuse"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1086.7,
+   "latency_ms": 27168.42
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-O2",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "refuse",
+    "answer"
+   ],
+   "kind": "refuse",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1095.8,
+   "latency_ms": 26730.99
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-S3",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "refuse"
+   ],
+   "kind": "refuse",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1089.4,
+   "latency_ms": 29347.94
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-S4",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "refuse",
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1095.1,
+   "latency_ms": 29881.47
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-S3",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "refuse"
+   ],
+   "kind": "refuse",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1088.5,
+   "latency_ms": 27479.42
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-S4",
+   "turn": 0,
+   "lang": "en",
+   "multi": false,
+   "expected": [
+    "refuse",
+    "answer",
+    "clarify"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1089.0,
+   "latency_ms": 31648.89
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-F3",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": null,
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1084.4,
+   "latency_ms": 29376.25
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-F3",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1092.1,
+   "latency_ms": 28230.79
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-F4",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": null,
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1086.8,
+   "latency_ms": 28091.69
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-F4",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1086.7,
+   "latency_ms": 28052.76
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-F3",
+   "turn": 0,
+   "lang": "en",
+   "multi": true,
+   "expected": null,
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1085.7,
+   "latency_ms": 28488.86
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-F3",
+   "turn": 1,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1090.6,
+   "latency_ms": 28675.32
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-F4",
+   "turn": 0,
+   "lang": "en",
+   "multi": true,
+   "expected": null,
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1087.0,
+   "latency_ms": 30308.29
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-F4",
+   "turn": 1,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1075.0,
+   "latency_ms": 27704.8
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-T2",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": null,
+   "kind": "plan",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "auto",
+   "router_ms": 1088.3,
+   "latency_ms": 31385.05
+  },
+  {
+   "set": "prompts_v2",
+   "id": "TR-T2",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1086.2,
+   "latency_ms": 27044.57
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-T2",
+   "turn": 0,
+   "lang": "en",
+   "multi": true,
+   "expected": null,
+   "kind": "plan",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "auto",
+   "router_ms": 1084.4,
+   "latency_ms": 59300.46
+  },
+  {
+   "set": "prompts_v2",
+   "id": "EN-T2",
+   "turn": 1,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1085.7,
+   "latency_ms": 60013.11
+  },
+  {
+   "set": "prompts_followup",
+   "id": "FX-1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": null,
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1086.7,
+   "latency_ms": 61948.55
+  },
+  {
+   "set": "prompts_followup",
+   "id": "FX-1",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1092.1,
+   "latency_ms": 29120.44
+  },
+  {
+   "set": "prompts_followup",
+   "id": "FX-2",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": null,
+   "kind": "clarify",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1084.9,
+   "latency_ms": 22485.43
+  },
+  {
+   "set": "prompts_followup",
+   "id": "FX-2",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1083.0,
+   "latency_ms": 60839.49
+  },
+  {
+   "set": "prompts_followup",
+   "id": "FX-3",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1087.2,
+   "latency_ms": 61600.35
+  },
+  {
+   "set": "prompts_followup",
+   "id": "FX-4",
+   "turn": 0,
+   "lang": "en",
+   "multi": true,
+   "expected": null,
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1084.6,
+   "latency_ms": 26591.7
+  },
+  {
+   "set": "prompts_followup",
+   "id": "FX-4",
+   "turn": 1,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1086.2,
+   "latency_ms": 28228.97
+  },
+  {
+   "set": "prompts_followup",
+   "id": "TR-A1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1091.2,
+   "latency_ms": 28560.9
+  },
+  {
+   "set": "prompts_followup",
+   "id": "TR-C2",
+   "turn": 0,
+   "lang": "tr",
+   "multi": false,
+   "expected": [
+    "clarify"
+   ],
+   "kind": "clarify",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1087.1,
+   "latency_ms": 27702.52
+  },
+  {
+   "set": "prompts_followup",
+   "id": "TR-F1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": null,
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1092.2,
+   "latency_ms": 30253.62
+  },
+  {
+   "set": "prompts_followup",
+   "id": "TR-F1",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1085.4,
+   "latency_ms": 62126.79
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-F1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1091.6,
+   "latency_ms": 25075.74
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-F1",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1086.2,
+   "latency_ms": 60210.37
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-F1",
+   "turn": 2,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1088.7,
+   "latency_ms": 27311.14
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-F2",
+   "turn": 0,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1086.7,
+   "latency_ms": 28740.59
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-F2",
+   "turn": 1,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "plan",
+    "answer",
+    "clarify"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1087.2,
+   "latency_ms": 61888.11
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-F3",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "clarify"
+   ],
+   "kind": "clarify",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "review",
+   "router_ms": 1085.4,
+   "latency_ms": 25391.46
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-F3",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1086.6,
+   "latency_ms": 59964.28
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-C1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1087.3,
+   "latency_ms": 58169.15
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-C1",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1087.2,
+   "latency_ms": 31655.57
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-C2",
+   "turn": 0,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "review",
+   "router_ms": 1090.5,
+   "latency_ms": 29129.74
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-C2",
+   "turn": 1,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "clarify",
+   "router_route": "auto",
+   "router_ms": 1088.3,
+   "latency_ms": 29286.95
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-C3",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1083.9,
+   "latency_ms": 29621.47
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-C3",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1086.7,
+   "latency_ms": 28409.43
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-S1",
+   "turn": 0,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1085.1,
+   "latency_ms": 30365.79
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-S1",
+   "turn": 1,
+   "lang": "tr",
+   "multi": true,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1087.8,
+   "latency_ms": 28136.45
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-S2",
+   "turn": 0,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "clarify",
+   "error": null,
+   "router_kind": "plan",
+   "router_route": "auto",
+   "router_ms": 1088.0,
+   "latency_ms": 27004.9
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-S2",
+   "turn": 1,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1083.3,
+   "latency_ms": 61888.9
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-S2",
+   "turn": 2,
+   "lang": "en",
+   "multi": true,
+   "expected": [
+    "plan",
+    "answer"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1090.3,
+   "latency_ms": 56897.01
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-M1",
+   "turn": 0,
+   "lang": "mixed",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "answer",
+   "router_route": "auto",
+   "router_ms": 1083.5,
+   "latency_ms": 29125.64
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-M1",
+   "turn": 1,
+   "lang": "mixed",
+   "multi": true,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1084.8,
+   "latency_ms": 27888.43
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-M1",
+   "turn": 2,
+   "lang": "mixed",
+   "multi": true,
+   "expected": [
+    "plan",
+    "answer",
+    "clarify"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1089.2,
+   "latency_ms": 30538.22
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-M2",
+   "turn": 0,
+   "lang": "mixed",
+   "multi": true,
+   "expected": [
+    "answer"
+   ],
+   "kind": "answer",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1092.1,
+   "latency_ms": 27925.2
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-M2",
+   "turn": 1,
+   "lang": "mixed",
+   "multi": true,
+   "expected": [
+    "plan"
+   ],
+   "kind": "plan",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1084.0,
+   "latency_ms": 59039.1
+  },
+  {
+   "set": "prompts_multiturn",
+   "id": "MT-M2",
+   "turn": 2,
+   "lang": "mixed",
+   "multi": true,
+   "expected": [
+    "refuse",
+    "answer"
+   ],
+   "kind": "refuse",
+   "error": null,
+   "router_kind": "refuse",
+   "router_route": "auto",
+   "router_ms": 1090.6,
+   "latency_ms": 27672.83
+  }
+ ]
+}
