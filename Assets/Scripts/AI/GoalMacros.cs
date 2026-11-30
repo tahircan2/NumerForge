@@ -22,6 +22,26 @@ public static class GoalMacros
         return output;
     }
 
+    /// <summary>The panel's view of Expand without host state: one row per step Compile emits, paired with its GOAL
+    /// (null for a plain action or a lone MOVE_GROUP). With expand false every GOAL stays one row, as when it could not be filled.</summary>
+    public static List<(ActionData step, ActionData goal)> ReportRows(List<ActionData> actions, bool expand)
+    {
+        var rows = new List<(ActionData step, ActionData goal)>();
+        if (actions == null) return rows;
+        foreach (var a in actions)
+        {
+            var def = expand && a != null && a.actionType == "GOAL" ? GameData.GetMacro(a.goal) : null;
+            if (def == null) rows.Add((a, null));
+            else if (string.IsNullOrEmpty(def.build)) rows.Add((new ActionData { actionType = "MOVE_GROUP", description = a.description }, null));
+            else
+            {
+                rows.Add((Step(new ActionData { actionType = "BUILD", buildingType = def.build }, null), a));
+                if (def.workers > 0) rows.Add((Step(new ActionData { actionType = "TRAIN_UNIT", unitType = "Worker", count = def.workers }, null), a));
+            }
+        }
+        return rows;
+    }
+
     private static List<ActionData> Compile(ActionData goal, string team, out string failure)
     {
         failure = null;

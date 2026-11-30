@@ -652,7 +652,7 @@ def test_strategy_laya_system1_and_fallback():
         threading.Thread(target=s.serve_forever, daemon=True).start()
     url, good = f"http://127.0.0.1:{TEST_PORT + 5}/strategy", {"situation": {"army": 3}, "postures": _POSTURES}
     llm_calls = []
-    saved = {k: os.environ.get(k) for k in ("AI_LAYA_URL", "AI_LAYA_TIMEOUT_MS", "OPENAI_API_KEY", "AI_STRATEGY_LOG")}
+    saved = {k: os.environ.get(k) for k in ("AI_LAYA_URL", "AI_LAYA_TIMEOUT_MS", "OPENAI_API_KEY", "AI_STRATEGY_LOG", "MISTRAL_API_KEY")}
     saved_fn = agent_server.strategy_directive
 
     def posture():
@@ -687,6 +687,7 @@ def test_strategy_laya_system1_and_fallback():
             assert posture()["posture"] == "Boom", f"fallback on {bad}"
             assert teaches() == [{"situation": {"army": 3}, "posture": "Boom", "provider": "openai"}], "validated LLM answer taught"
         saved_dev, agent_server.DEV_PROVIDER = agent_server.DEV_PROVIDER, "mistral"
+        os.environ["MISTRAL_API_KEY"] = "test"  # not_ready() asks the dev provider for its own key
         seen.clear()
         try:
             posture()
