@@ -1130,10 +1130,16 @@ def _own_units(ctx: RunContext[Deps]) -> dict:
     return found
 
 
+# Luna MT-F2/MT-M1 2026-11-29: "Should I put up a House?" answered "not needed", then "plan it" got a House.
+_NEED_QUESTION = re.compile(r"\b(need\w*|should|necessary|lazım|gerek\w*)\b[^?]*\?", re.IGNORECASE)
+
+
 def _asked(ctx: RunContext[Deps]) -> str:
-    """Everything the player wrote in this conversation: a follow-up names the thing in an earlier turn."""
+    """Everything the player wrote in this conversation: a follow-up names the thing in an earlier turn. An earlier
+    turn that only asked whether something is needed is not an order for it."""
     return " ".join([str(p.content) for m in ctx.messages for p in getattr(m, "parts", [])
-                     if isinstance(p, UserPromptPart) and isinstance(p.content, str)] + [str(ctx.prompt or "")])
+                     if isinstance(p, UserPromptPart) and isinstance(p.content, str)
+                     and not _NEED_QUESTION.search(p.content)] + [str(ctx.prompt or "")])
 
 
 def _own_workers(ctx: RunContext[Deps]) -> set:

@@ -1540,6 +1540,9 @@ def test_facts_say_how_many_units_fit_and_follow_up_names_the_house():
     ctx = SimpleNamespace(prompt="Okay, go ahead and plan it.",
                           messages=[ModelRequest(parts=[UserPromptPart(content="Can I build a House?")])])
     assert agent_runner.redundant_problem(agent_runner._asked(ctx), plan, roomy) is None
+    for need in ("Should I put up a House now?", "ok, bir de house lazım mı?"):  # luna MT-F2 #2, MT-M1 #3
+        ctx = SimpleNamespace(prompt="ok, plan it", messages=[ModelRequest(parts=[UserPromptPart(content=need)])])
+        assert agent_runner.redundant_problem(agent_runner._asked(ctx), plan, roomy), need
 
 
 def test_failed_mcp_open_is_retried():

@@ -1,0 +1,71 @@
+{
+  "summary": {
+    "model": "gpt-6-luna",
+    "date": "2026-11-29 21:07:04",
+    "conversations": 1,
+    "turns": 3,
+    "errors": 0,
+    "intent_pct": 66.67,
+    "intent_by_category_pct": {
+      "Mixed": 66.67
+    },
+    "conversations_all_turns_right": 0,
+    "plans": 1,
+    "schema_valid_pct": 100.0,
+    "first_plan_valid_pct": 0.0,
+    "requests_per_turn": 1.33,
+    "fallback_pct": 0.0,
+    "retries_per_turn": 0.33,
+    "need_tools_reasons": {}
+  },
+  "turns": [
+    {
+      "id": "MT-M2",
+      "turn": 1,
+      "category": "Mixed",
+      "lang": "mixed",
+      "expected_kind": "answer",
+      "model": "gpt-6-luna",
+      "kind": "answer",
+      "intent": true,
+      "schema": "n/a",
+      "first_plan_valid": "n/a",
+      "requests": 1,
+      "fallback": false,
+      "retries": 0,
+      "need_tools_reason": null
+    },
+    {
+      "id": "MT-M2",
+      "turn": 2,
+      "category": "Mixed",
+      "lang": "mixed",
+      "expected_kind": "plan",
+      "model": "gpt-6-luna",
+      "kind": "plan",
+      "intent": false,
+      "schema": true,
+      "first_plan_valid": false,
+      "requests": 2,
+      "fallback": false,
+      "retries": 1,
+      "need_tools_reason": null
+    },
+    {
+      "id": "MT-M2",
+      "turn": 3,
+      "category": "Mixed",
+      "lang": "mixed",
+      "expected_kind": "refuse|answer",
+      "model": "gpt-6-luna",
+      "kind": "refuse",
+      "intent": true,
+      "schema": "n/a",
+      "first_plan_valid": "n/a",
+      "requests": 1,
+      "fallback": false,
+      "retries": 0,
+      "need_tools_reason": null
+    }
+  ]
+}
