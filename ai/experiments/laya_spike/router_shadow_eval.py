@@ -35,15 +35,18 @@ def items():
 def ask(url, query, conv):
     body = {"query": query, "session_id": "player1", **({"conversation_id": conv} if conv else {})}
     req = urllib.request.Request(url + "/query", json.dumps(body).encode("utf-8"), {"Content-Type": "application/json"})
-    for attempt in range(4):
+    for attempt in range(8):  # "already running" (a cancelled turn still unwinding) also comes back as provider_error
         try:
-            with urllib.request.urlopen(req, timeout=240) as r:
+            # Past the gateway's 300 s dev REQUEST_TIMEOUT_S: free request spacing makes a turn take up to ~4 min.
+            with urllib.request.urlopen(req, timeout=330) as r:
                 return json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             code = json.loads(e.read() or b"{}").get("error_code")
-            if code not in ("rate_limited", "provider_unreachable", "provider_error") or attempt == 3:
+            if code not in ("rate_limited", "provider_unreachable", "provider_error") or attempt == 7:
                 return {"error_code": code or e.code}
-            time.sleep(20 * (attempt + 1))
+            time.sleep(45)
+        except OSError as e:
+            return {"error_code": type(e).__name__}
 
 
 def main():
