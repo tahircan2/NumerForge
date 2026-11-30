@@ -1016,7 +1016,9 @@ public class AiCommanderPanel : MonoBehaviour
         }
 
         bool executed = AiRequestRouter.DecidePlan(_currentPlayerId, planToExecute.plan_id, true, out string failReason, out string report);
-        HudOverlay.Toast(executed ? UiText.Translate("Plan approved") : UiText.Format("ai.rejected",Plain(UiText.Reason(failReason))));
+        // A rollback's full English reason goes to the chat below; the toast only says it happened.
+        HudOverlay.Toast(executed ? UiText.Translate("Plan approved") : failReason != null && failReason.Contains("plan rolled back")
+            ? UiText.Format("ai.rolledback") : UiText.Format("ai.rejected",Plain(UiText.Reason(failReason))));
         if (!executed) SetState("Hazır"); // a plan the host rejected on approval was not approved
         LogDecision(executed ? "APPROVE" : "REJECT_VALIDATION_FAILED", planToExecute, executed);
         ShowPlanResult(planToExecute, executed, string.IsNullOrEmpty(report) ? failReason : report);
@@ -1096,7 +1098,10 @@ public class AiCommanderPanel : MonoBehaviour
     // `message`: a per-action report (FormatReport) or, for a plan refused as a whole, its reason.
     private void ShowPlanResult(ActionPlanData plan, bool ok, string message)
     {
-        string[] entries = ParseReport(message, plan.actions?.Count ?? 0);
+        // The host reports the steps GoalMacros.Expand compiled; a GOAL it could not fill stays one entry.
+        var rows = GoalMacros.ReportRows(plan.actions, true);
+        string[] entries = ParseReport(message, rows.Count);
+        if (entries == null) entries = ParseReport(message, (rows = GoalMacros.ReportRows(plan.actions, false)).Count);
         if (entries == null)
         {
             AddChat(ok ? (GameSettings.Language == 0 ? "Host yanıtı alındı; eylem ayrıntıları doğrulanamadı." : "Host reply received; action details could not be confirmed.") : UiText.Format("ai.result.rejected",Plain(UiText.Reason(message))),
@@ -1106,11 +1111,14 @@ public class AiCommanderPanel : MonoBehaviour
             return;
         }
         var sb = new System.Text.StringBuilder(UiText.Translate("<b>Sonuç:</b>"));
+        ActionData header = null;
         for (int i = 0; i < entries.Length; i++)
         {
-            ActionData a = plan.actions[i];
+            var (a, goal) = rows[i];
+            if (goal != null && goal != header) sb.Append($"\n<b>{Plain(string.IsNullOrEmpty(goal.description) ? goal.goal : goal.description)}</b>");
+            header = goal;
             char status = entries[i][0];
-            string what = Plain(string.IsNullOrEmpty(a.description) ? a.actionType : a.description);
+            string what = (goal != null ? "  " : "") + Plain(string.IsNullOrEmpty(a.description) ? a.actionType : a.description);
             if (status == 'Q' || status == 'S')
             {
                 sb.Append($"\n<color=#7CD67C>[OK]</color> {what}: {UiText.Translate(status == 'Q' ? "kuyruğa alındı" : "başladı")}");
@@ -1138,7 +1146,7 @@ public class AiCommanderPanel : MonoBehaviour
         return string.Join("|", entries);
     }
 
-    private static string[] ParseReport(string report, int actionCount)
+    public static string[] ParseReport(string report, int actionCount)
     {
         if (string.IsNullOrEmpty(report) || actionCount == 0) return null;
         string[] entries = report.Split('|');

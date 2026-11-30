@@ -2870,6 +2870,12 @@
       "keyed": true
     },
     {
+      "key": "ai.rolledback",
+      "en": "Plan rolled back; details in chat.",
+      "tr": "Plan geri alındı; ayrıntı sohbette.",
+      "keyed": true
+    },
+    {
       "key": "ai.result.rejected",
       "en": "<b>Result:</b> plan rejected: {0}",
       "tr": "<b>Sonuç:</b> plan reddedildi: {0}",

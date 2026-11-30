@@ -652,7 +652,7 @@ def test_strategy_laya_system1_and_fallback():
         threading.Thread(target=s.serve_forever, daemon=True).start()
     url, good = f"http://127.0.0.1:{TEST_PORT + 5}/strategy", {"situation": {"army": 3}, "postures": _POSTURES}
     llm_calls = []
-    saved = {k: os.environ.get(k) for k in ("AI_LAYA_URL", "AI_LAYA_TIMEOUT_MS", "OPENAI_API_KEY", "AI_STRATEGY_LOG")}
+    saved = {k: os.environ.get(k) for k in ("AI_LAYA_URL", "AI_LAYA_TIMEOUT_MS", "OPENAI_API_KEY", "AI_STRATEGY_LOG", "MISTRAL_API_KEY")}
     saved_fn = agent_server.strategy_directive
 
     def posture():
@@ -687,6 +687,7 @@ def test_strategy_laya_system1_and_fallback():
             assert posture()["posture"] == "Boom", f"fallback on {bad}"
             assert teaches() == [{"situation": {"army": 3}, "posture": "Boom", "provider": "openai"}], "validated LLM answer taught"
         saved_dev, agent_server.DEV_PROVIDER = agent_server.DEV_PROVIDER, "mistral"
+        os.environ["MISTRAL_API_KEY"] = "test"  # not_ready() asks the dev provider for its own key
         seen.clear()
         try:
             posture()
@@ -1539,6 +1540,9 @@ def test_facts_say_how_many_units_fit_and_follow_up_names_the_house():
     ctx = SimpleNamespace(prompt="Okay, go ahead and plan it.",
                           messages=[ModelRequest(parts=[UserPromptPart(content="Can I build a House?")])])
     assert agent_runner.redundant_problem(agent_runner._asked(ctx), plan, roomy) is None
+    for need in ("Should I put up a House now?", "ok, bir de house lazım mı?"):  # luna MT-F2 #2, MT-M1 #3
+        ctx = SimpleNamespace(prompt="ok, plan it", messages=[ModelRequest(parts=[UserPromptPart(content=need)])])
+        assert agent_runner.redundant_problem(agent_runner._asked(ctx), plan, roomy), need
 
 
 def test_failed_mcp_open_is_retried():
