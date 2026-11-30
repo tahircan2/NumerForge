@@ -457,6 +457,13 @@ public static class AtomicPlanChecks
             var expandCheck = GameActionValidator.ValidatePlan(expand, null, "Player1");
             Check(expandCheck.AllValid, $"The compiled expansion passes the validator ({expandCheck.Results[0].Message}; {expandCheck.Results[expandCheck.Results.Count - 1].Message}).");
 
+            var goalPlan = new List<ActionData> { new ActionData { actionType = "GOAL", goal = "EXPAND" } };
+            var rows = GoalMacros.ReportRows(goalPlan, true);
+            Check(rows.Count == expand.Count && rows[0].step.actionType == "BUILD" && rows[1].step.actionType == "TRAIN_UNIT"
+                && rows.TrueForAll(r => r.goal == goalPlan[0]) && AiCommanderPanel.ParseReport("Q|Q", rows.Count) != null
+                && GoalMacros.ReportRows(goalPlan, false).Count == 1,
+                $"The panel reads a 1-GOAL plan's 2-entry host report as BUILD/TRAIN rows under the GOAL ({rows.Count}).");
+
             // K1u: the gateway's validation endpoint compiles the same GOAL the model sent.
             var validate = typeof(UnityLiveStateBridge).GetMethod("ValidatePlanJson", BindingFlags.Static | BindingFlags.NonPublic);
             string verdict = (string)validate.Invoke(null, new object[] { "{\"actions\":[{\"action_type\":\"GOAL\",\"goal\":\"ATTACK_BASE\",\"reason\":\"r\"}]}", "Player1" });
