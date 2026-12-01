@@ -28,6 +28,11 @@ Ask in plain Turkish or English. The agent reads live game state through MCP too
 | 📚 **RAG** | Game rules and unit data are retrieved from a local knowledge base, not guessed |
 | 🛡️ **Validated by design** | Every plan is dry-run against the game's own rules before the player is shown it |
 | 🤖 **Offline fallback** | Rule-based solo bot when no API key or no network |
+## Gameplay
+
+
+https://github.com/user-attachments/assets/83797c59-33ca-4b6f-82fb-c40cdb1914d8
+
 
 ## Screenshots
 
