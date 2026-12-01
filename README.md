@@ -68,16 +68,16 @@ Full guide: [`docs/setup.md`](docs/setup.md). In short: open the project in **Un
 
 ## Docs
 
-[Architecture & AI topology](docs/ARCHITECTURE.md) · [Setup](docs/setup.md) · [Version pins](VERSION_PINS.md) · [Security tests](evaluation/SECURITY_TESTS.md)
+[Architecture & AI topology](docs/ARCHITECTURE.md) · [Build from source](docs/BUILD_FROM_SOURCE.md) · [Setup](docs/setup.md) · [Version pins](VERSION_PINS.md) · [Security tests](evaluation/SECURITY_TESTS.md)
 
 ## Download
 
-A playable Windows build is on the [Releases](../../releases) page.
+A playable Windows build is on the [Releases](https://github.com/tahircan2/NumerForge/releases) page.
 
 ## What is in this repository
 
 Game code (C#), scenes, project settings, the Python AI gateway/MCP server and the evaluation suite.
-Third-party assets (Asset Store packs, Photon Fusion SDK, Mixamo animations) are **not** included because their licenses forbid redistribution, so the project will not open complete without them; the release build contains everything. Credits and licenses for all third-party content: [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) · [`docs/assets/LICENSES.md`](docs/assets/LICENSES.md).
+Third-party assets (Asset Store packs, Photon Fusion SDK, Mixamo animations) are **not** included because their licenses forbid redistribution, so the project will not open complete without them; the release build contains everything. **How to add them yourself:** [`docs/BUILD_FROM_SOURCE.md`](docs/BUILD_FROM_SOURCE.md). Credits and licenses for all third-party content: [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) · [`docs/assets/LICENSES.md`](docs/assets/LICENSES.md).
 
 ## License
 
