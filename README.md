@@ -70,4 +70,19 @@ Full guide: [`docs/setup.md`](docs/setup.md). In short: open the project in **Un
 
 [Architecture & AI topology](docs/ARCHITECTURE.md) · [Setup](docs/setup.md) · [Version pins](VERSION_PINS.md) · [Security tests](evaluation/SECURITY_TESTS.md)
 
+## Download
+
+A playable Windows build is on the [Releases](../../releases) page.
+
+## What is in this repository
+
+Game code (C#), scenes, project settings, the Python AI gateway/MCP server and the evaluation suite.
+Third-party assets (Asset Store packs, Photon Fusion SDK, Mixamo animations) are **not** included because their licenses forbid redistribution, so the project will not open complete without them; the release build contains everything. Credits and licenses for all third-party content: [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) · [`docs/assets/LICENSES.md`](docs/assets/LICENSES.md).
+
+## License
+
+© 2026 Tahircan Saçlı. All rights reserved.
+
+The source is published for viewing and portfolio purposes only. No permission is granted to copy, modify, redistribute or use any part of it, commercially or otherwise, without written permission from the author. Third-party content keeps its own license.
+
 <sub>Course project for CSE-377 (Akdeniz University).</sub>
